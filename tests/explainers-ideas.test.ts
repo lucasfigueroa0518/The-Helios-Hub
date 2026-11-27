@@ -327,7 +327,7 @@ test('both calls use structured outputs, never forced tool use, and cache the st
   const idea = ideaGeneratorParams({
     model: 'claude-sonnet-5-5',
     themeBrief: 'BRIEF',
-    topics: [{ term: 'inference', kind: 'ai', angle: 'Why is answering cheaper than training?', takeaway: 'Answering runs the question through the model once.', level: 1, levelName: 'What AI is', unitName: 'What AI is', requires: ['model training'] }],
+    topics: [{ term: 'inference', kind: 'ai', level: 1, levelName: 'What AI is', unitName: 'What AI is', requires: ['model training'] }],
     pool: [{ topic_title: 'p', topic_scope: 'ps' }],
     archived: [{ topic_title: 'r', topic_scope: 'rs' }],
   });
@@ -372,12 +372,12 @@ test('hand-added topics are scored, gated, and ranked', async () => {
   const { db } = await scratchExplainersDb();
   const results = await seedPool(db, [
     ['API call', STRONG],
-    ['React', GOOD],
+    ['RAG', GOOD],
     ['Everything about agents', BROAD],
   ]);
   assert.deepEqual(results.map((r) => r.evaluation.outcome), ['entered_pool', 'entered_pool', 'rejected_gates']);
-  // React is a syllabus topic, so it leads the pool (POOL_ORDER_BY: syllabus first); API call is off the syllabus.
-  assert.deepEqual((await listPool(db)).map((t) => [t.title, t.syllabus_rank != null]), [['React', true], ['API call', false]]);
+  // RAG is a syllabus topic, so it leads the pool (POOL_ORDER_BY: syllabus first); API call is off the syllabus.
+  assert.deepEqual((await listPool(db)).map((t) => [t.title, t.syllabus_rank != null]), [['RAG', true], ['API call', false]]);
   const broad = (await listTopics(db, ['rejected']))[0];
   assert.match(broad.reject_reason ?? '', /teachability_45s, accuracy_under_simplification/);
 });

@@ -146,8 +146,8 @@ export const IDEAS_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** One assigned topic as the generator sees it: term, kind, level, unit, the topics it comes after, its angle and its takeaway. */
-export type AssignedTopic = Pick<CurriculumTopic, 'term' | 'kind' | 'angle' | 'takeaway' | 'level' | 'levelName' | 'unitName' | 'requires'>;
+/** One assigned topic as the generator sees it: term, kind, level, unit and the topics it comes after. */
+export type AssignedTopic = Pick<CurriculumTopic, 'term' | 'kind' | 'level' | 'levelName' | 'unitName' | 'requires'>;
 
 /** Everything that changes per night, after the cached prefix: tonight's syllabus topics, then the archive and the pool. */
 export function ideaGeneratorUserMessage(
