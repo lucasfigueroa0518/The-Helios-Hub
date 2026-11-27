@@ -36,8 +36,8 @@ import {
  *    same concept (the leave-one-out, decided by meaning, not by name).
  * 2. Two identical Opus calls each write one named analogy from the golden-set prompt.
  * 3. Code checks each (sentences, rows, the term, where it breaks), then Jev gates it against the
- *    Lesson (gates v3, EX4-192): each mapping row for a false part, and the whole for a false cause, a
- *    missing step, the real system at work and a real name. Code cuts a false row and keeps the
+ *    Lesson (gates v3, EX4-192): each mapping row for a false part, then, with the false rows cut, the
+ *    whole for a false cause, a missing step, the real system at work and a real name. Code cuts a false row and keeps the
  *    analogy, unless the row is the first (the defining trait) or fewer than MIN_TRUE_ROWS true rows
  *    would be left. Jev never sees the golden set.
  * 4. Both pass: the same analogy (by name) is taken; two different ones are compared by Jev, twice,
@@ -238,7 +238,7 @@ export type AnalogyDeps = {
   now?: Date;
 };
 
-type AnalogyTopic = Pick<TopicRow, 'id' | 'title' | 'scope' | 'term'> & { lesson_payload?: string | null; lesson_altitude?: string | null; lesson_map?: string | null; jev_notes?: TopicRow['jev_notes'] };
+export type AnalogyTopic = Pick<TopicRow, 'id' | 'title' | 'scope' | 'term'> & { lesson_payload?: string | null; lesson_altitude?: string | null; lesson_map?: string | null; jev_notes?: TopicRow['jev_notes'] };
 
 /** Why a candidate is refused when an earlier render of this topic already used it (Regenerate, 2026-11-08). */
 export const RETIRED_MISS = 'an earlier render of this topic used this analogy, and Regenerate retired it';
@@ -330,17 +330,21 @@ async function writeOne(deps: AnalogyDeps, topic: AnalogyTopic, hidden: string[]
   if (retiredAnalogies(topic).some((r) => sameAnalogy(r, candidate))) return { analogy: candidate, gates: null, misses: [RETIRED_MISS] };
   const problems = analogyCheckProblems(candidate, term);
   if (problems.length) return { analogy: candidate, gates: null, misses: problems };
+  return gateAnalogy(deps, topic, candidate);
+}
+
+/**
+ * Jev's gates v3 on one candidate that passed the code checks (EX4-192): each row, then the whole with
+ * the false rows cut. Exported so the gate can be measured on labelled analogies without a writer call.
+ */
+export async function gateAnalogy(deps: Pick<AnalogyDeps, 'jev'>, topic: AnalogyTopic, candidate: AnalogyCandidate): Promise<AnalogyTry> {
+  const scope = topic.scope ?? topic.title;
+  const term = topic.term?.trim() || topic.title;
   const lesson = topic.lesson_payload?.trim() || scope;
+  // Rows first, then the whole on what is left (EX4-192): a cut row never weighs on the whole-analogy gates.
   const whole = analogyText(candidate);
-  const [result, ...rowResults] = await Promise.all([
-    deps.jev.ask({
-      component: 'analogy_gates',
-      state: { topic_title: topic.title, topic_scope: scope, term, lesson, analogy: whole },
-      set: ANALOGY_GATES,
-      questions: ANALOGY_GATES.questions,
-      topicId: topic.id,
-    }),
-    ...candidate.mapping.map((row) =>
+  const rowResults = await Promise.all(
+    candidate.mapping.map((row) =>
       deps.jev.ask({
         component: 'analogy_row_gate',
         state: { term, lesson, analogy: whole, row: rowLine(row) },
@@ -349,12 +353,20 @@ async function writeOne(deps: AnalogyDeps, topic: AnalogyTopic, hidden: string[]
         topicId: topic.id,
       }),
     ),
-  ]);
+  );
+  const rowP = rowResults.map((r) => noul(r.answers, 'false_part', 'an analogy row'));
+  const rows = cutFalseRows(candidate.mapping, rowP);
+  const analogy: AnalogyCandidate = { ...candidate, mapping: rows.kept, ...(rows.cut.length ? { cut: rows.cut } : {}) };
+  const result = await deps.jev.ask({
+    component: 'analogy_gates',
+    state: { topic_title: topic.title, topic_scope: scope, term, lesson, analogy: analogyText(analogy) },
+    set: ANALOGY_GATES,
+    questions: ANALOGY_GATES.questions,
+    topicId: topic.id,
+  });
   const gates = {} as AnalogyGates;
   for (const key of ANALOGY_GATE_KEYS) gates[key] = noul(result.answers, key, 'an analogy');
-  gates.rows = rowResults.map((r) => noul(r.answers, 'false_part', 'an analogy row'));
-  const rows = cutFalseRows(candidate.mapping, gates.rows);
-  const analogy: AnalogyCandidate = { ...candidate, mapping: rows.kept, ...(rows.cut.length ? { cut: rows.cut } : {}) };
+  gates.rows = rowP;
   return { analogy, gates, misses: [...gateMisses(gates), ...rows.misses] };
 }
 

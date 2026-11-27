@@ -832,7 +832,7 @@ State fields:
 - row
 
 Judge rule:
-row is one row of the analogy's mapping: a part of the analogy and the part of the concept named by term that it stands for; analogy is the whole, for context, and lesson says what the reel teaches, in wording that may be loose. Judge the row against how the concept really works, as an expert in the field knows it, with its plain words read at their everyday meaning. Answer yes when the row's concept side is untrue, or when the analogy's part, in the way the lesson uses it, behaves differently from the real part it stands for: it happens for another reason, in another order, or does something the real part never does. Answer no when the row is true of the concept as far as the lesson uses it; a way the everyday thing differs that the row does not use, including where the analogy says it stops matching, does not make the row false.
+row is one row of the analogy's mapping: a part of the analogy and the part of the concept named by term that it stands for; analogy is the whole, for context, and lesson says what the reel teaches, in wording that may be loose. Judge the row against how the concept really works, as an expert in the field knows it, with its plain words read at their everyday meaning. Answer yes when the row's concept side is untrue of this concept (a statement true of something else, such as the way things worked before it, is still untrue here), or when the analogy's part, in the way the lesson uses it, behaves differently from the real part it stands for: it happens for another reason, in another order, or does something the real part never does. Answer no when the row is true of the concept as far as the lesson uses it; a way the everyday thing differs that the row does not use, including where the analogy says it stops matching, does not make the row false.
 
 Gates (`explainers-analogy-gates-v3`): one call per candidate, all four questions; a candidate fails a gate at 0.5 or more. `lesson` is the topic's Lesson, or its learning objective when it has none.
 
@@ -862,7 +862,7 @@ State fields:
 - analogy
 
 Judge rule:
-Read the analogy's name, explanation and mapping against lesson, which says what the reel teaches in wording that may be loose, and against how the concept named by term really works, as an expert in the field knows it. Answer yes when the lesson depends on a step the analogy skips or hides, so a viewer would believe the result comes without it. Answer no when every step the lesson rests on is there, even if detail the lesson does not need is left out.
+Read the analogy's name, explanation and mapping against lesson, which says what the reel teaches in wording that may be loose, and against how the concept named by term really works, as an expert in the field knows it. Find each step lesson says must happen for its result, including how anything the result uses got there. Answer yes when any one of them has no part in the analogy's explanation or mapping, or is only implied, so a viewer would believe the result comes without it. Answer no when every one of them has a part in the analogy, even in simpler words; detail lesson does not name may be left out.
 
 **C5 — The real system**
 Key: is_the_system

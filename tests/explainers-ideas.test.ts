@@ -454,7 +454,8 @@ test('duplicate of a pool topic: Stage 2 finds it in batches of five, the better
     [
       ['gate', 1], ['pairs', 5], ['pairs', 2], ['scoring', 1], ['scoring', 6], ['altitude', 1],
       ...Array.from({ length: 13 }, () => ['golden', 1]),
-      ...Array.from({ length: 2 }, () => [['analogy_gates', 4], ['analogy_row', 1], ['analogy_row', 1], ['analogy_row', 1]]).flat(),
+      // Gates v3 (EX4-192): both candidates' rows first, then each whole analogy with its false rows cut.
+      ...Array.from({ length: 6 }, () => ['analogy_row', 1]), ['analogy_gates', 4], ['analogy_gates', 4],
       ['compare', 1], ['compare', 1],
     ],
   );
