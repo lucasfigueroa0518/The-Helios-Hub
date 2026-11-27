@@ -441,9 +441,9 @@ test('the least-bad analogy: gated before refused, fewest misses, lowest gates; 
     golden_hidden: [],
     candidates: [
       { analogy: c('A refused one'), gates: null, misses: ['its name says the term'] },
-      { analogy: c('A doorbell'), gates: { false_mapping: 0.9, is_the_system: 0.9, real_names: 0.1 }, misses: ['m1', 'm2'] },
+      { analogy: c('A doorbell'), gates: { false_cause: 0.9, missing_step: 0.1, is_the_system: 0.9, real_names: 0.1 }, misses: ['m1', 'm2'] },
     ],
-    third: { analogy: c('A pager'), gates: { false_mapping: 0.6, is_the_system: 0.2, real_names: 0.1 }, misses: ['m1'] },
+    third: { analogy: c('A pager'), gates: { false_cause: 0.6, missing_step: 0.1, is_the_system: 0.2, real_names: 0.1 }, misses: ['m1'] },
     below_bar: true,
     checked_at: 'now',
   } as unknown as AnalogyNote;

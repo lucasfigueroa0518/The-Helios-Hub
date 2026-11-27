@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { ANALOGY_COMPARE, ANALOGY_COMPARE_FIELDS, ANALOGY_GATE_FIELDS, ANALOGY_GATES, GOLDEN_MATCH, GOLDEN_MATCH_FIELDS } from '@/lib/explainers/jev/questions/analogy-check';
+import { ANALOGY_COMPARE, ANALOGY_COMPARE_FIELDS, ANALOGY_GATE_FIELDS, ANALOGY_GATES, ANALOGY_ROW_GATE, ANALOGY_ROW_GATE_FIELDS, GOLDEN_MATCH, GOLDEN_MATCH_FIELDS } from '@/lib/explainers/jev/questions/analogy-check';
 import { DUPLICATE_GATE, DUPLICATE_JUDGE } from '@/lib/explainers/jev/questions/duplicate';
 import { IDEA_SCORING, IDEA_SCORING_FIELDS } from '@/lib/explainers/jev/questions/idea-scoring';
 import { GAP_GATE, GAP_SCORING, GAP_SCORING_FIELDS } from '@/lib/explainers/jev/questions/gap-scoring';
@@ -117,16 +117,19 @@ function noulBlocks(from: string, to: string, marker: string) {
   }));
 }
 
-test('analogy checks v2 match the register verbatim: the golden match, the three gates, the comparison (EX3-124)', () => {
-  const checks = noulBlocks('**C1 — Same concept', '**End of analogy checks v2**', 'C');
-  assert.deepEqual(checks.map((c) => c.key), ['same_concept', ...ANALOGY_GATE_KEYS, 'a_over_b']);
+test('analogy checks v3 match the register verbatim: the golden match, the row gate, the four gates, the comparison (EX3-124, EX4-192)', () => {
+  const checks = noulBlocks('**C1 — Same concept', '**End of analogy checks v3**', 'C');
+  assert.deepEqual(checks.map((c) => c.key), ['same_concept', 'false_part', ...ANALOGY_GATE_KEYS, 'a_over_b']);
   assert.equal(GOLDEN_MATCH.version, 'explainers-golden-match-v1');
-  assert.equal(ANALOGY_GATES.version, 'explainers-analogy-gates-v2');
+  assert.equal(ANALOGY_GATES.version, 'explainers-analogy-gates-v3');
+  assert.equal(ANALOGY_ROW_GATE.version, 'explainers-analogy-row-gate-v1');
   assert.equal(ANALOGY_COMPARE.version, 'explainers-analogy-compare-v2');
   assert.deepEqual(Object.keys(ANALOGY_GATES.questions), [...ANALOGY_GATE_KEYS]);
   const sets: Record<string, { set: { questions: object }; fields: readonly string[] }> = {
     same_concept: { set: GOLDEN_MATCH, fields: GOLDEN_MATCH_FIELDS },
-    false_mapping: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
+    false_part: { set: ANALOGY_ROW_GATE, fields: ANALOGY_ROW_GATE_FIELDS },
+    false_cause: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
+    missing_step: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
     is_the_system: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
     real_names: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
     a_over_b: { set: ANALOGY_COMPARE, fields: ANALOGY_COMPARE_FIELDS },
@@ -140,10 +143,10 @@ test('analogy checks v2 match the register verbatim: the golden match, the three
   }
   // Lucas's wording for the leave-one-out and the comparison; the plan's narrowed gate (decision 4).
   assert.equal(checks[0].question, 'Does this example analogy teach the same concept as the topic?');
-  assert.equal(checks[4].question, 'Would a viewer be more likely to remember this analogy and repeat it to a friend than the other one?');
-  assert.match(checks[2].judge, /Everyday things that resemble the concept's material \(paper, a letter, a note, a conversation\) are a comparison, so the answer is no\./);
+  assert.equal(checks[6].question, 'Would a viewer be more likely to remember this analogy and repeat it to a friend than the other one?');
+  assert.match(checks[4].judge, /Everyday things that resemble the concept's material \(paper, a letter, a note, a conversation\) are a comparison, so the answer is no\./);
   // Jev never sees the golden set when it judges a candidate.
-  for (const fields of [ANALOGY_GATE_FIELDS, ANALOGY_COMPARE_FIELDS]) assert.ok(!fields.some((f) => /example|golden/.test(f)));
+  for (const fields of [ANALOGY_GATE_FIELDS, ANALOGY_ROW_GATE_FIELDS, ANALOGY_COMPARE_FIELDS]) assert.ok(!fields.some((f) => /example|golden/.test(f)));
 });
 
 test('the understanding test v2 checklist matches the register verbatim (Explainers 4.2, EX4-181)', (t) => {

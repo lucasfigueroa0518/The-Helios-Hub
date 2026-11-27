@@ -133,6 +133,10 @@ export type AnalogyCandidate = {
   name: string;
   explanation: string;
   mapping: AnalogyMapping[];
+  /** Where the everyday thing stops matching the concept (analogy-writer-v15, EX4-192): the reel never leans on it. */
+  breaks?: string;
+  /** Rows the per-row gate found untrue and code cut (EX4-192): never staged or said. */
+  cut?: AnalogyMapping[];
   scene?: string;
   elements?: AnalogyElement[];
   process?: string;
@@ -145,11 +149,17 @@ export type AnalogyCandidate = {
   actor?: string;
 };
 
-/** Jev's three gates per candidate (explainers-analogy-gates-v1, EX3-124), in question order. */
-export const ANALOGY_GATE_KEYS = ['false_mapping', 'is_the_system', 'real_names'] as const;
+/** Jev's whole-analogy gates per candidate (explainers-analogy-gates-v3, EX4-192), in question order. */
+export const ANALOGY_GATE_KEYS = ['false_cause', 'missing_step', 'is_the_system', 'real_names'] as const;
 export type AnalogyGateKey = (typeof ANALOGY_GATE_KEYS)[number];
-/** Jev's probability of "yes" per gate; a candidate fails a gate at or above ANALOGY_GATE_MAX. */
-export type AnalogyGates = Record<AnalogyGateKey, number>;
+/** The two gates that judge truth against the Lesson (with the per-row check); the fallback ranks on them first. */
+export const ANALOGY_TRUTH_KEYS = ['false_cause', 'missing_step'] as const;
+/**
+ * Jev's probability of "yes" per gate; a candidate fails a gate at or above ANALOGY_GATE_MAX. `rows` is the
+ * per-row false-part probability (explainers-analogy-row-gate-v1), in mapping order. Notes from gates v1/v2 hold
+ * `false_mapping` instead; their writer version is stale, so they are never picked again.
+ */
+export type AnalogyGates = Record<AnalogyGateKey, number> & { rows?: number[] };
 
 /** One writer call and its verdicts. `analogy` is null when the reply could not be read. */
 export type AnalogyTry = {

@@ -313,6 +313,7 @@ const CANDIDATE = (name: string): AnalogyCandidate => ({
     { analogy: 'the flag popping up', concept: 'the notification' },
     { analogy: 'walking over to look', concept: 'polling' },
   ],
+  breaks: 'A mailbox never says what the letter holds.',
 });
 
 /** A gap line that passes the gap writer's code checks for CANDIDATE (EX3-120). */
@@ -334,7 +335,7 @@ const gapNote = (name: string): GapNote => ({
 
 /** A pool topic whose analogy and curiosity gap the idea phase already picked (EX3-30, EX3-120). */
 async function withAnalogy(db: ExplainersDb, topicId: string, { gap = true } = {}) {
-  const tried = { analogy: CANDIDATE('A mailbox with a flag'), gates: { false_mapping: 0.1, is_the_system: 0.1, real_names: 0.1 }, misses: [] };
+  const tried = { analogy: CANDIDATE('A mailbox with a flag'), gates: { false_cause: 0.1, missing_step: 0.1, is_the_system: 0.1, real_names: 0.1 }, misses: [] };
   const note = { version: ANALOGY_WRITER_VERSION, golden_hidden: [], candidates: [tried, tried], pick: 0, pick_reason: 'same', picked_at: new Date().toISOString() };
   const notes = gap ? { analogy: note, gap: gapNote('A mailbox with a flag') } : { analogy: note };
   await db.query(`UPDATE explainers.topics SET jev_notes = $2::jsonb WHERE id = $1`, [topicId, JSON.stringify(notes)]);
@@ -370,7 +371,7 @@ function analogyJev(score: (line: string) => number, options: StubJevOptions = {
       for (const key of keys) {
         const noul = (p: number) => ({ type: 'noul', noul: p });
         if (key === 'same_concept' || key === 'false_claim') answers[key] = noul(0.1);
-        else if (key === 'false_mapping' || key === 'is_the_system' || key === 'real_names') answers[key] = noul(options.gates?.(String(s.analogy)) ?? 0.1);
+        else if (key === 'false_part' || key === 'false_cause' || key === 'missing_step' || key === 'is_the_system' || key === 'real_names') answers[key] = noul(options.gates?.(String(s.analogy)) ?? 0.1);
         else if (key === 'a_over_b') answers[key] = noul(options.compare?.(String(s.a), String(s.b)) ?? 0.5);
         else if (CHECKLIST_KEYS.has(key)) answers[key] = noul(options.checklist?.(key, s) ?? (CHECKLIST_BAD.has(key) ? 0.1 : 0.9));
         else answers[key] = { type: 'score', score: score(String(s.candidate)), confidence: 1 };
@@ -998,6 +999,7 @@ test("a topic with no picked analogy gets the pass as the render's first stage (
     'jev:analogy_compare:2',
     'jev:analogy_gates:2',
     'jev:analogy_golden_match:13',
+    'jev:analogy_row_gate:6',
     'anthropic:analogy_writer:2',
   ]);
 

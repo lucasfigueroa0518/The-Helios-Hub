@@ -4,11 +4,11 @@ import { defineQuestionSet } from '@/lib/reels/jev/question-set';
 
 /**
  * Explainers analogy checks (3.9, EX3-124; replaces analogy scoring v6 and the own-material gate). Gates v2 and
- * comparison v2 (2026-11-25): the false-mapping gate judges against how the concept really works, as an expert knows
- * it, with each row's plain words read at their everyday meaning; the topic's own term is never a real name; the comparison sees the
- * Lesson, so "get it at once" includes it, as the writer's Lesson rule does.
+ * comparison v2 (2026-11-25): truth as an expert knows it, with plain words read at their everyday meaning; the topic's
+ * own term is never a real name; the comparison sees the Lesson, so "get it at once" includes it, as the writer's Lesson
+ * rule does. Gates v3 (2026-11-27, EX4-192): truth judged against the Lesson, per row, plus a false cause and a missing step.
  * Questions, judge rules and state fields are the register's verbatim (planning/Explainer
- * Reels/DECISIONS.md, "Analogy checks v1"); tests/explainers-questions.test.ts fails if they drift.
+ * Reels/DECISIONS.md, "Analogy checks v3"); tests/explainers-questions.test.ts fails if they drift.
  * Jev answers yes or no; code applies the thresholds and the pick (lib/explainers/ideas/analogy.ts),
  * never the model.
  *
@@ -33,15 +33,39 @@ export const GOLDEN_MATCH = defineQuestionSet({
 
 export const GOLDEN_MATCH_FIELDS = ['topic_title', 'topic_scope', 'example_concept', 'example'] as const;
 
-/** One call per candidate, three questions. A candidate fails a gate at ANALOGY_GATE_MAX or more. */
+/**
+ * Gates v3 (EX4-192, the truth gate): truth is judged against the Lesson. One call per mapping row asks whether that
+ * row is false; code cuts a false row unless it is the first (the defining trait) or too few true rows would be left.
+ * One call per candidate asks the whole-analogy questions: a false cause, a missing step, the real system, a real name.
+ * A candidate fails a question at ANALOGY_GATE_MAX or more.
+ */
+export const ANALOGY_ROW_GATE = defineQuestionSet({
+  id: 'explainers-analogy-row-gate',
+  version: 'explainers-analogy-row-gate-v1',
+  questions: {
+    false_part: noul({
+      question: 'Does this row of the analogy teach something false about the concept?',
+      judge:
+        "row is one row of the analogy's mapping: a part of the analogy and the part of the concept named by term that it stands for; analogy is the whole, for context, and lesson says what the reel teaches, in wording that may be loose. Judge the row against how the concept really works, as an expert in the field knows it, with its plain words read at their everyday meaning. Answer yes when the row's concept side is untrue, or when the analogy's part, in the way the lesson uses it, behaves differently from the real part it stands for: it happens for another reason, in another order, or does something the real part never does. Answer no when the row is true of the concept as far as the lesson uses it; a way the everyday thing differs that the row does not use, including where the analogy says it stops matching, does not make the row false.",
+    }),
+  },
+});
+
+export const ANALOGY_ROW_GATE_FIELDS = ['term', 'lesson', 'analogy', 'row'] as const;
+
 export const ANALOGY_GATES = defineQuestionSet({
   id: 'explainers-analogy-gates',
-  version: 'explainers-analogy-gates-v2',
+  version: 'explainers-analogy-gates-v3',
   questions: {
-    false_mapping: noul({
-      question: "Does any row of this analogy's mapping teach something false or misleading about how the concept works?",
+    false_cause: noul({
+      question: 'Does this analogy show the lesson happening for a different reason than the real one?',
       judge:
-        "Check each row of the analogy's mapping, and its explanation, against how the concept named by term really works, as an expert in the field knows it; topic_title and topic_scope say what the reel covers, and their wording may be loose. Answer yes when any row, with its plain words read at their everyday meaning, would leave a viewer believing something false about the concept, or when a part of the analogy behaves differently from the part of the concept it stands for. Answer no when every row is true of the concept.",
+        "Read the analogy's name, explanation and mapping against lesson, which says what the reel teaches in wording that may be loose, and against how the concept named by term really works, as an expert in the field knows it. Answer yes when what makes the result happen in the analogy is not what makes it happen in the concept, so a viewer would leave with the wrong reason. Answer no when the analogy's cause is the real cause, even in simpler words. Where the analogy says it stops matching never counts unless its explanation or a row leans on it.",
+    }),
+    missing_step: noul({
+      question: 'Does this analogy leave out a step the lesson depends on?',
+      judge:
+        "Read the analogy's name, explanation and mapping against lesson, which says what the reel teaches in wording that may be loose, and against how the concept named by term really works, as an expert in the field knows it. Answer yes when the lesson depends on a step the analogy skips or hides, so a viewer would believe the result comes without it. Answer no when every step the lesson rests on is there, even if detail the lesson does not need is left out.",
     }),
     is_the_system: noul({
       question: 'Is this analogy the real system itself at work, rather than a comparison to something else?',
@@ -56,7 +80,7 @@ export const ANALOGY_GATES = defineQuestionSet({
   },
 });
 
-export const ANALOGY_GATE_FIELDS = ['topic_title', 'topic_scope', 'term', 'analogy'] as const;
+export const ANALOGY_GATE_FIELDS = ['topic_title', 'topic_scope', 'term', 'lesson', 'analogy'] as const;
 
 /** Asked twice per pair, with a and b swapped, so neither gains from going first. */
 export const ANALOGY_COMPARE = defineQuestionSet({

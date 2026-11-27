@@ -48,7 +48,7 @@ export const FIX_PROMPT =
 
 /** The director's fix pass when the analogy failed its checks (`analogy:no_pass`): the same PHASE: fix, on mapping findings. */
 export const ANALOGY_FIX_PROMPT =
-  "Use the helios-explainer-director skill to run this reel. PHASE: fix. .hyperframes/understanding-findings.json lists where the analogy's mapping failed the analogy checks. Fix it, then stop.";
+  "Use the helios-explainer-director skill to run this reel. PHASE: fix. .hyperframes/understanding-findings.json lists where the analogy's mapping failed the analogy checks, each untrue row by name. Fix it, then stop.";
 
 // ── The answer key ─────────────────────────────────────────────────────────────────────────
 

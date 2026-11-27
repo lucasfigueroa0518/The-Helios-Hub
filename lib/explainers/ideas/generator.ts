@@ -310,8 +310,12 @@ export function payloadRewriterUserMessage(request: Omit<PayloadRequest, 'model'
 // mapping row is true as experts know the concept; the concept's own name is not a real name.
 // v14 (2026-11-27, EX4-190): the topic's title, altitude and Map reach the writer as context, ranked below the
 // analogy's strength (Lucas: "what matters is the strength of the analogy").
+// v15 (2026-11-27, EX4-192, the truth gate): true where it maps and honest where it breaks, judged against the Lesson:
+// the parts that carry the Lesson behave like the real parts, with the real cause and no step the Lesson needs skipped;
+// the writer names where its everyday thing stops matching (`breaks`); the first row is the defining trait (the core a
+// cut never removes); a third call is told why the first two failed.
 
-export const ANALOGY_WRITER_VERSION = 'analogy-writer-v14';
+export const ANALOGY_WRITER_VERSION = 'analogy-writer-v15';
 /** Two calls in parallel; a third only when neither passes (EX3-123). */
 export const ANALOGY_CALLS = 2;
 export const MIN_ANALOGY_SENTENCES = 2;
@@ -351,12 +355,14 @@ What the best analogies have in common:
 - Its name is the whole picture. Two to five words a viewer could repeat, naming something they can see in their head.
 - It is one idea, not a scene. Two or three sentences carry it; there are no steps to follow or cast to keep track of.
 - It is built on something everyone already knows how it works, from daily life, home, food and cooking, shopping and money, travel, school, work or popular culture, even if they have never done it themselves. It comes from a world nearly every adult shares, wherever they live, never one that only fans, hobbyists, specialists or one country know well.
-- That thing's single defining trait is the concept's defining trait. The first thing anyone would say about it is exactly the thing the concept does, so the viewer never has to work out which meaning counts, and every part behaves the way the real part it stands for behaves.
+- That thing's single defining trait is the concept's defining trait. The first thing anyone would say about it is exactly the thing the concept does, so the viewer never has to work out which meaning counts.
+- HARD CONSTRAINT: it is true where it maps and honest where it breaks, judged against the Lesson (the learning objective when there is no Lesson). Every part it uses to carry the Lesson behaves the way the real part it stands for behaves, as experts in the field know it: the same cause makes it happen, and no step the Lesson depends on is skipped. Every everyday thing stops matching its concept somewhere; the analogy never leans on that place, and you name it in breaks.
 - A contrast earns its place when it makes the concept's job visible: the same scene with and without it, or the everyday way people managed before it. HARD CONSTRAINT: any second thing in the analogy is there only to make this concept clearer. If a viewer would need to map the second thing too, or would leave remembering it instead of the concept, drop it.
 - One concrete, specific detail makes it vivid, and often a little funny.
-- It shows what the Lesson says the viewer leaves with: the concept working, or, when the Lesson is a cause or a failure, that happening. Other limits and edge cases stay out.
+- It shows what the Lesson says the viewer leaves with: the concept working, or, when the Lesson is a cause or a failure, that happening. Other limits and edge cases stay out of the explanation.
 - HARD CONSTRAINT: when the message gives a Lesson, pick, among the analogies whose defining trait is the concept's, the one whose everyday thing makes that Lesson obvious at a glance; the term's plain meaning comes along on the way.
 - HARD CONSTRAINT: the message may also give the reel's title, the viewer's Altitude (how well they already know the concept) and the Map (where the concept meets the viewer). They are context, ranked below everything above: among equally strong analogies, prefer the one that fits them, but never trade any of the analogy's strength for them.
+- HARD CONSTRAINT: when the message lists rejected analogies with why each failed, write a new analogy free of those faults.
 - HARD CONSTRAINT: ${PLAIN_WORDS_RULE} This holds for the name, the explanation and every detail in it.
 - It names no real company, store or product, no real person, and no character from a film, show or book. A brand name that has become the everyday word for a kind of thing is fine, and so is the concept's own name.
 
@@ -368,7 +374,7 @@ These analogies, each for a different concept, set the bar for the picture and t
 
 How to work: think of many candidates, test each against every point above, and keep the one a viewer would most likely repeat to a friend.
 
-Return JSON matching the schema: name, explanation (two or three sentences), and mapping (three to six rows, most important first, each pairing a part of the analogy with the part of the concept it stands for, true as experts know the concept). Nothing else.`;
+Return JSON matching the schema: name, explanation (two or three sentences), mapping (three to six rows, most important first, the first being the defining trait, each pairing a part of the analogy with the part of the concept it stands for, true as experts know the concept), and breaks (one sentence: where the everyday thing stops matching the concept). Nothing else.`;
 
 /** The system prompt with the golden examples Jev did not hide for this topic. */
 export function analogyWriterSystem(hidden: readonly string[] = []): string {
@@ -384,7 +390,7 @@ export const ANALOGY_SCHEMA = {
     explanation: { type: 'string', description: 'Two or three sentences.' },
     mapping: {
       type: 'array',
-      description: 'Three to six rows, most important first.',
+      description: 'Three to six rows, most important first; the first is the defining trait.',
       items: {
         type: 'object',
         properties: {
@@ -395,8 +401,9 @@ export const ANALOGY_SCHEMA = {
         additionalProperties: false,
       },
     },
+    breaks: { type: 'string', description: 'One sentence: where the everyday thing stops matching the concept.' },
   },
-  required: ['name', 'explanation', 'mapping'],
+  required: ['name', 'explanation', 'mapping', 'breaks'],
   additionalProperties: false,
 } as const;
 
@@ -411,15 +418,23 @@ export type AnalogyRequest = {
   payload?: string | null;
   /** The topic's title, altitude and map position (EX4-190): context below the analogy's strength. */
   context?: AnalogyContext;
+  /** Earlier tries that failed, with why (EX4-192): the third call writes a new analogy free of those faults. */
+  rejected?: readonly AnalogyRejected[];
 };
+/** A failed try as the third call sees it: its name and why it failed. */
+export type AnalogyRejected = { name: string; misses: readonly string[] };
 export type AnalogyResponse = { candidate: AnalogyCandidate; usage: MessageUsageLike['usage']; model: string };
 
 /** The topic's context lines for the analogy writer (EX4-190): weighed below the analogy's strength. */
 export type AnalogyContext = { title?: string | null; altitude?: string | null; map?: string | null };
 
-export function analogyWriterUserMessage(term: string, scope: string, payload?: string | null, context: AnalogyContext = {}): string {
+export function analogyWriterUserMessage(term: string, scope: string, payload?: string | null, context: AnalogyContext = {}, rejected: readonly AnalogyRejected[] = []): string {
   const line = (label: string, v?: string | null) => (v?.trim() ? `\n${label}: ${v.trim()}` : '');
-  return `Concept: ${term}\nLearning objective: ${scope}${line('Lesson', payload)}${line('Title', context.title)}${line('Altitude', context.altitude)}${line('Map', context.map)}`;
+  const failed = rejected.filter((r) => r.name.trim());
+  const rejectedLines = failed.length
+    ? `\nRejected analogies (write a new one free of these faults):${failed.map((r) => `\n- ${r.name.trim()}: ${r.misses.join('; ') || 'it failed the checks'}`).join('')}`
+    : '';
+  return `Concept: ${term}\nLearning objective: ${scope}${line('Lesson', payload)}${line('Title', context.title)}${line('Altitude', context.altitude)}${line('Map', context.map)}${rejectedLines}`;
 }
 
 // ── Curiosity gap writer (EX3-120) ──────────────────────────────────────────
@@ -558,7 +573,7 @@ export function analogyWriterParams(request: AnalogyRequest): StructuredParams {
     model: request.model,
     max_tokens: MAX_TOKENS,
     system: cachedSystemText(analogyWriterSystem(request.hidden)),
-    messages: [{ role: 'user', content: analogyWriterUserMessage(request.term, request.scope, request.payload, request.context) }],
+    messages: [{ role: 'user', content: analogyWriterUserMessage(request.term, request.scope, request.payload, request.context, request.rejected) }],
     output_config: { format: { type: 'json_schema', schema: ANALOGY_SCHEMA } },
   };
 }
@@ -685,7 +700,7 @@ export function parseAnalogy(input: unknown): AnalogyCandidate {
     analogy: text((row as AnalogyMapping)?.analogy),
     concept: text((row as AnalogyMapping)?.concept),
   }));
-  return { name: text(c.name), explanation: text(c.explanation), mapping };
+  return { name: text(c.name), explanation: text(c.explanation), mapping, breaks: text(c.breaks) };
 }
 
 /** Exactly GAPS_PER_TOPIC non-empty, distinct candidates. The rules are checked later, per candidate (gap.ts). */

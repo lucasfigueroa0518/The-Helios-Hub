@@ -14,7 +14,8 @@ one carries its number (`minimum:<n>`).
    and the definitions, the analogy and the takeaway never contradict each other.** If a true definition and the analogy ever seem to
    disagree, one of them is wrong: fix the definition, or, if the analogy is the wrong one, flag it
    (a warning). The analogy never changes in the reel, except that a mapping row found untrue is left
-   out or said truly.
+   out or said truly; nothing leans on where it stops matching, and every detail that stages it is
+   held to the same truth.
 4. **HARD CONSTRAINT: what the voice describes is on screen as it is said,** trips and actions
    included.
 5. **HARD CONSTRAINT: the hero (a critter or an object) reads clearly the moment it is named:** big

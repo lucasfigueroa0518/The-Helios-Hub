@@ -45,9 +45,12 @@ craft; name the conflict in your last message. The build phase reads only the wo
    present, is kept the same way: **HARD CONSTRAINT: its Payload and its Map position are never
    swapped or changed in meaning.** The one exception is truth (`minimums.md` 3): where research or a
    check shows that a mapping row, the Payload or the Map position is untrue, the reel leaves that row
-   out or says that claim truly, keeps everything else, and your last message names the change. How
-   the beats carry the frame, and how much screen time context gets, is story-design.md § The lesson
-   frame.
+   out or says that claim truly, keeps everything else, and your last message names the change.
+   **HARD CONSTRAINT: the analogy is staged only where it is true.** No line, beat or staged detail
+   leans on `## Analogy`'s `Where it stops matching`, and its `Cut as untrue` rows are never staged or
+   said. Every detail you add to stage it (what a part does, what makes it happen, in what order) is
+   a claim about the concept, held to the same truth as the voice. How the beats carry the frame,
+   and how much screen time context gets, is story-design.md § The lesson frame.
 6. **Stay in your phase.** The worker names it (`PHASE: plan`, `PHASE: fix` or `PHASE: build`). Do
    exactly that phase's steps, then stop.
 7. **Fail open** (`minimums.md` § Fail open). A check you run never stops the reel: fix what it

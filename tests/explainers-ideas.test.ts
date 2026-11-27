@@ -10,7 +10,7 @@ import test from 'node:test';
 import type { EntryType, Questions, SystemOneResult } from '@typesafe-ai/sdk';
 
 import type { ExplainersDb } from '@/lib/explainers/db';
-import { analogyCheckProblems, analogyMarkdown, ANALOGY_GATE_MAX, compareScore, gateMisses, GOLDEN_HIDE_AT, normalizeAnalogyName, sameAnalogy, sentenceCount, topicAnalogy } from '@/lib/explainers/ideas/analogy';
+import { analogyCheckProblems, analogyMarkdown, ANALOGY_GATE_MAX, cutFalseRows, cutRowMiss, leastBadAnalogy, MIN_TRUE_ROWS, compareScore, gateMisses, GOLDEN_HIDE_AT, normalizeAnalogyName, sameAnalogy, sentenceCount, topicAnalogy } from '@/lib/explainers/ideas/analogy';
 import { chooseGap, gapCheckProblems, gapMarkdown, gapMisses, gapTotal, MAX_GAP_PASSES, pickGap, topicGap, topicGapNote } from '@/lib/explainers/ideas/gap';
 import { addAndEvaluateTopics, runIdeaCycle } from '@/lib/explainers/ideas/cycle';
 import {
@@ -94,6 +94,7 @@ const candidate = (n: number): AnalogyCandidate => ({
     { analogy: 'other', concept: 'another part' },
     { analogy: 'the bell', concept: 'the signal' },
   ],
+  breaks: 'It never says why it rang.',
 });
 
 /** A gap candidate that passes the code checks: 26 words, ends on its question, no term, nothing from the analogy. */
@@ -108,7 +109,7 @@ type JevAnswers = {
   /** p(the golden example teaches the topic's concept); default 0.1. */
   golden?: (concept: string, title: string) => number;
   /** The three gates' p per candidate, by the analogy text Jev reads (its name is the first line); default all 0.1. */
-  gates?: (analogy: string) => Partial<Record<'false_mapping' | 'is_the_system' | 'real_names', number>>;
+  gates?: (analogy: string) => Partial<Record<'false_part' | 'false_cause' | 'missing_step' | 'is_the_system' | 'real_names', number>>;
   /** p(a is more repeatable than b), by the two analogy texts; default 0.5. */
   compare?: (a: string, b: string) => number;
   gap?: (line: string) => number;
@@ -137,8 +138,10 @@ function stubJev(scores: Record<string, Scores>, same: [string, string][] = [], 
           ? 'gate'
           : keys[0] === 'same_concept'
             ? 'golden'
-            : keys[0] === 'false_mapping'
+            : keys[0] === 'false_cause'
               ? 'analogy_gates'
+            : keys[0] === 'false_part'
+              ? 'analogy_row'
               : keys[0] === 'a_over_b'
                 ? 'compare'
             : keys[0] === 'false_claim'
@@ -153,8 +156,8 @@ function stubJev(scores: Record<string, Scores>, same: [string, string][] = [], 
       for (const key of keys) {
         if (setId === 'golden') {
           answers[key] = { type: 'noul', noul: golden(s.example_concept as string, s.topic_title as string) };
-        } else if (setId === 'analogy_gates') {
-          answers[key] = { type: 'noul', noul: gates(s.analogy as string)[key as 'false_mapping'] ?? 0.1 };
+        } else if (setId === 'analogy_gates' || setId === 'analogy_row') {
+          answers[key] = { type: 'noul', noul: gates(s.analogy as string)[key as 'false_cause'] ?? 0.1 };
         } else if (setId === 'compare') {
           answers[key] = { type: 'noul', noul: compare(s.a as string, s.b as string) };
         } else if (setId === 'gap') {
@@ -419,12 +422,14 @@ test('Jev logs and costs land in the explainers tables', async () => {
   // First topic: 2 scoring calls (empty history, no gate). Second: 1 gate + 2 scoring.
   // Both made the pool, so each also had its 13 golden examples matched, its 2 named analogies gated
   // and compared both ways (EX3-123, EX3-124). 4.3: no curiosity gap is written in the idea phase. Ideas coverage:
-  // each topic that makes the pool also gets the altitude check (one idea_scoring call each).
-  assert.equal(logs[0].n, 41);
+  // each topic that makes the pool also gets the altitude check (one idea_scoring call each). Gates v3 (EX4-192):
+  // each gated analogy also gets one row-gate call per mapping row (3 rows: 12 more).
+  assert.equal(logs[0].n, 53);
   assert.deepEqual(costs, [
     { component: 'analogy_compare', n: 4 },
     { component: 'analogy_gates', n: 4 },
     { component: 'analogy_golden_match', n: 26 },
+    { component: 'analogy_row_gate', n: 12 },
     { component: 'duplicate_gate', n: 1 },
     { component: 'idea_scoring', n: 6 },
   ]);
@@ -449,7 +454,8 @@ test('duplicate of a pool topic: Stage 2 finds it in batches of five, the better
     [
       ['gate', 1], ['pairs', 5], ['pairs', 2], ['scoring', 1], ['scoring', 6], ['altitude', 1],
       ...Array.from({ length: 13 }, () => ['golden', 1]),
-      ['analogy_gates', 3], ['analogy_gates', 3], ['compare', 1], ['compare', 1],
+      ...Array.from({ length: 2 }, () => [['analogy_gates', 4], ['analogy_row', 1], ['analogy_row', 1], ['analogy_row', 1]]).flat(),
+      ['compare', 1], ['compare', 1],
     ],
   );
   const loser = (await listTopics(db, ['displaced']))[0];
@@ -769,20 +775,27 @@ test('the worker retries a failed or thrown night after the delay, at most twice
 const registerText = () => fs.readFileSync(path.join(process.cwd(), 'planning', 'Explainer Reels', 'DECISIONS.md'), 'utf8');
 
 test('analogy writer v8 is the golden-set prompt, with the no-real-names line and JSON output (EX3-123)', () => {
-  assert.equal(ANALOGY_WRITER_VERSION, 'analogy-writer-v14');
+  assert.equal(ANALOGY_WRITER_VERSION, 'analogy-writer-v15');
   assert.equal(ANALOGY_CALLS, 2);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /^You write the analogy at the heart of a one-minute "AI 101" reel/);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /Your goal is the highest-retention analogy for the concept: one a viewer gets at once, remembers a week later, and repeats to a friend\./);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- Its name is the whole picture\./);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- It is one idea, not a scene\./);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- That thing's single defining trait is the concept's defining trait\./);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- It shows what the Lesson says the viewer leaves with: the concept working, or, when the Lesson is a cause or a failure, that happening\. Other limits and edge cases stay out\./);
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- It shows what the Lesson says the viewer leaves with: the concept working, or, when the Lesson is a cause or a failure, that happening\. Other limits and edge cases stay out of the explanation\./);
+  // Gates v3 (EX4-192): true where it maps, honest where it breaks, judged against the Lesson; a third call hears why.
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /HARD CONSTRAINT: it is true where it maps and honest where it breaks, judged against the Lesson/);
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /HARD CONSTRAINT: when the message lists rejected analogies with why each failed, write a new analogy free of those faults\./);
+  assert.equal(
+    analogyWriterUserMessage('RAG', 'Explain RAG.', null, {}, [{ name: 'The librarian', misses: ['it leaves out a step the lesson depends on'] }]),
+    'Concept: RAG\nLearning objective: Explain RAG.\nRejected analogies (write a new one free of these faults):\n- The librarian: it leaves out a step the lesson depends on',
+  );
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- It names no real company, store or product, no real person, and no character from a film, show or book\./);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /They show the standard, not a template/);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /Return JSON matching the schema: name, explanation \(two or three sentences\), and mapping \(three to six rows, most important first/);
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /Return JSON matching the schema: name, explanation \(two or three sentences\), mapping \(three to six rows, most important first, the first being the defining trait/);
   // The staged-scene writer's machinery is gone.
   assert.doesNotMatch(ANALOGY_WRITER_INSTRUCTIONS, /\bhook\b|critter|HARD CONSTRAINTS|candidates as JSON|<theme_brief>/);
-  assert.deepEqual([...ANALOGY_SCHEMA.required], ['name', 'explanation', 'mapping']);
+  assert.deepEqual([...ANALOGY_SCHEMA.required], ['name', 'explanation', 'mapping', 'breaks']);
   assert.deepEqual([...ANALOGY_SCHEMA.properties.mapping.items.required], ['analogy', 'concept']);
 });
 
@@ -825,8 +838,8 @@ test('the analogy writer is Opus-ready: structured output, the cached golden pro
 });
 
 test('the writer reply: a name, an explanation and a mapping, or the call fails', async () => {
-  const reply = { name: ' The restaurant buzzer ', explanation: 'It buzzes. You stop asking.', mapping: [{ analogy: ' the buzzer ', concept: 'the webhook call' }] };
-  assert.deepEqual(parseAnalogy(reply), { name: 'The restaurant buzzer', explanation: 'It buzzes. You stop asking.', mapping: [{ analogy: 'the buzzer', concept: 'the webhook call' }] });
+  const reply = { name: ' The restaurant buzzer ', explanation: 'It buzzes. You stop asking.', mapping: [{ analogy: ' the buzzer ', concept: 'the webhook call' }], breaks: ' A buzzer carries no message. ' };
+  assert.deepEqual(parseAnalogy(reply), { name: 'The restaurant buzzer', explanation: 'It buzzes. You stop asking.', mapping: [{ analogy: 'the buzzer', concept: 'the webhook call' }], breaks: 'A buzzer carries no message.' });
   assert.throws(() => parseAnalogy({ candidates: [] }), /a name, an explanation and a mapping/);
   const calls: unknown[] = [];
   const client = {
@@ -856,14 +869,56 @@ test('the code checks: two or three sentences, three to six rows, the term never
   assert.deepEqual(analogyCheckProblems({ ...candidate(1), mapping: [{ analogy: 'the bell', concept: 'the webhook call' }, ...candidate(1).mapping] }, 'webhook'), []);
 });
 
+test('gates v3 cut a false row and keep the analogy, unless it is the core or too few true rows are left (EX4-192)', () => {
+  const rows = candidate(1).mapping;
+  assert.equal(MIN_TRUE_ROWS, 2);
+  // A false third row is cut; the analogy passes on its two true rows.
+  const one = cutFalseRows(rows, [0.1, 0.2, 0.8]);
+  assert.deepEqual(one.kept, rows.slice(0, 2));
+  assert.deepEqual(one.cut, [rows[2]]);
+  assert.deepEqual(one.misses, []);
+  // The first row is the defining trait: false there fails the analogy.
+  assert.match(cutFalseRows(rows, [0.7, 0.1, 0.1]).misses.join(), /first row, the defining trait, is untrue/);
+  // Two of three false: one true row is too few.
+  assert.match(cutFalseRows(rows, [0.1, 0.9, 0.9]).misses.join(), /only 1 true row would be left/);
+  // Nothing false: nothing cut.
+  assert.deepEqual(cutFalseRows(rows, [0.1, 0.1, 0.1]), { kept: rows, cut: [], misses: [] });
+  // The brief names where it breaks and the cut rows, so the director never stages them.
+  const md = analogyMarkdown({ ...candidate(1), mapping: one.kept, cut: one.cut });
+  assert.match(md, /Where it stops matching: It never says why it rang\. The reel never leans on this\./);
+  assert.match(md, /Cut as untrue \(never staged or said\):\n- the bell: the signal/);
+  // Where it breaks is a code check.
+  assert.match(analogyCheckProblems({ ...candidate(1), breaks: ' ' }, 'webhook').join(), /does not say where it stops matching/);
+});
+
+test('nothing passes: the fallback ranks truth first and ships the pick with its false rows cut, named for the fix pass (EX4-192)', () => {
+  const g = (over: Partial<Record<string, number>>, rows: number[]) => ({ false_cause: 0.1, missing_step: 0.1, is_the_system: 0.1, real_names: 0.1, ...over, rows });
+  const core = { ...candidate(1), mapping: candidate(1).mapping.slice(1), cut: [candidate(1).mapping[0]] };
+  const cause = { ...candidate(2) };
+  const cutOne = { ...candidate(3), mapping: candidate(3).mapping.slice(0, 2), cut: [candidate(3).mapping[2]] };
+  const note = {
+    version: 'analogy-writer-v15',
+    golden_hidden: [],
+    // A false core and a false cause each lose to a real name with one cut row: truth comes first.
+    candidates: [
+      { analogy: core, gates: g({}, [0.9, 0.1, 0.1]), misses: ['core'] },
+      { analogy: cause, gates: g({ false_cause: 0.8 }, [0.1, 0.1, 0.1]), misses: ['cause'] },
+    ],
+    third: { analogy: cutOne, gates: g({ real_names: 0.9 }, [0.1, 0.1, 0.9]), misses: ['it names a real brand, person or character'] },
+    below_bar: true as const,
+    checked_at: 'now',
+  };
+  assert.deepEqual(leastBadAnalogy(note), { analogy: cutOne, misses: ['it names a real brand, person or character', cutRowMiss(candidate(3).mapping[2])] });
+});
+
 test('the pick rules: names match loosely, gates fail at 0.5, the swapped-order score is the mean of both readings', () => {
   assert.equal(normalizeAnalogyName('The Restaurant Buzzer!'), 'restaurant buzzer');
   assert.equal(sameAnalogy({ name: 'The restaurant buzzer' }, { name: 'restaurant buzzer' }), true);
   assert.equal(sameAnalogy({ name: 'The restaurant buzzer' }, { name: 'The club bouncer' }), false);
   assert.equal(ANALOGY_GATE_MAX, 0.5);
-  assert.deepEqual(gateMisses({ false_mapping: 0.1, is_the_system: 0.2, real_names: 0.3 }), []);
-  assert.deepEqual(gateMisses({ false_mapping: 0.5, is_the_system: 0.2, real_names: 0.9 }), [
-    'its mapping teaches something false or misleading',
+  assert.deepEqual(gateMisses({ false_cause: 0.1, missing_step: 0.1, is_the_system: 0.2, real_names: 0.3 }), []);
+  assert.deepEqual(gateMisses({ false_cause: 0.5, missing_step: 0.1, is_the_system: 0.2, real_names: 0.9 }), [
+    'it shows the lesson happening for a different reason than the real one',
     'it names a real brand, person or character',
   ]);
   // A over B 0.8, B over A 0.4: A scores 0.7 and wins.
@@ -898,7 +953,7 @@ test("a topic that makes the pool gets its named analogy from two Opus calls and
   const webhooks = (await getTopic(db, results[0].topicId))!;
   const note = await noteOf(db, results[0].topicId);
   assert.ok('pick' in note);
-  assert.equal(note.version, 'analogy-writer-v14');
+  assert.equal(note.version, 'analogy-writer-v15');
   assert.deepEqual(note.golden_hidden, ['webhook']);
   assert.equal(note.candidates.length, 2);
   assert.equal(note.pick, 1);
@@ -915,7 +970,7 @@ test("a topic that makes the pool gets its named analogy from two Opus calls and
 
   assert.equal(
     analogyMarkdown(topicAnalogy(webhooks)!),
-    'Name: Thing 2\n\nThing 2 rings when something happens. Nobody has to keep checking.\n\n| Analogy | Concept |\n|---|---|\n| thing 2 | the real part |\n| other | another part |\n| the bell | the signal |\n\nRows are most important first; the reel maps the first three or four.',
+    'Name: Thing 2\n\nThing 2 rings when something happens. Nobody has to keep checking.\n\n| Analogy | Concept |\n|---|---|\n| thing 2 | the real part |\n| other | another part |\n| the bell | the signal |\n\nRows are most important first; the reel maps the first three or four.\n\nWhere it stops matching: It never says why it rang. The reel never leans on this.',
   );
   // ai_focus is stored in jev_notes and counted in the weighted score (EX3-73).
   assert.equal((webhooks.jev_notes as { ai_focus?: number }).ai_focus, 2);
@@ -934,6 +989,7 @@ test("a topic that makes the pool gets its named analogy from two Opus calls and
     { vendor: 'jev', component: 'analogy_compare', n: 2 },
     { vendor: 'jev', component: 'analogy_gates', n: 2 },
     { vendor: 'jev', component: 'analogy_golden_match', n: 13 },
+    { vendor: 'jev', component: 'analogy_row_gate', n: 6 },
     { vendor: 'anthropic', component: 'analogy_writer', n: 2 },
   ]);
 
@@ -992,7 +1048,7 @@ test('one candidate passes: it wins; a gate or a code check fails the other', as
 test('neither passes: a third call; it passes, it wins', async () => {
   const { db } = await scratchExplainersDb();
   const ideas = stubIdeas();
-  const { transport } = stubJev({ Webhooks: STRONG }, [], { gates: (a) => (a.startsWith('Thing 3') ? {} : { false_mapping: 0.7 }) });
+  const { transport } = stubJev({ Webhooks: STRONG }, [], { gates: (a) => (a.startsWith('Thing 3') ? {} : { false_cause: 0.7 }) });
   const [result] = await addAndEvaluateTopics({ db, jevTransport: transport, ideaModel: ideas }, [{ title: 'Webhooks', origin: 'manual' }]);
   assert.equal(ideas.analogyCalls.length, 3);
   assert.deepEqual(ideas.analogyCalls[2].hidden, ideas.analogyCalls[0].hidden, 'the third call sees the same examples');
