@@ -194,9 +194,9 @@ export type AnalogyNote =
   | { version: string; error: string; failed_at: string };
 
 /**
- * Lesson altitude (ideas-coverage PLAN.md, Contract): `unfamiliar` (the definition and how it works is the payload),
- * `familiar` (the definition is an anchor; the payload is the mechanism, cause or failure behind it), `embedded`
- * (placed in its system around the definition).
+ * Lesson altitude (ideas-coverage PLAN.md, Contract; EX4-190): the definition is always a one-line anchor. `unfamiliar`
+ * (how it works is the payload), `familiar` (the payload is the mechanism, cause, failure or connection behind the word),
+ * `embedded` (the payload is the concept's job in the system the viewer knows).
  */
 export const LESSON_ALTITUDES = ['unfamiliar', 'familiar', 'embedded'] as const;
 export type LessonAltitude = (typeof LESSON_ALTITUDES)[number];

@@ -34,21 +34,22 @@ loose. Then write the beats around it.
 
 ### The lesson frame
 
-Every reel teaches the definition (beats 2 and 5), whatever the frame says. The frame says what the
-reel teaches past it:
+A reel teaches understanding, not a definition: how the concept works and why it matters to the
+viewer. The definition is the anchor, one line at beat 2, restated with the analogy at beat 5 (the
+dictionary card). The frame says what the reel teaches:
 - **Payload** is the one line the viewer leaves with: it is the teaching truth's line. The reel
   teaches it, and beat 7's takeaway lands on it in your own words, as what it means for the viewer
   (§ 7).
-- **Altitude** says where the viewer's understanding already ends, and so how far past the
-  definition the reel goes:
-  - `unfamiliar`: the definition and how it works is the lesson. Beats 5 and 6 show the mechanism
-    working.
-  - `familiar`: the definition is a quick anchor and the lesson is the mechanism, cause or failure
-    behind it. Beat 2 stays brief, and beat 5's why, beat 6 and beat 7 carry that mechanism, cause
-    or failure.
-  - `embedded`: the reel places the concept in its system as well as defining it. Beat 5's why or
-    beat 6 must show what the concept connects to, as the Map position says.
-- **Map position** is where the concept sits among the things around it; its meaning is kept.
+- **Altitude** says where the viewer's understanding already ends, and so what the lesson is:
+  - `unfamiliar`: how it works is the lesson. Beats 5 and 6 show the mechanism working.
+  - `familiar`: the lesson is the mechanism, cause or failure behind the word they know, or how it
+    connects to things they know. Beat 5's why, beat 6 and beat 7 carry it.
+  - `embedded`: the lesson is the concept's job in the system they know. Beat 5's why or beat 6
+    must show what the concept connects to, as the Map position says.
+- **Map position** is where the concept meets the viewer: a moment or thing in their own life
+  and/or the system it belongs to. It shapes the spine without being it: beat 6's real example
+  comes from where the Map places the concept whenever a true, tiny one is there, and beat 7's
+  takeaway lands there. Its meaning is kept.
 
 How much screen time each of these gets is a craft call inside the beats' jobs and word ranges;
 the beats never change. With no `## Lesson frame`, judge the line, the depth and the context
@@ -144,8 +145,9 @@ seen: never lean on an earlier topic's term.
   one place the analogy and the example meet, and only on that trait.
 - **HARD CONSTRAINT: end on what the concept means for the viewer, in real terms** (`minimums.md`
   7): a takeaway they can use or recognise, never a repeat of beat 2's or beat 5's sentence. With a
-  lesson frame, it lands on the Payload (§ The lesson frame); when the Payload is the definition and
-  how it works, the takeaway says what that lets the viewer do or recognise.
+  lesson frame, it lands on the Payload, where the Map position places the concept (§ The lesson
+  frame); when the Payload is how it works, the takeaway says what that lets the viewer do or
+  recognise there.
 
 ### 8 · The close
 - Built by code (the kit's `close.js`). Copy the skeleton's frame 8 block as it is; it has no line

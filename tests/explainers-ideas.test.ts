@@ -769,7 +769,7 @@ test('the worker retries a failed or thrown night after the delay, at most twice
 const registerText = () => fs.readFileSync(path.join(process.cwd(), 'planning', 'Explainer Reels', 'DECISIONS.md'), 'utf8');
 
 test('analogy writer v8 is the golden-set prompt, with the no-real-names line and JSON output (EX3-123)', () => {
-  assert.equal(ANALOGY_WRITER_VERSION, 'analogy-writer-v13');
+  assert.equal(ANALOGY_WRITER_VERSION, 'analogy-writer-v14');
   assert.equal(ANALOGY_CALLS, 2);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /^You write the analogy at the heart of a one-minute "AI 101" reel/);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /Your goal is the highest-retention analogy for the concept: one a viewer gets at once, remembers a week later, and repeats to a friend\./);
@@ -898,7 +898,7 @@ test("a topic that makes the pool gets its named analogy from two Opus calls and
   const webhooks = (await getTopic(db, results[0].topicId))!;
   const note = await noteOf(db, results[0].topicId);
   assert.ok('pick' in note);
-  assert.equal(note.version, 'analogy-writer-v13');
+  assert.equal(note.version, 'analogy-writer-v14');
   assert.deepEqual(note.golden_hidden, ['webhook']);
   assert.equal(note.candidates.length, 2);
   assert.equal(note.pick, 1);
@@ -1053,8 +1053,8 @@ test('a writer call that fails is a failed candidate; a failed pass is recorded 
 });
 
 test('the idea generator writes one idea per assigned syllabus topic (curriculum); both write the term (EX3-86)', () => {
-  assert.equal(IDEA_GENERATOR_VERSION, 'idea-generator-v12');
-  assert.equal(SCOPE_WRITER_VERSION, 'scope-writer-v7');
+  assert.equal(IDEA_GENERATOR_VERSION, 'idea-generator-v13');
+  assert.equal(SCOPE_WRITER_VERSION, 'scope-writer-v8');
   for (const prompt of [IDEA_GENERATOR_INSTRUCTIONS, SCOPE_WRITER_INSTRUCTIONS]) assert.ok(prompt.includes(TERM_RULE));
   assert.match(IDEA_GENERATOR_INSTRUCTIONS, /exactly one idea for each syllabus topic in the user message, in the same order/);
   assert.match(IDEA_GENERATOR_INSTRUCTIONS, /The term is the assigned topic's term, copied exactly/);
@@ -1222,4 +1222,26 @@ test('no gap can be picked: one retry told why, then below the bar; the topic st
   const topic = (await getTopic(db, seeded.topicId))!;
   assert.equal(topic.status, 'pool');
   assert.equal(topicGap(topic, pickedAnalogy), null);
+});
+
+test('ideas teach understanding: the definition is an anchor, the scope reaches out, the map places it (EX4-190)', async () => {
+  const g = await import('@/lib/explainers/ideas/generator');
+  assert.match(g.LESSON_FRAME_RULE, /teaches understanding, not a definition/);
+  assert.match(g.LESSON_FRAME_RULE, /never the definition restated/);
+  assert.match(g.LESSON_FRAME_RULE, /map_position: 1 to 2 sentences/);
+  assert.match(g.LESSON_FRAME_RULE, /Name a specific place, never a category/);
+  assert.ok(g.LESSON_FRAME_RULE.includes(g.ALTITUDE_RULE) && g.PAYLOAD_REWRITER_INSTRUCTIONS.includes(g.ALTITUDE_RULE));
+  assert.doesNotMatch(g.TERM_RULE, /stops short|broader concept/);
+  assert.match(g.TERM_RULE, /reaches out to the layers/);
+  for (const p of [g.IDEA_GENERATOR_INSTRUCTIONS, g.SCOPE_WRITER_INSTRUCTIONS, g.PAYLOAD_REWRITER_INSTRUCTIONS]) assert.doesNotMatch(p, /past the definition|teaches the term's plain definition/);
+});
+
+test('the analogy writer sees the title, altitude and map, ranked below the analogy\'s strength (EX4-190)', async () => {
+  const g = await import('@/lib/explainers/ideas/generator');
+  assert.match(g.ANALOGY_WRITER_INSTRUCTIONS, /never trade any of the analogy's strength for them/);
+  const msg = g.analogyWriterUserMessage('binary', 'Explain binary.', 'Every program reaches the chip as 0s and 1s.', { title: 'Why 1s and 0s?', altitude: 'familiar', map: 'Under every app you tap.' });
+  assert.equal(msg, 'Concept: binary\nLearning objective: Explain binary.\nLesson: Every program reaches the chip as 0s and 1s.\nTitle: Why 1s and 0s?\nAltitude: familiar\nMap: Under every app you tap.');
+  assert.equal(g.analogyWriterUserMessage('binary', 'Explain binary.'), 'Concept: binary\nLearning objective: Explain binary.');
+  const params = g.analogyWriterParams({ model: 'm', term: 'binary', scope: 's', hidden: [], payload: 'p', context: { map: 'Under every app.' } });
+  assert.match(JSON.stringify(params.messages), /Map: Under every app\./);
 });

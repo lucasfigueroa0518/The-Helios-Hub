@@ -191,7 +191,7 @@ export type AnalogyDeps = {
   now?: Date;
 };
 
-type AnalogyTopic = Pick<TopicRow, 'id' | 'title' | 'scope' | 'term'> & { lesson_payload?: string | null; jev_notes?: TopicRow['jev_notes'] };
+type AnalogyTopic = Pick<TopicRow, 'id' | 'title' | 'scope' | 'term'> & { lesson_payload?: string | null; lesson_altitude?: string | null; lesson_map?: string | null; jev_notes?: TopicRow['jev_notes'] };
 
 /** Why a candidate is refused when an earlier render of this topic already used it (Regenerate, 2026-11-08). */
 export const RETIRED_MISS = 'an earlier render of this topic used this analogy, and Regenerate retired it';
@@ -250,7 +250,10 @@ async function writeOne(deps: AnalogyDeps, topic: AnalogyTopic, hidden: string[]
   const term = topic.term?.trim() || topic.title;
   let candidate: AnalogyCandidate;
   try {
-    const response = await deps.ideaModel.writeAnalogy({ model: deps.model, term, scope, hidden, payload: topic.lesson_payload });
+    const response = await deps.ideaModel.writeAnalogy({
+      model: deps.model, term, scope, hidden, payload: topic.lesson_payload,
+      context: { title: topic.title, altitude: topic.lesson_altitude, map: topic.lesson_map },
+    });
     await recordCost(deps.db, {
       jobId: deps.jobId ?? null,
       ideaCycleId: deps.ideaCycleId ?? null,
