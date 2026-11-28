@@ -67,7 +67,7 @@ async function stories(q: HubQuery, specs: StorySpec[]): Promise<ScoredStory[]> 
     const id = rows[0]!.id;
     if (s.score != null) {
       const result = { kind: 'field-notes-score', score: s.score, tags: { leaf: 'coding_agent_feature', want: s.want ?? 'faster', tier: 'middle', purposes: ['professional'], fresh: true }, answers: { about_ai: 1 } };
-      await q(`INSERT INTO intake.scores (story_id, scorecard, version, member_hash, answers, result) VALUES ($1::uuid, 'field-notes-score', 'field-notes-score@3', 'h', '{}'::jsonb, $2::jsonb)`, [id, JSON.stringify(result)]);
+      await q(`INSERT INTO intake.scores (story_id, scorecard, version, member_hash, answers, result) VALUES ($1::uuid, 'field-notes-score', 'field-notes-score@4', 'h', '{}'::jsonb, $2::jsonb)`, [id, JSON.stringify(result)]);
     }
     const m = { ...member(s), storyId: id };
     out.push({ id, representativeKey: s.key, headline: s.headline, firstSeenAt: NOW, lastJoinedAt: NOW, mergedInto: null, members: [m], scores: {}, eventDate: m.publishTime, yours: false });
@@ -104,10 +104,10 @@ async function run(query: HubQuery, engine: StubEngine) {
 }
 
 const SPECS: StorySpec[] = [
-  { key: 'https://code.claude.com/docs/en/changelog#review', sourceId: 'claude-code-changelog', headline: 'Alpha review command', score: 0.9, want: 'faster' },
-  { key: 'https://developers.openai.com/codex/changelog#plans', sourceId: 'field-notes:codex-changelog', headline: 'Beta plan mode', score: 0.8, want: 'better' },
-  { key: 'https://cursor.com/changelog/bugbot', sourceId: 'cursor-changelog', headline: 'Gamma bug finder', score: 0.7, want: 'newly_possible' },
-  { key: 'https://github.com/google-gemini/gemini-cli/releases#hooks', sourceId: 'gemini-cli-releases', headline: 'Delta hooks', score: 0.6, want: 'cheaper' },
+  { key: 'https://code.claude.com/docs/en/changelog#review', sourceId: 'claude-app-release-notes', headline: 'Alpha review command', score: 0.9, want: 'faster' },
+  { key: 'https://developers.openai.com/codex/changelog#plans', sourceId: 'field-notes:gemini-app-release-notes', headline: 'Beta plan mode', score: 0.8, want: 'better' },
+  { key: 'https://cursor.com/changelog/bugbot', sourceId: 'simon-willison', headline: 'Gamma bug finder', score: 0.7, want: 'newly_possible' },
+  { key: 'https://github.com/google-gemini/gemini-cli/releases#hooks', sourceId: 'workspace-gemini-updates', headline: 'Delta hooks', score: 0.6, want: 'cheaper' },
 ];
 
 test('intake mode: no collect and no scoring; candidate tips come from the stored scores with the same columns', async () => {
@@ -116,10 +116,10 @@ test('intake mode: no collect and no scoring; candidate tips come from the store
   // A link already a tip (an earlier run's candidate): dropped, its row untouched.
   const storedKey = 'https://docs.example.com/already';
   const old: TipCandidate = { sourceUrl: storedKey, sourceKind: 'docs', sourceLabel: 'Old', publishedAt: null, item: {} as TipCandidate['item'], untrustedContent: `Old page\n\n${BODY}` };
-  await saveCandidateTip(query, old, 0.1, { leaf: 'technique', want: 'stay_current', tier: 'higher', purposes: [], fresh: false, questionSetVersion: 'field-notes-score@3' });
+  await saveCandidateTip(query, old, 0.1, { leaf: 'technique', want: 'stay_current', tier: 'higher', purposes: [], fresh: false, questionSetVersion: 'field-notes-score@4' });
   const list = await stories(query, [
     ...SPECS,
-    { key: storedKey, sourceId: 'claude-code-changelog', headline: 'Old page again', score: 0.95 },
+    { key: storedKey, sourceId: 'claude-app-release-notes', headline: 'Old page again', score: 0.95 },
     { key: 'https://example.com/not-a-field-notes-source', sourceId: 'reels:A1', headline: 'Not ours', score: 0.99 },
   ]);
   const { deps, calls } = intakeDeps('intake', async () => list);
@@ -151,12 +151,12 @@ test('intake mode: no collect and no scoring; candidate tips come from the store
   assert.equal(Number(alpha.score), 0.9);
   assert.deepEqual(
     { kind: alpha.source_kind, label: alpha.source_label, leaf: alpha.leaf, want: alpha.want, tier: alpha.tier, purposes: alpha.purposes, fresh: alpha.fresh, version: alpha.score_version },
-    { kind: 'docs', label: 'Claude Code changelog', leaf: 'coding_agent_feature', want: 'faster', tier: 'middle', purposes: ['professional'], fresh: true, version: 'field-notes-score@3' },
+    { kind: 'docs', label: 'Claude apps release notes', leaf: 'coding_agent_feature', want: 'faster', tier: 'middle', purposes: ['professional'], fresh: true, version: 'field-notes-score@4' },
   );
   assert.equal(alpha.untrusted_content, `Alpha review command\n\n${BODY}`);
   assert.equal(new Date(alpha.published_at).toISOString(), '2026-11-01T00:00:00.000Z');
   assert.equal(tips.find((t) => t.source_url === 'https://cursor.com/changelog/bugbot')!.source_kind, 'rss');
-  assert.equal(tips.find((t) => t.source_url === 'https://developers.openai.com/codex/changelog#plans')!.source_label, 'Codex changelog', "a 'field-notes:' prefix maps to the registry id");
+  assert.equal(tips.find((t) => t.source_url === 'https://developers.openai.com/codex/changelog#plans')!.source_label, 'Gemini app release notes', "a 'field-notes:' prefix maps to the registry id");
   assert.ok(!tips.some((t) => t.source_url === 'https://example.com/not-a-field-notes-source'));
 });
 
@@ -215,7 +215,7 @@ test('a failed intake read falls back to the legacy path; no intake wiring is th
 test('storyToCandidate maps a member back through SOURCE_REGISTRY, field-notes members first', () => {
   const base = { id: 's', representativeKey: 'k', headline: 'h', firstSeenAt: NOW, lastJoinedAt: NOW, mergedInto: null, scores: {}, eventDate: null, yours: false };
   const reelsFirst = member({ key: 'https://github.com/Owner/Repo/tree/main', sourceId: 'gh-mcp-server-topic', headline: 'Repo', family: 'reels' });
-  const c = storyToCandidate({ ...base, members: [reelsFirst, member({ key: 'https://cursor.com/changelog/x', sourceId: 'cursor-changelog', headline: 'X' })] });
+  const c = storyToCandidate({ ...base, members: [reelsFirst, member({ key: 'https://cursor.com/changelog/x', sourceId: 'simon-willison', headline: 'X' })] });
   assert.equal(c?.sourceUrl, 'https://cursor.com/changelog/x', "a 'field-notes' member wins over a shared one");
   const gh = storyToCandidate({ ...base, members: [reelsFirst] });
   assert.equal(gh?.sourceUrl, 'https://github.com/owner/repo', 'the key in Field Notes canonical form');
@@ -226,7 +226,7 @@ test('storyToCandidate maps a member back through SOURCE_REGISTRY, field-notes m
 
 test("storyToCandidate takes published_at from the item's Field Notes metadata, as the legacy collect stored it", () => {
   const base = { id: 's', representativeKey: 'k', headline: 'h', firstSeenAt: NOW, lastJoinedAt: NOW, mergedInto: null, scores: {}, eventDate: null, yours: false };
-  const plain = member({ key: 'https://cursor.com/changelog/y', sourceId: 'cursor-changelog', headline: 'Y' });
+  const plain = member({ key: 'https://cursor.com/changelog/y', sourceId: 'simon-willison', headline: 'Y' });
   const withMeta = { ...plain, fieldNotesMeta: { kind: 'changelog', label: 'Cursor changelog', item: { version: '1.2' }, enrich: null, publishedAt: '2026-10-20T00:00:00.000Z' } } as IntakeItem;
   const c = storyToCandidate({ ...base, members: [withMeta] });
   assert.equal(c?.publishedAt, '2026-10-20T00:00:00.000Z', 'the metadata date, not the item publish_time');
@@ -252,7 +252,7 @@ test('planTipPool keeps the best `target`: fills free room, a new tip displaces 
 
 test('intake refill tops the stored pool up to the target: the weakest waiting tip expires for a better story, a weaker story is left in the intake, pins are not counted', async () => {
   const { query } = await db();
-  const version = { questionSetVersion: 'field-notes-score@3' };
+  const version = { questionSetVersion: 'field-notes-score@4' };
   const tags = { leaf: 'coding_agent_feature', want: 'faster', tier: 'middle', purposes: [] as string[], fresh: true, ...version };
   const save = (url: string, score: number, t: Record<string, unknown> = tags) =>
     saveCandidateTip(query, { sourceUrl: url, sourceKind: 'docs', sourceLabel: 'Old', publishedAt: null, item: {} as TipCandidate['item'], untrustedContent: `Old\n\n${BODY}` }, score, t as unknown as Parameters<typeof saveCandidateTip>[3]);
@@ -262,8 +262,8 @@ test('intake refill tops the stored pool up to the target: the weakest waiting t
   ids.pinned = (await save('https://docs.example.com/pinned', 0.1))!;
   ids.oldVersion = (await save('https://docs.example.com/old-version', 0.95, { ...tags, questionSetVersion: 'field-notes-score@2' }))!;
   const list = await stories(query, [
-    { key: 'https://code.claude.com/docs/en/changelog#better', sourceId: 'claude-code-changelog', headline: 'Better one', score: 0.9 },
-    { key: 'https://code.claude.com/docs/en/changelog#weaker', sourceId: 'claude-code-changelog', headline: 'Weaker one', score: 0.2 },
+    { key: 'https://code.claude.com/docs/en/changelog#better', sourceId: 'claude-app-release-notes', headline: 'Better one', score: 0.9 },
+    { key: 'https://code.claude.com/docs/en/changelog#weaker', sourceId: 'claude-app-release-notes', headline: 'Weaker one', score: 0.2 },
   ]);
   const { deps } = intakeDeps('intake', async () => list);
   const found = await saveIntakeTips(query, deps, NOW, undefined, { target: 2, protectedIds: new Set([ids.pinned]) });

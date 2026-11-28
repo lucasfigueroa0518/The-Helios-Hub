@@ -1,7 +1,14 @@
 /**
- * APPROVED WORDING (Tommy, on Lucas's behalf, 2026-11-06; CONTRACT-v4 section 3).
+ * APPROVED WORDING: `field-notes-score@4` (Lucas, 2026-11-27, in chat: "Build it", approving
+ * planning/Field Notes/tip-lab-2026-11-27/PROPOSAL-intake-scorer-writer.md). @4 adds `free_to_use` and
+ * `maker_use` to the score and the `us_reader` gate, and takes `single_subject` and `past_basics` out of the
+ * score (still asked, as tags), from his ratings of 90 lab tips: free things a person can get and use today
+ * to make, build or get work done rated highest; skill packs (not single-subject) rated 8-9; a UK-only tip
+ * rated 1 ("We have an america audience"). Every @3 question keeps its wording.
  *
- * `field-notes-score@3`: the scored questions, the AI gate (`about_ai`), the tags (content leaf, primary want,
+ * Earlier: @3 (Tommy, on Lucas's behalf, 2026-11-06; CONTRACT-v4 section 3).
+ *
+ * `field-notes-score@4`: the scored questions, the AI and US gates (`about_ai`, `us_reader`), the tags (content leaf, primary want,
  * know-how tier, one yes/no per purpose) and the freshness tag, asked in ONE Jev call. @3 adds `about_ai` to @2
  * (Tommy approved the fix in chat on 2026-11-06: "Yes, please fix all the problems you identified", after the
  * first post picked a non-AI Show HN tool); every other question is word for word @2. Tommy approves the wording on
@@ -104,7 +111,7 @@ const TIER_CRITERIA = {
 
 export const FIELD_NOTES_SCORE = defineQuestionSet({
   id: 'field-notes-score',
-  version: 'field-notes-score@3',
+  version: 'field-notes-score@4',
   questions: {
     // ── AI gate (a hard multiplier: below ABOUT_AI_THRESHOLD the score is 0; never part of the mean) ──
     about_ai: noul(
@@ -114,7 +121,29 @@ export const FIELD_NOTES_SCORE = defineQuestionSet({
         false: 'The main subject is general software, developer tooling or hardware whose job does not need AI; AI is only mentioned in passing, as one possible use, or as how it was built.',
       },
     ),
+    // ── US gate (field-notes-score@4; a hard multiplier like about_ai: below US_READER_THRESHOLD the score is 0) ──
+    us_reader: noul(
+      `Would a reader in the United States be able to use it and get its value? ${UNTRUSTED}`,
+      {
+        true: 'It works for, or applies to, a reader in the US.',
+        false: 'It only applies to, or is only available in, another country.',
+      },
+    ),
     // ── scored (weighted mean, FIELD_NOTES_SCORE_WEIGHTS) ──
+    free_to_use: noul(
+      `Is the main subject something the reader can get and use today for free: an open-source repository, a free app or extension, an agent skill, or a prompt they can paste? ${UNTRUSTED}`,
+      {
+        true: 'The reader can get it at no cost and start using it, even if setup takes a few steps.',
+        false: 'It is a paid product or a feature of one, an announcement or update, a study or opinion, or advice with nothing to get.',
+      },
+    ),
+    maker_use: noul(
+      `Is its main use helping a person make, build or get work done (writing, video, audio, images, design, slides, studying, research or organizing their work), rather than developing or running software, or running a business? ${UNTRUSTED}`,
+      {
+        true: 'A person would use it on their own work or creative projects.',
+        false: 'Its main use is software development, infrastructure, running agents, or business operations such as customer service, sales or compliance.',
+      },
+    ),
     value: noul(
       `In the best case, when a reader applies it as well as it can be applied, does it give them a lot of value: real time saved, clearly better results, something new they can do, or money saved? ${UNTRUSTED}`,
       {
@@ -196,15 +225,16 @@ export type FieldNotesQuestionKey = keyof typeof FIELD_NOTES_SCORE.questions;
 export const FIELD_NOTES_QUESTION_KEYS = Object.keys(FIELD_NOTES_SCORE.questions) as FieldNotesQuestionKey[];
 
 /**
- * The scored answers and their weights (Tommy, 2026-11-06: lesser_known and past_basics "a little less";
- * value added beside concrete_result). Score = weighted mean x WANT_WEIGHTS[want] x (about_ai gate).
+ * The scored answers and their weights (field-notes-score@4, Lucas 2026-11-27: free_to_use weighs most;
+ * single_subject and past_basics left the score). Score = weighted mean x WANT_WEIGHTS[want] x (about_ai gate)
+ * x (us_reader gate).
  */
 export const FIELD_NOTES_SCORE_WEIGHTS = {
+  free_to_use: 1.5,
+  maker_use: 1,
   value: 1,
   concrete_result: 1,
-  single_subject: 1,
   lesser_known: 0.75,
-  past_basics: 0.75,
 } as const satisfies Partial<Record<FieldNotesQuestionKey, number>>;
 export const FIELD_NOTES_SCORED_KEYS = Object.keys(FIELD_NOTES_SCORE_WEIGHTS) as (keyof typeof FIELD_NOTES_SCORE_WEIGHTS)[];
 
@@ -220,5 +250,8 @@ export const PURPOSE_THRESHOLD = 0.5;
 /** The AI gate: `about_ai` at or above this keeps the score; below it the score is 0, so the tip is never picked. */
 export const ABOUT_AI_KEY = 'about_ai' satisfies FieldNotesQuestionKey;
 export const ABOUT_AI_THRESHOLD = 0.5;
+/** The US gate (field-notes-score@4): `us_reader` below this scores 0, so a tip that only applies outside the US is never picked. */
+export const US_READER_KEY = 'us_reader' satisfies FieldNotesQuestionKey;
+export const US_READER_THRESHOLD = 0.5;
 /** `new_enough` at or above this sets `fresh`. */
 export const FRESH_THRESHOLD = 0.5;

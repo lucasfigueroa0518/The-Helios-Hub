@@ -354,7 +354,7 @@ export const isFieldNotesScorecard = (card: Scorecard): card is FieldNotesScorec
   card.id === 'field-notes-score' && typeof (card as Partial<FieldNotesScorecard>).withQuery === 'function';
 
 /**
- * field-notes-score@3 on the story's one Field Notes member, through Field Notes' own scoreCandidate (wording
+ * field-notes-score@4 on the story's one Field Notes member, through Field Notes' own scoreCandidate (wording
  * unchanged). The body is enriched (README or linked page, per its source) only for an item this card scores, and
  * the enriched body is kept on the item. Never reads field_notes.tips (per-type state): Field Notes drops links it
  * already stored at pick time. The per-run cap (MAX_SCORED_PER_RUN, in scoringOrder) is applied by the run

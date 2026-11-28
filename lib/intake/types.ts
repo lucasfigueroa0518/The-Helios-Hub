@@ -128,7 +128,7 @@ export type ScorecardResult =
   | { kind: 'story-scoring'; status: 'qualified' | 'not-qualified' | 'skipped'; probSum: number; outletCount: number; answers: Record<string, number> }
   | { kind: 'major-news'; score: number }
   | { kind: 'story-builder'; score: number }
-  /** Phase 2: field-notes-score@3 on one 'field-notes' item (lib/field-notes/sources/score.ts scoreFromAnswers). */
+  /** Phase 2: field-notes-score@4 on one 'field-notes' item (lib/field-notes/sources/score.ts scoreFromAnswers). */
   | { kind: 'field-notes-score'; score: number; tags: import('@/lib/field-notes/sources/score').TipTags; answers: Record<string, number> };
 
 export type Scorecard = {
@@ -241,7 +241,7 @@ export type ScoredStory = IntakeStory & {
     'story-scoring': Extract<ScorecardResult, { kind: 'story-scoring' }>;
     'major-news': number;
     'story-builder': number;
-    /** Phase 2: the stored field-notes-score@3 result (score, tags, answers) of the story's Field Notes member. */
+    /** Phase 2: the stored field-notes-score@4 result (score, tags, answers) of the story's Field Notes member. */
     'field-notes-score': Extract<ScorecardResult, { kind: 'field-notes-score' }>;
   }>;
   /** Event date: a 'search' member's publish time (B6 happened_on), else the EARLIEST member publish time; null when none. */

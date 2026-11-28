@@ -234,7 +234,7 @@ test('SS-32: an AI Trivia deposit is never grouped: its own story, no pair call;
 
 test('FIELD_NOTES_CARD: Field Notes’ own version; scores one member, enriches only what it scores and keeps the enriched body', async () => {
   assert.equal(FIELD_NOTES_CARD.version, FIELD_NOTES_SCORE.version);
-  assert.equal(FIELD_NOTES_CARD.version, 'field-notes-score@3');
+  assert.equal(FIELD_NOTES_CARD.version, 'field-notes-score@4');
   const key = 'https://github.com/acme/rocket';
   await insertStory(uid(1));
   await insertItem(key, uid(1), {
