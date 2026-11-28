@@ -591,7 +591,7 @@ CREATE TABLE IF NOT EXISTS social_hub.caption_closings (
 CREATE INDEX IF NOT EXISTS caption_closings_type_created
     ON social_hub.caption_closings (type, created_at DESC);
 
--- One-box seeding (2026-11-04): a person types a sentence or two; an agent finds the source and files the idea. One row per
+-- One-box seeding (2026-11-04): a person types a sentence or two, and an agent finds the source and files the idea. One row per
 -- request so a placeholder card can show progress and a failure reason. Additive.
 CREATE TABLE IF NOT EXISTS social_hub.seed_requests (
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
