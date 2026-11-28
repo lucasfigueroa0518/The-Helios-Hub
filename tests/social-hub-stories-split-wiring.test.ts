@@ -64,7 +64,7 @@ test('every per-type record and calendar list has both new keys', () => {
     assert.ok(VERTICAL_LABELS[v], v);
     assert.deepEqual(CAPS[v], CAPS.stories, `${v} keeps the Stories revision caps`);
     assert.equal(descriptionFor(v)?.vertical, v);
-    assert.equal(isSeedable(v), false, `${v} has no seed path`);
+    assert.equal(isSeedable(v), true, `${v} is seedable through the one box`);
     assert.equal(isFeedSlot({ vertical: v, feedMode: null }), false);
     assert.deepEqual(SCHEDULE_ENTRIES.filter((e) => e.vertical === v).map((e) => e.series), [v]);
     assert.deepEqual(PLAN[v].map((w) => w.id), [v]);
@@ -115,7 +115,7 @@ const MEANS_MORNING_DOWNLOAD = new Set([
   'components/social-hub/calendar/CalendarScreen.tsx',
 ]);
 /** Builder B's files (CONTRACT §3), checked by B's own tests. */
-const OTHER_OWNER = /^(lib\/content-type\/posting\.ts|components\/content-type\/(TypeControls|StorySeedForm|ScheduleStrip)\.tsx|app\/api\/stories\/|app\/memes\/)/;
+const OTHER_OWNER = /^(lib\/content-type\/posting\.ts|components\/content-type\/(TypeControls|ScheduleStrip)\.tsx|app\/api\/stories\/|app\/memes\/)/;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
