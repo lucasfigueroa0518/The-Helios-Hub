@@ -54,7 +54,9 @@ test('registry: the dropped sources are gone', () => {
   for (const id of ['hacker-news', 'github-trending', 'openai-codex-readme', 'console-dev', 'openalternative', 'gh-open-data-topic', 'openai-news', 'cursor-agent-docs',
     // Dropped 2026-11-27 (tip lab): developer changelogs and prompting guides rated 1-4.
     'claude-code-changelog', 'codex-changelog', 'copilot-changelog', 'cursor-changelog', 'gemini-cli-releases', 'claude-api-release-notes',
-    'claude-prompting-guide', 'openai-prompting-guide', 'gemini-prompting-guide', 'claude-code-best-practices']) {
+    'claude-prompting-guide', 'openai-prompting-guide', 'gemini-prompting-guide', 'claude-code-best-practices',
+    // Dropped 2026-11-28 (Lucas): agent runtimes and memory tools are no longer kinds of tip.
+    'gh-local-llm', 'gh-ai-memory']) {
     assert.equal(ids.has(id), false, `${id} dropped`);
   }
   const text = JSON.stringify(SOURCE_REGISTRY.map((e) => ({ ...e, adapter: undefined, query: urlOf(e) })));
@@ -67,7 +69,7 @@ test('registry: the added sources are present at the audited URLs', () => {
   for (const id of ['workspace-gemini-updates', 'show-hn']) assert.equal(byId(id).type, 'adapter');
   assert.equal(byId('show-hn').enrich, 'linked-page');
   const queries = SOURCE_REGISTRY.filter((e) => e.type === 'github-search').map(urlOf);
-  for (const q of ['topic:ai-memory', 'topic:local-llm', 'topic:self-hosted topic:ai']) assert.ok(queries.some((x) => x.startsWith(q)), q);
+  for (const q of ['topic:self-hosted topic:ai']) assert.ok(queries.some((x) => x.startsWith(q)), q);
 });
 
 test('registry: the free-tool searches added 2026-11-27 (tip lab) query GitHub for free alternatives, local-first AI and Claude skills', () => {

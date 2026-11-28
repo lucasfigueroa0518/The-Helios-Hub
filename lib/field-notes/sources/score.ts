@@ -105,8 +105,10 @@ export function scoreFromAnswers(raw: Record<string, unknown>): TipTags & { scor
   // scores 0 however well it answers the rest.
   const aiGate = answers[ABOUT_AI_KEY]! >= ABOUT_AI_THRESHOLD ? 1 : 0;
   const usGate = answers[US_READER_KEY]! >= US_READER_THRESHOLD ? 1 : 0;
+  // A tip must fit one of the content kinds (Lucas, 2026-11-28): `none`, or no known kind, scores 0.
+  const leafGate = leaf.choice ? 1 : 0;
   return {
-    score: mean * wantWeight(want.choice) * aiGate * usGate,
+    score: mean * wantWeight(want.choice) * aiGate * usGate * leafGate,
     answers,
     leaf: leaf.choice,
     want: want.choice,

@@ -132,7 +132,7 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
     why: 'The reference set of Agent Skills with install commands.',
   },
   {
-    type: 'github-search', id: 'gh-claude-code-topic', label: 'GitHub: claude-code topic', kind: 'github', leaves: ['skill', 'repo_mcp', 'repo_automation'], vendor: 'Anthropic', verifiedOn: V,
+    type: 'github-search', id: 'gh-claude-code-topic', label: 'GitHub: claude-code topic', kind: 'github', leaves: ['skill', 'repo_mcp'], vendor: 'Anthropic', verifiedOn: V,
     query: 'topic:claude-code stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 1,669 repos, top results pushed the same day.',
@@ -140,7 +140,7 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
   },
   // ── OpenAI ──
   {
-    type: 'github-search', id: 'gh-openai-codex-topic', label: 'GitHub: openai-codex topic', kind: 'github', leaves: ['skill', 'repo_automation'], vendor: 'OpenAI', verifiedOn: V,
+    type: 'github-search', id: 'gh-openai-codex-topic', label: 'GitHub: openai-codex topic', kind: 'github', leaves: ['skill'], vendor: 'OpenAI', verifiedOn: V,
     query: 'topic:openai-codex stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 52 repos.',
@@ -162,7 +162,7 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
     why: 'Gemini features inside Docs, Sheets, Slides, Gmail and Meet that professionals use daily.',
   },
   {
-    type: 'github-search', id: 'gh-gemini-cli-topic', label: 'GitHub: gemini-cli topic', kind: 'github', leaves: ['repo_mcp', 'repo_automation'], vendor: 'Google', verifiedOn: V,
+    type: 'github-search', id: 'gh-gemini-cli-topic', label: 'GitHub: gemini-cli topic', kind: 'github', leaves: ['repo_mcp'], vendor: 'Google', verifiedOn: V,
     query: 'topic:gemini-cli stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 145 repos.',
@@ -198,21 +198,7 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
     why: 'MCP servers released this month that people are already picking up.',
   },
   {
-    type: 'github-search', id: 'gh-ai-memory', label: 'GitHub: ai-memory topic', kind: 'github', leaves: ['repo_memory'], vendor: 'any', verifiedOn: V,
-    query: 'topic:ai-memory stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
-    read: 'github-search adapter, recently updated first; README fetched per repo',
-    note: 'API 200; 67 repos (cognee, magic-context, screenpipe).',
-    why: 'Memory and knowledge tools: the only source aimed at the memory leaf.',
-  },
-  {
-    type: 'github-search', id: 'gh-local-llm', label: 'GitHub: local-llm topic', kind: 'github', leaves: ['repo_agent_runtime', 'repo_free_alternative'], vendor: 'any', verifiedOn: V,
-    query: 'topic:local-llm stars:>500', perPage: GITHUB_SEARCH_PER_PAGE,
-    read: 'github-search adapter, recently updated first; README fetched per repo',
-    note: 'API 200; 80 repos (qvac, Soup, row-bot).',
-    why: 'Run models on your own machine: agent runtimes and a free path off paid APIs.',
-  },
-  {
-    type: 'github-search', id: 'gh-self-hosted-ai', label: 'GitHub: self-hosted AI', kind: 'github', leaves: ['repo_free_alternative', 'repo_automation'], vendor: 'any', verifiedOn: V,
+    type: 'github-search', id: 'gh-self-hosted-ai', label: 'GitHub: self-hosted AI', kind: 'github', leaves: ['repo_free_alternative'], vendor: 'any', verifiedOn: V,
     query: 'topic:self-hosted topic:ai stars:>500', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 100 repos (onyx, CompanyOS, crw "Firecrawl alternative"); some general infra such as ClickHouse.',
@@ -234,7 +220,7 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
     why: 'Free alternatives that just appeared and are already being starred.',
   },
   {
-    type: 'github-search', id: 'gh-local-first-ai', label: 'GitHub: local-first AI apps', kind: 'github', leaves: ['repo_free_alternative', 'repo_automation'], vendor: 'any', verifiedOn: F,
+    type: 'github-search', id: 'gh-local-first-ai', label: 'GitHub: local-first AI apps', kind: 'github', leaves: ['repo_free_alternative'], vendor: 'any', verifiedOn: F,
     query: 'topic:local-first topic:ai stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 57 repos pushed since 2026-10-01 (genoffice, Dayflow, screenpipe, paperless-ai).',
@@ -249,14 +235,14 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
   },
   // ── Practitioners and launches ──
   {
-    type: 'adapter', id: 'show-hn', label: 'Show HN (50+ points)', kind: 'hn', leaves: ['repo_agent_runtime', 'repo_free_alternative', 'repo_automation'], vendor: 'any', verifiedOn: V, enrich: 'linked-page',
+    type: 'adapter', id: 'show-hn', label: 'Show HN (50+ points)', kind: 'hn', leaves: ['repo_free_alternative'], vendor: 'any', verifiedOn: V, enrich: 'linked-page',
     adapter: rss('show-hn', 'Show HN', 'https://hnrss.org/show?points=50'),
     read: 'rss adapter (hnrss); the linked page (or the linked repo\'s README) is fetched per item',
     note: '200, RSS; 20 dated Show HN items, mixed topics (Stroq agent audit, games); titles only until enriched.',
     why: 'Launches by the people who built them, past a points floor; scoring drops the off-topic ones.',
   },
   {
-    type: 'adapter', id: 'simon-willison', label: 'Simon Willison weblog', kind: 'rss', leaves: ['technique', 'repo_agent_runtime'], vendor: 'any', verifiedOn: V,
+    type: 'adapter', id: 'simon-willison', label: 'Simon Willison weblog', kind: 'rss', leaves: ['technique'], vendor: 'any', verifiedOn: V,
     adapter: rss('simon-willison', 'Simon Willison', 'https://simonwillison.net/atom/everything/'),
     read: 'rss adapter (Atom, updated daily)',
     note: '200, 117 KB Atom; updated 2026-11-06.',

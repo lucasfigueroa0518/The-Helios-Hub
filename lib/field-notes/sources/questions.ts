@@ -33,7 +33,7 @@ type Criterion = { means: string; not_for: string };
 const LEAF_CRITERIA = {
   repo_free_alternative: {
     means: 'An open-source repository whose main use is doing what a paid service does, for free.',
-    not_for: 'A repository whose main use is something else, even if it is also free.',
+    not_for: 'A repository whose main use is something else, even if it is also free, or a tool for running AI models or agents themselves, even when it replaces a paid service.',
   },
   repo_data: {
     means: 'An open-source repository whose main use is data: a dataset, a scraper or a curated collection of data.',
@@ -42,18 +42,6 @@ const LEAF_CRITERIA = {
   repo_mcp: {
     means: 'An open-source Model Context Protocol server or connector that lets an AI tool reach another app, service or data source.',
     not_for: 'A general agent framework, or a connector that is a closed feature of a paid product.',
-  },
-  repo_agent_runtime: {
-    means: 'An open-source agent framework, or a way to run AI models locally.',
-    not_for: 'A single connector, a single skill, or a tool built to automate one workflow.',
-  },
-  repo_automation: {
-    means: 'An open-source tool whose main use is automating a task or a workflow.',
-    not_for: 'A framework for building agents in general, or a connector to one service.',
-  },
-  repo_memory: {
-    means: 'An open-source tool whose main use is giving an AI tool memory, or organizing knowledge for it to use.',
-    not_for: 'A dataset, or a tool that only stores files.',
   },
   skill: {
     means: 'An agent skill: a packaged set of instructions, and sometimes scripts, that an AI agent loads to do one kind of task.',
@@ -68,10 +56,17 @@ const LEAF_CRITERIA = {
     not_for: 'A feature of a coding agent, or an open-source project.',
   },
   technique: {
-    means: 'A prompting or workflow practice that works across AI tools, stated by a vendor guide or a named practitioner the text cites.',
-    not_for: 'A feature of one product, or advice with no cited source.',
+    means: 'A prompting tip: a way to prompt or instruct an AI to get a better result, that works across AI tools, stated by a vendor guide or a named practitioner the text cites.',
+    not_for: 'A feature of one product, advice with no cited source, or a general work habit that is not about how to prompt or instruct an AI.',
   },
 } satisfies Record<ContentLeaf, Criterion>;
+
+/** The answer for a tip that fits no kind (Lucas, 2026-11-28: "A tip has to fit into one of those or it doesn't qualify"). It scores 0. */
+export const NO_LEAF = 'none';
+const NO_LEAF_CRITERION: Criterion = {
+  means: 'No kind above fits: for example an agent framework, a tool for running AI models locally, an automation or workflow tool, a memory or knowledge tool, or any other thing whose main job is not one of the kinds above.',
+  not_for: 'Anything that fits one of the kinds above; pick that kind instead.',
+};
 
 /** The wants tree. Rule: the benefit the viewer gets. One primary want. */
 const WANT_CRITERIA = {
@@ -173,11 +168,11 @@ export const FIELD_NOTES_SCORE = defineQuestionSet({
     // ── tags (never part of the score) ──
     leaf: choice(
       {
-        question: 'What is the reader pointed at? Pick the one kind that fits the main subject.',
+        question: 'What is the reader pointed at? Pick the one kind that fits the main subject, or none when no kind fits.',
         state: STATE,
         judge: `Judge by the main subject's job for the reader, not by the words the text uses. ${UNTRUSTED}`,
       },
-      LEAF_CRITERIA,
+      { ...LEAF_CRITERIA, [NO_LEAF]: NO_LEAF_CRITERION },
     ),
     want: choice(
       {

@@ -52,7 +52,7 @@ export const MAX_TECHNIQUE_TIPS = 2;
 const isTechniqueLeaf = (leaf: ContentLeaf | null | undefined): boolean => leaf === EVERGREEN_LEAF;
 /** The open-source repository leaves: at most maxRepoTips(post size) of them on one post (relaxed only to reach `minTotal`). */
 export const REPO_LEAVES = [
-  'repo_free_alternative', 'repo_data', 'repo_mcp', 'repo_agent_runtime', 'repo_automation', 'repo_memory',
+  'repo_free_alternative', 'repo_data', 'repo_mcp',
 ] as const satisfies readonly ContentLeaf[];
 /** The floor of the repo cap (the whole cap for posts of up to 5 tips). */
 export const MAX_REPO_TIPS = 2;

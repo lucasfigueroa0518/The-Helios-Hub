@@ -20,11 +20,11 @@ import {
   applyDarkenRaw, buildSlideHtml, colorPasses, contrastRatio, createMediaPipeDetectFaces, darkenAt, darkenSamples, decodeRaw,
   faceBoxesToRects, faceZone, fitProblemStrings, handStrokes, handSvg, handwriteWidth, lumStats, minSizes, planSlide, preparePhoto,
   rectsOverlap, relativeLuminance, renderSlide, sampleRegion, slideSeed, storeFieldNotesJpegs, tipBody, withBrowser, withCode,
-  TIP_HEADLINE_MAX_LINES, colorContrast, contrastBands, expandRect, hexLuminance, stackGeometry, textWidthPx, wrapLines, SAMPLE_PAD,
+  HAND_SIZE, TIP_HEADLINE_MAX_LINES, colorContrast, contrastBands, expandRect, hexLuminance, stackGeometry, textWidthPx, wrapLines, SAMPLE_PAD,
   type SlideInput, type SlideLayout,
 } from '@/lib/field-notes/render';
 import { draftToSlideInputs, layoutsToSlides } from '@/lib/field-notes/post';
-import { FOLLOW_HANDLE, type Rect } from '@/lib/field-notes/types';
+import { CONTENT_LEAVES, FOLLOW_HANDLE, LEAF_SLIDE_LABEL, type Rect } from '@/lib/field-notes/types';
 
 import {
   CENTRE_BAND, FACE_BOX, brightBusyPhoto, brightPhoto, brightSkyPhoto, centreBusyPhoto, darkPhoto, darkWithFace, exifRotatedPhoto, midPhoto, whitePhoto,
@@ -435,6 +435,19 @@ test('post: draftToSlideInputs makes 1 cover + N tip + 1 follow from the new Dra
   assert.equal(new Set(inputs.map((i) => i.seed)).size, 5);
   assert.equal(draftToSlideInputs({ draft, photos: ['c', 'a', 'b', 'd', 'f'].map(photo), coverHeadline: 'Three tips' })[0]!.headline, 'Three tips');
   assert.throws(() => draftToSlideInputs({ draft, photos: ['c', 'a', 'b', 'f'].map(photo) }), /needs 5 photos/);
+});
+
+test('post: each tip slide carries its category as a hand line over the headline (Lucas, 2026-11-28)', async () => {
+  const photo = (id: string) => ({ photoId: id, bytes: Buffer.alloc(0) });
+  const draft = { slides: [1, 2, 3].map((n) => ({ kind: 'tip' as const, headline: `Value ${n}`, body: `Body ${n}.`, name: `Tool ${n}`, tryIt: '', tipId: `t${n}` })), caption: 'c' };
+  const leaves = { t1: 'repo_mcp', t2: 'technique', t3: null } as const;
+  const inputs = draftToSlideInputs({ draft, photos: ['c', 'a', 'b', 'd', 'f'].map(photo), leaves });
+  assert.deepEqual(inputs.map((i) => i.label), [undefined, 'MCP', 'prompting tip', undefined, undefined], 'no leaf, no label; cover and Follow never');
+  assert.deepEqual(Object.keys(LEAF_SLIDE_LABEL).sort(), [...CONTENT_LEAVES].sort(), 'every kind has a slide label');
+  const layout = await planSlide({ kind: 'tip', photo: await brightPhoto(), ...TIP, label: 'free alternative' });
+  assert.deepEqual(layout.blocks.map((b) => [b.role, b.family]), [['hand', 'hand'], ['headline', 'heading'], ['body', 'body']]);
+  assert.equal(layout.blocks[0]!.text, 'free alternative');
+  assert.equal(layout.blocks[0]!.fontPx, HAND_SIZE.tip);
 });
 
 test('post: layoutsToSlides stores blocks with role, region, fill and darken; no marks', async () => {
