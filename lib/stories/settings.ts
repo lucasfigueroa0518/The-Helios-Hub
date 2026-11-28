@@ -7,7 +7,7 @@
  * `stories`, `ai_trivia`, `real_or_ai`) has its own approval, publishing-live and daily-cap switches, in the `types`
  * row. The old engine-wide rows (`publishing_live`, `daily_cap_usd`) are every type's fallback,
  * so a database that has only them behaves as before; the first per-type save writes all three types out. The
- * monthly watch and the models stay engine-wide.
+ * models stay engine-wide. There is no monthly watch (removed 2026-11-28); each type's daily cap is the guard.
  *
  * Settings standard (D16): approval is always required, so `require_approval` (engine-wide or per type) is read as
  * true whatever is stored. Each type's refill cap (D14) is `types[<type>].refill_cap_usd`.
@@ -49,8 +49,6 @@ export type StoriesSettings = {
   series: Record<Series, SeriesSettings>;
   /** Each Stories-format type's switches (SS-1); read with typeSettings. */
   types: Record<StoryVertical, TypeSettings>;
-  /** Checked before each build, like the reels watch (D-023); at or over it, a build is skipped. Engine-wide. */
-  monthlyWatchUsd: number;
   models: { copy: string; review: string };
 };
 
@@ -75,12 +73,11 @@ export const DEFAULT_SETTINGS: StoriesSettings = {
     real_or_ai: { enabled: true, auto: false, style: SERIES_STYLE.real_or_ai, window: { ...MORNING, days: [2, 6] } },
   },
   types: Object.fromEntries(STORY_VERTICALS.map((v) => [v, { ...DEFAULT_TYPE }])) as Record<StoryVertical, TypeSettings>,
-  monthlyWatchUsd: 25,
   // S-21: the latest Sonnet writes copy; S-33: Haiku 5.5 reviews renders.
   models: { copy: 'claude-sonnet-5-5', review: 'claude-haiku-5-5' },
 };
 
-type SettingKey = 'series' | 'types' | 'monthly_watch_usd' | 'daily_cap_usd' | 'models' | 'require_approval' | 'publishing_live';
+type SettingKey = 'series' | 'types' | 'daily_cap_usd' | 'models' | 'require_approval' | 'publishing_live';
 
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
@@ -117,8 +114,6 @@ export async function loadSettings(db: Queryable): Promise<StoriesSettings> {
         const v = (value as Partial<Record<Series, Partial<SeriesSettings>>>)[s];
         if (v) out.series[s] = { ...out.series[s], ...v, window: { ...out.series[s].window, ...(v.window ?? {}) } };
       }
-    } else if (key === 'monthly_watch_usd' && typeof value === 'number' && value > 0) {
-      out.monthlyWatchUsd = value;
     } else if (key === 'daily_cap_usd' && typeof value === 'number' && value > 0) {
       fallback.dailyCapUsd = value;
     } else if (key === 'publishing_live' && typeof value === 'boolean') {

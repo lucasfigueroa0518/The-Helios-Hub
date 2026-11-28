@@ -94,8 +94,7 @@ async function watches(eq: HubQuery | null, to: string): Promise<Record<Vertical
     // Two posts a week at most: its cap for each one this month can hold.
     field_notes: (fieldNotesCap ?? DEFAULT_FIELD_NOTES_RUN_CAP_USD) * Math.ceil((days * 2) / 7),
     reels: MONTHLY_WATCH_USD,
-    // Each Stories-format type watches its own daily cap × the days it posts this month (SS-22). The engine-wide
-    // monthly watch (stories.settings monthly_watch_usd) is a guard over all three together, not any one type's budget.
+    // Each Stories-format type watches its own daily cap × the days it posts this month (SS-22).
     stories: (mdCap ?? STORY_TYPE_DAILY_CAP_USD) * mdDays,
     ai_trivia: (triviaCap ?? STORY_TYPE_DAILY_CAP_USD) * triviaDays,
     real_or_ai: (roaCap ?? STORY_TYPE_DAILY_CAP_USD) * roaDays,

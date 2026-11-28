@@ -161,7 +161,7 @@ const storage = (): StoriesStorage & { uploads: string[] } => {
 };
 const cleanReview: ReviewCall = async () => ({ flags: [], usage: { model: 'claude-haiku-5-5', inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, usd: 0.0001 } });
 
-test('buildSet: the monthly watch skips; a builder error fails the set; a good build is ready and rendered', async () => {
+test('buildSet: month-to-date spend never skips; a builder error fails the set; a good build is ready and rendered', async () => {
   const { db } = await harnessDb();
   const renderer = await stubRenderer();
   const base = { db, sourceDb: db, jevTransport: stubJev(), write: stubWriter({}), photos: stubPhotos(), renderer, review: cleanReview, storage: storage(), now: () => NOW };
@@ -186,9 +186,10 @@ test('buildSet: the monthly watch skips; a builder error fails the set; a good b
   await db.query(`UPDATE stories.cost_events SET created_at = $1`, [NOW]);
   const { set: c } = await requestSet(db, { series: 'ai_trivia', nyDate: DATE, trigger: 'click', style: 'polished' });
   await claimNextRequested(db);
-  const watch = await buildSet(base, c.id);
-  assert.equal(watch.status, 'skipped');
-  assert.match((await getSet(db, c.id))!.set.error!, /monthly watch reached/);
+  // $30 this month: there is no monthly watch (removed 2026-11-28), so the build still runs.
+  const builtAnyway = await buildSet({ ...base, builders: { ai_trivia: async () => ({ ok: true, payload: { x: 1 }, frames: [{ seq: 1, role: 'opener', backdrop: 'black', copy: { role: 'opener', date: 'Thursday, October 8', storyCount: 2 } }, { seq: 2, role: 'closer', backdrop: 'black', copy: { role: 'closer' } }], candidates: [], historyKeys: ['k2'] }) } }, c.id);
+  assert.notEqual(builtAnyway.status, 'skipped');
+  assert.doesNotMatch((await getSet(db, c.id))!.set.error ?? '', /monthly watch/);
 });
 
 /* ── Schedule (M8) ───────────────────────────────────────────────── */
