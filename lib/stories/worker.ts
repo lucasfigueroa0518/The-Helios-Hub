@@ -45,7 +45,6 @@ import { publishSet } from '@/lib/stories/publish/publish';
 import { photoLedgerUrl, type Series } from '@/lib/stories/render/types';
 import {
   claimNextRequested,
-  monthSpendUsd,
   releaseStaleBuilds,
   dueSets,
   failSet,
@@ -391,11 +390,11 @@ async function roaDailyIfDue(deps: WorkerDeps, settings: StoriesSettings, now: D
 }
 
 /**
- * Why a type's daily run is held, or null: the engine-wide monthly watch, or the type's own daily cap against what
- * the type spent that New York day (SS-22: one type at its cap never holds another).
+ * Why a type's daily run is held, or null: the type's own daily cap against what the type spent that New York day
+ * (SS-22: one type at its cap never holds another). There is no engine-wide monthly watch (Lucas, 2026-11-28: it
+ * stopped Morning Download, AI Trivia and Real or AI for days; "REMOVE the monthly stories watch").
  */
 async function spendHeld(deps: WorkerDeps, settings: StoriesSettings, vertical: StoryVertical, now: Date): Promise<string | null> {
-  if ((await monthSpendUsd(deps.db, now)) >= settings.monthlyWatchUsd) return 'monthly watch reached';
   if ((await typeDaySpendUsd(deps.db, vertical, now)) >= typeSettings(settings, vertical).dailyCapUsd) return 'daily cap reached';
   return null;
 }

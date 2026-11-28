@@ -24,7 +24,7 @@ import { orderForNight } from '@/lib/social-hub/queue';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
 import { storyKey } from '@/lib/stories/sources/reels';
 import { runRenderStage, type RenderClips } from '@/lib/stories/render-stage';
-import { failSet, getSet, markSkipped, monthSpendUsd, recordCost, saveBuild } from '@/lib/stories/repository';
+import { failSet, getSet, markSkipped, recordCost, saveBuild } from '@/lib/stories/repository';
 import { loadSettings, seriesTypeSettings } from '@/lib/stories/settings';
 import { verticalOfSeries } from '@/lib/social-hub/story-types';
 import type { StoriesStorage } from '@/lib/stories/storage';
@@ -74,11 +74,6 @@ export async function buildSet(deps: SetBuilderDeps, setId: string): Promise<Set
   if (!got) throw new Error(`no set ${setId}`);
   const now = deps.now?.() ?? new Date();
   const settings = await loadSettings(deps.db);
-  const spent = await monthSpendUsd(deps.db, now);
-  if (spent >= settings.monthlyWatchUsd) {
-    await markSkipped(deps.db, setId, `monthly watch reached ($${spent.toFixed(2)} of $${settings.monthlyWatchUsd})`);
-    return { status: 'skipped', detail: 'monthly watch reached' };
-  }
   // The daily cap is the set's type's (SS-1); it counts against the day the set posts for a type made ahead
   // (Bald-Eagle D4), the run day otherwise.
   const cap = seriesTypeSettings(settings, got.set.series).dailyCapUsd;
