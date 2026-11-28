@@ -31,7 +31,7 @@ test('two tips and two how-to-try lines make two tip notes, in order, with plain
   const caption = buildFieldNotesCaption([
     { name: 'Claude Code /review', tryIt: 'Type `/review` in a repo.' },
     { name: 'llm-cli', tryIt: 'Run `pip install llm`.' },
-  ], 'slug-1');
+  ], 'slug');
   const notes = fieldNotesTipNotes({
     caption,
     tips: [
