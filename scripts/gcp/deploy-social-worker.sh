@@ -168,7 +168,11 @@ gcloud compute ssh ${IAP} "${INSTANCE}" --zone="${ZONE}" --project="${PROJECT}" 
   set -euo pipefail
   # One deploy at a time: each one deletes and re-unpacks the app folder, so two at once leave it half-built
   # (2026-11-24: two sessions overlapped and every worker stopped with no package.json).
-  exec 9>/tmp/helios-social-deploy.lock
+  # The lock is the app's parent folder, opened read-only: every deploy user can open it, and
+  # flock works on a read-only handle. A file in /tmp did not work: /tmp is sticky with
+  # protected_regular, so the first deployer's lock file could not be opened by anyone else
+  # (2026-11-29: Tommy's left lock blocked the next deploy with 'Permission denied').
+  exec 9</opt/helios-social
   if ! flock -n 9; then echo 'ERROR: another deploy is running on the VM. Nothing was stopped or replaced; try again when it finishes.' >&2; exit 1; fi
   if [[ -f ${REMOTE_ENV} ]]; then
     sudo mv ${REMOTE_ENV} /opt/helios-social/worker.env
