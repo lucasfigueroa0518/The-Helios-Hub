@@ -51,7 +51,12 @@ const deps = (over: Partial<CollectDeps> = {}): CollectDeps => ({
 
 test('registry: the dropped sources are gone', () => {
   const ids = new Set(SOURCE_REGISTRY.map((e) => e.id));
-  for (const id of ['hacker-news', 'github-trending', 'openai-codex-readme', 'console-dev', 'openalternative', 'gh-open-data-topic', 'openai-news', 'cursor-agent-docs']) {
+  for (const id of ['hacker-news', 'github-trending', 'openai-codex-readme', 'console-dev', 'openalternative', 'gh-open-data-topic', 'openai-news', 'cursor-agent-docs',
+    // Dropped 2026-11-27 (tip lab): developer changelogs and prompting guides rated 1-4.
+    'claude-code-changelog', 'codex-changelog', 'copilot-changelog', 'cursor-changelog', 'gemini-cli-releases', 'claude-api-release-notes',
+    'claude-prompting-guide', 'openai-prompting-guide', 'gemini-prompting-guide', 'claude-code-best-practices',
+    // Dropped 2026-11-28 (Lucas): agent runtimes and memory tools are no longer kinds of tip.
+    'gh-local-llm', 'gh-ai-memory']) {
     assert.equal(ids.has(id), false, `${id} dropped`);
   }
   const text = JSON.stringify(SOURCE_REGISTRY.map((e) => ({ ...e, adapter: undefined, query: urlOf(e) })));
@@ -61,25 +66,45 @@ test('registry: the dropped sources are gone', () => {
 });
 
 test('registry: the added sources are present at the audited URLs', () => {
-  const docs = (id: string) => byId(id) as Extract<SourceEntry, { type: 'docs' }>;
-  assert.equal(docs('claude-api-release-notes').fetchUrl, 'https://platform.claude.com/docs/en/release-notes/overview.md');
-  for (const id of ['copilot-changelog', 'workspace-gemini-updates', 'show-hn']) assert.equal(byId(id).type, 'adapter');
+  for (const id of ['workspace-gemini-updates', 'show-hn']) assert.equal(byId(id).type, 'adapter');
   assert.equal(byId('show-hn').enrich, 'linked-page');
   const queries = SOURCE_REGISTRY.filter((e) => e.type === 'github-search').map(urlOf);
-  for (const q of ['topic:ai-memory', 'topic:local-llm', 'topic:self-hosted topic:ai']) assert.ok(queries.some((x) => x.startsWith(q)), q);
-  for (const id of ['claude-prompting-guide', 'openai-prompting-guide', 'gemini-prompting-guide']) assert.equal(docs(id).split, 'sections', `${id} splits by section`);
+  for (const q of ['topic:self-hosted topic:ai']) assert.ok(queries.some((x) => x.startsWith(q)), q);
 });
 
-test('registry: the bundled vendor changelogs split one item per entry, through fetchEntryItems; the per-source cap is unchanged', async () => {
-  const docs = (id: string) => byId(id) as Extract<SourceEntry, { type: 'docs' }>;
-  for (const id of ['claude-code-changelog', 'codex-changelog']) assert.equal(docs(id).split, 'entries', `${id} splits by entry`);
-  // Cursor's feed already has one feature per item: it stays an RSS adapter.
-  assert.equal(byId('cursor-changelog').type, 'adapter');
+test('registry: the free-tool searches added 2026-11-27 (tip lab) query GitHub for free alternatives, local-first AI and Claude skills', () => {
+  const now = new Date('2026-11-27T12:00:00Z');
+  const q = (id: string) => {
+    const e = byId(id) as Extract<SourceEntry, { type: 'github-search' }>;
+    assert.equal(e.type, 'github-search');
+    assert.equal(e.verifiedOn, '2026-11-27');
+    return typeof e.query === 'string' ? e.query : e.query(now);
+  };
+  assert.equal(q('gh-ai-alternatives'), 'alternative in:description topic:ai stars:>500');
+  assert.equal(q('gh-new-ai-alternatives'), 'alternative in:description topic:ai created:>2026-09-28 stars:>100');
+  assert.equal(q('gh-local-first-ai'), 'topic:local-first topic:ai stars:>300');
+  assert.equal(q('gh-claude-skills'), 'topic:claude-skills stars:>300');
+});
+
+// The vendor changelogs left the registry on 2026-11-27; a docs entry split by entry still works.
+const CHANGELOG_ENTRY: Extract<SourceEntry, { type: 'docs' }> = {
+  type: 'docs', id: 'claude-code-changelog', label: 'Claude Code changelog', kind: 'docs', leaves: ['coding_agent_feature'],
+  pageUrl: 'https://code.claude.com/docs/en/changelog', fetchUrl: 'https://code.claude.com/docs/en/changelog.md', format: 'markdown', maxItems: 12, split: 'entries',
+  why: 'test',
+};
+const GUIDE_ENTRY: Extract<SourceEntry, { type: 'docs' }> = {
+  type: 'docs', id: 'claude-prompting-guide', label: 'Claude prompting best practices', kind: 'docs', leaves: ['technique'],
+  pageUrl: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices',
+  fetchUrl: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md', format: 'markdown', split: 'sections',
+  why: 'test',
+};
+
+test('registry: a docs entry split by entry yields one item per entry, through fetchEntryItems', async () => {
   const page = [
     '# Changelog', '', '**3.0.0**', '', 'November 5, 2026', '', '**Added**', '', '* Added a planner that drafts a task list first', '* Added `--dry` to preview edits',
     '', '**2 bug fixes**', '', '* Fixed a crash on start', '* Fixed a typo', '',
   ].join('\n');
-  const items = await fetchEntryItems({ ...docs('claude-code-changelog'), fetchUrl: 'https://x.test/c.md' }, deps({ fetchText: async () => page }));
+  const items = await fetchEntryItems({ ...CHANGELOG_ENTRY, fetchUrl: 'https://x.test/c.md' }, deps({ fetchText: async () => page }));
   assert.deepEqual(items.map((i) => i.headline), [
     'Claude Code 3.0.0 (November 5, 2026): Added a planner that drafts a task list first',
     'Claude Code 3.0.0 (November 5, 2026): Added --dry to preview edits',
@@ -87,9 +112,9 @@ test('registry: the bundled vendor changelogs split one item per entry, through 
   assert.ok(items.every((i) => i.canonicalUrl.startsWith('https://code.claude.com/docs/en/changelog#3-0-0-november-5-2026-')));
 });
 
-test('registry: every entry was verified (2026-11-06, or 2026-11-24 for the teaching sources) with a note, names leaves, and no vendor is over a third', () => {
+test('registry: every entry was verified (2026-11-06, 2026-11-24 for the teaching sources, or 2026-11-27 for the free-tool searches) with a note, names leaves, and no vendor is over a third', () => {
   for (const e of SOURCE_REGISTRY) {
-    assert.ok(e.verifiedOn === '2026-11-06' || e.verifiedOn === '2026-11-24', `${e.id}: ${e.verifiedOn}`);
+    assert.ok(e.verifiedOn === '2026-11-06' || e.verifiedOn === '2026-11-24' || e.verifiedOn === '2026-11-27', `${e.id}: ${e.verifiedOn}`);
     assert.ok(e.note && e.note.length > 10, `${e.id} has a fetch note`);
     assert.ok(e.leaves && e.leaves.length > 0, `${e.id} has leaves`);
   }
@@ -254,8 +279,8 @@ test('an HTML guide splits on <h2 id> inside <main>', async () => {
   assert.deepEqual(items.map((i) => i.canonicalUrl), ['https://dev.example.com/guide#few-shot-learning', 'https://dev.example.com/guide#message-formatting']);
 });
 
-test('a registry guide becomes several candidates with distinct URLs (fragments survive dedupe)', async () => {
-  const entry = byId('claude-prompting-guide') as Extract<SourceEntry, { type: 'docs' }>;
+test('a docs guide becomes several candidates with distinct URLs (fragments survive dedupe)', async () => {
+  const entry = GUIDE_ENTRY;
   const out = await collectCandidates([entry], deps({ fetchText: async (u) => (assert.equal(u, entry.fetchUrl), GUIDE_MD) }));
   assert.equal(out.candidates.length, 4);
   assert.ok(out.candidates.every((c) => c.sourceUrl.startsWith(`${entry.pageUrl}#`)));
@@ -350,4 +375,13 @@ test('http maxBytes: a huge body is read only up to the cap (the stream is cance
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('githubApiHeaders: the read-only token goes only to api.github.com; no token, no header', async () => {
+  const { githubApiHeaders } = await import('@/lib/field-notes/sources/github-search');
+  const api = 'https://api.github.com/search/repositories?q=x';
+  assert.deepEqual(githubApiHeaders(api, { REELS_GITHUB_TOKEN: ' r ' , GITHUB_TOKEN: 'g' }), { authorization: 'Bearer r' });
+  assert.deepEqual(githubApiHeaders(api, { GITHUB_TOKEN: 'g' }), { authorization: 'Bearer g' });
+  assert.deepEqual(githubApiHeaders(api, {}), {});
+  assert.deepEqual(githubApiHeaders('https://raw.githubusercontent.com/a/b/HEAD/README.md', { GITHUB_TOKEN: 'g' }), {}, 'never to another host');
 });

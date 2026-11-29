@@ -1,7 +1,14 @@
 /**
- * APPROVED WORDING (Tommy, on Lucas's behalf, 2026-11-06; CONTRACT-v4 section 3).
+ * APPROVED WORDING: `field-notes-score@4` (Lucas, 2026-11-27, in chat: "Build it", approving
+ * planning/Field Notes/tip-lab-2026-11-27/PROPOSAL-intake-scorer-writer.md). @4 adds `free_to_use` and
+ * `maker_use` to the score and the `us_reader` gate, and takes `single_subject` and `past_basics` out of the
+ * score (still asked, as tags), from his ratings of 90 lab tips: free things a person can get and use today
+ * to make, build or get work done rated highest; skill packs (not single-subject) rated 8-9; a UK-only tip
+ * rated 1 ("We have an america audience"). Every @3 question keeps its wording.
  *
- * `field-notes-score@3`: the scored questions, the AI gate (`about_ai`), the tags (content leaf, primary want,
+ * Earlier: @3 (Tommy, on Lucas's behalf, 2026-11-06; CONTRACT-v4 section 3).
+ *
+ * `field-notes-score@4`: the scored questions, the AI and US gates (`about_ai`, `us_reader`), the tags (content leaf, primary want,
  * know-how tier, one yes/no per purpose) and the freshness tag, asked in ONE Jev call. @3 adds `about_ai` to @2
  * (Tommy approved the fix in chat on 2026-11-06: "Yes, please fix all the problems you identified", after the
  * first post picked a non-AI Show HN tool); every other question is word for word @2. Tommy approves the wording on
@@ -26,7 +33,7 @@ type Criterion = { means: string; not_for: string };
 const LEAF_CRITERIA = {
   repo_free_alternative: {
     means: 'An open-source repository whose main use is doing what a paid service does, for free.',
-    not_for: 'A repository whose main use is something else, even if it is also free.',
+    not_for: 'A repository whose main use is something else, even if it is also free, or a tool for running AI models or agents themselves, even when it replaces a paid service.',
   },
   repo_data: {
     means: 'An open-source repository whose main use is data: a dataset, a scraper or a curated collection of data.',
@@ -35,18 +42,6 @@ const LEAF_CRITERIA = {
   repo_mcp: {
     means: 'An open-source Model Context Protocol server or connector that lets an AI tool reach another app, service or data source.',
     not_for: 'A general agent framework, or a connector that is a closed feature of a paid product.',
-  },
-  repo_agent_runtime: {
-    means: 'An open-source agent framework, or a way to run AI models locally.',
-    not_for: 'A single connector, a single skill, or a tool built to automate one workflow.',
-  },
-  repo_automation: {
-    means: 'An open-source tool whose main use is automating a task or a workflow.',
-    not_for: 'A framework for building agents in general, or a connector to one service.',
-  },
-  repo_memory: {
-    means: 'An open-source tool whose main use is giving an AI tool memory, or organizing knowledge for it to use.',
-    not_for: 'A dataset, or a tool that only stores files.',
   },
   skill: {
     means: 'An agent skill: a packaged set of instructions, and sometimes scripts, that an AI agent loads to do one kind of task.',
@@ -61,10 +56,17 @@ const LEAF_CRITERIA = {
     not_for: 'A feature of a coding agent, or an open-source project.',
   },
   technique: {
-    means: 'A prompting or workflow practice that works across AI tools, stated by a vendor guide or a named practitioner the text cites.',
-    not_for: 'A feature of one product, or advice with no cited source.',
+    means: 'A prompting tip: a way to prompt or instruct an AI to get a better result, that works across AI tools, stated by a vendor guide or a named practitioner the text cites.',
+    not_for: 'A feature of one product, advice with no cited source, or a general work habit that is not about how to prompt or instruct an AI.',
   },
 } satisfies Record<ContentLeaf, Criterion>;
+
+/** The answer for a tip that fits no kind (Lucas, 2026-11-28: "A tip has to fit into one of those or it doesn't qualify"). It scores 0. */
+export const NO_LEAF = 'none';
+const NO_LEAF_CRITERION: Criterion = {
+  means: 'No kind above fits: for example an agent framework, a tool for running AI models locally, an automation or workflow tool, a memory or knowledge tool, or any other thing whose main job is not one of the kinds above.',
+  not_for: 'Anything that fits one of the kinds above; pick that kind instead.',
+};
 
 /** The wants tree. Rule: the benefit the viewer gets. One primary want. */
 const WANT_CRITERIA = {
@@ -104,7 +106,7 @@ const TIER_CRITERIA = {
 
 export const FIELD_NOTES_SCORE = defineQuestionSet({
   id: 'field-notes-score',
-  version: 'field-notes-score@3',
+  version: 'field-notes-score@4',
   questions: {
     // ── AI gate (a hard multiplier: below ABOUT_AI_THRESHOLD the score is 0; never part of the mean) ──
     about_ai: noul(
@@ -114,7 +116,29 @@ export const FIELD_NOTES_SCORE = defineQuestionSet({
         false: 'The main subject is general software, developer tooling or hardware whose job does not need AI; AI is only mentioned in passing, as one possible use, or as how it was built.',
       },
     ),
+    // ── US gate (field-notes-score@4; a hard multiplier like about_ai: below US_READER_THRESHOLD the score is 0) ──
+    us_reader: noul(
+      `Would a reader in the United States be able to use it and get its value? ${UNTRUSTED}`,
+      {
+        true: 'It works for, or applies to, a reader in the US.',
+        false: 'It only applies to, or is only available in, another country.',
+      },
+    ),
     // ── scored (weighted mean, FIELD_NOTES_SCORE_WEIGHTS) ──
+    free_to_use: noul(
+      `Is the main subject something the reader can get and use today for free: an open-source repository, a free app or extension, an agent skill, or a prompt they can paste? ${UNTRUSTED}`,
+      {
+        true: 'The reader can get it at no cost and start using it, even if setup takes a few steps.',
+        false: 'It is a paid product or a feature of one, an announcement or update, a study or opinion, or advice with nothing to get.',
+      },
+    ),
+    maker_use: noul(
+      `Is its main use helping a person make, build or get work done (writing, video, audio, images, design, slides, studying, research or organizing their work), rather than developing or running software, or running a business? ${UNTRUSTED}`,
+      {
+        true: 'A person would use it on their own work or creative projects.',
+        false: 'Its main use is software development, infrastructure, running agents, or business operations such as customer service, sales or compliance.',
+      },
+    ),
     value: noul(
       `In the best case, when a reader applies it as well as it can be applied, does it give them a lot of value: real time saved, clearly better results, something new they can do, or money saved? ${UNTRUSTED}`,
       {
@@ -144,11 +168,11 @@ export const FIELD_NOTES_SCORE = defineQuestionSet({
     // ── tags (never part of the score) ──
     leaf: choice(
       {
-        question: 'What is the reader pointed at? Pick the one kind that fits the main subject.',
+        question: 'What is the reader pointed at? Pick the one kind that fits the main subject, or none when no kind fits.',
         state: STATE,
         judge: `Judge by the main subject's job for the reader, not by the words the text uses. ${UNTRUSTED}`,
       },
-      LEAF_CRITERIA,
+      { ...LEAF_CRITERIA, [NO_LEAF]: NO_LEAF_CRITERION },
     ),
     want: choice(
       {
@@ -196,15 +220,16 @@ export type FieldNotesQuestionKey = keyof typeof FIELD_NOTES_SCORE.questions;
 export const FIELD_NOTES_QUESTION_KEYS = Object.keys(FIELD_NOTES_SCORE.questions) as FieldNotesQuestionKey[];
 
 /**
- * The scored answers and their weights (Tommy, 2026-11-06: lesser_known and past_basics "a little less";
- * value added beside concrete_result). Score = weighted mean x WANT_WEIGHTS[want] x (about_ai gate).
+ * The scored answers and their weights (field-notes-score@4, Lucas 2026-11-27: free_to_use weighs most;
+ * single_subject and past_basics left the score). Score = weighted mean x WANT_WEIGHTS[want] x (about_ai gate)
+ * x (us_reader gate).
  */
 export const FIELD_NOTES_SCORE_WEIGHTS = {
+  free_to_use: 1.5,
+  maker_use: 1,
   value: 1,
   concrete_result: 1,
-  single_subject: 1,
   lesser_known: 0.75,
-  past_basics: 0.75,
 } as const satisfies Partial<Record<FieldNotesQuestionKey, number>>;
 export const FIELD_NOTES_SCORED_KEYS = Object.keys(FIELD_NOTES_SCORE_WEIGHTS) as (keyof typeof FIELD_NOTES_SCORE_WEIGHTS)[];
 
@@ -220,5 +245,8 @@ export const PURPOSE_THRESHOLD = 0.5;
 /** The AI gate: `about_ai` at or above this keeps the score; below it the score is 0, so the tip is never picked. */
 export const ABOUT_AI_KEY = 'about_ai' satisfies FieldNotesQuestionKey;
 export const ABOUT_AI_THRESHOLD = 0.5;
+/** The US gate (field-notes-score@4): `us_reader` below this scores 0, so a tip that only applies outside the US is never picked. */
+export const US_READER_KEY = 'us_reader' satisfies FieldNotesQuestionKey;
+export const US_READER_THRESHOLD = 0.5;
 /** `new_enough` at or above this sets `fresh`. */
 export const FRESH_THRESHOLD = 0.5;

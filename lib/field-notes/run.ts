@@ -498,7 +498,7 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
     ).rows.map((r) => r.h ?? '');
     const coverHeadlineText = pickCoverHeadline(draft.slides.length, recentCovers);
     record.coverHeadline = coverHeadlineText;
-    const renderOnce = () => d.renderPost(draftToSlideInputs({ draft, photos, coverHeadline: coverHeadlineText }), { darkenCap: input.settings.darkenCap });
+    const renderOnce = () => d.renderPost(draftToSlideInputs({ draft, photos, coverHeadline: coverHeadlineText, leaves: Object.fromEntries(tips.map((t) => [t.id, t.leaf])) }), { darkenCap: input.settings.darkenCap });
     let rendered = await renderOnce();
     for (let round = 0; round < MAX_PHOTO_SWAPS; round += 1) {
       const failed = rendered.layouts.map((l, i) => (l.placementFailed ? i : -1)).filter((i) => i >= 0);

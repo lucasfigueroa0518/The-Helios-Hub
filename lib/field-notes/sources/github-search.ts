@@ -27,6 +27,17 @@ export type FetchJson = <T>(url: string) => Promise<T>;
 /** `updated` = most recently updated first (topic browsing); `stars` = most stars first (new-repo windows). */
 export type GithubSearchSort = 'updated' | 'stars';
 
+/**
+ * Headers for a GitHub API request: the read-only token Reels uses (REELS_GITHUB_TOKEN, else GITHUB_TOKEN), only for
+ * api.github.com. Unauthenticated search allows 10 requests a minute; Field Notes runs 13 searches back to back, so
+ * without it the last ones get a 403 (tip lab collect, 2026-11-27). No token: no header, as before.
+ */
+export function githubApiHeaders(url: string, env: Record<string, string | undefined> = process.env): Record<string, string> {
+  if (!url.startsWith('https://api.github.com/')) return {};
+  const token = env.REELS_GITHUB_TOKEN?.trim() || env.GITHUB_TOKEN?.trim();
+  return token ? { authorization: `Bearer ${token}` } : {};
+}
+
 /** A fixed query, or one built from the run's date. */
 export type GithubSearchQuery = string | ((now: Date) => string);
 

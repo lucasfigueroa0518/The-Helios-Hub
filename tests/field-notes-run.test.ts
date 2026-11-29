@@ -819,7 +819,7 @@ test('a scored run tags the found tips, caps one want at two per post, and hands
 test('a scored run: a non-AI tip scores 0 and is never picked; at most two repo tips; the feature tip is on the post', async () => {
   const { query } = await freshDb();
   await addPool(query, 7);
-  const leafOf: Record<string, string> = { notai: 'repo_automation', mcp: 'repo_mcp', memory: 'repo_memory', runtime: 'repo_agent_runtime', feature: 'coding_agent_feature' };
+  const leafOf: Record<string, string> = { notai: 'repo_data', mcp: 'repo_mcp', memory: 'repo_free_alternative', runtime: 'repo_data', feature: 'coding_agent_feature' };
   const found = Object.keys(leafOf).map((k, i) => ({
     ...candidate(`https://docs.example.com/${k}`, `${k} docs`, `2026-11-0${3 - (i % 3)}T00:00:00Z`),
     untrustedContent: `${k} docs\n\nSwitch on the review option in settings. Type /review after a run. [${k}]`,

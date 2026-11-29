@@ -15,13 +15,10 @@ export const LEAF_LABEL: Record<ContentLeaf, string> = {
   repo_free_alternative: 'Free alternative to a paid tool',
   repo_data: 'Data, datasets or scrapers',
   repo_mcp: 'MCP server or connector',
-  repo_agent_runtime: 'Agent framework or local model',
-  repo_automation: 'Automation or workflow tool',
-  repo_memory: 'Memory or knowledge tool',
   skill: 'Agent skill',
   coding_agent_feature: 'Coding agent feature',
   llm_app_feature: 'Chat app feature',
-  technique: 'Prompting or workflow technique',
+  technique: 'Prompting tip',
 };
 export const WANT_LABEL: Record<Want, string> = {
   faster: 'Faster',

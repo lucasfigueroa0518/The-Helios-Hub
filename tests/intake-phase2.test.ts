@@ -74,6 +74,8 @@ function stubTransport(calls: { grouping: string[][]; other: number } = { groupi
       } else {
         calls.other += 1;
         answers = Object.fromEntries(keys.map((k) => [k, { type: 'noul', noul: k === 'about_ai' ? 0.9 : 0.8 }]));
+        // A tip must fit a content kind to score above 0 (field-notes-score@4, 2026-11-28).
+        if (keys.includes('leaf')) answers.leaf = { type: 'choice', choice: 'skill', confidence: 0.9, probabilities: {} };
       }
       return { model: 'stub-jev', answers, usage: { input_tokens: 1000, output_tokens: 0 } } as never;
     },
@@ -234,7 +236,7 @@ test('SS-32: an AI Trivia deposit is never grouped: its own story, no pair call;
 
 test('FIELD_NOTES_CARD: Field Notes’ own version; scores one member, enriches only what it scores and keeps the enriched body', async () => {
   assert.equal(FIELD_NOTES_CARD.version, FIELD_NOTES_SCORE.version);
-  assert.equal(FIELD_NOTES_CARD.version, 'field-notes-score@3');
+  assert.equal(FIELD_NOTES_CARD.version, 'field-notes-score@4');
   const key = 'https://github.com/acme/rocket';
   await insertStory(uid(1));
   await insertItem(key, uid(1), {

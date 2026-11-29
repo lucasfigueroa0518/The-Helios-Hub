@@ -354,12 +354,12 @@ test('hard gate: no two slides share a headline or a body (the two pieces the sl
 
 test('hard gate: more than 50 percent over a cap; mild overrun is only a note', async () => {
   // Headline over its caps trips overrun: words and characters.
-  const longHead = clone(draft); longHead.slides[0]!.headline = Array.from({ length: 13 }, () => 'go').join(' ');
-  assert.ok((await runGates(longHead, tips, okCheck)).hard.some((h) => h.gate === 'overrun' && /slide 1 headline: 13 words, cap 8/.test(h.detail)));
-  const mildHeadWords = clone(draft); mildHeadWords.slides[0]!.headline = Array.from({ length: 10 }, () => 'go').join(' ');
+  const longHead = clone(draft); longHead.slides[0]!.headline = Array.from({ length: 16 }, () => 'go').join(' ');
+  assert.ok((await runGates(longHead, tips, okCheck)).hard.some((h) => h.gate === 'overrun' && /slide 1 headline: 16 words, cap 10/.test(h.detail)));
+  const mildHeadWords = clone(draft); mildHeadWords.slides[0]!.headline = Array.from({ length: 12 }, () => 'go').join(' ');
   const mhw = await runGates(mildHeadWords, tips, okCheck);
   assert.equal(mhw.hard.length, 0);
-  assert.ok(mhw.notes.some((n) => /slide 1 headline is 10 words, cap 8/.test(n)));
+  assert.ok(mhw.notes.some((n) => /slide 1 headline is 12 words, cap 10/.test(n)));
   const wideHead = clone(draft); wideHead.slides[0]!.headline = 'x'.repeat(TIP_SLIDE_CAPS.headline * 1.5 + 1);
   assert.ok((await runGates(wideHead, tips, okCheck)).hard.some((h) => h.gate === 'overrun' && /slide 1 headline: \d+ characters/.test(h.detail)));
   const mild = clone(draft); mild.slides[0]!.headline = 'x'.repeat(TIP_SLIDE_CAPS.headline + 5);
@@ -715,10 +715,11 @@ test('fact check request: stable prefix cached, per-request draft and delimited 
   for (const f of ['"headline"', '"body"', '"name"', '"tryIt"']) assert.ok(text.includes(f), f);
 });
 
-test('credibility is for hard facts only: the scope and quantity rule is gone, the number, price and free rule stays; claims carry the slide tipId', () => {
-  assert.match(WRITER_SYSTEM, /Credibility \(required\)[\s\S]*Hard facts must come from that tip's own fields or source data[\s\S]*The slide for each tip/, 'in the Credibility section');
-  assert.match(WRITER_SYSTEM, /never invent a feature, a number or a price, and never claim a specific number, a price or that it is free unless the source states it/);
-  assert.match(WRITER_SYSTEM, /Framing is yours\./);
+test('credibility (2026-11-27): every claim comes from the source, free only when stated, the headline true to the source; claims carry the slide tipId', () => {
+  assert.match(WRITER_SYSTEM, /Credibility \(required\)\nEvery name, number, price, command, and every claim about what the thing does or offers comes from that tip's own fields or source data\.[\s\S]*The slide for each tip/, 'in the Credibility section');
+  assert.match(WRITER_SYSTEM, /Say it is free or open source only when the source says so\./);
+  assert.match(WRITER_SYSTEM, /The headline's claim must be true to what the source states, including its numbers\./);
+  assert.doesNotMatch(WRITER_SYSTEM, /Framing is yours/, 'the open permission for comparative claims is gone');
   for (const p of [WRITER_SYSTEM, FACT_CHECK_SYSTEM]) {
     assert.ok(!/Scope and quantity words|Saying which things is not saying how many|each assert a scope|widen or shrink|widens or shrinks/i.test(p), 'the scope and quantity rule is gone');
   }
@@ -740,20 +741,19 @@ test('fact check prompt: judges hard facts only, accepts reasonable comparative 
   assert.ok(!/The headline's promised value is a claim|a benefit larger than the one the source states/.test(FACT_CHECK_SYSTEM), 'framing is no longer held to the source verbatim');
 });
 
-test('Writer voice has flair, with at most one exclamation mark per post and never in a body', () => {
-  assert.match(WRITER_SYSTEM, /Voice \(guidance\)\nConfident, vivid and conversational, with flair/);
-  assert.match(WRITER_SYSTEM, /value framing and comparisons that follow from what the thing does are welcome/);
-  assert.match(WRITER_SYSTEM, /At most one exclamation mark in the whole post, in a headline, never in a body\./);
-  assert.match(WRITER_SYSTEM, /No emoji and no hashtags in slide text\./);
-  assert.ok(!/no hype|no exclamation marks|No corporate or marketing tone|Plain, warm and direct/.test(WRITER_SYSTEM), 'the buttoned-up voice is gone');
+test('Writer voice (2026-11-27) is clear and plain, with no hype and no exclamation marks; the flair line is gone', () => {
+  assert.match(WRITER_SYSTEM, /Voice \(guidance\)\nClear, direct and plain, in the second person\./);
+  assert.match(WRITER_SYSTEM, /Lead with what is most striking for the reader\. No hype \(a claim the source does not back\), no hedges, no emoji and no hashtags in slide text, and no exclamation marks\./);
+  assert.match(WRITER_SYSTEM, /If a sentence would fit any tool equally well, replace it with what this one does\./);
+  assert.ok(!/flair|vivid|like a friend who just found/i.test(WRITER_SYSTEM), 'the advert-leaning voice is gone');
   assert.equal((WRITER_SYSTEM.match(/exclamation/g) ?? []).length, 1, 'the exclamation rule lives once');
 });
 
 // ── caps, cover text, prompt lens ────────────────────────────────────────────
 
 test('caps: the contract names and numbers; the old ones are gone', () => {
-  assert.deepEqual(TIP_SLIDE_CAPS, { headline: 70, headlineWords: 8, body: 210, bodyWords: 40, name: 40, tryIt: 240 });
-  assert.equal(TIP_HEADLINE_TARGET_CHARS, 60);
+  assert.deepEqual(TIP_SLIDE_CAPS, { headline: 80, headlineWords: 10, body: 210, bodyWords: 40, name: 40, tryIt: 240 });
+  assert.equal(TIP_HEADLINE_TARGET_CHARS, 70);
   assert.equal(TIP_BODY_TARGET_WORDS, 30);
   assert.equal(CAPTION_CAP, 2200, 'the cap is on the assembled caption: Instagram\'s limit');
   assert.equal(FIELD_NOTES_CAPS.tipSlide, TIP_SLIDE_CAPS, 'the adapter reads the one source');
@@ -797,17 +797,22 @@ test('prompts carry no emoji, example topics, tool names or vendors', () => {
 
 test('prompt lens: facts and skipping are required; value headline and plain body; the general social-media reader', () => {
   assert.match(WRITER_SYSTEM, /"skipped"/);
-  assert.match(WRITER_SYSTEM, /Your own memory of how a thing works is not a source/);
+  assert.match(WRITER_SYSTEM, /Your memory of how a thing works is not a source/);
   assert.match(WRITER_SYSTEM, /Never write a slide just to reach a number of slides/);
   assert.match(WRITER_SYSTEM, /The average person scrolling social media/);
   assert.match(WRITER_SYSTEM, /do not know what is being recommended/);
-  assert.match(WRITER_SYSTEM, /Headline: the value the reader gets from the thing, written in the shape of the tip's want \(below\), punchy enough to stop the scroll/);
-  assert.match(WRITER_SYSTEM, /It never contains the thing's name or any other product name/);
-  assert.match(WRITER_SYSTEM, /Body: what the thing is and why it is worth having, in layman's terms/);
-  assert.match(WRITER_SYSTEM, /Name the thing once, introduced by the everyday kind of thing it is/);
-  assert.match(WRITER_SYSTEM, /No commands, flags, file paths, code, setting syntax or developer terms/);
-  // Plainer bodies with flair (2026-11-08): a class rule for the never-coded reader, no example copy, no tool names.
-  assert.match(WRITER_SYSTEM, /The body must make sense to someone who has never written code or used a developer tool: describe what the thing lets them do in everyday terms, never in the vocabulary of software work, and keep the flair the Voice section asks for\. That vocabulary is any word a non-technical reader would have to look up: software and coding terms, hardware and chip terms, AI-model jargon, and technical product categories alike\./);
+  // Hook slide (Lucas, 2026-11-28): what, why, how and where for a first-time reader; the headline may lead with the name.
+  assert.match(WRITER_SYSTEM, /they know what it is, what it does for them, how it does that in plain words, and where they can get it or run it/);
+  assert.match(WRITER_SYSTEM, /Clarity comes first\. The pull comes from what is true and specific about this thing, never from hype\./);
+  assert.match(WRITER_SYSTEM, /Headline \(the hook\): the line that stops the scroll\./);
+  assert.match(WRITER_SYSTEM, /It may open with the name, an action or the result\./);
+  assert.match(WRITER_SYSTEM, /Name the thing once, exactly as its source writes it \(for a GitHub repository, its owner\/name as the repository shows it\), in the headline or the body/);
+  assert.match(WRITER_SYSTEM, /Variety \(required\)\nEvery slide in a post is built differently\. No two headlines open with the same word or use the same build, and no two bodies open the same way\./);
+  assert.match(EDITOR_SYSTEM, /Keep the headline's hook and the value it states; the body's what, why, how and where/);
+  assert.doesNotMatch(EDITOR_SYSTEM, /energy that sells it/);
+  assert.doesNotMatch(WRITER_SYSTEM, /starting with a verb|Body: open with the thing's name|It never contains the thing's name|punchy enough to stop the scroll|in the shape of the tip's want/, 'the old headline and body rules are gone');
+  assert.match(WRITER_SYSTEM, /no commands, flags, file paths, code, setting syntax or developer terms/);
+  assert.match(WRITER_SYSTEM, /The body must make sense to someone who has never written code/);
   assert.match(WRITER_SYSTEM, /explain it in a few plain words where it appears/);
   assert.match(WRITER_SYSTEM, /Name: the thing's real name exactly as the tip or its source gives it/);
   assert.match(WRITER_SYSTEM, /TryIt: how to try it, copied verbatim from the source/);
@@ -830,20 +835,10 @@ test('prompt lens: facts and skipping are required; value headline and plain bod
 
 // ── wants: the value-line shape per want ─────────────────────────────────────
 
-test('prompt: the five want shapes are stated as classes for the headline, plus the plain line for no want', () => {
-  assert.deepEqual(Object.keys(WANT_SHAPES).sort(), [...WANTS, NO_WANT].sort());
-  const shapes: Record<Want | 'none', RegExp> = {
-    faster: /- faster: name the task and the time or effort the reader saves on it\./,
-    better: /- better: name the result the reader gets and how it gets better\./,
-    newly_possible: /- newly_possible: name what the reader can now do that they could not before\./,
-    stay_current: /- stay_current: name what changed and what the reader can do differently now\./,
-    cheaper: /- cheaper: name what the reader stops paying for, or what it costs them instead\./,
-    none: /- none: name what it does for the reader, plainly\./,
-  };
-  for (const re of Object.values(shapes)) assert.match(WRITER_SYSTEM, re);
-  assert.match(WRITER_SYSTEM, /The headline, by want/);
-  assert.match(WRITER_SYSTEM, /The shape decides which of the stated facts the headline leads with; it never adds a fact, and Credibility above still applies/);
-  for (const line of Object.values(WANT_SHAPES)) assert.ok(!/["'`]/.test(line), 'a shape is a class, never a quoted sample');
+test('prompt (2026-11-27): the headline-by-want shapes are gone; the want stays in the payload as context only', () => {
+  assert.deepEqual(Object.keys(WANT_SHAPES).sort(), [...WANTS, NO_WANT].sort(), 'the classes stay exported for the review screen');
+  assert.doesNotMatch(WRITER_SYSTEM, /The headline, by want/);
+  for (const line of Object.values(WANT_SHAPES)) assert.ok(!WRITER_SYSTEM.includes(line), 'no want shape in the prompt');
 });
 
 for (const want of [...WANTS, null] as Array<Want | null>) {
@@ -853,7 +848,6 @@ for (const want of [...WANTS, null] as Array<Want | null>) {
     const text = (req.messages[0]!.content as Array<{ text: string }>)[0]!.text;
     const key = want ?? NO_WANT;
     assert.equal(text.split(`\nwant: ${key}\n`).length, t.length + 1, 'every tip block carries its want');
-    assert.match(WRITER_SYSTEM, new RegExp(`- ${key}: `), 'the prompt has the shape for that want');
     assert.deepEqual(req.system, buildWriterRequest(tips).system, 'the cached system prefix does not change with the want');
     assert.deepEqual(req.tools, buildWriterRequest(tips).tools);
   });

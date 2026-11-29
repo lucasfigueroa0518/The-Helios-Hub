@@ -15,6 +15,7 @@ import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import type { Scorecard, ScorecardId } from './types';
 
 import type { SourceEntry as FieldNotesSourceEntry } from '@/lib/field-notes/sources/registry';
+import { githubApiHeaders } from '@/lib/field-notes/sources/github-search';
 
 import {
   enrichThinFeedBodies,
@@ -538,7 +539,7 @@ export async function liveIntakeDeps(query: IntakeQuery, kind: IntakeRunKind = '
     // Field Notes' collect, wired as lib/field-notes/live.ts wires it (thin: no README or page fetched at collect).
     fieldNotes: {
       fetchText: (url) => http.fetchText(url, { retries: 0, timeoutMs: 15_000, maxBytes: SOURCE_MAX_BYTES }),
-      fetchJson: <T,>(url: string) => http.fetchJson<T>(url, { retries: 0, timeoutMs: 15_000, maxBytes: SOURCE_MAX_BYTES }),
+      fetchJson: <T,>(url: string) => http.fetchJson<T>(url, { retries: 0, timeoutMs: 15_000, maxBytes: SOURCE_MAX_BYTES, headers: githubApiHeaders(url) }),
       fetchEnrichText: (url) => http.fetchText(url, { retries: 0, timeoutMs: 15_000, maxBytes: PAGE_MAX_BYTES }),
       fetchPage: (url) => http.fetchPageFollowingRedirects(url, { retries: 0, timeoutMs: 15_000, blockPrivate: true, maxBytes: PAGE_MAX_BYTES }),
     },

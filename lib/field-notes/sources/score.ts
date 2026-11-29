@@ -3,8 +3,9 @@
  * questions and the tags together. Transport is injected (tests stub it); nothing here talks to the
  * network. Refuses to run until the question wording is approved (`questionsApproved` in config).
  *
- *   score   = weighted mean of FIELD_NOTES_SCORE_WEIGHTS (value, concrete_result, single_subject 1; lesser_known, past_basics 0.75)
- *             x WANT_WEIGHTS[want] x (about_ai >= ABOUT_AI_THRESHOLD ? 1 : 0)   (field-notes-score@3: a non-AI tip scores 0)
+ *   score   = weighted mean of FIELD_NOTES_SCORE_WEIGHTS (free_to_use 1.5; maker_use, value, concrete_result 1; lesser_known 0.75)
+ *             x WANT_WEIGHTS[want] x (about_ai >= ABOUT_AI_THRESHOLD ? 1 : 0) x (us_reader >= US_READER_THRESHOLD ? 1 : 0)
+ *             (field-notes-score@4: a non-AI tip, or one only for readers outside the US, scores 0)
  *   leaf, want, tier  = the top `choice` (null when Jev returns no known option)
  *   purposes = every for_* question at PURPOSE_THRESHOLD or above
  *   fresh    = new_enough at FRESH_THRESHOLD or above (a tag only: it never changes the score)
@@ -18,6 +19,8 @@ import { FIELD_NOTES_SOURCES_CONFIG, type FieldNotesSourcesConfig } from './conf
 import {
   ABOUT_AI_KEY,
   ABOUT_AI_THRESHOLD,
+  US_READER_KEY,
+  US_READER_THRESHOLD,
   FIELD_NOTES_PURPOSE_KEYS,
   FIELD_NOTES_QUESTION_KEYS,
   FIELD_NOTES_SCORE,
@@ -98,10 +101,14 @@ export function scoreFromAnswers(raw: Record<string, unknown>): TipTags & { scor
     weights += FIELD_NOTES_SCORE_WEIGHTS[k];
   }
   const mean = weights > 0 ? total / weights : 0;
-  // The AI gate is a multiplier, not a term of the mean: a non-AI tip scores 0 however well it answers the rest.
+  // The gates are multipliers, not terms of the mean: a non-AI tip, or one only for readers outside the US,
+  // scores 0 however well it answers the rest.
   const aiGate = answers[ABOUT_AI_KEY]! >= ABOUT_AI_THRESHOLD ? 1 : 0;
+  const usGate = answers[US_READER_KEY]! >= US_READER_THRESHOLD ? 1 : 0;
+  // A tip must fit one of the content kinds (Lucas, 2026-11-28): `none`, or no known kind, scores 0.
+  const leafGate = leaf.choice ? 1 : 0;
   return {
-    score: mean * wantWeight(want.choice) * aiGate,
+    score: mean * wantWeight(want.choice) * aiGate * usGate * leafGate,
     answers,
     leaf: leaf.choice,
     want: want.choice,

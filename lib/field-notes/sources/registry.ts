@@ -20,6 +20,11 @@
  * (corporate news and customer stories), Cursor agent docs (one undated page
  * whose only headings are site navigation, so it yields one item ever).
  *
+ * Dropped 2026-11-27 (Lucas's tip-lab ratings: changelogs read as product
+ * updates and guides as advice with nothing to get): the Claude Code, Codex,
+ * GitHub Copilot, Cursor, Gemini CLI and Claude API changelogs, the Claude,
+ * OpenAI and Gemini prompting guides, and Claude Code best practices.
+ *
  * Left out, with the reason (checked 2026-11-05):
  * - help.openai.com (ChatGPT release notes, Projects, memory, custom
  *   instructions): HTTP 403 to a plain fetch (bot wall); cannot be read here.
@@ -53,6 +58,7 @@ import { fetchDocsItems, type FetchText } from './docs-adapter';
 import { ENRICH_CONCURRENCY, enrichItem, mapConcurrent, PAGE_MAX_BYTES, type EnrichMode, type FetchPage } from './enrich';
 import {
   createdWithinQuery,
+  daysBefore,
   fetchGithubSearchItems,
   resolveGithubQuery,
   type FetchJson,
@@ -64,6 +70,10 @@ import {
 export const VERIFIED_ON = '2026-11-06';
 /** The teaching sources (Lucas, 2026-11-24: sources that teach using AI, building good agents, prompting and work practice) were opened this day. */
 export const VERIFIED_ON_TEACHING = '2026-11-24';
+/** The free-alternative, local-first and claude-skills searches were opened this day (Lucas, 2026-11-27: free things people can get and use). */
+export const VERIFIED_ON_FREE = '2026-11-27';
+/** Window for the "new alternatives" search, counted back from the run's date. */
+export const NEW_ALTERNATIVE_WINDOW_DAYS = 60;
 /** Kept for importers: the thin-leaf sources were opened the same day. */
 export const VERIFIED_ON_THIN_LEAVES = VERIFIED_ON;
 /** Window for the "new repos" searches, counted back from the run's date. */
@@ -102,30 +112,17 @@ export type SourceEntry =
 
 const V = VERIFIED_ON;
 const T = VERIFIED_ON_TEACHING;
+const F = VERIFIED_ON_FREE;
 const rss = (id: string, name: string, feedUrl: string) => rssAdapter({ id, name, type: 'A6', bucket: 'A', feedUrl });
 
 export const SOURCE_REGISTRY: readonly SourceEntry[] = [
   // ── Anthropic ──
-  {
-    type: 'docs', id: 'claude-code-changelog', label: 'Claude Code changelog', kind: 'docs', leaves: ['coding_agent_feature'], vendor: 'Anthropic', verifiedOn: V,
-    pageUrl: 'https://code.claude.com/docs/en/changelog', fetchUrl: 'https://code.claude.com/docs/en/changelog.md', format: 'markdown', maxItems: 12, split: 'entries',
-    read: 'docs adapter, markdown twin: newest 12 bold version blocks, one item per bullet (fix bullets and "N bug fixes" groups dropped)',
-    note: '200, 1.2 MB markdown; newest block **2.1.319** dated November 6, 2026.',
-    why: 'Dated, first-party list of what Claude Code can newly do.',
-  },
   {
     type: 'docs', id: 'claude-app-release-notes', label: 'Claude apps release notes', kind: 'docs', leaves: ['llm_app_feature'], vendor: 'Anthropic', verifiedOn: V,
     pageUrl: 'https://support.claude.com/en/articles/12138966-release-notes',
     read: 'docs adapter, HTML: one item per dated h3 section',
     note: '200, 368 KB; dated h3 sections, newest November 6, 2026.',
     why: 'Help Center release notes for the Claude apps: features a non-developer can use today.',
-  },
-  {
-    type: 'docs', id: 'claude-api-release-notes', label: 'Claude API release notes', kind: 'docs', leaves: ['coding_agent_feature', 'repo_agent_runtime'], vendor: 'Anthropic', verifiedOn: V,
-    pageUrl: 'https://platform.claude.com/docs/en/release-notes/overview', fetchUrl: 'https://platform.claude.com/docs/en/release-notes/overview.md', format: 'markdown', maxItems: 12,
-    read: 'docs adapter, markdown twin: one item per dated ### heading, newest 12',
-    note: '200, 139 KB markdown; 92 "### Month D, YYYY" headings, newest November 5, 2026.',
-    why: 'API, tool and agent features builders can use the day they ship.',
   },
   {
     type: 'docs', id: 'anthropic-skills-readme', label: 'anthropics/skills', kind: 'github', leaves: ['skill'], vendor: 'Anthropic', verifiedOn: V,
@@ -135,15 +132,7 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
     why: 'The reference set of Agent Skills with install commands.',
   },
   {
-    type: 'docs', id: 'claude-prompting-guide', label: 'Claude prompting best practices', kind: 'docs', leaves: ['technique'], vendor: 'Anthropic', verifiedOn: V,
-    pageUrl: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices',
-    fetchUrl: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md', format: 'markdown', split: 'sections',
-    read: 'docs adapter, markdown twin split into one undated item per ## section (long ones per ###)',
-    note: '200, 75 KB markdown; 9 ## sections (General principles, Output and formatting, Tool use, Agentic systems...).',
-    why: "The vendor's own prompting guide: a cited source for technique tips.",
-  },
-  {
-    type: 'github-search', id: 'gh-claude-code-topic', label: 'GitHub: claude-code topic', kind: 'github', leaves: ['skill', 'repo_mcp', 'repo_automation'], vendor: 'Anthropic', verifiedOn: V,
+    type: 'github-search', id: 'gh-claude-code-topic', label: 'GitHub: claude-code topic', kind: 'github', leaves: ['skill', 'repo_mcp'], vendor: 'Anthropic', verifiedOn: V,
     query: 'topic:claude-code stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 1,669 repos, top results pushed the same day.',
@@ -151,34 +140,13 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
   },
   // ── OpenAI ──
   {
-    type: 'docs', id: 'codex-changelog', label: 'Codex changelog', kind: 'docs', leaves: ['coding_agent_feature', 'llm_app_feature'], vendor: 'OpenAI', verifiedOn: V,
-    pageUrl: 'https://learn.chatgpt.com/docs/changelog', format: 'html', maxItems: 12, split: 'entries',
-    read: 'docs adapter, HTML: newest 12 dated list entries (ISO date in the id, or a <time> for CLI releases), one item per top-level bullet (Bug Fixes, Chores, Documentation, Changelog groups dropped)',
-    note: '200, 4.8 MB; list entries id="codex-2026-11-02-mobile" and id="github-release-435979892" (Codex CLI 0.167.0, <time>2026-11-06</time>).',
-    why: 'Codex CLI and ChatGPT app changes with dates; developers.openai.com/codex redirects here.',
-  },
-  {
-    type: 'docs', id: 'openai-prompting-guide', label: 'OpenAI prompt engineering guide', kind: 'docs', leaves: ['technique'], vendor: 'OpenAI', verifiedOn: V,
-    pageUrl: 'https://developers.openai.com/api/docs/guides/prompt-engineering', format: 'html', split: 'sections',
-    read: 'docs adapter, HTML split into one undated item per <h2 id> section in <main>',
-    note: '200, 724 KB; 11 h2 sections with ids in <main> (few-shot-learning, message-formatting-with-markdown-and-xml...).',
-    why: "The vendor's own prompting guide: a cited source for technique tips.",
-  },
-  {
-    type: 'github-search', id: 'gh-openai-codex-topic', label: 'GitHub: openai-codex topic', kind: 'github', leaves: ['skill', 'repo_automation'], vendor: 'OpenAI', verifiedOn: V,
+    type: 'github-search', id: 'gh-openai-codex-topic', label: 'GitHub: openai-codex topic', kind: 'github', leaves: ['skill'], vendor: 'OpenAI', verifiedOn: V,
     query: 'topic:openai-codex stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 52 repos.',
     why: 'Community tools built around Codex.',
   },
   // ── Google ──
-  {
-    type: 'docs', id: 'gemini-cli-releases', label: 'Gemini CLI release notes', kind: 'docs', leaves: ['coding_agent_feature'], vendor: 'Google', verifiedOn: V,
-    pageUrl: 'https://geminicli.com/docs/changelogs/', format: 'html', maxItems: 12,
-    read: 'docs adapter, HTML: one item per "Announcements: vX - YYYY-MM-DD" h2 section',
-    note: '200, 240 KB; newest "Announcements: v0.64.0 - 2026-10-13".',
-    why: 'Open source CLI with dated feature announcements.',
-  },
   {
     type: 'docs', id: 'gemini-app-release-notes', label: 'Gemini app release notes', kind: 'docs', leaves: ['llm_app_feature'], vendor: 'Google', verifiedOn: V,
     pageUrl: 'https://gemini.google/release-notes/', format: 'html', maxItems: 12,
@@ -194,33 +162,11 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
     why: 'Gemini features inside Docs, Sheets, Slides, Gmail and Meet that professionals use daily.',
   },
   {
-    type: 'docs', id: 'gemini-prompting-guide', label: 'Gemini prompt design strategies', kind: 'docs', leaves: ['technique'], vendor: 'Google', verifiedOn: V,
-    pageUrl: 'https://aistudio.google.com/docs/prompting-strategies', fetchUrl: 'https://aistudio.google.com/docs/prompting-strategies.md', format: 'markdown', split: 'sections',
-    read: 'docs adapter, markdown twin split into one undated item per ## section, anchored by its {% id %}',
-    note: '200, 37 KB markdown; 12 ## sections with explicit ids (few-shot, context, iteration, agentic-workflows...).',
-    why: "The vendor's own prompting guide: a cited source for technique tips.",
-  },
-  {
-    type: 'github-search', id: 'gh-gemini-cli-topic', label: 'GitHub: gemini-cli topic', kind: 'github', leaves: ['repo_mcp', 'repo_automation'], vendor: 'Google', verifiedOn: V,
+    type: 'github-search', id: 'gh-gemini-cli-topic', label: 'GitHub: gemini-cli topic', kind: 'github', leaves: ['repo_mcp'], vendor: 'Google', verifiedOn: V,
     query: 'topic:gemini-cli stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 145 repos.',
     why: 'Community tools built around Gemini CLI.',
-  },
-  // ── Cursor, GitHub Copilot ──
-  {
-    type: 'adapter', id: 'cursor-changelog', label: 'Cursor changelog', kind: 'rss', leaves: ['coding_agent_feature'], vendor: 'Cursor', verifiedOn: V,
-    adapter: rssAdapter({ id: 'cursor-changelog', name: 'Cursor changelog', type: 'A5', bucket: 'A', feedUrl: 'https://cursor.com/changelog/rss.xml' }),
-    read: 'rss adapter (RSS 2.0, full content:encoded)',
-    note: '200, 133 KB RSS; newest item Nov 6, 2026.',
-    why: 'A paid AI tool that ships features often.',
-  },
-  {
-    type: 'adapter', id: 'copilot-changelog', label: 'GitHub Copilot changelog', kind: 'rss', leaves: ['coding_agent_feature'], vendor: 'GitHub', verifiedOn: V,
-    adapter: rss('copilot-changelog', 'GitHub Changelog: Copilot', 'https://github.blog/changelog/label/copilot/feed/'),
-    read: 'rss adapter (RSS 2.0, the changelog\'s copilot label)',
-    note: '200, 67 KB RSS; 10 dated items, newest Nov 5 (Copilot in Xcode, JetBrains Air, Copilot Fusion); some are admin/API items.',
-    why: 'The most used paid coding assistant: features its users can switch on.',
   },
   // ── Tool-agnostic GitHub searches (README fetched per repo) ──
   {
@@ -252,36 +198,51 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
     why: 'MCP servers released this month that people are already picking up.',
   },
   {
-    type: 'github-search', id: 'gh-ai-memory', label: 'GitHub: ai-memory topic', kind: 'github', leaves: ['repo_memory'], vendor: 'any', verifiedOn: V,
-    query: 'topic:ai-memory stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
-    read: 'github-search adapter, recently updated first; README fetched per repo',
-    note: 'API 200; 67 repos (cognee, magic-context, screenpipe).',
-    why: 'Memory and knowledge tools: the only source aimed at the memory leaf.',
-  },
-  {
-    type: 'github-search', id: 'gh-local-llm', label: 'GitHub: local-llm topic', kind: 'github', leaves: ['repo_agent_runtime', 'repo_free_alternative'], vendor: 'any', verifiedOn: V,
-    query: 'topic:local-llm stars:>500', perPage: GITHUB_SEARCH_PER_PAGE,
-    read: 'github-search adapter, recently updated first; README fetched per repo',
-    note: 'API 200; 80 repos (qvac, Soup, row-bot).',
-    why: 'Run models on your own machine: agent runtimes and a free path off paid APIs.',
-  },
-  {
-    type: 'github-search', id: 'gh-self-hosted-ai', label: 'GitHub: self-hosted AI', kind: 'github', leaves: ['repo_free_alternative', 'repo_automation'], vendor: 'any', verifiedOn: V,
+    type: 'github-search', id: 'gh-self-hosted-ai', label: 'GitHub: self-hosted AI', kind: 'github', leaves: ['repo_free_alternative'], vendor: 'any', verifiedOn: V,
     query: 'topic:self-hosted topic:ai stars:>500', perPage: GITHUB_SEARCH_PER_PAGE,
     read: 'github-search adapter, recently updated first; README fetched per repo',
     note: 'API 200; 100 repos (onyx, CompanyOS, crw "Firecrawl alternative"); some general infra such as ClickHouse.',
     why: 'Self-hostable AI tools that replace a paid service.',
   },
+  // ── Free things people can get and use (Lucas, 2026-11-27) ──
+  {
+    type: 'github-search', id: 'gh-ai-alternatives', label: 'GitHub: AI alternatives', kind: 'github', leaves: ['repo_free_alternative'], vendor: 'any', verifiedOn: F,
+    query: 'alternative in:description topic:ai stars:>500', perPage: GITHUB_SEARCH_PER_PAGE,
+    read: 'github-search adapter, recently updated first; README fetched per repo',
+    note: 'API 200; 31 repos pushed since 2026-10-01 (VoiceStudio, meetily, openmotion, open-pencil, FluidVoice).',
+    why: 'Free, open-source alternatives to paid AI apps.',
+  },
+  {
+    type: 'github-search', id: 'gh-new-ai-alternatives', label: 'GitHub: new AI alternatives', kind: 'github', leaves: ['repo_free_alternative'], vendor: 'any', verifiedOn: F,
+    query: (now) => `alternative in:description topic:ai created:>${daysBefore(now, NEW_ALTERNATIVE_WINDOW_DAYS)} stars:>100`, sort: 'stars', perPage: GITHUB_SEARCH_PER_PAGE,
+    read: 'github-search adapter: created in the 60 days before the run, most stars first; README fetched per repo',
+    note: 'API 200; 4 repos created after 2026-09-15 (37studio, better-vault, vaultite).',
+    why: 'Free alternatives that just appeared and are already being starred.',
+  },
+  {
+    type: 'github-search', id: 'gh-local-first-ai', label: 'GitHub: local-first AI apps', kind: 'github', leaves: ['repo_free_alternative'], vendor: 'any', verifiedOn: F,
+    query: 'topic:local-first topic:ai stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
+    read: 'github-search adapter, recently updated first; README fetched per repo',
+    note: 'API 200; 57 repos pushed since 2026-10-01 (genoffice, Dayflow, screenpipe, paperless-ai).',
+    why: 'AI apps that run on your own machine, for free.',
+  },
+  {
+    type: 'github-search', id: 'gh-claude-skills', label: 'GitHub: claude-skills topic', kind: 'github', leaves: ['skill'], vendor: 'any', verifiedOn: F,
+    query: 'topic:claude-skills stars:>300', perPage: GITHUB_SEARCH_PER_PAGE,
+    read: 'github-search adapter, recently updated first; README fetched per repo',
+    note: 'API 200; 235 repos pushed since 2026-10-01 (marketingskills, obsidian-skills, scientific-agent-skills).',
+    why: 'Skills people install into Claude to make, write and study.',
+  },
   // ── Practitioners and launches ──
   {
-    type: 'adapter', id: 'show-hn', label: 'Show HN (50+ points)', kind: 'hn', leaves: ['repo_agent_runtime', 'repo_free_alternative', 'repo_automation'], vendor: 'any', verifiedOn: V, enrich: 'linked-page',
+    type: 'adapter', id: 'show-hn', label: 'Show HN (50+ points)', kind: 'hn', leaves: ['repo_free_alternative'], vendor: 'any', verifiedOn: V, enrich: 'linked-page',
     adapter: rss('show-hn', 'Show HN', 'https://hnrss.org/show?points=50'),
     read: 'rss adapter (hnrss); the linked page (or the linked repo\'s README) is fetched per item',
     note: '200, RSS; 20 dated Show HN items, mixed topics (Stroq agent audit, games); titles only until enriched.',
     why: 'Launches by the people who built them, past a points floor; scoring drops the off-topic ones.',
   },
   {
-    type: 'adapter', id: 'simon-willison', label: 'Simon Willison weblog', kind: 'rss', leaves: ['technique', 'repo_agent_runtime'], vendor: 'any', verifiedOn: V,
+    type: 'adapter', id: 'simon-willison', label: 'Simon Willison weblog', kind: 'rss', leaves: ['technique'], vendor: 'any', verifiedOn: V,
     adapter: rss('simon-willison', 'Simon Willison', 'https://simonwillison.net/atom/everything/'),
     read: 'rss adapter (Atom, updated daily)',
     note: '200, 117 KB Atom; updated 2026-11-06.',
@@ -301,13 +262,6 @@ export const SOURCE_REGISTRY: readonly SourceEntry[] = [
     read: 'rss adapter over a community mirror (Olshansk/rss-feeds; anthropic.com/engineering has no feed); the article page is fetched per item',
     note: '200, 16 KB RSS; 29 posts, 3 in the last 60 days (newest Nov 13 "The components of agent memory"); short summaries only.',
     why: "Anthropic's own write-ups on building agents: context engineering, agent memory, evals.",
-  },
-  {
-    type: 'docs', id: 'claude-code-best-practices', label: 'Claude Code best practices', kind: 'docs', leaves: ['technique', 'coding_agent_feature'], vendor: 'Anthropic', verifiedOn: T,
-    pageUrl: 'https://code.claude.com/docs/en/best-practices', fetchUrl: 'https://code.claude.com/docs/en/best-practices.md', format: 'markdown', split: 'sections',
-    read: 'docs adapter, markdown twin split into one undated item per ## section',
-    note: '200, 52 KB markdown; 9 ## sections.',
-    why: "The vendor's guide to working well with a coding agent: a cited source for technique tips.",
   },
   {
     type: 'adapter', id: 'claude-articles', label: 'Claude articles', kind: 'rss', leaves: ['llm_app_feature', 'technique'], vendor: 'Anthropic', verifiedOn: T, enrich: 'linked-page',

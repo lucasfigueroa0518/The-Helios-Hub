@@ -34,7 +34,7 @@ export const CAROUSEL_BEFORE = '2026-10-29';
 export const CAROUSEL_RUNS = 2;
 export const FIELD_NOTES_RUNS = 3;
 export const REELS_TOP = 10;
-/** Average field-notes-score@3 input tokens (6000 chars of scraped text plus the question set). */
+/** Average field-notes-score@4 input tokens (6000 chars of scraped text plus the question set). */
 export const FIELD_NOTES_TOKENS = 2600;
 const STORY_SCORING_TOKENS = 1610;
 const GROUPING_TOKENS = 1320;

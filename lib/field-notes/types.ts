@@ -15,21 +15,36 @@ export type TipSourceKind = (typeof TIP_SOURCE_KINDS)[number];
 
 /**
  * The content tree (Tommy, 2026-11-06; PLAN "content tree approved"). Rule: what the viewer is pointed at.
- * Open-source repos by what they do for the user, then skills, then paid-tool features, then technique.
+ * Open-source repos by what they do for the user, then skills, then paid-tool features, then prompting tips.
+ * Lucas, 2026-11-28: "ELIMINATE all agent runtime tips ... Automation and Memory tools shouldn't be categories ...
+ * A tip has to fit into one of those or it doesn't qualify." Seven kinds; a tip that fits none scores 0.
+ * `technique` keeps its id (stored rows and the DB check use it) and now means a prompting tip.
  */
 export const CONTENT_LEAVES = [
   'repo_free_alternative', // free alternative to a paid service
   'repo_data', // datasets, scrapers, curated data
   'repo_mcp', // open-source MCP servers and connectors
-  'repo_agent_runtime', // agent frameworks, local models and runners
-  'repo_automation', // automation and workflow tools
-  'repo_memory', // memory and knowledge tools
   'skill', // agent skills
   'coding_agent_feature', // features of paid coding agents
   'llm_app_feature', // features of paid chat apps
-  'technique', // tool-agnostic prompting and workflow practice, cited sources only
+  'technique', // prompting tip: how to prompt or instruct an AI, across tools, cited sources only
 ] as const;
 export type ContentLeaf = (typeof CONTENT_LEAVES)[number];
+
+/**
+ * The category as the tip slide shows it: a hand-drawn line above the headline, in the pen strokes of the cover's
+ * "field notes" line (Lucas, 2026-11-28: "add a hand-drawn label of each idea's category ... to the slide design").
+ * Lowercase like the cover's hand line; MCP stays an acronym.
+ */
+export const LEAF_SLIDE_LABEL: Record<ContentLeaf, string> = {
+  repo_free_alternative: 'free alternative',
+  repo_data: 'data',
+  repo_mcp: 'MCP',
+  skill: 'skill',
+  coding_agent_feature: 'coding agent feature',
+  llm_app_feature: 'chat app feature',
+  technique: 'prompting tip',
+};
 
 /** The wants tree. Rule: the benefit the viewer gets. One primary want per tip. */
 export const WANTS = ['faster', 'better', 'newly_possible', 'stay_current', 'cheaper'] as const;

@@ -26,6 +26,7 @@ export async function liveFieldNotesDeps(query: HubQuery, o: { capUsd: number; n
   const { PAGE_MAX_BYTES } = await import('./sources/enrich');
   const { FIELD_NOTES_SOURCES_CONFIG } = await import('./sources/config');
   const { parseDocsPage } = await import('./sources/docs-adapter');
+  const { githubApiHeaders } = await import('./sources/github-search');
   // Central intake reads (pure SQL, no model). listOrderStories is Owner A's Phase 2 helper: until it lands, the
   // switch reads as 'legacy' so a run never takes intake mode without it.
   const intakeRead = (await import('@/lib/intake/read')) as typeof import('@/lib/intake/read') & {
@@ -57,7 +58,7 @@ export async function liveFieldNotesDeps(query: HubQuery, o: { capUsd: number; n
     collect: async (): Promise<TipCandidate[]> => {
       const thin = await collectThinCandidates(SOURCE_REGISTRY, {
         fetchText: (url) => fetchText(url, { retries: 0, timeoutMs: 15_000, maxBytes: SOURCE_MAX_BYTES }),
-        fetchJson: <T>(url: string) => fetchJson<T>(url, { retries: 0, timeoutMs: 15_000, maxBytes: SOURCE_MAX_BYTES }),
+        fetchJson: <T>(url: string) => fetchJson<T>(url, { retries: 0, timeoutMs: 15_000, maxBytes: SOURCE_MAX_BYTES, headers: githubApiHeaders(url) }),
         fetchEnrichText: (url) => fetchText(url, { retries: 0, timeoutMs: 15_000, maxBytes: PAGE_MAX_BYTES }),
         fetchPage: (url) => fetchPageFollowingRedirects(url, { retries: 0, timeoutMs: 15_000, blockPrivate: true, maxBytes: PAGE_MAX_BYTES }),
         now,

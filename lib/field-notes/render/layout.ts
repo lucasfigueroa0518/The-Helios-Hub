@@ -65,7 +65,7 @@ export const COVER_HAND_TEXT = 'field notes';
 /** The Follow slide's hand line (Tommy, 2026-11-06: "any"; lead's pick, no posting cadence promised). */
 export const FOLLOW_HAND_TEXT = 'follow for more field notes';
 /** Hershey cap heights (px) of the hand lines. */
-export const HAND_SIZE: Record<'cover' | 'follow', number> = { cover: 58, follow: 54 };
+export const HAND_SIZE: Record<SlideKind, number> = { cover: 58, tip: 44, follow: 54 };
 /** Faint shadow under the white text (the photo treatment carries the contrast; this only lifts the edges). */
 export const TEXT_SHADOW = '0 1px 3px rgba(0,0,0,0.4), 0 0 24px rgba(0,0,0,0.3)';
 /** Soft target: the gray-level spread of the darkened photo under a block (busy texture fights the letters). */
@@ -80,6 +80,8 @@ export type SlideInput = {
   headline?: string;
   /** Tip: what it is, in plain words. A backticked span is drawn in a monospace style. */
   body?: string;
+  /** Tip: the category (types.ts LEAF_SLIDE_LABEL), drawn as a hand line above the headline. None: no line. */
+  label?: string;
   /** Kept in the layout for traceability; nothing random is drawn from it now. */
   seed?: string | number;
 };
@@ -189,7 +191,12 @@ function itemsFor(input: SlideInput): Item[] {
   const headline = (input.headline ?? '').replace(/`/g, '').trim();
   if (input.kind === 'cover') return [{ role: 'hand', text: COVER_HAND_TEXT }, ...(headline ? [{ role: 'headline' as const, text: headline }] : [])];
   const body = tipBody(input.body);
-  return [...(headline ? [{ role: 'headline' as const, text: headline }] : []), ...(body ? [{ role: 'body' as const, text: body }] : [])];
+  const label = (input.label ?? '').trim();
+  return [
+    ...(label ? [{ role: 'hand' as const, text: label }] : []),
+    ...(headline ? [{ role: 'headline' as const, text: headline }] : []),
+    ...(body ? [{ role: 'body' as const, text: body }] : []),
+  ];
 }
 
 function textProblems(input: SlideInput): FitProblem[] {
@@ -215,7 +222,7 @@ export function stackGeometry(kind: SlideKind, items: Item[], sizes: Sizes, maxW
   for (const [n, item] of items.entries()) {
     if (item.role === 'hand') {
       // The hand line keeps its size unless it would run wider than the block; then it scales down to fit.
-      const want = HAND_SIZE[kind === 'follow' ? 'follow' : 'cover'];
+      const want = HAND_SIZE[kind];
       const natural = handStrokes(item.text, want).ink.w;
       const size = natural > maxW * 0.94 ? Math.floor((want * maxW * 0.94) / natural) : want;
       const h = handStrokes(item.text, size);

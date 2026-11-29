@@ -6,7 +6,7 @@
  *   subjects already posted (the candidate's normalized title, or the same GitHub owner/repo; or its title or first
  *   POSTED_NAME_HEAD_CHARS of text naming a posted subject: a posted headline of two or more words, a posted command or
  *   slug token, or a posted repo's owner/repo, see `namesPostedSubject`), and source URLs already posted.
- * - Never a tip scored 0 (the AI gate's no, `about_ai`, field-notes-score@3), not even to reach `minTotal`.
+ * - Never a tip scored 0 (the AI gate's no, `about_ai`, field-notes-score@4), not even to reach `minTotal`.
  * - Highest score first; newest publish date breaks exact ties.
  * - DISTINCT subjects (one tip per subject on a post: the normalized title, and one tip per GitHub repo), and at
  *   most maxPerWant(post size) tips with the same want on one post (counting the tips already on it, `takenWants`). When
@@ -52,7 +52,7 @@ export const MAX_TECHNIQUE_TIPS = 2;
 const isTechniqueLeaf = (leaf: ContentLeaf | null | undefined): boolean => leaf === EVERGREEN_LEAF;
 /** The open-source repository leaves: at most maxRepoTips(post size) of them on one post (relaxed only to reach `minTotal`). */
 export const REPO_LEAVES = [
-  'repo_free_alternative', 'repo_data', 'repo_mcp', 'repo_agent_runtime', 'repo_automation', 'repo_memory',
+  'repo_free_alternative', 'repo_data', 'repo_mcp',
 ] as const satisfies readonly ContentLeaf[];
 /** The floor of the repo cap (the whole cap for posts of up to 5 tips). */
 export const MAX_REPO_TIPS = 2;
@@ -232,7 +232,7 @@ export function selectTips(input: SelectInput, count: number): ScoredCandidate[]
   const eligible = input.scored.filter((s) => {
     // A person archived it: never on a post.
     if (queue && s.id && queue.archived.has(s.id)) return false;
-    // A score of 0 is a no from the AI gate (field-notes-score@3) or a no to everything: never on a post, not even to reach minTotal.
+    // A score of 0 is a no from the AI gate (field-notes-score@4) or a no to everything: never on a post, not even to reach minTotal.
     if (!(s.score > 0)) return false;
     const seen = ms(s.firstSeenAt);
     if (s.leaf !== EVERGREEN_LEAF && Number.isFinite(seen) && seen < cutoff) return false;

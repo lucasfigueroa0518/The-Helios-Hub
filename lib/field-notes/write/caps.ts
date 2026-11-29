@@ -15,10 +15,10 @@
  */
 
 export const TIP_SLIDE_CAPS = {
-  /** Headline characters: the value line. The Writer aims for about TIP_HEADLINE_TARGET_CHARS; this is the cap. */
-  headline: 70,
-  /** Headline words: "about 8 words at most". */
-  headlineWords: 8,
+  /** Headline characters: the value line. The Writer aims for about TIP_HEADLINE_TARGET_CHARS; this is the cap (80 from Lucas, 2026-11-27: "loosen up the word limit on the headline a little bit"). */
+  headline: 80,
+  /** Headline words: an action that names the value, at most 10 (was 8; Lucas, 2026-11-27). */
+  headlineWords: 10,
   /** Body characters (about TIP_BODY_TARGET_WORDS words): what the thing is, in plain words, naming it once. */
   body: 210,
   /** Body words; the Writer aims for about TIP_BODY_TARGET_WORDS. */
@@ -30,7 +30,7 @@ export const TIP_SLIDE_CAPS = {
 } as const;
 
 /** The Writer is asked to keep the headline to about this many characters (the cap above is the ceiling). */
-export const TIP_HEADLINE_TARGET_CHARS = 60;
+export const TIP_HEADLINE_TARGET_CHARS = 70;
 
 /** The Writer is asked to aim for about this many words in the body. */
 export const TIP_BODY_TARGET_WORDS = 30;

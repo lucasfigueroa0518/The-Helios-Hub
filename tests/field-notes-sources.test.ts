@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import type { JevTransport } from '@/lib/reels/jev/runner';
 import type { Adapter, AdapterItem } from '@/lib/reels/types';
-import { ABOUT_AI_THRESHOLD, FIELD_NOTES_SCORE, FIELD_NOTES_SCORED_KEYS } from '@/lib/field-notes/sources/questions';
+import { ABOUT_AI_THRESHOLD, FIELD_NOTES_SCORE, FIELD_NOTES_SCORED_KEYS, NO_LEAF, US_READER_THRESHOLD } from '@/lib/field-notes/sources/questions';
 import { entryHash, isFixEntry, isFixGroup, parseDocsPage } from '@/lib/field-notes/sources/docs-adapter';
 import { FEATURE_LEAVES, isFeatureLeaf, isRepoLeaf, MAX_REPO_TIPS, MAX_TECHNIQUE_TIPS, maxPerWant, maxRepoTips, REPO_LEAVES } from '@/lib/field-notes/sources/select';
 import { CONTENT_LEAVES, KNOW_HOW_TIERS, TIP_SLIDES_MAX, TIP_SLIDES_MIN, WANTS, type ContentLeaf, type Want } from '@/lib/field-notes/types';
@@ -212,14 +212,14 @@ const stubTransport = (answers: Record<string, unknown>, seen: unknown[] = []) =
     },
   }) as unknown as JevTransport;
 
-test('the draft question set: one call asks the five scored questions, the three choices, the purposes and new_enough', () => {
-  assert.equal(FIELD_NOTES_SCORE.version, 'field-notes-score@3');
-  assert.deepEqual([...FIELD_NOTES_SCORED_KEYS], ['value', 'concrete_result', 'single_subject', 'lesser_known', 'past_basics']);
+test('the question set (@4): one call asks the two gates, the five scored questions, the tags, the three choices, the purposes and new_enough', () => {
+  assert.equal(FIELD_NOTES_SCORE.version, 'field-notes-score@4');
+  assert.deepEqual([...FIELD_NOTES_SCORED_KEYS], ['free_to_use', 'maker_use', 'value', 'concrete_result', 'lesser_known']);
   const q = FIELD_NOTES_SCORE.questions;
-  assert.deepEqual(Object.keys(q.leaf.criteria), [...CONTENT_LEAVES]);
+  assert.deepEqual(Object.keys(q.leaf.criteria), [...CONTENT_LEAVES, NO_LEAF], 'the seven kinds, then none');
   assert.deepEqual(Object.keys(q.want.criteria), [...WANTS]);
   assert.deepEqual(Object.keys(q.tier.criteria), [...KNOW_HOW_TIERS]);
-  for (const k of ['for_professional', 'for_hobbyist', 'for_personal', 'for_builder', 'new_enough', 'past_basics', 'value'] as const) assert.equal(q[k].type, 'noul');
+  for (const k of ['for_professional', 'for_hobbyist', 'for_personal', 'for_builder', 'new_enough', 'past_basics', 'single_subject', 'value', 'free_to_use', 'maker_use', 'us_reader'] as const) assert.equal(q[k].type, 'noul');
   // No example tools or vendors in the wording (CONTRACT-v4 section 0).
   const text = JSON.stringify(q);
   for (const name of ['Claude', 'ChatGPT', 'OpenAI', 'Anthropic', 'Cursor', 'Gemini', 'Codex', 'GitHub', 'Copilot', 'Ollama', 'LangChain']) assert.ok(!text.includes(name), name);
@@ -228,32 +228,40 @@ test('the draft question set: one call asks the five scored questions, the three
 test('scorer with a stub transport produces a score and the tags', async () => {
   const c = toCandidate(item('https://example.com/p', 'T', 'B'), 'rss', 'F');
   const seen: unknown[] = [];
-  const answers = answersFor({ over: { value: 0.8, lesser_known: 0.6, concrete_result: 0.8, single_subject: 1, past_basics: 0.6, new_enough: 0.2, for_personal: 0.3 } });
+  const answers = answersFor({ over: { free_to_use: 1, maker_use: 0.6, value: 0.8, lesser_known: 0.6, concrete_result: 0.8, single_subject: 1, past_basics: 0.1, new_enough: 0.2, for_personal: 0.3 } });
   const scored = await scoreCandidate(c, { transport: stubTransport(answers, seen), today: '2026-11-04', config: { questionsApproved: true } });
   assert.equal(seen.length, 1, 'one Jev call');
   assert.deepEqual((seen[0] as { keys: string[] }).keys, [...FIELD_NOTES_QUESTION_KEYS]);
-  // (0.8 + 0.8 + 1 + 0.6*0.75 + 0.6*0.75) / 4.5, x1 for faster
-  assert.ok(Math.abs(scored.score - 3.5 / 4.5) < 1e-9, `weighted mean of the five scored answers: ${scored.score}`);
+  // (1*1.5 + 0.6 + 0.8 + 0.8 + 0.6*0.75) / 5.25, x1 for faster; single_subject and past_basics are tags only
+  assert.ok(Math.abs(scored.score - 4.15 / 5.25) < 1e-9, `weighted mean of the five scored answers: ${scored.score}`);
   assert.deepEqual([scored.leaf, scored.want, scored.tier], ['skill', 'faster', 'middle']);
   assert.deepEqual(scored.purposes, ['professional', 'hobbyist', 'builder']);
   assert.equal(scored.fresh, false);
   assert.ok(scored.usd > 0);
-  assert.equal(scored.questionSetVersion, 'field-notes-score@3');
+  assert.equal(scored.questionSetVersion, 'field-notes-score@4');
 });
 
-test('lesser_known and past_basics weigh less than value, concrete_result and single_subject (Tommy, 2026-11-06)', () => {
-  const base = { value: 0.5, concrete_result: 0.5, single_subject: 0.5, lesser_known: 0.5, past_basics: 0.5 };
+test('@4 weights (Lucas, 2026-11-27): free_to_use weighs most, lesser_known least; single_subject and past_basics no longer move the score', () => {
+  const base = { free_to_use: 0.5, maker_use: 0.5, value: 0.5, concrete_result: 0.5, single_subject: 0.5, lesser_known: 0.5, past_basics: 0.5 };
   const up = (k: string) => scoreFromAnswers(answersFor({ want: 'faster', over: { ...base, [k]: 1 } })).score;
+  const flat = scoreFromAnswers(answersFor({ want: 'faster', over: base })).score;
+  assert.ok(up('free_to_use') > up('value'));
+  assert.ok(Math.abs(up('maker_use') - up('value')) < 1e-9);
+  assert.ok(Math.abs(up('concrete_result') - up('value')) < 1e-9);
   assert.ok(up('lesser_known') < up('value'));
-  assert.ok(up('past_basics') < up('concrete_result'));
-  assert.ok(Math.abs(up('lesser_known') - up('past_basics')) < 1e-9);
-  assert.ok(Math.abs(up('value') - up('single_subject')) < 1e-9);
+  assert.ok(Math.abs(up('single_subject') - flat) < 1e-9, 'single_subject is a tag only');
+  assert.ok(Math.abs(up('past_basics') - flat) < 1e-9, 'past_basics is a tag only');
 });
 
 test('the draft wording counts a technique as one subject a reader may not know (lesser_known, single_subject)', () => {
   const q = FIELD_NOTES_SCORE.questions;
   for (const k of ['lesser_known', 'single_subject'] as const) assert.match(JSON.stringify(q[k]), /technique/, k);
-  assert.equal(FIELD_NOTES_SCORE.version, 'field-notes-score@3');
+  assert.equal(FIELD_NOTES_SCORE.version, 'field-notes-score@4');
+  // The @4 questions, worded as Lucas approved them on 2026-11-27 ("Build it").
+  assert.match(JSON.stringify(q.free_to_use), /get and use today for free: an open-source repository, a free app or extension, an agent skill, or a prompt they can paste/);
+  assert.match(JSON.stringify(q.maker_use), /make, build or get work done/);
+  assert.match(JSON.stringify(q.maker_use), /business operations such as customer service, sales or compliance/);
+  assert.match(JSON.stringify(q.us_reader), /reader in the United States/);
   assert.equal(FIELD_NOTES_SOURCES_CONFIG.questionsApproved, true, 'approved by Tommy for Lucas, 2026-11-06');
 });
 
@@ -282,10 +290,10 @@ test('selectTips for a 6-tip post: at most 3 of one want and 3 repo tips, the fe
   const t = (url: string, score: number, leaf: ContentLeaf, want: Want) => labelled(url, score, '2026-11-01T00:00:00Z', url.split('/').pop()!, { leaf, want });
   const scored = [
     t('https://e.com/r1', 0.99, 'repo_mcp', 'faster'),
-    t('https://e.com/r2', 0.98, 'repo_memory', 'faster'),
+    t('https://e.com/r2', 0.98, 'repo_free_alternative', 'faster'),
     t('https://e.com/r3', 0.97, 'repo_data', 'faster'),
-    t('https://e.com/r4', 0.96, 'repo_automation', 'faster'),
-    t('https://e.com/r5', 0.95, 'repo_agent_runtime', 'better'),
+    t('https://e.com/r4', 0.96, 'repo_data', 'faster'),
+    t('https://e.com/r5', 0.95, 'repo_free_alternative', 'better'),
     t('https://e.com/s1', 0.90, 'skill', 'faster'),
     t('https://e.com/s2', 0.80, 'skill', 'better'),
     t('https://e.com/s3', 0.70, 'skill', 'cheaper'),
@@ -303,7 +311,7 @@ test('selectTips for a 6-tip post: at most 3 of one want and 3 repo tips, the fe
   assert.equal(four.filter((s) => isRepoLeaf(s.leaf)).length, 2);
   for (const w of WANTS) assert.ok(four.filter((s) => s.want === w).length <= 2, w);
   // A refill counts the tips already on the post: postSize stays the post's, not the refill's.
-  const refill = selectTips({ now, tipExpiryDays: 30, scored, minTotal: TIP_SLIDES_MIN, takenLeaves: ['repo_mcp', 'repo_data', 'repo_memory'], takenWants: ['faster', 'faster', 'faster'], takenSubjects: ['x', 'y', 'z'] }, 3);
+  const refill = selectTips({ now, tipExpiryDays: 30, scored, minTotal: TIP_SLIDES_MIN, takenLeaves: ['repo_mcp', 'repo_data', 'repo_free_alternative'], takenWants: ['faster', 'faster', 'faster'], takenSubjects: ['x', 'y', 'z'] }, 3);
   assert.ok(!refill.some((s) => isRepoLeaf(s.leaf)), 'the repo cap of a 6-tip post is already full');
   assert.ok(!refill.some((s) => s.want === 'faster'), 'so is its faster cap');
 });
@@ -325,12 +333,17 @@ test('score: new_enough sets fresh and never moves the score', () => {
   assert.equal(scoreFromAnswers(answersFor({ over: { new_enough: 0.5 } })).fresh, true, 'the threshold is 0.5');
 });
 
-test('score: an unknown or missing choice is untagged (null), and an untagged want counts at full weight', () => {
+test('score: an unknown or missing choice is untagged (null); a tip with no known kind scores 0; an untagged want counts at full weight', () => {
   const r = scoreFromAnswers({ ...answersFor(), leaf: { type: 'choice', choice: 'subagent', confidence: 0.9 }, want: undefined, tier: { choice: 'lower' } });
   assert.deepEqual([r.leaf, r.want, r.tier], [null, null, null]);
-  assert.ok(Math.abs(r.score - 0.8) < 1e-9);
-  // Beginner-only material scores near zero through past_basics (the soft lower-third test).
-  assert.ok(scoreFromAnswers(answersFor({ over: { past_basics: 0 } })).score < scoreFromAnswers(answersFor()).score);
+  // Lucas, 2026-11-28: "A tip has to fit into one of those or it doesn't qualify."
+  assert.equal(r.score, 0, 'no known kind: the tip does not qualify');
+  const none = scoreFromAnswers({ ...answersFor(), leaf: { type: 'choice', choice: NO_LEAF, confidence: 0.9 } });
+  assert.deepEqual([none.leaf, none.score], [null, 0], 'none scores 0');
+  const untaggedWant = scoreFromAnswers({ ...answersFor(), want: undefined });
+  assert.ok(Math.abs(untaggedWant.score - 0.8) < 1e-9);
+  // past_basics is a tag since @4: a beginner-only answer no longer moves the score.
+  assert.equal(scoreFromAnswers(answersFor({ over: { past_basics: 0 } })).score, scoreFromAnswers(answersFor()).score);
 });
 
 test('collectCandidates wraps reused adapters, docs and github, isolates failures, dedupes', async () => {
@@ -508,21 +521,30 @@ test('about_ai (field-notes-score@3): a yes/no gate, outside the weighted mean, 
 });
 
 test('score: a non-AI tip with otherwise top answers scores 0; at the threshold the gate lets it through unchanged', () => {
-  const top = { value: 1, concrete_result: 1, single_subject: 1, lesser_known: 1, past_basics: 1 };
+  const top = { free_to_use: 1, maker_use: 1, value: 1, concrete_result: 1, single_subject: 1, lesser_known: 1, past_basics: 1 };
   assert.equal(scoreFromAnswers(answersFor({ over: { ...top, about_ai: 0.49 } })).score, 0);
   assert.equal(scoreFromAnswers(answersFor({ over: { ...top, about_ai: 0 } })).score, 0);
   assert.equal(scoreFromAnswers(answersFor({ over: { ...top, about_ai: 0.5 } })).score, 1);
   assert.equal(scoreFromAnswers(answersFor({ over: { ...top, about_ai: 0.95 } })).score, 1, 'the gate never adds: 1 x mean x want');
   // Tags still come back for a gated tip (stored, never picked).
-  const gated = scoreFromAnswers(answersFor({ leaf: 'repo_automation', over: { ...top, about_ai: 0.1 } }));
-  assert.equal(gated.leaf, 'repo_automation');
+  const gated = scoreFromAnswers(answersFor({ leaf: 'repo_data', over: { ...top, about_ai: 0.1 } }));
+  assert.equal(gated.leaf, 'repo_data');
   assert.equal(gated.answers.about_ai, 0.1);
+});
+
+test('score (@4): a tip only for readers outside the US scores 0; at the threshold the gate lets it through unchanged', () => {
+  const top = { free_to_use: 1, maker_use: 1, value: 1, concrete_result: 1, lesser_known: 1, about_ai: 1 };
+  assert.equal(US_READER_THRESHOLD, 0.5);
+  assert.ok(!(FIELD_NOTES_SCORED_KEYS as readonly string[]).includes('us_reader'), 'a multiplier, not an average term');
+  assert.equal(scoreFromAnswers(answersFor({ over: { ...top, us_reader: 0.49 } })).score, 0);
+  assert.equal(scoreFromAnswers(answersFor({ over: { ...top, us_reader: 0.5 } })).score, 1);
+  assert.equal(scoreFromAnswers(answersFor({ over: { ...top, us_reader: 1 } })).score, 1, 'the gate never adds');
 });
 
 test('selectTips: a non-AI tip (score 0) is never selected, not even when the post is short of TIP_SLIDES_MIN', () => {
   const now = new Date('2026-11-04T00:00:00Z');
   const top = { value: 1, concrete_result: 1, single_subject: 1, lesser_known: 1, past_basics: 1 };
-  const notAi = labelled('https://e.com/emulator', scoreFromAnswers(answersFor({ over: { ...top, about_ai: 0.2 } })).score, '2026-11-03T00:00:00Z', 'Emulator', { leaf: 'repo_automation' });
+  const notAi = labelled('https://e.com/emulator', scoreFromAnswers(answersFor({ over: { ...top, about_ai: 0.2 } })).score, '2026-11-03T00:00:00Z', 'Emulator', { leaf: 'repo_data' });
   const ai = [
     labelled('https://e.com/a', 0.4, '2026-11-01T00:00:00Z', 'A', { leaf: 'skill' }),
     labelled('https://e.com/b', 0.3, '2026-11-01T00:00:00Z', 'B', { leaf: 'skill' }),
@@ -547,9 +569,9 @@ test('the leaf groups: six repo leaves capped, three feature leaves favoured, sk
 test('selectTips: a post never has 3 repo tips when a feature tip exists, and the feature tip is on it', () => {
   const scored = [
     leafed('https://e.com/r1', 0.95, 'repo_mcp'),
-    leafed('https://e.com/r2', 0.94, 'repo_automation'),
-    leafed('https://e.com/r3', 0.93, 'repo_memory'),
-    leafed('https://e.com/r4', 0.92, 'repo_agent_runtime'),
+    leafed('https://e.com/r2', 0.94, 'repo_data'),
+    leafed('https://e.com/r3', 0.93, 'repo_free_alternative'),
+    leafed('https://e.com/r4', 0.92, 'repo_free_alternative'),
     leafed('https://e.com/f', 0.40, 'coding_agent_feature'),
   ];
   for (const count of [3, 4]) {
@@ -611,8 +633,8 @@ test('selectTips: inside the 0.05 tie band a feature tip goes before a repo or s
 test('selectTips: relaxations still reach 3 tips (repo cap, then repo and want caps together), never more than needed', () => {
   const repos = [
     leafed('https://e.com/r1', 0.9, 'repo_mcp', 'cheaper'),
-    leafed('https://e.com/r2', 0.8, 'repo_memory', 'cheaper'),
-    leafed('https://e.com/r3', 0.7, 'repo_automation', 'cheaper'),
+    leafed('https://e.com/r2', 0.8, 'repo_free_alternative', 'cheaper'),
+    leafed('https://e.com/r3', 0.7, 'repo_data', 'cheaper'),
     leafed('https://e.com/r4', 0.6, 'repo_data', 'cheaper'),
   ];
   // Only repos, all one want: both caps relax just enough for three.
