@@ -15,7 +15,7 @@ import type { ResolvedSlot, SlotKey } from '@/lib/social-hub/slots/types';
 import { addDays, weekdayOf } from '@/lib/social-hub/time';
 import { seedWithCarousels } from './helpers/seed-with-carousels';
 import type { HubPost } from '@/lib/social-hub/types';
-import { boardModel, cardHeight, laterNote, minuteForY, stackOffsets, standardByWeekday, yForMinute, type BoardPost } from '@/lib/social-hub/views/week';
+import { boardModel, cardHeight, chipNames, laterNote, minuteForY, stackOffsets, standardByWeekday, yForMinute, type BoardPost } from '@/lib/social-hub/views/week';
 import * as weekEdit from '@/lib/social-hub/views/week-edit';
 import { bookedHits, dayCtx, defaultPlaceMinute, dropState, openMinutes, readyMinutes, readyTakenAt, dropKey, planEdit, planReady, planReset, toastText, type BoardState } from '@/lib/social-hub/views/week-edit';
 
@@ -707,4 +707,14 @@ test('look-back: a post on its own slot is not doubled, and today never gets the
   const m = boardModel({ days: week(), posts: [onSlot, todayMoved], now: NOW, caps: DEFAULT_CAPS });
   assert.equal(m.cards.filter((x) => x.booked?.id === 'on').length, 1);
   assert.equal(m.cards.filter((x) => x.booked?.id === 'today').length, 0);
+});
+
+test('AI Events: the day’s earlier slot reads “AI Events Miami”, the later “AI Events Boston” (meeting 2026-11-28)', () => {
+  const sun = '2026-10-25';
+  const days = [{ nyDate: sun, weekday: 0, slots: [slot('ai_events', 750), slot('ai_events', 600)], personKeys: [] as SlotKey[] }];
+  const cards = boardModel({ days, posts: [], now: NOW, caps: DEFAULT_CAPS }).cards.filter((c) => c.vertical === 'ai_events');
+  assert.deepEqual(cards.map((c) => [c.startMinute, c.city]), [[600, 'miami'], [750, 'boston']]);
+  assert.deepEqual(cards.map((c) => chipNames(c.vertical, c.series, c.city).short), ['AI Events Miami', 'AI Events Boston']);
+  assert.deepEqual(chipNames('ai_events', null), { short: 'AI Events', full: 'AI Events This Week' }, 'no city: the type’s own names');
+  assert.equal(boardModel({ days: week(), posts: [], now: NOW, caps: DEFAULT_CAPS }).cards.find((c) => c.vertical === 'explainers')?.city, null);
 });

@@ -49,10 +49,15 @@ export type RoundChoice = { picks: RoaPoolPayload[]; truths: Truth[]; rejected: 
  * Choose the rounds (pure): truths drawn first, each on its own; then for each round the hardest row of its truth that
  * passes `check`, on a subject no earlier round used unless it is that round's twin. Rows failing `check` are returned
  * as rejected and never offered again.
+ *
+ * `inRingOrder` (slot ring, 2026-11-28): the pool already comes in the ring's order (lib/stories/build/index.ts
+ * inQueueOrder): pins, drags, then the pool score, which for Real or AI? is the difficulty (roa/intake.ts). The rows
+ * are then taken in that order, so a pinned or dragged image is not re-sorted away; the truth draws and the subject and
+ * twin rules still decide each round. Without it (a pool built by hand) the rows are sorted hardest first.
  */
-export function chooseRounds(pool: readonly RoaPoolPayload[], rand: () => number, check: (p: RoaPoolPayload) => string[], rounds = ROA_ROUNDS): RoundChoice {
+export function chooseRounds(pool: readonly RoaPoolPayload[], rand: () => number, check: (p: RoaPoolPayload) => string[], rounds = ROA_ROUNDS, inRingOrder = false): RoundChoice {
   const truths = Array.from({ length: rounds }, () => drawTruth(rand));
-  const byDifficulty = [...pool].sort((a, b) => b.screen.difficulty - a.screen.difficulty || a.c.imageKey.localeCompare(b.c.imageKey));
+  const byDifficulty = inRingOrder ? [...pool] : [...pool].sort((a, b) => b.screen.difficulty - a.screen.difficulty || a.c.imageKey.localeCompare(b.c.imageKey));
   const failed = new Set<string>();
   const rejected: RoundChoice['rejected'] = [];
   const picks: RoaPoolPayload[] = [];
@@ -126,9 +131,11 @@ export function revealCopy(p: RoaPoolPayload, round: 1 | 2, photo: Photo): RoaRe
 
 export async function buildRealOrAi(deps: BuildDeps, opts: RealOrAiOptions = {}): Promise<BuildResult> {
   const log: string[] = [];
+  // The build's pool comes in the ring's order (inQueueOrder sets meta.roa alongside it); a pool read here is not.
+  const ringed = deps.pool?.roa != null && deps.pool.meta?.roa?.length === deps.pool.roa.length;
   const pool = deps.pool?.roa ?? (await openPool(deps.db, ROA_SERIES)).roa ?? [];
   const { usedKeys } = await readRoaHistory(deps.db, { excludeSetId: deps.setId });
-  const choice = chooseRounds(pool, opts.rand ?? Math.random, (p) => candidateProblems(p.c, { used: usedKeys }));
+  const choice = chooseRounds(pool, opts.rand ?? Math.random, (p) => candidateProblems(p.c, { used: usedKeys }), ROA_ROUNDS, ringed);
   log.push(...choice.log);
 
   // Provenance failures leave the pool for the archive.

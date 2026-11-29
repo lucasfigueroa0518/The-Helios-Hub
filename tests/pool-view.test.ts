@@ -189,7 +189,8 @@ test('makesText: lead 2 vs lead 0, Stories by series', () => {
 });
 
 test('Stories: a series slot takes the next idea of its own series', () => {
-  const s = (id: string, group: string, score: number) => idea(id, score, { vertical: 'stories', group });
+  // Fresh for the day: Morning Download is time-sensitive, so only ideas inside its window compete (slot ring S5).
+  const s = (id: string, group: string, score: number) => idea(id, score, { vertical: 'stories', group, createdAt: '2026-11-15T09:00:00Z' });
   const ideas = [s('md1', 'Morning Download', 0.9), s('md2', 'Morning Download', 0.8), s('gn1', 'Guess the Number', 0.7)];
   const { model, source, now } = build({ ideas, vertical: 'stories', now: new Date('2026-11-15T12:00:00Z') }); // 7:00 AM
   const board = poolBoard(model, TODAY, 2, { ...source, now });
@@ -270,4 +271,26 @@ test('calendar mode: the quota cuts today only, so later days keep their calenda
   assert.equal(days[1]!.slots.length, 1, 'Monday keeps its calendar slot though today’s quota is 0');
   assert.equal(days[2]!.slots.length, 1);
   assert.ok(poolSlotsPerDay(model, { ...source, dayQuotas: quotas }) > 0, 'the runway sees the same slots');
+});
+
+test('Made, time-sensitive: a post neither approved nor used leaves after 7 days; approved or used ones keep 30 (slot ring S12)', () => {
+  const ago = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
+  const v = 'carousels' as const;
+  const unapproved = { required: true, approvedAt: null, note: null };
+  const posts = [
+    post('fresh', { vertical: v, status: 'ready', generatedAt: ago(6), approval: unapproved }),
+    post('stale', { vertical: v, status: 'ready', generatedAt: ago(7), approval: unapproved }),
+    post('approved', { vertical: v, status: 'ready', generatedAt: ago(10), approval: { required: true, approvedAt: ago(9), note: null } }),
+    post('posted', { vertical: v, status: 'published', generatedAt: ago(12), postedAt: ago(11), approval: unapproved }),
+  ];
+  const { model, source, now } = build({ posts, vertical: v });
+  const made = poolMade(model, now, source);
+  assert.deepEqual(made.map((m) => m.post.id).sort(), ['approved', 'fresh', 'posted']);
+  assert.equal(made.find((m) => m.post.id === 'fresh')!.daysLeft, 1);
+});
+
+test('Made, evergreen: an unapproved post keeps the 30-day window (slot ring S12)', () => {
+  const ago = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
+  const { model, source, now } = build({ posts: [post('old', { vertical: 'explainers', status: 'ready', generatedAt: ago(20), approval: { required: true, approvedAt: null, note: null } })], vertical: 'explainers' });
+  assert.deepEqual(poolMade(model, now, source).map((m) => m.post.id), ['old']);
 });

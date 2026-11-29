@@ -16,9 +16,14 @@ export const DEFAULT_AI_EVENTS_DAYS: readonly number[] = [0];
 /** The run cap when ai_events.settings has no `run_cap_usd` row (plan M2 step 6: expected about $0.02 a week). */
 export const DEFAULT_AI_EVENTS_RUN_CAP_USD = 0.5;
 
-/** The ranking and render clock: Sunday 12:00 PM New York (AE-08), between the 9:00 AM ingest and the evening post. */
-export const AI_EVENTS_RUN_HOUR_LOCAL = 12;
-export const AI_EVENTS_RUN_MINUTE_LOCAL = 0;
+/**
+ * The ranking and render clock: Sunday 9:30 AM New York (AE-08; moved from 12:00 PM on 2026-11-28 so the posts
+ * exist well before the Miami slot; live Sunday slots: Miami 12:00 PM, Boston 2:30 PM). The networking ingest runs at 9:00 AM and is done in about 5 minutes.
+ */
+export const AI_EVENTS_RUN_HOUR_LOCAL = 9;
+export const AI_EVENTS_RUN_MINUTE_LOCAL = 30;
+/** The clock's time for copy ("9:30 AM"). */
+export const AI_EVENTS_RUN_LABEL = '9:30 AM';
 
 /** Miami's posting window, on its days: 6:00–7:00 PM New York (AE-08, AE-29). */
 export const AI_EVENTS_SLOT = 'evening';
@@ -46,6 +51,21 @@ export function igLocationIdFor(metro: string | null | undefined): string | unde
 
 /** Each post city's window (legacy mode; template mode books the calendar's AI Events slots in order). */
 export const AI_EVENTS_WINDOW_FOR: Record<AiEventsPostMetro, PostingWindow> = { miami: AI_EVENTS_WINDOW, boston: AI_EVENTS_NIGHT_WINDOW };
+
+/**
+ * Template mode (meeting 2026-11-28): a day's AI Events slots in time order belong to the post cities in posting
+ * order, so the earlier slot is Miami's and the later Boston's. A day with one slot has Miami's only. The scheduler,
+ * the week board's card names and the day's count all use this one rule.
+ */
+export function aiEventsCityAt(index: number): AiEventsPostMetro | null {
+  return AI_EVENTS_POST_METROS[index] ?? null;
+}
+
+/** "Miami", "Boston": a post city's name on the calendar ("AI Events Miami"). */
+export const AI_EVENTS_CITY_NAME: Record<AiEventsPostMetro, string> = { miami: 'Miami', boston: 'Boston' };
+
+/** A post's city from its `metro` column: Boston is Boston; Miami, or an old four-city post with none, is Miami. */
+export const postCityOf = (metro: string | null | undefined): AiEventsPostMetro => (metro === 'boston' ? 'boston' : 'miami');
 
 /** Storage prefix for the slide JPEGs (lib/social/overnight/slides.ts storeSlideJpegs). */
 export const AI_EVENTS_SLIDE_PREFIX = 'ai-events';

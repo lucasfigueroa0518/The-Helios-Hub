@@ -13,6 +13,7 @@ import { readUsedLedger, type LedgerReadOptions } from '@/lib/photos/used';
 import { NO_REPEAT_DAYS, type UsedPhoto, type UsedPhotoLog } from '@/lib/social/photos/used-photos';
 import { dayKey, type SetAsideEntry, type SetAsideLog } from '@/lib/social/pipeline/set-aside-log';
 import { REASON_KIND } from '@/lib/social/pipeline/types';
+import { unslottedSql } from '@/lib/content-type/unslot';
 import type { Post as RenderPost } from '@/lib/social/render/types';
 
 export type Query = (text: string, params?: unknown[]) => Promise<{ rows: any[] }>;
@@ -208,6 +209,41 @@ export async function storedPostFor(query: Query, storyId: string): Promise<stri
   const newest = rows[0];
   if (!newest || newest.status !== 'review' || !newest.has_slides || newest.decision === 'rejected' || newest.tried) return null;
   return newest.id as string;
+}
+
+/** A story whose newest post is made and off the calendar (slot ring S2): the post, the day it was made for, and a Made hold. */
+export type MadeCarousel = { storyId: string; postId: string; madeFor: string; held: boolean };
+
+/**
+ * Every made carousel that is not on the calendar (slot ring, planning/Social Hub/2026-11-28-slotting S2/S5): per story, its
+ * newest pipeline post (the same post storedPostFor reuses: in review, slides stored, not rejected, never tried) with no slot
+ * waiting, posting or posted, approved or not. `madeFor` is the New York day of its latest slot, else the day it was made
+ * (premortem P1: a post with no day is made for the day it was generated). `held`: back in Made by Pause, a passed slot or
+ * an approval while Paused (unslottedSql, no rejoin: Carousels is time-sensitive, S12), so the night never places it. SELECT only.
+ */
+export async function madeCarousels(query: Query): Promise<MadeCarousel[]> {
+  const { rows } = await query(
+    `WITH newest AS (
+       SELECT DISTINCT ON (p.story_id) p.id, p.story_id, p.status, p.created_at, p.slide_objects IS NOT NULL AS has_slides
+         FROM social.posts p
+        WHERE p.story_id IS NOT NULL AND p.origin = 'pipeline' AND p.status IN ('review', 'published', 'rejected')
+        ORDER BY p.story_id, p.created_at DESC
+     )
+     SELECT n.story_id, n.id::text AS post_id,
+            COALESCE((SELECT s.ny_date FROM social_hub.schedule s WHERE s.content_item_id = ci.id ORDER BY s.created_at DESC LIMIT 1),
+                     (n.created_at AT TIME ZONE 'America/New_York')::date)::text AS made_for,
+            COALESCE(${unslottedSql('ci.id')}, false) AS held
+       FROM newest n
+       LEFT JOIN social_hub.content_items ci ON ci.vertical = 'carousels' AND ci.native_ref = n.id::text
+      WHERE n.status = 'review' AND n.has_slides
+        AND NOT EXISTS (SELECT 1 FROM social_hub.approvals a WHERE a.content_item_id = ci.id AND a.decision = 'rejected')
+        AND NOT EXISTS (SELECT 1 FROM social_hub.publish_attempts t
+                         WHERE t.content_item_id = ci.id
+                           AND (t.status <> 'failed' OR t.media_id IS NOT NULL OR t.error LIKE 'The worker stopped%'))
+        AND NOT EXISTS (SELECT 1 FROM social_hub.schedule w WHERE w.content_item_id = ci.id AND w.status IN ('scheduled', 'publishing', 'published'))
+      ORDER BY n.created_at DESC`,
+  );
+  return rows.map((r) => ({ storyId: r.story_id as string, postId: r.post_id as string, madeFor: String(r.made_for).slice(0, 10), held: r.held === true }));
 }
 
 /**

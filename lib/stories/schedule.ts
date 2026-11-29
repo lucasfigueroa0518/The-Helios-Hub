@@ -106,11 +106,13 @@ export function windowLabel(w: PostingWindow): string {
  * What a person should be told when they approve a set: does the worker still
  * have a minute to schedule it? The worker never posts a set late
  * (worker.ts: a passed window is skipped), so after the window only
- * Publish now moves it.
+ * Publish now moves it, unless the series is evergreen (`evergreen`): then it books its next free day.
  */
-export function approvalNote(w: PostingWindow, date: string, now: Date, state: TypeState = 'live'): string {
+export function approvalNote(w: PostingWindow, date: string, now: Date, state: TypeState = 'live', evergreen = false): string {
   const label = windowLabel(w);
   if (pickPublishAt(w, date, now, () => 0) === null) {
+    // An evergreen series' set rejoins the ring and books its next free day (slot ring S6, 2026-11-28).
+    if (evergreen) return `Approved. The ${label} window has passed for ${date}, so it books the next free day.`;
     return `Approved, but the ${label} window has passed for ${date}, so this will not be scheduled and will not post unless you press Publish now.`;
   }
   // D16, D17: Paused holds no slots; Approval books the slot but only Live posts.
@@ -172,19 +174,23 @@ const reportedFills = new WeakMap<object, Set<string>>();
  * hours, about \$1.95 of builds before the \$2 daily cap held. A skip is
  * tried once a day (the same pool gives the same answer a minute later); an
  * error is tried up to three times. A person's Generate click is never held.
+ * "A day" is the day of the attempt, not the set's date (2026-11-28): a set
+ * made ahead (AI Trivia, lead 2) that was skipped on Saturday for Monday gets
+ * one fresh try on Sunday, instead of holding Monday for good.
  */
 export const MAX_AUTO_SKIPS_PER_DAY = 1;
 export const MAX_AUTO_FAILURES_PER_DAY = 3;
 
-/** Ended auto attempts for a series day; in template mode for one slot of it (null: the series' one set of the day). */
-async function autoAttempts(db: Queryable, series: Series, date: string, slotMinute: number | null): Promise<{ skipped: number; failed: number }> {
+/** Ended auto attempts made on `runDay` (New York) for a series day; in template mode for one slot of it (null: the series' one set of the day). */
+async function autoAttempts(db: Queryable, series: Series, date: string, slotMinute: number | null, runDay: string): Promise<{ skipped: number; failed: number }> {
   // Legacy (no slot) never names the slot column, so it runs before the schema has it (R12).
   const { rows } = await db.query<{ status: string; n: number }>(
     `SELECT status, count(*)::int AS n FROM stories.sets
       WHERE series = $1 AND ny_date = $2::date AND trigger = 'auto' AND status IN ('skipped', 'failed')
-        ${slotMinute === null ? '' : `AND ${SLOT_MINUTE_SQL} = $3::smallint`}
+        AND (created_at AT TIME ZONE 'America/New_York')::date = $3::date
+        ${slotMinute === null ? '' : `AND ${SLOT_MINUTE_SQL} = $4::smallint`}
       GROUP BY status`,
-    slotMinute === null ? [series, date] : [series, date, slotMinute],
+    slotMinute === null ? [series, date, runDay] : [series, date, runDay, slotMinute],
   );
   const n = (status: string) => Number(rows.find((r) => r.status === status)?.n ?? 0);
   return { skipped: n('skipped'), failed: n('failed') };
@@ -203,10 +209,11 @@ function once(store: WeakMap<object, Set<string>>, db: object, key: string, emit
 }
 
 /** True when the day's auto attempts for this series (and slot) ended without a set too often (see MAX_AUTO_SKIPS_PER_DAY); logs `auto_held` once. */
-async function autoHeld(db: Queryable, s: Series, date: string, slotMinute: number | null, log: FillLog): Promise<boolean> {
-  const tried = await autoAttempts(db, s, date, slotMinute);
+async function autoHeld(db: Queryable, s: Series, date: string, slotMinute: number | null, now: Date, log: FillLog): Promise<boolean> {
+  const runDay = nyDate(now);
+  const tried = await autoAttempts(db, s, date, slotMinute, runDay);
   if (tried.skipped < MAX_AUTO_SKIPS_PER_DAY && tried.failed < MAX_AUTO_FAILURES_PER_DAY) return false;
-  const key = slotMinute == null ? `${s}:${date}` : `${s}:${date}:${slotMinute}`;
+  const key = slotMinute == null ? `${s}:${date}:${runDay}` : `${s}:${date}:${slotMinute}:${runDay}`;
   once(reportedHolds, db, key, () =>
     log('auto_held', { series: s, nyDate: date, ...(slotMinute == null ? {} : { slotMinute }), skipped: tried.skipped, failed: tried.failed, why: 'the day\'s auto attempt ended without a set; Generate (a person) can still ask' }));
   return true;
@@ -285,7 +292,7 @@ async function requestSeriesDay(db: Queryable, cfg: StoriesSettings['series'][Se
   // Any live set holds the day, a template one with a slot too (a slot read that failed lands here).
   if ((await liveSetsOn(db, s, date)) > 0) return false;
   // An auto attempt that ended in a skip or errors is not repeated on every tick (see MAX_AUTO_SKIPS_PER_DAY).
-  if (await autoHeld(db, s, date, null, log)) return false;
+  if (await autoHeld(db, s, date, null, now, log)) return false;
   const { created } = await requestSet(db, { series: s, nyDate: date, trigger: 'auto', style: cfg.style });
   return created;
 }
@@ -342,7 +349,7 @@ async function requestSlotSets(db: Queryable, cfg: StoriesSettings['series'][Ser
   if (day.loose > 0) once(reportedFills, db, `${s}:${date}`, () => reportFill(day.fill, log, { series: s, slotted: day.slotted }));
   for (const slot of day.open) {
     const minute = slot.startMinute;
-    if (await autoHeld(db, s, date, minute, log)) continue;
+    if (await autoHeld(db, s, date, minute, now, log)) continue;
     const { created } = await requestSet(db, { series: s, nyDate: date, trigger: 'auto', style: cfg.style, slotMinute: minute });
     if (!created) continue;
     out.push(s);

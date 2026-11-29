@@ -1,7 +1,7 @@
 /**
- * The Sunday 12:00 PM clock (AE-08), decided from plain inputs so the worker's clock is tested
+ * The Sunday 9:30 AM clock (AE-08; 12:00 PM before 2026-11-28), decided from plain inputs so the worker's clock is tested
  * offline. The worker wakes at 12:00 New York every day; this says whether that day queues an
- * AI Events run. A person's Generate is not the clock: it queues on any day (lib/ai-events/manual.ts).
+ * AI Events run (the names still say noon). A person's Generate is not the clock: it queues on any day (lib/ai-events/manual.ts).
  */
 import { calendarDateKey, nextRunAt, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 
@@ -14,21 +14,21 @@ import type { AiEventsSettings } from './settings';
  */
 export type NoonDecision = { queue: boolean; reason: string; make?: boolean };
 
-/** The next 12:00 PM New York after `from` (the worker checks the day with noonQueue). */
+/** The next 9:30 AM New York after `from` (the worker checks the day with noonQueue). */
 export function nextAiEventsRunAt(from: Date): Date {
   return nextRunAt(from, AI_EVENTS_RUN_HOUR_LOCAL, AI_EVENTS_RUN_MINUTE_LOCAL);
 }
 
 /**
- * When a starting worker first checks the noon clock: right away when it starts after today's
- * 12:00 New York (a restart on Sunday afternoon would otherwise skip that week's run, with no
- * catch-up), else at the next 12:00. A run for a week that already has a post skips itself, so a
- * catch-up check can never make a second post.
+ * When a starting worker first checks the clock: right away when it starts after today's run time
+ * New York (a restart on Sunday afternoon would otherwise skip that week's run, with no catch-up),
+ * else at today's run time. A run for a week that already has a post skips itself, so a catch-up
+ * check can never make a second post.
  */
 export function firstAiEventsCheckAt(now: Date): Date {
   const next = nextAiEventsRunAt(now);
-  // The next noon is tomorrow (more than 12h away) only when today's noon has already passed.
-  return next.getTime() - now.getTime() > 12 * 60 * 60 * 1000 ? now : next;
+  // The next run is on a later New York date only when today's has already passed.
+  return calendarDateKey(next, SOCIAL_TIMEZONE) !== calendarDateKey(now, SOCIAL_TIMEZONE) ? now : next;
 }
 
 const weekdayOf = (nyDate: string) => new Date(`${nyDate}T12:00:00Z`).getUTCDay();

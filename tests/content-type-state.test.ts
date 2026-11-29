@@ -125,13 +125,14 @@ test('cancelPassedSlots: due slots of the given not-Live types, reason slot-pass
   assert.deepEqual(await cancelPassedSlots(query, []), []);
   assert.equal(calls.length, 0);
   await cancelPassedSlots(query, ['carousels', 'explainers']);
-  assert.match(calls[0]!.text, /SET status = 'cancelled', error = \$1 WHERE status = 'scheduled' AND publish_at <= now\(\) AND vertical = ANY\(\$2::text\[\]\)/);
-  assert.deepEqual(calls[0]!.params, ['slot-passed', ['carousels', 'explainers']]);
+  // Slot ring S10: a Paused type's due slot gets its own reason (none Paused here, so every pass is slot-passed).
+  assert.match(calls[0]!.text, /SET status = 'cancelled', error = CASE WHEN vertical = ANY\(\$3::text\[\]\) THEN \$4 ELSE \$1 END\s+WHERE status = 'scheduled' AND publish_at <= now\(\) AND vertical = ANY\(\$2::text\[\]\)/);
+  assert.deepEqual(calls[0]!.params, ['slot-passed', ['carousels', 'explainers'], [], 'paused-passed']);
 });
 
 test('unslottedSql: matches only the unslot reasons and the approved-while-Paused hold (D18), and never an item that has a live slot again', () => {
   const sql = unslottedSql('ci.id');
-  assert.match(sql, /u\.error IN \('paused', 'slot-passed', 'paused-hold'\)/);
+  assert.match(sql, /u\.error IN \('paused', 'slot-passed', 'paused-hold', 'paused-passed'\)/);
   assert.match(sql, /NOT EXISTS .* w\.status IN \('scheduled', 'publishing', 'published'\)/s);
 });
 

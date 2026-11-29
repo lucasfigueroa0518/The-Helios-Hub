@@ -1,12 +1,12 @@
 import type { Queryable } from '@/lib/explainers/db';
 import { holdsSlots, postsToInstagram, stateOf, type TypeState } from '@/lib/content-type/state';
-import { holdApprovedWhilePaused, unslottedSql } from '@/lib/content-type/unslot';
+import { holdApprovedWhilePaused, REJOIN_MAX_UNAPPROVED, UNAPPROVED_MADE_DAYS, unslottedSql } from '@/lib/content-type/unslot';
 import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import { busyFeedTimes, ownFeedTimes } from '@/lib/instagram/feed-spacing';
 import { chooseFromWindows, slotTakenKey, uniformIndex } from '@/lib/instagram/window';
 import { explainerJobTarget } from '@/lib/explainers/lead';
 import { POOL_ORDER_BY, REJECTED_SLOT_NOTE } from '@/lib/explainers/repository';
-import { queueOrder } from '@/lib/social-hub/queue';
+import { curriculumLead, ringQueue } from '@/lib/social-hub/ring';
 import type { IdeaAdjustment } from '@/lib/social-hub/views/moves';
 import { slotPlan } from '@/lib/social-hub/slots';
 import { chooseTemplateSlot } from '@/lib/social-hub/slots/scheduler';
@@ -175,8 +175,9 @@ export async function scheduleJob(
  * its target date) as a system slot (source 'auto'), unapproved: it still
  * needs Approve, and without one releaseDueSchedules cancels it at its time.
  * That date only (a render with no target date: today only); nothing left
- * there books nothing. A person's render
- * (Regenerate, Make it) waits for Approve, which books it. Only in Approval
+ * there books nothing. A person's render made for a day ahead (Make it, S15)
+ * books that day or later (bookMadeForLater); any other person's render
+ * (Regenerate) waits for Approve, which books it. Only in Approval
  * or Live (holdsSlots), like every other booking. Booking only, never
  * queuePublish. Null: not booked by rule.
  */
@@ -186,18 +187,50 @@ export async function bookFinishedRender(
   now = new Date(),
   rng?: (count: number) => number,
 ): Promise<ScheduleOutcome | null> {
-  if (job.trigger !== 'auto') return null;
+  if (job.trigger !== 'auto') return bookMadeForLater(db, job.id, now, rng);
   if (!(await explainersHoldsSlots(db))) return null;
   return scheduleJob(db, job.id, 'auto', now, calendarDateKey(now, SOCIAL_TIMEZONE), rng);
 }
 
 /**
- * Finished, unposted, unscheduled renders with their video in Storage that
- * may go on the calendar: the approved ones; with require_approval off
- * (`$1` false), also the ones nobody reviewed (never a rejected one).
- * Shared by `scheduleApproved` and the 2 AM daily fill (`fillCandidates`).
+ * Make it on an evergreen card (slot ring S15, Tommy 2026-11-28): a person's render made FOR a day ahead (its target
+ * date, today + lead days: lib/social-hub/lead.ts targetDateFor) books that day, or the next free day after it, as a
+ * system slot (unapproved: it still needs Approve, and without one releaseDueSchedules cancels it at its time). A
+ * person's render with no target ahead (Regenerate, a render from before S15) waits for Approve, as before. Only in
+ * Approval or Live (holdsSlots).
  */
-const PLACEABLE_RENDERS = `
+async function bookMadeForLater(db: Queryable, jobId: string, now: Date, rng?: (count: number) => number): Promise<ScheduleOutcome | null> {
+  const target = await explainerJobTarget(db, jobId);
+  if (!target || target <= calendarDateKey(now, SOCIAL_TIMEZONE)) return null;
+  if (!(await explainersHoldsSlots(db))) return null;
+  return scheduleJob(db, jobId, 'auto', now, undefined, rng, target);
+}
+
+const sqlText = (text: string) => `'${text.replace(/'/g, "''")}'`;
+
+/**
+ * Finished, unposted, unscheduled renders with their video in Storage that may go on the calendar, never a rejected
+ * one, never an archived topic's.
+ *  - `approved` (scheduleApproved, which books on its own): the approved ones; with require_approval off (`$1` false),
+ *    also the ones nobody reviewed.
+ *  - `made` (the 2 AM daily fill's ring, `fillCandidates`; slot ring S2): every made render, approved or not. Made
+ *    competes, it does not win on its own: the ring ranks it with the pool topics. An unreviewed render a person
+ *    unscheduled waits for Approve (unscheduleJob), and one that has already gone unapproved past more than
+ *    REJOIN_MAX_UNAPPROVED slots (a pass in Approval, or a Live slot nobody approved) stays in Made until approved (S16).
+ * Explainers are evergreen, so both pass `rejoin` (S6/S12): a render whose slot passed in Approval or Live competes
+ * again; a person's holds (Pause, approved while Paused, a pass while Paused) still hold (D17, D18, S10).
+ */
+function placeableRenders(which: 'approved' | 'made'): string {
+  const approval = which === 'approved'
+    ? `(ap.decision = 'approved' OR (NOT $1::boolean AND ap.decision IS NULL))`
+    : `(ap.decision = 'approved'
+        OR (ap.decision IS NULL
+            AND NOT EXISTS (SELECT 1 FROM social_hub.schedule c WHERE c.content_item_id = ci.id AND c.status = 'cancelled' AND c.error = ${sqlText(UNSCHEDULED_NOTE)})
+            AND (SELECT count(*) FROM social_hub.schedule c WHERE c.content_item_id = ci.id AND c.status = 'cancelled'
+                  AND c.error IN ('slot-passed', ${sqlText(NOT_APPROVED_NOTE)})) <= ${REJOIN_MAX_UNAPPROVED}
+            -- Unapproved and older than UNAPPROVED_MADE_DAYS: out (an old post nobody reviewed never wins a slot).
+            AND j.finished_at >= now() - interval '${UNAPPROVED_MADE_DAYS} days'))`;
+  return `
 SELECT j.id, j.topic_id, f.created_at AS reviewed_at, j.finished_at
   FROM explainers.jobs j
   LEFT JOIN explainers.feedback f ON f.job_id = j.id
@@ -205,30 +238,32 @@ SELECT j.id, j.topic_id, f.created_at AS reviewed_at, j.finished_at
   LEFT JOIN social_hub.approvals ap ON ap.content_item_id = ci.id
  WHERE j.status = 'ok'
    AND NOT EXISTS (SELECT 1 FROM explainers.topics ta WHERE ta.id = j.topic_id AND ta.status = 'archived')
-   AND (ap.decision = 'approved' OR (NOT $1::boolean AND ap.decision IS NULL))
+   AND ${approval}
    AND f.verdict IS DISTINCT FROM 'rejected'
    AND EXISTS (SELECT 1 FROM explainers.artifacts a WHERE a.job_id = j.id AND a.kind = 'video' AND a.storage_location = 'bucket')
    AND NOT EXISTS (SELECT 1 FROM social_hub.schedule s WHERE s.content_item_id = ci.id AND s.status IN ('scheduled', 'publishing', 'published'))
    AND NOT EXISTS (SELECT 1 FROM social_hub.publish_attempts p WHERE p.content_item_id = ci.id AND p.status IN ('requested', 'creating', 'processing', 'publishing', 'published'))
-   -- Back in Made (D17, D18): a render unslotted by Pause or a passed slot stays approved but is never re-slotted here.
-   AND NOT ${unslottedSql('ci.id')}`;
+   -- Back in Made (D17, D18): a render unslotted by a person's hold is never re-slotted here; an evergreen pass rejoins (S6).
+   AND NOT ${unslottedSql('ci.id', { rejoin: true })}`;
+}
 
 /**
  * Finished, unposted, unscheduled renders with their video in Storage: the
  * approved ones, oldest approval first; with require_approval off, also the
  * ones nobody reviewed (never a rejected one). A render made for a date still
- * ahead books on that date or later (bookingDays).
+ * ahead books on that date or later; one whose date has passed (a rejoined render, S6) from today on (bookingDays,
+ * premortem P4). A render that finds no window is passed over and the next one tried (P4).
  */
 export async function scheduleApproved(db: Queryable, now = new Date(), rng?: (count: number) => number): Promise<number> {
   const approvalNeeded = await requireApproval(db);
   const { rows } = await db.query<{ id: string }>(
-    `SELECT r.id FROM (${PLACEABLE_RENDERS}) r ORDER BY r.reviewed_at NULLS LAST, r.finished_at`,
+    `SELECT r.id FROM (${placeableRenders('approved')}) r ORDER BY r.reviewed_at NULLS LAST, r.finished_at`,
     [approvalNeeded],
   );
   let scheduled = 0;
   for (const row of rows) {
     const result = await scheduleJob(db, row.id, 'auto', now, undefined, rng);
-    if (!result.scheduled) break;
+    if (!result.scheduled) continue;
     scheduled += 1;
   }
   return scheduled;
@@ -238,16 +273,16 @@ export async function scheduleApproved(db: Queryable, now = new Date(), rng?: (c
 export type FillCandidate = { topicId: string; title: string; /** The surviving render; null for a fresh pool topic. */ jobId: string | null };
 
 /**
- * The 2 AM daily fill's candidates (D54), best first by the pool's own order
- * (POOL_ORDER_BY): every pool topic, and every rendered topic whose newest
- * finished render is placeable (approved, or unreviewed with require_approval
- * off; video in Storage; no slot, no try) and none of whose renders has
- * posted. The cycle renders a pool topic it picks; it places a surviving
- * render instead of rendering its topic again.
+ * The 2 AM daily fill's candidates (D54) in the slot ring's order (slot ring S1/S4/S14, lib/social-hub/ring.ts): every
+ * pool topic, and every rendered topic whose newest finished render is made and unbooked (approved or not, S2; video
+ * in Storage; no slot, no try; placeableRenders('made')) and none of whose renders has posted. Pins first, drags at
+ * their key, then the syllabus (S14), then score with made and unmade together; an equal score puts the made one first.
+ * The cycle renders a pool topic it picks; it books a made render instead of rendering its topic again.
+ * `_approvalNeeded` is kept for callers: a made render competes whatever its approval (S2).
  */
-export async function fillCandidates(db: Queryable, approvalNeeded: boolean, moves: readonly IdeaAdjustment[] = []): Promise<FillCandidate[]> {
+export async function fillCandidates(db: Queryable, _approvalNeeded: boolean, moves: readonly IdeaAdjustment[] = []): Promise<FillCandidate[]> {
   const { rows } = await db.query<{ topic_id: string; title: string; job_id: string | null; score: string | null; syllabus_rank: number | null; below_gate: boolean }>(
-    `WITH placeable AS (${PLACEABLE_RENDERS}),
+    `WITH placeable AS (${placeableRenders('made')}),
      newest AS (
        SELECT DISTINCT ON (topic_id) id, topic_id FROM explainers.jobs
         WHERE status = 'ok'
@@ -265,16 +300,15 @@ export async function fillCandidates(db: Queryable, approvalNeeded: boolean, mov
                                 WHERE j2.topic_id = t.id AND pa.status = 'published'))
      ) c
      ORDER BY ${POOL_ORDER_BY}`,
-    [approvalNeeded],
   );
-  // The queue decides (pool standard, 2026-10-21): pinned topics first, then by score or where a drag left them,
-  // archived ones gone. The query's order (POOL_ORDER_BY) breaks ties.
-  const items = rows.map((r) => ({ id: `explainers:topic:${r.topic_id}`, score: r.score == null ? null : Number(r.score), row: r }));
-  // Curriculum (2026-11-21): syllabus topics lead the unpinned queue in the query's order (syllabus first, as
-  // POOL_ORDER_BY), above the topics off the syllabus, which still go by score. Pins, drags and archives win as before.
-  const syllabusLead = items.filter((i) => i.row.syllabus_rank != null).map((i) => i.id);
-  // A seed that fell below a quality gate is the person's to make (Make it, or a pin): the night skips it unless it is pinned.
-  return queueOrder(items, moves.filter((m) => m.vertical === 'explainers'), syllabusLead)
+  // The ring decides (S1): pinned topics first, then where a drag left them, then the syllabus, then score; a made
+  // render wins a tie; archived ones gone. The query's order (POOL_ORDER_BY) breaks what is left.
+  const items = rows.map((r) => ({ id: `explainers:topic:${r.topic_id}`, score: r.score == null ? null : Number(r.score), made: r.job_id != null, row: r }));
+  // Curriculum (2026-11-21, S14): syllabus topics lead the unpinned queue in teaching order, above the topics off the
+  // syllabus, which go by score. Pins, drags and archives win as before.
+  const syllabusLead = curriculumLead(items.map((i) => ({ id: i.id, curriculumRank: i.row.syllabus_rank })));
+  // A seed that fell below a quality gate is the person's to make (Make it, or a pin): the night skips it unless it is pinned (S9).
+  return ringQueue(items, moves.filter((m) => m.vertical === 'explainers'), syllabusLead)
     .filter((q) => !q.item.row.below_gate || q.pinned)
     .map((q) => ({ topicId: q.item.row.topic_id, title: q.item.row.title, jobId: q.item.row.job_id }));
 }

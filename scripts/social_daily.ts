@@ -176,16 +176,41 @@ async function main() {
   const archivedUrls = promoteLib && archiveIds.length ? await promoteLib.loadArchivedUrls(store.query!, archiveIds) : new Set<string>();
   // Stories the person's queue holds that tonight's selection may not return: a dragged story, and the qualified seeds (each
   // gated as a pin is: not already posted, not already on the calendar). They slot in by score (promotedStages).
-  const extra: Array<{ candidate: import('@/lib/social/pipeline/types').ScoredCandidate; key: number }> = [];
+  const extra: Array<{ candidate: import('@/lib/social/pipeline/types').ScoredCandidate; key: number; enteredAt?: string | null }> = [];
   if (promoteLib && runIdArg && !rerunPostArg && !pinnedIds.length) {
     const { readOpenSeeds } = await import('@/lib/social/overnight/seeds');
     const wanted = new Map<string, number>(placedKeys);
+    // A seed entered the pool when it was added: the slot ring's freshness window reads it (S5; drags are exempt, P7).
+    const seededAt = new Map<string, string>();
     for (const seed of await readOpenSeeds(store.query!, new Date())) {
-      if (seed.status === 'qualified' && !archiveIds.includes(seed.id) && !wanted.has(seed.id)) wanted.set(seed.id, seed.probSum);
+      if (seed.status === 'qualified' && !archiveIds.includes(seed.id) && !wanted.has(seed.id)) {
+        wanted.set(seed.id, seed.probSum);
+        seededAt.set(seed.id, seed.seed.addedAt);
+      }
     }
     for (const [id, key] of wanted) {
       const found = await promoteLib.loadPromoted(store.query!, id).catch(() => null);
-      if (found) extra.push({ candidate: found, key });
+      if (found) extra.push({ candidate: found, key, enteredAt: placedKeys.has(id) ? null : seededAt.get(id) ?? null });
+    }
+  }
+  // Slot ring (planning/Social Hub/2026-11-28-slotting S2/S5): every made carousel off the calendar competes with tonight's
+  // unmade stories by score; a made post only for the day it was made for. Tonight's made posts whose story the selection
+  // may not return join from their stored shortlist entry, at their stored score. A failed read: the night as before.
+  const ringDay = (await import('@/lib/instagram/clock')).calendarDateKey(now, (await import('@/lib/social/overnight/config')).SOCIAL_TIMEZONE);
+  const madeStates = new Map<string, import('@/lib/social/overnight/promote').CarouselMadeState>();
+  let madeExtra: Array<{ candidate: import('@/lib/social/pipeline/types').ScoredCandidate; key: number | null }> = [];
+  if (promoteLib && runIdArg && !rerunPostArg && !pinnedIds.length) {
+    try {
+      const { madeCarousels } = await import('@/lib/social/store/pg');
+      const made = await madeCarousels(store.query!);
+      for (const m of made) madeStates.set(m.storyId, { madeFor: m.madeFor, held: m.held });
+      const tonight = made.filter((m) => m.madeFor === ringDay && !m.held && !archiveIds.includes(m.storyId)).map((m) => m.storyId);
+      madeExtra = await (await import('@/lib/social/overnight/pinned')).loadStoredScored(store.query!, tonight);
+      if (tonight.length) console.error(`[helios-social] slot ring: ${tonight.length} made carousel(s) for ${ringDay} compete (${madeExtra.length} with a stored story)`);
+    } catch (error) {
+      madeStates.clear();
+      madeExtra = [];
+      console.error(`[helios-social] slot ring: made carousels not read, the night runs on tonight's stories: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   // Central intake Phase 2 (planning/Central Intake/PHASE2-CONTRACT.md, Owner C): with the carousel switched to the
@@ -325,6 +350,9 @@ async function main() {
               archivedUrls,
               placed: placedKeys,
               extra,
+              made: madeStates,
+              madeExtra,
+              day: ringDay,
               probOf: (id) => (selection as { scored?: Array<{ id: string; probSum: number }> } | null)?.scored?.find((g) => g.id === id)?.probSum,
             })
           : stages,
@@ -412,10 +440,11 @@ async function main() {
       const newIds = new Map<string, string>();
       for (const p of shippedPosts) newIds.set(p.storyId, await upsertPost(store.query, { runId, ...p, status: preview ? 'preview' : 'review', origin: runIdArg ? 'pipeline' : 'dev' }));
       if (runIdArg) {
-        const shipList = result.shipped.flatMap((e) => {
+        // One entry per post (P5): a post is booked once, at its best rank.
+        const shipList = [...new Set(result.shipped.flatMap((e) => {
           const id = e.reusedPostId ?? newIds.get(e.storyId);
           return id ? [id] : [];
-        });
+        }))];
         await recordShipList(store.query, runId, shipList);
       }
       const reusedCount = result.shipped.filter((e) => e.reusedPostId).length;

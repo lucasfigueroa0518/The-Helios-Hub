@@ -17,10 +17,12 @@ import type { ReviewCall } from '@/lib/stories/render/review';
 import { createIntakeJev } from '@/lib/intake/jev';
 import { ensureIntakeFresh } from '@/lib/intake/run';
 import { INTAKE_TOPUP_CAP_USD, type IntakeJev } from '@/lib/intake/types';
-import { markPoolUsed, openPool, refreshPoolIfDue, type OpenPool, type PoolModes } from '@/lib/stories/pool';
+import { markPoolUsed, openPool, refreshPoolIfDue, type OpenPool, type PoolMeta, type PoolModes } from '@/lib/stories/pool';
 import { anyIntake, storiesPoolReads, type ReadConsumerMode } from '@/lib/stories/pool-intake';
 import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
-import { orderForNight } from '@/lib/social-hub/queue';
+import type { NightQueue } from '@/lib/social-hub/queue';
+import { ringForNight, ringRule, type RingEntry } from '@/lib/social-hub/ring';
+import { nyDateOf } from '@/lib/social-hub/time';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
 import { storyKey } from '@/lib/stories/sources/reels';
 import { runRenderStage, type RenderClips } from '@/lib/stories/render-stage';
@@ -166,7 +168,7 @@ async function seriesPool(deps: SetBuilderDeps, series: Series, now: Date): Prom
     }
     const r = await refreshPoolIfDue(deps.db, () => reads, now);
     if (r) deps.log?.(`pool: refreshed before build (${r.upserted} in, ${r.dropped} dropped${r.errors.length ? `; ${r.errors.join('; ')}` : ''}${r.intake ? `; sources ${JSON.stringify(r.intake)}` : ''})`);
-    return { pool: await inQueueOrder(deps.db, series, await openPool(deps.db, series)), modes };
+    return { pool: await inQueueOrder(deps.db, series, await openPool(deps.db, series), nyDateOf(now) ?? undefined), modes };
   } catch (err) {
     deps.log?.(`pool: unavailable, reading sources directly: ${err instanceof Error ? err.message : String(err)}`);
     return { pool: null, modes };
@@ -174,10 +176,16 @@ async function seriesPool(deps: SetBuilderDeps, series: Series, now: Date): Prom
 }
 
 /**
- * The series' pool in the pool standard's order (2026-10-21): its pins in the order pinned, archived ideas gone, a dragged idea
- * at its key among the scores, the rest as the pool ranks them. A failed read of the moves leaves the pool as it was.
+ * The series' pool in the slot ring's order (planning/Social Hub/2026-11-28-slotting, S1/S4/S5; pool standard 2026-10-21):
+ * its pins in the order pinned, archived ideas gone, a dragged idea at its key, the rest by the pool's score (ties: made
+ * first, then the pool's own order). Every list the series builds from goes through it, AI Trivia's questions and Real
+ * or AI?'s images included (they used to skip pins and drags). Stories pool rows are never made content (a made set is
+ * a stories.sets row, not a pool entry), so `made` is false here; the pool's entry time is unknown (refreshed_at is
+ * overwritten on each refresh, plan "Known limit"), so Morning Download's 3-day freshness stays the pool's own stale
+ * drop (FRESH_MS, S11). The series' own final pick runs after this (contract rule 5). A failed read of the moves leaves
+ * the pool as it was.
  */
-export async function inQueueOrder(db: SetBuilderDeps['db'], series: string, pool: OpenPool): Promise<OpenPool> {
+export async function inQueueOrder(db: SetBuilderDeps['db'], series: string, pool: OpenPool, day: string = nyDateOf(new Date())!): Promise<OpenPool> {
   if (!pool.meta) return pool;
   const prefix = `stories:pool:${series}:`;
   const vertical = verticalOfSeries(series);
@@ -192,17 +200,21 @@ export async function inQueueOrder(db: SetBuilderDeps['db'], series: string, poo
   } catch {
     return pool;
   }
-  if (!rows.length) return pool;
   const night = tonightMoves(
     rows.map((r) => ({ id: r.idea_id, vertical, ideaId: r.idea_id.slice(prefix.length), nyDate: '', kind: r.kind, createdAt: r.created_at, sortKey: r.sort_key == null ? null : Number(r.sort_key), skipReason: r.skip_reason })),
     vertical,
   );
-  const ids = { pins: night.pins.map((p) => p.ideaId), placed: night.placed, archived: night.archived, demoted: night.demoted };
-  const reorder = <T,>(list: T[], meta: Array<{ key: string; score: number | null }>) =>
-    orderForNight(list.map((x, i) => ({ x, ...meta[i]! })), (e) => e.key, (e) => e.score, ids).map((e) => e.x);
+  const ids: NightQueue = { pins: night.pins.map((p) => p.ideaId), placed: new Map(night.placed), archived: new Set(night.archived), demoted: new Set(night.demoted) };
+  const rule = ringRule(vertical);
+  const reorder = <T,>(list: readonly T[] | undefined, meta: readonly PoolMeta[] | undefined): T[] | undefined => {
+    if (!list || !meta || meta.length !== list.length) return list ? [...list] : list;
+    return ringForNight(list.map((x, i) => ({ x, ...meta[i]! })), (e): RingEntry => ({ id: e.key, score: e.score, made: false, enteredAt: null }), ids, rule, day).map((e) => e.x);
+  };
   return {
     ...pool,
-    stories: reorder(pool.stories, pool.meta.stories),
-    leads: reorder(pool.leads, pool.meta.leads),
+    stories: reorder(pool.stories, pool.meta.stories)!,
+    leads: reorder(pool.leads, pool.meta.leads)!,
+    ...(pool.trivia ? { trivia: reorder(pool.trivia, pool.meta.trivia) } : {}),
+    ...(pool.roa ? { roa: reorder(pool.roa, pool.meta.roa) } : {}),
   };
 }

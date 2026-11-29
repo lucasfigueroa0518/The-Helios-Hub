@@ -28,10 +28,10 @@ test('settings ship safe: Sunday only, approval on, publishing and the clock off
   assert.deepEqual(AI_EVENTS_WINDOW, { id: 'evening', label: '6:00–7:00 PM', startMinute: 1080, endMinute: 1140 });
 });
 
-test('the clock wakes at 12:00 PM New York, across the DST change', () => {
-  assert.equal(nextAiEventsRunAt(new Date('2026-10-25T15:00:00Z')).toISOString(), '2026-10-25T16:00:00.000Z', 'Sunday 11 AM EDT → noon EDT');
-  assert.equal(nextAiEventsRunAt(new Date('2026-10-25T16:00:30Z')).toISOString(), '2026-10-26T16:00:00.000Z', 'just past noon → tomorrow');
-  assert.equal(nextAiEventsRunAt(new Date('2026-11-01T12:00:00Z')).toISOString(), '2026-11-01T17:00:00.000Z', 'noon EST after the change');
+test('the clock wakes at 9:30 AM New York, across the DST change', () => {
+  assert.equal(nextAiEventsRunAt(new Date('2026-10-25T12:00:00Z')).toISOString(), '2026-10-25T13:30:00.000Z', 'Sunday 8 AM EDT → 9:30 AM EDT');
+  assert.equal(nextAiEventsRunAt(new Date('2026-10-25T13:30:30Z')).toISOString(), '2026-10-26T13:30:00.000Z', 'just past 9:30 → tomorrow');
+  assert.equal(nextAiEventsRunAt(new Date('2026-11-01T12:00:00Z')).toISOString(), '2026-11-01T14:30:00.000Z', '9:30 AM EST after the change');
 });
 
 test('noon queues a run on Sunday only, in every state: it renders only with auto_run on and a usable cap (D16)', () => {
@@ -73,10 +73,11 @@ test('Generate queues a manual run on any day, auto_run on or off; a second clic
   assert.match(refused.note, /run_cap_usd/);
 });
 
-test('a worker started after noon New York checks the clock at once; before noon it waits for noon', () => {
-  const afterNoon = new Date('2026-10-25T18:30:00Z'); // Sunday 2:30 PM EDT
-  assert.equal(firstAiEventsCheckAt(afterNoon).getTime(), afterNoon.getTime());
-  const beforeNoon = new Date('2026-10-25T13:00:00Z'); // Sunday 9:00 AM EDT
-  assert.equal(firstAiEventsCheckAt(beforeNoon).getTime(), nextAiEventsRunAt(beforeNoon).getTime());
-  assert.equal(firstAiEventsCheckAt(beforeNoon).toISOString(), '2026-10-25T16:00:00.000Z');
+test('a worker started after 9:30 AM New York checks the clock at once; before it, it waits for 9:30', () => {
+  for (const after of ['2026-10-25T18:30:00Z', '2026-10-26T03:30:00Z']) { // Sunday 2:30 PM and 11:30 PM EDT
+    assert.equal(firstAiEventsCheckAt(new Date(after)).getTime(), new Date(after).getTime(), after);
+  }
+  const before = new Date('2026-10-25T13:00:00Z'); // Sunday 9:00 AM EDT
+  assert.equal(firstAiEventsCheckAt(before).getTime(), nextAiEventsRunAt(before).getTime());
+  assert.equal(firstAiEventsCheckAt(before).toISOString(), '2026-10-25T13:30:00.000Z');
 });

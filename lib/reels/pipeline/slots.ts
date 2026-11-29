@@ -16,7 +16,7 @@ import {
   selectFilledIdeas,
 } from '@/lib/reels/locks';
 import { reelClosings, shipStoredCopy, writeTargetCopy, type IdeaCopyOutcome } from '@/lib/reels/pipeline/copy';
-import { placedIdeas, reusableVideos } from '@/lib/reels/pipeline/fill';
+import { loadMadeSlotIdeas, placedIdeas, reusableVideos } from '@/lib/reels/pipeline/fill';
 import { putOnSlate, reelsMovesQuery, REEL_SKIP } from '@/lib/reels/pipeline/promote';
 import { markPromoteUsed, readMoves, recordPromoteSkip, withSkip } from '@/lib/social-hub/moves-store';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
@@ -46,9 +46,10 @@ export type PassingGeneration = {
  * attempt missed widely never takes a slot (D-245, D-247, D-258).
  *
  * With `dailyFill` (the nightly run, D54/D55): an idea a person already
- * placed sits out, and a carryover idea whose finished video from an
- * earlier day never posted ranks with the rest and, when it comes up for a
- * slot, takes it with that video: no copy is written and nothing is queued.
+ * placed sits out, and every idea whose finished video never posted (any
+ * slate age, approved or not: slot ring S2/S13) competes in the one ring
+ * order with the rest and, when it comes up for a slot, takes it with that
+ * video: no copy is written and nothing is queued.
  */
 export async function generatePassingReels(input: {
   runId: string | null;
@@ -149,8 +150,22 @@ export async function generatePassingReels(input: {
   if (heldOut.length > 0) {
     console.info(`[reels] held out of tonight's slots: ${heldOut.map((row) => `${row.postIdeaId} (${row.reason})`).join(', ')}`);
   }
-  const ideas = slotIdeas.filter((idea) => !held.has(idea.id) && !placed.has(idea.id) && !archived.has(idea.id));
-  const reusable = input.dailyFill ? await reusableVideos(input.slateId, ideas.map((idea) => idea.id)) : new Map<string, string>();
+  const onSlate = slotIdeas.filter((idea) => !held.has(idea.id) && !placed.has(idea.id) && !archived.has(idea.id));
+  // Slot ring (S2/S13): every made, unposted video competes with tonight's unmade ideas on its own net, whatever its
+  // slate age, approved or not. One not on tonight's slate joins the ring from its newest stored score (no re-scoring)
+  // and goes on the slate only if it wins a slot.
+  const reusable = new Map<string, string>();
+  let ideas = onSlate;
+  const offSlate = new Set<string>();
+  if (input.dailyFill) {
+    const blocked = (id: string) => held.has(id) || placed.has(id) || archived.has(id);
+    const onIds = new Set(slotIdeas.map((idea) => idea.id));
+    for (const [id, video] of await reusableVideos(input.slateId, null)) if (!blocked(id)) reusable.set(id, video);
+    const extra = await loadMadeSlotIdeas([...reusable.keys()].filter((id) => !onIds.has(id)));
+    for (const idea of extra) offSlate.add(idea.id);
+    for (const id of [...reusable.keys()]) if (!onIds.has(id) && !offSlate.has(id)) reusable.delete(id); // no stored score: can't rank
+    ideas = [...onSlate, ...extra];
+  }
   if (placed.size > 0) console.info(`[reels] placed by a person, not made again tonight: ${[...placed].join(', ')}`);
   const outcomes = new Map<string, IdeaCopyOutcome>();
   const closings = reelClosings();
@@ -216,6 +231,13 @@ export async function generatePassingReels(input: {
     await finishNightPlacements(reelsMovesQuery, 'reels', undefined, movesReadAt);
   }
 
+  // A made video from another slate that won a slot joins tonight's slate (its stored score), so it books by idea here.
+  for (const slot of [...filled]) {
+    if (!offSlate.has(slot.postIdeaId)) continue;
+    if (await putOnSlate(input.slateId, slot.postIdeaId)) continue;
+    failures.push(`${slot.postIdeaId}: its finished video could not join tonight's slate`);
+    filled.splice(filled.indexOf(slot), 1);
+  }
   await selectFilledIdeas(
     input.slateId,
     filled.map((slot) => slot.postIdeaId),

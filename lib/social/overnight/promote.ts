@@ -5,6 +5,10 @@ import type { ScoredCandidate } from '@/lib/social/pipeline/types';
 import { storyOnCalendar, type Query } from '@/lib/social/store/pg';
 import { markPromoteUsed, readMoves, recordPromoteSkip, withSkip } from '@/lib/social-hub/moves-store';
 import { ideaRef, tonightMoves } from '@/lib/social-hub/views/moves';
+import { orderForNight, type NightQueue } from '@/lib/social-hub/queue';
+import { ringEligible, ringRule, type RingEntry } from '@/lib/social-hub/ring';
+import { calendarDateKey } from '@/lib/instagram/clock';
+import { SOCIAL_TIMEZONE } from './config';
 
 /**
  * Carousels' side of the shared queue (spec 2026-10-14 §4). The 3 AM run
@@ -87,61 +91,104 @@ export async function pickPromoted(query: Query, firstStoryId: string): Promise<
  * night, so an archived story is matched by any shared URL as well as by id).
  *
  * `placed` is where a drag left a story, and `extra` are stories the night's own selection did not return but the person's queue
- * holds: a dragged story, and the person's qualified seeds. Both are on the hub's score scale (story-scoring probSum, 0 to 5.5),
- * while a candidate's `score` is only its rank in tonight's selection, so `probOf` (tonight's probSum by story id) is how a key
- * finds its place among tonight's candidates.
+ * holds: a dragged story, and the person's qualified seeds (`enteredAt`: when the seed was added). Both are on the hub's score
+ * scale (story-scoring probSum, 0 to 5.5), while a candidate's `score` is only its rank in tonight's selection, so `probOf`
+ * (tonight's probSum by story id) is how every story gets its real score (slot ring P2).
+ *
+ * Slot ring (planning/Social Hub/2026-11-28-slotting, S2/S5/S12): `made` is every story whose newest post is made and not on
+ * the calendar (in review, slides stored, not rejected, never tried), with the New York day it was made for and whether it
+ * is held in Made (D17/D18: never placed by the night). `madeExtra` are the stories of tonight's made posts (made for `day`)
+ * that the selection did not return, each with its stored score; they compete with the unmade stories by score, and a made
+ * winner's stored post is reused (runDay's `stored`, SH-60). `day` is the run's New York date (default: from `now`).
  */
+export type CarouselMadeState = { madeFor: string; held: boolean };
+
 export type CarouselNight = {
   archived?: ReadonlySet<string>;
   archivedUrls?: ReadonlySet<string>;
   placed?: ReadonlyMap<string, number>;
-  extra?: ReadonlyArray<{ candidate: ScoredCandidate; key: number }>;
+  extra?: ReadonlyArray<{ candidate: ScoredCandidate; key: number; enteredAt?: string | null }>;
   probOf?: (id: string) => number | undefined;
+  made?: ReadonlyMap<string, CarouselMadeState>;
+  madeExtra?: ReadonlyArray<{ candidate: ScoredCandidate; key: number | null }>;
+  day?: string;
 };
 
 /**
- * Selection as usual, then: tonight's pins above everything, in the order pinned (before the pool standard, one promote);
- * archived stories removed; a dragged story, and each qualified seed, slotted in where its score would sit among tonight's
- * candidates; demoted stories (old rows) below every other. With nothing to apply the selection passes through untouched.
+ * Selection as usual, then the slot ring (ring.ts ringForNight, time-sensitive rule): tonight's pins above everything, in
+ * the order pinned; archived stories removed; a dragged story at its key; every other story (fresh, seeded, or made for
+ * tonight) by its real score, a made one first on a tie; demoted stories (old rows) below every other. A made post made for
+ * another day, and a seed that entered the pool outside the freshness window, are out (pins and drags exempt, P7); a story
+ * held in Made is never in the run. With nothing to apply the selection passes through untouched.
  */
 export function promotedStages(stages: PipelineStages, promoted: ScoredCandidate | readonly ScoredCandidate[] | null, demoted: ReadonlySet<string>, night: CarouselNight = {}): PipelineStages {
   const pins: readonly ScoredCandidate[] = promoted == null ? [] : Array.isArray(promoted) ? promoted : [promoted as ScoredCandidate];
-  if (!pins.length && !demoted.size && !night.archived?.size && !night.placed?.size && !night.extra?.length) return stages;
+  if (!pins.length && !demoted.size && !night.archived?.size && !night.placed?.size && !night.extra?.length && !night.made?.size && !night.madeExtra?.length && !night.probOf) return stages;
   return {
     ...stages,
     async score(articles, now) {
       const res = await stages.score(articles, now);
       if (!res.ok) return res;
-      // Same story under another id: group ids are a representative URL, which can change night to night,
-      // so a fresh group that shares any member URL with a pinned story is that story, not a new one.
-      const pinnedUrls = new Set(pins.flatMap((p) => [p.url, ...p.members.map((m) => m.url)]));
       const urlsOf = (c: ScoredCandidate) => [c.url, ...c.members.map((m) => m.url)];
-      const sameStory = (c: ScoredCandidate) => pins.some((p) => p.id === c.id) || urlsOf(c).some((u) => pinnedUrls.has(u));
+      const held = (c: ScoredCandidate) => night.made?.get(c.id)?.held === true;
       const archived = (c: ScoredCandidate) => night.archived?.has(c.id) === true || urlsOf(c).some((u) => night.archivedUrls?.has(u));
-      const fresh = res.value.filter((c) => !sameStory(c) && !archived(c));
+      const livePins = pins.filter((p) => !held(p));
+      // Tonight's made posts outside the selection (made for tonight, not held, not pinned or archived).
+      const pinIds = new Set(livePins.map((p) => p.id));
+      const madeExtra = (night.madeExtra ?? []).filter((e) => !pinIds.has(e.candidate.id) && !held(e.candidate) && !archived(e.candidate));
+      // Same story under another id: group ids are a representative URL, which can change night to night,
+      // so a fresh group that shares any member URL with a pinned story (or a made one) is that story, not a new one.
+      const leading = [...livePins, ...madeExtra.map((e) => e.candidate)];
+      const leadUrls = new Set(leading.flatMap(urlsOf));
+      const sameStory = (c: ScoredCandidate) => leading.some((p) => p.id === c.id) || urlsOf(c).some((u) => leadUrls.has(u));
+      const fresh = res.value.filter((c) => !sameStory(c) && !archived(c) && !held(c));
 
-      // The stories to slot in by key: dragged ones (fresh or not) and the seeds; a drag overrides a seed's own score.
-      const slotted = new Map<string, { c: ScoredCandidate; key: number }>();
+      // The stories with their own key: dragged ones (fresh or not) and the seeds; a drag overrides a seed's own score.
+      const keyed = new Map<string, { c: ScoredCandidate; key: number; enteredAt: string | null }>();
       for (const [id, key] of night.placed ?? []) {
-        const c = fresh.find((f) => f.id === id) ?? night.extra?.find((e) => e.candidate.id === id)?.candidate;
-        if (c && !sameStory(c) && !archived(c)) slotted.set(id, { c, key });
+        const c = fresh.find((f) => f.id === id) ?? night.extra?.find((e) => e.candidate.id === id)?.candidate ?? madeExtra.find((e) => e.candidate.id === id)?.candidate;
+        if (c && !pinIds.has(c.id) && !archived(c) && !held(c)) keyed.set(id, { c, key, enteredAt: null });
       }
       for (const e of night.extra ?? []) {
         const c = e.candidate;
-        if (slotted.has(c.id) || sameStory(c) || archived(c) || fresh.some((f) => f.id === c.id || urlsOf(f).some((u) => urlsOf(c).includes(u)))) continue;
-        slotted.set(c.id, { c, key: e.key });
+        if (keyed.has(c.id) || sameStory(c) || archived(c) || held(c) || fresh.some((f) => f.id === c.id || urlsOf(f).some((u) => urlsOf(c).includes(u)))) continue;
+        keyed.set(c.id, { c, key: e.key, enteredAt: e.enteredAt ?? null });
       }
-      const rest = fresh.filter((c) => !slotted.has(c.id));
-      const effective = (c: ScoredCandidate) => slotted.get(c.id)?.key ?? night.probOf?.(c.id) ?? -Infinity;
-      for (const { c, key } of [...slotted.values()].sort((x, y) => y.key - x.key)) {
-        // Without tonight's scores a dragged story goes first and a seed last; with them, before the first candidate scoring below its key.
-        const at = night.probOf ? rest.findIndex((o) => effective(o) < key) : night.placed?.has(c.id) ? 0 : -1;
-        rest.splice(at < 0 ? rest.length : at, 0, c);
+      const madeKey = new Map(madeExtra.map((e) => [e.candidate.id, e.key]));
+      const list = [
+        ...livePins.filter((p) => !archived(p)),
+        ...fresh.filter((c) => !keyed.has(c.id)),
+        ...[...keyed.values()].map((k) => k.c),
+        ...madeExtra.map((e) => e.candidate).filter((c) => !keyed.has(c.id)),
+      ];
+      const score = (c: ScoredCandidate): number | null => keyed.get(c.id)?.key ?? night.probOf?.(c.id) ?? madeKey.get(c.id) ?? null;
+      const entryOf = (c: ScoredCandidate): RingEntry => {
+        const made = night.made?.get(c.id);
+        return { id: c.id, score: score(c), made: made != null, madeFor: made?.madeFor ?? null, enteredAt: keyed.get(c.id)?.enteredAt ?? null };
+      };
+      const queue: NightQueue = {
+        pins: livePins.map((p) => p.id),
+        placed: new Map([...keyed].filter(([id]) => night.placed?.has(id)).map(([id, k]) => [id, k.key])),
+        archived: new Set(night.archived ?? []),
+        demoted: new Set(demoted),
+      };
+      // The ring's eligibility (time-sensitive: a made post only for its own day, a seed inside the window; pins and drags
+      // exempt, P7). The order keeps the selection's own order for fresh stories, because its company spread holds stories
+      // back rather than dropping them (lib/social/ingest/select/rank.ts spreadByCompany) and a plain re-sort by score
+      // would undo it. Drags, seeds and made posts slot in among them by their real score, a made one ahead of an equal
+      // score (slot ring S4, P2); pins lead, demoted stories sink.
+      const rule = ringRule('carousels');
+      const day = night.day ?? calendarDateKey(now, SOCIAL_TIMEZONE);
+      const handMoved = new Set([...queue.pins, ...queue.placed.keys()]);
+      const eligible = list.filter((c) => handMoved.has(c.id) || ringEligible(entryOf(c), rule, day));
+      const slotIn = new Map(queue.placed);
+      for (const c of eligible) {
+        if (slotIn.has(c.id)) continue;
+        const e = entryOf(c);
+        if ((e.made || keyed.has(c.id)) && e.score != null) slotIn.set(c.id, e.score + (e.made ? 1e-9 : 0));
       }
-      const kept = rest.filter((c) => !demoted.has(c.id));
-      const sunk = rest.filter((c) => demoted.has(c.id));
-      const ordered = [...pins.filter((p) => !archived(p)), ...kept, ...sunk];
-      // A candidate's score is its place in the run (higher runs first).
+      const ordered = orderForNight(eligible, (c) => c.id, (c) => score(c), { ...queue, placed: slotIn });
+      // runDay runs stories by `score`, so after the ring a candidate's score is its place in the run (higher runs first).
       return { ...res, value: ordered.map((c, i) => ({ ...c, score: ordered.length - i })) };
     },
   };

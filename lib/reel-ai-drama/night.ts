@@ -1,14 +1,14 @@
 import type { Queryable } from '@/lib/explainers/db';
 import { recentPlayers } from '@/lib/reel-ai-drama/development/pool';
 import { spineOf } from '@/lib/reel-ai-drama/publish/items';
-import { DRAMA_PLACEABLE_RENDERS, dramaHoldsSlots, dramaPostsPerDay, dramaRequireApproval, scheduleDramaJob, type DramaScheduleOutcome } from '@/lib/reel-ai-drama/publish/schedule';
+import { dramaHoldsSlots, dramaPlaceableRenders, dramaPostsPerDay, scheduleDramaJob, type DramaScheduleOutcome } from '@/lib/reel-ai-drama/publish/schedule';
 import { dramaSpendOn, nyDateOf, requestDramaJob } from '@/lib/reel-ai-drama/requests';
 import { readDramaGate, type DramaGate } from '@/lib/reel-ai-drama/gate';
 import { loadSettings } from '@/lib/reel-ai-drama/settings';
 import { dailyFillOrQuota } from '@/lib/social-hub/fill';
 import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
 import { markPromoteUsed, readMoves, recordPromoteSkip, type MovesQuery } from '@/lib/social-hub/moves-store';
-import { queueOrder } from '@/lib/social-hub/queue';
+import { ringQueue } from '@/lib/social-hub/ring';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
 import { quotaFromSlots } from '@/lib/social-hub/slots';
 import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
@@ -17,8 +17,8 @@ import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves'
  * The nightly fill for AI Drama reels (HUB-WIRING-CONTRACT.md §4.6; mirrors runIdeaCycle's fill). From
  * DRAMA_NIGHT_HOUR_NY, while the type makes posts (Approval or Live, D16), the night fills the dates it makes ahead (Bald-Eagle D4, D8;
  * lib/social-hub/lead.ts): `fillDates(runDay, 2)`, the run day through day+2. Each date is filled once (a `reel_ai_drama.nights`
- * row per TARGET date, see below), with that date's quota less every booking already on it; surviving approved renders
- * are booked on that date (never made again), pooled pitches are requested (trigger 'auto', stamped with the date in
+ * row per TARGET date, see below), with that date's quota less every booking already on it; made reels (approved or
+ * not) compete with pooled pitches in the slot ring (S1/S2) and a winner is booked on that date (never made again), pooled pitches are requested (trigger 'auto', stamped with the date in
  * `night_date`) under that date's caps. No model call here.
  *
  * The once-a-night guard is keyed by the target date (`nights.ny_date` = the date filled; the run day is its
@@ -54,10 +54,13 @@ export const ideaOfPitch = (pitchId: string) => `reel_ai_drama:pitch:${pitchId}`
 
 type Candidate = { pitchId: string; title: string; jobId: string | null; player: string | null; score: number | null };
 
-/** Pooled pitches and pitches whose newest finished reel is placeable and never posted, best first by rank_score. */
-async function candidates(db: Queryable, approvalNeeded: boolean): Promise<Candidate[]> {
+/**
+ * Pooled pitches and pitches whose newest finished reel is made and unbooked (approved or not, slot ring S2;
+ * dramaPlaceableRenders('made')) and never posted, best first by rank_score (the ring re-orders them).
+ */
+async function candidates(db: Queryable): Promise<Candidate[]> {
   const { rows } = await db.query<{ pitch_id: string; title: string; job_id: string | null; player: string | null; score: string | null }>(
-    `WITH placeable AS (${DRAMA_PLACEABLE_RENDERS}),
+    `WITH placeable AS (${dramaPlaceableRenders('made')}),
      newest AS (
        SELECT DISTINCT ON (pitch_id) id, pitch_id FROM reel_ai_drama.jobs WHERE status = 'ok'
         ORDER BY pitch_id, finished_at DESC NULLS LAST, seq DESC)
@@ -71,7 +74,6 @@ async function candidates(db: Queryable, approvalNeeded: boolean): Promise<Candi
                                JOIN social_hub.publish_attempts pa ON pa.content_item_id = ci2.id
                               WHERE j2.pitch_id = p.id AND pa.status = 'published'))
       ORDER BY p.rank_score DESC NULLS LAST, p.created_at`,
-    [approvalNeeded],
   );
   return rows.map((r) => ({ pitchId: r.pitch_id, title: r.title, jobId: r.job_id, player: r.player, score: r.score == null ? null : Number(r.score) }));
 }
@@ -136,20 +138,18 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
 
   st.moves ??= await readMoves(movesQ, 'reel_ai_drama').catch(() => []);
   const moves = st.moves;
-  const all = (await candidates(db, await dramaRequireApproval(db))).filter((c) => !(c.jobId && st.placedJobs.has(c.jobId)));
-  const ordered = queueOrder(all.map((c) => ({ id: ideaOfPitch(c.pitchId), score: c.score, c })), moves.filter((m) => m.vertical === 'reel_ai_drama'));
+  // Made reels placed on an earlier date of this run are not offered again (premortem P5).
+  const all = (await candidates(db)).filter((c) => !(c.jobId && st.placedJobs.has(c.jobId)));
+  // The slot ring (S1/S4): pins, drags, then rank_score with made and unmade together; a made reel wins a tie.
+  const ordered = ringQueue(all.map((c) => ({ id: ideaOfPitch(c.pitchId), score: c.score, made: c.jobId != null, c })), moves.filter((m) => m.vertical === 'reel_ai_drama'));
   // MD-32 spread: one documentary per player within spread_days of the run, counting tonight's picks (every date this
-  // run fills). A surviving render is exempt (it is already made); a pinned pitch too (a person's call).
+  // run fills). A made reel is exempt (it is already made); a pinned pitch too (a person's call).
   const blocked = new Set([...(await recentPlayers(db, settings.spread_days, now)), ...st.players]);
-  const chosen: Candidate[] = [];
-  for (const q of ordered) {
-    if (chosen.length >= fill.making) break;
+  const pickable = (q: (typeof ordered)[number]) => {
     const c = q.item.c;
-    if (!c.jobId && !q.pinned && c.player && blocked.has(c.player)) continue;
-    chosen.push(c);
-    if (c.player) blocked.add(c.player);
-  }
-  if (!chosen.length) {
+    return !(!c.jobId && !q.pinned && c.player && blocked.has(c.player));
+  };
+  if (!ordered.some(pickable)) {
     await writeSkipped(db, day, 'pool_empty', quota);
     return { nyDate: day, status: 'skipped', reason: 'pool_empty' };
   }
@@ -177,17 +177,30 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
     const requested: string[] = [];
     const allocated: DramaAllocation[] = [];
     let capped = false;
-    for (const c of chosen) {
+    // The top `fill.making` of the ring that pass the spread rule. A made reel that wins is booked, never made again;
+    // one that finds no slot takes no seat and the next candidate is tried (premortem P4).
+    let seats = 0;
+    for (const q of ordered) {
+      if (seats >= fill.making) break;
+      if (!pickable(q)) continue;
+      const c = q.item.c;
       const idea = ideaOfPitch(c.pitchId);
-      if (c.player) st.players.add(c.player);
       if (c.jobId) {
-        // A surviving render is booked on the date this run fills, not the earliest open slot.
+        // A made reel is booked on the date this run fills, not the earliest open slot (a rejoined one too, P4).
         const scheduled = books ? await scheduleDramaJob(db, c.jobId, 'auto', now, day, undefined, day) : null;
+        if (scheduled && !scheduled.scheduled) {
+          log('night_booking_failed', { pitchId: c.pitchId, jobId: c.jobId, nyDate: day, note: scheduled.note });
+          continue;
+        }
+        seats += 1;
+        if (c.player) { st.players.add(c.player); blocked.add(c.player); }
         st.placedJobs.add(c.jobId);
         allocated.push({ pitchId: c.pitchId, jobId: c.jobId, scheduled });
         if (handMoved.has(idea)) await markPromoteUsed(movesQ, 'reel_ai_drama', idea).catch(() => false);
         continue;
       }
+      seats += 1;
+      if (c.player) { st.players.add(c.player); blocked.add(c.player); }
       if (capped) continue;
       const req = await requestDramaJob(db, { pitchId: c.pitchId, by: 'night', now, trigger: 'auto', nightDate: day });
       if (req.ok) {

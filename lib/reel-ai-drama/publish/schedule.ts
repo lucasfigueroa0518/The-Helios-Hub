@@ -1,6 +1,6 @@
 import type { Queryable } from '@/lib/explainers/db';
 import { holdsSlots, postsToInstagram, stateOf, type TypeState } from '@/lib/content-type/state';
-import { holdApprovedWhilePaused, unslottedSql } from '@/lib/content-type/unslot';
+import { holdApprovedWhilePaused, REJOIN_MAX_UNAPPROVED, UNAPPROVED_MADE_DAYS, unslottedSql } from '@/lib/content-type/unslot';
 import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import { busyFeedTimes, ownFeedTimes } from '@/lib/instagram/feed-spacing';
 import { chooseFromWindows, slotTakenKey, uniformIndex } from '@/lib/instagram/window';
@@ -186,17 +186,47 @@ export async function bookFinishedDrama(
   now = new Date(),
   rng?: (count: number) => number,
 ): Promise<DramaScheduleOutcome | null> {
-  if (job.trigger !== 'auto') return null;
+  if (job.trigger !== 'auto') {
+    // Make it on an evergreen card (slot ring S15): a person's reel made FOR a day ahead (`night_date` = today + lead
+    // days) books that day or the next free day after it, unapproved like the night's. Any other person's reel
+    // (Regenerate, no day ahead) waits for Approve, as before.
+    const target = await dramaJobTarget(db, job.id);
+    if (!target || target <= calendarDateKey(now, SOCIAL_TIMEZONE)) return null;
+    if (!(await dramaHoldsSlots(db))) return null;
+    return scheduleDramaJob(db, job.id, 'auto', now, undefined, rng, target);
+  }
   if (!(await dramaHoldsSlots(db))) return null;
   return scheduleDramaJob(db, job.id, 'auto', now, calendarDateKey(now, SOCIAL_TIMEZONE), rng);
 }
 
+const sqlText = (text: string) => `'${text.replace(/'/g, "''")}'`;
+
 /**
- * Finished, unposted, unscheduled reels with their video in Storage that may go on the calendar: the approved ones;
- * with require_approval off (`$1` false), also the ones nobody reviewed and nobody unscheduled (never a rejected one).
+ * Finished, unposted, unscheduled reels with their video in Storage that may go on the calendar, never a rejected one.
  * Only the newest finished render of a live pitch.
+ *  - `approved` (scheduleApprovedDrama, which books on its own): the approved ones; with require_approval off (`$1`
+ *    false), also the ones nobody reviewed and nobody unscheduled.
+ *  - `made` (the night's ring, slot ring S2): every made reel, approved or not; it competes with the pooled pitches
+ *    and wins only on the ring's order. An unreviewed reel a person unscheduled waits for Approve (an Unschedule
+ *    sticks), and one already gone unapproved past more than REJOIN_MAX_UNAPPROVED slots (a pass in Approval, or a Live
+ *    slot nobody approved) stays in Made until approved (S16).
+ * AI Drama is evergreen, so both pass `rejoin` (S6/S12): a reel whose slot passed in Approval or Live competes again;
+ * a person's holds (Pause, approved while Paused, a pass while Paused) still hold (D17, D18, S10).
  */
-export const DRAMA_PLACEABLE_RENDERS = `
+export function dramaPlaceableRenders(which: 'approved' | 'made'): string {
+  const approval = which === 'approved'
+    ? `(ap.decision = 'approved'
+        -- Unreviewed, with approval off: only if nobody took it off the calendar (an Unschedule sticks until Approve).
+        OR (NOT $1::boolean AND ap.decision IS NULL
+            AND NOT EXISTS (SELECT 1 FROM social_hub.schedule c WHERE c.content_item_id = ci.id AND c.status = 'cancelled')))`
+    : `(ap.decision = 'approved'
+        OR (ap.decision IS NULL
+            AND NOT EXISTS (SELECT 1 FROM social_hub.schedule c WHERE c.content_item_id = ci.id AND c.status = 'cancelled' AND c.error = ${sqlText(DRAMA_UNSCHEDULED_NOTE)})
+            AND (SELECT count(*) FROM social_hub.schedule c WHERE c.content_item_id = ci.id AND c.status = 'cancelled'
+                  AND c.error IN ('slot-passed', ${sqlText(DRAMA_NOT_APPROVED_NOTE)})) <= ${REJOIN_MAX_UNAPPROVED}
+            -- Unapproved and older than UNAPPROVED_MADE_DAYS: out (an old reel nobody reviewed never wins a slot).
+            AND j.finished_at >= now() - interval '${UNAPPROVED_MADE_DAYS} days'))`;
+  return `
 SELECT j.id, j.pitch_id, f.created_at AS reviewed_at, j.finished_at
   FROM reel_ai_drama.jobs j
   LEFT JOIN reel_ai_drama.feedback f ON f.job_id = j.id
@@ -204,10 +234,7 @@ SELECT j.id, j.pitch_id, f.created_at AS reviewed_at, j.finished_at
   LEFT JOIN social_hub.approvals ap ON ap.content_item_id = ci.id
  WHERE j.status = 'ok'
    AND (ci.deleted_at IS NULL)
-   AND (ap.decision = 'approved'
-        -- Unreviewed, with approval off: only if nobody took it off the calendar (an Unschedule sticks until Approve).
-        OR (NOT $1::boolean AND ap.decision IS NULL
-            AND NOT EXISTS (SELECT 1 FROM social_hub.schedule c WHERE c.content_item_id = ci.id AND c.status = 'cancelled')))
+   AND ${approval}
    AND f.verdict IS DISTINCT FROM 'rejected'
    -- A live pitch only, and only its newest finished render (a Regenerate's older version never posts too).
    AND EXISTS (SELECT 1 FROM reel_ai_drama.pitches p WHERE p.id = j.pitch_id AND p.status IN ('pooled', 'picked', 'made'))
@@ -215,25 +242,27 @@ SELECT j.id, j.pitch_id, f.created_at AS reviewed_at, j.finished_at
    AND (SELECT a.storage_location FROM reel_ai_drama.artifacts a WHERE a.job_id = j.id AND a.kind = 'video' ORDER BY a.seq DESC LIMIT 1) = 'bucket'
    AND NOT EXISTS (SELECT 1 FROM social_hub.schedule s WHERE s.content_item_id = ci.id AND s.status IN ('scheduled', 'publishing', 'published'))
    AND NOT EXISTS (SELECT 1 FROM social_hub.publish_attempts p WHERE p.content_item_id = ci.id AND p.status IN ('requested', 'creating', 'processing', 'publishing', 'published'))
-   -- Back in Made (D17, D18): a reel unslotted by Pause or a passed slot stays approved but is never re-slotted here.
-   AND NOT ${unslottedSql('ci.id')}`;
+   -- Back in Made (D17, D18): a reel unslotted by a person's hold is never re-slotted here; an evergreen pass rejoins (S6).
+   AND NOT ${unslottedSql('ci.id', { rejoin: true })}`;
+}
 
 /**
  * Approved (or, with approval off, unreviewed), unbooked reels with their video in Storage: booked, oldest approval
- * first. Only in Approval or Live (holdsSlots, contract §4.3); never a reel sent back to Made (D18). A reel made for a
- * date still ahead books on that date or later (dramaBookingDays).
+ * first. Only in Approval or Live (holdsSlots, contract §4.3); never a reel a person's hold sent back to Made (D18). A
+ * reel made for a date still ahead books on that date or later; one whose date has passed (a rejoined reel, S6) from
+ * today on (dramaBookingDays, premortem P4). A reel that finds no slot is passed over and the next one tried (P4).
  */
 export async function scheduleApprovedDrama(db: Queryable, now = new Date(), rng?: (count: number) => number): Promise<number> {
   if (!(await dramaHoldsSlots(db))) return 0;
   const approvalNeeded = await dramaRequireApproval(db);
   const { rows } = await db.query<{ id: string }>(
-    `SELECT r.id FROM (${DRAMA_PLACEABLE_RENDERS}) r ORDER BY r.reviewed_at NULLS LAST, r.finished_at`,
+    `SELECT r.id FROM (${dramaPlaceableRenders('approved')}) r ORDER BY r.reviewed_at NULLS LAST, r.finished_at`,
     [approvalNeeded],
   );
   let scheduled = 0;
   for (const row of rows) {
     const result = await scheduleDramaJob(db, row.id, 'auto', now, undefined, rng);
-    if (!result.scheduled) break;
+    if (!result.scheduled) continue;
     scheduled += 1;
   }
   return scheduled;

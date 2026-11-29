@@ -502,7 +502,9 @@ test('stories: a set paused back to Made is never re-slotted by step 3 when the 
   assert.deepEqual([row.status, row.publish_at], ['approved', null]);
 });
 
-test('stories: a set whose slot passes while its type is not Live goes back to approved, its slot cancelled slot-passed, and is not re-slotted', async () => {
+// Slot ring S10 (2026-11-28): a pass while Paused is 'paused-passed' and stays manual (this test pinned 'slot-passed'
+// before; only a pass in Approval or Live may rejoin, the next test).
+test('stories: a set whose slot passes while its type is Paused goes back to approved, its slot cancelled paused-passed, and is not re-slotted', async () => {
   const { db } = await harnessDb();
   const id = await scheduledTriviaSet(db, new Date('2026-10-08T05:30:00Z'));
   // Paused (the default): its minute passes.
@@ -510,13 +512,41 @@ test('stories: a set whose slot passes while its type is not Live goes back to a
   assert.deepEqual(await tick(deps as never), { built: 0, scheduled: 0, published: 0, insights: 0 });
   const row = (await db.query<{ status: string; publish_at: string | null }>(`SELECT status, publish_at FROM stories.sets WHERE id = $1`, [id])).rows[0]!;
   assert.deepEqual([row.status, row.publish_at], ['approved', null]);
-  assert.deepEqual((await spineSlot(db, id)).map((r) => [r.status, r.error]), [['cancelled', 'slot-passed']]);
+  assert.deepEqual((await spineSlot(db, id)).map((r) => [r.status, r.error]), [['cancelled', 'paused-passed']]);
   assert.ok(lines.some((l) => l.startsWith('slot-passed: 1 set(s) back to Made')));
   // Live later the same morning: still not re-slotted (D18).
   await saveSeriesSetting(db, 'ai_trivia', { auto: true });
   await saveTypeSetting(db, 'ai_trivia', { publishingLive: true });
   const later = storiesDeps(db, new Date('2026-10-08T06:30:00Z'));
   assert.equal((await tick(later.deps as never)).scheduled, 0);
+});
+
+test('stories (slot ring S6/S12): an evergreen set whose slot passes in Approval rejoins and books from today on', async () => {
+  const { db } = await harnessDb();
+  const id = await scheduledTriviaSet(db, new Date('2026-10-08T05:30:00Z'));
+  await saveSeriesSetting(db, 'ai_trivia', { auto: true }); // Approval: holds slots, posts nothing
+  const now = new Date('2026-10-08T06:00:00Z');
+  const { deps, lines } = storiesDeps(db, now);
+  const out = await tick(deps as never);
+  assert.ok(lines.some((l) => l.startsWith('slot-passed: 1 set(s) back to Made')));
+  assert.equal(out.scheduled, 1, 'the pass in Approval does not hold it: it competes again and books');
+  const row = (await db.query<{ status: string; publish_at: string; ny_date: string }>(`SELECT status, publish_at, ny_date::text AS ny_date FROM stories.sets WHERE id = $1`, [id])).rows[0]!;
+  assert.equal(row.status, 'scheduled');
+  assert.ok(new Date(row.publish_at) > now, 'never on a minute already passed');
+  assert.ok(row.ny_date >= '2026-10-08', 'from today on (P4)');
+});
+
+test('stories (slot ring S12): a Morning Download set whose slot passed in Approval does not rejoin', async () => {
+  const { db } = await harnessDb();
+  const { set } = await requestSet(db, { series: 'morning_download', nyDate: '2026-10-08', trigger: 'click', style: DEFAULT_SETTINGS.series.morning_download.style });
+  await db.query(`UPDATE stories.sets SET status = 'approved' WHERE id = $1`, [set.id]);
+  const repo = await import('@/lib/stories/repository');
+  await repo.scheduleSet(db, set.id, new Date('2026-10-08T05:30:00Z'));
+  await saveSeriesSetting(db, 'morning_download', { auto: true }); // Approval
+  const { deps } = storiesDeps(db, new Date('2026-10-08T06:00:00Z'));
+  assert.equal((await tick(deps as never)).scheduled, 0);
+  assert.deepEqual((await spineSlot(db, set.id)).map((r) => [r.status, r.error]), [['cancelled', 'slot-passed']]);
+  assert.equal((await db.query<{ status: string }>(`SELECT status FROM stories.sets WHERE id = $1`, [set.id])).rows[0]!.status, 'approved');
 });
 
 test('stories: a Live type’s passed slot is left to the publish step, not sent back to Made', async () => {

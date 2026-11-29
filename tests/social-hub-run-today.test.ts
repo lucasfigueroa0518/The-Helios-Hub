@@ -213,7 +213,8 @@ test('Make it runs only its card: one target, its share of the estimate', () => 
 });
 
 test('Make it on a card made meanwhile starts nothing and spends nothing (Review Focus 4)', () => {
-  const plan = planFrom(base);
+  // Slot ring S3: Make it makes a card the day's plan does not name, unless it already has content (P6).
+  const plan = planFrom({ ...base, made: { explainers: ['already-made-topic'] } });
   const [step] = stepsFor(plan, 'explainers', 'already-made-topic');
   assert.deepEqual([step!.action, step!.estimateUsd, step!.targets], ['none', 0, []]);
   const [stories] = stepsFor(planFrom({ ...base, series: [{ id: 'morning_download', label: 'Morning Download', held: true }] }), 'stories', 'morning_download');

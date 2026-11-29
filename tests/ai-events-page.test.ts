@@ -95,7 +95,7 @@ test('the week board shows the Sunday 6:00 and 7:00 PM AI Events slots, in the d
   const week = boardModel({ days: datedWeek(tpl, '2026-10-19'), posts: [], now, caps: DEFAULT_CAPS });
   const ae = week.cards.filter((c) => c.vertical === 'ai_events');
   assert.deepEqual(ae.map((c) => [week.columns[c.day]!.nyDate, c.startMinute, c.status]), [['2026-10-25', 1080, 'empty'], ['2026-10-25', 1140, 'empty']]);
-  assert.equal(ae[0]!.statusText, 'Empty for now. The 12 PM run makes it on Sun Oct 25.');
+  assert.equal(ae[0]!.statusText, 'Empty for now. The 9:30 AM run makes it on Sun Oct 25.');
   assert.equal(ae[0]!.outsideUsual, false);
   // The Standard week tab is gone (PR #17); the standard schedule still holds both Sunday slots.
   assert.deepEqual(standardByWeekday(tpl)[0]!.filter((s) => s.vertical === 'ai_events').map((s) => s.startMinute), [1080, 1140]);

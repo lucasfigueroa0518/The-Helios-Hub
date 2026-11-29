@@ -6,6 +6,16 @@ import type { FailureEvent } from '@/lib/social-hub/health/types';
 
 type RunRow = { id: string; status: string; stop_reason: string | null; error: string | null; total_usd: number; cap_usd: number; at: string };
 
+/** The cities with a post that was not rejected in the weeks these runs built (at least 1: a run that made something). */
+async function cityPostsFor(q: HubQuery, runIds: readonly string[]): Promise<number> {
+  const { rows } = await q<{ n: number }>(
+    `SELECT count(DISTINCT COALESCE(p.metro, 'miami'))::int AS n FROM ai_events.posts p
+      WHERE p.status <> 'rejected' AND p.week_key IN (SELECT week_key FROM ai_events.runs WHERE id::text = ANY($1::text[]))`,
+    [runIds],
+  ).catch(() => ({ rows: [] as Array<{ n: number }> }));
+  return Math.max(1, Number(rows[0]?.n ?? 0));
+}
+
 /**
  * The public events calendar's networking.publish_state row (lib/networking/public-snapshot.ts
  * EVENTS_FEED_STATE_ID; copied, since that module uploads and hub read code may not reach it).
@@ -38,7 +48,7 @@ export async function snapshotStale(q: HubQuery, at: Date): Promise<{ stale: boo
 }
 
 /**
- * AI Events' night. Its Sunday 12:00 PM run and its 6:00–7:00 PM post both fall in
+ * AI Events' night. Its Sunday 9:30 AM run and its posts (Miami, then Boston) both fall in
  * Monday's cycle (night N runs 08:00 on N−1 to 07:30 on N), so Monday's night reports
  * them: the scheduled builds in the cycle, and Sunday's slot as "yesterday" (publishingFor
  * reads N−1). quotaFor maps the same way. A manual Generate or Rebuild post is a person's,
@@ -75,7 +85,9 @@ export const reportAiEvents: Reporter = async (q: HubQuery, { night, posting }) 
       rawError: `networking.publish_state ${EVENTS_FEED_STATE_ID} last published ${stale.lastPublishedAt}`,
     });
   }
-  const made = runs.filter((r) => r.status === 'ok' || r.status === 'partial' || postExists(r)).length;
+  // One run makes a post per city (AE-29): made counts the city posts of the weeks those runs built, not the runs.
+  const madeRuns = runs.filter((r) => r.status === 'ok' || r.status === 'partial' || postExists(r));
+  const made = madeRuns.length ? await cityPostsFor(q, madeRuns.map((r) => r.id)) : 0;
   const base = {
     ...emptyReport('ai_events', night),
     ran: runs.some((r) => ['ok', 'partial', 'failed', 'skipped'].includes(r.status)),

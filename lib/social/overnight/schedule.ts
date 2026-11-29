@@ -134,6 +134,9 @@ export async function schedulePost(
   return { scheduled: false, note: 'That window was just taken.' };
 }
 
+/** How many of a run's posts scheduleRunPosts reads (more than a day's fill, so a failed booking falls through to the next). */
+const SHIP_LIST_MAX = 20;
+
 /** A run's own posts, best-ranked story first (lowest slug number), for runs recorded before `ship_post_ids`. */
 const RUN_POSTS_BY_SLUG = `
 SELECT id FROM social.posts
@@ -167,13 +170,21 @@ export async function scheduleRunPosts(query: Query, runId: string, now = new Da
   const fill = await carouselFill(query, now);
   if (fill.making < 1) return [{ scheduled: false, note: quotaFilledNote(fill, 'carousel') }];
   const run = (await query(`SELECT ship_post_ids IS NOT NULL AS listed FROM social.runs WHERE id = $1`, [runId])).rows[0];
-  const { rows } = await query(run?.listed ? RUN_SHIP_LIST : RUN_POSTS_BY_SLUG, [runId, fill.making]);
+  // Every post the run shipped, best first: one that cannot be booked does not stop the rest (slot ring P4), the next one
+  // takes its place, until today's fill is booked.
+  const { rows } = await query(run?.listed ? RUN_SHIP_LIST : RUN_POSTS_BY_SLUG, [runId, SHIP_LIST_MAX]);
   if (!rows[0]) return [{ scheduled: false, note: 'The run shipped no post ready to schedule.' }];
   const out: ScheduleOutcome[] = [];
+  let booked = 0;
+  const seen = new Set<string>();
   for (const row of rows) {
+    if (booked >= fill.making) break;
+    // One live slot per post (P5): a post listed twice is booked once.
+    if (seen.has(String(row.id))) continue;
+    seen.add(String(row.id));
     const result = await schedulePost(query, row.id, 'auto', now, calendarDateKey(now, SOCIAL_TIMEZONE), rng);
     out.push(result);
-    if (!result.scheduled) break;
+    if (result.scheduled) booked += 1;
   }
   return out;
 }

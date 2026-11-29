@@ -30,9 +30,9 @@ function revive(g: StoredGroup): ScoredGroup {
   return { ...g, publishedAt: asDate(g.publishedAt), members: g.members.map((m) => ({ ...m, publishedAt: asDate(m.publishedAt) })) } as ScoredGroup;
 }
 
-/** The candidates for `storyIds`, in the order asked. Throws, naming them, when any is in no recent run's shortlist. */
-export async function loadPinnedCandidates(query: Query, storyIds: readonly string[]): Promise<ScoredCandidate[]> {
-  if (!storyIds.length) return [];
+/** The newest stored group of each story in `storyIds` (recent shortlists and seeds); a story in none is missing. */
+async function newestGroups(query: Query, storyIds: readonly string[]): Promise<Map<string, StoredGroup>> {
+  if (!storyIds.length) return new Map();
   const { rows } = await query(
     `SELECT u.c AS group_json
        FROM (SELECT c, r.started_at
@@ -54,11 +54,32 @@ export async function loadPinnedCandidates(query: Query, storyIds: readonly stri
     const g = (typeof row.group_json === 'string' ? JSON.parse(row.group_json) : row.group_json) as StoredGroup;
     if (!newest.has(g.id)) newest.set(g.id, g);
   }
+  return newest;
+}
+
+/** The candidates for `storyIds`, in the order asked. Throws, naming them, when any is in no recent run's shortlist. */
+export async function loadPinnedCandidates(query: Query, storyIds: readonly string[]): Promise<ScoredCandidate[]> {
+  if (!storyIds.length) return [];
+  const newest = await newestGroups(query, storyIds);
   const missing = storyIds.filter((id) => !newest.has(id));
   if (missing.length) {
     throw new Error(`Run now asked for ${missing.length === 1 ? 'a story' : 'stories'} that ${missing.length === 1 ? 'is' : 'are'} not in any recent run's shortlist, so nothing was made instead: ${missing.join(', ')}`);
   }
   return storyIds.map((id, i) => toCandidate(revive(newest.get(id)!), storyIds.length - i));
+}
+
+/**
+ * Stored stories as candidates with their real score (story-scoring probSum, slot ring P2), in the order asked; a story in no
+ * recent shortlist is left out (never throws for that). For the night's made posts outside tonight's selection.
+ */
+export async function loadStoredScored(query: Query, storyIds: readonly string[]): Promise<Array<{ candidate: ScoredCandidate; key: number | null }>> {
+  const newest = await newestGroups(query, storyIds);
+  return storyIds.flatMap((id, i) => {
+    const g = newest.get(id);
+    if (!g) return [];
+    const key = Number.isFinite(Number(g.probSum)) ? Number(g.probSum) : null;
+    return [{ candidate: toCandidate(revive(g), storyIds.length - i), key }];
+  });
 }
 
 /** The run's stages with selection replaced by exactly these stories (no feed read, no Jev spend). */

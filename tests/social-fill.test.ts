@@ -406,17 +406,18 @@ test('explainers: people placed the whole day: nothing is made, and only the poo
   assert.equal(lines[0]?.fields.making, 0);
 });
 
-test('explainers: an approved, unposted render whose topic ranks first is placed instead of rendered again', async () => {
+test('explainers: a made, unposted render whose topic ranks first is placed instead of rendered again', async () => {
   const db = await explainersOn();
   await db.query(`INSERT INTO explainers.settings (key, value) VALUES ('publishing_live', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
   const survivor = await renderedTopic(db, 'Survivor', 95);
   const a = await poolTopic(db, 'A', 90);
   const b = await poolTopic(db, 'B', 80);
   await renderedTopic(db, 'Rejected one', 99, 'rejected');
-  await renderedTopic(db, 'Unreviewed', 98, null);
+  // Slot ring S2 (2026-11-28): an unreviewed render competes too, on its score (below the survivor here).
+  await renderedTopic(db, 'Unreviewed', 85, null);
 
   const ranked = await fillCandidates(db, true);
-  assert.deepEqual(ranked.map((c) => [c.title, c.jobId ? 'render' : 'topic']), [['Survivor', 'render'], ['A', 'topic'], ['B', 'topic']], 'one ranking; rejected and unreviewed renders never compete');
+  assert.deepEqual(ranked.map((c) => [c.title, c.jobId ? 'render' : 'topic']), [['Survivor', 'render'], ['A', 'topic'], ['Unreviewed', 'render'], ['B', 'topic']], 'one ranking; a rejected render never competes, an unreviewed one does');
 
   const result = await runIdeaCycle({ db, ideaModel: stubIdeas(), jevTransport: stubJev(), now: CYCLE_AT, totalQuery: fakeTotalLedger().q });
   assert.equal(result.status, 'ok');
@@ -567,10 +568,10 @@ test('trial reels: which carryover video can be reused', async () => {
   assert.equal((await reusableVideos(R.TODAY, ideas)).size, 0, 'the idea already posted');
 });
 
-test('trial reels: a timely (not carried) idea is never a reuse', async () => {
+test('trial reels (slot ring S13): a timely (not carried) idea with a finished video is a reuse too', async () => {
   const pg = await reelsDb();
   await seedReels(pg, { carryOrigin: 'timely' });
-  assert.equal((await reusableVideos(R.TODAY, [R.CARRY])).size, 0);
+  assert.equal((await reusableVideos(R.TODAY, [R.CARRY])).size, 1, 'Text on Screen is evergreen: the made video competes whatever its slate');
 });
 
 function slotIdea(id: string, net: number, framework: SlotIdea['framework'], bucket: SlotIdea['bucket']): SlotIdea {

@@ -1,6 +1,7 @@
 import { hookByKey } from '@/lib/ai-events/hooks';
 import { isLook, LOOK_NAMES } from '@/lib/ai-events/looks';
 import { cleanEventTitle, cleanName } from '@/lib/ai-events/title';
+import { AI_EVENTS_CITY_NAME } from '@/lib/ai-events/config';
 import { AI_EVENTS_CITIES, AI_EVENTS_METROS, type AiEventsMetro } from '@/lib/ai-events/types';
 import { GATES, SCORE_FORMULA, SCORE_MAX } from '@/lib/networking/pick/score';
 import { attemptStatus, cancelNote, historyByMedia, iso, latest, nyDateFor, scheduleStatus, slotCategory, slotText, text } from '@/lib/social-hub/adapters/common';
@@ -44,9 +45,10 @@ const postWeek = (row: Pick<AiEventsPostRow, 'ny_date'>) => weekLabel(shiftDay(r
 
 const day = (row: Pick<AiEventsPostRow, 'ny_date'>) => row.ny_date.slice(0, 10);
 
-/** "AI Events This Week · Oct 26–Nov 1" */
-export function aiEventsTitle(row: Pick<AiEventsPostRow, 'ny_date'>): string {
-  return `AI Events This Week · ${postWeek(row)}`;
+/** "AI Events Miami · Oct 26–Nov 1" for a city post (AE-29), "AI Events This Week · Oct 26–Nov 1" for an old four-city one. */
+export function aiEventsTitle(row: Pick<AiEventsPostRow, 'ny_date'> & { metro?: string | null }): string {
+  const city = row.metro === 'miami' || row.metro === 'boston' ? AI_EVENTS_CITY_NAME[row.metro] : null;
+  return `${city ? `AI Events ${city}` : 'AI Events This Week'} · ${postWeek(row)}`;
 }
 
 type CityJson = { metro?: string; picks?: Array<{ id?: string; title?: string; rsvpUrl?: string; organizer?: string | null }> };

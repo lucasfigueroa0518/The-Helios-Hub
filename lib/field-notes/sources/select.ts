@@ -26,7 +26,9 @@
  */
 import type { ContentLeaf, Want } from '@/lib/field-notes/types';
 import type { ScoredCandidate } from './score';
-import { orderForNight } from '@/lib/social-hub/queue';
+import { EMPTY_NIGHT, type NightQueue } from '@/lib/social-hub/queue';
+import { ringForNight, ringRule, type RingEntry } from '@/lib/social-hub/ring';
+import { nyDateOf } from '@/lib/social-hub/time';
 import { candidateTitle, canonicalSourceUrl, githubRepoOf, type TipCandidate } from './candidate';
 
 /**
@@ -247,12 +249,15 @@ export function selectTips(input: SelectInput, count: number): ScoredCandidate[]
     return Number.isFinite(t) ? t : ms(s.firstSeenAt) || 0;
   };
   eligible.sort((a, b) => b.score - a.score || newest(b) - newest(a) || a.candidate.sourceUrl.localeCompare(b.candidate.sourceUrl));
-  // The shared queue's order (pins first, then each dragged tip where its key sorts among the scores). The tie band
-  // compares effective scores (a dragged tip's key), so a drag is never undone by the want-variety rule.
-  if (queue) {
-    const ordered = orderForNight(eligible, idOf, (s) => s.score, { pins: queue.pins, placed: queue.placed, archived: queue.archived, demoted: queue.demoted });
-    eligible.splice(0, eligible.length, ...ordered);
-  }
+  // The slot ring's order (planning/Social Hub/2026-11-28-slotting, S1/S4): pins first, each dragged tip where its key
+  // sorts among the scores, then the score (newest publish date on exact ties, as sorted above). Field Notes is
+  // evergreen, so every eligible tip competes whatever its age (expiry above is the tip's own rule). A tip is never made
+  // content on its own (a post holds 3+ tips), so `made` is false. The post's own build (tie band, caps, pins beating
+  // caps) runs on this order (contract rule 5). The tie band compares effective scores (a dragged tip's key), so a drag
+  // is never undone by the want-variety rule.
+  const night: NightQueue = queue ? { pins: [...queue.pins], placed: new Map(queue.placed), archived: new Set(queue.archived), demoted: new Set(queue.demoted ?? []) } : EMPTY_NIGHT;
+  const ordered = ringForNight(eligible, (s): RingEntry => ({ id: idOf(s), score: s.score, made: false }), night, ringRule('field_notes'), nyDateOf(input.now) ?? '');
+  eligible.splice(0, eligible.length, ...ordered);
   const effective = (s: { id?: string | null; score: number }) => (queue && s.id ? queue.placed.get(s.id) : undefined) ?? s.score;
   const pinned = new Set(queue?.pins ?? []);
 

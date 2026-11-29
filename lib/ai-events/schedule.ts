@@ -8,10 +8,12 @@
 import { holdsSlots, postsToInstagram, stateOf, type TypeState } from '@/lib/content-type/state';
 import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import { busyFeedTimes, ownFeedTimes } from '@/lib/instagram/feed-spacing';
-import { chooseFromWindows, slotTakenKey, uniformIndex, type PostingWindow } from '@/lib/instagram/window';
+import { chooseFromWindows, slotTakenKey, uniformIndex } from '@/lib/instagram/window';
 import { datesByWeekday } from '@/lib/lfd/days';
 import { slotPlan } from '@/lib/social-hub/slots';
-import { chooseTemplateSlot } from '@/lib/social-hub/slots/scheduler';
+import { bySlotTime, chooseSlotTime } from '@/lib/social-hub/slots/book';
+import { templateSlots } from '@/lib/social-hub/slots/scheduler';
+import type { ResolvedSlot } from '@/lib/social-hub/slots/types';
 import { approveItem, bookSlot } from '@/lib/social-hub/spine';
 import type { Queued } from '@/lib/social/overnight/publish';
 import { forceApproveItem, rejectItemAndSlot, releaseDueFor, unscheduleItem, type ScheduleOutcome } from '@/lib/social/overnight/schedule';
@@ -25,7 +27,11 @@ import {
   AI_EVENTS_SPINE_VERTICAL,
   AI_EVENTS_VERTICAL,
   AI_EVENTS_WINDOW_FOR,
+  AI_EVENTS_CITY_NAME,
+  aiEventsCityAt,
   DEFAULT_AI_EVENTS_DAYS,
+  postCityOf,
+  type AiEventsPostMetro,
 } from './config';
 import { aiEventsItemId } from './items';
 import { queueAiEventsPublish } from './publish';
@@ -56,10 +62,22 @@ async function takenSlots(query: Query, fromDate: string, days: readonly number[
   return taken;
 }
 
-/** The post's city window (AE-29): Miami 6–7 PM, Boston 7–8 PM; a four-city post (no metro) keeps 6–7 PM. */
-async function postWindow(query: Query, postId: string): Promise<PostingWindow> {
-  const metro = (await query(`SELECT metro FROM ai_events.posts WHERE id = $1`, [postId]).catch(() => ({ rows: [] }))).rows[0]?.metro;
-  return metro === 'boston' ? AI_EVENTS_WINDOW_FOR.boston : AI_EVENTS_WINDOW_FOR.miami;
+/** The post's city (AE-29): Boston, else Miami (a four-city post with no metro books as Miami). */
+async function postCity(query: Query, postId: string): Promise<AiEventsPostMetro> {
+  return postCityOf((await query(`SELECT metro FROM ai_events.posts WHERE id = $1`, [postId]).catch(() => ({ rows: [] }))).rows[0]?.metro);
+}
+
+/**
+ * Template mode: only the city's own slot of each day (aiEventsCityAt: the earlier slot is Miami's, the later
+ * Boston's), so a Boston post never takes Miami's slot, even when Miami has no post that week or Boston books first.
+ */
+export function cityOwnSlots(byDate: ReadonlyMap<string, readonly ResolvedSlot[]>, city: AiEventsPostMetro): Map<string, ResolvedSlot[]> {
+  const out = new Map<string, ResolvedSlot[]>();
+  for (const [nyDate, slots] of byDate) {
+    const own = [...slots].sort(bySlotTime).filter((_, i) => aiEventsCityAt(i) === city);
+    if (own.length) out.set(nyDate, own);
+  }
+  return out;
 }
 
 /**
@@ -90,17 +108,21 @@ export async function scheduleAiEventsPost(
   // Template mode: the calendar's AI Events slots replace ai_events.settings.days and the city windows.
   // A failed slot read throws: it must not silently book by the old rules (ruling P2).
   const plan = await slotPlan(query, calendarDateKey(now, SOCIAL_TIMEZONE));
-  const window = await postWindow(query, postId);
+  const city = await postCity(query, postId);
+  const window = AI_EVENTS_WINDOW_FOR[city];
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const today = calendarDateKey(now, SOCIAL_TIMEZONE);
     const busy = [...(await busyFeedTimes(query, now, 'ai_events')), ...(await ownFeedTimes(query, 'ai_events', now))];
-    const choice = plan
-      ? await chooseTemplateSlot(query, plan, AI_EVENTS_SLOT_VERTICAL, { now, busy, rng, throughDate })
+    const own = plan ? await templateSlots(query, plan, AI_EVENTS_SLOT_VERTICAL).then((t) => ({ byDate: cityOwnSlots(t.byDate, city), taken: t.taken })) : null;
+    const choice = own
+      ? chooseSlotTime(own.byDate, now, own.taken, busy, rng, throughDate)
       : chooseFromWindows([window], now, await takenSlots(query, today, days), busy, rng, throughDate);
     if (!choice) {
       return {
         scheduled: false,
-        note: throughDate ? `No AI Events window is open on that day (this post goes out on Sundays only, ${window.label}).` : 'No AI Events window is open in the next two weeks.',
+        note: plan
+          ? throughDate ? `No AI Events ${AI_EVENTS_CITY_NAME[city]} slot is open on that day.` : `No AI Events ${AI_EVENTS_CITY_NAME[city]} slot is open in the next two weeks.`
+          : throughDate ? `No AI Events window is open on that day (this post goes out on Sundays only, ${window.label}).` : 'No AI Events window is open in the next two weeks.',
       };
     }
     try {

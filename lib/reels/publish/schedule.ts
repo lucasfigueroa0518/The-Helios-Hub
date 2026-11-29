@@ -1,7 +1,7 @@
 import { dbQuery } from '@/lib/db';
 import { queuePublish, publishReadiness, type PublishTrigger } from '@/lib/reels/music/publish';
 import { holdsSlots, postsToInstagram, stateOf, type TypeState } from '@/lib/content-type/state';
-import { HOLD_REASONS, holdApprovedWhilePaused } from '@/lib/content-type/unslot';
+import { HOLD_REASONS, holdApprovedWhilePaused, MANUAL_HOLD_REASONS, missedSlotSql, REJOIN_MAX_UNAPPROVED, REJOIN_SINCE } from '@/lib/content-type/unslot';
 import { getSetting } from '@/lib/reels/music/store';
 import { calendarDateKey } from '@/lib/reels/schedule';
 import { REEL_SCHEDULE } from '@/lib/reels/spine-tables';
@@ -349,16 +349,39 @@ export async function scheduleVideo(videoJobId: string, now = new Date()): Promi
  * the idea (idea_ref) with or without a video's content item. True when one of the idea's slots went back to Made
  * (reason paused / slot-passed), or its reel was approved while Paused (the D18 hold), and none is waiting, posting or
  * posted. `ideaId` is the SQL expression for the idea id.
+ *
+ * `rejoin` (slot ring S6/S10/S12/S16; Text on Screen is evergreen, so its schedulers pass it): the same rule as
+ * unslottedSql(…, { rejoin: true }). A person's holds (MANUAL_HOLD_REASONS) always hold; a `slot-passed` holds only
+ * when that booking predates REJOIN_SINCE, or when the idea is still unapproved after more than
+ * REJOIN_MAX_UNAPPROVED missed slots (slot-passed, or a Live cancel nobody approved: missedSlotSql). Approved: an approval on one of the idea's reels, or an approved slot of the idea.
  */
-export function reelIdeaUnslottedSql(ideaId: string): string {
-  const reasons = HOLD_REASONS.map((r) => `'${r}'`).join(', ');
+export function reelIdeaUnslottedSql(ideaId: string, opts: { rejoin?: boolean } = {}): string {
   const ofIdea = (a: string) =>
     `${a}.vertical = 'reels' AND (${a}.idea_ref = (${ideaId})::text
        OR ${a}.content_item_id IN (SELECT ci.id FROM social_hub.content_items ci WHERE ci.vertical = 'reels' AND ci.idea_ref = (${ideaId})::text))`;
-  return `(EXISTS (SELECT 1 FROM social_hub.schedule u WHERE ${ofIdea('u')} AND u.status = 'cancelled' AND u.error IN (${reasons}))
-    AND NOT EXISTS (SELECT 1 FROM social_hub.schedule w WHERE ${ofIdea('w')} AND w.status IN ('scheduled', 'publishing', 'published')))`;
+  const live = `NOT EXISTS (SELECT 1 FROM social_hub.schedule w WHERE ${ofIdea('w')} AND w.status IN ('scheduled', 'publishing', 'published'))`;
+  if (!opts.rejoin) {
+    const reasons = HOLD_REASONS.map((r) => `'${r}'`).join(', ');
+    return `(EXISTS (SELECT 1 FROM social_hub.schedule u WHERE ${ofIdea('u')} AND u.status = 'cancelled' AND u.error IN (${reasons}))
+    AND ${live})`;
+  }
+  const manual = MANUAL_HOLD_REASONS.map((r) => `'${r}'`).join(', ');
+  const approved = `(EXISTS (SELECT 1 FROM social_hub.approvals a JOIN social_hub.content_items ai ON ai.id = a.content_item_id
+                         WHERE ai.vertical = 'reels' AND ai.idea_ref = (${ideaId})::text AND a.decision = 'approved')
+       OR EXISTS (SELECT 1 FROM social_hub.schedule p WHERE ${ofIdea('p')} AND p.approved_at IS NOT NULL))`;
+  return `((EXISTS (SELECT 1 FROM social_hub.schedule u WHERE ${ofIdea('u')} AND u.status = 'cancelled' AND u.error IN (${manual}))
+      OR EXISTS (SELECT 1 FROM social_hub.schedule u WHERE ${ofIdea('u')} AND u.status = 'cancelled' AND u.error = 'slot-passed' AND u.created_at < '${REJOIN_SINCE}'::timestamptz)
+      OR (NOT ${approved}
+          AND (SELECT count(*) FROM social_hub.schedule u WHERE ${ofIdea('u')} AND u.status = 'cancelled' AND (${missedSlotSql('u')})) > ${REJOIN_MAX_UNAPPROVED}))
+    AND ${live})`;
 }
 
+/**
+ * Book the slate's selected ideas on its posting day (slot ring: a made video that won tonight's ring, whatever its
+ * age, books on this slate's day, never a day that has passed: P4). An idea back in Made by a person's hold stays
+ * there; one whose slot passed in Approval or Live rejoins (reelIdeaUnslottedSql rejoin, S6/S16). A booking that
+ * fails moves on to the next idea (P4); one live slot per idea (schedulePostIdea keeps an existing one, P5).
+ */
 export async function scheduleSelectedSlate(slateId: string, now = new Date()): Promise<{ scheduled: number }> {
   if (!(await reelsHoldsSlots())) return { scheduled: 0 };
   const { rows } = await dbQuery<{ post_idea_id: string; ny_date: string }>(
@@ -371,16 +394,24 @@ export async function scheduleSelectedSlate(slateId: string, now = new Date()): 
           SELECT 1 FROM reels.published_status p
            WHERE p.post_idea_id = s.post_idea_id AND p.published
         )
-        -- Back in Made (D17, D18): an idea unslotted by Pause or a passed slot stays approved, never re-slotted here.
-        AND NOT ${reelIdeaUnslottedSql('s.post_idea_id')}
+        -- Back in Made (D17, D18): a person's hold stays; a pass in Approval or Live rejoins (slot ring S6/S16).
+        AND NOT ${reelIdeaUnslottedSql('s.post_idea_id', { rejoin: true })}
       ORDER BY s.rank NULLS LAST`,
     [slateId],
   );
   const nyDate = rows[0]?.ny_date;
+  // P4: never book a day that has passed; a slate whose day is gone books from today on.
+  const today = calendarDateKey(now);
+  const [fromDate, throughDate] = nyDate && nyDate < today ? [today, undefined] : [nyDate, nyDate];
   let scheduled = 0;
   for (const row of rows) {
-    const result = await schedulePostIdea(row.post_idea_id, 'auto', null, now, nyDate, nyDate);
-    if (result.scheduled) scheduled += 1;
+    try {
+      const result = await schedulePostIdea(row.post_idea_id, 'auto', null, now, throughDate, fromDate);
+      if (result.scheduled) scheduled += 1;
+    } catch (error) {
+      // P4: one failed booking never stops the rest.
+      console.warn(`[reels] booking ${row.post_idea_id} failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   return { scheduled };
 }

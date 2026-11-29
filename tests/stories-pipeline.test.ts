@@ -232,7 +232,7 @@ test('auto sets: a skipped auto set is not requested again on every tick (the 1,
   const count = async () => Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM stories.sets WHERE series = 'ai_trivia' AND ny_date = $1::date`, [DATE])).rows[0]!.n);
   assert.deepEqual(await requestAutoSets(db, s, NOW), ['ai_trivia']);
   // The build found nothing that cleared the bar: the set is skipped.
-  await db.query(`UPDATE stories.sets SET status = 'skipped', error = 'no pair cleared the bar and its checks' WHERE series = 'ai_trivia'`);
+  await db.query(`UPDATE stories.sets SET status = 'skipped', error = 'no pair cleared the bar and its checks', created_at = $1 WHERE series = 'ai_trivia'`, [NOW]);
   for (let tick = 0; tick < 50; tick++) assert.deepEqual(await requestAutoSets(db, s, NOW), [], 'no new auto set');
   assert.equal(await count(), 1, 'fifty ticks made no new sets');
   // The next day the series is due (Monday) is a new day: it is tried again.
@@ -246,10 +246,29 @@ test('auto sets: errors are retried, but only up to the daily limit', async () =
   const s = await loadSettings(db);
   for (let attempt = 1; attempt <= MAX_AUTO_FAILURES_PER_DAY; attempt++) {
     assert.deepEqual(await requestAutoSets(db, s, NOW), ['ai_trivia'], `attempt ${attempt}`);
-    await db.query(`UPDATE stories.sets SET status = 'failed', error = 'render: boom' WHERE series = 'ai_trivia' AND status = 'requested'`);
+    await db.query(`UPDATE stories.sets SET status = 'failed', error = 'render: boom', created_at = $1 WHERE series = 'ai_trivia' AND status = 'requested'`, [NOW]);
   }
   for (let tick = 0; tick < 20; tick++) assert.deepEqual(await requestAutoSets(db, s, NOW), []);
   assert.equal(Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM stories.sets WHERE series = 'ai_trivia'`)).rows[0]!.n), MAX_AUTO_FAILURES_PER_DAY);
+});
+
+test('auto sets: a set skipped on an earlier day gets one fresh try on the run day (AI Trivia Mon 11-30, 2026-11-28)', async () => {
+  const { db } = await harnessDb();
+  await saveSeriesSetting(db, 'ai_trivia', { auto: true });
+  const s = await loadSettings(db);
+  // Made ahead (lead 2): Saturday's attempt for Monday was skipped by a cap that is gone now.
+  const SAT = new Date('2026-11-28T09:00:00Z');
+  const SUN = new Date('2026-11-29T09:00:00Z');
+  const MON = '2026-11-30';
+  await requestSet(db, { series: 'ai_trivia', nyDate: MON, trigger: 'auto', style: s.series.ai_trivia.style });
+  await db.query(`UPDATE stories.sets SET status = 'skipped', error = 'monthly watch reached', created_at = $1 WHERE series = 'ai_trivia'`, [SAT]);
+  const monday = async () => (await db.query<{ status: string }>(`SELECT status FROM stories.sets WHERE series = 'ai_trivia' AND ny_date = $1::date ORDER BY created_at`, [MON])).rows.map((r) => r.status);
+  assert.ok((await requestAutoSets(db, s, SUN)).includes('ai_trivia'), 'Sunday asks again for Monday');
+  assert.deepEqual(await monday(), ['skipped', 'requested']);
+  // That retry is skipped too: Sunday holds Monday, as the once-a-day rule says.
+  await db.query(`UPDATE stories.sets SET status = 'skipped', created_at = $1 WHERE series = 'ai_trivia' AND status = 'requested'`, [SUN]);
+  for (let tick = 0; tick < 20; tick++) await requestAutoSets(db, s, SUN);
+  assert.deepEqual(await monday(), ['skipped', 'skipped'], 'no second Sunday try for Monday');
 });
 
 /* ── The worker loop (M8) ────────────────────────────────────────── */

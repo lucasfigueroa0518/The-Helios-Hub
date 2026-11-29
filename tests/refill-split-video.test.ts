@@ -398,7 +398,7 @@ test('Explainers book in Approval and Live, post only when Live; Run the idea cy
   assert.equal(forced.status === 'ok' && forced.allocated.every((x) => x.scheduled === null), true);
 });
 
-test('Explainers (D18): an approved render that went back to Made is not re-slotted by scheduleApproved', async () => {
+test('Explainers (D18, S10): an approved render whose slot passed while Paused is not re-slotted by scheduleApproved', async () => {
   const db = await explainersDb({ autoRender: true, live: true });
   const render = async (title: string) => {
     const { rows: t } = await db.query<{ id: string }>(`INSERT INTO explainers.topics (title, origin, status, weighted_score, rendered_at) VALUES ($1, 'manual', 'rendered', 50, now()) RETURNING id`, [title]);
@@ -415,7 +415,7 @@ test('Explainers (D18): an approved render that went back to Made is not re-slot
   const itemId = await explainerItemId(db, back);
   await db.query(
     `INSERT INTO social_hub.schedule (content_item_id, vertical, ny_date, slot, publish_at, status, source, error)
-     VALUES ($1, 'explainers', '2026-10-07', 'afternoon', '2026-10-07T18:00:00Z', 'cancelled', 'auto', 'slot-passed')`,
+     VALUES ($1, 'explainers', '2026-10-07', 'afternoon', '2026-10-07T18:00:00Z', 'cancelled', 'auto', 'paused-passed')`,
     [itemId],
   );
   const fresh = await render('Fresh');

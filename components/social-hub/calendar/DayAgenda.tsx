@@ -107,7 +107,7 @@ function Row({ card, editable, dimmed, onOpen, onFlip }: {
   onOpen: (card: BoardCard<SlimPost>, anchor: HTMLElement) => void;
   onFlip: (card: BoardCard<SlimPost>) => void;
 }) {
-  const names = chipNames(card.vertical, card.series);
+  const names = chipNames(card.vertical, card.series, card.city);
   const post = card.booked;
   const posted = card.status === 'posted' && post ? post : null;
   const lead = posted?.lead ?? null;

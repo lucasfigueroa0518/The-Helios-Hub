@@ -25,7 +25,7 @@ import { aiEventsDueOn, type AiEventsSettings } from '@/lib/ai-events/settings';
 import { FIELD_NOTES_AUTO_DAYS } from '@/lib/field-notes/config';
 import type { FieldNotesSettings } from '@/lib/field-notes/types';
 import { lfdDueOn, type LfdSettings } from '@/lib/lfd/settings';
-import { STORY_VERTICALS, verticalOfSeries } from '@/lib/social-hub/story-types';
+import { isStoryVertical, STORY_VERTICALS, verticalOfSeries } from '@/lib/social-hub/story-types';
 import type { Vertical } from '@/lib/social-hub/types';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { quotaCandidates, type QuotaCandidate } from '@/lib/social-hub/views/day-rank';
@@ -44,12 +44,15 @@ export type RunInputs = {
   /** Last Few Days: due today (its days; any day from its own button) and whether today's post exists. Missing: no step. */
   lastFewDays?: { due: boolean; made: boolean };
   /** AI Events: due today (its day; any day from its own button) and whether the coming week's post exists. Missing: no step. */
-  aiEvents?: { due: boolean; made: boolean };
+  /** AI Events: `posts` is the day's city posts (its calendar slots, or both cities; default 1), `held` those already made. */
+  aiEvents?: { due: boolean; made: boolean; posts?: number; held?: number };
   /** Field Notes: due today (a calendar slot; any day from its own button) and whether a post is already waiting. Missing: no step. */
   fieldNotes?: { due: boolean; made: boolean };
   /** AI Drama Reels' day, the Explainers shape (targets are pitch ids). Missing: no step. */
   reelAiDrama?: TypeDay;
   inFlight: { reelsRun: boolean; reelsBuilding: string[]; carouselRun: boolean; explainerTopics: string[]; lfdRun?: boolean; aiEventsRun?: boolean; fieldNotesRun?: boolean; dramaPitches?: string[] };
+  /** Idea refs that already have content (made, being made or booked), per type: Make it never makes one again (P6). */
+  made?: Partial<Record<Vertical, string[]>>;
   cost: { reelsNight: number; reelBuild: number; carouselCap: number; explainerCap: number; storySet: number; lfdCap?: number; aiEventsCap?: number; fieldNotesCap?: number; dramaCap?: number };
 };
 
@@ -67,7 +70,18 @@ export type PlanStep = {
   estimateUsd: number;
 };
 
-export type RunPlan = { today: string; steps: PlanStep[]; estimateUsd: number; anything: boolean };
+export type RunPlan = {
+  today: string;
+  steps: PlanStep[];
+  estimateUsd: number;
+  anything: boolean;
+  /** What is already being made and the per-card costs, so Make it can make one card the day's plan does not name (slot ring S3). */
+  inFlight?: RunInputs['inFlight'];
+  cost?: RunInputs['cost'];
+  made?: RunInputs['made'];
+  /** Stories series that today's plan lists (due, with an open slot), and whether each holds its set. */
+  series?: RunInputs['series'];
+};
 
 /**
  * The Stories series due today, the way the 4 AM worker decides: enabled,
@@ -181,11 +195,13 @@ export function planFrom(i: RunInputs): RunPlan {
 
   if (i.aiEvents) {
     const d = i.aiEvents;
-    const base = { vertical: 'ai_events' as const, label: label('ai_events'), quota: d.due ? 1 : 0, held: d.made ? 1 : 0, needed: d.due && !d.made ? 1 : 0 };
+    const posts = Math.max(1, d.posts ?? 1);
+    const held = Math.min(posts, d.held ?? (d.made ? posts : 0));
+    const base = { vertical: 'ai_events' as const, label: label('ai_events'), quota: d.due ? posts : 0, held, needed: d.due && !d.made ? posts - held : 0 };
     if (!d.due) steps.push({ ...base, action: 'none', targets: [], note: 'AI Events posts on Sundays; today isn’t one. Generate on its page makes one anyway.', estimateUsd: 0 });
-    else if (d.made) steps.push({ ...base, action: 'none', targets: [], note: 'The coming week’s post is made. Rebuild post on its page re-renders it.', estimateUsd: 0 });
+    else if (d.made) steps.push({ ...base, action: 'none', targets: [], note: posts > 1 ? 'The coming week’s posts are made. Rebuild post on its page re-renders them.' : 'The coming week’s post is made. Rebuild post on its page re-renders it.', estimateUsd: 0 });
     else if (i.inFlight.aiEventsRun) steps.push({ ...base, action: 'none', targets: [], note: 'An AI Events run is already queued or running.', estimateUsd: 0 });
-    else steps.push({ ...base, action: 'ai_events_run', targets: [], note: 'Ranks the coming week’s events in Miami, Boston, NYC and SF and renders the carousel. It waits for your approval.', estimateUsd: i.cost.aiEventsCap ?? 0.5 });
+    else steps.push({ ...base, action: 'ai_events_run', targets: [], note: posts > 1 ? `Ranks the coming week’s events in Miami, Boston, NYC and SF and renders ${posts - held === 1 ? 'the missing city’s carousel' : 'a carousel each for Miami and Boston'}. They wait for your approval.` : 'Ranks the coming week’s events in Miami, Boston, NYC and SF and renders the carousel. It waits for your approval.', estimateUsd: i.cost.aiEventsCap ?? 0.5 });
   }
 
   if (i.fieldNotes) {
@@ -210,7 +226,7 @@ export function planFrom(i: RunInputs): RunPlan {
   }
 
   const estimateUsd = Number(steps.reduce((s, x) => s + x.estimateUsd, 0).toFixed(2));
-  return { today: i.today, steps, estimateUsd, anything: steps.some((s) => s.action !== 'none') };
+  return { today: i.today, steps, estimateUsd, anything: steps.some((s) => s.action !== 'none'), inFlight: i.inFlight, cost: i.cost, made: i.made, series: i.series };
 }
 
 /**
@@ -227,10 +243,53 @@ export function narrowStep(step: PlanStep, target: string | undefined): PlanStep
   return { ...step, targets: [target], needed: 1, note: 'Makes this card only.', estimateUsd: Number(share.toFixed(2)) };
 }
 
-/** The steps a Run button starts: Content's Run now every step, a type's own button its step, a card's Make it that step narrowed to the card. */
+/**
+ * Make it (slot ring S3, Tommy 2026-11-28: "Make it should just make it"): one card, made now, whether or not the
+ * day's plan still names it (its quota full, its slot passed, or a Stories series with no open slot today). It still
+ * refuses only what would spend twice: a card already being made, or a card that already has its content (that one
+ * competes for the next slot on its own). The person's click approves the one card's spend (rule 1). Where it goes:
+ * the type's booking rule (an evergreen card on its normal day, a time-sensitive one today or it waits in Made).
+ */
+export function makeItStep(plan: RunPlan, vertical: Vertical, target: string): PlanStep {
+  const own = plan.steps.find((s) => s.vertical === vertical);
+  if (own && own.targets.includes(target)) return narrowStep(own, target);
+  const base = { vertical, label: label(vertical), quota: own?.quota ?? 0, held: own?.held ?? 0, needed: 1 };
+  const none = (note: string): PlanStep => ({ ...base, needed: 0, action: 'none', targets: [], note, estimateUsd: 0 });
+  // A step that cannot be split (a reels night with no slate yet, a carousel run picking fresh news) runs whole, as before.
+  if (own && own.action !== 'none' && own.targets.length === 0) return own;
+  if (plan.made?.[vertical]?.includes(target)) return none('Already made or being made.');
+  const f = plan.inFlight;
+  const c = plan.cost;
+  const one = (action: PlanStep['action'], usd: number | undefined): PlanStep => ({ ...base, action, targets: [target], note: 'Makes this card only.', estimateUsd: Number((usd ?? 0).toFixed(2)) });
+  switch (vertical) {
+    case 'reels':
+      if (f?.reelsBuilding.includes(target)) return none('This reel is already being made.');
+      return one('reels_build', c?.reelBuild);
+    case 'explainers':
+      if (f?.explainerTopics.includes(target)) return none('This explainer is already being rendered.');
+      return one('explainer_renders', c?.explainerCap);
+    case 'reel_ai_drama':
+      if (f?.dramaPitches?.includes(target)) return none('This reel is already being made.');
+      return one('drama_jobs', c?.dramaCap);
+    case 'carousels':
+      if (f?.carouselRun) return none('A carousel run is already queued or running.');
+      return one('carousel_run', c?.carouselCap);
+    default:
+      if (isStoryVertical(vertical)) {
+        // A Stories card's target is its slot id (`t0510:morning_download`) or its series id; Make it makes that series' set.
+        const series = target.split(':').pop()!;
+        if (plan.series?.some((x) => x.id === series && x.held)) return none('Today’s set is made.');
+        return { ...base, action: 'story_sets', targets: [series], note: 'Makes this card only.', estimateUsd: Number((c?.storySet ?? 0).toFixed(2)) };
+      }
+      // Last Few Days, AI Events, Field Notes: their own buttons make one on any day.
+      return own ?? none('Nothing to make for this card.');
+  }
+}
+
+/** The steps a Run button starts: Content's Run now every step, a type's own button its step, a card's Make it that one card (makeItStep). */
 export function stepsFor(plan: RunPlan, only?: Vertical, target?: string): PlanStep[] {
-  const steps = only ? plan.steps.filter((s) => s.vertical === only) : plan.steps;
-  return only && target ? steps.map((s) => narrowStep(s, target)) : steps;
+  if (only && target) return [makeItStep(plan, only, target)];
+  return only ? plan.steps.filter((s) => s.vertical === only) : plan.steps;
 }
 
 const RUN_TYPES: readonly Vertical[] = ['reels', 'carousels', 'explainers', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama'];

@@ -1,7 +1,8 @@
 import { isStoryVertical } from '@/lib/social-hub/story-types';
 import { VERTICAL_IDS } from '@/lib/social-hub/verticals';
 import type { HubIdea, IdeaState, Vertical } from '@/lib/social-hub/types';
-import { capQueued, poolLead, queueOrder } from '@/lib/social-hub/queue';
+import { capQueued } from '@/lib/social-hub/queue';
+import { curriculumLead, ringQueue } from '@/lib/social-hub/ring';
 import { movesFor, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
 
 /**
@@ -94,9 +95,12 @@ export function poolList(ideas: readonly HubIdea[], vertical: Vertical, filter: 
   const mine = ideas.filter((i) => i.vertical === vertical);
   const kept = filter === 'all' ? mine : filter === 'ready' ? mine.filter((i) => i.state === 'content_ready') : mine.filter((i) => OPEN.has(i.state));
   const moves = movesFor(adjustments, vertical);
-  if (filter === 'all') return queueOrder(rankIdeas(kept), moves, poolLead(kept)).map((q) => q.item);
+  // One order everywhere (slot ring, Tommy 2026-11-28 S1/S4): pins, drags, score, a tie to the made idea. A made idea no
+  // longer leads on being made (it replaces the made-first lead of 2026-11-01).
+  const queue = (list: readonly HubIdea[]) => ringQueue(rankIdeas(list).map((idea) => ({ id: idea.id, score: idea.score, made: idea.hasContent === true && OPEN.has(idea.state), idea, yours: idea.yours, hasContent: idea.hasContent })), moves, curriculumLead(list));
+  if (filter === 'all') return queue(kept).map((q) => q.item.idea);
   // At most 30 open ideas per type (a Stories-format type: per series, one each since SS-1); pinned, dragged, yours and made ideas are never cut.
   const groups = new Map<string, HubIdea[]>();
   for (const idea of rankIdeas(kept)) groups.set(isStoryVertical(vertical) ? idea.group ?? '' : '', [...(groups.get(isStoryVertical(vertical) ? idea.group ?? '' : '') ?? []), idea]);
-  return [...groups.values()].flatMap((list) => capQueued(queueOrder(list, moves, poolLead(list))).map((q) => q.item));
+  return [...groups.values()].flatMap((list) => capQueued(queue(list)).map((q) => q.item.idea));
 }

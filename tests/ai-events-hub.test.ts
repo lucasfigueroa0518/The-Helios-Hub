@@ -247,15 +247,17 @@ test('health: Field Notes runs at 2 AM and is made 2 days ahead (Bald-Eagle D4),
 });
 
 test('health: the Sunday run and post are Monday’s night; a failed scheduled run is a run failure', async () => {
-  assert.equal(quotaFor(posting, '2026-10-26'), 1, 'Monday asks about Sunday');
+  assert.equal(quotaFor(posting, '2026-10-26'), 2, 'Monday asks about Sunday: one post per city (Miami, Boston)');
   assert.equal(quotaFor(posting, '2026-10-25'), 0, 'Sunday asks about Saturday');
   assert.equal(quotaFor({ ...posting, nights: [{ nyDate: '2026-10-25', count: 1, trial: 0, main: 0, series: [], override: false }], cap: 1 }, '2026-10-26'), 1, 'template: Sunday’s slot');
+  assert.equal(quotaFor({ ...posting, nights: [{ nyDate: '2026-10-25', count: 2, trial: 0, main: 0, series: [], override: false }], cap: 2 }, '2026-10-26'), 2, 'template: Sunday’s two slots, Miami and Boston');
+  assert.equal(quotaFor({ ...posting, nights: [{ nyDate: '2026-10-25', count: 3, trial: 0, main: 0, series: [], override: false }] }, '2026-10-26'), 2, 'never more than the two cities');
   assert.equal(quotaFor({ ...posting, nights: [{ nyDate: '2026-10-25', count: 0, trial: 0, main: 0, series: [], override: false }], cap: 1 }, '2026-10-26'), 0);
   const { query } = await openAiEventsDb();
   await query(`INSERT INTO ai_events.runs (trigger, kind, status, requested_at, started_at, finished_at, total_usd, cap_usd, error)
                VALUES ('scheduled', 'build', 'failed', '2026-10-25T16:00:00Z', '2026-10-25T16:00:05Z', '2026-10-25T16:03:00Z', 0.02, 0.5, 'ranking failed: Jev 503')`);
   const mon = await reportAiEvents(query, { night: '2026-10-26', posting, now: MON_8 });
-  assert.deepEqual([mon.vertical, mon.due, mon.ran, mon.made, mon.needed, mon.failures.length, mon.failures[0]!.stage, mon.spendUsd], ['ai_events', true, true, 0, 1, 1, 'run', 0.02]);
+  assert.deepEqual([mon.vertical, mon.due, mon.ran, mon.made, mon.needed, mon.failures.length, mon.failures[0]!.stage, mon.spendUsd], ['ai_events', true, true, 0, 2, 1, 'run', 0.02]);
   const tue = await reportAiEvents(query, { night: '2026-10-27', posting, now: new Date('2026-10-27T12:00:00Z') });
   assert.deepEqual([tue.due, tue.ran, tue.needed], [false, false, 0]);
 });
@@ -299,7 +301,7 @@ test('AI Events copy: Generate names its Jev spend and no Claude; the switches n
   assert.match(type, />Generate<\/button>/);
   // The switch's words live in the type's config entry (lib/content-type/config.ts).
   const config = readFileSync('lib/content-type/config.ts', 'utf8');
-  assert.ok(config.includes('Make the AI Events post every Sunday at 12:00 PM? Each run ranks the coming week’s events with live Jev calls (about $0.02, up to the run cap). No Claude calls.'));
+  assert.ok(config.includes('Make the AI Events posts every Sunday at 9:30 AM? Each run ranks the coming week’s events with live Jev calls (about $0.02, up to the run cap). No Claude calls.'));
   // The Generate / Live switches are gone from the hub: the one state lives in the type's Settings tab (D8, D16).
   const hub = readFileSync('components/social-hub/content/HubControls.tsx', 'utf8');
   assert.ok(!hub.includes('Nightly run'));

@@ -193,14 +193,15 @@ test('retryableError rules out rejections, caption refusals, gone videos and dea
   assert.equal(retryableError('The video for this reel is gone.'), false);
 });
 
-test('reuse (D55): a carryover idea whose finished video is from an earlier day is reused; a timely pick is built fresh', async () => {
+test('reuse (D55, slot ring S13): an idea whose finished video is from an earlier day is reused, carried or timely; a rejected one is not', async () => {
   const carry = await db();
   await seed(carry, { madeOn: '2026-10-07', slateDay: '2026-10-08', origin: 'carryover' });
   assert.deepEqual([...(await reusableVideos(NEXT_SLATE, [IDEA]))], [[IDEA, VIDEO]]);
 
   const timely = await db();
   await seed(timely, { madeOn: '2026-10-07', slateDay: '2026-10-08', origin: 'timely' });
-  assert.equal((await reusableVideos(NEXT_SLATE, [IDEA])).size, 0, 'SH-59: a timely re-win is made fresh');
+  // Slot ring S13 (2026-11-28): Text on Screen is evergreen, so SH-59's limit is gone; a timely re-win keeps its video.
+  assert.deepEqual([...(await reusableVideos(NEXT_SLATE, [IDEA]))], [[IDEA, VIDEO]], 'S13: a timely re-win reuses its video');
 
   const rejected = await db();
   await seed(rejected, { madeOn: '2026-10-07', slateDay: '2026-10-08', origin: 'carryover' });

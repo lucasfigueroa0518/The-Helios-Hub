@@ -25,10 +25,12 @@ export function quotaFor(posting: PostingState, night: string): number {
     // AI Events' Sunday noon run and evening post fall in the next night's cycle: night N asks about N−1's
     // slot (or weekday). Field Notes runs at 2 AM inside night N and (lead 2) makes N+2's post: night N asks
     // about N+2 (the steady state; the cutover night's extra N+1 post is not counted as owed).
+    // AI Events owes one post per city (AE-29): its day's slots, at most Miami and Boston (2); both on a legacy day.
+    const perDay = posting.type === 'ai_events' ? 2 : 1;
     const sunday = posting.type === 'field_notes' ? quotaDay(night, 'field_notes') : addDays(night, -1);
     const slot = posting.nights?.find((d) => d.nyDate === sunday) ?? posting.schedule?.find((d) => d.nyDate === sunday);
-    if (slot) return Math.min(slot.count > 0 ? 1 : 0, posting.cap ?? Number.POSITIVE_INFINITY);
-    return posting.days?.includes(weekdayIndex(sunday)) ? 1 : 0;
+    if (slot) return Math.min(Math.min(slot.count, perDay), posting.cap ?? Number.POSITIVE_INFINITY);
+    return posting.days?.includes(weekdayIndex(sunday)) ? perDay : 0;
   }
   // Template mode: the slots of the date the night fills (quotaDay: the night itself, or 2 days on for a type
   // made ahead; the recent nights, else this week's; perDay is today's count), never more than the daily limit

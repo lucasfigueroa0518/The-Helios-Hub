@@ -151,7 +151,7 @@ export function typeHubModel(dataset: HubDataset, vertical: Vertical, now: Date)
     .map(([date, cards]) => ({ date, cards: cards.sort((a, b) => at(a.post).localeCompare(at(b.post)) || a.post.id.localeCompare(b.post.id)) }))
     .sort((a, b) => a.date.localeCompare(b.date));
   const summary = poolSummary(dataset.ideas, vertical);
-  const ranking = dayRanking(dataset.ideas, vertical, dataset.adjustments ?? [], now);
+  const ranking = dayRanking(dataset.ideas, vertical, dataset.adjustments ?? [], now, dataset.posts);
   const open = ranking.map((r) => r.idea);
   const movedOf = new Map(ranking.map((r) => [r.idea.id, r.moved]));
   const tagOf = new Map(ranking.map((r) => [r.idea.id, r.tag]));

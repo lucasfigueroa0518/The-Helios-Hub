@@ -6,15 +6,21 @@ import { parseSlotId, sameSlotKey, slotId, slotKeyString, type FeedMode, type Ov
 import type { HubPost, Vertical } from '@/lib/social-hub/types';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { runDayFor } from '@/lib/social-hub/lead';
+import { AI_EVENTS_CITY_NAME, aiEventsCityAt, type AiEventsPostMetro } from '@/lib/ai-events/config';
 
 /** The week board's model (spec 2026-10-20-calendar-week-board-redesign): columns, cards, stacking, time and y. Pure. */
 
 /**
  * A chip's visible name and its full name (for the aria-label). Each Stories-format type holds one series
  * (SS-1), so its own short name and label name the chip; `series` stays in the signature for the board's callers.
+ * An AI Events slot names its city (`city`, the card's): "AI Events Miami", "AI Events Boston".
  */
-export function chipNames(vertical: Vertical, _series?: StorySeries | null): { short: string; full: string } {
+export function chipNames(vertical: Vertical, _series?: StorySeries | null, city?: AiEventsPostMetro | null): { short: string; full: string } {
   const info = verticalInfo(vertical);
+  if (vertical === 'ai_events' && city) {
+    const name = `${info.short} ${AI_EVENTS_CITY_NAME[city]}`;
+    return { short: name, full: name };
+  }
   return { short: info.short, full: info.label };
 }
 
@@ -160,6 +166,8 @@ export type BoardCard<P extends BoardPost = HubPost> = {
   outsideUsual: boolean;
   /** The person set this slot on this date (one of the day's person keys). */
   mine: boolean;
+  /** An AI Events slot's city by its place in the day (aiEventsCityAt: earlier Miami, later Boston); null otherwise. */
+  city?: AiEventsPostMetro | null;
 };
 
 export const STATUS_TEXT = {
@@ -232,6 +240,7 @@ export function boardModel<P extends BoardPost = HubPost>(input: {
         overCap,
         outsideUsual: !isUsual(s.vertical, s.startMinute),
         mine: d.personKeys.some((k) => sameSlotKey(k, s)),
+        city: s.vertical === 'ai_events' ? aiEventsCityAt(index) : null,
       };
     });
     if (past) dayCards.push(...unslottedPosted(input.posts, d.nyDate, day, dayCards));

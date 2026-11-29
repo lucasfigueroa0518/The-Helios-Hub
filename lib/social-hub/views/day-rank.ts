@@ -3,9 +3,9 @@ import type { HubIdea, HubPost, Vertical } from '@/lib/social-hub/types';
 import { nyDateOf } from '@/lib/social-hub/time';
 import { capacityWindows, placedCount } from '@/lib/social-hub/views/plan';
 import type { SlotsByDate } from '@/lib/social-hub/slots/types';
-import { rankIdeas } from '@/lib/social-hub/views/pools';
 import { isRejected } from '@/lib/social-hub/views/state';
-import { capQueued, queueOrder, queueTags, runLead } from '@/lib/social-hub/queue';
+import { capQueued, queueTags } from '@/lib/social-hub/queue';
+import { curriculumLead, ringOrder, ringRule, type RingEntry } from '@/lib/social-hub/ring';
 import { movesFor, type IdeaAdjustment, type MoveTag } from '@/lib/social-hub/views/moves';
 
 /**
@@ -20,9 +20,8 @@ import { movesFor, type IdeaAdjustment, type MoveTag } from '@/lib/social-hub/vi
  * idea is made (B8).
  *
  * The quota candidates are, in order: what already holds a slot today
- * (scheduled, posting, posted); then content made today with no slot, for
- * any idea (the night picks its own, 2026-10-13: made content wins); then the
- * top of the adjusted ranking for what's left. Rejected content never fills a
+ * (scheduled, posting, posted); then the top of the slot ring for what's left
+ * (lib/social-hub/ring.ts: made and unmade ideas compete, Tommy 2026-11-28). Rejected content never fills a
  * card. One card per idea. Only quota candidates appear in Today's Content;
  * Run now makes the candidates that have no content yet.
  * Pure over plain data, so the page, Run now and the tests agree.
@@ -79,7 +78,7 @@ const HOLDS = new Set(['scheduled', 'publishing', 'published']);
  * Stories rank within each series (`group`), never across series; AI Events
  * within each city (`group`).
  */
-export function dayRanking(ideas: readonly HubIdea[], vertical: Vertical, adjustments: readonly IdeaAdjustment[], _now = new Date()): RankedIdea[] {
+export function dayRanking(ideas: readonly HubIdea[], vertical: Vertical, adjustments: readonly IdeaAdjustment[], now = new Date(), posts: readonly HubPost[] = [], day?: string): RankedIdea[] {
   const open = ideas.filter((i) => i.vertical === vertical && OPEN.has(i.state));
   const moves = movesFor(adjustments, vertical);
   const present = new Set(open.map((i) => i.id));
@@ -89,11 +88,26 @@ export function dayRanking(ideas: readonly HubIdea[], vertical: Vertical, adjust
     const g = isStoryVertical(vertical) || vertical === 'ai_events' ? idea.group ?? '' : '';
     groups.set(g, [...(groups.get(g) ?? []), idea]);
   }
+  // The slot ring (lib/social-hub/ring.ts, Tommy 2026-11-28 S1–S6): made and unmade ideas compete by score, pins and
+  // drags on top, a tie to the made one; a time-sensitive type keeps only what is fresh for the day.
+  const rule = ringRule(vertical);
+  const onDay = day ?? nyDateOf(now)!;
   const out: RankedIdea[] = [];
   for (const list of groups.values()) {
-    for (const q of capQueued(queueOrder(rankIdeas(list), moves, runLead(list)))) out.push({ idea: q.item, rank: q.rank, moved: q.pinned ? 'promoted' : null, tag: tags.get(q.item.id) ?? null, pinned: q.pinned, placed: q.placed });
+    const entries = list.map((idea) => ringEntryOf(idea, posts));
+    for (const q of capQueued(ringOrder(entries, moves, rule, onDay, curriculumLead(list)))) out.push({ idea: q.item.idea, rank: q.rank, moved: q.pinned ? 'promoted' : null, tag: tags.get(q.item.id) ?? null, pinned: q.pinned, placed: q.placed });
   }
   return out;
+}
+
+/** An idea as a ring entry: made when it has content (its newest made post's day is the day it was made for). */
+export function ringEntryOf(idea: HubIdea, posts: readonly HubPost[]): RingEntry & { idea: HubIdea; yours?: boolean; hasContent?: boolean } {
+  // Made only when there is content to show (premortem P6): a card that reads as made but shows nothing would be made again.
+  const post = idea.hasContent === true ? contentFor(idea, posts) : null;
+  const made = post != null;
+  // A made post with no day yet (an unbooked Carousels post) counts as made for the day it was made (premortem P1).
+  const madeFor = post ? post.nyDate ?? nyDateOf(post.generatedAt ?? null) : null;
+  return { id: idea.id, score: idea.score, made, madeFor, enteredAt: idea.createdAt, idea, yours: idea.yours, hasContent: idea.hasContent };
 }
 
 /** A post belongs to an idea id when it names it (bare, or as the id's last part). */
@@ -203,9 +217,9 @@ export function quotaCandidates(
       return { vertical, idea, post, locked: Boolean(post && HOLDS.has(post.status)), rank: null, moved: null };
     });
   }
-  const full = dayRanking(data.ideas, vertical, data.adjustments ?? [], now);
-  // The queue decides (2026-10-21 pool standard): the day's open slots are the top of the ranking, each with its
-  // content if it has any. Content made for an idea that is not in the top no longer jumps the queue.
+  const full = dayRanking(data.ideas, vertical, data.adjustments ?? [], now, data.posts, today);
+  // The ring decides (2026-11-28 S1–S6): the day's open slots are the top of the ring, each with its content if it has
+  // any. A made idea wins only by its place in the ring, never by being made.
   const held = locked;
   const ranking = full.filter((r) => !held.some((p) => ideaOwns(r.idea, p)));
   const out: QuotaCandidate[] = held.map((post) => {
