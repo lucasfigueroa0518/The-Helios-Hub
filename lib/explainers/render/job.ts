@@ -1930,7 +1930,6 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
     const boardText = read(path.join(ws.projectDir, 'STORYBOARD.md')) ?? storyboard;
     const facts: CaptionFacts = {
       title: topic.title,
-      term: topic.term?.trim() || (boardText ? storyboardTerm(boardText) : null),
       scope: topic.scope,
       analogy: analogy.name,
       storyboard: boardText,

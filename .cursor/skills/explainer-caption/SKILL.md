@@ -10,8 +10,9 @@ description: >-
 # Explainer caption
 
 > **Current rules live in `lib/explainers/caption.ts` (`explainer-caption-v15`).** This file predates
-> v9 to v15: there is no save ask and no model-written Helios line. The caption is a short explanation,
-> then a code-built "Want to learn more?" prompt for the viewer's own AI, then the Helios line and hashtags.
+> v9 to v15: there is no save ask and no model-written Helios line. The caption hands the viewer a prompt to screenshot into their own AI (an interactive lesson):
+> a seeded lead-in, a screenshot line, the writer's `teach` part, fixed LESSON_RULES, the Helios line and hashtags
+> (`composeExplainerCaption`, planning/Caption Voice/PLAN.md).
 
 The caption is the Instagram text under a 45-second Explainer Reel (AI Brain
 Break). Write it the way the best AI tips pages do: a hook that names a problem
