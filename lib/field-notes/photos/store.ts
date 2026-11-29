@@ -6,10 +6,35 @@ import { PHOTO_KINDS } from '../types';
 
 export { faceCheckOf, listPool, type FaceCheckState, type PoolPhotoWithFaces } from './read';
 
-/** Post `seq` used these photos: they rest. */
+/** The `seq`-th published post used these photos: they rest. */
 export async function recordUse(db: Query, photoIds: string[], seq: number): Promise<void> {
   if (photoIds.length === 0) return;
   await db(`UPDATE field_notes.pool SET status = 'resting', last_used_post_seq = $2 WHERE photo_id = ANY($1::uuid[]) AND status <> 'retired'`, [photoIds, seq]);
+}
+
+/**
+ * The rest clock (photos/pool.ts): published Field Notes posts so far. Photos rest only once posted (Lucas,
+ * 2026-11-27), so a draft that is never published moves nothing.
+ */
+export async function publishedPostCount(db: Query): Promise<number> {
+  const { rows } = await db(`SELECT count(*)::int AS n FROM field_notes.posts WHERE status = 'published'`);
+  return Number((rows[0] as { n?: number } | undefined)?.n ?? 0);
+}
+
+/** A post just went out: its photos rest from the published count it made (call after the post is marked published). */
+export async function recordPostedUse(db: Query, postId: string): Promise<void> {
+  await db(
+    `UPDATE field_notes.pool SET status = 'resting',
+            last_used_post_seq = (SELECT count(*)::int FROM field_notes.posts WHERE status = 'published')
+      WHERE photo_id IN (SELECT unnest(photo_ids) FROM field_notes.posts WHERE id = $1::uuid) AND status <> 'retired'`,
+    [postId],
+  );
+}
+
+/** Photos in drafts still waiting for review: not resting, but the picker takes them last (photos/pool.ts preferFree). */
+export async function pendingDraftPhotoIds(db: Query): Promise<Set<string>> {
+  const { rows } = await db(`SELECT DISTINCT unnest(photo_ids)::text AS id FROM field_notes.posts WHERE status = 'review'`);
+  return new Set((rows as Array<{ id: string }>).map((r) => r.id));
 }
 
 /** Resting photos whose rest is over go back to live (the same rule as `restEnded`). */

@@ -1,5 +1,8 @@
 import type { Check, NightReport, NightVerdict, Tone, TypeVerdict } from '@/lib/social-hub/health/types';
-import { REASON_LABEL, stageLabel } from '@/lib/social-hub/health/reasons';
+import { BLOCKED_REASONS, REASON_LABEL, stageLabel } from '@/lib/social-hub/health/reasons';
+
+/** The run stopped because a person has to act (upload photos, approve questions): short, not failed. */
+const blockedBy = (r: NightReport) => r.failures.find((f) => f.severity === 'warning' && BLOCKED_REASONS.has(f.reason));
 
 const RANK: Record<Tone, number> = { none: 0, worked: 1, short: 2, failed: 3 };
 
@@ -20,10 +23,10 @@ export function checksFor(r: NightReport, publisher: Tone): Check[] {
     ? { id: 'made', tone: 'none', note: "Didn't run" }
     : !r.ran
       ? { id: 'made', tone: 'failed', note: 'Did not run' }
-      : { id: 'made', tone: r.made < r.target ? 'failed' : 'worked', note: `${r.made} of ${r.target} made` };
+      : { id: 'made', tone: r.made < r.target ? (blockedBy(r) ? 'short' : 'failed') : 'worked', note: `${r.made} of ${r.target} made` };
   const ready: Check = r.needed === 0
     ? { id: 'ready', tone: r.due ? 'worked' : 'none', note: 'Nothing needed' }
-    : { id: 'ready', tone: r.ready === 0 ? 'failed' : r.ready < r.needed ? 'short' : 'worked', note: `${Math.min(r.ready, r.needed)} of ${r.needed} slots covered` };
+    : { id: 'ready', tone: r.ready === 0 && !blockedBy(r) ? 'failed' : r.ready < r.needed ? 'short' : 'worked', note: `${Math.min(r.ready, r.needed)} of ${r.needed} slots covered` };
   const posted: Check = r.scheduledYesterday === 0
     ? { id: 'posted', tone: r.due ? 'worked' : 'none', note: 'Nothing scheduled' }
     : {
@@ -45,8 +48,11 @@ export function typeVerdict(r: NightReport, publisher: Tone): TypeVerdict {
   const checks = checksFor(r, publisher);
   const tone = !r.due && !r.reportError ? 'none' : worst(checks.map((c) => c.tone));
   const lead = r.failures.find((f) => f.severity === 'failed') ?? r.failures.find((f) => f.severity !== 'healed');
+  // A blocked run's own words follow the label ("3 photo(s) are ready and a post needs 5 ... Upload more."), so the
+  // hover says what to do.
+  const detail = lead && BLOCKED_REASONS.has(lead.reason) && lead.rawError ? ` (${lead.rawError.replace(/^[a-z-]+:\s*/, '')})` : '';
   const cause = lead
-    ? `${stageLabel(lead.stage)}: ${REASON_LABEL[lead.reason] ?? lead.reason}`
+    ? `${stageLabel(lead.stage)}: ${REASON_LABEL[lead.reason] ?? lead.reason}${detail}`
     : checks.find((c) => c.tone === 'failed' || c.tone === 'short')?.note ?? null;
   return { vertical: r.vertical, tone, checks, cause: tone === 'worked' || tone === 'none' ? null : cause };
 }

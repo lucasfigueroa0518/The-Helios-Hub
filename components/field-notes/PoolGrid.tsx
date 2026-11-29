@@ -75,7 +75,7 @@ function PhotoCard({ photo, restPosts, readOnly }: { photo: GridPhoto; restPosts
           </>
         )}
       </div>
-      {photo.status === 'resting' && restPosts !== null && photo.lastUsedPostSeq !== null ? <p className="rh-muted fn-photo__line">Used in post {photo.lastUsedPostSeq}; rests for {restPosts} posts.</p> : null}
+      {photo.status === 'resting' && restPosts !== null && photo.lastUsedPostSeq !== null ? <p className="rh-muted fn-photo__line">Posted; back after {restPosts} more posts go out.</p> : null}
       {photo.status === 'retired' && photo.rejectReason ? <p className="rh-muted fn-photo__line">Rejected: {photo.rejectReason}</p> : null}
       {readOnly ? null : photo.status === 'retired' ? (
         <button type="button" className="rh-btn rh-btn--xs" disabled={busy} onClick={() => void act({ action: 'restore' })}>Restore</button>

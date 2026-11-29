@@ -14,6 +14,12 @@ const RULES: ReadonlyArray<[RegExp, string]> = [
   [/not found|\b404\b/i, 'not_found'],
 ];
 
+/**
+ * A run that stopped because a person has to act first (upload photos, approve the questions): the slot stays empty, but
+ * the night is short (yellow), not failed (red), and the hover says why (Lucas, 2026-11-27).
+ */
+export const BLOCKED_REASONS: ReadonlySet<string> = new Set(['photos_short', 'scoring_not_approved']);
+
 export function reasonFor(_stage: string, raw: string | null | undefined): string {
   if (!raw) return 'other';
   for (const [re, code] of RULES) if (re.test(raw)) return code;
@@ -60,7 +66,9 @@ export const REASON_LABEL: Record<string, string> = {
   reporter_error: "couldn't read this type's data",
   did_not_run: "didn't run",
   no_picks: 'no event cleared the bar, so there was no post',
-  no_tip: 'no tip or photo was ready, so there was no post',
+  no_tip: 'no usable tip was found, so there was no post',
+  photos_short: 'not enough photos were ready, so there was no post',
+  scoring_not_approved: 'the scoring questions are not approved yet, so there was no post',
   snapshot_stale: 'the public events calendar has not been republished in over 8 days',
   other: 'unrecognized error',
 };

@@ -59,7 +59,7 @@ import { finishNightPlacements, readNightQueue } from '@/lib/social-hub/queue-st
 import type { JevTransport } from '@/lib/reels/jev/runner';
 import { checkPhotoPool, MIN_POST_PHOTOS, pickPhotos, pickPostPhotos, pickReplacement, publishedPhotoIds } from './photos/pool';
 import { readUsedLedger, USED_PHOTO_DAYS } from '@/lib/photos/used';
-import { listPool, recordUse, releaseRested } from './photos/store';
+import { listPool, pendingDraftPhotoIds, publishedPostCount, releaseRested } from './photos/store';
 import type { RenderedPost } from './render/render';
 import { storeFieldNotesJpegs } from './render/render';
 import type { SlideInput } from './render/layout';
@@ -75,7 +75,6 @@ import {
   insertPost,
   listSelectableTips,
   listUnusedSeedTips,
-  nextPostSeq,
   postedSourceUrls,
   postedSubjects,
   recentPostWants,
@@ -314,7 +313,10 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
 
     // 4. A people photo and enough rested photos before anything is paid for. The tip count is capped by the photos
     // (cover + one per tip + Follow), so a draft is never written that cannot be placed.
-    const nextSeq = await nextPostSeq(q);
+    // The rest clock counts PUBLISHED posts: a photo rests only once a post that used it went out (Lucas,
+    // 2026-11-27). Photos in drafts still in review are free, and only taken last (`pending`).
+    const nextSeq = (await publishedPostCount(q)) + 1;
+    const pending = await pendingDraftPhotoIds(q);
     await releaseRested(q, nextSeq, input.settings.photoRestPosts);
     // CI-32: team photos any post published in the last 20 days sit out too (the ledger, by bank key or dHash).
     const fullPool = await listPool(q);
@@ -470,7 +472,7 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
       await settleUnsavedTips('photos-short');
       return skipped('photos-short', `the post has ${draft.slides.length} tip slides and needs ${need} photos; ${available.length} are ready. Upload more.`);
     }
-    const pick = pickPostPhotos({ pool: await listPool(q), nextSeq, restPosts: input.settings.photoRestPosts, count: need, published });
+    const pick = pickPostPhotos({ pool: await listPool(q), nextSeq, restPosts: input.settings.photoRestPosts, count: need, published, pending });
     record.photoWarnings = pick.warnings;
     const byId = new Map(available.map((p) => [p.photoId, p]));
     const chosen = pick.photoIds.map((id) => byId.get(id)!);
@@ -506,7 +508,7 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
       let swapped = false;
       for (const i of failed) {
         rejectedPhotoIds.push(photoIds[i]!);
-        const replacement = pickReplacement({ pool: await listPool(q), nextSeq, restPosts: input.settings.photoRestPosts, chosen: photoIds, index: i, exclude: [...rejectedPhotoIds, ...published] });
+        const replacement = pickReplacement({ pool: await listPool(q), nextSeq, restPosts: input.settings.photoRestPosts, chosen: photoIds, index: i, exclude: [...rejectedPhotoIds, ...published], pending });
         if (!replacement) continue;
         record.photoWarnings = [...((record.photoWarnings as string[] | undefined) ?? []), ...replacement.warnings];
         const { rows: found } = await q<{ master_path: string }>(`SELECT master_path FROM media_library.photos WHERE id = $1::uuid`, [replacement.photoId]);
@@ -544,8 +546,7 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
       softNotes,
     });
     postSaved = true;
-    // The post exists, so its seq is known: now the photos rest and the tip is used.
-    await recordUse(q, photoIds, saved.seq);
+    // The post exists: the tip is used. Its photos rest only once it is published (publish.ts recordPostedUse).
     for (const id of tipIds) await setTipStatus(q, id, 'drafted');
     // Each tip's subject becomes its slide's headline, so the same feature found again elsewhere is not posted twice.
     for (const sl of draft.slides) await setTipSubject(q, sl.tipId, sl.name);

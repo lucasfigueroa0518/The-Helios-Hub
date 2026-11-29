@@ -20,14 +20,16 @@ export function quotaDay(night: string, vertical: Vertical, series?: StorySeries
   return addDays(night, leadDaysFor(vertical, series));
 }
 
-export function quotaFor(posting: PostingState, night: string): number {
+export function quotaFor(posting: PostingState, night: string, slotDay?: string): number {
   if (posting.type === 'ai_events' || posting.type === 'field_notes') {
     // AI Events' Sunday noon run and evening post fall in the next night's cycle: night N asks about N−1's
     // slot (or weekday). Field Notes runs at 2 AM inside night N and (lead 2) makes N+2's post: night N asks
     // about N+2 (the steady state; the cutover night's extra N+1 post is not counted as owed).
     // AI Events owes one post per city (AE-29): its day's slots, at most Miami and Boston (2); both on a legacy day.
     const perDay = posting.type === 'ai_events' ? 2 : 1;
-    const sunday = posting.type === 'field_notes' ? quotaDay(night, 'field_notes') : addDays(night, -1);
+    // `slotDay`: the date the night's run actually filled (Field Notes: the run's target, which is the earliest empty
+    // Field Notes day in night..night+2, not always night+2).
+    const sunday = posting.type === 'field_notes' ? slotDay ?? quotaDay(night, 'field_notes') : addDays(night, -1);
     const slot = posting.nights?.find((d) => d.nyDate === sunday) ?? posting.schedule?.find((d) => d.nyDate === sunday);
     if (slot) return Math.min(Math.min(slot.count, perDay), posting.cap ?? Number.POSITIVE_INFINITY);
     return posting.days?.includes(weekdayIndex(sunday)) ? perDay : 0;
@@ -119,8 +121,8 @@ export async function publishingFor(q: HubQuery, vertical: Vertical, night: stri
 }
 
 /** Fills target/needed/ready/posted from the quota and publishing reads. */
-export function withPublishing(r: NightReport, posting: PostingState, p: Publishing): NightReport {
-  const quota = quotaFor(posting, r.night);
+export function withPublishing(r: NightReport, posting: PostingState, p: Publishing, quotaDate?: string): NightReport {
+  const quota = quotaFor(posting, r.night, quotaDate);
   // Due follows the GENERATE switch, not `live` (live only gates publishing).
   // `generate === null` (Stories) means each series carries its own switch,
   // which quotaFor already applies. A run that actually happened is always due,
