@@ -59,14 +59,14 @@ Wait for the Step 3.1 audio to finish. Then, in this order:
    - `node <SKILL_DIR>/scripts/audio.mjs sync-durations --audio-meta ./audio_meta.json --storyboard ./STORYBOARD.md`
    - `node assets/kit/pace.mjs`, right after, before anything reads frame lengths. It tightens the
      voice, makes each frame its voice plus its `hold`, writes `assets/timing/<frame id>.json`, and
-     writes the close (frame 8, the kit's `close.js`), frame 1's opener module (`01-opener.js`) and
+     writes the close (frame 8, the kit's `close.js`), frame 1's opener module (`01-opener.js`, only with a frame 1) and
      frame 3's hand-off (`03-handoff.js`, the kit's `handoff.js` over the world).
      It must print `"ok": true`.
    - `node assets/kit/music.mjs`: the bed, fitted to the reel. It must print `"ok": true`; on an
      error run it once more, then continue without music and say so in your last message. Never
      choose music yourself.
-   - `node assets/kit/opener-sfx.mjs`: the opener's own sound and the hit on the 1→2 cut. It must
-     print `"ok": true`. Never run `audio.mjs fetch-sfx`: frame builders design each frame's sound.
+   - `node assets/kit/opener-sfx.mjs`: the opener's own sound and the hit on the 1→2 cut (with no
+     frame 1 it places nothing). It must print `"ok": true`. Never run `audio.mjs fetch-sfx`: frame builders design each frame's sound.
 2. **Packets.** `node <SKILL_DIR>/scripts/frame-packets.mjs --project . --storyboard ./STORYBOARD.md`
    writes one packet per frame and `_role.md` under `.hyperframes/frame-packets/`.
 3. **The world first.** Dispatch one `scene-builder` agent with: "Build the reel's world. Read
@@ -74,7 +74,7 @@ Wait for the Step 3.1 audio to finish. Then, in this order:
    `assets/world/world.js` and `assets/world/identity.js`, looks at its own stills, and reports. Then
    run `node assets/kit/try.mjs world` and `node assets/kit/try.mjs props` (it already ran both on
    itself); on errors still left, dispatch it once more with the exact errors and run both again.
-4. **The frames, by look.** Dispatch one frame builder per frame 1–7 except frame 3 (code's hand-off), all in one message, in
+4. **The frames, by look.** Dispatch one frame builder per frame 2, 4, 5, 6 and 7 (frames 1, 3 and 8 are code's), all in one message, in
    parallel, in the foreground (never in the background): the replies come back together, so you
    wait once, in that one step, and never poll or check on builders while they work. Each frame's agent type comes from its storyboard `look:`, never from its number:
    - `world` → `frame-worker-scene`;
@@ -102,7 +102,7 @@ Wait for the Step 3.1 audio to finish. Then, in this order:
    a frame has two or more dropped events, dispatch its builder once with them ("rewrite your events
    file: …; use frame.md's foley words"), then run the sound again.
 7. **Captions.** `node <SKILL_DIR>/scripts/captions.mjs build --storyboard ./STORYBOARD.md --audio-meta ./audio_meta.json --hyperframes . --out ./caption_groups.json`
-   (after mount, so captions turn light on dark grounds and stay quiet over the cards).
+   (after mount, so captions turn light on dark grounds and stay quiet over the opener and the close).
 8. **Assemble.** `node <SKILL_DIR>/scripts/assemble-index.mjs --storyboard ./STORYBOARD.md --hyperframes .`
 
 Mark each frame `animated` in `STORYBOARD.md` once its module is mounted.

@@ -5,7 +5,7 @@
 // judge taste):
 //   - structure: the eight-beat sheet, the blocks and fields the pipeline reads (the visual arc, the
 //     anchor scene, each frame's look and shot lines), the format's fixed lines (the
-//     opener template, the quick definition, the hand-off line, the definition on the card);
+//     opener template, the quick definition, the hand-off line);
 //   - the minimums a text can show (recipe/minimums.md): a world frame, a mechanism or blend frame,
 //     the definition — as warnings (`minimum:<n>`);
 //   - the house's "never" rules a text check can see: no person or body part as an entity, no
@@ -32,40 +32,43 @@ import { fileURLToPath } from 'node:url';
 import { parseStoryboard } from '../hyperframes-skills/faceless-explainer/scripts/lib/storyboard.mjs';
 import { frameActionText, handBeats } from '../world-kit/layout-checks.mjs';
 import { hasOpenerSfx } from '../world-kit/opener-sfx.mjs';
+import { ctaLine } from '../world-kit/cta-bank.js';
 import { catalogEntries } from '../world-kit/props/catalog.mjs';
 
 /**
  * The fixed beat sheet (EX3-10; 3.x: EX3-79 to EX3-128; 4.2: each frame's look is the director's;
- * 4.3: opener, quick definition, hand-off, analogy, definition payoff, real example, tie-together,
- * close): order, storyboard `type`, nominal seconds, the voiceover word range, the longest hold
- * after the voice, and whether the frame needs a shot list (`shots: 1`; frame 5 may keep one
- * framing under its card). Frame 1 (the opener over the AI 101 card, hx-6), frame 3 (the hand-off)
+ * 4.3: opener, quick definition, hand-off, analogy, scene to concept (2026-11-28), real example,
+ * tie-together, close): order, storyboard `type`, nominal seconds, the voiceover word range (it
+ * mirrors story-design.md § The eight beats, which owns it; a test holds the two equal), the longest
+ * hold after the voice, and whether the frame needs a shot list (`shots: 1`). Frame 1 (the opener over the AI 101 card, hx-6), frame 3 (the hand-off)
  * and frame 8 (the close) are code's: no shots; frames 1 and 8 have no look and no ground to plan;
- * the close is voiceless, 2.5s, no hold.
+ * the close's line is code's call to action (world-kit/cta-bank.js), written into SCRIPT.md after the
+ * plan, and code sets its length (about 4s, close-timing.js), so the plan gives it no line and no hold.
  */
 export const BEAT_SHEET = [
   { beat: 'series opener', type: 'hook', seconds: 4.5, words: null, hold: 0.15, shots: 0, code: true },
   { beat: 'quick definition', type: 'product_intro', seconds: 5, words: [6, 15], hold: 0.15, shots: 1 },
   { beat: 'hand-off', type: 'handoff', seconds: 3, words: null, hold: 0.15, shots: 0 },
-  { beat: 'the analogy plays', type: 'feature_showcase', seconds: 13, words: [22, 38], hold: 0.15, shots: 1 },
-  { beat: 'definition payoff', type: 'feature_showcase', seconds: 10, words: [16, 32], hold: 0.15, shots: 0 },
+  { beat: 'the analogy plays', type: 'feature_showcase', seconds: 13, words: [30, 38], hold: 0.15, shots: 1 },
+  { beat: 'scene to concept', type: 'feature_showcase', seconds: 10, words: [16, 32], hold: 0.15, shots: 1 },
   { beat: 'tiny real example', type: 'social_proof', seconds: 11, words: [18, 34], hold: 0.15, shots: 1 },
   { beat: 'tie-together', type: 'benefit_highlight', seconds: 8, words: [14, 28], hold: 0.15, shots: 1 },
-  { beat: 'close', type: 'branding', seconds: 2.5, words: null, hold: null, shots: 0, voiceless: true },
+  { beat: 'close', type: 'branding', seconds: 4, words: null, hold: null, shots: 0, cta: true },
 ];
 /** The quick definition's soft cap (4.3): one plain sentence of about 15 words. */
 export const QUICK_DEFINITION_MAX = 15;
 /** The hand-off line, said exactly (4.3; handoff-bank.js HANDOFF_LINE). */
 export const HANDOFF_LINE = "Let's dive into this in everyday terms.";
-/** The frame whose dictionary card shows the definition (4.3: the definition payoff). */
-export const DEFINITION_FRAME = 5;
+/** The dictionary card's fields (EX3-14), unused since 2026-11-28: beat 5 has no card and keeps its
+ *  captions (a frame with `definition:` would lose them, mount.mjs quietWindows). An error on any frame. */
+export const CARD_FIELDS = ['definition', 'part_of_speech'];
 
 /** Each frame's look (4.2, CONTRACT § Storyboard): frames 2–7 declare one; the opener and the close have none. */
 export const LOOKS = ['world', 'mechanism', 'blend'];
 /** The looks a beat's job allows, where it narrows them (story-design.md § Frame fields): the hand-off
  *  is code's card over the world; the example is the real technology, never the analogy (§ 6), so it
  *  is never a blend (2026-11-25). Other beats take any look. */
-export const BEAT_LOOKS = { 3: ['world'], 6: ['mechanism'] };
+export const BEAT_LOOKS = { 3: ['world'], 5: ['blend'], 6: ['mechanism'] };
 /** A shot's size (4.2): the first part of every shot line. */
 export const SHOT_SIZES = ['wide', 'medium', 'close', 'insert'];
 /** The `## Visual arc` block's fields (4.2): the reel planned as one film. */
@@ -125,20 +128,9 @@ export function stripComments(source) {
 export const SUBJECT_FRAMES = [2, 4, 5, 6, 7];
 /** People and body parts never appear (EX3-77): critters act. */
 export const PERSON_RE = /\b(hands?|fingers?|fingertips?|palms?|fists?|arms?|person|people|humans?|man|woman|men|women|boy|girl|child|kid|figure)\b/i;
-/** Whether a frame source shows the term as its headword: the term itself, or for a paired term
- *  ("X vs Y") the same words joined by vs, /, & or "and" ("frontend / backend"). */
-export function headwordShown(source, term) {
-  const text = normalize(source);
-  if (text.includes(normalize(term))) return true;
-  if (!TERM_PAIR_RE.test(term)) return false;
-  const [a, b] = term.split(TERM_PAIR_RE).map((x) => String(x).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim());
-  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const raw = String(source ?? '').toLowerCase();
-  return new RegExp(`${esc(a)}\\s*(?:vs\\.?|versus|/|&|and)\\s*${esc(b)}`, 'iu').test(raw);
-}
-/** A paired term ("X vs Y"): frame 3 defines both (EX4-159). */
+/** A paired term ("X vs Y"): beat 2's quick definition defines both (EX4-159). */
 export const TERM_PAIR_RE = /\s+(?:vs\.?|versus)\s+/i;
-export const STEPS_RANGE = [3, 5];
+export const STEPS_RANGE = [2, 4];
 export const TRANSITIONS = ['cut'];
 /** The grounds (hx-4, VISUAL_SYSTEM_4.md): the paper studio sweep, the premium lit stage, white for the close;
  *  hx-6 (VISUAL_SYSTEM_6.md § 5) adds `room`, the analogy frames' clean paper with the faint grid. */
@@ -164,8 +156,6 @@ export function lookOf(value) {
   return LOOKS.includes(word) ? word : '';
 }
 
-/** Beat 4 continues the scene the viewer has seen (EX3-97): it never opens by setting it again. */
-export const SCENE_SETTING_RE = /^(let's say|let us say|picture|imagine|let's look at|let us look at|think of|say you)\b/i;
 /** Sound events (EX3-63): the spoken frames whose builders write them. A frame with none is silent
  *  (a warning); how many a frame needs is house style's (dense, every meaningful event), never a count here. */
 export const EVENT_FRAMES = [1, 2, 3, 4, 5, 6, 7];
@@ -784,7 +774,14 @@ export function briefOpenerLine(brief) {
 export function briefOpenerVoice(brief) {
   const block = brief ? section(brief, 'Opener line') : null;
   const first = String(block ?? '').split(/\r?\n/).map((l) => l.trim().replace(/^>\s*/, '').replace(/^[`"“*_]+/, '')).find(Boolean) ?? '';
+  // 'off' (settings opener_on false, 2026-11-28): there is no frame 1; the reel opens on frame 2.
+  if (/^off\b/i.test(first)) return 'off';
   return /^silent\b/i.test(first) ? 'silent' : 'spoken';
+}
+
+/** True when the reel has no opener frame (2026-11-28): BRIEF.md says Off, or the storyboard's first frame is frame 2. */
+export function noOpenerFrame(brief, frames) {
+  return briefOpenerVoice(brief) === 'off' || frames?.[0]?.number === 2;
 }
 
 const stripQuotes = (s) => String(s ?? '').trim().replace(/^["“']|["”']$/g, '').trim();
@@ -838,6 +835,9 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
   const aliases = entityAliases(anchorBlock);
   const pickedOpener = briefOpenerLine(brief);
   const silentOpener = briefOpenerVoice(brief) === 'silent';
+  // The opener is off (settings opener_on, 2026-11-28): frames run 2–8, and beat i is frame i + 1 as before.
+  const noOpener = noOpenerFrame(brief, frames);
+  const beatCount = BEAT_SHEET.length - (noOpener ? 1 : 0);
   const places = placesOf(anchorBlock);
   const placeIds = new Set(places.map((p) => p.id.toLowerCase()));
   // Where the story goes (EX4-151): the places' ids, kinds and what happens there.
@@ -845,12 +845,16 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
   const looks = new Map();
   /** Every shot of frames 1–7 in play order, for the carries across cuts. */
   const sequence = [];
-  let definitionSaid = false;
   let quickSaid = false;
+  /** Beat 2's sentence, normalized: beat 5 never says it again (2026-11-28). */
+  let quickNormal = '';
 
   // Frame count and total duration.
-  if (frames.length !== BEAT_SHEET.length) {
-    out.push(violation('frame_count', null, 'error', `${frames.length} frames; the beat sheet has ${BEAT_SHEET.length}`));
+  if (frames.length !== beatCount) {
+    out.push(violation('frame_count', null, 'error', `${frames.length} frames; the beat sheet has ${beatCount}${noOpener ? ' (no opener: frames 2–8)' : ''}`));
+  }
+  if (noOpener && frames[0] && frames[0].number !== 2) {
+    out.push(violation('frame_count', frames[0].number ?? 1, 'error', 'the opener is off: the storyboard starts at frame 2, the quick definition'));
   }
   const missing = frames.filter((f) => !Number.isFinite(f.durationSeconds));
   missing.forEach((f, i) => out.push(violation('duration_missing', f.number ?? i + 1, 'error', 'frame has no duration')));
@@ -875,7 +879,9 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
   // Narration sentences, for the on-screen repeat check below.
   const narration = new Set();
 
-  frames.forEach((frame, i) => {
+  frames.forEach((frame, j) => {
+    // The beat this frame plays: with no opener the first frame is beat 2 (index 1).
+    const i = j + (noOpener ? 1 : 0);
     const n = frame.number ?? i + 1;
     const sheet = BEAT_SHEET[i];
     const extra = frame.extra ?? {};
@@ -890,17 +896,20 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
     for (const [name, now] of Object.entries(RETIRED_FIELDS)) {
       if (field(name)) out.push(violation('retired_field', n, 'warning', `"${name}:" is retired in 4.2: ${now}`));
     }
+    for (const name of CARD_FIELDS) {
+      if (field(name)) out.push(violation('card_field', n, 'error', `"${name}:" is the dictionary card's, unused since 2026-11-28: remove it (a frame with definition: loses its captions)`));
+    }
 
     // Hold (EX3-60, EX3-79): the pause after the voice (the close has none).
     const hold = seconds(field('hold'));
-    if (sheet?.voiceless) {
-      // The close (EX3-95): no voice, so no hold; code makes it 2.5s.
+    if (sheet?.cta) {
+      // The close (EX3-95): code sets its length from its call to action's voice; no hold to plan.
     } else if (!Number.isFinite(hold)) out.push(violation('hold', n, 'error', 'no hold (the pause after the line)'));
     else if (sheet && hold > sheet.hold + 1e-9) out.push(violation('hold', n, 'error', `hold ${hold}s; at most ${sheet.hold}s`));
 
     // The look (4.2): frames 2–7 each declare one; the builders and the checks read it.
     const lookRaw = field('look');
-    if (sheet?.code || sheet?.voiceless || i >= BEAT_SHEET.length - 1) {
+    if (sheet?.code || sheet?.cta || i >= BEAT_SHEET.length - 1) {
       if (lookRaw) out.push(violation('look', n, 'warning', `frame ${n} is code's and has no look`));
     } else if (!lookRaw || /^<fill/.test(lookRaw)) out.push(violation('look', n, 'error', `no look ("- look: ${LOOKS.join(' | ')}")`));
     else if (!lookOf(lookRaw)) out.push(violation('look', n, 'error', `look "${lookRaw}"; one of ${LOOKS.join(', ')}`));
@@ -1004,8 +1013,10 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
         const named = m[1].split(/\s+/).map(stem).filter((w) => w && !SUBJECT_STOP.has(w));
         if (named.length && !named.some((w) => anchorWords.has(w))) out.push(violation('opener_line', n, 'warning', `the opener's slot "${m[1]}" names nothing in the anchor scene`));
       }
-    } else if (sheet?.voiceless) {
-      if (stripQuotes(vo)) out.push(violation('close_voiceover', n, 'error', 'the close has no voiceover (EX3-95): the logo and "AI 101" only'));
+    } else if (sheet?.cta) {
+      // The close's line is code's call to action, put into SCRIPT.md after the plan: one of the
+      // bank's lines is accepted, anything else was written by hand.
+      if (stripQuotes(vo) && !ctaLine(stripQuotes(vo))) out.push(violation('close_voiceover', n, 'error', `frame 8 says "${vo}"; the close's line is code's call to action (cta-bank.js): give frame 8 no voiceover and no line in SCRIPT.md`));
     } else if (i === 2) {
       // The hand-off (4.3): the fixed line, said exactly; code builds the frame from the plan's
       // mapped parts and world sounds (handoff-bank.js), so it names them.
@@ -1022,44 +1033,34 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
       }
     }
 
-    // Beat 2 (4.3): the quick definition, one plain sentence of about 15 words, "[Term] is a [kind of thing] that …",
-    // written fresh from the mechanism; captions only (the dictionary card is frame 5's).
+    // Beat 2 (4.3; 2026-11-28): the quick definition, one plain sentence of about 15 words that names
+    // the term (both sides of a paired term) and says what kind of thing it is, then what it does;
+    // captions only. No sentence shape is checked: the "[Term] is a …" template is retired.
     if (i === 1 && vo) {
       const plain = stripQuotes(vo);
       quickSaid = Boolean(plain) && !/^<fill/.test(plain);
+      if (quickSaid) quickNormal = normalize(plain);
       const said = sentences2(plain);
       if (said.length > 1) out.push(violation('quick_definition', n, 'warning', `the quick definition is ${said.length} sentences: one plain sentence`));
       if (countWords(plain) > QUICK_DEFINITION_MAX) out.push(violation('quick_definition', n, 'warning', `the quick definition is ${countWords(plain)} words; about ${QUICK_DEFINITION_MAX} at most`));
-      if (term && !normalize(plain).includes(normalize(term))) out.push(violation('quick_definition', n, 'error', `the quick definition does not name the term "${term}": "[Term] is a [kind of thing] that …"`));
-      else if (term && !new RegExp(`^(?:a |an |the )?${normalize(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (is|are) `).test(normalize(plain))) out.push(violation('quick_definition', n, 'warning', `the quick definition does not open "${term} is …": "[Term] is a [kind of thing] that …"`));
+      // A paired term ("X vs Y") is defined side by side: each side is named (EX4-159).
+      const sides = TERM_PAIR_RE.test(term) ? term.split(TERM_PAIR_RE) : [term];
+      const missingSide = sides.find((x) => x && !normalize(plain).includes(normalize(x)));
+      if (term && quickSaid && missingSide !== undefined) {
+        out.push(violation('definition_term', n, 'error', sides.length > 1 ? `the quick definition does not define "${missingSide}": a paired term defines both sides (EX4-159)` : `the quick definition does not name the term "${term}" (EX3-86)`));
+      }
+      if (/\b(when something happens|some data|a thing that|something that|stuff)\b/i.test(plain)) {
+        out.push(violation('definition_vague', n, 'warning', 'vague phrase in the quick definition; name the trigger and the receiver'));
+      }
       const overstated = OVERSTATE_RE.exec(plain);
       if (overstated) out.push(violation('definition_overstated', n, 'warning', `the quick definition says "${overstated[0]}": claim no more than the mechanism does (minimums.md 3)`));
       const jargon = jargonCandidates(vo).filter((j) => normalize(j) !== normalize(term) && !/^ai$/i.test(j));
       if (jargon.length) out.push(violation('quick_definition_jargon', n, 'warning', `possible jargon in the quick definition: ${jargon.join(', ')}`));
     }
-    // Beat 5 (4.3): the definition payoff. The dictionary card (EX3-14) shows the term restated,
-    // `definition:`, which is the voiceover's first words, word for word; the rest of the line is
-    // why the analogy works. That a definition exists is minimum 3.
-    if (n === DEFINITION_FRAME) {
-      const definition = stripQuotes(field('definition'));
-      definitionSaid = !!definition && !/^<fill/.test(definition);
-      if (definitionSaid && !normalize(vo).startsWith(normalize(definition))) out.push(violation('definition', n, 'error', 'the definition is not the voiceover\'s first words, word for word (the card writes it as it is said)'));
-      if (!field('part_of_speech')) out.push(violation('definition', n, 'error', 'no part_of_speech: (the dictionary card)'));
-      // A paired term ("X vs Y") is defined side by side: each side is named (EX4-159).
-      const sides = TERM_PAIR_RE.test(term) ? term.split(TERM_PAIR_RE) : [term];
-      const missingSide = sides.find((x) => x && !normalize(definition).includes(normalize(x)));
-      if (term && definitionSaid && missingSide !== undefined) {
-        out.push(violation('definition_term', n, 'error', sides.length > 1 ? `the definition does not define "${missingSide}": a paired term defines both sides (EX4-159)` : `the definition does not define the term "${term}" (EX3-86)`));
-      }
-      if (/\b(when something happens|some data|a thing that|something that|stuff)\b/i.test(definition || vo)) {
-        out.push(violation('definition_vague', n, 'warning', 'vague phrase in the definition; name the trigger and the receiver'));
-      }
-      const overstated = OVERSTATE_RE.exec(definition || vo);
-      if (overstated) out.push(violation('definition_overstated', n, 'warning', `the definition says "${overstated[0]}": claim no more than the mechanism does, unless it guarantees it (minimums.md 3)`));
-    }
-    // Beat 4 continues the scene the viewer has seen (EX3-97): no "Picture…" restart.
-    if (i === 3 && vo && SCENE_SETTING_RE.test(stripQuotes(vo))) {
-      out.push(violation('scene_setting', n, 'error', 'beat 4 opens with a setup phrase ("Picture…", "Imagine…", "Let\'s say…"); open inside the analogy\'s action'));
+    // Beat 5 (2026-11-28): which part of the scene is which part of the concept, the turn first, then
+    // why; never beat 2's sentence again (story-design.md § 5).
+    if (i === 4 && quickNormal && filled(vo) && normalize(stripQuotes(vo)).includes(quickNormal)) {
+      out.push(violation('payoff_repeats_definition', n, 'error', "beat 5 says beat 2's sentence again: say what the turn is in the concept and why that is the concept's job, naming another part only when the viewer needs it (story-design.md § 5)"));
     }
     // Beat 7 (4.3, minimums.md 7): the reel ends on what the concept means for the viewer. A
     // heuristic, so a warning: its last sentence speaks to them.
@@ -1094,7 +1095,6 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
     if (!declared.includes('world')) out.push(violation('minimum:1', null, 'warning', 'no frame has look: world: the analogy plays out in full at least once (minimums.md 1)'));
     if (!declared.some((l) => l === 'mechanism' || l === 'blend')) out.push(violation('minimum:2', null, 'warning', 'no frame has look: mechanism or blend: the real mechanism is shown working at least once (minimums.md 2)'));
     if (frames.length >= 2 && !quickSaid) out.push(violation('minimum:3', 2, 'warning', 'frame 2 says no quick definition (true and clear; minimums.md 3)'));
-    if (frames.length >= DEFINITION_FRAME && !definitionSaid) out.push(violation('minimum:3', DEFINITION_FRAME, 'warning', `frame ${DEFINITION_FRAME} has no definition: (the dictionary card, true and clear; minimums.md 3)`));
   }
 
   // What the voice says, by frame: words a listener can't hear as written (EX3-106), and an
@@ -1112,10 +1112,7 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
   }
 
   // Built frames, when present: emoji and narration repeated on screen, in the scene modules'
-  // source (their SVG text is string literals there); the dictionary card's headword is the term.
-  if (term && frameSource.has(DEFINITION_FRAME) && !headwordShown(frameSource.get(DEFINITION_FRAME), term)) {
-    out.push(violation('headword_term', DEFINITION_FRAME, 'error', `frame ${DEFINITION_FRAME}'s dictionary card does not show the term "${term}"`));
-  }
+  // source (their SVG text is string literals there).
   for (const [n, raw] of frameSource) {
     const source = stripComments(raw); // comments are never drawn
     if (EMOJI_RE.test(source)) out.push(violation('emoji', n, 'error', 'emoji in a frame module'));
@@ -1126,7 +1123,7 @@ export function lintStoryboard({ storyboard, script = null, brief = null, frameS
   }
 
   // The opener's riser and hit (EX3-24), once audio exists.
-  if (audioMeta !== undefined && audioMeta !== null && !hasOpenerSfx(audioMeta)) {
+  if (!noOpener && audioMeta !== undefined && audioMeta !== null && !hasOpenerSfx(audioMeta)) {
     out.push(violation('opener_sfx', 1, 'error', "the opener's sounds (the bank opener's stem, or the riser, and the hit on the cut) are not in audio_meta.json"));
   }
 

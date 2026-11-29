@@ -9,10 +9,11 @@
 //
 // It also fills the caption skin's dark-ground windows (`var DARK = [];` in
 // .hyperframes/caption-skin.html) from the storyboard's grounds and durations, so captions turn
-// light on the stage (hx-4's one dark ground; `night` and `forest` are its old names), and its quiet windows (`var QUIET = [];`): the opener's title card
-// (all of frame 1) and the dictionary card (all of frame 3), where captions step
-// aside (EX3-44, EX3-45). Run it after pace.mjs and before `captions.mjs build`. The voiceless
-// close (frame 8) is the kit's close.js: this writes its module and sound events (EX3-95).
+// light on the stage (hx-4's one dark ground; `night` and `forest` are its old names), and its quiet windows (`var QUIET = [];`): the opener
+// (all of frame 1) and the close, where captions step aside (EX3-44, EX3-45). A frame whose block has
+// `definition:` is quiet too, for the dictionary card, which no reel uses since 2026-11-28. Run it after pace.mjs and before `captions.mjs build`. The close
+// (frame 8) is the kit's close.js with the job's call to action: this writes its module and sound
+// events (EX3-95). It is quiet even though its line is spoken: the line written on screen is its caption.
 //
 //   node assets/kit/mount.mjs          every storyboard frame that has a scene module
 //   node assets/kit/mount.mjs <id>     one frame
@@ -114,7 +115,11 @@ export function mountFrames(root, only = null) {
       continue;
     }
     // The close is the kit's (EX3-95): always its canonical module and sounds.
-    if (isClose(f)) writeClose(root, f);
+    if (isClose(f)) {
+      const all = projectFrames(root);
+      const before = all[all.findIndex((x) => x.id === f.id) - 1];
+      writeClose(root, f, before ? groundKey(frameGround(before)) : null);
+    }
     // Frame 1 is the bank's opener over the worker's hook (EX3-102): ready once the hook is.
     const opener = isBankOpener(root, f) && writeOpener(root, f);
     // Frame 3 is code's hand-off over the world (4.3): ready once the world is.
@@ -163,17 +168,17 @@ export function darkWindows(frames) {
 const round = (n) => Math.round(n * 1000) / 1000;
 
 /** Where captions step aside (EX3-79; 4.3): all of frame 1 (the opener owns it while its line
- *  plays; a silent hook, D124, has no line and so no captions there), all of the frame whose block
- *  has `definition:` (its dictionary card writes the definition
- *  as it is said: frame 5 in 4.3, frame 3 before), and the close
- *  (EX3-95: no captions, and the last line's page never lingers over the logo). Frame 3's hand-off
+ *  plays; a silent hook, D124, has no line and so no captions there), all of a frame whose block
+ *  has `definition:` (the dictionary card wrote the definition as it was said: frame 5 in 4.3,
+ *  frame 3 before; unused since 2026-11-28, so frame 5 keeps its captions). The close keeps its
+ *  captions (Lucas, 2026-11-29): its call to action is only said, so the captions show it. Frame 3's hand-off
  *  card shows the term, not the line, so its captions stay. */
 export function quietWindows(frames) {
   const out = [];
   let at = 0;
   for (const f of frames) {
     const dur = f.duration > 0 ? f.duration : 0;
-    if ((f.number === 1 || Boolean(f.fields?.definition) || isClose(f)) && dur > 0) out.push([round(at), round(at + dur)]);
+    if ((f.number === 1 || Boolean(f.fields?.definition)) && dur > 0) out.push([round(at), round(at + dur)]);
     at += dur;
   }
   return out;

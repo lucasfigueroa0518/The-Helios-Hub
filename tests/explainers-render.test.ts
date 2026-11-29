@@ -43,6 +43,7 @@ import type { RecentClosing } from '@/lib/social/captions/build-line';
 import type { JevTransport } from '@/lib/reels/jev/runner';
 import { DEFAULT_SETTINGS, saveSetting } from '@/lib/explainers/settings';
 import { localArtifactStore } from '@/lib/explainers/storage';
+import { chosenCta, scriptWithClose } from '../explainers/world-kit/frames.mjs';
 
 import { scratchExplainersDb } from './explainers-pglite';
 
@@ -304,15 +305,16 @@ test('the policy hook denies and logs, and the cap aborts a runaway session', as
 const goodStoryboard = fs.readFileSync(path.join(process.cwd(), 'explainers', 'lint', 'fixtures', 'good', 'STORYBOARD.md'), 'utf8');
 const script = ['# SCRIPT', '', '**Voice:** HeyGen', '', '## Line 1 — Opener (Frame 1)', '', "    In the next 30 seconds, you'll learn an AI concept.", ''].join('\n');
 
-/** A named analogy (analogy-writer-v8, EX3-123) that passes the code checks. */
+/** A named analogy (analogy-writer-v8, EX3-123) that passes the code checks (its explanation within ANALOGY_WORDS, 2026-11-28). */
 const CANDIDATE = (name: string): AnalogyCandidate => ({
   name,
-  explanation: 'A letter drops in and the flag pops up. You never walk out to look.',
+  explanation: 'A letter drops in your mailbox at the end of the drive, and the flag pops up on its own. You never walk out to look, because the flag tells you.',
   mapping: [
     { analogy: 'the mailbox', concept: 'the webhook URL' },
     { analogy: 'the flag popping up', concept: 'the notification' },
     { analogy: 'walking over to look', concept: 'polling' },
   ],
+  breaks: 'A mailbox never says what the letter holds.',
 });
 
 /** A gap line that passes the gap writer's code checks for CANDIDATE (EX3-120). */
@@ -334,7 +336,7 @@ const gapNote = (name: string): GapNote => ({
 
 /** A pool topic whose analogy and curiosity gap the idea phase already picked (EX3-30, EX3-120). */
 async function withAnalogy(db: ExplainersDb, topicId: string, { gap = true } = {}) {
-  const tried = { analogy: CANDIDATE('A mailbox with a flag'), gates: { false_mapping: 0.1, is_the_system: 0.1, real_names: 0.1 }, misses: [] };
+  const tried = { analogy: CANDIDATE('A mailbox with a flag'), gates: { false_cause: 0.1, missing_step: 0.1, is_the_system: 0.1, real_names: 0.1 }, misses: [] };
   const note = { version: ANALOGY_WRITER_VERSION, golden_hidden: [], candidates: [tried, tried], pick: 0, pick_reason: 'same', picked_at: new Date().toISOString() };
   const notes = gap ? { analogy: note, gap: gapNote('A mailbox with a flag') } : { analogy: note };
   await db.query(`UPDATE explainers.topics SET jev_notes = $2::jsonb WHERE id = $1`, [topicId, JSON.stringify(notes)]);
@@ -370,7 +372,7 @@ function analogyJev(score: (line: string) => number, options: StubJevOptions = {
       for (const key of keys) {
         const noul = (p: number) => ({ type: 'noul', noul: p });
         if (key === 'same_concept' || key === 'false_claim') answers[key] = noul(0.1);
-        else if (key === 'false_mapping' || key === 'is_the_system' || key === 'real_names') answers[key] = noul(options.gates?.(String(s.analogy)) ?? 0.1);
+        else if (key === 'false_part' || key === 'false_cause' || key === 'missing_step' || key === 'is_the_system' || key === 'real_names' || ['lost_opening', 'loose_detail', 'no_layer', 'misread_word'].includes(key)) answers[key] = noul(options.gates?.(String(s.analogy)) ?? 0.1);
         else if (key === 'a_over_b') answers[key] = noul(options.compare?.(String(s.a), String(s.b)) ?? 0.5);
         else if (CHECKLIST_KEYS.has(key)) answers[key] = noul(options.checklist?.(key, s) ?? (CHECKLIST_BAD.has(key) ? 0.1 : 0.9));
         else answers[key] = { type: 'score', score: score(String(s.candidate)), confidence: 1 };
@@ -895,7 +897,7 @@ test('the workspace holds the project, pinned skills, director, recipe, preset, 
   const brief = fs.readFileSync(p('BRIEF.md'), 'utf8');
   assert.match(brief, /flow: automation\nstoryboard: no/);
   // The named analogy (EX3-123): its name, its explanation, and the mapping table the director stages from.
-  assert.match(brief, /## Analogy\n\nThe analogy the idea phase picked \(two writers, Jev's pick\)\. Stage the anchor scene from it; never swap in another\.\n\nName: A mailbox with a flag\n\nA letter drops in and the flag pops up\. You never walk out to look\.\n\n\| Analogy \| Concept \|\n\|---\|---\|\n\| the mailbox \| the webhook URL \|\n\| the flag popping up \| the notification \|\n\| walking over to look \| polling \|\n\nRows are most important first; the reel maps the first three or four\./);
+  assert.match(brief, /## Analogy\n\nThe analogy the idea phase picked \(two writers, Jev's pick\)\. Stage the anchor scene from it; never swap in another\.\n\nName: A mailbox with a flag\n\nA letter drops in your mailbox at the end of the drive, and the flag pops up on its own\. You never walk out to look, because the flag tells you\.\n\n\| Analogy \| Concept \|\n\|---\|---\|\n\| the mailbox \| the webhook URL \|\n\| the flag popping up \| the notification \|\n\| walking over to look \| polling \|\n\nThe rows are the parts the reel shows; the first is the turn\./);
   assert.doesNotMatch(brief, /Scene:|Elements:|Actor:|Hook \(|Steps \(/);
   // EX6-14 (D124): the default opener is silent, so the brief gives no line and says so.
   assert.match(brief, /## Opener line\n\nSilent\. Frame 1 is the opener over the AI 101 card: no opener line/);
@@ -905,7 +907,9 @@ test('the workspace holds the project, pinned skills, director, recipe, preset, 
   assert.match(spokenBrief, /## Opener line\n\nIn the next minute, this ___ will teach you a tech concept\.\n/);
   assert.match(brief, /fixed eight-beat structure/);
   assert.match(brief, /^length: 60s$/m);
-  assert.doesNotMatch(brief, /45/);
+  // No 45-second length leaks in (the audience line names ages 15 to 45, theme brief v6).
+  assert.doesNotMatch(brief, /45\s*(?:s\b|sec|-second)/);
+  assert.match(brief, /^audience: non-technical though technically curious Americans aged 15 to 45 who want to get better at AI$/m);
   assert.match(brief, /## Term\n\n/);
   assert.doesNotMatch(brief, /No web research/);
   // The picked curiosity gap, said word for word in frame 2 (EX3-120).
@@ -997,7 +1001,7 @@ test("a topic with no picked analogy gets the pass as the render's first stage (
   assert.deepEqual(rows.map((r) => `${r.vendor}:${r.component}:${r.n}`), [
     'jev:analogy_compare:2',
     'jev:analogy_gates:2',
-    'jev:analogy_golden_match:13',
+    'jev:analogy_row_gate:6',
     'anthropic:analogy_writer:2',
   ]);
 
@@ -1362,7 +1366,8 @@ test('a fix that makes it worse is reverted; a tie keeps the fix; what is left s
   );
   assert.equal((await runRenderJob(d, job)).status, 'ok', 'a worse fix never stops the reel');
   const project = workspacePaths(d.jobsRoot, job.id).projectDir;
-  assert.equal(fs.readFileSync(path.join(project, 'SCRIPT.md'), 'utf8'), readerScript(), 'reverted to the plan from before the fix');
+  // code's call to action is frame 8's line on top of the plan that went ahead (2026-11-28)
+  assert.equal(fs.readFileSync(path.join(project, 'SCRIPT.md'), 'utf8'), scriptWithClose(readerScript(), chosenCta(project)), 'reverted to the plan from before the fix');
   const scripts = (await listArtifacts(db, job.id)).filter((a) => a.kind === 'script');
   assert.equal(scripts.at(-1)!.content, readerScript(), 'the latest script artifact is the version that went ahead');
   const rows = await listLintViolations(db, job.id);
@@ -1773,11 +1778,11 @@ test('a build that stopped after the scene modules is finished by the worker, wi
   };
   const steps = repairProjectAssembly(root, { placeMusic });
   assert.deepEqual(steps, [
-    'paced the frames (20.718s)',
+    'paced the frames (22.218s)',
     're-mounted 01-opener, 02-scene, 03-define, 08-close',
     'placed the opener sounds',
     'placed the music',
-    'placed 32 sound effects',
+    'placed 31 sound effects',
     'no captions (no narration)',
     'assembled index.html',
     'injected the transitions',
@@ -1819,4 +1824,15 @@ test('BRIEF.md carries ## Lesson frame after the learning objective only when th
   assert.ok(framed.indexOf('## Lesson frame') < framed.indexOf('## Term'));
   assert.doesNotMatch(briefMarkdown(base), /## Lesson frame/);
   assert.doesNotMatch(briefMarkdown({ ...base, lesson_payload: null, lesson_altitude: null, lesson_map: null }), /Lesson frame/);
+});
+
+test('the opener off: frame 1 is never counted missing, so a project with frames 2 to 8 is assembled (2026-11-28)', async () => {
+  const { missingFrameNumbers } = await import('@/lib/explainers/render/job');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opener-off-'));
+  fs.mkdirSync(path.join(dir, 'compositions', 'frames'), { recursive: true });
+  for (const n of [2, 3, 4, 5, 6, 7, 8]) fs.writeFileSync(path.join(dir, 'compositions', 'frames', `0${n}-x.html`), '<div></div>');
+  fs.writeFileSync(path.join(dir, 'BRIEF.md'), '# Brief\n\n## Opener line\n\nOff. There is no opener frame.\n');
+  assert.deepEqual(missingFrameNumbers(dir), []);
+  fs.writeFileSync(path.join(dir, 'BRIEF.md'), '# Brief\n\n## Opener line\n\nSilent.\n');
+  assert.deepEqual(missingFrameNumbers(dir), [1]);
 });

@@ -37,11 +37,11 @@
 // A crop shot: { at, kind, on: [x, y], zoom?, push? }. `on` is the subject's screen point in the
 // scene as drawn at zoom 1; `push` (≤ 1.2) slowly pushes in across the shot.
 
-import { frame, E } from './motion.js';
+import { frame, E, MIN_RAMP, rampIn } from './motion.js';
 import { T, el, g, id, ref, groundName } from './draw.js';
 import { GROUNDS } from './core.js';
 import { lens, cameraAt, worldAt, framedBoxes, framedLabels, SAFE } from './lens.js';
-import { placeCast, setPlaceKeep, staysInPlace, shotCameraOverride } from './continuity.js';
+import { placeCast, setPlaceKeep, staysInPlace, shotCameraOverride, probing, identitiesOf, swapIdentities, visibleWeight, withFlights, asGhost } from './continuity.js';
 import { setView } from './layout.js';
 
 /** Shot kinds (EX3-90): cameras on the one scene. */
@@ -113,19 +113,53 @@ export function shotCamera(shot, local = 0, length = 3, pivot = [540, 960]) {
 const LAYERS = ['bg', 'mid', 'fg'];
 
 /**
- * The frame at time t under its shot list. `draw(shot, local, i)` returns the scene's parts (an SVG
- * string, a list, or, in a lens.js perspective shot, its stack { bg, mid, fg }): the same scene in
- * every shot (EX3-90), framed by the active shot's camera. A shot never adds a layer or hides
- * what is in view. `o` passes through to frame() (pivot, lens); `seam` as frame().
+ * A same-camera shot change is a recompose, not a cut. Nothing both shots draw may pop (2026-11-29). Over RECOMPOSE.fade s the outgoing picture's differences fade out
+ * and the incoming ones fade in (what both draw the same stays solid); a thing both draw with the
+ * same identity (an object's key, a critter, a lens entity, a label, a carried element) that moved
+ * or changed size glides from its old spot to its new one over RECOMPOSE.glide s, and a label still
+ * popping in on the incoming shot is kept whole. At a real cut (the camera changes, or nothing
+ * carries) the outgoing shot runs on, up to CUT_SLIP s, while a travelling thing in it is still in
+ * flight or while the incoming shot shows nothing yet; the incoming one starts up to CUT_SLIP s
+ * early while the outgoing one is already empty.
  */
-export function shotFrame(t, shots, draw, o = {}, seam = null) {
-  // the cut rule is geometry, not a check: a cut on the same picture or subject is snapped to 2× in
-  // or ½ out before anything is framed (snapCuts; the try measures the same snapped list)
-  const snapped = snapCuts(shots);
-  const { i, shot: listed, local, length } = shotAt(t, snapped);
+export const RECOMPOSE = { fade: 1.5 * MIN_RAMP, glide: 0.35 };
+/** How far a cut may slip off its cue (s). It slips to land on a still moment and a non-blank picture. */
+export const CUT_SLIP = 0.3;
+
+/**
+ * Mark an element as one thing across a frame's shots. `id` names it and `box` ([x0, y0, x1, y1]
+ * in the drawing's coordinates) is where it sits. Two consecutive shots that keep one camera and
+ * draw the same id keep it in place, or glide it from its old box to its new one; nothing pops.
+ * Objects, critters, lens entities and labels carry their own identity already.
+ */
+export const carried = (id, svg, box) => g({ 'data-carry': String(id), 'data-carry-box': box.map((v) => Math.round(v * 10) / 10).join(' ') }, svg);
+
+let PLAIN = false;
+/** Run fn() with every shot change a plain cut on its cue; returns fn's result. For the cut checks. */
+export function plainCuts(fn) {
+  const prev = PLAIN;
+  PLAIN = true;
+  try {
+    return fn();
+  } finally {
+    PLAIN = prev;
+  }
+}
+
+/** A blank picture: nothing drawn beyond its ground (continuity.js visibleWeight). */
+const BLANK_WEIGHT = 0;
+const isBlank = (parts) => visibleWeight(joinAny(parts)) <= BLANK_WEIGHT;
+const joinAny = (p) => (Array.isArray(p) ? p.join('') : typeof p === 'object' && p !== null ? LAYERS.map((k) => (Array.isArray(p[k]) ? p[k].join('') : p[k] ?? '')).join('') : String(p ?? ''));
+
+/** Shot k of the snapped list drawn at frame time t: its parts, the frame options and band wash,
+ *  and how many travelling things in it were in flight. */
+function drawShot(snapped, shots, k, t, draw, o) {
+  const listed = snapped[k];
+  const local = t - listed.at;
+  const length = (snapped[k + 1]?.at ?? Infinity) - listed.at;
   // 2026-11-17: a camera shot fitted by scene-fit.js (subject clear of blockers, whole in the safe
   // area at its kind's size) is drawn with its fitted camera
-  const fitted = isCameraShot(listed) ? shotCameraOverride(shots, i) : null;
+  const fitted = isCameraShot(listed) ? shotCameraOverride(shots, k) : null;
   const shot = fitted ? { ...listed, camera: fitted } : listed;
   // a camera shot (4.1) is framed by its lens alone: draw(shot, local, i, { P, cam, inShot })
   // draws through P, and no 2D crop is stacked on it
@@ -138,18 +172,24 @@ export function shotFrame(t, shots, draw, o = {}, seam = null) {
   const prev = setView(lensShot ? null : { on: shot.on ?? SUBJECT_AT, zoom: camera.zoom, at: SUBJECT_AT });
   // a critter still in the shot's place stays drawn whatever its cast says (castItems and
   // render() read it; the camera decides whether it shows)
-  const prevKeep = setPlaceKeep(lensShot ? placeCast(snapped, i) : null);
+  const prevKeep = setPlaceKeep(lensShot ? placeCast(snapped, k) : null);
+  // the checks' paint log (try.mjs) gets only the shot that is shown: each draw logs to its own list
+  const log = globalThis.__hxPaintLog;
+  const paint = Array.isArray(log) ? [] : undefined;
+  globalThis.__hxPaintLog = paint;
   let parts;
+  let flights = 0;
   try {
-    parts = draw(shot, local, i, lensShot ? { P, cam, inShot: (id) => inShot(shot, id) } : undefined);
+    [parts, flights] = withFlights(() => draw(shot, local, k, lensShot ? { P, cam, inShot: (id) => inShot(shot, id) } : undefined));
   } finally {
     setView(prev);
     setPlaceKeep(prevKeep);
+    globalThis.__hxPaintLog = log;
   }
   // hx-4.1: a perspective shot's scene may come as its stack { bg, mid, fg } (the same in every
   // shot; frame() refuses it on the iso camera, which has no depth). Anything else is a layer the
   // shot added.
-  if (typeof parts === 'object' && parts !== null && !Array.isArray(parts) && Object.keys(parts).some((k) => !LAYERS.includes(k))) {
+  if (typeof parts === 'object' && parts !== null && !Array.isArray(parts) && Object.keys(parts).some((key) => !LAYERS.includes(key))) {
     throw new Error('shotFrame: draw() returns the scene only (an SVG string, an array of parts, or its depth layers { bg, mid, fg }); a shot never adds a foreground layer (EX3-90)');
   }
   // the band wash (4.1): a lens shot frames the set with its real camera, and washing the band
@@ -158,7 +198,103 @@ export function shotFrame(t, shots, draw, o = {}, seam = null) {
   // the drawing into the band, washes above WASH_ZOOM unless it says wash: false
   const tight = lensShot ? 0 : camera.zoom;
   const wash = shot?.wash === true || (shot?.wash !== false && tight > WASH_ZOOM) ? bandWash() : '';
-  return frame(t, { ...o, camera, ...(lensShot ? { lens: P } : {}) }, parts, seam) + wash;
+  return { k, shot, cam, lensShot, parts, flights, paint, opts: { ...o, camera, ...(lensShot ? { lens: P } : {}) }, wash, length };
+}
+
+/** True when shots a and b of the snapped list are framed by one camera at the change between them. */
+function sameCamera(A, B) {
+  const [a, b] = [A.shot, B.shot];
+  if (!A.lensShot && !B.lensShot) return sameFraming(a, b, A.length, B.length);
+  if (!A.lensShot || !B.lensShot || (a.place ?? 'main') !== (b.place ?? 'main')) return false;
+  const ca = shotLensAt(a, A.length, A.length);
+  const cb = shotLensAt(b, 0, B.length);
+  const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], (p[2] ?? 0) - (q[2] ?? 0));
+  return d(ca.pos, cb.pos) < 2 && d(ca.target, cb.target) < 2 && Math.abs((ca.fov ?? 0) - (cb.fov ?? 0)) < 0.5;
+}
+
+/** A same-camera change `tau` s after it (RECOMPOSE): { svg } (null svg: the incoming shot as
+ *  drawn), or null when the two shots draw nothing in common (then it is a cut). */
+function recompose(partsA, partsB, tau) {
+  const A = joinAny(partsA);
+  const B = joinAny(partsB);
+  const ia = identitiesOf(A);
+  const ib = identitiesOf(B);
+  const shared = [...ib.keys()].filter((key) => ia.has(key));
+  if (!shared.length) return null;
+  const fade = rampIn(tau, 0, RECOMPOSE.fade);
+  const glide = E.world(Math.max(0, Math.min(1, tau / RECOMPOSE.glide)));
+  const movers = new Map();
+  for (const key of shared) {
+    const a = ia.get(key);
+    const b = ib.get(key);
+    if (a.svg === b.svg) continue;
+    if (a.shown && !b.shown) {
+      // it is up on the outgoing shot and pops in again on the incoming one: it stays up
+      if (glide < 1) movers.set(key, { svg: a.svg, own: a.anchor, from: a.anchor, to: b.anchor ?? a.anchor });
+      continue;
+    }
+    if (!a.anchor || !b.anchor) continue;
+    const moved = Math.hypot(a.anchor.x - b.anchor.x, a.anchor.y - b.anchor.y) > 1.5 || Math.abs(a.anchor.h / b.anchor.h - 1) > 0.015;
+    if (moved && glide < 1) movers.set(key, { svg: b.svg, own: b.anchor, from: a.anchor, to: b.anchor });
+  }
+  if (fade >= 1 && !movers.size) return { svg: null };
+  const drop = (found) => new Map([...found].filter(([key]) => movers.has(key)));
+  const Aless = swapIdentities(A, drop(ia), () => '');
+  const Bless = swapIdentities(B, drop(ib), () => '');
+  // the two pictures add (plus-lighter): what both draw the same stays exactly solid; only the
+  // differences fade, never the whole picture over itself
+  const base = fade >= 1 ? Bless : g({ style: 'isolation:isolate' }, g({ opacity: (1 - fade).toFixed(3) }, asGhost(Aless)) + g({ opacity: fade.toFixed(3), style: 'mix-blend-mode:plus-lighter' }, Bless));
+  const glides = [...movers.values()].map(({ svg, own, from, to }) => {
+    if (!own || !from || !to) return svg;
+    const x = from.x + (to.x - from.x) * glide;
+    const y = from.y + (to.y - from.y) * glide;
+    const k = (from.h + (to.h - from.h) * glide) / Math.max(1e-6, own.h);
+    const f = (v) => Number(v.toFixed(2));
+    return g({ transform: `translate(${f(x)} ${f(y)}) scale(${f(k * 1000) / 1000}) translate(${f(-own.x)} ${f(-own.y)})` }, svg);
+  });
+  return { svg: base + glides.join('') };
+}
+
+/**
+ * The frame at time t under its shot list. `draw(shot, local, i)` returns the scene's parts (an SVG
+ * string, a list, or, in a lens.js perspective shot, its stack { bg, mid, fg }): the same scene in
+ * every shot (EX3-90), framed by the active shot's camera. A shot never adds a layer or hides
+ * what is in view. Around each change of shot the continuity rules above (RECOMPOSE, CUT_SLIP) hold
+ * on their own. `o` passes through to frame() (pivot, lens); `seam` as frame().
+ */
+export function shotFrame(t, shots, draw, o = {}, seam = null) {
+  // the cut rule is geometry, not a check: a cut on the same picture or subject is snapped to 2× in
+  // or ½ out before anything is framed (snapCuts; the try measures the same snapped list)
+  const snapped = snapCuts(shots);
+  const { i } = shotAt(t, snapped);
+  const plain = PLAIN || probing();
+  const shown = (d, parts = d.parts) => {
+    if (Array.isArray(globalThis.__hxPaintLog) && d.paint) globalThis.__hxPaintLog.push(...d.paint);
+    return frame(t, d.opts, parts, seam) + d.wash;
+  };
+  const at = (k) => drawShot(snapped, shots, k, t, draw, o);
+  // just after a change of shot
+  const after = i >= 1 && !plain ? t - snapped[i].at : Infinity;
+  if (after < Math.max(CUT_SLIP, RECOMPOSE.glide)) {
+    const B = at(i);
+    const A = at(i - 1);
+    const flat = (p) => typeof p === 'string' || Array.isArray(p);
+    if (after < RECOMPOSE.glide && flat(A.parts) && flat(B.parts) && sameCamera(A, B)) {
+      const mixed = recompose(A.parts, B.parts, after);
+      // a change that carries something is no cut: it never slips
+      if (mixed) return shown(B, mixed.svg ?? B.parts);
+    }
+    if (after < CUT_SLIP && (A.flights > 0 || isBlank(B.parts)) && !isBlank(A.parts)) return shown(A);
+    return shown(B);
+  }
+  // just before a change of shot: an outgoing shot already empty hands over early
+  const before = i + 1 < snapped.length ? snapped[i + 1].at - t : Infinity;
+  const A = at(i);
+  if (!plain && before <= CUT_SLIP && isBlank(A.parts)) {
+    const B = at(i + 1);
+    if (!isBlank(B.parts)) return shown(B);
+  }
+  return shown(A);
 }
 
 /**

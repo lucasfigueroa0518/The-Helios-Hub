@@ -94,7 +94,7 @@ music: none
   - close — the flag — on "flag" — angle: from the mailbox's side, level with the flag — why: the alert goes up with nobody checking — cast: flag, mailbox — place: lawn
 - scene: The mailbox on the lawn; the carrier walks in, the letter drops in, and the flag snaps up
 
-## Frame 5 — Definition payoff
+## Frame 5 — Scene to concept
 
 - duration: 10s
 - hold: 0.15s
@@ -103,13 +103,12 @@ music: none
 - src: compositions/frames/05-payoff.html
 - type: feature_showcase
 - ground: paper
-- look: world
-- definition: "A webhook is a letter one app drops in another app's mailbox the moment something happens."
-- part_of_speech: noun
-- voiceover: "A webhook is a letter one app drops in another app's mailbox the moment something happens. It works because the sender raises the flag, so nobody has to check."
+- look: blend
+- voiceover: "The flag going up is your app getting the news. The carrier is the other app, the letter its message. The sender does the telling, so your app never asks."
 - shots:
-  - medium — the letter pushing the flag up — on "works" — angle: from the street side, looking back at the house — why: the sender's own delivery raises the alert — cast: letter, flag, mailbox — place: lawn — carry: letter box 400 1000 680 1300
-- scene: The dictionary card fills in; below it, the letter pushes the flag up on its own
+  - medium — the flag beside your app's alert — at 0s — angle: straight on, the pairs side by side — why: the turn first: the flag going up is the app getting the news — cast: flag, mailbox
+  - medium — the carrier and the letter beside the other app and its message — on "carrier" — angle: straight on, the pairs side by side — why: each part of the scene beside the real part it stands for — cast: carrier, letter — carry: letter box 400 1000 680 1300
+- scene: The mailbox flag sits beside the phone's alert, the carrier beside the store's laptop and the letter beside the message, each pair lighting as it is named
 
 ## Frame 6 — Tiny real example
 
@@ -147,10 +146,10 @@ music: none
 
 ## Frame 8 — Close
 
-- duration: 2.5s
+- duration: 4s
 - transition_in: cut
 - status: outline
 - src: compositions/frames/08-close.html
 - type: branding
 - ground: white
-- scene: White screen; the Helios logo animates in and AI 101 writes itself beneath it, centred together
+- scene: White screen; the Helios logo animates in, AI 101 writes itself beneath it, then the call to action writes under that, centred together

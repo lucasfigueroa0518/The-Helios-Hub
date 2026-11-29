@@ -16,8 +16,8 @@ import { HERSHEY_SANS } from '../explainers/world-kit/hershey-sans.js';
 import { darkWindows, fillCaptionGrounds, frameHtml, mountFrames, quietWindows } from '../explainers/world-kit/mount.mjs';
 import { hasOpenerSfx, OPENER_SFX, openerEntries, placeOpenerSfx, withOpenerSfx } from '../explainers/world-kit/opener-sfx.mjs';
 import {
-  CLOSE_DURATION,
-  END_HOLD,
+  CLOSE_HOLD,
+  CLOSE_MIN,
   OPENER_LEAD,
   OPENER_TEMPO,
   HOLD,
@@ -131,7 +131,7 @@ test('frames: ids, durations, and fields come from STORYBOARD.md', () => {
     [1, '01-opener', 3.496, 'paper', '0.15s'],
     [2, '02-scene', 6.458, 'night', '0.15s'],
     [3, '03-define', 8.264, 'paper', '0.15s'],
-    [8, '08-close', 2.5, 'white', undefined],
+    [8, '08-close', 4, 'white', undefined],
   ]);
   assert.equal(seconds('4.2 s'), 4.2);
   assert.ok(Number.isNaN(seconds('soon')));
@@ -161,10 +161,11 @@ test('mount writes every frame with a module and fills the caption skin with the
   assert.ok(fs.existsSync(path.join(root, 'compositions', 'frames', '01-opener.html')));
   const skin = fs.readFileSync(path.join(root, '.hyperframes', 'caption-skin.html'), 'utf8');
   assert.match(skin, /^\s+var DARK = \[\[0,9\.954\]\];$/m);
-  // Captions step aside for the title card (all of frame 1), the dictionary card (frame 3), and the close.
-  assert.match(skin, /^\s+var QUIET = \[\[0,3\.496\],\[9\.954,18\.218\],\[18\.218,20\.718\]\];$/m);
+  // Captions step aside for the opener (all of frame 1) only; frame 3 has no dictionary card (unused
+  // since 2026-11-28) and the close's line is only said (2026-11-29), so their captions run.
+  assert.match(skin, /^\s+var QUIET = \[\[0,3\.496\]\];$/m);
   assert.match(skin, /`var DARK = \[\];` \(the\s+dark-ground windows\)/, 'the comment is left alone');
-  assert.match(skin, /`var QUIET = \[\];` \(the title card/, 'the comment is left alone');
+  assert.match(skin, /`var QUIET = \[\];` \(the opener frame/, 'the comment is left alone');
   assert.deepEqual(fillCaptionGrounds(fs.mkdtempSync(path.join(os.tmpdir(), 'no-skin-'))), null);
 });
 
@@ -199,13 +200,14 @@ test('try runs the world and every frame module in Node and reports problems by 
   has(/^03-define: event 2: a foley event needs "what"/);
 });
 
-test('try: the opener draws the title card and frame 3 the dictionary card (4.2: no minimum shot count)', () => {
+test('try: the opener draws the title card, and a frame with definition: the dictionary card (unused since 2026-11-28; 4.2: no minimum shot count)', () => {
   const root = project();
   const tryAll = () => spawnSync(process.execPath, ['assets/kit/try.mjs', 'all'], { cwd: root, encoding: 'utf8' });
   const opener = path.join(root, 'assets', 'frames', '01-opener.js');
   fs.writeFileSync(opener, fs.readFileSync(opener, 'utf8').replace('+ titleCard(t,', "+ ((..._a) => '')(t,"));
-  const define = path.join(root, 'assets', 'frames', '03-define.js');
-  fs.writeFileSync(define, fs.readFileSync(define, 'utf8').replace('+ dictionaryCard(t,', "+ ((..._a) => ({ svg: '' }))(t,"));
+  // No storyboard has definition: since 2026-11-28; the kit's check still holds a frame that does.
+  const storyboard = path.join(root, 'STORYBOARD.md');
+  fs.writeFileSync(storyboard, fs.readFileSync(storyboard, 'utf8').replace('- type: product_intro\n', '- type: product_intro\n- definition: Prompt caching saves the repeated start of your prompt.\n'));
   const scene = path.join(root, 'assets', 'frames', '02-scene.js');
   fs.writeFileSync(scene, fs.readFileSync(scene, 'utf8').replace('  ground: GROUND,\n  shots,\n', '  ground: GROUND,\n'));
   const errors = JSON.parse(tryAll().stdout).errors as string[];
@@ -308,12 +310,12 @@ test('handwrite draws Hershey Sans strokes that reveal in order and measure thei
 
 // ── Pacing (EX3-60, EX3-79) ─────────────────────────────────────────────────
 
-test('holds: 0.15s after each line (0.2s of silence with the tail), at most that; a legacy voiced close keeps 1s', () => {
+test('holds: 0.15s after each line (0.2s of silence with the tail), at most that; the close holds 1s after its call to action', () => {
   assert.equal(TAIL + HOLD, 0.2);
   assert.equal(holdFor(1, NaN), HOLD);
   assert.equal(holdFor(2, 1.8), HOLD);
   assert.equal(holdFor(4, 0.1), 0.1);
-  assert.equal(holdFor(8, 0.1), END_HOLD);
+  assert.equal(holdFor(8, 0.1), CLOSE_HOLD);
   assert.equal(holdFor(9, NaN), HOLD);
 });
 
@@ -422,7 +424,7 @@ test('pace makes each frame its voice plus its hold, idempotently, and writes th
     { frame: 1, voice: 3.5, hold: 0.15, duration: 3.65 },
     { frame: 2, voice: 5, hold: 0.15, duration: 5.15 },
     { frame: 3, voice: 6.2, hold: 0.15, duration: 6.35 },
-    { frame: 8, voice: 0, hold: 2.5, duration: 2.5 }, // the voiceless close (EX3-95)
+    { frame: 8, voice: 0, hold: CLOSE_MIN, duration: CLOSE_MIN }, // a close with no voice yet: its minimum (EX3-95)
   ]);
   assert.match(once.storyboard, /- duration: 3\.65s\n- voice_end: 3\.5s/);
   assert.equal(pacedStoryboard(once.storyboard, voices).storyboard, once.storyboard, 'idempotent');
@@ -435,21 +437,20 @@ test('pace makes each frame its voice plus its hold, idempotently, and writes th
   );
   const result = pace(root, { tighten: false });
   assert.equal(result.ok, true, result.errors.join('; '));
-  assert.equal(result.total, 17.65);
+  assert.equal(result.total, 19.15);
   const timing = JSON.parse(fs.readFileSync(path.join(root, 'assets', 'timing', '02-scene.json'), 'utf8'));
   assert.deepEqual(timing, { frame: 2, id: '02-scene', duration: 5.15, voice_end: 5, hold: 0.15, words: [{ text: 'in', start: 0.1, end: 0.3 }] });
 });
 
-test('quiet windows: all of frame 1 (the opener), the frame with the dictionary card, and the close', () => {
+test('quiet windows: all of frame 1 (the opener) and the frame with the dictionary card; the close keeps its captions', () => {
   const f = (number: number, duration: number, fields: Record<string, string> = {}) => ({ number, duration, fields });
   // 4.3: the dictionary card is frame 5's; frame 3's hand-off card keeps its captions.
   assert.deepEqual(quietWindows([f(1, 3.5), f(2, 5), f(3, 3), f(4, 12), f(5, 10, { definition: '"A webhook is…"' })] as never), [[0, 3.5], [23.5, 33.5]]);
   // A 4.2 storyboard: the card on frame 3.
   assert.deepEqual(quietWindows([f(1, 3.5), f(2, 6), f(3, 7, { definition: 'x' }), f(4, 12)] as never), [[0, 3.5], [9.5, 16.5]]);
   assert.deepEqual(quietWindows([f(2, 6)] as never), []);
-  // The voiceless close is quiet too (EX3-95); a legacy voiced frame 8 is not.
-  assert.deepEqual(quietWindows([f(7, 6), { number: 8, duration: 2.5, fields: {} }] as never), [[6, 8.5]]);
-  assert.deepEqual(quietWindows([f(7, 6), { number: 8, duration: 4, fields: { voiceover: '"A line."' } }] as never), []);
+  // The close keeps its captions (Lucas, 2026-11-29): its call to action is only said, so the captions show it.
+  assert.deepEqual(quietWindows([f(7, 6), { number: 8, duration: 4.4, fields: { voiceover: '"Keep learning in the caption"' } }] as never), []);
 });
 
 test('the caption skin pages up to 7 words, types each word letter by letter across its spoken span, and has the quiet hole (EX3-45, EX3-98)', () => {
@@ -458,7 +459,8 @@ test('the caption skin pages up to 7 words, types each word letter by letter acr
   assert.match(skin, /HOLD_AFTER = 1\.2/);
   assert.match(skin, /MIN_CHAR = 0\.025/);
   assert.match(skin, /c\.className = "caption-char"/);
-  assert.match(skin, /tl\.set\(el, \{ opacity: 1 \}, at \+ \(span \* k\) \/ letters\.length\)/);
+  // The reveal always comes after the hide, so a letter at the page's own start is never left hidden (2026-11-28).
+  assert.match(skin, /var showAt = Math\.max\(at \+ \(span \* k\) \/ letters\.length, start \+ 0\.001\);\n\s*tl\.set\(el, \{ opacity: 0 \}, start\);\n\s*tl\.set\(el, \{ opacity: 1 \}, showAt\)/);
   assert.doesNotMatch(skin, /FADE/);
   assert.match(skin, /^\s+var QUIET = \[\];$/m);
   assert.match(skin, /\.caption-stage\.is-quiet\s*\{\s*visibility:\s*hidden/);
@@ -628,46 +630,69 @@ test('textBox sizes its shape around the measured text, wraps long text, and tag
   for (const b of [short, long, typed]) assert.ok(!/NaN|undefined/.test(b.svg));
 });
 
-test('the close: the logo and AI 101 centred together, the words writing, fixed sounds, 2.5s (EX3-95)', async () => {
+test('the close: the logo and AI 101 centred below the caption band; the call to action only said and captioned (EX3-95; Lucas 2026-11-29)', async () => {
   await import('../explainers/world-kit/try.mjs');
-  const close = (await import('../explainers/world-kit/close.js')).default;
-  const { LOGO, WORDMARK, WORD_BASELINE, WORD_SIZE } = await import('../explainers/world-kit/close.js');
-  const { CLOSE, CLOSE_EVENTS } = await import('../explainers/world-kit/close-timing.js');
-  assert.equal(CLOSE.duration, CLOSE_DURATION);
-  assert.equal(close.ground, 'white');
-  // The logo and the words, top of the logo to the words' baseline, are centred together.
-  assert.equal(LOGO.cx, 540);
-  // the visible circle's top (the PNG keeps a 2.05% margin) to the bottom of the ink (half the pen line)
-  const ink = (WORD_SIZE * 0.08 * 1.25) / 2;
-  assert.ok(Math.abs((LOGO.cy - LOGO.w / 2 + LOGO.w * 0.0205 + WORD_BASELINE + ink) / 2 - 960) < 1, 'centred (to the visible circle and ink)');
-  assert.ok(LOGO.cy < 960, 'the logo sits above the centre');
+  const K = await import('../explainers/world-kit/close.js');
+  const { CLOSE, CLOSE_EVENTS, closeDuration } = await import('../explainers/world-kit/close-timing.js');
+  const { CTA_BANK } = await import('../explainers/world-kit/cta-bank.js');
+  const { WORDMARK, WORD_SIZE } = K;
+  assert.equal(CLOSE.minDuration, CLOSE_MIN);
+  assert.equal(CLOSE.hold, CLOSE_HOLD);
+  assert.ok(CLOSE.logoIn[1] <= CLOSE.write[0] && CLOSE.write[1] <= CLOSE.voiceAt, 'the voice waits for the logo and AI 101');
+  assert.equal(closeDuration(0), CLOSE.minDuration);
+  assert.equal(closeDuration(4.2), 5.2);
+  assert.equal(K.default.ground, 'white');
   assert.equal(WORDMARK, 'AI 101');
-  const start = close.draw(0.02);
-  assert.match(start, /data-role="logo"/);
-  assert.match(close.draw(1.0), /data-text="AI 101"/);
-  const end = close.draw(2.4);
-  assert.match(end, new RegExp(`href="assets/Helios-logo\\.png" x="320" y="${LOGO.cy - LOGO.w / 2}" width="440" height="440"`));
-  assert.ok((end.match(/<path/g) ?? []).length > (close.draw(1.0).match(/<path/g) ?? []).length, 'the words write on');
-  assert.equal(end, close.draw(CLOSE.write[1] + 0.01), 'still after the writing ends');
-  assert.deepEqual(CLOSE_EVENTS.map((e) => e.kind), ['whoosh', 'sting', 'foley', 'foley']);
-  const pencil = CLOSE_EVENTS.find((e) => e.what === 'pencil writing');
+  assert.equal(WORD_SIZE, 84);
+  const L = K.closeLayout();
+  assert.equal(L.logo.cx, 540);
+  assert.ok(Math.abs(L.logo.cy - L.logo.w / 2 + L.logo.w * 0.0205 - L.blockTop) < 1e-6);
+  assert.ok(Math.abs(L.blockTop + L.blockH / 2 - 960) < 1, 'logo and AI 101 centred together');
+  assert.ok(L.logo.cy - (L.logo.w / 2) * K.HALO_R > 542, 'the halo stays below the caption band, so the captions sit on clear white');
+  for (const line of CTA_BANK) {
+    const f = K.closeFrame(line);
+    assert.equal(f.ground, 'white');
+    assert.equal(f.cta, line, 'the frame knows its line');
+    const early = f.draw(CLOSE.write[1] + 0.01);
+    assert.match(early, /data-text="AI 101"/);
+    const last = f.draw(CLOSE.minDuration - 0.01);
+    assert.doesNotMatch(last, /data-role="cta/, 'the line is never drawn');
+    assert.ok(!last.includes(line), 'nor its words');
+    assert.equal(last, K.closeFrame(CTA_BANK[0]).draw(CLOSE.minDuration - 0.01), 'the graphic is the same whatever the line');
+  }
+  assert.deepEqual(CLOSE_EVENTS.map((e) => e.kind), ['whoosh', 'sting', 'foley']);
+  const [pencil] = CLOSE_EVENTS.filter((e) => e.what === 'pencil writing');
   assert.equal(pencil?.t, CLOSE.write[0]);
   assert.ok(Math.abs((pencil?.dur ?? 0) - (CLOSE.write[1] - CLOSE.write[0])) < 1e-9, 'the pencil sounds exactly as long as the strokes');
-  assert.deepEqual(eventProblems(CLOSE_EVENTS, CLOSE.duration), []);
+  for (const e of CLOSE_EVENTS) assert.ok(e.t + (e.dur ?? 0) <= CLOSE.voiceAt, `${e.kind} before the voice`);
+  assert.deepEqual(eventProblems(CLOSE_EVENTS, CLOSE.minDuration), []);
 });
 
-test('pace makes the voiceless close 2.5s and writes its module and sounds', () => {
+test('pace: the close is its call to action plus a hold, never under its minimum, and its module carries the line', () => {
   const root = project();
   const sb = fs.readFileSync(path.join(root, 'STORYBOARD.md'), 'utf8');
-  fs.writeFileSync(path.join(root, 'STORYBOARD.md'), `${sb}\n## Frame 8 — Close\n\n- duration: 2.5s\n- transition_in: cut\n- src: compositions/frames/08-close.html\n- type: branding\n- ground: white\n`);
+  fs.writeFileSync(path.join(root, 'STORYBOARD.md'), `${sb}\n## Frame 8 — Close\n\n- duration: 4s\n- transition_in: cut\n- src: compositions/frames/08-close.html\n- type: branding\n- ground: white\n`);
+  fs.writeFileSync(path.join(root, 'assets', 'close.json'), JSON.stringify({ line: 'Keep learning in the caption' }));
   const voices = [1, 2, 3].map((frame) => ({ frame, duration_s: 3, words: [{ text: 'in', start: 0.1, end: 0.3 }] }));
-  fs.writeFileSync(path.join(root, 'audio_meta.json'), JSON.stringify({ voices, sfx: [] }));
-  const result = pace(root, { tighten: false });
+  // a short line (lead included): the minimum wins, the hold takes the rest
+  fs.writeFileSync(path.join(root, 'audio_meta.json'), JSON.stringify({ voices: [...voices, { frame: 8, duration_s: 2.4, words: [{ text: 'Caption', start: 1.3, end: 1.8 }] }], sfx: [] }));
+  let result = pace(root, { tighten: false });
   assert.equal(result.ok, true, result.errors.join('; '));
-  assert.deepEqual(result.frames.find((f: { frame: number }) => f.frame === 8), { frame: 8, voice: 0, hold: CLOSE_DURATION, duration: CLOSE_DURATION });
-  assert.match(fs.readFileSync(path.join(root, 'STORYBOARD.md'), 'utf8'), /## Frame 8 — Close\n\n- duration: 2\.5s\n/);
-  assert.match(fs.readFileSync(path.join(root, 'assets', 'frames', '08-close.js'), 'utf8'), /export \{ default \} from '\.\.\/kit\/close\.js'/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'assets', 'frames', '08-close.events.json'), 'utf8')).length, 4);
+  assert.deepEqual(result.frames.find((f: { frame: number }) => f.frame === 8), { frame: 8, voice: 2.4, hold: 1.6, duration: CLOSE_MIN });
+  assert.match(fs.readFileSync(path.join(root, 'STORYBOARD.md'), 'utf8'), /## Frame 8 — Close\n\n- duration: 4s\n- voice_end: 2\.4s\n/);
+  const module = fs.readFileSync(path.join(root, 'assets', 'frames', '08-close.js'), 'utf8');
+  assert.match(module, /import \{ closeFrame \} from '\.\.\/kit\/close\.js'/);
+  assert.match(module, /closeFrame\("Keep learning in the caption"\)/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'assets', 'frames', '08-close.events.json'), 'utf8')).length, 3);
+  // a long line: its voice plus the hold
+  fs.writeFileSync(path.join(root, 'audio_meta.json'), JSON.stringify({ voices: [...voices, { frame: 8, duration_s: 3.6, words: [] }], sfx: [] }));
+  result = pace(root, { tighten: false });
+  assert.deepEqual(result.frames.find((f: { frame: number }) => f.frame === 8), { frame: 8, voice: 3.6, hold: CLOSE_HOLD, duration: 4.6 });
+  // no voice for it (a job voiced before the call to action): the minimum, all hold
+  fs.writeFileSync(path.join(root, 'audio_meta.json'), JSON.stringify({ voices, sfx: [] }));
+  result = pace(root, { tighten: false });
+  assert.equal(result.ok, true, result.errors.join('; '));
+  assert.deepEqual(result.frames.find((f: { frame: number }) => f.frame === 8), { frame: 8, voice: 0, hold: CLOSE_MIN, duration: CLOSE_MIN });
 });
 
 test('the bed is brought to one loudness every reel (EX3-94)', async () => {
@@ -677,7 +702,7 @@ test('the bed is brought to one loudness every reel (EX3-94)', async () => {
   assert.equal(bedGain(-16.6), 0.1);
   assert.equal(bedGain(-40), 6, 'a quiet track is raised at most 6 dB');
   assert.equal(bedGain(NaN), 0);
-  assert.equal(FADE_OUT, CLOSE_DURATION, 'it fades out across the close');
+  assert.equal(FADE_OUT, CLOSE_MIN, 'it fades out across the close');
 });
 
 test('bounds: text cut off by the frame edge, outside its box, or in a keep-out (EX3-92)', async () => {

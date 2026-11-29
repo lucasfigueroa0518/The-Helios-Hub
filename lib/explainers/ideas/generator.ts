@@ -50,32 +50,63 @@ export const IDEAS_PER_CALL = 3;
 // its everyday meaning); a later check, not the generator, handles a topic that repeats a published reel; "embedded" is
 // where the viewer stands (they know the larger system, not the concept; it comes before "unfamiliar"), and the reel
 // shows the concept's place as well as defining it, never "before" the definition. The idea shape is v11's.
+// v13 (2026-11-27, EX4-190, Lucas: "We're not trying to teach definitions. We're trying to teach understanding."): the
+// definition is a one-line anchor; the payload is how it works and why it matters; the scope reaches the layers that
+// connect the concept to what the viewer knows instead of stopping short; map_position is 1-2 sentences placing the
+// concept where this viewer would most care, and the scope and payload are written with it in view (v16: the map now
+// follows the payload, which the schema has the model write first).
+// v14 (2026-11-28, Teaching 2.0): the payload is the understanding, one cause and why it matters to this viewer, one claim
+// with no example of its own (PAYLOAD_RULE, shared with the payload rewriter); the map feeds its why-it-matters; the reel
+// shape's analogy is one well-known everyday situation whose turn shows the payload, not one sharing the concept's
+// defining trait; the map_position schema text matches the frame rule.
 
-export const IDEA_GENERATOR_VERSION = 'idea-generator-v12';
+// v15 (render review 3, Lucas 2026-11-29): the payload's cause is what is central to the concept, true of every case of it,
+// never a side effect or a detail of one case, for every altitude (no concept is assumed to have a job); the map
+// position is where the viewer meets it; another technical word gets one plain line on what it is.
+// v16 (render review 3, Lucas 2026-11-29): the audience is non-technical Americans aged 15 to 45 who want to get better
+// at AI (theme brief v6); the map position is somewhere this viewer knows where the payload can be seen happening, not
+// "where this viewer would most care" (that pulled a business audience toward cost). A one-effect sentence was tried
+// locally the same day and taken out, and so was a model check for payloads that list effects (a near coin flip that
+// stripped trade-offs; Lucas: "remove the list check").
+export const IDEA_GENERATOR_VERSION = 'idea-generator-v16';
 
-/** The reel shape every topic must fit (EX3-10; 3.9, EX3-123), shared by the prompts and theme brief v4. */
+/** The reel shape every topic must fit (EX3-10; 3.9, EX3-123; Teaching 2.0), shared by the prompts and theme brief v5. */
 export const REEL_SHAPE =
-  'one curiosity gap, one plain definition, one well-known analogy whose defining trait is the concept, that can carry the reel, one tiny real example, and one real-world application';
+  'one curiosity gap, a one-line definition as the anchor, one well-known everyday situation whose turn shows the payload, that can carry the reel, one tiny real example, and one real-world application';
 
 /**
  * The lesson frame each idea carries (ideas-coverage PLAN.md, 2026-11-03), shared by the idea generator and the
  * scope writer. Every reel still teaches its definition; the frame says where the lesson starts and how deep it goes.
  */
-export const LESSON_FRAME_RULE = `payload, altitude, map_position: the lesson frame. Every reel teaches the term's plain definition; the frame says where the viewer starts and how far the reel goes past the definition.
-   - altitude: where the average viewer of the theme brief's audience stands with the concept. "unfamiliar": most viewers do not really know what it is, so the definition and how it works is the payload. "familiar": most viewers already know the word, so the definition is a quick anchor and the payload goes past it. "embedded": most viewers do not know the concept but know the larger system it is one part of (this label comes before "unfamiliar"), so the reel shows where it sits in that system as well as defining it.
-   - payload: one sentence, the one thing the viewer leaves with, at the depth the altitude calls for. For a familiar word the payload goes past the definition, to the mechanism, cause or failure behind it.
-   - map_position: one sentence placing the concept in the system it belongs to: what it does there, and what comes before and after it.`;
+/** Where the viewer starts, shared by the lesson frame and the payload rewriter (EX4-190). */
+export const ALTITUDE_RULE =
+  '"unfamiliar": most viewers do not really know what the concept is, so how it works is the payload. "familiar": most viewers already know the word, so the payload goes past it, to how the concept really works: what is central to it, or a cause or failure only when that is the heart of it. "embedded": most viewers do not know the concept but know the larger system it is one part of (this label comes before "unfamiliar"), so the payload is the concept\'s job in that system.';
+
+/**
+ * What the payload is (Teaching 2.0, 2026-11-28): the understanding, one cause and why it matters, one claim. The one
+ * place it is defined, shared by the lesson frame and the payload rewriter.
+ */
+/** The payload's word cap (Lucas, 2026-11-28: "word cap at 45"); a longer payload is rewritten once (evaluate.ts, `checkPayloadLength`). */
+export const PAYLOAD_MAX_WORDS = 45;
+
+export const PAYLOAD_RULE =
+  `payload: one sentence, the one thing the viewer leaves understanding. It holds one cause (how the concept works, or why its result happens) and why that matters to this viewer (what it makes possible or explains in their world; a failure only when the concept is about one), at the depth the altitude calls for. Its cause is what is central to the concept, true of every case of it, never a side effect of it or a detail of one case. Both hold in every case of the concept: it states it at its broadest true scope, never one channel, app or case of it (the map position is one case of it). It is one claim with its consequence, never a list of claims. It holds no example of its own and is never the definition restated. It is ${PAYLOAD_MAX_WORDS} words or fewer.`;
+
+export const LESSON_FRAME_RULE = `payload, altitude, map_position: the lesson frame. A reel teaches understanding, not a definition: how the concept works and why it matters to the viewer. The definition is one line, an anchor; the frame says what the reel teaches.
+   - altitude: where the average viewer of the theme brief's audience stands with the concept. ${ALTITUDE_RULE}
+   - ${PAYLOAD_RULE}
+   - map_position: 1 to 2 sentences placing the concept somewhere this viewer knows, where the payload can be seen happening: a real moment, app or thing in their own life where they meet it, and/or the technology it belongs to (what it does there, what comes before and after it, what depends on it). Name a specific place, never a category. It is one case of the concept at work, not its whole scope: the payload and the scope stay true beyond it.`;
 
 /** What a topic's term is, shared by the idea generator and the scope writer (EX3-86). */
 export const TERM_RULE =
-  'term: the exact name of the one concept the reel defines, as a viewer would search for it, 1 to 4 words, lowercase unless it is an acronym or a proper name. The title, the term and the scope agree: the reel defines this term, not a broader concept it belongs to and not a narrower part of it. The scope says what the reel covers and stops short of.';
+  'term: the exact name of the one concept the reel defines, as a viewer would search for it, 1 to 4 words, lowercase unless it is an acronym or a proper name. The title, the term and the scope agree: the reel teaches this one concept. The scope reaches out to the layers that connect it to things the viewer knows (what feeds it, what it feeds, where they meet it), but never makes another concept the subject.';
 
 /**
  * Plain, true words (Lucas, 2026-11-24: three real viewers were lost on "word-perfect" and "phrasebook"; 2026-11-25: a
  * plain word that says something untrue is as wrong as jargon). The director's story design holds the same rule.
  */
 export const PLAIN_WORDS_RULE =
-  'Plain, true words: every word a viewer reads or hears is one a 12-year-old uses talking to a friend, plus everyday tech words any phone user knows (app, website, password, photo, email, chatbot). Simple words may leave detail out but never say something untrue: a plain word a newcomer would take, at its everyday meaning, to say something untrue is the wrong word. The topic\'s own term is the one new word to learn; another technical word is used only where no plain word is true, after its job is said in plain words. No idioms, no formal, literary or old-fashioned words, no made-up compound words.';
+  'Plain, true words: every word a viewer reads or hears is one a 12-year-old uses talking to a friend, plus everyday tech words any phone user knows (app, website, password, photo, email, chatbot). Simple words may leave detail out but never say something untrue: a plain word a newcomer would take, at its everyday meaning, to say something untrue is the wrong word. The topic\'s own term is the one new word to learn; another technical word is used only where no plain word is true, after one plain line says what it is. No idioms, no formal, literary or old-fashioned words, no made-up compound words.';
 
 /**
  * True as an expert says it (Lucas, 2026-11-25: the rule-based system reel taught that the rules are "written by hand",
@@ -84,7 +115,7 @@ export const PLAIN_WORDS_RULE =
 export const TRUTH_RULE =
   'Every claim is true as experts in the field know it. Plainer words may leave detail out but never make a claim untrue: an everyday word must be true at its everyday meaning, as a newcomer would read it.';
 
-export const IDEA_GENERATOR_INSTRUCTIONS = `You write the ideas for Helios Explainer Reels: one-minute, 9:16 animated reels that each teach one computer-science, software, or AI concept to a broad business audience. The theme brief below defines the audience, the tone, the banned angles, and what counts as a duplicate. It is binding.
+export const IDEA_GENERATOR_INSTRUCTIONS = `You write the ideas for Helios Explainer Reels: one-minute, 9:16 animated reels that each teach one computer-science, software, or AI concept to non-technical Americans aged 15 to 45 who want to get better at AI. The theme brief below defines the audience, the tone, the banned angles, and what counts as a duplicate. It is binding.
 
 HARD CONSTRAINTS. Every one is required.
 1. Return exactly one idea for each syllabus topic in the user message, in the same order, as JSON matching the response schema. No other output.
@@ -118,9 +149,9 @@ const TOPIC_ITEM = {
 /** The frame fields; `bucket` lists every id so the schema (and the cached request) never changes per night. */
 const FRAME_PROPERTIES = {
   bucket: { type: 'string', enum: [...BUCKET_IDS], description: 'The id of the bucket the idea belongs to.' },
-  payload: { type: 'string', description: 'One sentence: the one thing the viewer leaves with, at the depth the altitude calls for.' },
+  payload: { type: 'string', description: 'One sentence: one cause and why it matters to this viewer (what it makes possible or explains; a failure only when the concept is about one), at the depth the altitude calls for.' },
   altitude: { type: 'string', enum: [...LESSON_ALTITUDES], description: "Where the average viewer's understanding of the concept ends." },
-  map_position: { type: 'string', description: 'One sentence placing the concept in the system it belongs to.' },
+  map_position: { type: 'string', description: '1 to 2 sentences placing the concept somewhere this viewer knows, where the payload can be seen happening, a specific place: one place it is at work, never its whole scope.' },
 } as const;
 const FRAME_KEYS = ['bucket', 'payload', 'altitude', 'map_position'] as const;
 
@@ -138,8 +169,8 @@ export const IDEAS_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** One assigned topic as the generator sees it: term, kind, level, unit, the topics it comes after, its angle and its takeaway. */
-export type AssignedTopic = Pick<CurriculumTopic, 'term' | 'kind' | 'angle' | 'takeaway' | 'level' | 'levelName' | 'unitName' | 'requires'>;
+/** One assigned topic as the generator sees it: term, kind, level, unit and the topics it comes after. */
+export type AssignedTopic = Pick<CurriculumTopic, 'term' | 'kind' | 'level' | 'levelName' | 'unitName' | 'requires'>;
 
 /** Everything that changes per night, after the cached prefix: tonight's syllabus topics, then the archive and the pool. */
 export function ideaGeneratorUserMessage(
@@ -189,11 +220,14 @@ export type IdeaResponse = {
 // each reel defines. It also backfills the terms of topics written before 3.2.
 // Approved in the 3.2 plan (Lucas, 2026-10-13). v5 (3.9, EX3-123): the new reel shape (REEL_SHAPE). v6 (ideas
 // coverage, 2026-11-03): in the same call, each title's bucket (any of the thirteen) and lesson frame. v7 (2026-11-25):
-// TRUTH_RULE; the scope narrows a broad title to the thought at its heart without changing what it promises.
+// TRUTH_RULE; the scope narrows a broad title to the thought at its heart without changing what it promises. v8 (2026-11-27,
+// EX4-190): the lesson frame and term rule of idea-generator-v13. v9 (2026-11-28, Teaching 2.0): v14's reel shape and
+// PAYLOAD_RULE.
 
-export const SCOPE_WRITER_VERSION = 'scope-writer-v7';
+// v11 (2026-11-29): the audience line (theme brief v6).
+export const SCOPE_WRITER_VERSION = 'scope-writer-v11';
 
-export const SCOPE_WRITER_INSTRUCTIONS = `You write the one-sentence learning objective (topic_scope) and the term for Helios Explainer Reel titles that a person entered by hand. Each reel runs about one minute, 9:16, and teaches one computer-science, software, or AI concept to a broad business audience. The theme brief below defines the audience and what one reel can teach. It is binding.
+export const SCOPE_WRITER_INSTRUCTIONS = `You write the one-sentence learning objective (topic_scope) and the term for Helios Explainer Reel titles that a person entered by hand. Each reel runs about one minute, 9:16, and teaches one computer-science, software, or AI concept to non-technical Americans aged 15 to 45 who want to get better at AI. The theme brief below defines the audience and what one reel can teach. It is binding.
 
 HARD CONSTRAINTS. Every one is required.
 1. Return one scope per title as JSON matching the response schema, in the same order, with each title copied exactly. No other output.
@@ -232,20 +266,21 @@ export type ScopeResponse = {
 // rewrites only the payload for the corrected altitude. Title, scope, term and map position stay.
 // v2 (2026-11-24): WHAT_IT_DOES_RULE. v3 (2026-11-25): back to v1's text with the idea shape (idea-generator-v11).
 // v4 (2026-11-25): TRUTH_RULE; the payload goes as deep as the altitude asks, inside the scope; "embedded" as v12.
+// v5 (2026-11-27, EX4-190): ALTITUDE_RULE shared with the lesson frame; the payload is understanding, written with the map.
+// v6 (2026-11-28, Teaching 2.0): PAYLOAD_RULE shared with the lesson frame (one cause and why it matters, one claim).
+// v7 (2026-11-28): also run by the payload check (a second claim); the user message names the fault.
 
-export const PAYLOAD_REWRITER_VERSION = 'payload-rewriter-v4';
+// v9 (2026-11-29): the audience line (theme brief v6).
+export const PAYLOAD_REWRITER_VERSION = 'payload-rewriter-v9';
 
-export const PAYLOAD_REWRITER_INSTRUCTIONS = `You rewrite the payload of one Helios Explainer Reel's lesson frame. Each reel runs about one minute, 9:16, and teaches one computer-science, software, or AI concept to a broad business audience. The theme brief below defines the audience. It is binding.
+export const PAYLOAD_REWRITER_INSTRUCTIONS = `You rewrite the payload of one Helios Explainer Reel's lesson frame. Each reel runs about one minute, 9:16, and teaches one computer-science, software, or AI concept to non-technical Americans aged 15 to 45 who want to get better at AI. The theme brief below defines the audience. It is binding.
 
-A check found that the frame's altitude was wrong; the user message gives the corrected altitude. Every reel teaches the term's plain definition; the altitude says how far it goes past it.
-- "unfamiliar": most viewers do not really know what the concept is, so the definition and how it works is the payload.
-- "familiar": most viewers already know the word, so the definition is a quick anchor and the payload goes past it, to the mechanism, cause or failure behind it.
-- "embedded": most viewers do not know the concept but know the larger system it is one part of (this label comes before "unfamiliar"), so the reel shows where it sits in that system as well as defining it.
+A check found a fault in the frame's payload; the user message names the fault and the altitude to write for. A reel teaches understanding, not a definition: how the concept works and why it matters to the viewer; the definition is a one-line anchor. ${ALTITUDE_RULE}
 
 HARD CONSTRAINTS. Every one is required.
 1. Return one payload as JSON matching the response schema. No other output.
-2. The payload is one sentence: the one thing the viewer leaves with, at the depth the corrected altitude calls for.
-3. Keep the topic's concept and stay inside what its scope covers; within it, go as far past the definition as the corrected altitude asks.
+2. ${PAYLOAD_RULE}
+3. Keep the topic's concept and stay inside what its scope covers.
 4. ${TRUTH_RULE}
 5. Do not write hooks, analogies, scripts, or reasoning.`;
 
@@ -266,10 +301,12 @@ export type PayloadRequest = {
   title: string;
   scope: string;
   term: string;
-  /** The corrected altitude. */
+  /** The altitude to write for (the corrected one after an altitude fault). */
   altitude: LessonAltitude;
   payload: string;
   mapPosition: string | null;
+  /** What the check found wrong. */
+  fault: string;
 };
 export type PayloadResponse = { payload: string; usage: MessageUsageLike['usage']; model: string };
 
@@ -280,7 +317,8 @@ export function payloadRewriterUserMessage(request: Omit<PayloadRequest, 'model'
     `Term: ${request.term}`,
     ...(request.mapPosition ? [`Map position: ${request.mapPosition}`] : []),
     `Previous payload: ${request.payload}`,
-    `Corrected altitude: ${request.altitude}`,
+    `Fault: ${request.fault}`,
+    `Altitude: ${request.altitude}`,
   ].join('\n');
 }
 
@@ -301,14 +339,32 @@ export function payloadRewriterUserMessage(request: Omit<PayloadRequest, 'model'
 // the Lesson is picked for among analogies whose defining trait is the concept's, so beats 2 and 5 still have it; the
 // golden set sets the bar for picture and fit (its notes' technical words and side concepts are not the bar); every
 // mapping row is true as experts know the concept; the concept's own name is not a real name.
+// v14 (2026-11-27, EX4-190): the topic's title, altitude and Map reach the writer as context, ranked below the
+// analogy's strength (Lucas: "what matters is the strength of the analogy").
+// v15 (2026-11-27, EX4-192, the truth gate): true where it maps and honest where it breaks, judged against the Lesson:
+// the parts that carry the Lesson behave like the real parts, with the real cause and no step the Lesson needs skipped;
+// the writer names where its everyday thing stops matching (`breaks`); the first row is the defining trait (the core a
+// cut never removes); a third call is told why the first two failed.
+// v16 (2026-11-28): the explanation's first six seconds put the viewer in the scene, never on instructions to follow.
+// v17 (2026-11-28, Teaching 2.0): one rule for the opening (one known role or situation that its name or first words put
+// the viewer in, one turn, no steps or cast, merging "one idea, not a scene" with v16's rule); one rule for the cause (the
+// turn happens for the Lesson's reason and takes a layer away, replacing the defining trait and the Lesson pick); truth
+// shows the one cause and leaves other steps out rather than requiring every step; a detail stays only when it carries the
+// point (was "often a little funny"); the Map is no longer sent (the payload owns why it matters); the pick is the one a
+// newcomer hearing it once would understand; the explanation is beat 4's spoken length (ANALOGY_WORDS) and the mapping
+// two to four rows, the turn first.
 
-export const ANALOGY_WRITER_VERSION = 'analogy-writer-v13';
+// v20 (render review 3, 2026-11-29): a thing whose workings everyone knows, named plainly, sets the scene on its own
+// (a known name alone is not enough).
+export const ANALOGY_WRITER_VERSION = 'analogy-writer-v20';
 /** Two calls in parallel; a third only when neither passes (EX3-123). */
 export const ANALOGY_CALLS = 2;
 export const MIN_ANALOGY_SENTENCES = 2;
 export const MAX_ANALOGY_SENTENCES = 3;
-export const MIN_ANALOGY_ROWS = 3;
-export const MAX_ANALOGY_ROWS = 6;
+export const MIN_ANALOGY_ROWS = 2;
+export const MAX_ANALOGY_ROWS = 4;
+/** The explanation's word range (Teaching 2.0): beat 4's spoken words in the storyboard lint's BEAT_SHEET, so the reel says it nearly as written. */
+export const ANALOGY_WORDS: readonly [number, number] = [30, 38];
 
 /** One golden example: the concept it was written for, its name, and its text, verbatim. */
 export type GoldenAnalogy = { concept: string; name: string; text: string };
@@ -335,58 +391,52 @@ export function goldenExample(g: GoldenAnalogy): string {
   return `${g.concept}: **${g.name}**\n${g.text}`;
 }
 
-/** The writer's system prompt (analogy-writer-v13: true words, the Lesson within the defining trait, 2026-11-25). `{EXAMPLES}` is the golden set minus what Jev hid. */
-export const ANALOGY_WRITER_INSTRUCTIONS = `You write the analogy at the heart of a one-minute "AI 101" reel, a simple cartoon/paper animation that teaches one AI or software concept to business owners and curious professionals. Your goal is the highest-retention analogy for the concept: one a viewer gets at once, remembers a week later, and repeats to a friend.
+/** The writer's system prompt (analogy-writer-v17, 2026-11-28, Teaching 2.0: one known situation and one turn for the Lesson's reason, a detail only when it carries the point, the newcomer's pick, beat 4's length; v13, 2026-11-25: true, plain words). v18, 2026-11-28, render review 2: the most direct comparison, the concept's own everyday form first, no person assumed, and no examples in the prompt (Lucas chose A: they pulled toward characters and invention). */
+export const ANALOGY_WRITER_INSTRUCTIONS = `You write the analogy at the heart of a one-minute "AI 101" reel, a simple cartoon/paper animation that teaches one AI or software concept to business owners and curious professionals. Your goal is the analogy a newcomer hearing it once would understand at once: the most direct comparison, never the most inventive one.
 
 What the best analogies have in common:
-- Its name is the whole picture. Two to five words a viewer could repeat, naming something they can see in their head.
-- It is one idea, not a scene. Two or three sentences carry it; there are no steps to follow or cast to keep track of.
+- Its name is the whole picture. Two to five words naming the everyday situation or thing, something a viewer can see in their head.
+- HARD CONSTRAINT: it is one known situation or thing, and its name or first words put the viewer in it, knowing what it is for there (what it gives or gets done), before anything happens; a thing whose workings everyone knows, named plainly, does this on its own. It needs no person or character; one is there only when the situation itself needs one. Then comes its turn, the one moment that shows the Lesson's cause. By default it is the thing doing its job, so its core qualities show; it shows something going wrong only when the Lesson is about a failure. It is never a plot or a mistake invented to make something happen. There are no steps for the viewer to follow one by one, no setup that has to be explained (it costs attention as a step does) and no cast to keep track of, and it never opens on instructions to follow or on anything whose reason only comes later.
 - It is built on something everyone already knows how it works, from daily life, home, food and cooking, shopping and money, travel, school, work or popular culture, even if they have never done it themselves. It comes from a world nearly every adult shares, wherever they live, never one that only fans, hobbyists, specialists or one country know well.
-- That thing's single defining trait is the concept's defining trait. The first thing anyone would say about it is exactly the thing the concept does, so the viewer never has to work out which meaning counts, and every part behaves the way the real part it stands for behaves.
+- HARD CONSTRAINT: the turn happens for the same reason the Lesson gives (the learning objective when there is no Lesson), so seeing why it happens in the everyday situation is seeing why it happens in the concept. The scene shows the cause and what the turn leads to there, never why the Lesson matters to the viewer: that is the reel's closing takeaway and is never staged in the scene. It is the most direct everyday comparison, clearer to the viewer than the concept's technology: when the concept itself has an everyday form outside technology, that form, shown doing its job, is the analogy to reach for first. It is never something that only looks like the concept.
+- HARD CONSTRAINT: it is true where it maps and honest where it breaks, judged against the Lesson. Every part it shows behaves like the real part it stands for, as experts in the field know it; it shows the one cause and leaves other steps out rather than getting them wrong. Every everyday thing stops matching its concept somewhere; the analogy never leans on that place, and you name it in breaks.
 - A contrast earns its place when it makes the concept's job visible: the same scene with and without it, or the everyday way people managed before it. HARD CONSTRAINT: any second thing in the analogy is there only to make this concept clearer. If a viewer would need to map the second thing too, or would leave remembering it instead of the concept, drop it.
-- One concrete, specific detail makes it vivid, and often a little funny.
-- It shows what the Lesson says the viewer leaves with: the concept working, or, when the Lesson is a cause or a failure, that happening. Other limits and edge cases stay out.
-- HARD CONSTRAINT: when the message gives a Lesson, pick, among the analogies whose defining trait is the concept's, the one whose everyday thing makes that Lesson obvious at a glance; the term's plain meaning comes along on the way.
+- HARD CONSTRAINT: a concrete detail stays only when it carries the point. A detail a viewer would ask about and never get answered is cut.
+- The message may also give the reel's title and the viewer's Altitude (how well they already know the concept). They are context for who is listening; the Lesson already says what this viewer leaves understanding.
+- HARD CONSTRAINT: when the message lists rejected analogies with why each failed, write a new analogy free of those faults.
 - HARD CONSTRAINT: ${PLAIN_WORDS_RULE} This holds for the name, the explanation and every detail in it.
 - It names no real company, store or product, no real person, and no character from a film, show or book. A brand name that has become the everyday word for a kind of thing is fine, and so is the concept's own name.
 
-These analogies, each for a different concept, set the bar for the picture and the fit. Their technical words, and the second concepts some of them name, are not part of the bar: never copy them. They show the standard, not a template; find the one that fits this concept as well as these fit theirs.
+How to work: think of many candidates, test each against every point above, and keep the most direct one, the one a newcomer hearing it once would understand best; a clever or far-fetched comparison never beats a plain, close one.
 
-<examples>
-{EXAMPLES}
-</examples>
+Return JSON matching the schema: name, explanation (two or three sentences, ${ANALOGY_WORDS[0]} to ${ANALOGY_WORDS[1]} words, spoken: the reel's voice says it nearly as written, so it holds no symbols and no labels in brackets), mapping (two to four rows, the turn first, and only parts the explanation itself shows: each row pairs one with the part of the concept it stands for, true as experts know the concept), and breaks (one sentence: where the everyday thing stops matching the concept). Nothing else.`;
 
-How to work: think of many candidates, test each against every point above, and keep the one a viewer would most likely repeat to a friend.
-
-Return JSON matching the schema: name, explanation (two or three sentences), and mapping (three to six rows, most important first, each pairing a part of the analogy with the part of the concept it stands for, true as experts know the concept). Nothing else.`;
-
-/** The system prompt with the golden examples Jev did not hide for this topic. */
-export function analogyWriterSystem(hidden: readonly string[] = []): string {
-  const hide = new Set(hidden);
-  const examples = GOLDEN_ANALOGIES.filter((g) => !hide.has(g.concept)).map(goldenExample).join('\n\n');
-  return ANALOGY_WRITER_INSTRUCTIONS.replace('{EXAMPLES}', examples);
+/** The writer's system prompt. It holds no examples since v18 (2026-11-28); the golden set stays as reference only. */
+export function analogyWriterSystem(): string {
+  return ANALOGY_WRITER_INSTRUCTIONS;
 }
 
 export const ANALOGY_SCHEMA = {
   type: 'object',
   properties: {
-    name: { type: 'string', description: 'Two to five words a viewer could repeat.' },
-    explanation: { type: 'string', description: 'Two or three sentences.' },
+    name: { type: 'string', description: 'Two to five words naming the everyday role or situation.' },
+    explanation: { type: 'string', description: `Two or three sentences, ${ANALOGY_WORDS[0]} to ${ANALOGY_WORDS[1]} words.` },
     mapping: {
       type: 'array',
-      description: 'Three to six rows, most important first.',
+      description: 'Two to four rows, the turn first; only parts the explanation shows.',
       items: {
         type: 'object',
         properties: {
           analogy: { type: 'string', description: 'A part of the analogy.' },
-          concept: { type: 'string', description: 'The part of the concept it stands for.' },
+          concept: { type: 'string', description: 'The part of the concept it stands for, named as it is in every case of the concept, never as one instance of it.' },
         },
         required: ['analogy', 'concept'],
         additionalProperties: false,
       },
     },
+    breaks: { type: 'string', description: 'One sentence: where the everyday thing stops matching the concept.' },
   },
-  required: ['name', 'explanation', 'mapping'],
+  required: ['name', 'explanation', 'mapping', 'breaks'],
   additionalProperties: false,
 } as const;
 
@@ -399,12 +449,37 @@ export type AnalogyRequest = {
   hidden: readonly string[];
   /** The topic's lesson payload (ideas coverage, 2026-11-03): the analogy carries it. */
   payload?: string | null;
+  /** The topic's title and altitude (EX4-190; the map stays out since v17, the payload carries why it matters). */
+  context?: AnalogyContext;
+  /** Earlier tries that failed, with why (EX4-192): the third call writes a new analogy free of those faults. */
+  rejected?: readonly AnalogyRejected[];
+  /** The first call's analogy (Lucas, 2026-11-28): the second call writes a different situation, so the pick compares two. */
+  taken?: Pick<AnalogyCandidate, 'name' | 'explanation'> | null;
 };
+/** A failed try as the third call sees it: its name and why it failed. */
+export type AnalogyRejected = { name: string; misses: readonly string[] };
 export type AnalogyResponse = { candidate: AnalogyCandidate; usage: MessageUsageLike['usage']; model: string };
 
-export function analogyWriterUserMessage(term: string, scope: string, payload?: string | null): string {
-  const lesson = payload?.trim() ? `\nLesson: ${payload.trim()}` : '';
-  return `Concept: ${term}\nLearning objective: ${scope}${lesson}`;
+/** The topic's context lines for the analogy writer (EX4-190): who is listening. */
+export type AnalogyContext = { title?: string | null; altitude?: string | null };
+
+export function analogyWriterUserMessage(
+  term: string,
+  scope: string,
+  payload?: string | null,
+  context: AnalogyContext = {},
+  rejected: readonly AnalogyRejected[] = [],
+  taken?: Pick<AnalogyCandidate, 'name' | 'explanation'> | null,
+): string {
+  const line = (label: string, v?: string | null) => (v?.trim() ? `\n${label}: ${v.trim()}` : '');
+  const failed = rejected.filter((r) => r.name.trim());
+  const rejectedLines = failed.length
+    ? `\nRejected analogies (write a new one free of these faults):${failed.map((r) => `\n- ${r.name.trim()}: ${r.misses.join('; ') || 'it failed the checks'}`).join('')}`
+    : '';
+  const takenLine = taken?.name?.trim()
+    ? `\nAlready written (write a different everyday situation, never a version of this one): ${taken.name.trim()}: ${taken.explanation.trim()}`
+    : '';
+  return `Concept: ${term}\nLearning objective: ${scope}${line('Lesson', payload)}${line('Title', context.title)}${line('Altitude', context.altitude)}${rejectedLines}${takenLine}`;
 }
 
 // ── Curiosity gap writer (EX3-120) ──────────────────────────────────────────
@@ -542,8 +617,8 @@ export function analogyWriterParams(request: AnalogyRequest): StructuredParams {
   return {
     model: request.model,
     max_tokens: MAX_TOKENS,
-    system: cachedSystemText(analogyWriterSystem(request.hidden)),
-    messages: [{ role: 'user', content: analogyWriterUserMessage(request.term, request.scope, request.payload) }],
+    system: cachedSystemText(analogyWriterSystem()),
+    messages: [{ role: 'user', content: analogyWriterUserMessage(request.term, request.scope, request.payload, request.context, request.rejected, request.taken) }],
     output_config: { format: { type: 'json_schema', schema: ANALOGY_SCHEMA } },
   };
 }
@@ -670,7 +745,7 @@ export function parseAnalogy(input: unknown): AnalogyCandidate {
     analogy: text((row as AnalogyMapping)?.analogy),
     concept: text((row as AnalogyMapping)?.concept),
   }));
-  return { name: text(c.name), explanation: text(c.explanation), mapping };
+  return { name: text(c.name), explanation: text(c.explanation), mapping, breaks: text(c.breaks) };
 }
 
 /** Exactly GAPS_PER_TOPIC non-empty, distinct candidates. The rules are checked later, per candidate (gap.ts). */

@@ -7,8 +7,8 @@ import test from 'node:test';
 // the kit uses top-level await: imported dynamically (as the other kit tests do)
 const kit = (f: string) => import(`../explainers/world-kit/${f}`);
 const load = async () => {
-  const [h, hb, ob, oi, cl, tr, lc, ln] = await Promise.all(['handoff.js', 'handoff-bank.js', 'openers/bank.js', 'openers/index.js', 'close.js', 'try.mjs', 'layout-checks.mjs', 'lens.js'].map(kit));
-  return { ...h, ...hb, ...ob, ...oi, close: cl.default, ...tr, ...lc, ...ln };
+  const [h, hb, ob, oi, cl, cb, tr, lc, ln] = await Promise.all(['handoff.js', 'handoff-bank.js', 'openers/bank.js', 'openers/index.js', 'close.js', 'cta-bank.js', 'try.mjs', 'layout-checks.mjs', 'lens.js'].map(kit));
+  return { ...h, ...hb, ...ob, ...oi, close: cl.default, closeFrame: cl.closeFrame, CTA_BANK: cb.CTA_BANK, ...tr, ...lc, ...ln };
 };
 
 type Draw = { draw: (t: number) => string };
@@ -61,5 +61,6 @@ test('code frames: every opener over a stub hook, and the close, pass the sample
     }
     assert.deepEqual(codeChecks(K, samplesOf(K, f, 4)), [], key);
   }
-  assert.deepEqual(codeChecks(K, samplesOf(K, close as Draw, 2.5)), [], 'close');
+  // the close with each call to action of the bank, through its whole minimum length
+  for (const line of K.CTA_BANK) assert.deepEqual(codeChecks(K, samplesOf(K, K.closeFrame(line) as Draw, 4)), [], `close: ${line}`);
 });

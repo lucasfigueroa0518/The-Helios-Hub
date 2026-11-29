@@ -15,6 +15,12 @@
 //   inSafe(box, { pad })               the box moved (never shrunk) inside it
 //   placeText({ w, h }, { near, avoid }) the nearest spot to `near` clear of the `avoid` boxes (the
 //                                      scene's objects) by MIN_GAP, inside the safe area
+//
+// Split screen (2026-11-29, render review 3 class 5): split() owns a two-pane picture's geometry:
+// the divider, each pane's rect and padded inner area, the clip, cameras and content fitted to the
+// pane. bounds.mjs flags anything cut by a pane's edge or crowding it.
+
+import { T, el, g, id, ref } from './draw.js';
 
 /** The least gap between UI neighbours (px). */
 export const MIN_GAP = 24;
@@ -151,4 +157,132 @@ export function clearZone(boxes, h, o = {}) {
     if (k === 0) break;
   }
   return best;
+}
+
+// ── Split screen ────────────────────────────────────────────────────────────────────────────
+/** Inner padding of a split pane (px). Nothing of a pane's content comes closer than this to its edges. */
+export const PANE_PAD = 36;
+/** The divider's stroke between two panes (px). */
+export const DIVIDER_W = 8;
+const FRAME_W = 1080;
+const FRAME_H = 1920;
+
+/**
+ * A split screen: two panes stacked top and bottom, one divider between them. Code owns the
+ * geometry; the frame states what goes in which pane. `at` is the divider's y (default: the middle
+ * of the safe area). Returns:
+ *   top, bottom        each pane: { name, rect, safe, cx, cy, w, h }. `rect` is the pane's whole
+ *                      picture (it runs under the caption band; the gradient handles the words);
+ *                      `safe` is where its content goes: inside the frame's safe area and PANE_PAD
+ *                      clear of the divider and the frame's edges. cx, cy, w, h describe `safe`.
+ *   clip(name, svg)    the pane's picture clipped to its rect (marked data-pane, so the fitting and
+ *                      the bounds check know the pane). Draw each pane's picture through it.
+ *   divider()          the divider line. frame({ top, bottom }) draws both panes and the divider.
+ *   camera(name, cam)  a lens camera framed for the whole frame, moved so its picture centres in the
+ *                      pane; scene-fit then fits each camera shot's subject inside the pane's `safe`.
+ *   fit(name, box)     a 2D group's placement: the content box ([x0, y0, x1, y1] or { x, y, w, h })
+ *                      centred in the pane's `safe`, scaled down when it is bigger (never up unless
+ *                      `grow`): { scale, dx, dy, transform } (transform: apply to the group).
+ *   place(name, box)   a box moved (never shrunk) inside the pane's `safe` (inSafe).
+ *   placeText(name, size, o) / row(name, items, o) / column(name, items, o): placeText(), row()
+ *                      (centred in the pane, at its middle unless o.y) and column() inside the pane.
+ * Everything a pane shows (props, cards, labels, a mover's whole path) is placed through these, so
+ * nothing is cut by a pane's edge or crowds it.
+ */
+export function split({ at = (SAFE.y0 + SAFE.y1) / 2, gap = DIVIDER_W, pad = PANE_PAD } = {}) {
+  const half = gap / 2;
+  const pane = (name, rect) => {
+    const safe = {
+      x0: Math.max(SAFE.x0, rect.x0 + pad),
+      x1: Math.min(SAFE.x1, rect.x1 - pad),
+      y0: Math.max(SAFE.y0, rect.y0 + pad),
+      y1: Math.min(SAFE.y1, rect.y1 - pad),
+    };
+    return Object.freeze({ name, rect: Object.freeze(rect), safe: Object.freeze(safe), cx: (safe.x0 + safe.x1) / 2, cy: (safe.y0 + safe.y1) / 2, w: safe.x1 - safe.x0, h: safe.y1 - safe.y0 });
+  };
+  const panes = {
+    top: pane('top', { x0: 0, y0: 0, x1: FRAME_W, y1: at - half }),
+    bottom: pane('bottom', { x0: 0, y0: at + half, x1: FRAME_W, y1: FRAME_H }),
+  };
+  const P = (name) => {
+    const p = panes[name];
+    if (!p) throw new Error(`split: no pane "${name}" (top or bottom)`);
+    return p;
+  };
+  const clip = (name, svg) => {
+    const p = P(name);
+    const cid = id(`pane-${name}-${Math.round(at)}`);
+    const r = p.rect;
+    const s = p.safe;
+    return el('clipPath', { id: cid }, el('rect', { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 }))
+      + g({ 'clip-path': ref(`pane-${name}-${Math.round(at)}`), 'data-pane': name, 'data-pane-safe': `${s.x0} ${s.y0} ${s.x1} ${s.y1}` }, Array.isArray(svg) ? svg.join('') : String(svg ?? ''));
+  };
+  const divider = ({ color = T['paper-dark'] } = {}) => el('line', { x1: 0, y1: at, x2: FRAME_W, y2: at, stroke: color, 'stroke-width': gap, 'data-pane': 'divider' });
+  const fit = (name, box, { grow = false } = {}) => {
+    const p = P(name);
+    const b = asBox(box);
+    const k = b.w > 0 && b.h > 0 ? Math.min(p.w / b.w, p.h / b.h) : 1;
+    const scale = grow ? k : Math.min(1, k);
+    const dx = p.cx - (b.x + b.w / 2) * scale;
+    const dy = p.cy - (b.y + b.h / 2) * scale;
+    return { scale, dx, dy, transform: `translate(${dx.toFixed(1)} ${dy.toFixed(1)}) scale(${scale.toFixed(4)})` };
+  };
+  return {
+    at,
+    ...panes,
+    clip,
+    divider,
+    frame: (parts = {}) => clip('top', parts.top ?? '') + clip('bottom', parts.bottom ?? '') + divider(),
+    camera: (name, cam) => ({ ...cam, cy: (cam?.cy ?? FRAME_H / 2) + (P(name).cy - (SAFE.y0 + SAFE.y1) / 2) }),
+    fit,
+    place: (name, box, o = {}) => inSafe(box, { ...o, safe: P(name).safe }),
+    placeText: (name, size, o = {}) => placeText(size, { ...o, safe: P(name).safe }),
+    row: (name, items, o = {}) => row(items, { x: P(name).safe.x0, y: P(name).cy, width: P(name).w, align: 'center', ...o }),
+    column: (name, items, o = {}) => column(items, { x: P(name).safe.x0, y: P(name).safe.y0, ...o }),
+  };
+}
+
+/**
+ * The safe area { x0, y0, x1, y1 } of the pane thing `who` is drawn in, or null. It is the nearest
+ * clipped group around it that cuts the frame into a pane (split()'s data-pane-safe, else a clip
+ * rect spanning the frame's width or height). A pane drawn by hand counts too: its
+ * clip rect is inset by PANE_PAD and kept inside the safe area.
+ */
+export function paneSafeOf(svg, who) {
+  const s = String(svg);
+  const at = s.indexOf(`data-frame-who="${who}"`);
+  if (at < 0 || !s.includes('clip-path')) return null;
+  // the clipped groups that open before `who` and close after it; the innermost wins
+  let best = null;
+  for (const m of s.matchAll(/<g\b[^>]*\bclip-path="url\(#([^)"]+)\)"[^>]*>/g)) {
+    if (m.index > at) break;
+    let depth = 0;
+    let end = -1;
+    const tags = /<g\b|<\/g>/g;
+    tags.lastIndex = m.index;
+    for (let t = tags.exec(s); t; t = tags.exec(s)) {
+      depth += t[0] === '</g>' ? -1 : 1;
+      if (depth === 0) {
+        end = t.index;
+        break;
+      }
+    }
+    if (end < at) continue;
+    const given = /data-pane-safe="([^"]+)"/.exec(m[0]);
+    if (given) {
+      const [x0, y0, x1, y1] = given[1].split(' ').map(Number);
+      best = { x0, y0, x1, y1 };
+      continue;
+    }
+    const cp = new RegExp(`<clipPath[^>]*\\bid="${m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>\\s*<rect\\b([^>]*)/?>\\s*(?:</rect>)?\\s*</clipPath>`).exec(s);
+    if (!cp) continue;
+    const num = (k) => Number(new RegExp(`\\b${k}="(-?[\\d.]+)"`).exec(cp[1])?.[1] ?? NaN);
+    const [x, y, w, h] = [num('x') || 0, num('y') || 0, num('width'), num('height')];
+    if (!(w > 0 && h > 0)) continue;
+    const wide = w >= FRAME_W * 0.9 && h < FRAME_H * 0.9;
+    const tall = h >= FRAME_H * 0.9 && w < FRAME_W * 0.9;
+    if (!wide && !tall) continue;
+    best = { x0: Math.max(SAFE.x0, x + PANE_PAD), y0: Math.max(SAFE.y0, y + PANE_PAD), x1: Math.min(SAFE.x1, x + w - PANE_PAD), y1: Math.min(SAFE.y1, y + h - PANE_PAD) };
+  }
+  return best && best.x1 > best.x0 && best.y1 > best.y0 ? best : null;
 }

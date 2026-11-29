@@ -162,9 +162,9 @@ test('the curriculum assigns tonight\'s topics: the first untaken syllabus terms
   const { db } = await scratchExplainersDb();
   await saveSetting(db, 'auto_render', true);
   // Passed over: the first syllabus term, rejected twice. The second failed once only. Taken: an aka of the fourth, rendered.
-  await topic(db, { title: 'What are bits?', term: 'bits and bytes', status: 'rendered', daysAgo: 200 });
-  for (const n of [1, 2]) await topic(db, { title: `Algorithms ${n}`, term: 'algorithm', status: 'rejected' });
-  await topic(db, { title: 'Rules', term: 'rule-based system', status: 'rejected' });
+  await topic(db, { title: 'What are tokens?', term: 'tokenization', status: 'rendered', daysAgo: 200 });
+  for (const n of [1, 2]) await topic(db, { title: `LLMs ${n}`, term: 'large language model', status: 'rejected' });
+  await topic(db, { title: 'Algorithms', term: 'algorithm', status: 'rejected' });
   await topic(db, { title: 'Pool one', status: 'pool' });
   // the failed tries were syllabus ideas (they carry a rank); only those count
   await db.query(`UPDATE explainers.topics SET syllabus_rank = 0 WHERE status = 'rejected'`);
@@ -173,22 +173,21 @@ test('the curriculum assigns tonight\'s topics: the first untaken syllabus terms
     const d = new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     await db.query(`INSERT INTO explainers.idea_cycles (status, mode, ny_date) VALUES ('ok', 'development', $1::date)`, [d]);
   }
-  // The stub answers the first topic in other spacing and case, the second by its aka, the third off the syllabus.
-  const model = ideas(FRAME, () => ['Rule-Based  System', 'ML', 'blockchain']);
+  // The stub answers the first topic in other case and spacing, the second likewise, the third off the syllabus.
+  const model = ideas(FRAME, () => [' Algorithm ', 'Programming  Language', 'blockchain']);
   const result = await runIdeaCycle({ db, ideaModel: model, jevTransport: jev(), totalQuery: fakeTotalLedger().q });
   assert.equal(result.status, 'ok', result.status === 'failed' ? result.error : '');
   const [request] = model.proposals;
-  assert.deepEqual(request!.topics.map((t) => t.term), ['rule-based system', 'machine learning', 'AI model']);
-  const first = request!.topics[0]!;
-  assert.deepEqual([first.level, first.levelName, first.unitName, first.requires], [1, SYLLABUS[0]!.name, 'What AI is', ['algorithm']]);
-  assert.equal(first.angle, CURRICULUM[1]!.angle, 'each assigned topic carries its angle');
+  assert.deepEqual(request!.topics.map((t) => t.term), ['algorithm', 'programming language', 'next-token prediction']);
+  const second = request!.topics[1]!;
+  assert.deepEqual([second.level, second.levelName, second.unitName, second.requires], [2, SYLLABUS[1]!.name, 'The code under an AI app', ['algorithm']]);
   assert.deepEqual(request!.pool.map((p) => p.topic_title), ['Pool one']);
   const added = await db.query<{ term: string; syllabus_rank: number; bucket: string }>(
     `SELECT term, syllabus_rank, bucket FROM explainers.topics WHERE title LIKE 'Idea %' ORDER BY syllabus_rank`,
   );
-  assert.deepEqual(added.rows.map((r) => [r.term, r.syllabus_rank]), [['rule-based system', 1], ['machine learning', 2]], 'exact assigned terms; the stray idea is dropped');
+  assert.deepEqual(added.rows.map((r) => [r.term, r.syllabus_rank]), [['algorithm', 1], ['programming language', 3]], 'exact assigned terms; the stray idea is dropped');
   assert.ok(added.rows.every((r) => r.bucket === FRAME.bucket), 'each idea still labels its bucket');
-  if (result.status === 'ok') assert.equal((await getTopic(db, result.promotedTopicId!))?.term, 'rule-based system', 'the night makes the earliest syllabus topic');
+  if (result.status === 'ok') assert.equal((await getTopic(db, result.promotedTopicId!))?.term, 'algorithm', 'the night makes the earliest syllabus topic');
   const { rows: [cycle] } = await db.query<{ ideas_generated: number }>(`SELECT ideas_generated FROM explainers.idea_cycles WHERE status = 'ok' ORDER BY started_at DESC LIMIT 1`);
   assert.equal(cycle!.ideas_generated, 2);
 });

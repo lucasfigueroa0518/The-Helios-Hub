@@ -42,7 +42,7 @@ test('the skin has the SCRIM hole, the gradient layer, ink words under it, and s
   assert.match(SKIN, /\.caption-scrim \{[\s\S]*?linear-gradient\(to bottom, rgba\(251, 250, 246, 0\.96\)/);
   assert.match(SKIN, /\.caption-stage\.on-scrim \.caption-line \{\s*color: #171717;/);
   assert.ok(SKIN.indexOf('.caption-stage.on-scrim') > SKIN.indexOf('.caption-stage.on-dark'), 'ink wins over the dark-ground white');
-  assert.match(SKIN, /inside\(SCRIM, t\) \? " on-scrim"/);
+  assert.match(SKIN, /inside\(SCRIM_INK, t\) \? " on-scrim"/);
   assert.match(SKIN, /tl\.fromTo\(scrim/);
   assert.equal(fillScrim(SKIN, [[1, 2]]).match(/var SCRIM = \[\[1,2\]\];/)?.length, 1);
 });

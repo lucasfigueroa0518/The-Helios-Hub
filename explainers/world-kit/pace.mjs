@@ -16,7 +16,9 @@
 //      frame 0, and is sped up OPENER_TEMPO× with its pitch kept.
 //   2. Each frame's `duration` becomes its tightened voice plus its hold (TAIL + hold = 0.2s of
 //      silence between lines, Lucas's maximum), and its `voice_end` is written beside it. The
-//      close (frame 8, EX3-95) has no voice: it is CLOSE_DURATION. assets/timing/<frame id>.json
+//      close (frame 8, EX3-95) speaks code's call to action: its line waits CLOSE.voiceAt (the
+//      logo and "AI 101" first), and the frame is its voice plus CLOSE.hold, never less than
+//      CLOSE.minDuration (close-timing.js closeDuration). assets/timing/<frame id>.json
 //      gets the frame's word times, so titles, the definition fill-in, labels and sound events
 //      land on exact words.
 // Idempotent: it always computes from the original voice, never from what is already there.
@@ -30,7 +32,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFil
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { CLOSE } from './close-timing.js';
+import { CLOSE, closeDuration } from './close-timing.js';
 import { CLOSE_FRAME, isClose, isHandoff, parseFrames, seconds, writeClose, writeHandoff, writeOpener } from './frames.mjs';
 import { openerTiming } from './openers/bank.js';
 import { chosenOpener, ensureOpener, openerVoice } from './openers/sound.mjs';
@@ -45,10 +47,9 @@ export const SENTENCE_GAP = 0.2;
 export const TAIL = 0.05;
 /** The pause after each line: with TAIL, 0.2s of silence between lines (EX3-79). */
 export const HOLD = 0.15;
-/** A legacy voiced end card stays on screen this long after its line. */
-export const END_HOLD = 1.0;
-/** The close: the last frame, voiceless, a fixed length (EX3-95). */
-export const CLOSE_DURATION = CLOSE.duration;
+/** The close (EX3-95): the still hold after its call to action, and its shortest length. */
+export const CLOSE_HOLD = CLOSE.hold;
+export const CLOSE_MIN = CLOSE.minDuration;
 /** What counts as silence (EX3-89): quieter than SILENCE_DB for at least SILENCE_MIN seconds,
  *  what a listener hears as a pause (a breath under it is part of the pause). Every cut keeps
  *  half its cap (75–100 ms) of that quiet beside each word, so soft onsets and decays stay. */
@@ -69,9 +70,9 @@ const BLIP = 0.02;
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const ENDS_SENTENCE = /[.!?]["')\]]*$/;
 
-/** The pause after frame `number`'s voice: at most HOLD (a legacy voiced close keeps END_HOLD). */
+/** The pause after frame `number`'s voice: at most HOLD (the close's is CLOSE_HOLD, before its minimum). */
 export function holdFor(number, planned) {
-  if (number === CLOSE_FRAME) return END_HOLD;
+  if (number === CLOSE_FRAME) return CLOSE_HOLD;
   const hold = Number.isFinite(planned) && planned >= 0 ? Math.min(planned, HOLD) : HOLD;
   return r3(hold);
 }
@@ -230,7 +231,8 @@ function probeDuration(file) {
 }
 
 /**
- * Put `lead` seconds of silence before a voice file (the opener's wait before its line, EX3-102),
+ * Put `lead` seconds of silence before a voice file (the opener's wait before its line, EX3-102;
+ * the close's, so its call to action lands after the logo and "AI 101"),
  * shifting its words; records it as `lead_s`. A voice already led is left alone.
  */
 export function leadVoice(root, v, lead) {
@@ -239,7 +241,7 @@ export function leadVoice(root, v, lead) {
   const tmp = `${wav}.lead.wav`;
   const ms = Math.round(lead * 1000);
   const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', wav, '-af', `adelay=${ms}:all=1`, tmp], { encoding: 'utf8' });
-  if (r.status !== 0) return `frame ${v.frame}: the opener's lead failed: ${String(r.stderr).trim().slice(0, 200)}`;
+  if (r.status !== 0) return `frame ${v.frame}: the voice's lead failed: ${String(r.stderr).trim().slice(0, 200)}`;
   renameSync(tmp, wav);
   Object.assign(v, {
     lead_s: r3(lead),
@@ -269,7 +271,9 @@ export function tightenVoices(root, meta, { detect = detectSilences, lead = 0 } 
     const duration = v.duration_orig ?? probeDuration(orig) ?? v.duration_s;
     const silences = detect(orig, duration);
     const opener = Number(v.frame) === OPENER_FRAME;
-    const cuts = silenceCuts(words, duration, silences, { lead: opener ? OPENER_LEAD : null });
+    // the close's lead-in is cut too, so its line starts exactly at CLOSE.voiceAt once led
+    const close = Number(v.frame) === CLOSE_FRAME;
+    const cuts = silenceCuts(words, duration, silences, { lead: opener || close ? OPENER_LEAD : null });
     const untightened = (fallback) => {
       copyFileSync(orig, wav);
       Object.assign(v, { words_orig: words, duration_orig: r3(duration), words: shiftWords(words, [], silences), duration_s: r3(duration), lead_s: 0 });
@@ -309,10 +313,12 @@ export function tightenVoices(root, meta, { detect = detectSilences, lead = 0 } 
     removed.push({ frame: v.frame, removed: r3(duration - v.duration_s), cuts: cuts.length, ...(opener ? { tempo: OPENER_TEMPO } : {}) });
   }
   // The opener waits `lead` before its line (EX3-102): silence in front of frame 1's voice, so
-  // frame 1's length and every later frame's start take it in.
+  // frame 1's length and every later frame's start take it in. The close's call to action waits
+  // CLOSE.voiceAt, for the logo and "AI 101".
   for (const v of meta.voices ?? []) {
-    if (Number(v.frame) !== OPENER_FRAME || !v.path || !existsSync(join(root, v.path))) continue;
-    const err = leadVoice(root, v, lead);
+    const n = Number(v.frame);
+    if ((n !== OPENER_FRAME && n !== CLOSE_FRAME) || !v.path || !existsSync(join(root, v.path))) continue;
+    const err = leadVoice(root, v, n === CLOSE_FRAME ? CLOSE.voiceAt : lead);
     if (err) errors.push(err);
   }
   return { removed, errors };
@@ -330,8 +336,9 @@ export function silentOpenerDuration(root) {
 
 /**
  * The storyboard with each voiced frame's `duration` = voice + hold and its `voice_end` set.
- * `voices`: audio_meta.json's voices ({ frame, duration_s }). The close (frame 8 with no
- * voiceover, EX3-95) becomes CLOSE_DURATION: all of it is hold. `silentOpener` (seconds): frame 1
+ * `voices`: audio_meta.json's voices ({ frame, duration_s }). The close (frame 8, EX3-95) is its
+ * voice plus CLOSE_HOLD, never less than CLOSE_MIN (the hold takes the rest); with no voice it is
+ * CLOSE_MIN, all of it hold. `silentOpener` (seconds): frame 1
  * is the silent hook (D124) and lasts that long, all of it hold, whatever voice it has.
  */
 export function pacedStoryboard(storyboard, voices, { silentOpener = null } = {}) {
@@ -365,8 +372,9 @@ export function pacedStoryboard(storyboard, voices, { silentOpener = null } = {}
       const m = /^(\s*-\s+duration\s*:\s*).*/i.exec(line);
       if (m) {
         const voice = voiceByFrame.get(frame);
-        const hold = holdFor(frame, seconds(frames.get(frame)?.fields.hold));
-        const duration = r3(voice + hold);
+        const close = isClose(frames.get(frame));
+        const duration = close ? closeDuration(voice) : r3(voice + holdFor(frame, seconds(frames.get(frame)?.fields.hold)));
+        const hold = r3(duration - voice);
         out.push(`${m[1]}${duration}s`);
         pendingVoiceEnd = `- voice_end: ${r3(voice)}s`;
         paced.push({ frame, voice: r3(voice), hold, duration });
@@ -377,8 +385,8 @@ export function pacedStoryboard(storyboard, voices, { silentOpener = null } = {}
       if (/^\s*-\s+voice_end\s*:/i.test(line)) continue;
       const m = /^(\s*-\s+duration\s*:\s*).*/i.exec(line);
       if (m) {
-        out.push(`${m[1]}${CLOSE_DURATION}s`);
-        paced.push({ frame, voice: 0, hold: CLOSE_DURATION, duration: CLOSE_DURATION });
+        out.push(`${m[1]}${CLOSE_MIN}s`);
+        paced.push({ frame, voice: 0, hold: CLOSE_MIN, duration: CLOSE_MIN });
         continue;
       }
     }

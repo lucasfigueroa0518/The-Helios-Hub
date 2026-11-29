@@ -17,10 +17,12 @@
   voice; no fade, no rise. Ink on
   paper and white grounds, paper-lit on night and forest. Two Helios holes that
   assets/kit/mount.mjs fills from STORYBOARD.md before captions.mjs runs: `var DARK = [];` (the
-  dark-ground windows) and `var QUIET = [];` (the title card and the dictionary card, where
+  dark-ground windows) and `var QUIET = [];` (the opener frame and the close, where
   captions step aside). A third, `var SCRIM = [];`, is filled by assets/kit/caption-scrim.mjs: the
-  moments where the picture clashes with the caption band (Lucas 2026-11-17). There a white gradient
-  fades in over the top of the picture and the words are set in ink, whatever the ground.
+  caption pages with something drawn under or across their words (Lucas 2026-11-17, 2026-11-29). There
+  a white gradient fades in over the top of the picture and the words are set in ink, whatever the
+  ground; the ink turns with the gradient's fade, never on white. caption-scrim.mjs lays the pages out
+  with this skin's paging and metrics (MAX_WORDS, MAX_CHARS, HOLD_AFTER, ADV): change them together.
 -->
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
 
@@ -121,7 +123,7 @@
   var DURATION = 0;
   // mount.mjs injects the dark-ground windows here: [[start, end], …] in seconds.
   var DARK = [];
-  // mount.mjs injects the quiet windows here (title card, dictionary card).
+  // mount.mjs injects the quiet windows here (the opener frame, the close).
   var QUIET = [];
   // caption-scrim.mjs injects the clashing windows here: [[start, end], …] in seconds.
   var SCRIM = [];
@@ -227,20 +229,26 @@
     window.__timelines = window.__timelines || {};
     var tl = gsap.timeline({ paused: true });
 
+    // The scrim fades in over SCRIM_RAMP before its window and out over SCRIM_RAMP after it. The ink
+    // follows the gradient, not the window (2026-11-29: white words sat on the white ramp for 0.25 s
+    // at each window edge): it turns ink halfway up the fade-in and back halfway down the fade-out,
+    // where the half-built gradient carries either ink at about 4:1.
+    var SCRIM_RAMP = 0.25;
+    var SCRIM_INK = SCRIM.map(function (win) { return [Math.max(0, Number(win[0]) - SCRIM_RAMP / 2), Number(win[1]) + SCRIM_RAMP / 2]; });
+
     // Ground-aware color and quiet windows, by seek-safe class sets.
     var marks = [];
     DARK.forEach(function (win) { marks.push(Number(win[0]), Number(win[1])); });
     QUIET.forEach(function (win) { marks.push(Number(win[0]), Number(win[1])); });
-    SCRIM.forEach(function (win) { marks.push(Number(win[0]), Number(win[1])); });
+    SCRIM_INK.forEach(function (win) { marks.push(Number(win[0]), Number(win[1])); });
     marks = marks.filter(function (t, i, a) { return a.indexOf(t) === i; }).sort(function (a, b) { return a - b; });
     var inside = function (wins, t) { return wins.some(function (w) { return t >= Number(w[0]) && t < Number(w[1]); }); };
     [0].concat(marks).forEach(function (t) {
-      var cls = "caption-stage" + (inside(DARK, t) ? " on-dark" : "") + (inside(SCRIM, t) ? " on-scrim" : "") + (inside(QUIET, t) ? " is-quiet" : "");
+      var cls = "caption-stage" + (inside(DARK, t) ? " on-dark" : "") + (inside(SCRIM_INK, t) ? " on-scrim" : "") + (inside(QUIET, t) ? " is-quiet" : "");
       tl.set(stage, { className: cls }, Math.max(0, t));
     });
-    // The scrim fades in just before its window and out as it ends (seek-safe: timeline tweens).
+    // seek-safe: timeline tweens
     var scrim = document.getElementById("caption-scrim");
-    var SCRIM_RAMP = 0.25;
     SCRIM.forEach(function (win) {
       var a = Number(win[0]);
       var b = Number(win[1]);
@@ -263,8 +271,11 @@
         var span = Math.max(letters.length * MIN_CHAR, Math.max(0, w.end - at));
         letters.forEach(function (ch, k) {
           var el = document.getElementById("caption-char-" + p + "-" + i + "-" + k);
+          // The reveal always comes after the hide: a letter shown at the page's own start (speech at
+          // 0 s, opener off) would otherwise share the hide's instant and stay hidden (2026-11-28).
+          var showAt = Math.max(at + (span * k) / letters.length, start + 0.001);
           tl.set(el, { opacity: 0 }, start);
-          tl.set(el, { opacity: 1 }, at + (span * k) / letters.length);
+          tl.set(el, { opacity: 1 }, showAt);
         });
       });
     });

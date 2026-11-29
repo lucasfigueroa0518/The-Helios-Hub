@@ -158,9 +158,10 @@ craft. Report the conflict in your last message.
   it never lands seconds late.
 - Let sound (music, an effect, the voice itself) bridge across cuts and scene changes, so the edit
   feels continuous even when the image changes completely.
-- Vary shot length with information load: hold longer on a new or complex image until it can be
-  read, and cut faster through simple or repeated material. Uniform durations feel like a
-  slideshow.
+- Vary shot length with information load: a new or complex image stays on screen until it can be
+  read, and simple or repeated material cuts faster. Uniform durations feel like a slideshow. The
+  voice sets the pace here (`house-style.md` § Captions, voice and pacing), so a new image gets a
+  line of voice that names it, never extra silence.
 - Cut where a thought completes. The moment an idea resolves is the moment a viewer would blink.
 - When unsure of the exact frame, cut a little long rather than short. A shot cut before it
   registers is wasted.
@@ -183,8 +184,8 @@ craft. Report the conflict in your last message.
   effect, before and after, part and whole) appears as a spatial relationship in the frame.
 - Set up visual motifs (a shape, a color, a prop, a framing) and bring them back in a changed form
   at the payoff. Recurrence makes a short piece feel designed and helps memory.
-- Plan the visual intensity curve across the whole reel with contrast and affinity: calmer and more
-  alike early, more contrast at the climax, resolution at the end.
+- Plan the visual intensity curve across the whole reel with contrast and affinity: after the
+  opening hook, calmer and more alike early, more contrast at the climax, resolution at the end.
 - Keep sets, props and characters consistent across shots (scale, color, position), so the world
   reads as one continuous place.
 - Board the transitions between scenes along with the scenes. How one image becomes the next is
@@ -280,8 +281,9 @@ The twelve principles of animation, applied to simple characters and objects:
 - Plan in two columns (audio | visual), so every line of the voice has a planned image. Where a
   line can't be shown well, look for a better picture first. Change the wording only a little, and
   only where the line keeps its story and its teaching.
-- Hook in the first seconds with a specific unresolved question, tension or promise, and make the
-  first frame readable without sound.
+- Hook in the first seconds with a specific unresolved question, tension or promise, carried by
+  whatever the format leaves free (story-design.md says which: where the first words are fixed, the
+  picture and its sound), and make the first frame readable without sound.
 - Pay the hook off progressively: each beat gives part of the answer, so the payoff completes it.
   An answer withheld until the last seconds feels manipulative.
 - Connect beats with "but" and "therefore", never "and then". Causal links make a mechanism feel
@@ -292,7 +294,8 @@ The twelve principles of animation, applied to simple characters and objects:
   sentence becomes a shot.
 - Don't spend words describing what the picture already makes plain. Say what things do, why it
   happens or what it means, and let the picture show it as it is said, so words and image
-  complement each other instead of duplicating.
+  complement each other instead of duplicating. Naming the new situation the viewer is entering is
+  not describing the picture: it tells them where they are.
 - Budget about 140–160 spoken words a minute. Dense voiceover leaves the visuals no time to teach:
   where an image must land, make room for it in the writing (a short sentence, a line that lets
   the picture carry the beat). Pauses themselves stay short (`house-style.md` § Captions, voice

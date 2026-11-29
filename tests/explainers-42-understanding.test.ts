@@ -77,9 +77,7 @@ const BOARD = [
   '',
   '## Frame 3 — Define',
   '- look: mechanism',
-  '- definition: "A cache is a nearby store of things you used recently."',
-  '- part_of_speech: noun',
-  '- scene: The dictionary card fills in',
+  '- scene: A shelf by the desk holds the last page you opened',
   '',
   '## Frame 8 — Close',
   '- scene: White screen; the logo',
@@ -101,7 +99,7 @@ test('the reel test is what a viewer meets: scenes, shot subjects, the voice, th
   // 4.3: the opener shows only the wordmark; the card with the term is frame 3's hand-off.
   assert.match(t.text, /## Beat 1\n[\s\S]*?Words on screen: "AI 101"\.\n/);
   assert.match(t.text, /Words on screen: a card that reads "today's AI Lesson: cache"\./);
-  assert.match(t.text, /Words on screen: a dictionary card: "cache" \(noun\): A cache is a nearby store of things you used recently\./);
+  assert.doesNotMatch(t.text, /dictionary card/, 'no reel has the dictionary card since 2026-11-28');
   assert.match(t.text, /Voice: In the next minute, this fridge will teach you a tech concept\./, "the storyboard's voiceover when SCRIPT.md has no line");
   assert.match(t.text, /Voice: Your phone opens a page once slowly, then instantly\. Why\?/, "SCRIPT.md's line wins");
   assert.match(t.text, /## Beat 8\n\nThe video ends on the Helios logo\./);
@@ -441,9 +439,9 @@ test('the least-bad analogy: gated before refused, fewest misses, lowest gates; 
     golden_hidden: [],
     candidates: [
       { analogy: c('A refused one'), gates: null, misses: ['its name says the term'] },
-      { analogy: c('A doorbell'), gates: { false_mapping: 0.9, is_the_system: 0.9, real_names: 0.1 }, misses: ['m1', 'm2'] },
+      { analogy: c('A doorbell'), gates: { false_cause: 0.9, missing_step: 0.1, is_the_system: 0.9, real_names: 0.1 }, misses: ['m1', 'm2'] },
     ],
-    third: { analogy: c('A pager'), gates: { false_mapping: 0.6, is_the_system: 0.2, real_names: 0.1 }, misses: ['m1'] },
+    third: { analogy: c('A pager'), gates: { false_cause: 0.6, missing_step: 0.1, is_the_system: 0.2, real_names: 0.1 }, misses: ['m1'] },
     below_bar: true,
     checked_at: 'now',
   } as unknown as AnalogyNote;

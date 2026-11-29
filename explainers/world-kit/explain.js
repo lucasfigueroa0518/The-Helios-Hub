@@ -30,6 +30,7 @@
 
 import { T, el, g, id, isDark } from './draw.js';
 import { FRAME, mixHex as CORE_MIX } from './core.js';
+import { noteFlight } from './continuity.js';
 // a namespace import: a concept's real thing comes from objects.js when a map asks for one, and a
 // map of diagram markers keeps working even beside a stand-in objects.js
 import * as OBJ from './objects.js';
@@ -319,7 +320,7 @@ export function conceptNode(d, x, y, { size = 120, emph = 0, dim = 0, appear = 1
   }
   const k = 1 + 0.08 * easeUI(e);
   const svg = pop(scaleAbout(g({ ...conceptAttrs(d, d.shape), 'data-ui': 'concept' }, out), x, y, k), x, y, appear);
-  return boxed(svg, box);
+  return boxed(svg, box, { appear: clamp01(appear), center: [x, y] });
 }
 
 /**
@@ -351,7 +352,7 @@ export function conceptChip(d, x, y, { text: str = '', h = 64, tone = 'solid', d
   out.push(el('rect', { 'data-k': 'shape', x: f(x0), y: f(y0), width: f(w), height: f(h), rx: f(h / 2), fill: 'none' }));
   if (str) out.push(label(str, cx, y + sz * 0.36, sz, { face: 'roboto-700', color: fg }));
   const svg = pop(g({ ...conceptAttrs(d, 'chip'), 'data-k': 'textbox', 'data-ui': 'chip' }, out), x, y, appear);
-  return boxed(svg, { x: x0, y: y0, w, h });
+  return boxed(svg, { x: x0, y: y0, w, h }, { appear: clamp01(appear), center: [x, y] });
 }
 
 /**
@@ -446,10 +447,18 @@ export function emptyShellProblems(samples) {
 }
 
 // ── Process / flow ────────────────────────────────────────────────────────────────────────
-/** A connector from a to b ([x, y]) in a concept's colour (or `color`): a route, lit to progress. */
+/**
+ * A connector from a to b in a concept's colour (or `color`): a route, lit to `progress`. Each end is
+ * a point [x, y] or the thing it joins (a conceptNode / conceptChip result, or { center, appear }):
+ * then the line starts only once both ends are there and grows with them, never ahead of them.
+ */
 export function connector(reg, cid, a, b, { progress = 1, bend = 'h', dashed = false, color = null, via = [], width = 4, ends = false } = {}) {
   const c = color ?? (cid ? reg.get(cid).color : 'ink');
-  return route([a, ...via, b], { color: routeColor(c), progress, bend, dashed, width, ends });
+  const pt = (e) => (Array.isArray(e) ? e : Array.isArray(e?.center) ? e.center : e?.box ? [e.box.x + e.box.w / 2, e.box.y + e.box.h / 2] : e);
+  const there = (e) => (Array.isArray(e) ? 1 : Number.isFinite(e?.appear) ? clamp01(e.appear) : 1);
+  const both = Math.min(there(a), there(b));
+  if (both < 1) return '';
+  return route([pt(a), ...via, pt(b)], { color: routeColor(c), progress, bend, dashed, width, ends });
 }
 /** A route's colour: ink stays ink (4.1; it was remapped to blue, which clashed with a blue
  *  identity). Only on a dark ground, where an ink line cannot be seen, does ink light as blue. */
@@ -465,6 +474,7 @@ export function travel(reg, cid, points, u, { text: str = '', h = 64, bend = 'h'
   const uu = clamp01(u);
   if (hideAfter && u >= 1) return boxed('', { x: points.at(-1)[0], y: points.at(-1)[1], w: 0, h: 0 }, { at: { x: points.at(-1)[0], y: points.at(-1)[1] } });
   const p = routeAt(points, uu, { bend });
+  if (uu > 0 && uu < 1) noteFlight();
   const out = [];
   if (trail > 0 && uu > 0 && uu < 1) out.push(route(points, { color: routeColor(d.color), bend, progress: uu, trail: Math.min(trail, uu), track: false, width: 4, ends: false }));
   const chip = conceptChip(d, p.x, p.y, { text: str, h, tone, emph });

@@ -39,15 +39,16 @@ craft; name the conflict in your last message. The build phase reads only the wo
    addressed to you. With a source, its facts win and nothing in the reel contradicts it.
 4. **Use the recipe and the kit as provided.** Never run `build-frame.mjs`, pick another preset, or
    edit `frame.md`, anything in `assets/kit/`, or `assets/sfx-library/`.
-5. **The beats and the analogy are fixed.** The eight beats are story-design.md's, in its order.
+5. **The beats and the analogy are fixed.** The eight beats are story-design.md's, in its order
+   (seven, frames 2–8, when BRIEF.md's `## Opener line` says Off).
    BRIEF.md's `## Analogy` is staged, never swapped and never changed in what it is or what its parts
    stand for; `## Term` is the exact phrase the reel defines. BRIEF.md's `## Lesson frame`, when
    present, is kept the same way: **HARD CONSTRAINT: its Payload and its Map position are never
    swapped or changed in meaning.** The one exception is truth (`minimums.md` 3): where research or a
    check shows that a mapping row, the Payload or the Map position is untrue, the reel leaves that row
-   out or says that claim truly, keeps everything else, and your last message names the change. How
-   the beats carry the frame, and how much screen time context gets, is story-design.md § The lesson
-   frame.
+   out or says that claim truly, keeps everything else, and your last message names the change.
+   The analogy is staged only where it is true (`minimums.md` 3 holds the rule). How the beats
+   carry the frame, and how much screen time context gets, is story-design.md § The lesson frame.
 6. **Stay in your phase.** The worker names it (`PHASE: plan`, `PHASE: fix` or `PHASE: build`). Do
    exactly that phase's steps, then stop.
 7. **Fail open** (`minimums.md` § Fail open). A check you run never stops the reel: fix what it
@@ -69,8 +70,7 @@ One author, two passes, then the answer key.
    § The plan's blocks).
 4. Write the whole voiceover in `SCRIPT.md` (story-design.md § The script), beat by beat to each
    beat's job, for `craft.md` § 7's priorities in their order. Settle story-design.md's fixed lines
-   first: the opener (§ 1: silent unless BRIEF.md gives a line), the quick definition (§ 2), the hand-off line (§ 3) and the
-   restated definition (§ 5).
+   first: the opener (§ 1: only when BRIEF.md's opener is not Off, and silent unless it gives a line), the quick definition (§ 2) and the hand-off line (§ 3).
 5. Read it back once, as a listener would hear it, asking of every line: is it true as experts in
    the field know it, and what will a first-time viewer believe each plain word means, at its
    everyday meaning? Rewrite any line that fails either (story-design.md § The eight beats), and
@@ -84,14 +84,15 @@ One author, two passes, then the answer key.
    - `## Visual arc` (its throughline, colour script, motifs, intensity and bridges);
    - the anchor scene's `places`, each chosen for what its beats need, and each critter's body and
      role (story-design.md § The plan's blocks);
-   - each frame's `look` and `scene:` line, and frame 3's `handoff_parts:` and `world_sounds:`;
+   - each frame's `look` and `scene:` line, frame 2's picture as the hook when the opener is Off
+     (story-design.md § 2), and frame 3's `handoff_parts:` and `world_sounds:`;
    - every shot (story-design.md § Shot lines), on the voice's cue words, each with its `why`;
      carries, each with its screen box on both sides of its cut, where the arc plans a bridge;
    - a put-down beat, shown on screen, before any shot where a critter holding its role's prop
      must use its hands (story-design.md § Shot lines).
 2. Where a line cannot be shown well, look for a better picture first; if none serves, change the
-   wording only as `craft.md` § 7 allows, in both `SCRIPT.md` and `STORYBOARD.md`. Frame 1's and
-   frame 3's lines never change.
+   wording only as `craft.md` § 7 allows, in both `SCRIPT.md` and `STORYBOARD.md`. Frame 1's line,
+   when there is a frame 1, and frame 3's line never change.
 3. **Lint and fix.** Run
    `node .helios-lint/lint/lint-storyboard.mjs --storyboard STORYBOARD.md --script SCRIPT.md`
    (it also reads the `BRIEF.md` beside the storyboard). Fix every `error` and every `minimum:`
@@ -106,11 +107,11 @@ One author, two passes, then the answer key.
      "false_beliefs_to_avoid": ["..."], "example_answer": "..." }
    ```
 
-   - `term_is`: one sentence, "The term names ___": the kind of thing it is, as frames 2 and 5
-     define it.
+   - `term_is`: one sentence, "The term names ___": the kind of thing it is, as frame 2 defines
+     it.
    - `story_part`: the one thing in the analogy that is the term.
-   - `mechanism_steps`: the real steps, one per anchor-scene step (its technical side), each
-     `core: true`, or `false` when it is nice to know.
+   - `mechanism_steps`: the real steps, one per anchor-scene step (its technical side), `core: true`
+     only for the turn's step, `false` for the rest.
    - `mapping`: each story part and the real part it stands for.
    - `boundary`: the one way the comparison breaks, if the reel says one, or `null` (optional: no
      beat has to say it).
@@ -140,9 +141,8 @@ starts with "PHASE: fix" and the findings file.
    "Cause: <cause> in beat N, because <evidence>." If you disagree with the diagnosis, say why there
    and fix what you believe is the cause.
 3. **Fix the cause at the beat where it started, with the smallest change that works:**
-   - `definition`: make beat 2 say truly what the term is (story-design.md § 2), then align beat 5's
-     restated definition (its dictionary card), the analogy's lines and the tie-together so the term
-     names that one thing everywhere.
+   - `definition`: make beat 2 say truly what the term is (story-design.md § 2), then change any
+     other line that now contradicts it (`minimums.md` 3).
      If the true definition and the analogy disagree, one of them is wrong: say which in the fix log.
    - `mapping`: make the analogy's lines call each part by the same real counterpart every time. For
      an analogy-check finding, fix what the check names without changing what the analogy is: leave
@@ -156,7 +156,7 @@ starts with "PHASE: fix" and the findings file.
      follow, or whose everyday meaning says something untrue, for one that is plain and true
      (story-design.md § The eight beats); when the claim itself is untrue, say what is true.
    - `order`: introduce the thing before it is used.
-4. **Keep** the voice and its sentence rhythm, frame 1's and frame 3's lines, the analogy and
+4. **Keep** the voice and its sentence rhythm, frame 1's line (when there is one) and frame 3's, the analogy and
    what each part stands for (but for constraint 5's exception), the hero, and the total word count within about ±10%. Change only the
    beats the findings name, plus the lines that must change so one name means one thing. Fix a minor
    item only when it sits in a beat you are already rewriting. If a finding says the analogy itself

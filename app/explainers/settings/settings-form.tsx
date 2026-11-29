@@ -35,6 +35,7 @@ const FIELDS: Field[] = [
   { key: 'analogy_model', label: 'Analogy writer model', help: 'EX3-123: two calls per topic, a third when neither passes.', kind: 'text' },
   { key: 'music_enabled', label: 'Background music', help: 'E-20.', kind: 'bool' },
   { key: 'sfx_enabled', label: 'Sound effects', help: 'E-20.', kind: 'bool' },
+  { key: 'opener_on', label: 'Opener frame', help: 'Off (the default) opens straight on the quick definition; on restores the opener bank (2026-11-28).', kind: 'bool' },
   { key: 'opener_voice', label: 'Opener', help: 'Silent opens on the visual hook; Spoken says "In the next minute, this ___ will teach you…" (EX6-14).', kind: 'opener' },
 ];
 
@@ -81,7 +82,7 @@ function fromDraft(field: Field, value: string | boolean): unknown {
 }
 
 /** What the Explainers Settings tab shows; everything else is on the Advanced page (/explainers/settings). */
-export const TAB_KEYS: readonly SettingKey[] = ['music_enabled', 'sfx_enabled', 'opener_voice', 'per_reel_cap_usd', 'daily_spend_cap_usd'];
+export const TAB_KEYS: readonly SettingKey[] = ['music_enabled', 'sfx_enabled', 'opener_on', 'opener_voice', 'per_reel_cap_usd', 'daily_spend_cap_usd'];
 
 export function SettingsForm({ initial, hide = [], only }: {
   initial: ExplainersSettings;

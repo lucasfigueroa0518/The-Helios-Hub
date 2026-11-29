@@ -193,7 +193,7 @@ test('caption v15: the prompt parts are cleaned and checked, and the block is st
   assert.ok(LEARN_MORE_OPENERS.includes(block.split('\n')[0]!));
   assert.ok(block.endsWith('"Teach me about AI models. Dive into machine learning, model training and inference, so I see what I am really running."'));
   assert.ok(termNames('machine learning').includes('ML'));
-  assert.ok(syllabusNeighbors('AI model').includes('machine learning'), 'what it requires');
+  assert.ok(syllabusNeighbors('AI model').includes('model training'), 'what it requires');
   assert.ok(syllabusNeighbors('machine learning').includes('neural network'), 'what requires it');
   assert.deepEqual(syllabusNeighbors('not a syllabus term'), []);
 });

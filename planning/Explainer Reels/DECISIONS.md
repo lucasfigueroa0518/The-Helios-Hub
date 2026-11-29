@@ -167,7 +167,7 @@ quality check fails open (§ 4.2).
 | EX3-123 | **Analogy writer v8: named analogies from the golden set, on Opus** (Lucas, 2026-10-25: "The system should now use two separate calls for analogy brainstorming, that each return just one analogy. Jev picks between them"; his picks: Opus; "Accept" the same analogy from both calls; a third call when neither passes). The writer's prompt is the golden-set prompt Lucas approved ("Ok these are great!"): what the best analogies have in common (the name is the whole picture; one idea, not a scene; something everyone knows; its defining trait is the concept's; often a built-in contrast; one concrete detail; it shows the concept doing its job; no real names, EX3-127), then Lucas's 13 golden examples (§ Golden analogies) minus those Jev matched to the topic. No theme brief. Two identical calls in parallel (`analogy_model`, default `claude-opus-5-5`) each return JSON `{ name, explanation, mapping[{ analogy, concept }] }`. Code checks each (2–3 sentences, 3–6 rows, the term never in the name or the analogy side). Both pass: the same name is taken; two different ones go to Jev's comparison (EX3-124). One passes: it wins. Neither: a third call. BRIEF.md's `## Analogy` is the name, the explanation and the mapping table. Gap writer v2, gap scoring v2 (closable against the analogy and its mapping), caption v8 (names the analogy by its name), idea scoring v4 and theme brief v4 ("one well-known analogy whose defining trait is the concept, that can carry the reel"; idea generator v5 and scope writer v5 share that reel shape) follow. |
 | EX3-124 | **Jev owns the leave-one-out, the gates and the pick** (Lucas, 2026-10-25: "make sure Jev is responsible for the leave-one-out strategy (blindness for the golden set)"). Golden match (one yes/no per golden example, `explainers-golden-match-v1`): an example that teaches the topic's concept is hidden from the writer at 0.5 or more, by meaning, not by name; the hidden concepts are stored on the topic. Gates (`explainers-analogy-gates-v1`, one call per candidate): a false or misleading mapping, the real system at work, a real name; a candidate fails any gate at 0.5 or more. Comparison (`explainers-analogy-compare-v1`): "Would a viewer be more likely to remember this analogy and repeat it to a friend than the other one?", asked twice with the order swapped; the first's score is (p(first over second) + 1 − p(second over first)) / 2 and it wins at 0.5 or more. Jev never sees the golden set when it judges. Replaces analogy scoring v6 and its 72-point bar. |
 | EX3-125 | **A topic is never dropped for its analogy** (supersedes EX3-104's drop). When nothing passes in three calls, the note is `below_bar`, the render fails with that reason, and the topic stays in the pool; the next render tries again. The idea phase no longer rejects a topic for its analogy, and the Generate route's "dropped" message is gone. |
-| EX3-126 | **Never the real system at work** (Lucas's decision 4, 2026-10-25; narrows EX3-105's own-material gate). Jev's `is_the_system` gate answers yes only when the scene is the actual technology doing its actual job; everyday things that resemble the concept's material (paper, a letter, a note) are a comparison and pass. |
+| EX3-126 | **Never the real system at work** (amended 2026-11-28, render review 2: it makes way for the concept's own everyday form outside technology, which the writer now reaches for first; gates v6) (Lucas's decision 4, 2026-10-25; narrows EX3-105's own-material gate). Jev's `is_the_system` gate answers yes only when the scene is the actual technology doing its actual job; everyday things that resemble the concept's material (paper, a letter, a note) are a comparison and pass. |
 | EX3-127 | **No real brands or people** (Lucas's decision 5, 2026-10-25; the golden-prompt run named a news anchor, a warehouse club and a pizza chain). The writer's prompt names no real company, store or product, no real person, and no character from a film, show or book; a brand name that has become the everyday word for a kind of thing (the golden set's LEGO bricks) is fine. Jev's `real_names` gate checks it. |
 | EX3-128 | **The director stages the named analogy; beats 4, 5 and 7 change jobs** (Lucas's gap-analysis decision 4, 2026-10-25, after the side-by-side). The director turns BRIEF.md's named analogy into the anchor scene: one scene that shows its defining trait, the hero (`hero:`, critter or object, its call), 3–5 steps, at most 4 entities from the mapping's top rows, and all three hook candidates; a two-state analogy may open frame 4 on the "without" state. Beat 4: the analogy plays, naming each part's real job as it appears, building toward the answer. Beat 5: why it works, then where it breaks (lint `beat5_limit`, a warning, replaces `map_because`). Beat 7: the payoff, answering frame 2's question in real terms, then a one-line takeaway, with an optional callback to the analogy; `closed_by` points at frame 7 and lint `gap_closed` checks frame 7 (its key-word check is a warning). The opener is drawn after the plan, from the storyboard's `hero:`. |
 | EX3-129 | **The example walks the same steps** (4.2: `example_steps`, its lint `example_steps_match` and the tracker default are gone, EX4-173) (Lucas's gap-analysis decision 5). Frame 6's `example_steps` has as many steps as the anchor's `steps`, and step N mirrors step N; the tracker shows the anchor steps' technical names. Lint `example_steps_match` (error) checks the counts. |
@@ -234,6 +234,9 @@ Lucas's 4.2 interview (2026-10-27; every decision quoted in `.explainers-local/4
 | EX4-187 | **The syllabus is all mechanisms** (Lucas, 2026-11-24, after the reframed "artificial intelligence" reel defined AI as machine learning: "Our content engine is built for mechanisms. So lets make sure the syllabus is all mechanisms!"). Every topic was audited against three guides, applied by judgment, never as gates (Lucas: "Those shouldn't be HARD GATES, they should be guides for what we're looking for"): a mechanism (a hidden cause behind a visible result), its own (no other topic teaches the same cause), actable (an everyday thing does the same, truthfully). Lucas approved the review list: 403 → 376 topics, with 336 kept, 40 reframed and 27 cut. Cut names join the aka of the topic that covers them; artificial intelligence and AGI are dropped outright, so the syllabus opens with algorithm, rule-based system and machine learning. The one-topic unit "AI in organizations" folds into "Law, policy and society". Prompts: the idea generator (v10) delivers the takeaway's mechanism at any altitude and never reaches past it; `WHAT_IT_DOES_RULE` binds the payload (generator, payload rewriter v2) and, as a HARD CONSTRAINT, the director's definition, payoff and tie-together; the analogy writer (v11) keeps a with-and-without contrast within one scene (as in the golden open-book exam and restaurant buzzer) but never sets the concept against a rival thing. |
 | EX4-188 | **No contradicting prompt rules; truth and word choice built in** (Lucas, 2026-11-25: "Decide what to do about all the contradictions… The expert-level check for truth and a check of each word choice for what a first-time viewer will come away believing should be built in without adding new llm calls."). The 42-item audit (`prompt-review-2026-11-25/contradictions.json`) resolved in the layers that own each rule, with no new step or model call: one plain, true words rule (simple words may leave detail out but never say something untrue; the term is the one new word, another technical word only where no plain word is true, after its job); TRUTH_RULE in the idea generator (v12), scope writer (v7) and payload rewriter (v4); the analogy writer (v13) picks the Lesson among analogies whose defining trait is the concept's and reads the golden set as the bar for picture and fit; truth means as experts in the field know it (a source's facts win over loose brief wording); gates v2 judge rows that way, with plain words at their everyday meaning (the concept's own name is not a real name), and the comparison v2 sees the Lesson; the director (v18) checks truth and each plain word's everyday meaning in its one read-back, writes a true answer key (corrected in the fix pass when the diagnosis shows it untrue), and may leave out or correct an untrue row, Payload or Map claim (the one exception to constraint 5); the definition says what kind of thing the term is, then what it does ("[Term] is a [kind of thing] that …" for a noun); beat 7 says what the Payload means for the viewer, never beat 2's or 5's sentence; frame 6 is `mechanism` only; in the reader test the newcomer reads every word the video does not define at its everyday meaning, and the curious reader marks untrue lines (`untrue`, serious when quoted from the reel and not a fixed line; leaving detail out is not untrue). Left: C8 (paired terms such as encoder vs decoder: the format teaches one thing, so this belongs to the syllabus reshape), C29 (spoken opener, off by default), C30–C31 (Lucas's locked lines, no real clash), C32, C35 and C41 (theme brief v4 and the code-built cards). |
 | EX4-189 | **Each composition owns its drawn ids** (Lucas, 2026-11-27, on the inference reel's server losing its blue body after one frame: "Visual errors like this are unacceptable. Please patch this part of the system."). Frame 1 draws frame 2's scene and frame 3 glimpses frame 4, each under that frame's own content-hashed ids, so the same id lived in two compositions and `url(#…)` resolved to the hidden copy first in the page: the clipped body vanished. The mount template (`world-kit/mount.mjs`) now prefixes every id, `url(#…)` and `href="#…"` a composition draws with its own key. Tested offline; the inference reel re-rendered with the fix keeps the body. |
+| EX4-190 | **Understanding, not definitions** (Lucas, 2026-11-27, after the binary and inference reels: "We're not trying to teach definitions. We're trying to teach understanding. We're explaining how AI/tech concepts work."; "lets stop limiting the scope"; the map "should be seen" and "DEFINITLEY be INVOLVED in the creation of the spine", though not the spine; the analogy writer sees the title, altitude and map but "what matters is the strength of the analogy"; "yes to all" on the one-line anchor, the open scope and the map wording). The definition is a one-line anchor at every altitude; the payload is how the concept works and why it matters, never the definition restated (ALTITUDE_RULE, shared by the lesson frame and the payload rewriter v5); TERM_RULE drops "not a broader concept" and "stops short of": the scope reaches out to the layers that connect the concept to what the viewer knows, never making another concept the subject; map_position is 1–2 sentences placing the concept where this viewer would most care (a real moment, app or thing in their life and/or the technology it belongs to), naming a specific place, and the scope and payload are written with it in view (idea generator v13, scope writer v8). The analogy writer (v14) gets the title, Altitude and Map as context ranked below the analogy's strength. story-design.md: a reel teaches understanding; beat 6's example comes from where the Map places the concept when a true, tiny one is there, and beat 7 lands there. Ideas already in the pool keep their v12 briefs; their analogies are rewritten at render. |
+| EX4-191 | **Syllabus v2 for the reels and the audience** (Lucas, 2026-11-27: "build a NEW syllabus that is optimized for these reels… nudge the syllabus' ordering and topics towards this audience: AI curious students and professionals who want to known how AI works, how to get better at building agents, and understanding the computer science fundamentals necessary for building with AI or understanding the new tech products of today's world"; "Neighboring topics are fine"; "Paired terms are not good. They shouldn't be included."). 376 → 192 topics in eight levels: how the AI you use works, building with AI, AI agents, the machine under it all, the tech around you, making AI trustworthy, inside the model, frontier and limits. A topic is a term, its kind, prerequisites and akas: v1's angles and takeaways are gone, since the generator writes from the term alone (v11+). No paired or contrast terms (tested) and no umbrella terms (artificial intelligence, generative AI). The weave opens on AI and keeps the CS share (34%) from the second topic on. Local only until a run validates it. |
+| EX4-192 | **The analogy truth gate: true where it maps, honest where it breaks, judged against the Lesson** (Lucas, 2026-11-27: "examine the logic of the actual truth gate in order to work towards reels that are more truthful… stay at a high level of altitude… not pigeonhole ourselves into example pollution"; decisions: judge against the lesson, not the whole concept, yes; when every try is untrue, ship with the false parts cut; per-row and extra Jev calls "super acceptable"). Before: gates v2 asked one question, whether any row of the whole analogy was false against everything the concept is; every everyday thing differs somewhere, so six concepts failed every try and the fallback shipped a known-false analogy by fewest misses. Now: analogy writer v15 holds the parts that carry the Lesson to the real parts (the same cause, no step the Lesson needs skipped), names where its everyday thing stops matching (`breaks`), puts the defining trait first, and a third call is told what failed and why. Gates v3 ("Analogy checks v3" below): one Jev call per mapping row (`false_part`), and per candidate `false_cause`, `missing_step`, `is_the_system`, `real_names`, all judged against the Lesson. Code cuts a false row and keeps the analogy unless the row is the first (the core) or fewer than two true rows are left. With nothing passing, the fallback ranks truth first (a true core, then the fewest false-cause and missing-step fails, then the fewest cut rows) and ships it with the false rows cut; the director's fix pass gets each cut row by name. The director never leans on `Where it stops matching`, never stages a cut row, and holds every staging detail to the same truth (SKILL.md constraint 5, minimums.md 3). Bumping the writer version makes stored pool analogies stale; each is rewritten at render. Local only, uncommitted to main. |
 
 ### 6.0: prod's system, a new analogy, critter D and the new palette (2026-11-16)
 
@@ -398,7 +401,99 @@ In the next minute, this ___ will teach you a coding concept.
 
 (EX4-183, 4.3: "coding" joins; code writes one of the three into BRIEF.md's `## Opener line`. EX3-130: code wrote one of the two. EX3-96's template was "In the next 30 seconds, this ___ will teach you an AI concept."; the 3.2 fixed line was "In the next 30 seconds, you'll learn an AI concept.")
 
-### Theme brief v4
+### Theme brief v6
+
+**Explainer Reels — Idea Generation Theme Brief**
+
+Generate educational topics for short, one-minute Explainer Reels that help people get better at AI by understanding how AI and the software around it work. The audience is non-technical though technically curious Americans aged 15 to 45 who want to understand AI, use it and build with it: at school, in their work, whether they run a business or work for one, in everyday life, and in their hobbies and own projects. Assume intelligence and curiosity, but do not assume technical vocabulary or prior engineering knowledge.
+
+Prefer beginner concepts. The more beginner a concept is, the more people it reaches, because more viewers can enter it with no prior knowledge. Between two equally valuable ideas, propose the more beginner one.
+
+Skew toward AI. Most topics should teach how artificial intelligence works: how models, tokens, context, prompts, agents, tools, retrieval, training, and evaluation fit together. Computer-science and tech concepts remain part of the curriculum, and they matter most when they help someone understand AI.
+
+The goal is not to cover technology news. The goal is to build durable technical literacy over time, so that following the page feels like taking a practical curriculum in modern technology.
+
+Topic areas may include: AI and LLM fundamentals; agents and agentic systems; context windows and memory; RAG, embeddings, and vector search; MCP and APIs; databases, SQL, schemas, tables, keys, and relationships; frontend and backend systems; HTTP and web infrastructure; authentication and authorization; Git, GitHub, branches, and repositories; local, preview, and production environments; cloud computing, workers, cron jobs, and deployment; integrations, webhooks, backfills, and secrets; programming languages; frameworks and libraries; runtimes and package managers; state management; UI/UX concepts; software architecture; data flow; orchestration and workflows; model routing; tokenization; and other foundational computer-science concepts that help people understand how technology actually works.
+
+Scope every idea to one lesson. One reel should teach one complete thought. A topic is suitable only if it can be explained accurately in about a minute with one curiosity gap, one plain definition, one well-known everyday situation whose turn shows the payload, that can carry the reel, one tiny real example, and one real-world application. Broad concepts are allowed only when the objective is to explain what the concept is and how its major pieces fit together. Do not cram several lessons into one reel.
+
+Use a plain-spoken, authoritative tone. Teach the underlying mechanism, not just a definition. Avoid hype, jargon for its own sake, and claims that oversimplify a concept into something inaccurate.
+
+Do not generate: AI news, model-release commentary, “best AI tools” content, product roundups, consumer-tech news, prompt hacks, speculative AGI content, future-of-work predictions, trend commentary, or content whose primary purpose is opinion rather than teaching durable knowledge.
+
+Deduplication: Treat two ideas as duplicates when the viewer would learn essentially the same core concept or leave with the same primary takeaway, even if the title, hook, analogy, or example differs. Compare against all available queued, rendered, and previously published topics. A new topic may revisit the same broad domain only when it teaches a materially different concept or layer of understanding.
+
+10 good example topics
+1. What actually happens when you call an API? — One mechanism, easy analogy, clear request/response example.
+2. What is a context window? — Foundational AI concept with one clean mental model.
+3. Why does a database need a primary key? — Extremely specific and can use one tiny table example.
+4. What is a webhook? — Single integration concept with a strong real-world analogy.
+5. What does “running locally” actually mean? — Common phrase that nontechnical operators hear constantly.
+6. What is a Git branch? — One concept, visual, and directly useful for understanding software teams.
+7. How does vector search find similar ideas instead of matching words? — One RAG mechanism with high visual potential.
+8. What is authentication vs. authorization? — A narrow comparison that fits naturally into one thought.
+9. What does React actually do? — A framework/language-adjacent topic framed around its fundamental role rather than a tutorial.
+10. Why do AI agents need tools? — Explains one building block of agentic systems rather than trying to explain all of agents.
+
+10 bad example topics
+1. Everything you need to know about AI agents — Far too broad for one thought.
+2. APIs, MCPs, webhooks, and integrations explained — Four separate lessons combined.
+3. The 10 best AI tools for business owners — Tool roundup, not durable education.
+4. What Claude 6 means for the future of work — Model news plus speculation.
+5. Will AI replace software engineers? — Future-of-work opinion rather than technical education.
+6. 5 prompts that will make you 10× more productive — Prompt-hack content.
+7. The new iPhone's AI features explained — Consumer-tech/product news.
+8. Learn Python in 45 seconds — Impossible scope and implicitly a tutorial.
+9. How to build a full RAG application — Multi-stage implementation tutorial rather than one concept.
+10. AI is about to change everything — Hype without a concrete learning objective.
+
+### Theme brief v5 (superseded by v6, the audience, Lucas 2026-11-29; kept because existing databases still hold it)
+
+**Explainer Reels — Idea Generation Theme Brief**
+
+Generate educational topics for short, one-minute Explainer Reels that help a broad business audience understand how modern software, computer science, and AI systems work. The audience ranges from nontechnical business owners and operators to technically curious professionals. Assume intelligence, but do not assume technical vocabulary or prior engineering knowledge.
+
+Prefer beginner concepts. The more beginner a concept is, the more people it reaches, because more viewers can enter it with no prior knowledge. Between two equally valuable ideas, propose the more beginner one.
+
+Skew toward AI. Most topics should teach how artificial intelligence works: how models, tokens, context, prompts, agents, tools, retrieval, training, and evaluation fit together. Computer-science and tech concepts remain part of the curriculum, and they matter most when they help someone understand AI.
+
+The goal is not to cover technology news. The goal is to build durable technical literacy over time, so that following the page feels like taking a practical curriculum in modern technology.
+
+Topic areas may include: AI and LLM fundamentals; agents and agentic systems; context windows and memory; RAG, embeddings, and vector search; MCP and APIs; databases, SQL, schemas, tables, keys, and relationships; frontend and backend systems; HTTP and web infrastructure; authentication and authorization; Git, GitHub, branches, and repositories; local, preview, and production environments; cloud computing, workers, cron jobs, and deployment; integrations, webhooks, backfills, and secrets; programming languages; frameworks and libraries; runtimes and package managers; state management; UI/UX concepts; software architecture; data flow; orchestration and workflows; model routing; tokenization; and other foundational computer-science concepts that help people understand how technology actually works.
+
+Scope every idea to one lesson. One reel should teach one complete thought. A topic is suitable only if it can be explained accurately in about a minute with one curiosity gap, one plain definition, one well-known everyday situation whose turn shows the payload, that can carry the reel, one tiny real example, and one real-world application. Broad concepts are allowed only when the objective is to explain what the concept is and how its major pieces fit together. Do not cram several lessons into one reel.
+
+Use a plain-spoken, authoritative tone. Teach the underlying mechanism, not just a definition. Avoid hype, jargon for its own sake, and claims that oversimplify a concept into something inaccurate.
+
+Do not generate: AI news, model-release commentary, “best AI tools” content, product roundups, consumer-tech news, prompt hacks, speculative AGI content, future-of-work predictions, trend commentary, or content whose primary purpose is opinion rather than teaching durable knowledge.
+
+Deduplication: Treat two ideas as duplicates when the viewer would learn essentially the same core concept or leave with the same primary takeaway, even if the title, hook, analogy, or example differs. Compare against all available queued, rendered, and previously published topics. A new topic may revisit the same broad domain only when it teaches a materially different concept or layer of understanding.
+
+10 good example topics
+1. What actually happens when you call an API? — One mechanism, easy analogy, clear request/response example.
+2. What is a context window? — Foundational AI concept with one clean mental model.
+3. Why does a database need a primary key? — Extremely specific and can use one tiny table example.
+4. What is a webhook? — Single integration concept with a strong real-world analogy.
+5. What does “running locally” actually mean? — Common phrase that nontechnical operators hear constantly.
+6. What is a Git branch? — One concept, visual, and directly useful for understanding software teams.
+7. How does vector search find similar ideas instead of matching words? — One RAG mechanism with high visual potential.
+8. What is authentication vs. authorization? — A narrow comparison that fits naturally into one thought.
+9. What does React actually do? — A framework/language-adjacent topic framed around its fundamental role rather than a tutorial.
+10. Why do AI agents need tools? — Explains one building block of agentic systems rather than trying to explain all of agents.
+
+10 bad example topics
+1. Everything you need to know about AI agents — Far too broad for one thought.
+2. APIs, MCPs, webhooks, and integrations explained — Four separate lessons combined.
+3. The 10 best AI tools for business owners — Tool roundup, not durable education.
+4. What Claude 6 means for the future of work — Model news plus speculation.
+5. Will AI replace software engineers? — Future-of-work opinion rather than technical education.
+6. 5 prompts that will make you 10× more productive — Prompt-hack content.
+7. The new iPhone's AI features explained — Consumer-tech/product news.
+8. Learn Python in 45 seconds — Impossible scope and implicitly a tutorial.
+9. How to build a full RAG application — Multi-stage implementation tutorial rather than one concept.
+10. AI is about to change everything — Hype without a concrete learning objective.
+
+### Theme brief v4 (superseded by v5, Teaching 2.0; kept because existing databases still hold it)
 
 **Explainer Reels — Idea Generation Theme Brief**
 
@@ -534,9 +629,9 @@ Deduplication: Treat two ideas as duplicates when the viewer would learn essenti
 9. How to build a full RAG application — Multi-stage implementation tutorial rather than one concept.
 10. AI is about to change everything — Hype without a concrete learning objective.
 
-### Idea scoring v4 (`explainers-idea-scoring-v4`)
+### Idea scoring v5 (`explainers-idea-scoring-v5`)
 
-v4 (3.9, EX3-123) changes only Q3, analogy potential: one well-known analogy whose defining trait is the concept, not one drawable everyday scene. Everything else is v3's.
+v5 (Teaching 2.0, 2026-11-28) changes only Q3's judge rule and top level: one known situation whose one turn happens for the concept's own reason, replacing the defining trait. v4 (3.9, EX3-123) changed only Q3, analogy potential: one well-known analogy whose defining trait is the concept, not one drawable everyday scene. Everything else is v3's.
 
 Gates, state fields and tie-breaks are E-15's. Weights (points out of 100): audience_fit 18, teachability_45s 18, analogy_potential 11.25, visual_potential 11.25, accuracy_under_simplification 18, hook_strength 13.5, ai_focus 10. `ai_focus` has no gate.
 
@@ -584,13 +679,13 @@ State fields:
 - topic_scope
 
 Judge rule:
-Reward concepts with one well-known analogy whose defining trait is the concept's defining trait, that can carry the reel: its parts map meaningfully onto the technical concept, and the mapping plays out inside it. Do not reward catchy metaphors that break down immediately or teach the wrong mental model.
+Reward concepts with one well-known everyday situation a viewer can stand in, where one turn happens for the same reason the concept works, that can carry the reel: the viewer understands the situation better than the concept, and its parts map meaningfully onto the technical concept. Do not reward catchy metaphors that break down immediately or teach the wrong mental model.
 Levels:
 - 0 — No useful analogy. Any well-known analogy would substantially misrepresent the concept or provide no meaningful help.
 - 1 — Forced or misleading analogy. A metaphor can be invented, but important parts of the mapping fail and could leave the viewer with the wrong understanding.
 - 2 — Workable analogy. There is a reasonable well-known comparison that communicates the central idea, although its limits need careful handling.
 - 3 — Strong analogy. A well-known thing maps naturally onto the concept's important components and would materially improve comprehension.
-- 4 — Exceptional analogy. A well-known thing whose defining trait is the concept's maps unusually cleanly onto the technical system and can carry the reel's analogy and its mapping without becoming inaccurate.
+- 4 — Exceptional analogy. A well-known situation whose one turn happens for the concept's own reason maps unusually cleanly onto the technical system and can carry the reel's analogy and its mapping without becoming inaccurate.
 
 **Q4 — Visual potential**
 Key: visual_potential
@@ -797,7 +892,7 @@ temperature: **The DJ**
 For every next word, the AI has a ranked crate of options. Temperature sets how far down the crate the DJ reaches. Low = plays the safe hit every time. High = polka at a wedding.
 ```
 
-### Analogy checks v2 (EX3-124; v2 2026-11-25: truth as an expert knows it, the topic's own term, the Lesson in the comparison)
+### Analogy checks v8 (EX3-124; v8 2026-11-29, render review 3: a familiar thing counts only when its workings are known; v7 2026-11-28, the twist trace: the opening asks what the thing is for, a familiar thing named plainly counts, and the comparison asks for one moment to follow; v6 2026-11-28, render review 2: the concept's own everyday form is welcome, no person assumed in the opening; v2 2026-11-25: truth as an expert knows it, the topic's own term, the Lesson in the comparison; v3 2026-11-27, EX4-192: truth judged against the Lesson, per row, plus a false cause and a missing step; v4 2026-11-28, Teaching 2.0: the missing step goes, and the comparison picks the analogy a newcomer hearing it once would understand the lesson from more clearly; v5 2026-11-28: four strength gates from Lucas's critiques of the last 8 reels; one turn is judged only in the comparison (Lucas: "pick only"), which names every reason)
 
 Each question is yes or no (`noul`); code applies the thresholds. Jev never sees the golden set when it judges a candidate.
 
@@ -816,22 +911,38 @@ State fields:
 Judge rule:
 Compare the concept the example was written for with the topic's title and learning objective. Answer yes when a viewer would learn essentially the same idea from both, even if the names differ; answer no when they are different concepts, even related ones.
 
-Gates (`explainers-analogy-gates-v2`): one call per candidate, all three questions; a candidate fails a gate at 0.5 or more.
+Row gate (`explainers-analogy-row-gate-v1`): one call per mapping row; a row is false at 0.5 or more. Code cuts a false row and the analogy still passes, unless the false row is the first (the turn) or fewer than two true rows would be left.
 
-**C2 — False mapping**
-Key: false_mapping
+**C2 — False part**
+Key: false_part
 Question:
-Does any row of this analogy's mapping teach something false or misleading about how the concept works?
+Does this row of the analogy teach something false about the concept?
+State fields:
+- term
+- lesson
+- analogy
+- row
+
+Judge rule:
+row is one row of the analogy's mapping: a part of the analogy and the part of the concept named by term that it stands for; analogy is the whole, for context, and lesson says what the reel teaches, in wording that may be loose. Judge the row against how the concept really works, as an expert in the field knows it, with its plain words read at their everyday meaning. Answer yes when the row's concept side is untrue of this concept (a statement true of something else, such as the way things worked before it, is still untrue here), or when the analogy's part, in the way the lesson uses it, behaves differently from the real part it stands for: it happens for another reason, in another order, or does something the real part never does. Answer no when the row is true of the concept as far as the lesson uses it; a way the everyday thing differs that the row does not use, including where the analogy says it stops matching, does not make the row false.
+
+Gates (`explainers-analogy-gates-v5`): one call per candidate, all seven questions; a candidate fails a gate at 0.5 or more. `lesson` is the topic's Lesson, or its learning objective when it has none.
+
+**C3 — False cause**
+Key: false_cause
+Question:
+Does this analogy show the lesson happening for a different reason than the real one?
 State fields:
 - topic_title
 - topic_scope
 - term
+- lesson
 - analogy
 
 Judge rule:
-Check each row of the analogy's mapping, and its explanation, against how the concept named by term really works, as an expert in the field knows it; topic_title and topic_scope say what the reel covers, and their wording may be loose. Answer yes when any row, with its plain words read at their everyday meaning, would leave a viewer believing something false about the concept, or when a part of the analogy behaves differently from the part of the concept it stands for. Answer no when every row is true of the concept.
+Read the analogy's name, explanation and mapping against lesson, which says what the reel teaches in wording that may be loose, and against how the concept named by term really works, as an expert in the field knows it. Answer yes when what makes the result happen in the analogy is not what makes it happen in the concept, so a viewer would leave with the wrong reason. Answer no when the analogy's cause is the real cause, even in simpler words. Where the analogy says it stops matching never counts unless its explanation or a row leans on it.
 
-**C3 — The real system**
+**C4 — The real system**
 Key: is_the_system
 Question:
 Is this analogy the real system itself at work, rather than a comparison to something else?
@@ -839,12 +950,13 @@ State fields:
 - topic_title
 - topic_scope
 - term
+- lesson
 - analogy
 
 Judge rule:
-Answer yes only when the scene is the actual technology doing its actual job: the real software, model, data or messages, shown working. Everyday things that resemble the concept's material (paper, a letter, a note, a conversation) are a comparison, so the answer is no.
+Answer yes only when the scene is the actual technology doing its actual job: the real software, model, data or messages, shown working. Everyday things that resemble the concept's material (paper, a letter, a note, a conversation) are a comparison, so the answer is no. So is the concept's own everyday form outside technology, people or things in daily life doing the same job: the writer is asked to reach for it first, so the answer is no.
 
-**C4 — Real names**
+**C5 — Real names**
 Key: real_names
 Question:
 Does this analogy name a real brand, company, product, real person, or a character from a film, show or book?
@@ -852,34 +964,91 @@ State fields:
 - topic_title
 - topic_scope
 - term
+- lesson
 - analogy
 
 Judge rule:
 Read the analogy's name, explanation and mapping. Answer yes when any of them names a real company, store, brand or product, a real person, or a character from a film, show or book. Answer no when everything it names is generic: kinds of things, places and jobs, open standards, and brand names that have become the everyday word for a kind of thing everyone knows. The topic's own term never counts.
 
-Comparison (`explainers-analogy-compare-v2`): asked twice per pair with a and b swapped; the first's score is (p(first over second) + 1 − p(second over first)) / 2, and it wins at 0.5 or more.
+**C6 — The opening**
+Key: lost_opening
+Question:
+Would a newcomer hearing the first words of this analogy not yet know what situation or thing they are in and what it is for?
+State fields:
+- topic_title
+- topic_scope
+- term
+- lesson
+- analogy
 
-**C5 — More repeatable**
+Judge rule:
+Read the explanation's first sentence as a viewer who hears it once, at speaking pace, with only the concept's name before it. Answer yes when those words start on an action, an instruction or a list before they say what situation or thing this is and what it is for, so the viewer must wait or guess to find out where they are. Answer no when the first words put the viewer in a situation or thing they recognise and make clear what it is for. A thing whose workings everyone knows, named plainly, counts, and so does a stake the viewer would feel without being told.
+
+**C7 — Loose detail**
+Key: loose_detail
+Question:
+Does this analogy hold a detail a newcomer would wonder about that it never explains or uses?
+State fields:
+- topic_title
+- topic_scope
+- term
+- lesson
+- analogy
+
+Judge rule:
+Read the explanation as a viewer who hears it once. Answer yes when a concrete detail (an object, an action, a name or an odd choice) does not carry the point, so that viewer would stop to ask why it is there and never get an answer. Answer no when every concrete detail is either ordinary for the situation or carries the point.
+
+**C8 — No layer taken away**
+Key: no_layer
+Question:
+Is the everyday side of this analogy no easier for a newcomer to picture than the concept itself?
+State fields:
+- topic_title
+- topic_scope
+- term
+- lesson
+- analogy
+
+Judge rule:
+Answer yes when the situation is as abstract or as unfamiliar to a newcomer as the concept, so mapping one onto the other adds a step to follow instead of taking one away. Answer yes too when most newcomers know the situation only by its name, or when its turn rests on how something in it works inside, out of sight, in a way most newcomers could not describe. Knowing what a thing is for is enough when the turn shows only that. Answer no when a newcomer already understands the situation and its turn better than the concept, including when it is the concept's own everyday form outside technology.
+
+**C9 — A word heard another way**
+Key: misread_word
+Question:
+Does this analogy rely on a word most people would first take in a different sense than the one meant?
+State fields:
+- topic_title
+- topic_scope
+- term
+- lesson
+- analogy
+
+Judge rule:
+Read every word in the sense most viewers would take first, hearing it once. Answer yes when the analogy works only if a word or phrase is taken in a less common sense, or when it can be heard two ways and the more common one is wrong here. Answer no when every word means what most viewers would take it to mean.
+
+Comparison (`explainers-analogy-compare-v4`): asked twice per pair with a and b swapped; the first's score is (p(first over second) + 1 − p(second over first)) / 2, and it wins at 0.5 or more.
+
+**C10 — Clearer to a newcomer**
 Key: a_over_b
 Question:
-Would a viewer be more likely to remember this analogy and repeat it to a friend than the other one?
+Would a newcomer hearing this analogy once understand the lesson more clearly from it than from the other one?
 State fields:
 - topic
 - a
 - b
 
 Judge rule:
-Analogy a and analogy b were both written to teach the concept in topic, and its lesson when topic gives one. Picture a viewer who meets one of them in a one-minute reel. Answer yes when that viewer would be more likely to get a at once (the concept, and its lesson when there is one), remember it a week later and repeat it to a friend than b; answer no when b is the one they would get, remember and repeat.
+Analogy a and analogy b were both written to teach the concept in topic, and its lesson when topic gives one. Picture a viewer new to the concept who hears one of them once, at speaking pace, in a one-minute reel, with no chance to replay it. Answer yes when that viewer would understand the lesson (the concept, when topic gives no lesson) more clearly from a than from b: from its first words they know where they are and what it is for; it has one moment to follow, rather than a chain of events or a setup they have to be told how it works (each costs attention as an event does); every detail carries the point; the everyday side is clearer to them than the concept; every word means what most people take it to mean; and it leaves them with the real reason. Answer no when b is the one they would understand more clearly.
 
-**End of analogy checks v2**
+**End of analogy checks v8**
 
 ### Model-written prompts (text lives in code, approved by Lucas as text, R6)
 
 | Prompt | File | Version | Status |
 |---|---|---|---|
-| Idea generator | `lib/explainers/ideas/generator.ts` | `idea-generator-v12` | v12 (2026-11-25, EX4-188): TRUTH_RULE, a later check handles repeats, "embedded" as where the viewer stands; v11 (2026-11-25): the 11-21 idea shape, written from the syllabus term alone; v5 (3.9, EX3-123): the reel shape's analogy is a well-known one whose defining trait is the concept |
-| Scope writer | `lib/explainers/ideas/generator.ts` | `scope-writer-v7` | v7 (2026-11-25, EX4-188): TRUTH_RULE; a broad title is narrowed to the thought at its heart without changing what it promises; v5 (3.9, EX3-123): the same reel shape |
-| Analogy writer | `lib/explainers/ideas/generator.ts` | `analogy-writer-v13` | v13 (2026-11-25, EX4-188): plain, true words; the Lesson picked among analogies whose defining trait is the concept's; the golden set is the bar for picture and fit, not its notes' wording; rows true as experts know the concept. v8: Lucas, 2026-10-26 (the 3.9 plan; EX3-123, EX3-127): the golden-set prompt ("Ok these are great!", 2026-10-25), the no-real-names line, JSON output; two Opus calls, a third when neither passes. v7 and earlier wrote staged scenes: Lucas, 2026-10-22 (EX3-118, EX3-122): guided, not limited (Lucas's markup): apt, interesting, instantly understood, memorable; the many shapes; its job in the system; five candidates; the ladder, families, invented rules and payoff removed; v6 (EX3-117): groups of at most four, most of the picture empty; v5 (3.6, EX3-109): rung 2 by a critter or the objects, the four families, one object-led candidate per set; v4 (3.5): never the concept's own material, the retry asks |
+| Idea generator | `lib/explainers/ideas/generator.ts` | `idea-generator-v13` | v13 (2026-11-27, EX4-190): understanding, not definitions; the definition is a one-line anchor; the scope reaches the layers the viewer knows; map_position 1–2 sentences where the viewer would most care; v12 (2026-11-25, EX4-188): TRUTH_RULE, a later check handles repeats, "embedded" as where the viewer stands; v11 (2026-11-25): the 11-21 idea shape, written from the syllabus term alone; v5 (3.9, EX3-123): the reel shape's analogy is a well-known one whose defining trait is the concept |
+| Scope writer | `lib/explainers/ideas/generator.ts` | `scope-writer-v8` | v8 (2026-11-27, EX4-190): v13's lesson frame and term rule; v7 (2026-11-25, EX4-188): TRUTH_RULE; a broad title is narrowed to the thought at its heart without changing what it promises; v5 (3.9, EX3-123): the same reel shape |
+| Analogy writer | `lib/explainers/ideas/generator.ts` | `analogy-writer-v15` | v15 (2026-11-27, EX4-192): true where it maps and honest where it breaks, judged against the Lesson; `breaks`; the defining trait first; the third call told what failed; v14 (2026-11-27, EX4-190): the title, Altitude and Map as context, ranked below the analogy's strength; v13 (2026-11-25, EX4-188): plain, true words; the Lesson picked among analogies whose defining trait is the concept's; the golden set is the bar for picture and fit, not its notes' wording; rows true as experts know the concept. v8: Lucas, 2026-10-26 (the 3.9 plan; EX3-123, EX3-127): the golden-set prompt ("Ok these are great!", 2026-10-25), the no-real-names line, JSON output; two Opus calls, a third when neither passes. v7 and earlier wrote staged scenes: Lucas, 2026-10-22 (EX3-118, EX3-122): guided, not limited (Lucas's markup): apt, interesting, instantly understood, memorable; the many shapes; its job in the system; five candidates; the ladder, families, invented rules and payoff removed; v6 (EX3-117): groups of at most four, most of the picture empty; v5 (3.6, EX3-109): rung 2 by a critter or the objects, the four families, one object-led candidate per set; v4 (3.5): never the concept's own material, the retry asks |
 | Post caption | `lib/explainers/caption.ts` | `explainer-caption-v15` | v15 (Lucas, 2026-11-24): after a shorter explanation (the hook and one or two short paragraphs, at most 450 characters before the hashtags: "Less is necessary because we're pointing them to a treasure trove of additional knowledge"), code adds a "Want to learn more?" line, "Screenshot this prompt for your AI:" (or "Give this prompt to your AI:") and the prompt "Teach me about <term>. Dive into <3 to 5 adjacent ideas>, so I <what the builder will understand>." The writer returns the three prompt parts (the term's syllabus neighbors are offered as candidates); code writes the frame and checks the parts. v14 (caption voice, Lucas, 2026-11-24; planning/Caption Voice/PLAN.md): the shared Helios voice leads the prompt; the caption answers the viewer's most likely next question (a fresh re-explanation if the concept may still be unclear; else where it gets serious, where it breaks, or what it unlocks); no save ask ("drop the save this"); no "AI 101 Episode N:" line; code adds a generic Helios line before the hashtags. v13 (Lucas, 2026-11-03): no Helios line at all; "it may be best to just not do this section of the caption at all. Do that." The caption ends on its save prompt or question, then hashtags. v12 (Lucas, 2026-11-03): "don't let the captions claim things about how we work"; the Helios line speaks from what Helios knows and how it can help people navigate this. v11 (Lucas, 2026-11-03): no industry anywhere in the caption, "These reels are for everybody"; the Helios line carries the idea into the reader's own work. v10 (Lucas, 2026-11-03): the Helios line grows out of the paragraph before it, with its restated rules cut (the shared rules own them); an out-of-place real-estate line was "a symptom of overengineering and contradicting instructions". v9 (Lucas, 2026-11-03): the caption is the reel's second half, read from the final script only: it bridges from the video and promises the answer is in the caption, then gives what the average viewer would most want to know next (zoom out, restate, a level deeper, or a tie to what they know), written for phones with many line breaks, in a human voice. v8 (3.9, EX3-123): the analogy's name is in the facts, and the caption names the analogy by its name. v7 (Lucas, 2026-10-22, EX3-121): characters named by their role, never "critter" (checked in code). v6: draft, awaiting Lucas. Fix round 3 (Tommy, 2026-10-20, after the live Reels check; v5 shipped 2026-10-20): the Helios line says what a business in that industry should start, stop, or watch because of this concept, said in Helios's voice (no "Helios's view" label for the model to echo), and never opens on a label or framing phrase ("Our call", "Our take"); a reasonable industry match means the concept plainly shows up in that industry's own work, never stretched to an adjacent industry, else marketing or sales teams in general; staged reveal phrases ("Here's the catch") are banned by the shared rules. v5 notes follow. Social captions redesign (2026-10-19): the Helios line closes the caption, at most 2 emoji (none in the Helios line or hashtags), and a rejected caption is retried once with the rejection reason. v4 was superseded before it shipped. Amended before v5 shipped (Tommy, 2026-10-20, after the first live check): the Helios line makes one concrete point in Helios's view (what Helios builds only when `include_build_line` is true), never a recent closing's opening, never a generic "how we think about it" tag, and a follow clause is rare; paragraphs are one or two sentences; usually one emoji leads the hook and one follows the ask. |
 | Gap writer | `lib/explainers/ideas/generator.ts` | `gap-writer-v2` | v2 restored (4.2, EX4-180; Lucas on v4: "still wasn't that great"): exactly the committed v2, plus round 2's P10 code check (no quotation marks in the line). Parked, not deleted, for Lucas to revisit: v4 (2026-10-27): Trial Reels curiosity infrastructure (Loewenstein + foraging, two beats, named formulas, hook tests, 18–36 words as a hard constraint), its text in § Gap writer v4 under Superseded; v3: Lucas's short standalone prompt (two candidates), overwritten by v4 before it was committed, so only its live test run is kept (`.explainers-local/script-review/gap-test.log`). v2 (3.9, EX3-123): fed the named analogy (name, explanation, mapping); nothing from it in the line. v1: Lucas, 2026-10-22 (EX3-120): three lines written for the most pull, each a different way in; Jev picks |
 | Director | `explainers/director/SKILL.md` | `director-v18` | v18 (2026-11-25, EX4-188): truth is the one exception to the fixed analogy rows and lesson frame; the read-back checks truth and what each plain word makes a first-time viewer believe; the answer key is true as experts in the field know it. 4.2 (EX4-162 to EX4-182): craft.md, house-style.md and minimums.md in place of principles.md; pass 1 writes the voiceover (story, teaching, communication) and the answer key; pass 2 writes the visual arc, each frame's `look:` and every shot with its purpose; the definition written fresh and true; `PHASE: fix` from the understanding test's diagnosis. 4.1 (EX4-145 to EX4-161; round 2: an actor outside the mapping when cast, the definition follows the mapping, whole-system and paired terms, tech frames planned with their anatomy, the gap said without quotation marks): principles.md first; the set and the place beyond; shots with cast and angle, the cut rule; the hero the clear subject; trips shown; the definition's `term_part`, no overstatement; techniques; frame 7 resolved, its `anchor:` own or scene; the agent types by kind; the required picture check. 4.0 (EX3-134 to EX3-144): looks are body and outfit, true sizes, grounds paper and stage, glass for the real-tech beats. 3.9 (EX3-128 to EX3-133): stages the named analogy; beats 4, 5 and 7's new jobs; the example walks the same steps; the opener's facts; the visual echo; orange in the analogy frames; `PHASE: fix`. v11: Lucas, 2026-10-22 (EX3-120, EX3-121: frame 2 is BRIEF.md's picked gap word for word; never "critter"); v10 (EX3-115, EX3-116: the gap about the real technology, no toss); v9 (3.6): EX3-109 to EX3-112; v8 (3.5): EX3-105 to EX3-108 |

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { ANALOGY_COMPARE, ANALOGY_COMPARE_FIELDS, ANALOGY_GATE_FIELDS, ANALOGY_GATES, GOLDEN_MATCH, GOLDEN_MATCH_FIELDS } from '@/lib/explainers/jev/questions/analogy-check';
+import { ANALOGY_COMPARE, ANALOGY_COMPARE_FIELDS, ANALOGY_GATE_FIELDS, ANALOGY_GATES, ANALOGY_ROW_GATE, ANALOGY_ROW_GATE_FIELDS, GOLDEN_MATCH, GOLDEN_MATCH_FIELDS } from '@/lib/explainers/jev/questions/analogy-check';
 import { DUPLICATE_GATE, DUPLICATE_JUDGE } from '@/lib/explainers/jev/questions/duplicate';
 import { IDEA_SCORING, IDEA_SCORING_FIELDS } from '@/lib/explainers/jev/questions/idea-scoring';
 import { GAP_GATE, GAP_SCORING, GAP_SCORING_FIELDS } from '@/lib/explainers/jev/questions/gap-scoring';
@@ -23,7 +23,7 @@ function section(doc: string, from: string, to: string): string {
 /** Question blocks in the packet format: **Q1 — …** / Key / Question / State fields / Judge rule / Levels. */
 function blocks(doc: string, from: string, to: string, marker: string): string[] {
   return section(doc, from, to)
-    .split(new RegExp(`\\n\\*\\*${marker}\\d — [^*]+\\*\\*\\n`))
+    .split(new RegExp(`\\n\\*\\*${marker}\\d+ — [^*]+\\*\\*\\n`))
     .map((block) => block.trim())
     .filter(Boolean);
 }
@@ -46,7 +46,7 @@ test('idea scoring v4 matches the register verbatim (EX3-32, EX3-33, EX3-73, EX3
   const questions = blocks('\n' + register, '**Q1 — Audience fit', '**End of idea scoring v4**', 'Q');
   assert.equal(questions.length, 7);
   assert.deepEqual(Object.keys(IDEA_SCORING.questions), [...IDEA_SCORE_KEYS]);
-  assert.equal(IDEA_SCORING.version, 'explainers-idea-scoring-v4');
+  assert.equal(IDEA_SCORING.version, 'explainers-idea-scoring-v5');
   // v4 (3.9): one well-known analogy whose defining trait is the concept, not a drawable everyday scene.
   const q3 = IDEA_SCORING.questions.analogy_potential.instructions as { question: string; judge: string };
   assert.match(q3.question, /one well-known analogy/);
@@ -117,18 +117,24 @@ function noulBlocks(from: string, to: string, marker: string) {
   }));
 }
 
-test('analogy checks v2 match the register verbatim: the golden match, the three gates, the comparison (EX3-124)', () => {
-  const checks = noulBlocks('**C1 — Same concept', '**End of analogy checks v2**', 'C');
-  assert.deepEqual(checks.map((c) => c.key), ['same_concept', ...ANALOGY_GATE_KEYS, 'a_over_b']);
+test('analogy checks v7 match the register verbatim: the golden match, the row gate, the seven gates, the comparison (EX3-124, EX4-192, Teaching 2.0)', () => {
+  const checks = noulBlocks('**C1 — Same concept', '**End of analogy checks v8**', 'C');
+  assert.deepEqual(checks.map((c) => c.key), ['same_concept', 'false_part', ...ANALOGY_GATE_KEYS, 'a_over_b']);
   assert.equal(GOLDEN_MATCH.version, 'explainers-golden-match-v1');
-  assert.equal(ANALOGY_GATES.version, 'explainers-analogy-gates-v2');
-  assert.equal(ANALOGY_COMPARE.version, 'explainers-analogy-compare-v2');
+  assert.equal(ANALOGY_GATES.version, 'explainers-analogy-gates-v8');
+  assert.equal(ANALOGY_ROW_GATE.version, 'explainers-analogy-row-gate-v1');
+  assert.equal(ANALOGY_COMPARE.version, 'explainers-analogy-compare-v4');
   assert.deepEqual(Object.keys(ANALOGY_GATES.questions), [...ANALOGY_GATE_KEYS]);
   const sets: Record<string, { set: { questions: object }; fields: readonly string[] }> = {
     same_concept: { set: GOLDEN_MATCH, fields: GOLDEN_MATCH_FIELDS },
-    false_mapping: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
+    false_part: { set: ANALOGY_ROW_GATE, fields: ANALOGY_ROW_GATE_FIELDS },
+    false_cause: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
     is_the_system: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
     real_names: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
+    lost_opening: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
+    loose_detail: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
+    no_layer: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
+    misread_word: { set: ANALOGY_GATES, fields: ANALOGY_GATE_FIELDS },
     a_over_b: { set: ANALOGY_COMPARE, fields: ANALOGY_COMPARE_FIELDS },
   };
   for (const c of checks) {
@@ -138,12 +144,14 @@ test('analogy checks v2 match the register verbatim: the golden match, the three
     assert.equal(instructions.judge, c.judge, c.key);
     assert.deepEqual([...fields], c.fields, c.key);
   }
-  // Lucas's wording for the leave-one-out and the comparison; the plan's narrowed gate (decision 4).
+  // Lucas's wording for the leave-one-out; the comparison picks by teaching (Teaching 2.0); the plan's narrowed gate (decision 4).
   assert.equal(checks[0].question, 'Does this example analogy teach the same concept as the topic?');
-  assert.equal(checks[4].question, 'Would a viewer be more likely to remember this analogy and repeat it to a friend than the other one?');
-  assert.match(checks[2].judge, /Everyday things that resemble the concept's material \(paper, a letter, a note, a conversation\) are a comparison, so the answer is no\./);
+  assert.equal(checks[9].question, 'Would a newcomer hearing this analogy once understand the lesson more clearly from it than from the other one?');
+  // The step gate is gone: the analogy shows one cause and leaves other steps out.
+  assert.deepEqual([...ANALOGY_GATE_KEYS], ['false_cause', 'is_the_system', 'real_names', 'lost_opening', 'loose_detail', 'no_layer', 'misread_word']);
+  assert.match(checks[3].judge, /Everyday things that resemble the concept's material \(paper, a letter, a note, a conversation\) are a comparison, so the answer is no\./);
   // Jev never sees the golden set when it judges a candidate.
-  for (const fields of [ANALOGY_GATE_FIELDS, ANALOGY_COMPARE_FIELDS]) assert.ok(!fields.some((f) => /example|golden/.test(f)));
+  for (const fields of [ANALOGY_GATE_FIELDS, ANALOGY_ROW_GATE_FIELDS, ANALOGY_COMPARE_FIELDS]) assert.ok(!fields.some((f) => /example|golden/.test(f)));
 });
 
 test('the understanding test v2 checklist matches the register verbatim (Explainers 4.2, EX4-181)', (t) => {

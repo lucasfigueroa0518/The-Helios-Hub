@@ -16,8 +16,8 @@
 //                 mouth), SIZES it can draw from, world.js's LIGHTS, ROOM and LENS run once, each
 //                 set brief (SET, SETS) and built place's breakage (set.js), identity.js loads.
 //   every frame   the module loads and draws clean SVG at every moment, on its storyboard ground,
-//                 with its sound events; the bank opener's hook contract; frame 1's title card and
-//                 the dictionary card (4.3: frame 5); a shot list that can play (shots.js validateShots,
+//                 with its sound events; the bank opener's hook contract; frame 1's title card and,
+//                 on a frame with `definition:`, the dictionary card (unused since 2026-11-28); a shot list that can play (shots.js validateShots,
 //                 cutProblems); no critter drawn twice or vanishing mid-shot; one look per concept
 //                 (CAST looks, no look-alike critters, identity.js); the rig (a hand or a held prop
 //                 over the face); no container shown empty; objectProblems (objects.js); and no
@@ -43,8 +43,8 @@
 // there are errors, `problems: [{ frame, check, rule, message }]`, one per error (the job's
 // machine-readable copy; rule = `breakage:<check>`). A job prepared before 4.1 (assets/kit/VERSION)
 // gets the look checks as stderr warnings that never fail the try. Freehand ink is stubbed here (the
-// browser loads it from the CDN), so strokes look plain in this check; everything else is the real
-// code.
+// browser loads it from the CDN) with a plain outline at the stroke's real width, so strokes look
+// plain but cover what they cover in the render; everything else is the real code.
 
 import * as nodeModule from 'node:module';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -58,7 +58,22 @@ import { eventProblems } from './sound.mjs';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/perfect-freehand';
 const STUB = 'data:text/javascript,stub-perfect-freehand';
-const STUB_SOURCE = 'export const getStroke = (points) => points.map((p) => [p[0], p[1]]);';
+// The stub draws each stroke at its real width (an outline offset size/2 either side of the line, as
+// draw.js's own offline fallback does), so a still measured here (caption-scrim.mjs, snap.mjs) shows
+// the ink the render shows (2026-11-29: zero-width stub strokes hid pen lines from the caption scrim).
+const STUB_SOURCE = `export const getStroke = (points, { size = 9 } = {}) => {
+  if (!points?.length) return [];
+  const r = size / 2;
+  const side = (k) => points.map((p, i) => {
+    const a = points[Math.max(0, i - 1)];
+    const b = points[Math.min(points.length - 1, i + 1)];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const l = Math.hypot(dx, dy) || 1;
+    return [p[0] - (k * dy * r) / l, p[1] + (k * dx * r) / l];
+  });
+  return [...side(1), ...side(-1).reverse()];
+};`;
 // module.registerHooks needs Node 22.15 or later; say so plainly instead of failing on the CDN import.
 if (typeof nodeModule.registerHooks !== 'function') {
   console.log(JSON.stringify({ ok: false, errors: [`try.mjs needs Node 22.15 or later (this is ${process.version})`] }, null, 1));
@@ -1974,7 +1989,8 @@ async function tryFrame(root, id) {
     }
   }
   // The bank's openers draw no title card (4.3: it moved to code's hand-off, frame 3); the
-  // dictionary card is on the frame whose storyboard block carries `definition:` (4.3: frame 5).
+  // dictionary card is on a frame whose storyboard block carries `definition:` (frame 5 in 4.3; no
+  // reel has one since 2026-11-28).
   const role = entry.number === 1 && !bank ? 'title' : entry.fields?.definition ? 'definition' : null;
   if (role) {
     const late = Math.max(0, entry.duration - 0.3);

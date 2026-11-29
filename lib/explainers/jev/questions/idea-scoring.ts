@@ -9,7 +9,8 @@ import { defineQuestionSet } from '@/lib/reels/jev/question-set';
  * one-minute reel, and Q7 ai_focus, EX3-73), drafted 2026-10-13, awaiting
  * Lucas's approval (R6); v4 for Explainers 3.9 (EX3-123): analogy_potential asks
  * for one well-known analogy whose defining trait is the concept, not a drawable
- * everyday scene. Question, state fields, judge rule, and level text are
+ * everyday scene; v5 (Teaching 2.0, 2026-11-28): one known situation whose one turn happens for the
+ * concept's own reason. Question, state fields, judge rule, and level text are
  * the register's verbatim (planning/Explainer Reels/DECISIONS.md, "Idea scoring
  * v4"); tests/explainers-questions.test.ts fails if they drift. Levels are
  * indexes 0 to 4. Code applies the weights,
@@ -20,7 +21,7 @@ import { defineQuestionSet } from '@/lib/reels/jev/question-set';
  */
 export const IDEA_SCORING = defineQuestionSet({
   id: 'explainers-idea-scoring',
-  version: 'explainers-idea-scoring-v4',
+  version: 'explainers-idea-scoring-v5',
   questions: {
     audience_fit: score(
       {
@@ -51,14 +52,14 @@ export const IDEA_SCORING = defineQuestionSet({
     analogy_potential: score(
       {
         question: "How naturally can this concept be mapped to one well-known analogy without materially distorting how the concept actually works?",
-        judge: "Reward concepts with one well-known analogy whose defining trait is the concept's defining trait, that can carry the reel: its parts map meaningfully onto the technical concept, and the mapping plays out inside it. Do not reward catchy metaphors that break down immediately or teach the wrong mental model.",
+        judge: "Reward concepts with one well-known everyday situation a viewer can stand in, where one turn happens for the same reason the concept works, that can carry the reel: the viewer understands the situation better than the concept, and its parts map meaningfully onto the technical concept. Do not reward catchy metaphors that break down immediately or teach the wrong mental model.",
       },
       [
         "No useful analogy. Any well-known analogy would substantially misrepresent the concept or provide no meaningful help.",
         "Forced or misleading analogy. A metaphor can be invented, but important parts of the mapping fail and could leave the viewer with the wrong understanding.",
         "Workable analogy. There is a reasonable well-known comparison that communicates the central idea, although its limits need careful handling.",
         "Strong analogy. A well-known thing maps naturally onto the concept's important components and would materially improve comprehension.",
-        "Exceptional analogy. A well-known thing whose defining trait is the concept's maps unusually cleanly onto the technical system and can carry the reel's analogy and its mapping without becoming inaccurate.",
+        "Exceptional analogy. A well-known situation whose one turn happens for the concept's own reason maps unusually cleanly onto the technical system and can carry the reel's analogy and its mapping without becoming inaccurate.",
       ],
     ),
     visual_potential: score(

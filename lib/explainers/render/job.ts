@@ -12,7 +12,7 @@ import type { IdeaModel } from '@/lib/explainers/ideas/generator';
 import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
 import { InjectionRun } from '@/lib/explainers/injection/recorder';
 import { catalogMissWatcher, CATALOG_MISS, PLANNER_LOOK, PLANNER_ROLE, restoreCatalog, trimCatalog } from '@/lib/explainers/injection/catalog';
-import { defaultExec, frameNumberOf, repairBuild, runBuild, type BuildDeps, type BuildOutcome, type Exec } from '@/lib/explainers/render/build';
+import { defaultExec, frameNumberOf, repairBuild, runBuild, transientNet, type BuildDeps, type BuildOutcome, type Exec } from '@/lib/explainers/render/build';
 import { finishSessionBTelemetry, rewriteSessionBTelemetry, SessionBTelemetry } from '@/lib/explainers/render/telemetry';
 import { CacheWarmGate, frameWorkerForLook, PICTURE_CHECK_FILE, runAgentSession, SCENE_BUILDER_AGENT, scrubbedEnv, storyboardLooks, TECH_FRAME_WORKER_AGENT, type AgentQuery, type FrameLook, type MainAgent, type SessionResult } from '@/lib/explainers/render/agent';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -56,11 +56,14 @@ import {
   addLintViolations,
   finishJob,
   getJob,
+  getJobCta,
   getTopic,
   listLintViolations,
+  jobSeq,
   recentHandoffs,
   recentOpeners,
   recordCost,
+  setJobCta,
   setJobHandoff,
   setJobOpener,
   setJobStage,
@@ -74,7 +77,8 @@ import { CaptionError, withHeliosLine, writeExplainerCaption, type CaptionDraft,
 import type { JevTransport } from '@/lib/reels/jev/runner';
 import { briefOpenerVoice, critterLooks, eventsFromDir, lintStoryboard, section, wearKit, wearReady } from '../../../explainers/lint/lint-storyboard.mjs';
 import { mountFrames } from '../../../explainers/world-kit/mount.mjs';
-import { HOOK_ID, lessonModule } from '../../../explainers/world-kit/frames.mjs';
+import { CTA_CHOICE, HOOK_ID, lessonModule, writeCloseLine } from '../../../explainers/world-kit/frames.mjs';
+import { ctaLine, pickCta } from '../../../explainers/world-kit/cta-bank.js';
 import { hasOpenerSfx, placeOpenerSfx } from '../../../explainers/world-kit/opener-sfx.mjs';
 import { HISTORY as OPENER_HISTORY, openerByKey, pickOpener } from '../../../explainers/world-kit/openers/bank.js';
 import { FALLBACK_HANDOFF, HANDOFF_FRAME, HANDOFF_HISTORY, handoffByKey, listField, pickHandoff } from '../../../explainers/world-kit/handoff-bank.js';
@@ -310,6 +314,35 @@ export async function assignHandoff(
   return pick;
 }
 
+/**
+ * The close's call to action for this job (Lucas, 2026-11-28): the line it already drew (its choice
+ * file, else the job's row), or the bank's next line in turn (by the job's seq; Lucas 2026-11-29: "Those closes need to rotate"), recorded on the job and written to assets/close.json. Then code writes it into SCRIPT.md as
+ * frame 8's line, so the voice says it and the captions show it; the director never writes it. Fail
+ * open: without the `cta` column or a seq, the pick hashed from the job id (the same for the same job).
+ */
+export async function assignCta(db: ExplainersDb, jobId: string, projectDir: string): Promise<string> {
+  const file = path.join(projectDir, CTA_CHOICE);
+  let line: string | null = null;
+  try {
+    line = ctaLine(JSON.parse(fs.readFileSync(file, 'utf8'))?.line);
+  } catch {
+    line = null;
+  }
+  if (!line) {
+    try {
+      line = ctaLine(await getJobCta(db, jobId)) ?? (pickCta((await jobSeq(db, jobId)) ?? jobId) as string);
+      await setJobCta(db, jobId, line);
+    } catch (error) {
+      if ((error as { code?: string })?.code !== '42703') console.warn(JSON.stringify({ event: 'cta_history_failed', error: error instanceof Error ? error.message : String(error) }));
+      line = line ?? (pickCta(jobId) as string);
+    }
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ line }, null, 1)}\n`);
+  writeCloseLine(projectDir);
+  return line;
+}
+
 /** A hand-off history error that is not the missing column: logged, never thrown (fail open). */
 function log42(error: unknown): void {
   console.warn(JSON.stringify({ event: 'handoff_history_failed', error: error instanceof Error ? error.message : String(error) }));
@@ -361,7 +394,9 @@ export function missingFrameNumbers(projectDir: string): number[] {
       if (n) present.add(Number(n));
     }
   }
-  return BEAT_NUMBERS.filter((n) => !present.has(n));
+  // The opener off (BRIEF.md says Off, settings opener_on, 2026-11-28): there is no frame 1 to wait for.
+  const off = (openerVoiceOf(projectDir, 'silent') as string) === 'off';
+  return BEAT_NUMBERS.filter((n) => !present.has(n) && !(off && n === 1));
 }
 
 /** True when every voiced frame (1–7) has its scene module in assets/frames, so the worker can mount and render them. */
@@ -1391,7 +1426,7 @@ export async function rebuildScene(
       frameEvents: eventsFromDir(path.join(ws.projectDir, 'assets', 'frames')),
       eventsTrack: fs.existsSync(path.join(ws.projectDir, EVENTS_TRACK)),
     });
-    const builtOnly = new Set(['narration_on_screen', 'opener_sfx', 'sound_events', 'sound_track', 'headword_term']);
+    const builtOnly = new Set(['narration_on_screen', 'opener_sfx', 'sound_events', 'sound_track']);
     const onScreen = (final.violations as LintViolation[]).filter((v) => builtOnly.has(v.rule) || /on-screen text/.test(v.detail));
     const violations = [...onScreen, ...(deps.hyperframesLint ?? runHyperframesLint)(ws.projectDir), ...(deps.boundsCheck ?? runBoundsCheck)(ws.projectDir)];
     const sheet = path.join(ws.projectDir, 'snapshots', 'contact-sheet.jpg');
@@ -1489,7 +1524,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
       ws = existing;
       log('resume', { jobId: job.id, from: point });
     } else {
-      ws = (deps.prepare ?? prepareWorkspace)({ jobsRoot: deps.jobsRoot, jobId: job.id, topic, sourceText, analogy, openerVoice: settings.opener_voice });
+      ws = (deps.prepare ?? prepareWorkspace)({ jobsRoot: deps.jobsRoot, jobId: job.id, topic, sourceText, analogy, openerVoice: settings.opener_voice, openerOn: settings.opener_on });
       await keepText('brief', read(path.join(ws.projectDir, 'BRIEF.md')));
     }
 
@@ -1603,13 +1638,21 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
     }
 
     // Frame 1's opener, drawn from the bank once the plan names the hero (EX3-102, EX3-128).
-    const opener = await assignOpener(db, job.id, ws.projectDir, { resuming, random: deps.random, hero: storyboardHero(storyboard), voice: openerVoiceOf(ws.projectDir, settings.opener_voice) });
+    // The opener off (BRIEF.md says Off, settings opener_on, 2026-11-28): no frame 1, so no opener is drawn.
+    const openerVoice = openerVoiceOf(ws.projectDir, settings.opener_voice);
+    const opener = (openerVoice as string) === 'off' ? null : await assignOpener(db, job.id, ws.projectDir, { resuming, random: deps.random, hero: storyboardHero(storyboard), voice: openerVoice });
     log('opener', { jobId: job.id, opener });
 
     // Frame 3's hand-off (4.3): a template from the bank that fits the plan (its hero, the mapped
     // parts and world sounds frame 3 names), never one of the last few reels'. Code builds frame 3.
     const handoff = await assignHandoff(db, job.id, ws.projectDir, storyboard, { resuming, random: deps.random });
     log('handoff', { jobId: job.id, handoff });
+
+    // The close's call to action (2026-11-28): a line from the bank, never the previous reel's, put
+    // into SCRIPT.md as frame 8's line by code (the voice says it, the close writes it).
+    const cta = await assignCta(db, job.id, ws.projectDir);
+    script = read(path.join(ws.projectDir, 'SCRIPT.md')) ?? script;
+    log('cta', { jobId: job.id, cta });
 
     // Checkpoint: deterministic lint, recorded, never blocking (E-07). The director already ran it in
     // session A and fixed what it could (its one fix round); an error still left is a reel warning
@@ -1833,7 +1876,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
       eventsTrack: fs.existsSync(path.join(ws.projectDir, EVENTS_TRACK)),
     });
     // The final pass records only what the checkpoint could not see: the built frames and sound.
-    const builtOnly = new Set(['narration_on_screen', 'opener_sfx', 'sound_events', 'sound_track', 'headword_term']);
+    const builtOnly = new Set(['narration_on_screen', 'opener_sfx', 'sound_events', 'sound_track']);
     const onScreen = (final.violations as LintViolation[]).filter((v) => builtOnly.has(v.rule) || /on-screen text/.test(v.detail));
     // Explainers 4.2, fail open: session B's builders and orchestrator had their one fix round, so
     // every check's leftover error is a reel warning and the reel still renders.
@@ -1870,6 +1913,8 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
         `Session B ended without a video (${b.subtype}${b.errors.length ? `: ${b.errors.join('; ')}` : ''}).${gap}`,
       );
     }
+    // the post-render net (render review 3): 1–3 frame transients become delivery warnings, never a block
+    await addLintViolations(db, job.id, groupWarnings(transientNet(ws.projectDir, log)));
     const track = recordMusicChoice(deps.jobsRoot, ws.projectDir);
     if (track) log('music', { jobId: job.id, track });
 

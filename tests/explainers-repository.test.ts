@@ -31,6 +31,7 @@ import {
   saveSetting,
   type ExplainersSettings,
 } from '@/lib/explainers/settings';
+import { REEL_SHAPE } from '@/lib/explainers/ideas/generator';
 import type { ExplainersDb } from '@/lib/explainers/db';
 
 import { schemaSql, scratchExplainersDb } from './explainers-pglite';
@@ -113,7 +114,7 @@ test('theme brief v1 is the E-14 text verbatim', async () => {
   assert.equal(await loadThemeBrief(db, 'v1'), expected);
 });
 
-test('theme briefs v2, v3 and v4 are the register text verbatim, and a new database starts on v4 (EX3-34, EX3-123)', async () => {
+test('theme briefs v2 to v6 are the register text verbatim, and a new database starts on v6 (EX3-34, EX3-123, Teaching 2.0, audience 2026-11-29)', async () => {
   const { db } = await scratchExplainersDb();
   const register = fs.readFileSync(path.join(process.cwd(), 'planning', 'Explainer Reels', 'DECISIONS.md'), 'utf8');
   const between = (from: string, to: string) => {
@@ -121,10 +122,37 @@ test('theme briefs v2, v3 and v4 are the register text verbatim, and a new datab
     assert.ok(start >= 0, from);
     return register.slice(start + from.length, register.indexOf(to, start)).trim();
   };
-  const v4 = between('### Theme brief v4\n\n', '\n\n### Theme brief v3');
+  const v6 = between('### Theme brief v6\n\n', '\n\n### Theme brief v5');
+  const v5 = between('### Theme brief v5 (superseded by v6, the audience, Lucas 2026-11-29; kept because existing databases still hold it)\n\n', '\n\n### Theme brief v4');
+  const v4 = between('### Theme brief v4 (superseded by v5, Teaching 2.0; kept because existing databases still hold it)\n\n', '\n\n### Theme brief v3');
   const v3 = between('### Theme brief v3 (superseded by v4, EX3-123; kept because existing databases still hold it)\n\n', '\n\n### Theme brief v2');
-  const v2 = between('### Theme brief v2 (superseded by v3; kept because existing databases still hold it)\n\n', '\n\n### Idea scoring v4');
+  const v2 = between('### Theme brief v2 (superseded by v3; kept because existing databases still hold it)\n\n', '\n\n### Idea scoring v5');
+  assert.equal(await loadThemeBrief(db, 'v6'), v6);
+  // v6 is v5 with the audience Lucas set (2026-11-29); "Skew toward AI" and the rest stay.
+  assert.equal(
+    v6,
+    v5.replace(
+      'help a broad business audience understand how modern software, computer science, and AI systems work. The audience ranges from nontechnical business owners and operators to technically curious professionals. Assume intelligence, but do not assume',
+      'help people get better at AI by understanding how AI and the software around it work. The audience is non-technical though technically curious Americans aged 15 to 45 who want to understand AI, use it and build with it: at school, in their work, whether they run a business or work for one, in everyday life, and in their hobbies and own projects. Assume intelligence and curiosity, but do not assume',
+    ),
+  );
+  assert.notEqual(v6, v5);
+  assert.match(v6, /Skew toward AI\./);
+  assert.doesNotMatch(v6, /broad business audience/);
+  assert.equal(await loadThemeBrief(db, 'v5'), v5);
   assert.equal(await loadThemeBrief(db, 'v4'), v4);
+  // v5 is v4 with one lesson per reel in place of "scope aggressively" (the term rule's scope reaches the layers the viewer
+  // knows), and the reel shape's analogy as one well-known everyday situation whose turn shows the payload.
+  assert.equal(
+    v5,
+    v4
+      .replace('Scope every idea aggressively. One reel', 'Scope every idea to one lesson. One reel')
+      .replace('one well-known analogy whose defining trait is the concept, that can carry the reel', 'one well-known everyday situation whose turn shows the payload, that can carry the reel'),
+  );
+  assert.notEqual(v5, v4);
+  assert.ok(v5.includes(REEL_SHAPE.replace('a one-line definition as the anchor', 'one plain definition')), 'the brief states the reel shape the prompts use');
+  assert.match(v5, /Do not cram several lessons into one reel\./);
+  assert.doesNotMatch(v5, /aggressively|defining trait/);
   assert.equal(await loadThemeBrief(db, 'v3'), v3);
   // v4 is v3 with the reel shape's analogy as a well-known one whose defining trait is the concept.
   assert.equal(v4, v3.replace('one everyday analogy that can carry the whole reel as a single scene', 'one well-known analogy whose defining trait is the concept, that can carry the reel'));
@@ -134,7 +162,7 @@ test('theme briefs v2, v3 and v4 are the register text verbatim, and a new datab
   assert.match(v3, /Skew toward AI\./);
   assert.match(v3, /about a minute/);
   assert.doesNotMatch(v3, /caveat|45-second|accurately in 45 seconds/);
-  assert.equal((await loadSettings(db)).theme_brief_version, 'v4');
+  assert.equal((await loadSettings(db)).theme_brief_version, 'v6');
 });
 
 test('settings validate before they are stored', async () => {

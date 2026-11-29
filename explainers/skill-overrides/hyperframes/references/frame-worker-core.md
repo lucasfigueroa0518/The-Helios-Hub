@@ -15,8 +15,7 @@ their files.
 `craft.md`, `house-style.md`, `minimums.md` and `frame.md` are already in your context: never Read
 them again. Read:
 1. Your **packet**: your frame's storyboard block (its `look`, `scene`, `voiceover`, `ground`,
-   `shots:` with each shot's size, subject, cue, angle and why, and any cast, place and carry; frame
-   3's `definition:` and `part_of_speech:`).
+   `shots:` with each shot's size, subject, cue, angle and why, and any cast, place and carry).
 2. `STORYBOARD.md`'s `## Visual arc` and `## Anchor scene`, read only: the film your frame belongs to
    and the world it draws from.
 3. Your timing file, `assets/timing/<frame id>.json`: every word's start and end in frame seconds.

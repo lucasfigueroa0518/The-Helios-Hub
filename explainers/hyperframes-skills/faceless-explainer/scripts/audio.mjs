@@ -183,6 +183,39 @@ function runGenerate(argv) {
   }
   if (!lines.length) console.error("· no SCRIPT.md — silent film (BGM only)");
 
+  // --missing-only (2026-11-28): voice only the SCRIPT.md lines with no voice yet, keep every voice
+  // and the bed already made, and merge. The build runs it when a line came back without a voice,
+  // so one failed line never leaves a silent, caption-less frame.
+  if (argv.includes("--missing-only")) {
+    const neutral = neutralPath(outPath);
+    let prev = { voices: [] };
+    try {
+      prev = JSON.parse(readFileSync(neutral, "utf8"));
+    } catch (err) {
+      if (err.code !== "ENOENT") die(`${neutral} does not parse: ${err.message}`);
+    }
+    const have = new Set((prev.voices ?? []).map((v) => String(v.id)));
+    const missing = lines.filter((l) => !have.has(String(l.id)));
+    if (!missing.length) {
+      console.log("✓ audio generate --missing-only: every line has a voice");
+      return;
+    }
+    const request = { provider: "auto", speed: flag(argv, "speed", "1.0"), lines: missing, bgm: { mode: "none" } };
+    if (userVoice) request.voice = userVoice;
+    runEngine({ request, hyperframesDir, neutral, only: "tts" }, die);
+    const fresh = JSON.parse(readFileSync(neutral, "utf8"));
+    const made = new Map((fresh.voices ?? []).map((v) => [String(v.id), v]));
+    const voices = [...(prev.voices ?? []).filter((v) => !made.has(String(v.id))), ...made.values()].sort((x, y) =>
+      String(x.id).localeCompare(String(y.id)),
+    );
+    const merged = { ...fresh, voices };
+    writeFileSync(neutral, JSON.stringify(merged));
+    const meta = keepHostAudio(toProductLaunchMeta(merged), previousHostAudio(outPath, hyperframesDir, die));
+    writeFileSync(outPath, JSON.stringify(meta, null, 2));
+    console.log(`✓ audio generate --missing-only: voiced ${[...made.keys()].join(", ") || "nothing"} → ${outPath}`);
+    return;
+  }
+
   // BGM mood: storyboard `music:` → message → arc → default. `mode: retrieve` is
   // strict here (no wait-bgm step downstream).
   const query = (g.extra && g.extra.music) || g.message || g.arc || "calm cinematic underscore";

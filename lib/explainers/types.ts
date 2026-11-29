@@ -133,6 +133,10 @@ export type AnalogyCandidate = {
   name: string;
   explanation: string;
   mapping: AnalogyMapping[];
+  /** Where the everyday thing stops matching the concept (analogy-writer-v15, EX4-192): the reel never leans on it. */
+  breaks?: string;
+  /** Rows the per-row gate found untrue and code cut (EX4-192): never staged or said. */
+  cut?: AnalogyMapping[];
   scene?: string;
   elements?: AnalogyElement[];
   process?: string;
@@ -145,11 +149,17 @@ export type AnalogyCandidate = {
   actor?: string;
 };
 
-/** Jev's three gates per candidate (explainers-analogy-gates-v1, EX3-124), in question order. */
-export const ANALOGY_GATE_KEYS = ['false_mapping', 'is_the_system', 'real_names'] as const;
+/** Jev's whole-analogy gates per candidate (explainers-analogy-gates-v4, EX4-192; Teaching 2.0), in question order. */
+export const ANALOGY_GATE_KEYS = ['false_cause', 'is_the_system', 'real_names', 'lost_opening', 'loose_detail', 'no_layer', 'misread_word'] as const;
 export type AnalogyGateKey = (typeof ANALOGY_GATE_KEYS)[number];
-/** Jev's probability of "yes" per gate; a candidate fails a gate at or above ANALOGY_GATE_MAX. */
-export type AnalogyGates = Record<AnalogyGateKey, number>;
+/** The gate that judges truth against the Lesson (with the per-row check); the fallback ranks on it first. */
+export const ANALOGY_TRUTH_KEYS = ['false_cause'] as const;
+/**
+ * Jev's probability of "yes" per gate; a candidate fails a gate at or above ANALOGY_GATE_MAX. `rows` is the
+ * per-row false-part probability (explainers-analogy-row-gate-v1), in mapping order. Notes from gates v1/v2 hold
+ * `false_mapping` instead; their writer version is stale, so they are never picked again.
+ */
+export type AnalogyGates = Record<AnalogyGateKey, number> & { rows?: number[] };
 
 /** One writer call and its verdicts. `analogy` is null when the reply could not be read. */
 export type AnalogyTry = {
@@ -162,9 +172,9 @@ export type AnalogyTry = {
 
 /** Jev's comparison of two passing candidates, asked twice with the order swapped (EX3-124). */
 export type AnalogyComparison = {
-  /** p(the first is more repeatable than the second), the first order. */
+  /** p(the first teaches a newcomer more clearly than the second), the first order. */
   first_over_second: number;
-  /** p(the second is more repeatable than the first), the swapped order. */
+  /** p(the second teaches a newcomer more clearly than the first), the swapped order. */
   second_over_first: number;
   /** (first_over_second + 1 − second_over_first) / 2: the first wins at 0.5 or more. */
   first_score: number;
@@ -194,9 +204,9 @@ export type AnalogyNote =
   | { version: string; error: string; failed_at: string };
 
 /**
- * Lesson altitude (ideas-coverage PLAN.md, Contract): `unfamiliar` (the definition and how it works is the payload),
- * `familiar` (the definition is an anchor; the payload is the mechanism, cause or failure behind it), `embedded`
- * (placed in its system around the definition).
+ * Lesson altitude (ideas-coverage PLAN.md, Contract; EX4-190): the definition is always a one-line anchor. `unfamiliar`
+ * (how it works is the payload), `familiar` (the payload is the mechanism, cause, failure or connection behind the word),
+ * `embedded` (the payload is the concept's job in the system the viewer knows).
  */
 export const LESSON_ALTITUDES = ['unfamiliar', 'familiar', 'embedded'] as const;
 export type LessonAltitude = (typeof LESSON_ALTITUDES)[number];

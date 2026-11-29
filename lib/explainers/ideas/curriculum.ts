@@ -3,8 +3,7 @@ import { SYLLABUS, type SyllabusTopic } from '@/lib/explainers/ideas/syllabus';
 
 /**
  * The curriculum (Lucas, 2026-11-21): the fixed syllabus (syllabus.ts) in teaching order. The nightly idea cycle asks
- * it for the next topics to write, fundamentals first; the generator writes one idea per assigned topic and delivers
- * its angle. Scores stay quality gates; `rank` decides the order (topics.syllabus_rank, POOL_ORDER_BY). Pure: no
+ * it for the next topics to write, fundamentals first; the generator writes one idea per assigned topic from its term. Scores stay quality gates; `rank` decides the order (topics.syllabus_rank, POOL_ORDER_BY). Pure: no
  * database, no model.
  *
  * Teaching order is the file's AI topics and its CS topics, each in file order, woven together so CS topics come
@@ -12,7 +11,7 @@ import { SYLLABUS, type SyllabusTopic } from '@/lib/explainers/ideas/syllabus';
  * (the file groups CS into its own level and units). A topic still never comes before one it requires.
  */
 
-/** A syllabus topic (term, kind, angle, requires, aka) with its place in the curriculum. */
+/** A syllabus topic (term, kind, requires, aka) with its place in the curriculum. */
 export type CurriculumTopic = SyllabusTopic & {
   /** Position in the teaching order, 0-based. */
   rank: number;
@@ -46,7 +45,8 @@ export function weave(topics: readonly Placed[]): Placed[] {
     out.push(t);
   };
   while (queues.ai.length || queues.cs.length) {
-    const kind = queues.cs.length && (!queues.ai.length || cs < share * (out.length + 1)) ? 'cs' : 'ai';
+    // AI leads (the audience comes for AI, EX4-191); CS keeps its share from the second topic on
+    const kind = queues.cs.length && (!queues.ai.length || cs < share * out.length) ? 'cs' : 'ai';
     place(queues[kind][0]!);
   }
   return out;

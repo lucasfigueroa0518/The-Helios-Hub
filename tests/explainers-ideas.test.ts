@@ -10,7 +10,7 @@ import test from 'node:test';
 import type { EntryType, Questions, SystemOneResult } from '@typesafe-ai/sdk';
 
 import type { ExplainersDb } from '@/lib/explainers/db';
-import { analogyCheckProblems, analogyMarkdown, ANALOGY_GATE_MAX, compareScore, gateMisses, GOLDEN_HIDE_AT, normalizeAnalogyName, sameAnalogy, sentenceCount, topicAnalogy } from '@/lib/explainers/ideas/analogy';
+import { analogyCheckProblems, analogyMarkdown, ANALOGY_GATE_MAX, cutFalseRows, cutRowMiss, leastBadAnalogy, MIN_TRUE_ROWS, compareScore, gateMisses, GOLDEN_HIDE_AT, normalizeAnalogyName, sameAnalogy, sentenceCount, topicAnalogy, wordCount } from '@/lib/explainers/ideas/analogy';
 import { chooseGap, gapCheckProblems, gapMarkdown, gapMisses, gapTotal, MAX_GAP_PASSES, pickGap, topicGap, topicGapNote } from '@/lib/explainers/ideas/gap';
 import { addAndEvaluateTopics, runIdeaCycle } from '@/lib/explainers/ideas/cycle';
 import {
@@ -21,6 +21,10 @@ import {
 import {
   ANALOGY_CALLS,
   ANALOGY_SCHEMA,
+  ANALOGY_WORDS,
+  MAX_ANALOGY_ROWS,
+  MIN_ANALOGY_ROWS,
+  PAYLOAD_RULE,
   ANALOGY_WRITER_INSTRUCTIONS,
   analogyWriterSystem,
   GOLDEN_ANALOGIES,
@@ -67,6 +71,7 @@ import { saveSetting } from '@/lib/explainers/settings';
 import { GAP_KEYS, type AnalogyCandidate, type AnalogyNote, type GapCandidate, type GapNote, type GapScores, type IdeaScoreKey } from '@/lib/explainers/types';
 import type { JevTransport } from '@/lib/reels/jev/runner';
 
+import { BEAT_SHEET } from '../explainers/lint/lint-storyboard.mjs';
 import { scratchExplainersDb } from './explainers-pglite';
 
 type Scores = Record<IdeaScoreKey, number>;
@@ -88,12 +93,13 @@ type Call = { set: string; keys: string[]; state: Record<string, unknown> };
 /** A named analogy that passes the code checks; `n` is the writer call that wrote it (1, 2, 3). */
 const candidate = (n: number): AnalogyCandidate => ({
   name: `Thing ${n}`,
-  explanation: `Thing ${n} rings when something happens. Nobody has to keep checking.`,
+  explanation: `Thing ${n} rings the moment something happens at the front door, so nobody in the house has to keep walking over to check. Everyone hears it and knows to go look.`,
   mapping: [
     { analogy: `thing ${n}`, concept: 'the real part' },
     { analogy: 'other', concept: 'another part' },
     { analogy: 'the bell', concept: 'the signal' },
   ],
+  breaks: 'It never says why it rang.',
 });
 
 /** A gap candidate that passes the code checks: 26 words, ends on its question, no term, nothing from the analogy. */
@@ -107,9 +113,9 @@ const gapLine = (n: number, attempt = 1): GapCandidate => ({
 type JevAnswers = {
   /** p(the golden example teaches the topic's concept); default 0.1. */
   golden?: (concept: string, title: string) => number;
-  /** The three gates' p per candidate, by the analogy text Jev reads (its name is the first line); default all 0.1. */
-  gates?: (analogy: string) => Partial<Record<'false_mapping' | 'is_the_system' | 'real_names', number>>;
-  /** p(a is more repeatable than b), by the two analogy texts; default 0.5. */
+  /** The row and whole-analogy gates' p per candidate, by the analogy text Jev reads (its name is the first line); default all 0.1. */
+  gates?: (analogy: string) => Partial<Record<'false_part' | 'false_cause' | 'is_the_system' | 'real_names', number>>;
+  /** p(a teaches a newcomer more clearly than b), by the two analogy texts; default 0.5. */
   compare?: (a: string, b: string) => number;
   gap?: (line: string) => number;
   falseClaim?: (line: string) => number;
@@ -137,8 +143,10 @@ function stubJev(scores: Record<string, Scores>, same: [string, string][] = [], 
           ? 'gate'
           : keys[0] === 'same_concept'
             ? 'golden'
-            : keys[0] === 'false_mapping'
+            : keys[0] === 'false_cause'
               ? 'analogy_gates'
+            : keys[0] === 'false_part'
+              ? 'analogy_row'
               : keys[0] === 'a_over_b'
                 ? 'compare'
             : keys[0] === 'false_claim'
@@ -153,8 +161,8 @@ function stubJev(scores: Record<string, Scores>, same: [string, string][] = [], 
       for (const key of keys) {
         if (setId === 'golden') {
           answers[key] = { type: 'noul', noul: golden(s.example_concept as string, s.topic_title as string) };
-        } else if (setId === 'analogy_gates') {
-          answers[key] = { type: 'noul', noul: gates(s.analogy as string)[key as 'false_mapping'] ?? 0.1 };
+        } else if (setId === 'analogy_gates' || setId === 'analogy_row') {
+          answers[key] = { type: 'noul', noul: gates(s.analogy as string)[key as 'false_cause'] ?? 0.1 };
         } else if (setId === 'compare') {
           answers[key] = { type: 'noul', noul: compare(s.a as string, s.b as string) };
         } else if (setId === 'gap') {
@@ -327,7 +335,7 @@ test('both calls use structured outputs, never forced tool use, and cache the st
   const idea = ideaGeneratorParams({
     model: 'claude-sonnet-5-5',
     themeBrief: 'BRIEF',
-    topics: [{ term: 'inference', kind: 'ai', angle: 'Why is answering cheaper than training?', takeaway: 'Answering runs the question through the model once.', level: 1, levelName: 'What AI is', unitName: 'What AI is', requires: ['model training'] }],
+    topics: [{ term: 'inference', kind: 'ai', level: 1, levelName: 'What AI is', unitName: 'What AI is', requires: ['model training'] }],
     pool: [{ topic_title: 'p', topic_scope: 'ps' }],
     archived: [{ topic_title: 'r', topic_scope: 'rs' }],
   });
@@ -372,12 +380,12 @@ test('hand-added topics are scored, gated, and ranked', async () => {
   const { db } = await scratchExplainersDb();
   const results = await seedPool(db, [
     ['API call', STRONG],
-    ['React', GOOD],
+    ['RAG', GOOD],
     ['Everything about agents', BROAD],
   ]);
   assert.deepEqual(results.map((r) => r.evaluation.outcome), ['entered_pool', 'entered_pool', 'rejected_gates']);
-  // React is a syllabus topic, so it leads the pool (POOL_ORDER_BY: syllabus first); API call is off the syllabus.
-  assert.deepEqual((await listPool(db)).map((t) => [t.title, t.syllabus_rank != null]), [['React', true], ['API call', false]]);
+  // RAG is a syllabus topic, so it leads the pool (POOL_ORDER_BY: syllabus first); API call is off the syllabus.
+  assert.deepEqual((await listPool(db)).map((t) => [t.title, t.syllabus_rank != null]), [['RAG', true], ['API call', false]]);
   const broad = (await listTopics(db, ['rejected']))[0];
   assert.match(broad.reject_reason ?? '', /teachability_45s, accuracy_under_simplification/);
 });
@@ -417,14 +425,15 @@ test('Jev logs and costs land in the explainers tables', async () => {
       WHERE vendor = 'jev' GROUP BY component ORDER BY component`,
   );
   // First topic: 2 scoring calls (empty history, no gate). Second: 1 gate + 2 scoring.
-  // Both made the pool, so each also had its 13 golden examples matched, its 2 named analogies gated
+  // Both made the pool, so each had its 2 named analogies gated (no golden match since writer v18)
   // and compared both ways (EX3-123, EX3-124). 4.3: no curiosity gap is written in the idea phase. Ideas coverage:
-  // each topic that makes the pool also gets the altitude check (one idea_scoring call each).
-  assert.equal(logs[0].n, 41);
+  // each topic that makes the pool also gets the altitude check (one idea_scoring call each). Gates v3 (EX4-192):
+  // each gated analogy also gets one row-gate call per mapping row (3 rows: 12 more).
+  assert.equal(logs[0].n, 27);
   assert.deepEqual(costs, [
     { component: 'analogy_compare', n: 4 },
     { component: 'analogy_gates', n: 4 },
-    { component: 'analogy_golden_match', n: 26 },
+    { component: 'analogy_row_gate', n: 12 },
     { component: 'duplicate_gate', n: 1 },
     { component: 'idea_scoring', n: 6 },
   ]);
@@ -448,8 +457,9 @@ test('duplicate of a pool topic: Stage 2 finds it in batches of five, the better
     calls.map((c) => [c.set, c.keys.length]),
     [
       ['gate', 1], ['pairs', 5], ['pairs', 2], ['scoring', 1], ['scoring', 6], ['altitude', 1],
-      ...Array.from({ length: 13 }, () => ['golden', 1]),
-      ['analogy_gates', 3], ['analogy_gates', 3], ['compare', 1], ['compare', 1],
+      // Gates v4 (EX4-192, Teaching 2.0): both candidates' rows first, then each whole analogy (three gates) with its false rows cut.
+      ...Array.from({ length: 3 }, () => ['analogy_row', 1]), ['analogy_gates', 7], ...Array.from({ length: 3 }, () => ['analogy_row', 1]), ['analogy_gates', 7],
+      ['compare', 1], ['compare', 1],
     ],
   );
   const loser = (await listTopics(db, ['displaced']))[0];
@@ -769,20 +779,31 @@ test('the worker retries a failed or thrown night after the delay, at most twice
 const registerText = () => fs.readFileSync(path.join(process.cwd(), 'planning', 'Explainer Reels', 'DECISIONS.md'), 'utf8');
 
 test('analogy writer v8 is the golden-set prompt, with the no-real-names line and JSON output (EX3-123)', () => {
-  assert.equal(ANALOGY_WRITER_VERSION, 'analogy-writer-v13');
+  assert.equal(ANALOGY_WRITER_VERSION, 'analogy-writer-v20');
   assert.equal(ANALOGY_CALLS, 2);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /^You write the analogy at the heart of a one-minute "AI 101" reel/);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /Your goal is the highest-retention analogy for the concept: one a viewer gets at once, remembers a week later, and repeats to a friend\./);
+  // Teaching 2.0: the newcomer's understanding first, remembering second.
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /Your goal is the analogy a newcomer hearing it once would understand at once: the most direct comparison, never the most inventive one\./);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- Its name is the whole picture\./);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- It is one idea, not a scene\./);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- That thing's single defining trait is the concept's defining trait\./);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- It shows what the Lesson says the viewer leaves with: the concept working, or, when the Lesson is a cause or a failure, that happening\. Other limits and edge cases stay out\./);
+  // Render review 2 (Lucas, 2026-11-28): no person assumed; the turn may be the thing doing its job; the concept's own everyday form first.
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /HARD CONSTRAINT: it is one known situation or thing, .*\(what it gives or gets done\).* It needs no person or character;.* the one moment that shows the Lesson's cause\. By default it is the thing doing its job.* only when the Lesson is about a failure\. It is never a plot or a mistake invented to make something happen\./);
+  assert.doesNotMatch(ANALOGY_WRITER_INSTRUCTIONS, /someone in it|known role|at risk|goes wrong/);
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /HARD CONSTRAINT: the turn happens for the same reason the Lesson gives/);
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /when the concept itself has an everyday form outside technology, that form, shown doing its job, is the analogy to reach for first\./);
+  assert.doesNotMatch(ANALOGY_WRITER_INSTRUCTIONS, /never the concept itself/);
+  // Gates v3 (EX4-192): true where it maps, honest where it breaks, judged against the Lesson; a third call hears why.
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /HARD CONSTRAINT: it is true where it maps and honest where it breaks, judged against the Lesson/);
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /HARD CONSTRAINT: when the message lists rejected analogies with why each failed, write a new analogy free of those faults\./);
+  assert.equal(
+    analogyWriterUserMessage('RAG', 'Explain RAG.', null, {}, [{ name: 'The librarian', misses: ['it shows the lesson happening for a different reason than the real one'] }]),
+    'Concept: RAG\nLearning objective: Explain RAG.\nRejected analogies (write a new one free of these faults):\n- The librarian: it shows the lesson happening for a different reason than the real one',
+  );
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /- It names no real company, store or product, no real person, and no character from a film, show or book\./);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /They show the standard, not a template/);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /Return JSON matching the schema: name, explanation \(two or three sentences\), and mapping \(three to six rows, most important first/);
+  assert.doesNotMatch(ANALOGY_WRITER_INSTRUCTIONS, /<examples>|They show the standard/);
+  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /Return JSON matching the schema: name, explanation \(two or three sentences, 30 to 38 words, spoken: the reel's voice says it nearly as written, so it holds no symbols and no labels in brackets\), mapping \(two to four rows, the turn first, and only parts the explanation itself shows/);
   // The staged-scene writer's machinery is gone.
   assert.doesNotMatch(ANALOGY_WRITER_INSTRUCTIONS, /\bhook\b|critter|HARD CONSTRAINTS|candidates as JSON|<theme_brief>/);
-  assert.deepEqual([...ANALOGY_SCHEMA.required], ['name', 'explanation', 'mapping']);
+  assert.deepEqual([...ANALOGY_SCHEMA.required], ['name', 'explanation', 'mapping', 'breaks']);
   assert.deepEqual([...ANALOGY_SCHEMA.properties.mapping.items.required], ['analogy', 'concept']);
 });
 
@@ -795,17 +816,13 @@ test("the golden set is Lucas's thirteen, verbatim, and the register holds the s
   const block = /### Golden analogies \(analogy-writer-v8\)\n[\s\S]*?```\n([\s\S]+?)\n```/.exec(registerText());
   assert.ok(block, 'the register has the golden set block');
   assert.equal(block![1], GOLDEN_ANALOGIES.map(goldenExample).join('\n\n'));
-  // Every example is in the prompt when Jev hides none.
-  const system = analogyWriterSystem([]);
-  for (const g of GOLDEN_ANALOGIES) assert.ok(system.includes(goldenExample(g)), g.name);
-  assert.ok(!system.includes('{EXAMPLES}'));
+  // v18 (Lucas, 2026-11-28, "A"): the set is reference only; no example is in the writer's prompt.
+  const system = analogyWriterSystem();
+  for (const g of GOLDEN_ANALOGIES) assert.ok(!system.includes(g.name), g.name);
+  assert.ok(!system.includes('{EXAMPLES}') && !system.includes('<examples>'));
 });
 
-test('hiding: a golden example Jev matched is left out of the prompt, the others stay', () => {
-  const system = analogyWriterSystem(['webhook', 'RAG']);
-  assert.ok(!system.includes('The restaurant buzzer'));
-  assert.ok(!system.includes('The open-book exam'));
-  assert.ok(system.includes('The club bouncer'));
+test('no golden match runs: with no examples in the prompt, nothing is hidden (v18)', () => {
   assert.equal(GOLDEN_HIDE_AT, 0.5);
 });
 
@@ -817,7 +834,7 @@ test('the analogy writer is Opus-ready: structured output, the cached golden pro
   const system = params.system as { text: string; cache_control?: unknown }[];
   assert.equal(system.length, 1);
   assert.ok(system[0].cache_control, 'the golden prompt carries the breakpoint');
-  assert.equal(system[0].text, analogyWriterSystem([]));
+  assert.equal(system[0].text, analogyWriterSystem());
   assert.ok(!system[0].text.includes('Explain webhooks'));
   assert.equal(params.messages[0].content, 'Concept: webhook\nLearning objective: Explain webhooks.');
   assert.equal(analogyWriterUserMessage('RAG', 'Explain RAG.'), 'Concept: RAG\nLearning objective: Explain RAG.');
@@ -825,8 +842,8 @@ test('the analogy writer is Opus-ready: structured output, the cached golden pro
 });
 
 test('the writer reply: a name, an explanation and a mapping, or the call fails', async () => {
-  const reply = { name: ' The restaurant buzzer ', explanation: 'It buzzes. You stop asking.', mapping: [{ analogy: ' the buzzer ', concept: 'the webhook call' }] };
-  assert.deepEqual(parseAnalogy(reply), { name: 'The restaurant buzzer', explanation: 'It buzzes. You stop asking.', mapping: [{ analogy: 'the buzzer', concept: 'the webhook call' }] });
+  const reply = { name: ' The restaurant buzzer ', explanation: 'It buzzes. You stop asking.', mapping: [{ analogy: ' the buzzer ', concept: 'the webhook call' }], breaks: ' A buzzer carries no message. ' };
+  assert.deepEqual(parseAnalogy(reply), { name: 'The restaurant buzzer', explanation: 'It buzzes. You stop asking.', mapping: [{ analogy: 'the buzzer', concept: 'the webhook call' }], breaks: 'A buzzer carries no message.' });
   assert.throws(() => parseAnalogy({ candidates: [] }), /a name, an explanation and a mapping/);
   const calls: unknown[] = [];
   const client = {
@@ -842,13 +859,22 @@ test('the writer reply: a name, an explanation and a mapping, or the call fails'
   assert.equal(out.candidate.name, 'Thing 1');
 });
 
-test('the code checks: two or three sentences, three to six rows, the term never in the name or the analogy side', () => {
+test('the code checks: two or three sentences of 30 to 38 words, two to four rows, the term never in the name or the analogy side', () => {
   assert.equal(sentenceCount('Without it, you ask the host "is my table ready?" every two minutes. With it, the buzzer goes off.'), 2);
   assert.equal(sentenceCount('One. Two. Three. Four.'), 4);
   assert.deepEqual(analogyCheckProblems(candidate(1), 'webhook'), []);
   assert.match(analogyCheckProblems({ ...candidate(1), explanation: 'Just one.' }, 'webhook').join(), /1 sentences \(2 or 3\)/);
   assert.match(analogyCheckProblems({ ...candidate(1), explanation: 'One. Two. Three. Four.' }, 'webhook').join(), /4 sentences/);
-  assert.match(analogyCheckProblems({ ...candidate(1), mapping: candidate(1).mapping.slice(0, 2) }, 'webhook').join(), /2 rows \(3 to 6\)/);
+  assert.deepEqual([MIN_ANALOGY_ROWS, MAX_ANALOGY_ROWS], [2, 4]);
+  assert.deepEqual(analogyCheckProblems({ ...candidate(1), mapping: candidate(1).mapping.slice(0, 2) }, 'webhook'), []);
+  assert.match(analogyCheckProblems({ ...candidate(1), mapping: candidate(1).mapping.slice(0, 1) }, 'webhook').join(), /1 rows \(2 to 4\)/);
+  assert.match(analogyCheckProblems({ ...candidate(1), mapping: [...candidate(1).mapping, { analogy: 'x', concept: 'y' }, { analogy: 'z', concept: 'w' }] }, 'webhook').join(), /5 rows \(2 to 4\)/);
+  // Teaching 2.0: the explanation is beat 4's spoken length, counted as the storyboard lint counts words.
+  assert.equal(wordCount(candidate(1).explanation), 31);
+  assert.equal(wordCount('A dash — splits — words, and "quoted" words count.'), 8);
+  assert.match(analogyCheckProblems({ ...candidate(1), explanation: 'It rings when something happens. Nobody has to keep checking.' }, 'webhook').join(), /its explanation is 10 words \(30 to 38\)/);
+  const long = `${candidate(1).explanation} ${'And then it keeps ringing for a while longer.'}`;
+  assert.match(analogyCheckProblems({ ...candidate(1), explanation: long }, 'webhook').join(), /its explanation is 40 words \(30 to 38\)/);
   assert.match(analogyCheckProblems({ ...candidate(1), mapping: [...candidate(1).mapping, { analogy: 'x', concept: '' }] }, 'webhook').join(), /missing a side/);
   assert.match(analogyCheckProblems({ ...candidate(1), name: 'The webhook bell' }, 'webhook').join(), /its name says the term "webhook"/);
   assert.match(analogyCheckProblems({ ...candidate(1), mapping: [{ analogy: 'the webhook bell', concept: 'x' }, ...candidate(1).mapping] }, 'webhook').join(), /analogy side says the term/);
@@ -856,14 +882,56 @@ test('the code checks: two or three sentences, three to six rows, the term never
   assert.deepEqual(analogyCheckProblems({ ...candidate(1), mapping: [{ analogy: 'the bell', concept: 'the webhook call' }, ...candidate(1).mapping] }, 'webhook'), []);
 });
 
+test('gates v3 cut a false row and keep the analogy, unless it is the core or too few true rows are left (EX4-192)', () => {
+  const rows = candidate(1).mapping;
+  assert.equal(MIN_TRUE_ROWS, 2);
+  // A false third row is cut; the analogy passes on its two true rows.
+  const one = cutFalseRows(rows, [0.1, 0.2, 0.8]);
+  assert.deepEqual(one.kept, rows.slice(0, 2));
+  assert.deepEqual(one.cut, [rows[2]]);
+  assert.deepEqual(one.misses, []);
+  // The first row is the turn: false there fails the analogy.
+  assert.match(cutFalseRows(rows, [0.7, 0.1, 0.1]).misses.join(), /first row, the turn, is untrue/);
+  // Two of three false: one true row is too few.
+  assert.match(cutFalseRows(rows, [0.1, 0.9, 0.9]).misses.join(), /only 1 true row would be left/);
+  // Nothing false: nothing cut.
+  assert.deepEqual(cutFalseRows(rows, [0.1, 0.1, 0.1]), { kept: rows, cut: [], misses: [] });
+  // The brief names where it breaks and the cut rows, so the director never stages them.
+  const md = analogyMarkdown({ ...candidate(1), mapping: one.kept, cut: one.cut });
+  assert.match(md, /Where it stops matching: It never says why it rang\. The reel never leans on this\./);
+  assert.match(md, /Cut as untrue \(never staged or said\):\n- the bell: the signal/);
+  // Where it breaks is a code check.
+  assert.match(analogyCheckProblems({ ...candidate(1), breaks: ' ' }, 'webhook').join(), /does not say where it stops matching/);
+});
+
+test('nothing passes: the fallback ranks truth first and ships the pick with its false rows cut, named for the fix pass (EX4-192)', () => {
+  const g = (over: Partial<Record<string, number>>, rows: number[]) => ({ false_cause: 0.1, is_the_system: 0.1, real_names: 0.1, lost_opening: 0.1, loose_detail: 0.1, no_layer: 0.1, misread_word: 0.1, ...over, rows });
+  const core = { ...candidate(1), mapping: candidate(1).mapping.slice(1), cut: [candidate(1).mapping[0]] };
+  const cause = { ...candidate(2) };
+  const cutOne = { ...candidate(3), mapping: candidate(3).mapping.slice(0, 2), cut: [candidate(3).mapping[2]] };
+  const note = {
+    version: 'analogy-writer-v20',
+    golden_hidden: [],
+    // A false core and a false cause each lose to a real name with one cut row: truth comes first.
+    candidates: [
+      { analogy: core, gates: g({}, [0.9, 0.1, 0.1]), misses: ['core'] },
+      { analogy: cause, gates: g({ false_cause: 0.8 }, [0.1, 0.1, 0.1]), misses: ['cause'] },
+    ],
+    third: { analogy: cutOne, gates: g({ real_names: 0.9 }, [0.1, 0.1, 0.9]), misses: ['it names a real brand, person or character'] },
+    below_bar: true as const,
+    checked_at: 'now',
+  };
+  assert.deepEqual(leastBadAnalogy(note), { analogy: cutOne, misses: ['it names a real brand, person or character', cutRowMiss(candidate(3).mapping[2])] });
+});
+
 test('the pick rules: names match loosely, gates fail at 0.5, the swapped-order score is the mean of both readings', () => {
   assert.equal(normalizeAnalogyName('The Restaurant Buzzer!'), 'restaurant buzzer');
   assert.equal(sameAnalogy({ name: 'The restaurant buzzer' }, { name: 'restaurant buzzer' }), true);
   assert.equal(sameAnalogy({ name: 'The restaurant buzzer' }, { name: 'The club bouncer' }), false);
   assert.equal(ANALOGY_GATE_MAX, 0.5);
-  assert.deepEqual(gateMisses({ false_mapping: 0.1, is_the_system: 0.2, real_names: 0.3 }), []);
-  assert.deepEqual(gateMisses({ false_mapping: 0.5, is_the_system: 0.2, real_names: 0.9 }), [
-    'its mapping teaches something false or misleading',
+  assert.deepEqual(gateMisses({ false_cause: 0.1, is_the_system: 0.2, real_names: 0.3, lost_opening: 0.1, loose_detail: 0.1, no_layer: 0.1, misread_word: 0.1 }), []);
+  assert.deepEqual(gateMisses({ false_cause: 0.5, is_the_system: 0.2, real_names: 0.9, lost_opening: 0.1, loose_detail: 0.1, no_layer: 0.1, misread_word: 0.1 }), [
+    'it shows the lesson happening for a different reason than the real one',
     'it names a real brand, person or character',
   ]);
   // A over B 0.8, B over A 0.4: A scores 0.7 and wins.
@@ -892,14 +960,14 @@ test("a topic that makes the pool gets its named analogy from two Opus calls and
   assert.deepEqual(results.map((r) => r.evaluation.outcome), ['entered_pool', 'rejected_gates']);
   assert.deepEqual(ideas.analogyRequests, ['webhooks', 'webhooks'], 'two calls; rejected topics get no analogy spend');
   assert.deepEqual(ideas.analogyCalls.map((c) => c.model), ['claude-opus-5-5', 'claude-opus-5-5'], 'analogy_model, Opus by default');
-  assert.deepEqual(ideas.analogyCalls[0].hidden, ['webhook'], 'Jev hid the golden example that teaches this concept');
-  assert.equal(calls.filter((c) => c.set === 'golden').length, 13, 'one golden match per example');
+  assert.deepEqual(ideas.analogyCalls[0].hidden, [], 'no examples in the prompt, so nothing is hidden (v18)');
+  assert.equal(calls.filter((c) => c.set === 'golden').length, 0, 'no golden match runs (v18)');
 
   const webhooks = (await getTopic(db, results[0].topicId))!;
   const note = await noteOf(db, results[0].topicId);
   assert.ok('pick' in note);
-  assert.equal(note.version, 'analogy-writer-v13');
-  assert.deepEqual(note.golden_hidden, ['webhook']);
+  assert.equal(note.version, 'analogy-writer-v20');
+  assert.deepEqual(note.golden_hidden, []);
   assert.equal(note.candidates.length, 2);
   assert.equal(note.pick, 1);
   assert.equal(note.pick_reason, 'compared');
@@ -915,7 +983,7 @@ test("a topic that makes the pool gets its named analogy from two Opus calls and
 
   assert.equal(
     analogyMarkdown(topicAnalogy(webhooks)!),
-    'Name: Thing 2\n\nThing 2 rings when something happens. Nobody has to keep checking.\n\n| Analogy | Concept |\n|---|---|\n| thing 2 | the real part |\n| other | another part |\n| the bell | the signal |\n\nRows are most important first; the reel maps the first three or four.',
+    `Name: Thing 2\n\n${candidate(2).explanation}\n\n| Analogy | Concept |\n|---|---|\n| thing 2 | the real part |\n| other | another part |\n| the bell | the signal |\n\nThe rows are the parts the reel shows; the first is the turn.\n\nWhere it stops matching: It never says why it rang. The reel never leans on this.`,
   );
   // ai_focus is stored in jev_notes and counted in the weighted score (EX3-73).
   assert.equal((webhooks.jev_notes as { ai_focus?: number }).ai_focus, 2);
@@ -933,7 +1001,7 @@ test("a topic that makes the pool gets its named analogy from two Opus calls and
   assert.deepEqual(rows, [
     { vendor: 'jev', component: 'analogy_compare', n: 2 },
     { vendor: 'jev', component: 'analogy_gates', n: 2 },
-    { vendor: 'jev', component: 'analogy_golden_match', n: 13 },
+    { vendor: 'jev', component: 'analogy_row_gate', n: 6 },
     { vendor: 'anthropic', component: 'analogy_writer', n: 2 },
   ]);
 
@@ -992,7 +1060,7 @@ test('one candidate passes: it wins; a gate or a code check fails the other', as
 test('neither passes: a third call; it passes, it wins', async () => {
   const { db } = await scratchExplainersDb();
   const ideas = stubIdeas();
-  const { transport } = stubJev({ Webhooks: STRONG }, [], { gates: (a) => (a.startsWith('Thing 3') ? {} : { false_mapping: 0.7 }) });
+  const { transport } = stubJev({ Webhooks: STRONG }, [], { gates: (a) => (a.startsWith('Thing 3') ? {} : { false_cause: 0.7 }) });
   const [result] = await addAndEvaluateTopics({ db, jevTransport: transport, ideaModel: ideas }, [{ title: 'Webhooks', origin: 'manual' }]);
   assert.equal(ideas.analogyCalls.length, 3);
   assert.deepEqual(ideas.analogyCalls[2].hidden, ideas.analogyCalls[0].hidden, 'the third call sees the same examples');
@@ -1041,7 +1109,7 @@ test('a writer call that fails is a failed candidate; a failed pass is recorded 
   const jev = stubJev({ Webhooks: STRONG });
   const failing: JevTransport = {
     async systemOne(state, questions) {
-      if ('same_concept' in questions) throw new Error('Jev is down');
+      if ('false_cause' in questions) throw new Error('Jev is down');
       return jev.transport.systemOne(state, questions);
     },
   };
@@ -1053,8 +1121,8 @@ test('a writer call that fails is a failed candidate; a failed pass is recorded 
 });
 
 test('the idea generator writes one idea per assigned syllabus topic (curriculum); both write the term (EX3-86)', () => {
-  assert.equal(IDEA_GENERATOR_VERSION, 'idea-generator-v12');
-  assert.equal(SCOPE_WRITER_VERSION, 'scope-writer-v7');
+  assert.equal(IDEA_GENERATOR_VERSION, 'idea-generator-v16');
+  assert.equal(SCOPE_WRITER_VERSION, 'scope-writer-v11');
   for (const prompt of [IDEA_GENERATOR_INSTRUCTIONS, SCOPE_WRITER_INSTRUCTIONS]) assert.ok(prompt.includes(TERM_RULE));
   assert.match(IDEA_GENERATOR_INSTRUCTIONS, /exactly one idea for each syllabus topic in the user message, in the same order/);
   assert.match(IDEA_GENERATOR_INSTRUCTIONS, /The term is the assigned topic's term, copied exactly/);
@@ -1075,13 +1143,11 @@ test('the idea generator writes one idea per assigned syllabus topic (curriculum
   assert.doesNotMatch(ANALOGY_WRITER_INSTRUCTIONS, /never set the concept against a different thing/, 'v12: the golden set itself contrasts with other things');
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /food and cooking, shopping and money, travel/);
   assert.match(ANALOGY_WRITER_INSTRUCTIONS, /a world nearly every adult shares/);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /when the Lesson is a cause or a failure, that happening/);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /pick, among the analogies whose defining trait is the concept's, the one whose everyday thing makes that Lesson obvious at a glance/);
-  assert.match(ANALOGY_WRITER_INSTRUCTIONS, /are not part of the bar: never copy them/);
+  assert.doesNotMatch(ANALOGY_WRITER_INSTRUCTIONS, /never copy them/);
   assert.doesNotMatch(IDEA_GENERATOR_INSTRUCTIONS, /tonight's buckets|Skew toward AI|Exactly 2 of the 3/, 'no bucket pick or per-call AI skew left');
   for (const prompt of [IDEA_GENERATOR_INSTRUCTIONS, SCOPE_WRITER_INSTRUCTIONS]) {
     assert.match(prompt, /one minute|one-minute/);
-    assert.doesNotMatch(prompt, /45/);
+    assert.doesNotMatch(prompt, /45[ -]?s(ec)?\b|45 seconds/, 'no 45-second reel length (the payload cap is 45 words)');
   }
 });
 
@@ -1090,9 +1156,9 @@ test('the generator and scope writer ask for the eight-beat shape, with no techn
     assert.ok(prompt.includes(REEL_SHAPE));
     assert.doesNotMatch(prompt, /caveat|technical insight/);
   }
-  // 3.9 (EX3-123): a well-known analogy whose defining trait is the concept, not a single everyday scene.
-  assert.match(REEL_SHAPE, /one well-known analogy whose defining trait is the concept, that can carry the reel/);
-  assert.doesNotMatch(REEL_SHAPE, /single scene|everyday analogy/);
+  // Teaching 2.0: one well-known everyday situation whose turn shows the payload, not the concept's defining trait.
+  assert.match(REEL_SHAPE, /one well-known everyday situation whose turn shows the payload, that can carry the reel/);
+  assert.doesNotMatch(REEL_SHAPE, /single scene|everyday analogy|defining trait/);
 });
 
 // ── The curiosity gap writer (EX3-120) ──────────────────────────────────────
@@ -1126,7 +1192,7 @@ test('the gap writer caches its stable prefix; the topic, term and analogy go in
   assert.ok(!system[0].text.includes('Webhooks'));
   const message = gapWriterUserMessage(request);
   assert.match(message, /^Topic: Webhooks\nLearning objective: Explain webhooks\.\nTerm \(never say it\): webhook\n/);
-  assert.match(message, /Name: Thing 2\nThing 2 rings when something happens\. Nobody has to keep checking\.\n- thing 2: the real part\n- other: another part\n- the bell: the signal\n/);
+  assert.ok(message.includes(`Name: Thing 2\n${candidate(2).explanation}\n- thing 2: the real part\n- other: another part\n- the bell: the signal\n`));
   assert.ok(message.endsWith('Write exactly 3 candidates.'));
   const retry = gapWriterUserMessage({ ...request, retry: { previous: [{ line: 'A line?', misses: ['pull 1 of 4, under 3'] }] } });
   assert.match(retry, /Earlier candidates could not be picked:\n- "A line\?" \(pull 1 of 4, under 3\)/);
@@ -1222,4 +1288,80 @@ test('no gap can be picked: one retry told why, then below the bar; the topic st
   const topic = (await getTopic(db, seeded.topicId))!;
   assert.equal(topic.status, 'pool');
   assert.equal(topicGap(topic, pickedAnalogy), null);
+});
+
+test('ideas teach understanding: the definition is an anchor, the scope reaches out, the map places it (EX4-190)', async () => {
+  const g = await import('@/lib/explainers/ideas/generator');
+  assert.match(g.LESSON_FRAME_RULE, /teaches understanding, not a definition/);
+  assert.match(g.LESSON_FRAME_RULE, /never the definition restated/);
+  assert.match(g.LESSON_FRAME_RULE, /map_position: 1 to 2 sentences/);
+  assert.match(g.LESSON_FRAME_RULE, /Name a specific place, never a category/);
+  assert.ok(g.LESSON_FRAME_RULE.includes(g.ALTITUDE_RULE) && g.PAYLOAD_REWRITER_INSTRUCTIONS.includes(g.ALTITUDE_RULE));
+  // Teaching 2.0: the payload is defined once, as one cause and why it matters, and both prompts share it.
+  assert.ok(g.LESSON_FRAME_RULE.includes(PAYLOAD_RULE) && g.PAYLOAD_REWRITER_INSTRUCTIONS.includes(PAYLOAD_RULE));
+  assert.match(PAYLOAD_RULE, /one cause \(how the concept works, or why its result happens\) and why that matters to this viewer/);
+  assert.match(PAYLOAD_RULE, /never a list of claims\. It holds no example of its own and is never the definition restated\./);
+  // Root cause R2 (Lucas, 2026-11-28): the concept holds at its broadest true scope; the map is one place it is at work.
+  assert.match(PAYLOAD_RULE, /Both hold in every case of the concept: it states it at its broadest true scope/);
+  // Render review 3 (Lucas, 2026-11-29): the cause is what is central, for every altitude; no concept is assumed to have a job.
+  assert.match(PAYLOAD_RULE, /Its cause is what is central to the concept, true of every case of it, never a side effect of it or a detail of one case\./);
+  // 2026-11-29: a one-effect sentence was tried and taken out (it fought the failure clause and "one claim").
+  assert.doesNotMatch(PAYLOAD_RULE, /the one the others depend on/);
+  assert.doesNotMatch(PAYLOAD_RULE, /at work/);
+  assert.doesNotMatch(PAYLOAD_RULE, /why it matters comes from the map position/);
+  assert.match(g.LESSON_FRAME_RULE, /one case of the concept at work, not its whole scope/);
+  assert.equal(g.PAYLOAD_REWRITER_VERSION, 'payload-rewriter-v9');
+  // The schema text matches the frame rule (it said "One sentence… the system it belongs to" before v14).
+  assert.match(IDEAS_SCHEMA.properties.ideas.items.properties.map_position.description, /^1 to 2 sentences placing the concept somewhere this viewer knows, where the payload can be seen happening/);
+  // Render review 3 (Lucas, 2026-11-29): the map follows the payload, not "where this viewer would most care" (that pulled toward cost).
+  assert.match(g.LESSON_FRAME_RULE, /map_position: 1 to 2 sentences placing the concept somewhere this viewer knows, where the payload can be seen happening: a real moment, app or thing in their own life where they meet it/);
+  assert.doesNotMatch(g.LESSON_FRAME_RULE, /most care|Pick what matters most/);
+  // Theme brief v6: the audience line in every prompt that writes an idea's words.
+  for (const p of [g.IDEA_GENERATOR_INSTRUCTIONS, g.SCOPE_WRITER_INSTRUCTIONS, g.PAYLOAD_REWRITER_INSTRUCTIONS]) {
+    assert.match(p, /concept to non-technical Americans aged 15 to 45 who want to get better at AI\./);
+    assert.doesNotMatch(p, /business audience/);
+  }
+  assert.doesNotMatch(g.TERM_RULE, /stops short|broader concept/);
+  assert.match(g.TERM_RULE, /reaches out to the layers/);
+  for (const p of [g.IDEA_GENERATOR_INSTRUCTIONS, g.SCOPE_WRITER_INSTRUCTIONS, g.PAYLOAD_REWRITER_INSTRUCTIONS]) assert.doesNotMatch(p, /past the definition|teaches the term's plain definition/);
+});
+
+test('the analogy writer sees the title and altitude as context; the map reaches it through the payload (EX4-190, Teaching 2.0)', async () => {
+  const g = await import('@/lib/explainers/ideas/generator');
+  assert.match(g.ANALOGY_WRITER_INSTRUCTIONS, /The message may also give the reel's title and the viewer's Altitude \(how well they already know the concept\)\. They are context for who is listening/);
+  assert.doesNotMatch(g.ANALOGY_WRITER_INSTRUCTIONS, /\bMap\b/);
+  const msg = g.analogyWriterUserMessage('binary', 'Explain binary.', 'Every program reaches the chip as 0s and 1s.', { title: 'Why 1s and 0s?', altitude: 'familiar' });
+  assert.equal(msg, 'Concept: binary\nLearning objective: Explain binary.\nLesson: Every program reaches the chip as 0s and 1s.\nTitle: Why 1s and 0s?\nAltitude: familiar');
+  assert.equal(g.analogyWriterUserMessage('binary', 'Explain binary.'), 'Concept: binary\nLearning objective: Explain binary.');
+  const params = g.analogyWriterParams({ model: 'm', term: 'binary', scope: 's', hidden: [], payload: 'p', context: { altitude: 'familiar' } });
+  assert.doesNotMatch(JSON.stringify(params.messages), /Map:/);
+});
+
+test("the explanation's word range is beat 4's spoken words in the storyboard lint (Teaching 2.0)", () => {
+  const beat4 = BEAT_SHEET.find((b: { beat: string }) => b.beat === 'the analogy plays');
+  assert.ok(beat4, "the lint's BEAT_SHEET has the analogy beat");
+  assert.deepEqual([...ANALOGY_WORDS], beat4.words);
+  assert.match(ANALOGY_SCHEMA.properties.explanation.description, /30 to 38 words/);
+});
+
+test('the analogy writer prompt: one rule each for the opening, the turn, the detail and the length; the old rules are gone (Teaching 2.0)', () => {
+  for (const gone of ["defining trait is the concept's defining trait", 'often a little funny', 'ranked below everything', 'one idea, not a scene', 'first six seconds', 'no step the Lesson depends on is skipped', 'repeat to a friend', 'three to six rows']) {
+    assert.ok(!ANALOGY_WRITER_INSTRUCTIONS.includes(gone), gone);
+  }
+  const bullets = ANALOGY_WRITER_INSTRUCTIONS.split('\n').filter((l) => l.startsWith('- '));
+  const count = (re: RegExp) => bullets.filter((l) => re.test(l)).length;
+  assert.equal(count(/first words put the viewer in it/), 1, 'the opening');
+  assert.equal(count(/the turn happens for the same reason/), 1, 'the turn and its cause');
+  assert.equal(count(/a concrete detail stays only when it carries the point/), 1, 'the detail');
+  assert.equal(count(/\bwords\b.*\brows\b|\brows\b.*\bwords\b/), 0, 'length and rows live only in the return spec');
+  assert.equal(ANALOGY_WRITER_INSTRUCTIONS.match(/two to four rows/g)?.length, 1);
+  assert.equal(ANALOGY_WRITER_INSTRUCTIONS.match(/30 to 38 words/g)?.length, 1);
+  // v18 (Lucas, 2026-11-28, "A"): the golden set left the prompt; it is reference only.
+  assert.doesNotMatch(ANALOGY_WRITER_INSTRUCTIONS, /set the bar for the picture and the fit/);
+});
+
+test('the second analogy call sees the first call\'s analogy and is told to write a different situation (Lucas, 2026-11-28)', () => {
+  const msg = analogyWriterUserMessage('RAG', 'Explain RAG.', null, {}, [], { name: 'The librarian', explanation: 'You ask a librarian.' });
+  assert.match(msg, /\nAlready written \(write a different everyday situation, never a version of this one\): The librarian: You ask a librarian\.$/);
+  assert.equal(analogyWriterUserMessage('RAG', 'Explain RAG.', null, {}, [], null), 'Concept: RAG\nLearning objective: Explain RAG.');
 });

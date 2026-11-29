@@ -174,6 +174,9 @@ function placeBankOpener(root, ffmpeg) {
 
 /** Write the opener sounds into the project at `root`. */
 export function placeOpenerSfx(root, { ffmpeg = 'ffmpeg' } = {}) {
+  // No opener frame (settings opener_on false, 2026-11-28): the reel opens on frame 2, and no opener sound plays.
+  const lead = projectFrames(root)[0];
+  if (lead && lead.number !== 1) return { ok: true, errors: [], sfx: [], skipped: 'no opener frame' };
   if (chosenOpener(root)) return placeBankOpener(root, ffmpeg);
   const errors = [];
   const first = projectFrames(root)[0];

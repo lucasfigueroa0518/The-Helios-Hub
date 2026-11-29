@@ -81,7 +81,7 @@
     "kit:glass-js": { "tier": "pick", "summary": "glass.js: glass and gloss for real-tech frames: screens, panels, devices." },
     "kit:layout-js": { "tier": "pick", "summary": "layout.js: UI spacing, keeping icons, numbers and labels apart." },
     "kit:explain-js": { "tier": "pick", "summary": "explain.js: visual explanation and diagrams for the mechanism, concept identity." },
-    "kit:cards-js": { "tier": "pick", "summary": "cards.js: cards with text on them, glass cards, the dictionary card." },
+    "kit:cards-js": { "tier": "pick", "summary": "cards.js: cards with text on them and glass cards (its dictionary card is unused since 2026-11-28)." },
     "kit:props-js": { "tier": "pick", "summary": "props.js: the prop asset bank, using bank props and drawing new ones." },
     "kit:seams-js": { "tier": "pick", "summary": "seams.js: how a shot leaves and the next arrives, transitions between shots." },
     "kit:mark-js": { "tier": "pick", "summary": "mark.js: the Helios logo landing after the payoff." },

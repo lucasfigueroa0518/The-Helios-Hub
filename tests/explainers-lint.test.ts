@@ -17,11 +17,11 @@ import {
   openerKind,
   TOTAL_RANGE,
   parseShots,
-  headwordShown,
   parseCarry,
   placesOf,
   SAFE_AREA,
   RETIRED_FIELDS,
+  CARD_FIELDS,
   SHOT_SIZES,
   shotKinds,
   shotWindows,
@@ -68,18 +68,23 @@ test('the beat sheet is eight beats of about a minute in the planned order (EX3-
   assert.ok(nominal >= TOTAL_RANGE[0] && nominal <= TOTAL_RANGE[1], `${nominal}s`);
   // 4.2: no look is fixed to a frame number; the beats keep their jobs.
   assert.ok(BEAT_SHEET.every((b) => !('anchor' in b)), 'no anchor rule per beat');
-  // The hold after each line is pace.mjs's HOLD, 0.15s (EX3-79); the close is voiceless, 2.5s, no hold (EX3-95).
+  // The hold after each line is pace.mjs's HOLD, 0.15s (EX3-79); the close's line and length are code's (about 4s, EX3-95), no hold to plan.
   assert.deepEqual(BEAT_SHEET.map((b) => b.hold), [0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, null]);
-  assert.equal(BEAT_SHEET[7].seconds, 2.5);
+  assert.equal(BEAT_SHEET[7].seconds, 4);
   assert.equal(BEAT_SHEET[7].words, null);
-  // A shot list on every spoken frame but code's opener (hx-6) and hand-off and the definition card's (one framing is fine there); no count.
-  assert.deepEqual(BEAT_SHEET.map((b) => b.shots), [0, 1, 0, 1, 0, 1, 1, 0]);
+  // A shot list on every spoken frame but code's opener (hx-6) and hand-off; no count. Beat 5 has no card since 2026-11-28.
+  assert.deepEqual(BEAT_SHEET.map((b) => b.shots), [0, 1, 0, 1, 1, 1, 1, 0]);
   assert.deepEqual(BEAT_SHEET.map((b) => b.type), [
     'hook', 'product_intro', 'handoff', 'feature_showcase', 'feature_showcase', 'social_proof', 'benefit_highlight', 'branding',
   ]);
   // 4.3: the quick definition is about 15 words at most; the hand-off line is fixed.
   assert.deepEqual(BEAT_SHEET[1].words, [6, 15]);
   assert.equal(BEAT_SHEET[2].words, null);
+  // story-design.md § The eight beats owns the word ranges; the beat sheet mirrors its table.
+  const design = fs.readFileSync(path.join(process.cwd(), 'explainers', 'skill-overrides', 'faceless-explainer', 'references', 'story-design.md'), 'utf8');
+  const table = new Map([...design.matchAll(/^\| (\d) \|[^|]*\|[^|]*\|[^|]*\| (\d+)–(\d+) \|/gm)].map((m) => [Number(m[1]), [Number(m[2]), Number(m[3])]]));
+  assert.equal(table.size, 5, 'the table gives five word ranges (beats 2, 4, 5, 6, 7)');
+  for (const [beat, range] of table) assert.deepEqual(BEAT_SHEET[beat - 1].words, range, `beat ${beat}'s word range`);
 });
 
 test('the opener templates are the register verbatim, with one home in story-design (EX3-11, EX3-96, EX3-130)', () => {
@@ -298,14 +303,14 @@ test('4.2 every spoken frame declares its look; the pipeline reads it, never the
   assert.deepEqual(LOOKS, ['world', 'mechanism', 'blend']);
   assert.equal(lookOf('blend — the store and the mailbox share the frame'), 'blend');
   assert.equal(lookOf('scene'), '');
-  assert.deepEqual([...frameLooks(fixture('good'))], [[1, ''], [2, 'mechanism'], [3, 'world'], [4, 'world'], [5, 'world'], [6, 'mechanism'], [7, 'blend']]);
+  assert.deepEqual([...frameLooks(fixture('good'))], [[1, ''], [2, 'mechanism'], [3, 'world'], [4, 'world'], [5, 'blend'], [6, 'mechanism'], [7, 'blend']]);
   const SIX = '- type: social_proof\n- ground: paper\n- look: mechanism';
   assert.deepEqual(rules(lintOf(swapIn(SIX, '- type: social_proof\n- ground: paper'))), ['look@6']);
   assert.deepEqual(rules(lintOf(swapIn(SIX, '- type: social_proof\n- ground: paper\n- look: own'))), ['look@6']);
   // Most beats take any look: a mechanism frame 4 or a world frame 7 is the director's call.
-  assert.deepEqual(BEAT_LOOKS, { 3: ['world'], 6: ['mechanism'] });
+  assert.deepEqual(BEAT_LOOKS, { 3: ['world'], 5: ['blend'], 6: ['mechanism'] });
   assert.deepEqual(lintOf(swapIn('- type: feature_showcase\n- ground: paper\n- look: world\n- voiceover: "This mailbox', '- type: feature_showcase\n- ground: paper\n- look: mechanism\n- voiceover: "This mailbox')), []);
-  // Two beats' jobs narrow it: the real technology (6) and code's card over the world (3).
+  // Three beats' jobs narrow it: code's card over the world (3), the scene beside the concept (5), the real technology (6).
   assert.deepEqual(lintOf(swapIn(SIX, '- type: social_proof\n- ground: paper\n- look: world')).map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['look@6:warning']);
   // The opener (hx-6) and the close are code's and have none.
   assert.deepEqual(lintOf(swapIn('- type: hook\n', '- type: hook\n- look: world\n')).map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['look@1:warning']);
@@ -314,7 +319,7 @@ test('4.2 every spoken frame declares its look; the pipeline reads it, never the
   // Retired fields are warnings that name what replaced them.
   assert.deepEqual(Object.keys(RETIRED_FIELDS), ['anchor', 'technique', 'reset', 'term_part', 'example_steps', 'gap_question', 'closed_by']);
   const old = lintOf(swapIn('- look: blend\n', '- look: blend\n- anchor: own\n- technique: process — a route\n'));
-  assert.deepEqual(old.map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['retired_field@7:warning', 'retired_field@7:warning']);
+  assert.deepEqual(old.map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['retired_field@5:warning', 'retired_field@5:warning']);
   assert.match(old[0].detail, /"anchor:" is retired in 4\.2: each frame declares its look/);
 });
 
@@ -330,9 +335,9 @@ test('4.2 the minimums a plan can show are warnings: a world frame, a mechanism 
   assert.match(tech[0].detail, /the analogy plays out in full at least once \(minimums\.md 1\)/);
   // A blend frame counts as showing the mechanism.
   assert.ok(!lintOf(allLooks('world').replace('- look: world\n- voiceover: "The store raised', '- look: blend\n- voiceover: "The store raised')).some((v) => v.rule.startsWith('minimum:')));
-  // No definition on the card: minimum 3, a warning on frame 5 (4.3).
-  const DEF = "- definition: \"A webhook is a letter one app drops in another app's mailbox the moment something happens.\"\n";
-  assert.deepEqual(lintOf(swapIn(DEF, '')).map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['minimum:3@5:warning']);
+  // No quick definition: minimum 3, a warning on frame 2 (beat 5 has no card since 2026-11-28).
+  const quickless = lintOf(swapIn('- voiceover: "A webhook is when one app sends another a message the moment something happens."', '- voiceover: ""'));
+  assert.deepEqual(minimums(quickless).map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['minimum:3@2:warning']);
   // 4.3, minimums.md 7: the tie-together ends on the viewer, a warning.
   const seven = lintOf(swapIn('you know a message just landed."', 'a message just landed."'));
   assert.deepEqual(seven.map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['minimum:7@7:warning']);
@@ -376,16 +381,18 @@ test('4.2 places: one line per place, interior or exterior; a trip the voice des
   assert.deepEqual(lintStoryboard({ storyboard: depot }).violations, []);
 });
 
-test('4.3 writing rules: no scene restart, the quick definition, the hand-off, the dictionary card, the term, the close', () => {
+test('4.3 writing rules: the quick definition, the hand-off, beat 5 (no card, no repeat), the term, the close', () => {
   const flagged = (storyboard: string) => rules(lintOf(storyboard));
   const good = fixture('good');
-  assert.deepEqual(flagged(swapIn('- voiceover: "This mailbox is where messages land.', '- voiceover: "Picture a mailbox where messages land.')), ['scene_setting@4']);
-  // Beat 2 (4.3): one plain sentence of about 15 words, "[Term] is a [kind of thing] that …" (the lint reads only "[Term] is …").
+  // Beat 4 (2026-11-28): its first words may set the situation; a setup phrase is no longer an error.
+  assert.deepEqual(flagged(swapIn('- voiceover: "This mailbox is where messages land.', '- voiceover: "Picture a mailbox where messages land.')), []);
+  // Beat 2 (4.3; 2026-11-28): one plain sentence of about 15 words that names the term; no sentence shape is checked.
   const QUICK = 'A webhook is when one app sends another a message the moment something happens.';
-  const quick = (line: string) => flagged(swapIn(QUICK, line)).filter((r) => /^quick_definition|^definition_overstated|^minimum:3/.test(r));
-  assert.deepEqual(quick('One app sends another a message the moment something happens.'), ['quick_definition@2']);
+  const quick = (line: string) => flagged(swapIn(QUICK, line)).filter((r) => /^quick_definition|^definition_|^minimum:3/.test(r));
+  assert.deepEqual(quick('One app sends another a message the moment something happens.'), ['definition_term@2']);
   assert.equal(lintOf(swapIn(QUICK, 'One app sends another a message the moment something happens.'))[0].severity, 'error');
-  assert.deepEqual(quick('When something happens, a webhook sends a message.'), ['quick_definition@2'], 'names the term, but not "[Term] is …" (a warning)');
+  assert.deepEqual(quick('With a webhook, one app sends another a message the moment a change lands.'), [], 'names the term in any sentence shape');
+  assert.deepEqual(quick('A webhook is a message one app sends another when something happens.'), ['definition_vague@2']);
   assert.deepEqual(quick('A webhook is when one app sends another a short message the moment something happens, over the internet, to a waiting address.'), ['quick_definition@2'], 'over 15 words');
   assert.deepEqual(quick('A webhook is when one app sends a message. It happens at once.'), ['quick_definition@2'], 'two sentences');
   // Beat 3 (4.3): the hand-off line, exactly; its mapped parts are the anchor scene's.
@@ -399,17 +406,24 @@ test('4.3 writing rules: no scene restart, the quick definition, the hand-off, t
   // "Critter" is never said, in any frame (EX3-121).
   assert.deepEqual(flagged(swapIn('- voiceover: "This mailbox is where messages land.', '- voiceover: "This mailbox is where the critter lands messages.')).filter((r) => /critter/.test(r)), ['said_critter@4']);
   assert.deepEqual(flagged(swapIn('- type: branding\n', '- type: branding\n- voiceover: "Apps that tell you."\n')), ['close_voiceover@8']);
-  // Beat 5: the dictionary card; its definition is the voiceover's first words.
-  assert.deepEqual(flagged(swapIn('- part_of_speech: noun\n', '')), ['definition@5']);
-  assert.deepEqual(flagged(swapIn('- definition: "A webhook is a letter one app drops', '- definition: "A webhook is a note one app drops')), ['definition@5']);
+  // Beat 5 (2026-11-28): no dictionary card. A card field on any frame is an error, and beat 5 never says beat 2's sentence again.
+  assert.deepEqual([...CARD_FIELDS], ['definition', 'part_of_speech']);
+  const SCENE5 = '- type: feature_showcase\n- ground: paper\n- look: blend\n';
+  const card = lintOf(swapIn(SCENE5, `${SCENE5}- definition: "A webhook is a letter."\n- part_of_speech: noun\n`));
+  assert.deepEqual(card.map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['card_field@5:error', 'card_field@5:error']);
+  assert.deepEqual(flagged(swapIn('- type: social_proof\n', '- type: social_proof\n- definition: "x"\n')), ['card_field@6']);
+  const FIVE = '- voiceover: "The flag going up is your app getting the news.';
+  const repeat = lintOf(swapIn(FIVE, `- voiceover: "${QUICK} The flag going up is your app getting the news.`));
+  assert.deepEqual(repeat.filter((v) => v.rule === 'payoff_repeats_definition').map((v) => `${v.frame}:${v.severity}`), ['5:error']);
+  assert.deepEqual(flagged(swapIn(FIVE, '- voiceover: "A webhook is when one app tells another. The flag going up is your app getting the news.')).filter((r) => /^payoff/.test(r)), [], 'naming the term again is not a repeat');
   assert.deepEqual(flagged(swapIn('- hold: 0.15s', '- hold: 0.6s')), ['hold@1']);
-  assert.deepEqual(flagged(swapIn('term: webhook\n', 'term: event stream\n')), ['concept@-', 'definition_term@5', 'quick_definition@2']);
+  assert.deepEqual(flagged(swapIn('term: webhook\n', 'term: event stream\n')), ['concept@-', 'definition_term@2']);
   // A leftover ## Hook block (hx-6: no teaser scene) is a warning.
   assert.deepEqual(flagged(swapIn('## Frame 1 — Series opener', '## Hook\n\n1. a moment\n\n## Frame 1 — Series opener')), ['hook@-']);
   assert.deepEqual(flagged(swapIn('  - carrier — a mail carrier critter — stands for', '  - carrier — a mail carrier man — stands for')), ['anchor_scene@-']);
   assert.deepEqual(flagged(swapIn('- transition_in: cut\n- status: outline\n- src: compositions/frames/04', '- transition_in: zoom-through\n- status: outline\n- src: compositions/frames/04')), ['transition_kind@4']);
   // No "where it breaks" beat (4.3): a frame 5 with no limit is clean.
-  assert.deepEqual(flagged(swapIn('It works because the sender raises the flag', 'It works because the sender itself raises the flag')), []);
+  assert.deepEqual(flagged(swapIn('The sender does the telling', 'The sender itself does the telling')), []);
 });
 
 test('grounds are paper, stage, room (hx-6 analogy) and white for the close; night and forest are retired (hx-4)', () => {
@@ -511,14 +525,15 @@ test('the definition defines the term, both sides of a paired term, and overstat
   for (const word of ['always', 'never', 'every', 'the smallest', 'the fastest', 'the best']) assert.ok(OVERSTATE_RE.test(`it ${word} works`), word);
   assert.ok(!OVERSTATE_RE.test('A webhook is a message one app sends to another app.'));
   const good = fixture('good');
-  const DEF = "A webhook is a letter one app drops in another app's mailbox the moment something happens.";
-  const OVER = "A webhook is the fastest letter one app drops in another app's mailbox the moment something happens.";
+  // 2026-11-28: the definition is beat 2's line only (beat 5 has no card).
+  const DEF = 'A webhook is when one app sends another a message the moment something happens.';
+  const OVER = 'A webhook is when one app sends another the fastest message the moment something happens.';
   const over = lintOf(good.replaceAll(DEF, OVER));
-  assert.deepEqual(over.map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['definition_overstated@5:warning']);
+  assert.deepEqual(over.map((v) => `${v.rule}@${v.frame}:${v.severity}`), ['definition_overstated@2:warning']);
   const paired = good.replace('term: webhook\n', 'term: webhook vs polling\n').replace('concept: webhook\n', 'concept: webhook vs polling\n');
   const rulesOf = (sb: string) => rules(lintOf(sb)).filter((r) => /^definition_term/.test(r));
-  assert.deepEqual(rulesOf(paired), ['definition_term@5']);
-  assert.deepEqual(rulesOf(paired.replaceAll(DEF, 'A webhook is a letter one app drops the moment something happens, while polling is an app asking again and again.')), []);
+  assert.deepEqual(rulesOf(paired), ['definition_term@2']);
+  assert.deepEqual(rulesOf(paired.replaceAll(DEF, 'A webhook pushes a message the moment something happens, while polling asks again and again.')), []);
 });
 
 test("a frame module's comments are never on screen (narration and emoji checks skip them)", () => {
@@ -603,7 +618,7 @@ test('the final pass flags a silent frame and needs the mixed track; no event qu
 
 test('scene modules: narration on screen and emoji are flagged', () => {
   const frameSource = new Map([
-    [5, "dictionaryCard(t, { headword: 'webhook' }); parts.push(el('text', {}, 'It works because the sender raises the flag, so nobody has to check.'));"],
+    [5, "parts.push(el('text', {}, 'The sender does the telling, so your app never asks.'));"],
     [6, "parts.push(el('text', {}, 'order 4821 📦'));"],
     [7, "const lit = !seen && t > 1; // operators are not exclamation marks"],
   ]);
@@ -697,17 +712,6 @@ test('try.mjs: grounds and their aliases, the sizes, and outfits clear of the fa
   // An older kit (no normalizeOutfit): only the face and orange checks.
   assert.deepEqual(outfitProblems({ x: { body: 'ink', outfit: { head: { kind: 'baseball-cap' } } } }, null), []);
   assert.deepEqual(elementBoxes('<circle cx="10" cy="20" r="5"/><path d="m 0 0 l 5 5"/><rect x="1" y="2" width="3" height="4" transform="rotate(4)"/>'), [{ x0: 5, y0: 15, x1: 15, y1: 25 }]);
-});
-
-test('a paired term\'s headword may join its words with vs, /, & or "and"', () => {
-  assert.ok(headwordShown("dictionaryCard(t, { headword: 'frontend / backend' })", 'frontend vs backend'));
-  assert.ok(headwordShown("headword: 'Frontend & Backend'", 'frontend vs backend'));
-  assert.ok(headwordShown("headword: 'frontend and backend'", 'frontend versus backend'));
-  assert.ok(!headwordShown("headword: 'frontend'", 'frontend vs backend'));
-  const paired = fixture('good').replace('term: webhook\n', 'term: frontend vs backend\n').replace('concept: webhook\n', 'concept: frontend vs backend\n');
-  const hw = (src: string) => (lintStoryboard({ storyboard: paired, frameSource: new Map([[5, src]]) }).violations as Violation[]).filter((v) => v.rule === 'headword_term');
-  assert.deepEqual(hw("headword: 'frontend / backend'"), []);
-  assert.equal(hw("headword: 'frontend'").length, 1);
 });
 
 test('try.mjs (hx-6): the wear check on CAST, and orange only on the hero and one more thing', async () => {

@@ -17,7 +17,9 @@
 // card. Fail open: a world that cannot be drawn leaves the card on its ground, and a template whose
 // needs the world cannot meet (no critter hero, fewer than two parts) draws as FALLBACK_HANDOFF.
 
-import { T, el, g, id, ref, scope, handwrite } from './draw.js';
+import { T, el, g, id, ref, scope, handwrite, defs as groundDefs, ground as groundOf } from './draw.js';
+import { tremble as shiver } from './motion.js';
+import { prepareScene } from './scene-fit.js';
 import { textWidth } from './cards.js';
 import { lens, rig, render } from './lens.js';
 import { critter } from './cast.js';
@@ -30,12 +32,7 @@ const f1 = (v) => (+v).toFixed(1);
 const cl = (x) => Math.max(0, Math.min(1, x));
 const seg = (t, a, b) => (b > a ? cl((t - a) / (b - a)) : t >= b ? 1 : 0);
 const eo = (u) => 1 - (1 - u) ** 3;
-const ei = (u) => u ** 3;
 const lerp = (a, b, u) => a + (b - a) * u;
-const rnd = (s) => {
-  const x = Math.sin(s * 127.1) * 43758.5453;
-  return x - Math.floor(x);
-};
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fade = (svg, o) => (o >= 0.999 ? svg : o <= 0.001 ? '' : g({ opacity: o.toFixed(3) }, svg));
 
@@ -206,13 +203,20 @@ const placed = (p, x, y, height, rot = 0) => {
   return g({ transform: `translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)}) scale(${k.toFixed(3)}) translate(${f1(-p.at[0])} ${f1(-p.at[1])})` }, p.svg);
 };
 
-/** A tremble offset at t after the latest of `beats` (a soft shiver, decaying). */
+/** A tremble offset at t after the latest of `beats`: a soft shiver, smooth (motion.js tremble,
+ *  never per-frame noise), decaying. */
 const tremble = (t, beats, amp = 5) => {
   const last = [...beats].reverse().find((a) => t >= a);
   if (last == null) return '';
-  const k = amp * Math.exp(-(t - last) * 16);
-  return k < 0.05 ? '' : `translate(${f1(k * (rnd(t * 91) - 0.5))} ${f1(k * (rnd(t * 57 + 3) - 0.5))})`;
+  const k = amp * Math.exp(-(t - last) * 9);
+  const dt = t - last;
+  return k < 0.05 ? '' : `translate(${f1(shiver(dt, { amp: k * 0.5, freq: 4.5 }))} ${f1(shiver(dt, { amp: k * 0.5, freq: 4.5, seed: 3 }))})`;
 };
+
+/** The hand-off's exit (2026-11-29): the card's sheet (the frame's ground with the card on it) is
+ *  pulled up off the frame, its bottom edge sweeping the next frame's picture into view. One
+ *  picture at a time: never the card and the room half-transparent over each other. */
+const SHEET_SHADOW = 70;
 
 /**
  * Frame 3's scene module for hand-off template `key`. `world` is assets/world/world.js's module;
@@ -242,7 +246,15 @@ export function handoffFrame(key, { world = null, next = null, duration = 3.2, t
   const nextPic = () => {
     if (NP !== undefined) return NP;
     try {
-      const svg = typeof next?.draw === 'function' ? String(next.draw(0) ?? '') : '';
+      // frame 4 as frame 4 draws itself: its shots fitted (scene-fit.js) exactly as it opens, so the
+      // backdrop never snaps to another camera at the cut
+      let shown = next;
+      try {
+        shown = prepareScene(next, { world }) ?? next;
+      } catch {
+        shown = next;
+      }
+      const svg = typeof shown?.draw === 'function' ? String(shown.draw(0) ?? '') : '';
       // its defs get their own ids: frame 4's live copy must never resolve url(#…) to this one,
       // which is hidden once frame 3 ends (its filters then fail and the set drops out)
       const own = svg.replace(/\bid="([^"]+)"/g, 'id="h3$1"').replace(/url\(#([^)]+)\)/g, 'url(#h3$1)').replace(/href="#([^"]+)"/g, 'href="#h3$1"');
@@ -280,50 +292,41 @@ export function handoffFrame(key, { world = null, next = null, duration = 3.2, t
   const X0 = box.cx - box.w / 2;
   const Y0 = box.cy - box.h / 2;
   const beatsAt = (h) => h.beats.map((u) => u * HIT);
-  // the exit every template shares unless it lifts: the card fades as the world comes forward
-  const dissolve = (t, before) => {
+  // the exit every template shares: the next picture stands whole under the card's sheet, and the
+  // sheet (the frame's own ground, or `bare` for a frost layer, with what was on it) is pulled up
+  // off the frame, accelerating
+  const sheetExit = (t, top, { under = null, bare = false } = {}) => {
     const u = seg(t, HIT, endAt());
-    return fade(sceneSvg(), eo(u)) + fade(before, 1 - u);
+    const scene = under ?? sceneSvg();
+    if (u >= 0.999) return scene;
+    const y = -(1920 + SHEET_SHADOW + 20) * u * u;
+    const gid = id('hsheet');
+    const shade = el('defs', {}, el('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, el('stop', { offset: 0, 'stop-color': T['shadow-warm'] ?? T.ink, 'stop-opacity': 0.28 }) + el('stop', { offset: 1, 'stop-color': T['shadow-warm'] ?? T.ink, 'stop-opacity': 0 }))) + el('rect', { x: -40, y: 1920, width: 1160, height: SHEET_SHADOW, fill: ref('hsheet') });
+    const paperSheet = bare ? '' : groundDefs() + groundOf(ground);
+    // the sheet is leaving: what rides on it is a backdrop to the checks, critters included (each
+    // thing is drawn once, by the world under the sheet)
+    const leaving = asBackdrop(top).replace(/\sdata-who=/g, ' data-ghost-who=');
+    return scene + g({ 'data-role': 'handoff-sheet', transform: `translate(0 ${f1(y)})` }, (u > 0 ? shade : '') + paperSheet + leaving);
   };
-  const lift = (t, under, dir = -1) => {
-    const u = seg(t, HIT, endAt());
-    return under(u) + fade(g({ transform: `translate(0 ${f1(-1300 * ei(u))}) rotate(${f1(dir * 8 * u)} ${box.cx} ${box.cy})` }, card(t)), 1 - u);
-  };
-  // The gather templates' exit (EX3-90: each critter drawn once). The gathered parts are the world's
-  // own things: while they are on screen the world comes forward without them, and each glides from
-  // its place on the card to its place in the world; once the card is gone the whole world stands.
-  const gatherExit = (t, ends, under) => {
-    const u = seg(t, HIT, endAt());
-    if (u >= 0.999) return sceneSvg();
-    // over frame 4's own first shot the parts cannot glide to world-camera spots: they settle out
-    // with the card while frame 4's picture comes forward
-    if (nextPic()) return dissolve(t, under + ends.map(({ p, x, y, h: hh, rot }) => placed(p, x, y, hh, rot)).join(''));
-    const keys = ends.map((e) => e.key);
-    let scene = '';
-    try {
-      scene = getWorld()?.scene(keys) ?? '';
-    } catch {
-      scene = '';
-    }
-    const e = eo(u);
-    const moved = ends.map(({ key, p, x, y, h: hh, rot }) => {
-      const to = getWorld()?.spot(key);
-      return to ? placed(p, lerp(x, to.x, e), lerp(y, to.y, e), lerp(hh, to.h, e), lerp(rot, 0, e)) : fade(placed(p, x, y, hh, rot), 1 - u);
-    });
-    return fade(scene, e) + fade(under, 1 - u) + moved.join('');
-  };
+  const dissolve = (t, before) => sheetExit(t, before);
+  // The gather templates' exit (EX3-90: each critter drawn once): the gathered parts leave on the
+  // card's sheet and the world (with every part in its place) stands under it.
+  const gatherExit = (t, ends, under) => sheetExit(t, under + ends.map(({ p, x, y, h: hh, rot }) => placed(p, x, y, hh, rot)).join(''));
   const glow = (a, color = T['orange-lit']) => blurDefs('hglow', 90) + el('ellipse', { cx: box.cx, cy: box.cy, rx: 560, ry: 460, fill: color, opacity: a.toFixed(3), filter: ref('hglow') });
 
   const DRAW = {
     'glimpse-paper'(t) {
       const drift = (u) => g({ transform: `translate(${f1(-30 + 60 * seg(t, 0, D))} 0)` }, blurred('hblur', 16 * (1 - eo(u)), sceneSvg()));
-      if (t >= HIT) return lift(t, (u) => fade(drift(u), 0.22 + 0.78 * eo(u)));
+      if (t >= HIT) {
+        const clip = el('defs', {}, el('clipPath', { id: id('hclip') }, el('rect', { x: X0, y: Y0, width: box.w, height: box.h, rx: 34 })));
+        return sheetExit(t, card(t) + clip + g({ 'clip-path': ref('hclip'), opacity: 0.22 }, drift(0)), { under: drift(seg(t, HIT, endAt())) });
+      }
       const clip = el('defs', {}, el('clipPath', { id: id('hclip') }, el('rect', { x: X0, y: Y0, width: box.w, height: box.h, rx: 34 })));
       return card(t) + clip + g({ 'clip-path': ref('hclip'), opacity: 0.22 }, drift(0));
     },
     'glimpse-frosted'(t, h) {
       const warm = glow(0.18 * seg(t, h.beats[0] * HIT, h.beats[0] * HIT + 0.8 * HIT * 0.3));
-      if (t >= HIT) return lift(t, (u) => blurred('hblur', 18 * (1 - eo(u)), sceneSvg()), 1);
+      if (t >= HIT) return sheetExit(t, warm + fade(el('rect', { x: -50, y: -50, width: 1180, height: 2020, fill: T['paper-lit'] }), 0.35) + g({ opacity: 0.93 }, card(t)), { under: blurred('hblur', 18 * (1 - eo(seg(t, HIT, endAt()))), sceneSvg()), bare: true });
       return blurred('hblur', 18, sceneSvg()) + warm + fade(el('rect', { x: -50, y: -50, width: 1180, height: 2020, fill: T['paper-lit'] }), 0.35) + g({ opacity: 0.93 }, card(t));
     },
     'sound-pair'(t, h) {
@@ -387,8 +390,7 @@ export function handoffFrame(key, { world = null, next = null, duration = 3.2, t
       const gl = t > 0.4 * HIT && t < 0.93 * HIT ? eo((t - 0.4 * HIT) / (0.53 * HIT)) : null;
       const still = beam(0.6 * seg(t, 0.1 * HIT, 0.5 * HIT)) + card(t, { glint: gl });
       if (t < HIT) return still;
-      const u = seg(t, HIT, endAt());
-      return fade(sceneSvg() + beam(0.6 * (1 - u) + 0.25), eo(u)) + fade(still, 1 - u);
+      return sheetExit(t, still);
     },
   };
 
