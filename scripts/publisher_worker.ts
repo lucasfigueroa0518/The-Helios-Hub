@@ -65,6 +65,8 @@ async function main(): Promise<void> {
   const { createLiveMetaClient } = await import('@/lib/reels/music/meta');
   const { publisherMode, publisherTick, recordHeartbeat } = await import('@/lib/publishing/publisher');
   const { cancelPassedSlots } = await import('@/lib/content-type/unslot');
+  const { readPosting } = await import('@/lib/content-type/posting');
+  type ContentType = import('@/lib/content-type/posting').ContentType;
   type PublishDriver = import('@/lib/publishing/drivers/types').PublishDriver;
 
   const query = await socialQuery();
@@ -120,10 +122,23 @@ async function main(): Promise<void> {
    * D17: before this sweep a due slot of a type that isn't Live stayed `scheduled` (publisherTick and the type
    * workers release only Live types), so it posted late the moment the type went Live. Read only in shadow mode.
    */
+  // Each not-Live type's state, read at most every 5 minutes (readPosting reads settings and the calendar).
+  const pausedSeen = new Map<string, { at: number; paused: boolean }>();
+  const isPaused = async (v: PublishDriver['vertical']): Promise<boolean> => {
+    const hit = pausedSeen.get(v);
+    if (hit && Date.now() - hit.at < 5 * 60_000) return hit.paused;
+    const paused = await readPosting(v as ContentType).then((p) => p.state === 'paused').catch(() => true);
+    pausedSeen.set(v, { at: Date.now(), paused });
+    return paused;
+  };
   const sweepPassedSlots = async () => {
     const notLive: PublishDriver['vertical'][] = [];
     for (const d of drivers) if (!(await d.live().catch(() => true))) notLive.push(d.vertical);
-    const passed = await cancelPassedSlots(query, notLive);
+    // A Paused type's due slot is marked apart (slot ring S10), so only a pass in Approval rejoins the ring.
+    // Unreadable state: marked Paused, the safe side (the post stays manual).
+    const paused: PublishDriver['vertical'][] = [];
+    for (const v of notLive) if (await isPaused(v)) paused.push(v);
+    const passed = await cancelPassedSlots(query, notLive, paused);
     if (passed.length) log('slot_passed', { cancelled: passed.length, slots: passed });
   };
   try {

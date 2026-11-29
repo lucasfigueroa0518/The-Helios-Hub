@@ -1,7 +1,7 @@
 import { rankCopyLines, type CopyLineJudgment } from '@/lib/reels/copy/pick';
 import { rankForSlate, type BucketId, type FrameworkId, type RankedIdea } from '@/lib/reels/scoring/decide';
-import { orderForNight } from '@/lib/social-hub/queue';
-import { orderTonight } from '@/lib/social-hub/views/moves';
+import type { NightQueue } from '@/lib/social-hub/queue';
+import { ringForNight, ringRule } from '@/lib/social-hub/ring';
 
 /**
  * A night posts two or three reels. Slot 1 is the knowledge lane: the
@@ -83,7 +83,19 @@ export function inKnowledgeLane(idea: { framework?: FrameworkId | null; bucket?:
   return idea.framework === 'curiosity' && idea.bucket === 'the_number';
 }
 
-export function orderedForSlots(ideas: readonly SlotIdea[], penaltyOf: (id: string) => number, moves?: SlotMoves): SlotIdea[] {
+/**
+ * The slot ring (planning/Social Hub/2026-11-28-slotting, S2/S4/S13): tonight's order for the slots. Every idea
+ * competes on net − today's penalty, made (`made`: an idea with a finished, unposted video, any slate age) and unmade
+ * alike; a tie puts the made one first, then the scoring tie-breaks (rankForSlate). Pins lead in the order pinned,
+ * drags sit at their key, archived ideas are gone and (old) demoted ones come last. Text on Screen is evergreen, so
+ * no idea is dropped for age. fillSlots applies the type's own pick on top (knowledge lane, miss penalty, tries).
+ */
+export function orderedForSlots(
+  ideas: readonly SlotIdea[],
+  penaltyOf: (id: string) => number,
+  moves?: SlotMoves,
+  made?: ReadonlySet<string>,
+): SlotIdea[] {
   const byId = new Map(ideas.map((idea) => [idea.id, idea]));
   const ranked: RankedIdea[] = ideas.map((idea) => ({
     id: idea.id,
@@ -93,15 +105,26 @@ export function orderedForSlots(ideas: readonly SlotIdea[], penaltyOf: (id: stri
     lastJoinedMs: idea.lastJoinedMs,
     confidence: idea.confidence,
   }));
-  const ordered = rankForSlate(ranked)
+  // The scoring tie-breaks give the ring its "given order" for equal scores among unmade (or made) ideas.
+  const given = rankForSlate(ranked)
     .map((idea) => byId.get(idea.id))
     .filter((idea): idea is SlotIdea => idea != null);
-  // Shared queue: tonight's promoted idea first, demoted ideas last; the rest keep net − penalty order.
-  if (!moves) return ordered;
-  if (moves.pins || moves.placed || moves.archived) {
-    return orderForNight(ordered, (idea) => idea.id, (idea) => idea.net - penaltyOf(idea.id), { pins: moves.pins ?? [], placed: moves.placed ?? new Map(), archived: moves.archived ?? new Set(), demoted: moves.demoted });
+  return ringForNight(
+    given,
+    (idea) => ({ id: idea.id, score: idea.net - penaltyOf(idea.id), made: made?.has(idea.id) ?? false }),
+    nightOf(moves),
+    ringRule('reels'),
+    '',
+  );
+}
+
+/** The shared queue as a NightQueue: the pool standard's pins / drags / archive, or the older promote and demotes. */
+function nightOf(moves?: SlotMoves): NightQueue {
+  const demoted = new Set(moves?.demoted ?? []);
+  if (moves && (moves.pins || moves.placed || moves.archived)) {
+    return { pins: [...(moves.pins ?? [])], placed: new Map(moves.placed ?? []), archived: new Set(moves.archived ?? []), demoted };
   }
-  return orderTonight(ordered, (idea) => idea.id, new Set(moves.promote ? [moves.promote] : []), moves.demoted);
+  return { pins: moves?.promote ? [moves.promote] : [], placed: new Map(), archived: new Set(), demoted };
 }
 
 /**
@@ -128,8 +151,9 @@ export function bestGradedLine(lines: readonly GradedLine[]): GradedLine | null 
  * slots count toward the count and are not written again. `penalties` is
  * updated in place as general ideas miss.
  *
- * `reusable` (daily fill, D54): ideas that already have a finished, unposted
- * video. They rank in the same order as every other idea; when one comes up
+ * `reusable` (daily fill, D54; slot ring S2/S13): ideas that already have a
+ * finished, unposted video, whatever its slate age. They compete in the one
+ * ring order (net − penalty, a tie goes to the made one); when one comes up
  * for a slot it takes it as it is, like a lock (no attempt, so no copy and
  * no render), and counts as passing. One that never comes up is not used.
  */
@@ -187,7 +211,7 @@ export async function fillSlots(input: {
   };
 
   const pool = (mode: 'reserved' | 'general', tried: ReadonlySet<string>): SlotIdea[] => {
-    const available = orderedForSlots(input.ideas, penaltyOf, liveMoves()).filter(
+    const available = orderedForSlots(input.ideas, penaltyOf, liveMoves(), input.reusable).filter(
       (idea) => !used.has(idea.id) && !tried.has(idea.id),
     );
     // Shared queue (Q4): tonight's promoted idea leads either pool, in the knowledge lane or not.

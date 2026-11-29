@@ -106,11 +106,13 @@ export function windowLabel(w: PostingWindow): string {
  * What a person should be told when they approve a set: does the worker still
  * have a minute to schedule it? The worker never posts a set late
  * (worker.ts: a passed window is skipped), so after the window only
- * Publish now moves it.
+ * Publish now moves it, unless the series is evergreen (`evergreen`): then it books its next free day.
  */
-export function approvalNote(w: PostingWindow, date: string, now: Date, state: TypeState = 'live'): string {
+export function approvalNote(w: PostingWindow, date: string, now: Date, state: TypeState = 'live', evergreen = false): string {
   const label = windowLabel(w);
   if (pickPublishAt(w, date, now, () => 0) === null) {
+    // An evergreen series' set rejoins the ring and books its next free day (slot ring S6, 2026-11-28).
+    if (evergreen) return `Approved. The ${label} window has passed for ${date}, so it books the next free day.`;
     return `Approved, but the ${label} window has passed for ${date}, so this will not be scheduled and will not post unless you press Publish now.`;
   }
   // D16, D17: Paused holds no slots; Approval books the slot but only Live posts.

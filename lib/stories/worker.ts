@@ -57,6 +57,7 @@ import {
   recordFramePublished,
   recordHistory,
   recordInsights,
+  rescheduleSet,
   scheduleSet,
   typeDaySpendUsd,
 } from '@/lib/stories/repository';
@@ -79,7 +80,8 @@ import type { IntakeJevHandle } from '@/lib/intake/jev';
 import { logRefillCapped, readStoriesRefillCap, typeGate, type RefillLog, type TypeGate } from '@/lib/social/refill';
 import type { RefillBudget } from '@/lib/stories/trivia/daily';
 import { beginRefill, peekRefill, recordRefill, settleRefill, type RefillGrant } from '@/lib/content-type/refill-total';
-import { returnPassedSets, unslottedSetIds } from '@/lib/stories/unslot';
+import { EVERGREEN_SERIES, rejoinDay, returnPassedSets, unslottedSetIds } from '@/lib/stories/unslot';
+import { nyDateOf } from '@/lib/social-hub/time';
 
 /** Auto sets are requested in the Stories hour of the night clock (docs/social-overnight.md, night schedule v2). */
 export const AUTO_REQUEST_AFTER = '03:00';
@@ -190,24 +192,55 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
   const live = (series: Series) => gates[verticalOfSeries(series)].posts;
   // Back to Made (D17): a set whose minute passed while its type is not Live returns to approved, its slot cancelled 'slot-passed'.
   const notLive = SERIES.filter((s) => !live(s));
-  const returned = await returnPassedSets(deps.db, notLive, now).catch((err) => (log(`slot-passed: ${err instanceof Error ? err.message : String(err)}`), []));
+  // A pass while Paused is marked 'paused-passed' and stays manual; only a pass in Approval may rejoin (slot ring S10).
+  const paused = notLive.filter((s) => !holds(s));
+  const returned = await returnPassedSets(deps.db, notLive, now, paused).catch((err) => (log(`slot-passed: ${err instanceof Error ? err.message : String(err)}`), []));
   if (returned.length) log(`slot-passed: ${returned.length} set(s) back to Made (${returned.join(', ')})`);
   if (!STORY_VERTICALS.some((v) => gates[v].holds)) {
     await pollInsights(deps, now, out);
     return out;
   }
 
-  // 3. Schedule approved sets; a set that went back to Made (paused or slot passed) is never re-slotted (D18).
+  // 3. Schedule approved sets; a set held in Made (paused, approved while Paused, a pass while Paused, or any pass of
+  //    Morning Download) is never re-slotted (D18). An evergreen set whose day passed (a pass in Approval or Live, or
+  //    approved after its window) rejoins (slot ring S6/S12): it books the first free day of its slot from today on
+  //    (P4). A failed booking skips to the next set (P4); a set holds one live slot, so it books once (P5).
   const approved = await listSets(deps.db, { statuses: ['approved'] });
   const unslotted = await unslottedSetIds(deps.db, approved.map((s) => s.id));
+  const today = nyDateOf(now)!;
+  const daySlots = new Map<string, Promise<readonly ResolvedSlot[] | null>>();
+  const slotsOn = (date: string) => {
+    if (!daySlots.has(date)) daySlots.set(date, storiesSlotsOn((t, p) => deps.db.query(t, p), date).catch(() => null));
+    return daySlots.get(date)!;
+  };
   for (const s of approved) {
     if (!holds(s.series) || unslotted.has(s.id)) continue;
-    // A set with a slot (template mode) books in [slot, slot + 15]; one without, in its series' window.
-    const at = pickSetPublishAt(settings.series[s.series].window, s, now);
-    if (!at) continue; // window passed: the Hub offers Publish now or reject
-    await scheduleSet(deps.db, s.id, at);
-    out.scheduled++;
-    log(`scheduled ${s.series} ${s.ny_date} for ${at.toISOString()}`);
+    const window = settings.series[s.series].window;
+    try {
+      // A set with a slot (template mode) books in [slot, slot + 15]; one without, in its series' window.
+      const at = s.ny_date >= today ? pickSetPublishAt(window, s, now) : null;
+      if (at) {
+        await scheduleSet(deps.db, s.id, at);
+        out.scheduled++;
+        log(`scheduled ${s.series} ${s.ny_date} for ${at.toISOString()}`);
+        continue;
+      }
+      // Time-sensitive (Morning Download): its day passed, so it is stale; the Hub offers Publish now or reject.
+      if (!EVERGREEN_SERIES.includes(s.series)) continue;
+      const free = await rejoinDay(deps.db, s, today, async (day) => {
+        if (s.slot_minute != null) {
+          const slots = await slotsOn(day);
+          if (slots && !slots.some((x) => x.series === s.series && x.startMinute === s.slot_minute)) return null;
+        }
+        return pickSetPublishAt(window, { ...s, ny_date: day }, now);
+      });
+      if (!free) continue;
+      await rescheduleSet(deps.db, s.id, free.day, free.at, s.slot_minute ?? null);
+      out.scheduled++;
+      log(`rejoined ${s.series} ${s.ny_date} -> ${free.day} for ${free.at.toISOString()}`);
+    } catch (err) {
+      log(`schedule ${s.series} ${s.ny_date}: ${err instanceof Error ? err.message : String(err)}; next set`);
+    }
   }
 
   // 4. Publish due sets.

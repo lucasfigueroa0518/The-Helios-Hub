@@ -1,10 +1,14 @@
 import { dbQuery } from '@/lib/db';
+import { UNAPPROVED_MADE_DAYS } from '@/lib/content-type/unslot';
 import { PASSING_REELS_PER_NIGHT } from '@/lib/reels/config';
 import { getSetting } from '@/lib/reels/music/store';
 import { reelsSpine } from '@/lib/reels/publish/items';
 import { reelsForOpenWindows } from '@/lib/reels/publish/slots';
 import { calendarDateKey } from '@/lib/reels/schedule';
 import type { RunTrigger } from '@/lib/reels/types';
+import type { SlotIdea } from '@/lib/reels/copy/slots';
+import { reelIdeaUnslottedSql } from '@/lib/reels/publish/schedule';
+import { BUCKET_IDS, FRAMEWORK_IDS, type BucketId, type FrameworkId } from '@/lib/reels/scoring/decide';
 import { dailyFill, remainingQuota, type DailyFill } from '@/lib/social-hub/fill';
 import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
 import { quotaFromSlots } from '@/lib/social-hub/slots';
@@ -14,8 +18,9 @@ import { quotaFromSlots } from '@/lib/social-hub/slots';
  * (PASSING_REELS_PER_NIGHT) less what is already placed for that New York
  * day, one per posting window still open. Ideas a person already placed are
  * not made again, and a carryover idea whose finished video never posted
- * takes its slot with that video instead of a new copy and render: the one
- * explicit exception to SH-59 (D55).
+ * takes its slot with that video instead of a new copy and render (D55). Slot
+ * ring S13 (2026-11-28): every made, unposted video competes, whatever its slate
+ * age (reusableVideos), so SH-59's two-slate limit on reuse is gone.
  *
  * Lead time (Bald-Eagle D4, D8): the scheduled night makes Text on Screen 2
  * days ahead. It fills every date in fillDates(runDay, 2) that still has room
@@ -119,44 +124,91 @@ export async function placedIdeas(ideaIds: readonly string[]): Promise<Set<strin
 }
 
 /**
- * Carryover ideas on this slate that already have a finished video to reuse
- * (D55), idea → video job. The video must be the idea's newest finished one,
- * made for an earlier posting day than this slate's (slates are keyed by
- * posting date, Bald-Eagle D4), still in Storage, with its
- * song and its own slate's copy (what posting reads), and never rejected,
- * never tried on Instagram (anything but a clean failure, as D41 rules for
- * carousels) and never posted. Nothing for the idea may be in the making
- * (a queued or running video, an active finish request), and this slate
- * must not have made it a video of its own.
+ * Made videos that compete for this slate's slots (D55; slot ring S2/S13), idea → video job. Text on Screen is
+ * evergreen, so a made video competes whatever its slate age (the SH-59 two-slate carryover limit is gone) and
+ * whether or not it is approved. The video must be the idea's newest finished one, still in Storage, with its song
+ * and its own slate's copy (what posting reads), never rejected, never tried on Instagram (anything but a clean
+ * failure, as D41 rules for carousels) and never posted. The idea holds no waiting, posting or posted slot, is not
+ * held in Made (reelIdeaUnslottedSql with rejoin: a pass in Approval or Live rejoins, S6/S12/S16), and is not picked
+ * on another day's newest slate from `now`'s day on (one day per idea, P5: the night's earlier date keeps its winner).
+ * Nothing for the idea may be in the making (a queued or running video, an active finish request), and this slate
+ * must not have made it a video of its own. `ideaIds` null: every idea; else only those.
  */
-export async function reusableVideos(slateId: string, ideaIds: readonly string[]): Promise<Map<string, string>> {
-  if (ideaIds.length === 0) return new Map();
+export async function reusableVideos(slateId: string, ideaIds: readonly string[] | null, now = new Date()): Promise<Map<string, string>> {
+  if (ideaIds && ideaIds.length === 0) return new Map();
   const { rows } = await dbQuery<{ post_idea_id: string; video_job_id: string }>(
-    `WITH slate AS (SELECT id, ny_date FROM reels.score_slates WHERE id = $1::uuid),
+    `WITH slate AS (SELECT id, ny_date, scored_at FROM reels.score_slates WHERE id = $1::uuid),
      newest AS (
-       SELECT DISTINCT ON (v.post_idea_id) v.id, v.post_idea_id, v.slate_id, v.video_storage_path
+       SELECT DISTINCT ON (v.post_idea_id) v.id, v.post_idea_id, v.slate_id, v.video_storage_path, coalesce(v.finished_at, v.created_at) AS made_at
          FROM reels.video_jobs v
-        WHERE v.post_idea_id = ANY($2::uuid[]) AND v.status = 'ok'
+        WHERE ($2::uuid[] IS NULL OR v.post_idea_id = ANY($2::uuid[])) AND v.status = 'ok'
         ORDER BY v.post_idea_id, v.finished_at DESC NULLS LAST, v.created_at DESC)
      SELECT n.post_idea_id::text AS post_idea_id, n.id::text AS video_job_id
        FROM newest n
        JOIN slate sl ON true
-       JOIN reels.score_slates made ON made.id = n.slate_id
-       JOIN reels.idea_scores sc ON sc.slate_id = sl.id AND sc.post_idea_id = n.post_idea_id AND sc.origin = 'carryover'
        LEFT JOIN social_hub.content_items ci ON ci.vertical = 'reels' AND ci.native_ref = n.id::text
-      WHERE made.ny_date < sl.ny_date
-        AND n.video_storage_path IS NOT NULL
+      WHERE n.video_storage_path IS NOT NULL
         AND EXISTS (SELECT 1 FROM reels.song_picks p WHERE p.video_job_id = n.id AND p.status = 'ok')
         AND EXISTS (SELECT 1 FROM reels.idea_copy c WHERE c.post_idea_id = n.post_idea_id AND c.slate_id = n.slate_id AND c.status = 'ok')
         AND NOT EXISTS (SELECT 1 FROM social_hub.approvals a WHERE a.content_item_id = ci.id AND a.decision = 'rejected')
+        -- Unapproved and older than UNAPPROVED_MADE_DAYS (counted from when tonight's slate was scored, i.e. tonight):
+        -- out (an old video nobody reviewed never wins a slot).
+        AND (EXISTS (SELECT 1 FROM social_hub.approvals a WHERE a.content_item_id = ci.id AND a.decision = 'approved')
+             OR n.made_at >= coalesce(sl.scored_at, now()) - interval '${UNAPPROVED_MADE_DAYS} days')
         AND NOT EXISTS (SELECT 1 FROM social_hub.publish_attempts t
                          WHERE t.content_item_id = ci.id
                            AND (t.status <> 'failed' OR t.media_id IS NOT NULL OR t.error LIKE 'The worker stopped%'))
         AND NOT EXISTS (SELECT 1 FROM reels.published_status ps WHERE ps.post_idea_id = n.post_idea_id AND ps.published)
+        AND NOT EXISTS (SELECT 1 FROM social_hub.schedule b
+                         WHERE b.vertical = 'reels' AND b.idea_ref = n.post_idea_id::text
+                           AND b.status IN ('scheduled', 'publishing', 'published'))
+        AND NOT ${reelIdeaUnslottedSql('n.post_idea_id', { rejoin: true })}
+        AND NOT EXISTS (SELECT 1 FROM reels.idea_scores o
+                          JOIN (SELECT DISTINCT ON (ny_date) id, ny_date FROM reels.score_slates
+                                 WHERE ny_date >= $3::date ORDER BY ny_date, scored_at DESC) latest ON latest.id = o.slate_id
+                         WHERE o.post_idea_id = n.post_idea_id AND o.selected AND latest.ny_date <> sl.ny_date)
         AND NOT EXISTS (SELECT 1 FROM reels.video_jobs w
                          WHERE w.post_idea_id = n.post_idea_id AND (w.status IN ('requested', 'running') OR w.slate_id = sl.id))
         AND NOT EXISTS (SELECT 1 FROM reels.finish_requests f WHERE f.post_idea_id = n.post_idea_id AND f.status = 'active')`,
-    [slateId, ideaIds],
+    [slateId, ideaIds ? [...ideaIds] : null, calendarDateKey(now)],
   );
   return new Map(rows.map((row) => [row.post_idea_id, row.video_job_id]));
+}
+
+/**
+ * Slot scores for made ideas that are not on the slate (slot ring S13): each idea's newest stored score row (the one
+ * putOnSlate copies), so a made video from any slate age competes on its own net. No re-scoring, no Jev.
+ */
+export async function loadMadeSlotIdeas(ideaIds: readonly string[]): Promise<SlotIdea[]> {
+  if (ideaIds.length === 0) return [];
+  const { rows } = await dbQuery<{
+    post_idea_id: string;
+    net: number;
+    bucket_score: number | null;
+    psychology: number | null;
+    confidence: number | null;
+    last_joined: string;
+    chosen_framework: string;
+    chosen_bucket: string;
+  }>(
+    `SELECT DISTINCT ON (s.post_idea_id) s.post_idea_id::text, s.net, s.bucket_score, s.psychology, s.confidence, i.last_joined,
+            s.chosen_framework, s.chosen_bucket
+       FROM reels.idea_scores s
+       JOIN reels.score_slates ss ON ss.id = s.slate_id
+       JOIN reels.post_ideas i ON i.id = s.post_idea_id
+      WHERE s.post_idea_id = ANY($1::uuid[])
+        AND s.net IS NOT NULL AND s.chosen_bucket IS NOT NULL AND s.chosen_framework IS NOT NULL
+      ORDER BY s.post_idea_id, ss.ny_date DESC, ss.scored_at DESC`,
+    [[...ideaIds]],
+  );
+  return rows.map((row) => ({
+    id: row.post_idea_id,
+    net: Number(row.net),
+    bucketScore: row.bucket_score ?? 0,
+    psychologyScore: row.psychology ?? 0,
+    lastJoinedMs: new Date(row.last_joined).getTime(),
+    confidence: row.confidence ?? 0,
+    framework: (FRAMEWORK_IDS as readonly string[]).includes(row.chosen_framework) ? (row.chosen_framework as FrameworkId) : null,
+    bucket: (BUCKET_IDS as readonly string[]).includes(row.chosen_bucket) ? (row.chosen_bucket as BucketId) : null,
+  }));
 }

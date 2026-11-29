@@ -173,9 +173,10 @@ async function archivedTopics(db: ExplainersDb, moves: readonly IdeaAdjustment[]
  * Daily fill (D54): a date's quota, less every explainer already booked on it
  * (lead time: the night's own too; a forced run: what people placed, as before).
  * Nothing left: that date makes nothing (the refill still runs). Otherwise the top
- * `quota − placed` candidates, ranked together (pool topics and topics whose approved
- * render hasn't posted, `fillCandidates`), are taken: a surviving render is placed
- * on that date (scheduleJob, while Live) instead of rendered again; a
+ * `quota − placed` candidates, ranked together in the slot ring (pool topics and topics whose made
+ * render, approved or not, hasn't posted, `fillCandidates`; S1/S2), are taken: a made render is placed
+ * on that date (scheduleJob, in Approval or Live) instead of rendered again (one that finds no window is
+ * passed over for the next candidate, P4); a
  * pool topic is promoted and rendered for that date (`target_date`), at most
  * `daily_render_cap` of them, under that date's spend caps.
  */
@@ -544,7 +545,6 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
         if (!makeable.has(pin.ideaId)) await recordPromoteSkip(movesQ, 'explainers', pin.ideaId, EXPLAINER_GONE);
       }
     }
-    const chosen = candidates.slice(0, fill.making);
     const handMoved = new Set(moves.filter((m) => m.kind === 'pin' || m.kind === 'promote' || m.kind === 'place').map((m) => m.ideaId));
     const renderCap = Math.max(1, settings.daily_render_cap);
     // Placed on the calendar in Approval and Live (holdsSlots, contract §4.3; the gate reads Generate and Live
@@ -555,16 +555,28 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
     let best: string | null = null;
     let render: RenderRequest | null = null;
     let capped = false;
-    for (const candidate of chosen) {
+    // The top `fill.making` of the ring (slot ring S1). A made render that wins is booked, never rendered again; one
+    // that finds no window takes no seat, and the next candidate is tried (premortem P4). A render placed on one date
+    // is never offered to a later date of the same run (P5, st.placedJobs).
+    let seats = 0;
+    for (const candidate of candidates) {
+      if (seats >= fill.making) break;
       if (candidate.jobId) {
-        // A surviving render is placed on the date this cycle fills (lead time); a forced run books as before.
+        // A made render is placed on the date this cycle fills (lead time; a rejoined render whose day passed too,
+        // P4); a forced run books as before.
         const now = deps.now ?? new Date();
         const scheduled = books ? await (lead > 0 ? scheduleJob(db, candidate.jobId, 'auto', now, day, undefined, day) : scheduleJob(db, candidate.jobId, 'auto', now)) : null;
+        if (scheduled && !scheduled.scheduled) {
+          st.event('night_booking_failed', { vertical: 'explainers', nyDate: day, jobId: candidate.jobId, note: scheduled.note });
+          continue;
+        }
+        seats += 1;
         st.placedJobs.add(candidate.jobId);
         allocated.push({ topicId: candidate.topicId, jobId: candidate.jobId, scheduled });
         if (handMoved.has(ideaOfTopic(candidate.topicId))) await markPromoteUsed(movesQ, 'explainers', ideaOfTopic(candidate.topicId));
         continue;
       }
+      seats += 1;
       if (capped || renders.length >= renderCap) continue;
       await db.query(
         `UPDATE explainers.topics SET status = 'promoted', updated_at = now() WHERE id = $1`,

@@ -106,12 +106,12 @@ export async function requestDramaJob(db: Queryable, input: MakeInput): Promise<
 export async function requestDramaJobs(
   db: Queryable,
   pitchIds: readonly string[],
-  input: { by: string; now?: Date },
+  input: { by: string; now?: Date; /** Make it on an evergreen card (slot ring S15): the day the reel is made FOR. */ nightDate?: string | null },
 ): Promise<{ queued: string[]; refused: Array<{ pitchId: string; reason: DramaRefusal }> }> {
   const queued: string[] = [];
   const refused: Array<{ pitchId: string; reason: DramaRefusal }> = [];
   for (const pitchId of [...new Set(pitchIds)]) {
-    const r = await requestDramaJob(db, { pitchId, by: input.by, now: input.now });
+    const r = await requestDramaJob(db, { pitchId, by: input.by, now: input.now, nightDate: input.nightDate ?? null });
     if (r.ok) queued.push(r.jobId);
     else refused.push({ pitchId, reason: r.reason });
   }

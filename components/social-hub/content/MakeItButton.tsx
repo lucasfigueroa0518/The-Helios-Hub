@@ -4,7 +4,7 @@ import { Loader } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import { useHubRefresh } from '@/components/social-hub/nav/useHubRefresh';
-import { narrowStep, type PlanStep, type RunPlan } from '@/lib/social-hub/run-today';
+import { makeItStep, type PlanStep, type RunPlan } from '@/lib/social-hub/run-today';
 import type { Vertical } from '@/lib/social-hub/types';
 
 const RUN_TODAY = '/api/content-type/run-today';
@@ -30,8 +30,8 @@ export function MakeItButton({ vertical, target }: { vertical: Vertical; target:
       const res = await fetch(RUN_TODAY, { cache: 'no-store' });
       if (!res.ok) throw new Error();
       const plan = (await res.json()) as RunPlan;
-      const own = plan.steps.find((s) => s.vertical === vertical);
-      const narrowed = own ? narrowStep(own, target) : null;
+      // Make it always makes this card (slot ring S3), whether or not today's plan still names it.
+      const narrowed = target ? makeItStep(plan, vertical, target) : plan.steps.find((s) => s.vertical === vertical) ?? null;
       if (!narrowed || narrowed.action === 'none') {
         setNote({ ok: true, text: narrowed?.note ?? 'Nothing to make for this card.' });
         refresh();

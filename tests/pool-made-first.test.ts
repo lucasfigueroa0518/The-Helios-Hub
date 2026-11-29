@@ -12,13 +12,20 @@ function idea(id: string, vertical: Vertical, over: Partial<HubIdea> = {}): HubI
   } as HubIdea;
 }
 
+// Slot ring (Tommy, 2026-11-28 S4): a made idea competes by score with the unmade ones; it no longer leads on being
+// made (this replaces the made-first lead of 2026-11-01). A tie goes to the made one.
 for (const vertical of ['last_few_days', 'reels', 'explainers', 'carousels'] as const) {
-  test(`${vertical}: a made idea with a low score leads the pool`, () => {
+  test(`${vertical}: a made idea with a low score does not jump the pool`, () => {
     const ideas = [
       idea('a', vertical, { score: 9 }),
       idea('b', vertical, { score: 5 }),
-      idea('made', vertical, { score: null, state: 'content_ready', hasContent: true, generatedAt: '2026-11-01T10:00:00Z' }),
+      idea('made', vertical, { score: 1, state: 'content_ready', hasContent: true, generatedAt: '2026-11-01T10:00:00Z' }),
     ];
+    assert.deepEqual(poolList(ideas, vertical, 'open').map((i) => i.id), ['a', 'b', 'made']);
+  });
+
+  test(`${vertical}: on equal scores the made idea goes first`, () => {
+    const ideas = [idea('a', vertical, { score: 5 }), idea('made', vertical, { score: 5, state: 'content_ready', hasContent: true })];
     assert.equal(poolList(ideas, vertical, 'open')[0].id, 'made');
   });
 }

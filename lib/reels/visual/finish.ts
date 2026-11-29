@@ -114,6 +114,52 @@ export async function slateOnDayFor(postIdeaId: string, nyDate: string): Promise
   return rows[0]?.id ?? null;
 }
 
+/**
+ * Make it on a Text on Screen card (slot ring S3/S15, Tommy "1 B"): Text on Screen is evergreen, so the reel is made
+ * for its normal day, today + its lead (2), and booked there or on the next free day after it. It is made on that
+ * day's newest slate (the idea joins it from its stored score if it is not on it). While Text on Screen holds slots
+ * (Approval or Live) the idea is booked at once, as the night books its picks before the video is done; it is picked
+ * on the slate only when the booking landed on that slate's day, so the day's fill never counts it twice. No free
+ * slot, or Paused: it is still made and waits in Made, where it competes in the next night's ring.
+ * Returns the finish outcome and the day booked (null: not booked).
+ */
+export async function makeReelForItsDay(
+  postIdeaId: string,
+  now = new Date(),
+): Promise<FinishStart & { slateId: string | null; bookedFor: string | null }> {
+  const [{ leadDaysFor }, { addDays }, { putOnSlate }, { reelsHoldsSlots, schedulePostIdea }] = await Promise.all([
+    import('@/lib/social-hub/lead'),
+    import('@/lib/social-hub/time'),
+    import('@/lib/reels/pipeline/promote'),
+    import('@/lib/reels/publish/schedule'),
+  ]);
+  const day = addDays(calendarDateKey(now), leadDaysFor('reels'));
+  const { rows } = await dbQuery<{ id: string }>(
+    `SELECT id::text AS id FROM reels.score_slates WHERE ny_date = $1::date ORDER BY scored_at DESC LIMIT 1`,
+    [day],
+  );
+  const slateId = rows[0]?.id ?? null;
+  if (!slateId) return { status: 'failed', note: `No slate for ${day} yet; the night makes it.`, slateId: null, bookedFor: null };
+  if (!(await putOnSlate(slateId, postIdeaId))) {
+    return { status: 'failed', note: 'This idea has no stored score to make it from.', slateId, bookedFor: null };
+  }
+  const started = await requestFinish(postIdeaId, slateId);
+  if (started.status === 'failed') return { ...started, slateId, bookedFor: null };
+  let bookedFor: string | null = null;
+  const holds = await reelsHoldsSlots();
+  if (holds) {
+    const booked = await schedulePostIdea(postIdeaId, 'auto', null, now, undefined, day).catch(() => null);
+    if (booked?.scheduled) bookedFor = booked.schedule.nyDate;
+  }
+  if (bookedFor === day) {
+    await dbQuery(`UPDATE reels.idea_scores SET selected = true WHERE slate_id = $1::uuid AND post_idea_id = $2::uuid`, [slateId, postIdeaId]);
+  }
+  const when = bookedFor
+    ? ` Booked for ${bookedFor}.`
+    : holds ? ` No free slot from ${day} on, so it waits in Made.` : ' Text on Screen is Paused, so it waits in Made.';
+  return { ...started, note: `${started.note}${when}`, slateId, bookedFor };
+}
+
 /** Record the request and queue whichever stage is still missing. `start: 'frame'` skips copy. */
 export async function requestFinish(
   postIdeaId: string,

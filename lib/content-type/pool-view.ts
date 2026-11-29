@@ -1,7 +1,7 @@
 import { TYPE_CONFIG } from '@/lib/content-type/config';
 import { isStoryVertical } from '@/lib/social-hub/story-types';
 import type { TypeHubModel } from '@/lib/content-type/model';
-import { madeRowState, poolRowState, POOL_STATE_WORDS, storySeriesOf, type PoolRowState } from '@/lib/content-type/pool-rules';
+import { madeRowState, poolFreshness, poolRowState, POOL_STATE_WORDS, storySeriesOf, type PoolRowState } from '@/lib/content-type/pool-rules';
 import { leadDaysFor } from '@/lib/social-hub/lead';
 import { clockLabel } from '@/lib/social-hub/slots/times';
 import { addDays, nyDateOf, nyDayStart, weekdayOf } from '@/lib/social-hub/time';
@@ -352,6 +352,10 @@ function whenText(post: HubPost, state: PoolRowState, today: string): string {
   }
 }
 
+/** A time-sensitive post not approved or used leaves Made after this many days (slot ring S12). */
+export const STALE_UNAPPROVED_DAYS = 7;
+const USED = new Set(['scheduled', 'publishing', 'published']);
+
 /**
  * The Made tab: the type's posts made in the last 30 days (generatedAt), any state, newest first. A post leaves
  * the tab 30 days after it was made (archived on read: nothing is written). Each row says when it goes out and
@@ -364,12 +368,15 @@ export function poolMade(model: TypeHubModel, now: Date, source?: PoolSource): P
       const made = nyDateOf(post.generatedAt);
       if (!made) return [];
       const age = Math.max(0, daysBetween(made, today));
-      if (age >= MADE_WINDOW_DAYS) return [];
+      // Time-sensitive (slot ring S12, Tommy 2026-11-28): a post neither approved nor used within a week has gone stale
+      // and leaves Made (archived on read, nothing is written). Evergreen posts keep the 30-day window.
+      const window = poolFreshness(model.vertical) === 'time_sensitive' && !post.approval.approvedAt && !USED.has(post.status) ? STALE_UNAPPROVED_DAYS : MADE_WINDOW_DAYS;
+      if (age >= window) return [];
       // A rejected post won't post and has nothing left to act on, so it leaves Made (Lucas, 2026-11-24).
       if (isRejected(post) || postState(post, now).id === 'rejected') return [];
       const state = madeRowState(post, now);
       const when = whenText(post, state, today);
-      const daysLeft = MADE_WINDOW_DAYS - age;
+      const daysLeft = window - age;
       return [{ post, state, stateWord: POOL_STATE_WORDS[state], when, madeDaysAgo: age, daysLeft, meta: [when, age === 0 ? 'made today' : `made ${age} d ago`, `archives in ${daysLeft} d`] }];
     })
     .sort((a, b) => (b.post.generatedAt ?? '').localeCompare(a.post.generatedAt ?? '') || a.post.id.localeCompare(b.post.id));

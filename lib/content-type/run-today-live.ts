@@ -12,19 +12,24 @@ import { explainersDb } from '@/lib/explainers/connection';
 import { requestRender } from '@/lib/explainers/repository';
 import { loadSettings as loadExplainerSettings } from '@/lib/explainers/settings';
 import { pendingRun, requestRun } from '@/lib/reels/repository';
-import { requestFinish, slateOnDayFor } from '@/lib/reels/visual/finish';
+import { makeReelForItsDay, requestFinish, slateOnDayFor } from '@/lib/reels/visual/finish';
 import { liveHubQuery } from '@/lib/social-hub/db';
 import { isAiEventsDay, isFieldNotesDay, isLfdDay, slotPlan, slotsWithinCap, storiesSlotsOn } from '@/lib/social-hub/slots';
 import { loadDataset } from '@/lib/social-hub/load';
 import { cachedCostPart, loadHubDataset } from '@/lib/social-hub/views/cached-dataset';
+import { contentFor } from '@/lib/social-hub/views/day-rank';
+import { ideaRef } from '@/lib/social-hub/views/moves';
 import { aiEventsDueToday, fieldNotesDueToday, lfdDueToday, planFrom, quotaCandidates, seriesDueToday, stepsFor, typeDay, type PlanStep, type RunInputs, type RunPlan } from '@/lib/social-hub/run-today';
 import { SERIES_OF_VERTICAL, STORY_VERTICALS, verticalOfSeries } from '@/lib/social-hub/story-types';
 import type { Vertical } from '@/lib/social-hub/types';
 import { DEFAULT_DAY_QUOTAS } from '@/lib/social-hub/queries/day';
 import { nyDateOf } from '@/lib/social-hub/time';
+import { leadDaysFor, targetDateFor } from '@/lib/social-hub/lead';
 import { capacityWindows, placedCount } from '@/lib/social-hub/views/plan';
 import { generate as requestStorySet, openSlotMinute } from '@/lib/stories/api';
 import { liveStoriesDb } from '@/lib/stories/db';
+import { requestSet } from '@/lib/stories/repository';
+import { loadSettings as loadStoriesSettings } from '@/lib/stories/settings';
 import type { Series } from '@/lib/stories/render/types';
 import { openStorySlots } from '@/lib/stories/schedule';
 import { DEFAULT_LFD_RUN_CAP_USD } from '@/lib/lfd/config';
@@ -161,7 +166,10 @@ export async function livePlan(now = new Date(), opts: { lfdAnyDay?: boolean; ai
   const dueOn = open ? (id: string) => (open.get(id as Series)?.open.length ?? 0) > 0 : null;
   const held = open ? new Set<string>() : new Set(sets.rows.map((r) => r.series));
   const series = seriesDueToday(storySeriesStates(storyPostings), today, held, dueOn);
+  // Ideas that already have content (made, being made or booked): Make it never makes one again (slot ring P6).
+  const madeRefs = (v: Vertical) => dataset.ideas.filter((i) => i.vertical === v && contentFor(i, dataset.posts) != null).map((i) => ideaRef(i.id));
   return planFrom({
+    made: { reels: madeRefs('reels'), explainers: madeRefs('explainers'), carousels: madeRefs('carousels'), reel_ai_drama: madeRefs('reel_ai_drama') },
     today,
     reels: { ...day('reels'), slateToday: Number(slate.rows[0]?.n ?? 0) > 0 },
     carousels: day('carousels'),
@@ -209,13 +217,27 @@ export type StepResult = { vertical: PlanStep['vertical']; label: string; ok: bo
  * the set is for the series' first open Stories slot today (openStorySlots,
  * the slots the 4 AM worker would still request), so a second open slot
  * isn't "Already requested"; a series with no open slot makes nothing.
- * Legacy: one set per series a day, as before. Returns the series that got a
- * new set.
+ * Legacy: one set per series a day, as before. `makeIt` (a card's Make it, slot
+ * ring S3, S15): an evergreen series' set is made for its normal day (today +
+ * lead). Returns the series that got a new set.
  */
-export async function requestStorySets(series: readonly string[], by: string, now: Date): Promise<string[]> {
+export async function requestStorySets(series: readonly string[], by: string, now: Date, makeIt = false): Promise<string[]> {
   const made: string[] = [];
   for (const s of series) {
-    // The same slot choice as the type page's Generate (lib/stories/api.ts openSlotMinute, R15).
+    const vertical = verticalOfSeries(s);
+    if (makeIt && leadDaysFor(vertical) > 0) {
+      // Make it on an evergreen series (slot ring S15): the set is made for its normal day (today + lead) with no slot
+      // minute; the worker seats it in that day's earliest free slot (lib/stories/schedule.ts openStorySlots counts it).
+      const settings = await loadStoriesSettings(liveStoriesDb);
+      const cfg = settings.series[s as Series];
+      if (!cfg?.enabled) continue;
+      const { created } = await requestSet(liveStoriesDb, { series: s as Series, nyDate: targetDateFor(nyDateOf(now)!, vertical), trigger: 'click', style: cfg.style, requestedBy: by, slotMinute: null });
+      if (created) made.push(s);
+      continue;
+    }
+    // The same slot choice as the type page's Generate (lib/stories/api.ts openSlotMinute, R15). A passed slot still
+    // counts for a click (Make it, slot ring S3). With every slot of today taken there is nothing to make: a
+    // time-sensitive set made for no slot would only expire (S5).
     const slotMinute = await openSlotMinute(liveStoriesDb, s as Series, now);
     if (slotMinute === 'none') continue;
     const { created } = await requestStorySet(liveStoriesDb, s, by, now, slotMinute);
@@ -234,6 +256,8 @@ export async function runToday(by: string, now = new Date(), only?: Vertical, ta
   const plan = await livePlan(now, { lfdAnyDay: only === 'last_few_days', aiEventsAnyDay: only === 'ai_events', fieldNotesAnyDay: only === 'field_notes' });
   const today = nyDateOf(now)!;
   const results: StepResult[] = [];
+  // A card's Make it (slot ring S3, S15): one card, made now; an evergreen one for its normal day.
+  const makeIt = Boolean(only && target);
   for (const step of stepsFor(plan, only, target)) {
     if (step.action === 'none') continue;
     const done = (ok: boolean, note: string) => results.push({ vertical: step.vertical, label: step.label, ok, note });
@@ -242,6 +266,13 @@ export async function runToday(by: string, now = new Date(), only?: Vertical, ta
         const notes: string[] = [];
         let started = 0;
         for (const ideaId of step.targets) {
+          if (makeIt) {
+            // Make it on an evergreen card (slot ring S15): made for its normal day (today + 2) and booked there or the next free day.
+            const out = await makeReelForItsDay(ideaId, now);
+            if (out.status === 'failed') notes.push(out.note);
+            else started += 1;
+            continue;
+          }
           // Run now makes the day it was clicked (Bald-Eagle D4): today's slate only, never one made ahead.
           const slateId = await slateOnDayFor(ideaId, today);
           if (!slateId) {
@@ -265,14 +296,15 @@ export async function runToday(by: string, now = new Date(), only?: Vertical, ta
         let queued = 0;
         const refused: string[] = [];
         for (const topicId of step.targets) {
-          const r = await requestRender(db, { topicId, trigger: 'click', settings, now });
+          // Make it on an evergreen card books its normal day (slot ring S15): today + lead, or the next free day after.
+          const r = await requestRender(db, { topicId, trigger: 'click', settings, now, ...(makeIt ? { targetDate: targetDateFor(today, 'explainers') } : {}) });
           if (r.ok) queued += 1;
           else refused.push(r.reason.replaceAll('_', ' '));
         }
         done(queued > 0, `${queued} render${queued === 1 ? '' : 's'} queued${refused.length ? `; refused: ${[...new Set(refused)].join(', ')}` : ''}.`);
       } else if (step.action === 'drama_jobs') {
         // The click approves these jobs (CLAUDE.md Rule 1); the drama worker runs them under the daily render and spend caps.
-        const out = await requestDramaJobs(await explainersDb(), step.targets, { by, now });
+        const out = await requestDramaJobs(await explainersDb(), step.targets, { by, now, ...(makeIt ? { nightDate: targetDateFor(today, 'reel_ai_drama') } : {}) });
         const refused = [...new Set(out.refused.map((r) => DRAMA_REFUSAL_TEXT[r.reason] ?? r.reason))];
         done(out.queued.length > 0, `${out.queued.length} reel${out.queued.length === 1 ? '' : 's'} queued${refused.length ? `; refused: ${refused.join(' ')}` : ''}.`);
       } else if (step.action === 'lfd_run') {
@@ -288,8 +320,8 @@ export async function runToday(by: string, now = new Date(), only?: Vertical, ta
         const out = await queueManualFieldNotesRun(liveHubQuery, by);
         done(out.ok, out.note);
       } else if (step.action === 'story_sets') {
-        const made = await requestStorySets(step.targets, by, now);
-        done(made.length > 0, made.length ? `${made.length} set${made.length === 1 ? '' : 's'} requested. The Stories worker builds them in order.` : 'Already requested.');
+        const made = await requestStorySets(step.targets, by, now, makeIt);
+        done(made.length > 0, made.length ? `${made.length} set${made.length === 1 ? '' : 's'} requested. The Stories worker builds them in order.` : makeIt ? 'Every slot today already has its set, or one is already requested.' : 'Already requested.');
       }
     } catch (error) {
       done(false, error instanceof Error ? error.message : String(error));
