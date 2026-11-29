@@ -23,21 +23,24 @@ import { appendJsonl } from '@/lib/reel-ai-drama/development/log';
 import { isPlayerId, playerIdForName } from '@/lib/reel-ai-drama/development/util';
 
 /**
- * The development producer (PROCESS.md D2, MD-21): one cell per call, Sonnet with web search and fetch,
- * a strict `submit_pitches` tool. Diversity is engineered (research 05 §9): the cell fixes the niche,
- * only the nearest past pitches for the cell are shown, and the model returns more candidates than we
- * keep, each with an estimated typicality; we keep the least typical that pass validation.
+ * The development producer (PROCESS.md D2, MD-21; player cells 2026-11-27): one player per call, Sonnet with web
+ * search and fetch, a strict `submit_pitches` tool. It sees every story already used for the player and the player's
+ * unused story bank before it starts, brainstorms the player's candidate stories with the story types and eras as
+ * guidance, researches the strongest few as pitches and returns the rest as the re-ranked bank.
  */
 
 export const MAX_SEARCHES = 6;
 export const MAX_FETCHES = 6;
 export const MAX_TOKENS = 32_000;
 export const MAX_CONTINUATIONS = 4;
-/** Nearest past pitches shown for a cell (research 05: never the whole ledger). */
-export const MAX_NEAREST = 12;
+/** Past pitches shown for a player: everything already used, newest first, up to this many. */
+export const MAX_NEAREST = 80;
 
-/** Candidates asked for per kept pitch: the tail is where the less typical ideas are. */
-export const CANDIDATE_FACTOR = 2;
+/** Unused banked stories shown for a player, strongest first. */
+export const MAX_BANK = 40;
+
+/** The size of the brainstorm the prompt asks for (said in the user message). */
+export const BRAINSTORM = '10-15';
 
 export type CreateMessage = (params: Anthropic.MessageCreateParamsNonStreaming) => Promise<Anthropic.Message>;
 
@@ -52,10 +55,27 @@ export type ProducerDeps = {
   sessionId?: string | null;
 };
 
-export type ProducerContext = { nearest: Pitch[]; news: NewsItem[]; today: string };
+/** A story already used for this player, as the producer sees it (`ref` is a short id it can cite in `revives`). */
+export type UsedStory = { ref: string; title: string; event_date: string | null; protagonist: string | null; status: string; may_return: string };
+
+/** An unused banked story for this player. */
+export type BankEntry = { ref: string; title: string; line: string; event_date: string | null; story_type: string | null; strength: number };
+
+export type ProducerContext = { used: UsedStory[]; bank: BankEntry[]; news: NewsItem[]; today: string };
+
+/** A banked story as the producer returns it: `ref` is an existing entry's ref, or null for a new one. */
+export type BankItem = { ref: string | null; title: string; line: string; event_date: string | null; story_type: StoryType | null; strength: number };
+
+/** A pitch with where it came from: the bank entry it develops and the used story it revives, as refs. */
+export type ProducedPitch = { pitch: Pitch; bankRef: string | null; revives: string | null };
+
 
 export type ProduceResult = {
-  pitches: Pitch[];
+  pitches: ProducedPitch[];
+  /** The re-ranked bank: every candidate story not researched this visit. */
+  bank: BankItem[];
+  /** Banked stories the producer dropped, with why. */
+  drops: { ref: string; why: string }[];
   usd: number;
   queries: string[];
   webSearches: number;
@@ -63,7 +83,7 @@ export type ProduceResult = {
   dropped: { title: string; why: string }[];
 };
 
-// ── The submit tool (strict; its schema is the Pitch type plus `typicality`) ──
+// ── The submit tool (strict; its schema is the Pitch type plus where each pitch came from, and the bank) ──
 
 const str = { type: 'string' } as const;
 const nullableStr = { type: ['string', 'null'] } as const;
@@ -71,19 +91,39 @@ const nullableStr = { type: ['string', 'null'] } as const;
 export const SUBMIT_PITCHES_TOOL = {
   name: 'submit_pitches',
   description:
-    'Submit the candidate pitches for this cell. Call it exactly once, at the end. An empty list means the cell holds no story that meets the bar.',
+    'Submit the researched pitches for this player, strongest first, and the re-ranked bank of the stories you did not research. Call it exactly once, at the end. An empty candidates list means no story met the bar this visit.',
   strict: true,
   input_schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['candidates'],
+    required: ['candidates', 'bank', 'drop'],
     properties: {
+      bank: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['ref', 'title', 'line', 'event_date', 'story_type', 'strength'],
+          properties: {
+            ref: nullableStr,
+            title: str,
+            line: str,
+            event_date: nullableStr,
+            story_type: nullableStr,
+            strength: { type: 'number' },
+          },
+        },
+      },
+      drop: {
+        type: 'array',
+        items: { type: 'object', additionalProperties: false, required: ['ref', 'why'], properties: { ref: str, why: str } },
+      },
       candidates: {
         type: 'array',
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['title', 'brief', 'story_type', 'era', 'event_date', 'date_precision', 'cast', 'why_now', 'expected_visuals', 'sources', 'typicality'],
+          required: ['title', 'brief', 'story_type', 'era', 'event_date', 'date_precision', 'cast', 'why_now', 'expected_visuals', 'sources', 'bank_ref', 'revives'],
           properties: {
             title: str,
             // MD-100: the story in prose (who, what, when, the main tension, what to focus on, why it mattered).
@@ -120,7 +160,8 @@ export const SUBMIT_PITCHES_TOOL = {
                 properties: { url: str, title: str, publisher: str, date: nullableStr },
               },
             },
-            typicality: { type: 'number' },
+            bank_ref: nullableStr,
+            revives: nullableStr,
           },
         },
       },
@@ -139,26 +180,23 @@ export function rosterBlock(): string {
   return JSON.stringify({ blue_chip_players: BLUE_CHIP_PLAYERS.map((p) => ({ player_id: p.id, name: p.name, kind: p.kind })) });
 }
 
-/** The per-call data (the user message): the cell, what is already pitched near it, related news. */
+/** The per-call data (the user message): the player, every story already used for it, its unused bank, related news. */
 export function producerUserMessage(cell: CellRow, ctx: ProducerContext, pitchesPerCell: number): string {
   const player = bluePlayer(cell.player_id);
   return JSON.stringify(
     {
       today: ctx.today,
-      cell: {
-        player: { player_id: cell.player_id, name: player?.name ?? cell.player_id, kind: player?.kind ?? null },
-        story_type: { key: cell.story_type, label: STORY_TYPES[cell.story_type] },
-        era: { key: cell.era, label: ERAS[cell.era] },
+      player: {
+        player_id: cell.player_id,
+        name: player?.name ?? cell.player_id,
+        kind: player?.kind ?? null,
         searched_before: cell.searches,
         reopened_by: cell.reopen_reason,
       },
-      candidates_wanted: pitchesPerCell * CANDIDATE_FACTOR,
-      already_pitched: ctx.nearest.slice(0, MAX_NEAREST).map((p) => ({
-        title: p.title,
-        event_date: p.event_date,
-        cast: p.cast.map((c) => c.name),
-        story_type: p.story_type,
-      })),
+      brainstorm: BRAINSTORM,
+      research_top: pitchesPerCell,
+      already_used: ctx.used.slice(0, MAX_NEAREST),
+      bank: ctx.bank.slice(0, MAX_BANK),
       news: ctx.news.slice(0, 10).map((n) => ({ headline: n.headline, url: n.url, published_at: n.publishedAt })),
     },
     null,
@@ -191,7 +229,7 @@ export function producerSystem(deps: Pick<ProducerDeps, 'loadPrompt'>): Anthropi
 
 // ── Validation (strict, in code) ────────────────────────────────────────────
 
-export type Validated = { ok: true; pitch: Pitch; typicality: number } | { ok: false; why: string; title: string };
+export type Validated = { ok: true; pitch: Pitch; bankRef: string | null; revives: string | null } | { ok: false; why: string; title: string };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -205,8 +243,8 @@ export function validDate(v: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
-/** The cell a pitch must stay in: its player at the center (MD-11), its story type and its era. */
-export type PitchCell = { player_id: string; story_type: StoryType; era: Era };
+/** The cell a pitch must stay in: its player in the cast (MD-11); an old grid cell also fixes the story type and era. */
+export type PitchCell = { player_id: string; story_type: StoryType | 'any'; era: Era | 'any' };
 
 /**
  * One candidate as a Pitch, or why not. Structure is rejected; a cast player_id that is not on the
@@ -247,8 +285,8 @@ export function validatePitch(raw: unknown, opts: { today: string; cell?: PitchC
     cast.push({ name, role, kind: c.kind, player_id, widely_known: c.widely_known === true });
   }
   if (opts.cell) {
-    if (r.story_type !== opts.cell.story_type) return fail(`story_type ${String(r.story_type)} is not the cell's (${opts.cell.story_type})`);
-    if (r.era !== opts.cell.era) return fail(`era ${String(r.era)} is not the cell's (${opts.cell.era})`);
+    if (opts.cell.story_type !== 'any' && r.story_type !== opts.cell.story_type) return fail(`story_type ${String(r.story_type)} is not the cell's (${opts.cell.story_type})`);
+    if (opts.cell.era !== 'any' && r.era !== opts.cell.era) return fail(`era ${String(r.era)} is not the cell's (${opts.cell.era})`);
     if (!cast.some((c) => c.player_id === opts.cell!.player_id)) return fail(`the cell's player (${opts.cell.player_id}) is not in the cast`);
   }
 
@@ -270,10 +308,10 @@ export function validatePitch(raw: unknown, opts: { today: string; cell?: PitchC
     sources.push({ url, title: text(src.title) ?? url, publisher: text(src.publisher) ?? '', date: d && validDate(d) ? d : null });
   }
 
-  const typicality = typeof r.typicality === 'number' && Number.isFinite(r.typicality) ? Math.min(1, Math.max(0, r.typicality)) : 0.5;
   return {
     ok: true,
-    typicality,
+    bankRef: text(r.bank_ref),
+    revives: text(r.revives),
     pitch: {
       title: s.title,
       brief: s.brief,
@@ -289,24 +327,43 @@ export function validatePitch(raw: unknown, opts: { today: string; cell?: PitchC
   };
 }
 
-/** Validate every candidate; keep the `keep` least typical that pass (verbalized sampling, research 05). */
+/** Validate every candidate; keep the first `keep` that pass, in the producer's order (strongest first). */
 export function selectPitches(
   candidates: unknown,
   keep: number,
   today: string,
   cell?: PitchCell,
-): { pitches: Pitch[]; dropped: { title: string; why: string }[] } {
+): { pitches: ProducedPitch[]; dropped: { title: string; why: string }[] } {
   const list = Array.isArray(candidates) ? candidates : [];
-  const passed: { pitch: Pitch; typicality: number; i: number }[] = [];
+  const passed: ProducedPitch[] = [];
   const dropped: { title: string; why: string }[] = [];
-  list.forEach((c, i) => {
+  for (const c of list) {
     const v = validatePitch(c, { today, cell });
-    if (v.ok) passed.push({ pitch: v.pitch, typicality: v.typicality, i });
-    else dropped.push({ title: v.title, why: v.why });
-  });
-  passed.sort((a, b) => a.typicality - b.typicality || a.i - b.i);
-  for (const p of passed.slice(keep)) dropped.push({ title: p.pitch.title, why: `more typical (${p.typicality.toFixed(2)}) than the ones kept` });
-  return { pitches: passed.slice(0, keep).map((p) => p.pitch), dropped };
+    if (!v.ok) dropped.push({ title: v.title, why: v.why });
+    else if (passed.length >= keep) dropped.push({ title: v.pitch.title, why: `past the ${keep} researched pitches a visit keeps` });
+    else passed.push({ pitch: v.pitch, bankRef: v.bankRef, revives: v.revives });
+  }
+  return { pitches: passed, dropped };
+}
+
+/** The bank as returned: well-formed entries only, strength clamped to 0–1, strongest first. */
+export function readBank(raw: unknown): BankItem[] {
+  const list = Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [];
+  const out: BankItem[] = [];
+  for (const b of list) {
+    const title = text(b?.title);
+    const line = text(b?.line);
+    if (!title || !line) continue;
+    const st = typeof b.story_type === 'string' && b.story_type in STORY_TYPES ? (b.story_type as StoryType) : null;
+    const strength = typeof b.strength === 'number' && Number.isFinite(b.strength) ? Math.min(1, Math.max(0, b.strength)) : 0;
+    out.push({ ref: text(b.ref), title, line, event_date: text(b.event_date), story_type: st, strength });
+  }
+  return out.sort((a, b) => b.strength - a.strength);
+}
+
+export function readDrops(raw: unknown): { ref: string; why: string }[] {
+  const list = Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [];
+  return list.flatMap((d) => (text(d?.ref) && text(d?.why) ? [{ ref: text(d.ref)!, why: text(d.why)! }] : []));
 }
 
 // ── The call ────────────────────────────────────────────────────────────────
@@ -328,6 +385,8 @@ function searchQueries(message: Anthropic.Message): string[] {
 
 /** What one producer run hands back from its `submit_pitches` call, plus its spend. */
 type Spend = { usd: number; webSearches: number; queries: string[] };
+/** What `submit_pitches` carries: the candidates, plus (cell runs) the story bank and the drops. */
+type SubmitInput = { candidates?: unknown; bank?: unknown; drop?: unknown };
 
 /**
  * The producer's turn loop, shared by the cell run and the seed run: send, resume a `pause_turn` by resending the turn so
@@ -339,7 +398,7 @@ async function runProducer<T>(
   first: Anthropic.MessageParam,
   params: (messages: Anthropic.MessageParam[]) => Anthropic.MessageCreateParamsNonStreaming,
   component: string,
-  onSubmit: (input: { candidates?: unknown }) => T,
+  onSubmit: (input: SubmitInput) => T,
 ): Promise<T & Spend> {
   let messages: Anthropic.MessageParam[] = [first];
   const usages: MessageUsageLike[] = [];
@@ -395,7 +454,7 @@ async function runProducer<T>(
       (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use' && b.name === SUBMIT_PITCHES_TOOL.name,
     );
     if (call) {
-      const out = onSubmit((call.input ?? {}) as { candidates?: unknown });
+      const out = onSubmit((call.input ?? {}) as SubmitInput);
       await record();
       return { ...out, ...spend() };
     }
@@ -415,9 +474,11 @@ async function runProducer<T>(
  */
 export async function producePitches(deps: ProducerDeps, cell: CellRow, ctx: ProducerContext): Promise<ProduceResult> {
   const first: Anthropic.MessageParam = { role: 'user', content: producerUserMessage(cell, ctx, deps.pitchesPerCell) };
-  return runProducer(deps, first, (messages) => producerParams(deps, messages), 'producer', (input) =>
-    selectPitches(input?.candidates, deps.pitchesPerCell, ctx.today, cell),
-  );
+  return runProducer(deps, first, (messages) => producerParams(deps, messages), 'producer', (input) => ({
+    ...selectPitches(input?.candidates, deps.pitchesPerCell, ctx.today, cell),
+    bank: readBank(input?.bank),
+    drops: readDrops(input?.drop),
+  }));
 }
 
 // ── producer-seed@1: a person's one-box seed (one-box seeding v2, spec "AI Drama.") ──

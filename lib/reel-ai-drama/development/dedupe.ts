@@ -114,15 +114,19 @@ export type PastPitch = { id: string; pitch: Pitch; event_key: string };
 
 export type Duplicate = { duplicateOf: string; why: string };
 
-/** Every past pitch that is not itself a duplicate (it points at an original that is here). */
-export async function pastPitches(db: Queryable, excludeId?: string | null): Promise<PastPitch[]> {
+/**
+ * Every past pitch that is not itself a duplicate (it points at an original that is here). `allow`: rejected pitches a
+ * candidate revives on purpose (a visuals reject with new material, or an old no-protagonist reject retold), left out.
+ */
+export async function pastPitches(db: Queryable, excludeId?: string | null, allow: readonly string[] = []): Promise<PastPitch[]> {
   const { rows } = await db.query<{ id: string; pitch: Pitch; event_key: string }>(
     `SELECT id, pitch, event_key FROM reel_ai_drama.pitches
      WHERE status <> 'duplicate' AND ($1::uuid IS NULL OR id <> $1::uuid)
+       AND NOT (id = ANY($2::uuid[]) AND status = 'rejected')
        -- A seed that failed its checks is left for the producer to rediscover and enrich (MD-55).
        AND NOT (origin = 'seed' AND status IN ('rejected', 'retired'))
      ORDER BY created_at`,
-    [excludeId ?? null],
+    [excludeId ?? null, [...allow]],
   );
   return rows;
 }
@@ -131,9 +135,9 @@ export async function findDuplicate(
   db: Queryable,
   jev: DramaJevRunner,
   p: Pitch,
-  opts: { excludeId?: string | null; pitchId?: string | null } = {},
+  opts: { excludeId?: string | null; pitchId?: string | null; allow?: readonly string[] } = {},
 ): Promise<Duplicate | null> {
-  const past = await pastPitches(db, opts.excludeId);
+  const past = await pastPitches(db, opts.excludeId, opts.allow);
   const key = eventKey(p);
   const exact = past.find((q) => q.event_key === key);
   if (exact) return { duplicateOf: exact.id, why: `same event fingerprint (${key}) as "${exact.pitch.title}"` };

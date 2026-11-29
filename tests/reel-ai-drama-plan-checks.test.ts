@@ -135,7 +135,8 @@ test('same cast: consecutive frames, or the same pair and arrangement anywhere; 
 test('named things: fires on what the Musk reel left out, and stays quiet on what it showed', () => {
   const found = ofId(planFindings(MUSK_PLAN(), { draft: MUSK_SCRIPT, inventory: MUSK_INVENTORY, facts: MUSK_FACTS }), 'named_thing');
   const said = found.map((f) => `${f.frame} ${/name ([^,]+),/.exec(f.why)![1]}`);
-  for (const miss of ['1 OpenAI', '2 DeepMind', '5 DeepMind', '6 DeepMind', '10 OpenAI']) assert.ok(said.includes(miss), `${miss}: ${said.join('; ')}`);
+  for (const miss of ['1 OpenAI', '2 DeepMind', '5 DeepMind', '10 OpenAI']) assert.ok(said.includes(miss), `${miss}: ${said.join('; ')}`);
+  assert.ok(!said.includes('6 DeepMind'), '"DeepMind\'s board" names it only to describe the board: no picture (MD-161)');
   assert.ok(!said.includes('1 Google'), 'the Google logo is in frame 1');
   assert.ok(!said.includes('9 DeepMind'), 'the sign in frame 9 shows it');
   assert.ok(!said.some((s) => /Skype/.test(s)), '"Skyped" is not the product');
@@ -157,8 +158,10 @@ test('named things: near misses. Case, modifiers, sentence heads, portraits and 
   assert.deepEqual(run(['Apple hired her.'], [['V1']]), []);
   assert.deepEqual(run(['Apple hired her.'], [['V3']]), ['1:Apple'], "a portrait whose caption names the company doesn't show the company");
   assert.deepEqual(run(['Apple spoke.', "Apple's secrecy grew.", 'An Apple session ran.', 'Apple researchers left.'], [['V1'], ['V2'], ['V2'], ['V2']]), [], 'a passing mention after it was shown is fine');
-  assert.deepEqual(run(["Apple's secrecy grew."], [['V2']]), ['1:Apple'], 'a passing mention still needs it shown by then');
-  assert.deepEqual(run(['The acme robotics team spoke.'], [['V2']]), ['1:Acme Robotics'], 'a longer name matches in any case');
+  assert.deepEqual(run(["Apple's secrecy grew."], [['V2']]), [], 'a passing mention describes something else and needs no picture (MD-161)');
+  assert.deepEqual(run(['An Apple session ran.'], [['V2']]), [], 'nor does a describing word');
+  assert.deepEqual(run(['She joined acme robotics.'], [['V2']]), ['1:Acme Robotics'], 'a longer name matches in any case');
+  assert.deepEqual(run(['The acme robotics team spoke.'], [['V2']]), [], 'and describing a team, it needs no picture (MD-161)');
   assert.deepEqual(run(['Fortune favors the bold.'], [['V2']]), [], 'a publisher named after a common word, at the head of a sentence and not credited');
   assert.deepEqual(run(['The paper, though Fortune noted a catch.'], [['V2']]), ['1:Fortune']);
   assert.deepEqual(run(['Fortune reported it.'], [['V2']]), ['1:Fortune'], 'at the head of a sentence, credited');

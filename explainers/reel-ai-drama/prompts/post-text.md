@@ -26,7 +26,7 @@ That sets the scope of your thinking, not the style of your writing; the voice a
 4. **Two to four short sentences.** A person or company the viewer may not know is introduced by who
    they are, in a few words.
 5. **Code adds the rest.** The commentary holds no credits, no hashtags and no mention of Helios.
-6. **Hashtags:** one to three plain hashtags for the companies or people at the center of the story,
+6. **Hashtags:** one to three plain hashtags for the protagonist and the other names at the center of the story, people first,
    returned in `hashtags`, never inside the commentary.
 
 Submit with `submit_caption`, once: `{ caption, hashtags }`, where `caption` is your commentary.

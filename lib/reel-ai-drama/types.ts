@@ -337,6 +337,8 @@ export type StoryNotes = { tell_back: string; notes: { lines: string[]; note: st
 
 export type WriterDraft = {
   title: string;
+  /** The story question the script asks and answers (MD-158): one sentence, two when it isn't the brief's. Saved drafts may lack it. */
+  question?: string;
   /** The hook's line. `on_screen` is gone for new scripts (iteration 12: no title); saved drafts may carry it. */
   hook: { line_id: string; on_screen?: string };
   /** `purpose`: what the rung does in the story. */

@@ -23,8 +23,10 @@ and use judgment.
    of about 0.15 seconds. [MD-103]
 4. **Credit only what needs it.** Settled facts stand on their own. A fact marked "(disputed)" gives both sides. A
    fact marked "(one source)" and any allegation rest on their source: the narration names that source once in the
-   whole reel, where the viewer first leans on it (never on screen), and every later fact from it stands on its own,
-   however many carry the mark. A source is named again only where a dispute needs both sides. [MD-74, MD-126]
+   whole reel, inside the line where the viewer first leans on it, as whose claim it is (the person who said it, or
+   the outlet that reported it), never on screen and never in a line whose only job is the credit; every later fact
+   from it stands on its own, however many carry the mark. A source is named again only where a dispute needs both
+   sides. [MD-74, MD-126, MD-159]
 5. **The close question.** One question of about six words plays over the brand close after the last line. It
    follows from how the story ended and is never a line of narration. [MD-05, MD-18]
 6. **Few players.** One person to follow from start to finish, one opposing force, and about two new names in the
@@ -40,8 +42,9 @@ and use judgment.
 
 ### The story
 
-1. **Find the main tension first:** what is at stake, between whom or what, and why it mattered then. Every line
-   serves it.
+1. **Find the main tension first,** as the one question the story asks: what is at stake, between whom or what,
+   and why it mattered then. Every line serves that question; a line that doesn't is cut, however vivid or well
+   sourced. [MD-159]
 2. **Tell one episode:** a short span around that tension. Anything much later is mentioned briefly, and only when
    it is important to situate the story against present-day reality.
 3. **Let the larger forces shaping AI run through the story as stakes,** early, never as a closing lesson: the
@@ -81,11 +84,13 @@ once. [MD-115]
 
 18. **The biggest real consequence, carried by a name they know.** Lead with the largest thing the story actually
     changed, the one a stranger would care about without knowing the story, and let a person or a company the viewer
-    knows carry it. An event that only matters once you know the story (a routine move, an internal cost) is not a
+    knows carry it. A consequence from after the episode can carry the hook as the reason to care; the question the
+    hook opens is still the episode's (27). When that name is not the protagonist's, hand the story to the protagonist within the first line or
+    two. An event that only matters once you know the story (a routine move, an internal cost) is not a
     hook; it comes later, as the way the consequence happened. Put the words where it hits early in the line,
     within its first seven: the opening's picture turns on them, and it must turn within 2.5 seconds. [MD-134]
-19. **One question the viewer could say back.** Open one clear question the viewer could repeat in a sentence and
-    feels close to answering; a vague mystery gives nothing to chase. A statement that makes the viewer ask it
+19. **One question the viewer could say back.** Open the story's question (1) so clearly that the viewer could
+    repeat it in a sentence and feels close to answering; a vague mystery gives nothing to chase. A statement that makes the viewer ask it
     usually beats asking it out loud; a spoken question is allowed, rarely the strongest. [MD-121]
 20. **Cut against what they believe.** Turn on a contradiction with what the viewer believes today about that
     person, company or idea.
@@ -99,7 +104,8 @@ once. [MD-115]
     why. [MD-90]
 25. **One exact detail.** Let one concrete detail carry it; specifics read as true and belong to this story alone.
 26. **A strong feeling.** Aim for awe, anger, anxiety or amusement over calm interest.
-27. **Promise only what the reel pays.** The ending pays the hook's promise; a broken promise loses the viewer.
+27. **Promise only what the reel pays.** The hook's promise is the story's question, and the ending pays it; a later
+    event the hook names to make the viewer care is not a promise. A broken promise loses the viewer. [MD-159]
 28. **One promise, two ways.** The spoken line and the first picture make one promise, and through the captions it
     works on mute.
 29. **Clear on one cold read.** No insider term as the word the hook turns on; never open on "There is", a pronoun
@@ -107,10 +113,10 @@ once. [MD-115]
 
 ### The ending
 
-30. **Land it:** the ending pays off the tension the hook opened, then stops: on an act or a thread still open, never
+30. **Land it:** the ending answers the question the hook opened, then stops: on an act or a thread still open, never
     a summary, a wrap-up signal or a new conflict.
-31. **Ask a close question viewers would split on,** one the story gave both sides of, never one whose answer is
-    obvious.
+31. **Ask a close question viewers would split on** about what the ending means (must 5): one the story itself
+    gave both sides of, never one the reel already answered or one about something it didn't tell. [MD-159]
 
 ### The telling
 
@@ -120,8 +126,9 @@ once. [MD-115]
 34. **A natural storyteller's voice:** connected sentences you would say to a friend, one breath each, in the past
     tense, steady and unperformed. Let the facts carry the feeling; never call anything shocking. No fragments,
     drumroll colons or one-word sentences. [MD-93]
-35. **Write for the ear:** a listener can't re-read. Name people with their role the first time and call each by one
-    name throughout; repeat the key noun rather than a synonym; keep each "he" or "she" unmistakable. When a name
+35. **Write for the ear:** a listener can't re-read. Name people with their role, and a company or product with what it
+    is, the first time, and call each by one name throughout (a handle goes with the name, never in its place); repeat the key noun rather than a synonym; keep each "he" or "she" unmistakable. When a name
     could be heard as ordinary words, say what it is first.
 36. **A stranger with little AI background can follow every line.**
-37. **Write toward pictures that exist:** favor moments the visual inventory can show.
+37. **Write toward pictures that exist:** between moments that serve the story equally, favor the one the visual
+    inventory can show; a picture is never a reason to add a beat.

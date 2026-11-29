@@ -122,9 +122,20 @@ export function markWindow(kind, length, cue) {
  * A big number counting up: "$12M" at u = 0.5 → "$6M". The prefix, suffix and decimals of the final
  * value are kept; a value with no number is returned as is.
  */
+const FIGURE = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(.*)$/;
+
+/** Whether a figure is a quantity that may count up: a clock time or a year is not, so counting it would put a false one on screen. Pure. */
+export function countable(value) {
+  const m = FIGURE.exec(String(value ?? ''));
+  if (!m) return false;
+  const [, pre, num, post] = m;
+  if (/^:\d/.test(post)) return false;
+  return !(/^(?:1[5-9]|20)\d{2}$/.test(num) && !/^\s*(?:%|[kmb]\b|million|billion|trillion)/i.test(post) && !/[$€£¥]/.test(pre));
+}
+
 export function countUp(value, u) {
-  const m = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(.*)$/.exec(String(value));
-  if (!m) return String(value);
+  const m = FIGURE.exec(String(value));
+  if (!m || !countable(value)) return String(value);
   const [, pre, num, post] = m;
   const target = Number(num.replace(/,/g, ''));
   const decimals = (num.split('.')[1] ?? '').length;

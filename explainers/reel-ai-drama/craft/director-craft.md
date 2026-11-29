@@ -149,8 +149,9 @@ short-form, edit and sound, `W-` writing, `MD-` Lucas's decisions). Illustration
 ## 3. Faces, people and players
 
 - **Introduce every player when the line first names them** — a person, a company or a product is a player, and
-  the viewer should see each one as the voice names it: a face, a logo, the product itself. Your prompt's HARD
-  CONSTRAINT 14 requires the beat. [MD-135]
+  the viewer should see each one as the voice first names it: a face, a logo, the product itself. Your prompt's HARD
+  CONSTRAINT 14 requires the beat. After that, its logo may return when it helps, as one piece among the company's people,
+  places and products, never the whole frame again and again. [MD-135]
 
 - **When the narration names a person, they are on screen in that beat (face clear when it's a photo)** —
   because the viewer shouldn't meet a character without looking them in the eye; this holds for every

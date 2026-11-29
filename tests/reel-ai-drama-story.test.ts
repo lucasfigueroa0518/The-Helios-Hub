@@ -14,7 +14,7 @@ import { SUBMIT_PLAN_TOOL, SUBMIT_SCRIPT_TOOL, SUBMIT_STORY_NOTES_TOOL } from '@
 import { editStory, scriptForEditor } from '@/lib/reel-ai-drama/writing/story-editor';
 import { factTimeline } from '@/lib/reel-ai-drama/writing/timeline';
 import { validateDraft, validatePlan, validateStoryNotes } from '@/lib/reel-ai-drama/writing/validate';
-import { reviseScript, writeScript, writerUserMessage } from '@/lib/reel-ai-drama/writing/writer';
+import { reviseScript, reviseUserMessage, writeScript, writerUserMessage } from '@/lib/reel-ai-drama/writing/writer';
 
 import { scratchExplainersDb } from './explainers-pglite';
 
@@ -67,7 +67,7 @@ function goodDraft(): WriterDraft {
     purpose: `rung ${i + 1}`,
     lines: [10, 10].map((count) => ({ id: `L${++n}`, text: `${words(count)}.`, on_screen: null, fact_ids: ['F1'], must_show: null })),
   }));
-  return { title: 'T', hook: { line_id: 'L1' }, rungs, peak_rung_id: 'R5', landing_rung_id: 'R7', close_question: 'Would you have shipped it?', word_count: 0, central: ['Jane Roe'] };
+  return { title: 'T', question: 'Will the founder ship the one product?', hook: { line_id: 'L1' }, rungs, peak_rung_id: 'R5', landing_rung_id: 'R7', close_question: 'Would you have shipped it?', word_count: 0, central: ['Jane Roe'] };
 }
 
 function toolMessage(name: string, input: unknown, id = 'tu_1'): Anthropic.Message {
@@ -183,13 +183,24 @@ test('writer user message: the brief, the facts (timeline), the visual inventory
   assert.match(user, /^## The brief\n\nIn early 2020[\s\S]*\n## The facts\n\n- 2020-01-05[\s\S]*\n## The visual inventory\n[\s\S]*\n## The length\n\nAim for about 60 seconds/);
   assert.ok(user.includes(factTimeline(FACTS)));
   assert.ok(!/spine|"facts":|"summary"/i.test(user));
+  // MD-158: reporting's account of what held follows the brief; no empty section when the sheet has none.
+  assert.match(user, /^## The brief\n[\s\S]*\n## What held\n\nA founder bet the company on one product[\s\S]*\n## The facts\n/);
+  assert.ok(!writerUserMessage({ pitch: PITCH, facts: { ...FACTS, summary: ' ' }, inventory: INVENTORY, settings: DEFAULT_SETTINGS }).includes('What held'));
   const old = writerUserMessage({ pitch: { ...PITCH, brief: undefined, pitch: 'Old text.' } as unknown as Pitch, facts: FACTS, inventory: INVENTORY, settings: DEFAULT_SETTINGS });
   assert.match(old, /^## The brief\n\nOld text\./);
 });
 
-test('submit_script: title, hook, rungs, peak, landing, close question, central; no respellings, no engine, turn or spine ids', () => {
+test('the revise sees the story editor\'s retelling with its notes, and the script carries its question (MD-160)', () => {
+  const draft = goodDraft();
+  const notes = [{ source: 'Story editor' as const, lines: ['L3'], note: 'Who is the partner?' }];
+  const told = reviseUserMessage({ draft, notes, facts: FACTS, inventory: INVENTORY, retelling: 'A founder bets the company.' });
+  assert.match(told, /## The script\n\n```json\n[\s\S]*"question": "Will the founder ship the one product\?"[\s\S]*\n## The story editor's retelling\n\nA founder bets the company\.\n\n## The facts/);
+  assert.ok(!reviseUserMessage({ draft, notes, facts: FACTS, inventory: INVENTORY }).includes('retelling'));
+});
+
+test('submit_script: title, question, hook, rungs, peak, landing, close question, central; no respellings, no engine, turn or spine ids', () => {
   const schema = SUBMIT_SCRIPT_TOOL.input_schema as { properties: Record<string, { items?: { properties: Record<string, unknown> } }>; required: string[] };
-  assert.deepEqual(schema.required, ['title', 'hook', 'rungs', 'peak_rung_id', 'landing_rung_id', 'close_question', 'central']);
+  assert.deepEqual(schema.required, ['title', 'question', 'hook', 'rungs', 'peak_rung_id', 'landing_rung_id', 'close_question', 'central']);
   assert.deepEqual(Object.keys(schema.properties.rungs!.items!.properties), ['id', 'purpose', 'lines']);
 });
 
@@ -225,7 +236,7 @@ test('writeScript: cached writer system, the new message, the draft with central
 
 // ── The blind story editor ──────────────────────────────────────────────────
 
-test('the editor reads the script only: line ids, narration and on-screen words; nothing else', async () => {
+test('the editor reads what the viewer meets: line ids, narration, on-screen words and the close question; nothing else', async () => {
   const db = await freshDb();
   const draft = goodDraft();
   draft.rungs[1]!.lines[0]!.on_screen = 'March 2020';
@@ -234,10 +245,10 @@ test('the editor reads the script only: line ids, narration and on-screen words;
   assert.deepEqual(out, { tell_back: 'A founder bets.', notes: [{ lines: ['L3', 'L4'], note: 'Who is the partner?' }] });
   const call = send.calls[0]!;
   const user = userText(call);
-  assert.equal(user, `## The script\n\n${scriptForEditor(draft)}`);
+  assert.equal(user, `## The script\n\n${scriptForEditor(draft)}\n\n## The close question\n\nWould you have shipped it?`);
   assert.match(user, /^## The script\n\nL1: word[^\n]*\nL2: /);
   assert.match(user, /L3: word[^\n]*\n {4}On screen: March 2020\n/);
-  for (const absent of ['F1', 'R1', 'rung', 'purpose', 'fact', 'brief', 'Jane Roe', 'Would you have shipped it?', 'peak', 'V1']) assert.ok(!user.includes(absent), `no ${absent}`);
+  for (const absent of ['F1', 'R1', 'rung', 'purpose', 'fact', 'brief', 'Jane Roe', 'Will the founder ship', 'peak', 'V1']) assert.ok(!user.includes(absent), `no ${absent}`);
   assert.equal(systemBlocks(call)[0]!.text, storyEditorSystem());
   assert.equal(call.model, DEFAULT_SETTINGS.story_editor_model);
   assert.equal(toolOf(call).name, 'submit_story_notes');

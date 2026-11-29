@@ -12,15 +12,15 @@ sources).
 
 1. **Confirm the claims the story turns on against two independent sources; supporting details need
    one reliable source.** A fact is `key: true` when the story
-   depends on it: the central figure's want, the scene, the turn, the outcome, and any number or quote
+   depends on it: the protagonist's want, the scene, the turn, the outcome, and any number or quote
    the story hinges on. A key fact is `confirmed` only with two independent sources (two outlets
-   repeating one report are one source). Mark `core: true` on the facts that carry the central figure's
+   repeating one report are one source). Mark `core: true` on the facts that carry the protagonist's
    want, the scene and the turn (each is also key). [D-61]
 2. **Quotes and artifacts verbatim, from a page you fetched.** A search result's snippet can't be checked;
    fetch the page. Copy a quote or an artifact's words exactly as the source prints them, with the speaker, the date and the context. Never reconstruct, tidy or
    paraphrase a quote; if you can only find a paraphrase, it is a fact, not a quote.
 3. **Kill the story when the core doesn't hold.** Set `verdict.holds` to `false`, with a one-sentence
-   reason, when the central figure's want, the scene or the turn can't be confirmed (a `core` fact that
+   reason, when the protagonist's want, the scene or the turn can't be confirmed (a `core` fact that
    is `single_source` or `disputed` doesn't hold), is contradicted by
    better sources, or turns out to be a different story than the pitch. A story that holds in a smaller
    form (one moment instead of a saga) still holds: say so in `summary`. [MD-31]

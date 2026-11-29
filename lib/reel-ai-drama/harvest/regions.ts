@@ -118,7 +118,10 @@ export function borderColour(data: Uint8Array | Buffer, width: number, height: n
  */
 export function keyBackground(data: Uint8Array | Buffer, width: number, height: number): Uint8Array | null {
   const { colour, plain, clear } = borderColour(data, width, height);
-  if (clear >= 0.5 || plain < PLAIN_BORDER) return null;
+  if (clear >= 0.5) return null;
+  // A one-colour mark cropped tight touches the border: the border is then its ink and its ground, nothing else.
+  const oneColour = inkIsOneColour(data, width, height, colour);
+  if (plain < PLAIN_BORDER && !(oneColour && plain >= TOUCHING_BORDER)) return null;
   const out = Uint8Array.from(data);
   const seen = new Uint8Array(width * height);
   const stack: number[] = [];
@@ -135,6 +138,7 @@ export function keyBackground(data: Uint8Array | Buffer, width: number, height: 
     if (y > 0) push(p - width);
     if (y < height - 1) push(p + width);
   }
+  keyCounters(data, width, height, seen, out, (p) => dist(p) <= COLOUR_TOLERANCE, oneColour);
   // The pixels on the keyed edge fade with their distance from the background's colour.
   for (let p = 0; p < width * height; p++) {
     if (seen[p]) continue;
@@ -143,6 +147,89 @@ export function keyBackground(data: Uint8Array | Buffer, width: number, height: 
     if (edge) out[p * 4 + 3] = Math.round(out[p * 4 + 3]! * clamp((dist(p) - COLOUR_TOLERANCE) / 60, 0.25, 1));
   }
   return out;
+}
+
+/** A counter (the inside of a D, an a, an e) is at most this share of the mark's box; a wordmark's may be larger. */
+export const COUNTER_SHARE = { mark: 0.015, wordmark: 0.04 };
+
+/**
+ * The background enclosed by a mark's letters, keyed with the rest: the flood from the border can't reach the inside of
+ * a D, so a keyed wordmark inked one colour showed its letters filled in. Only small pockets go: a white letter on a
+ * blue disc is the disc's drawing, not a hole. Mutates `seen` and `out`. Pure otherwise.
+ */
+export function keyCounters(data: Uint8Array | Buffer, width: number, height: number, seen: Uint8Array, out: Uint8Array, isBackground: (p: number) => boolean, oneColour = false): number {
+  let x0 = width, x1 = -1, y0 = height, y1 = -1;
+  for (let p = 0; p < width * height; p++) {
+    if (seen[p]) continue;
+    const x = p % width, y = (p - x) / width;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return 0;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  const most = bw * bh * (bw / bh >= 2 ? COUNTER_SHARE.wordmark : COUNTER_SHARE.mark);
+  const label = new Uint8Array(width * height);
+  const pockets: number[][] = [];
+  for (let start = 0; start < width * height; start++) {
+    if (seen[start] || label[start] || !isBackground(start)) continue;
+    const pocket: number[] = [start];
+    label[start] = 1;
+    for (let i = 0; i < pocket.length; i++) {
+      const p = pocket[i]!;
+      const x = p % width;
+      for (const q of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]) {
+        if (q < 0 || q >= width * height || seen[q] || label[q] || !isBackground(q)) continue;
+        label[q] = 1;
+        pocket.push(q);
+      }
+    }
+    pockets.push(pocket);
+  }
+  // A one-colour mark drawn in strokes (a knot, a ring of letters) encloses its ground in many places: all of it is
+  // ground. One big pocket in a solid shape is that shape's own drawing.
+  const real = pockets.filter((q) => q.length >= bw * bh * 0.0005);
+  const all = oneColour && real.length >= 3;
+  let keyed = 0;
+  for (const pocket of pockets) {
+    if (!all && pocket.length > most) continue;
+    for (const p of pocket) { seen[p] = 1; out[p * 4 + 3] = 0; }
+    keyed += pocket.length;
+  }
+  return keyed;
+}
+
+/** A tight crop's border may be this little ground when the rest of it is the mark's one ink. */
+export const TOUCHING_BORDER = 0.6;
+
+/**
+ * Whether what isn't ground is one ink: the pixels well away from the ground's colour sit, almost all, near their own
+ * median (anti-aliased edges, between the two, aren't counted). Pure.
+ */
+export function inkIsOneColour(data: Uint8Array | Buffer, width: number, height: number, ground: readonly [number, number, number]): boolean {
+  const step = Math.max(1, Math.floor(Math.sqrt((width * height) / 40000)));
+  const ink: [number, number, number][] = [];
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const i = (y * width + x) * 4;
+      if (data[i + 3]! < OPAQUE) continue;
+      const c: [number, number, number] = [data[i]!, data[i + 1]!, data[i + 2]!];
+      if (Math.hypot(c[0] - ground[0], c[1] - ground[1], c[2] - ground[2]) > COLOUR_TOLERANCE * 3) ink.push(c);
+    }
+  }
+  if (ink.length < 20) return false;
+  const med = [0, 1, 2].map((k) => [...ink].sort((a, b) => a[k]! - b[k]!)[ink.length >> 1]![k]!);
+  const near = ink.filter((c) => Math.hypot(c[0] - med[0]!, c[1] - med[1]!, c[2] - med[2]!) <= 48).length;
+  return near / ink.length >= 0.85;
+}
+
+/** A picture filed as a photo that shows only a logo (no one in it): `shows` says so, as the stage reads it. Pure. */
+export function showsOnlyLogoAsset(a: Pick<Asset, 'shows' | 'people'> & { regions?: { faces?: readonly unknown[] } | null }, faces: readonly unknown[] | null = null): boolean {
+  const shows = String(a.shows ?? '');
+  const people = (a.people ?? []).filter(Boolean).length;
+  if ((faces ?? a.regions?.faces ?? []).length || (people && !/\bno (person|people|one)\b/i.test(shows))) return false;
+  return /^(the |an? )?[^,;.]{0,40}\b(logo|wordmark|app icon)\b/i.test(shows) && !/\b(sign|building|campus|office|poster|screen|shirt|stage)\b/i.test(shows.split(/[;.]/)[0] ?? '');
 }
 
 export const isLogoAsset = (a: Pick<Asset, 'kind' | 'flags'>): boolean => a.kind === 'logo' || a.flags.includes('logo');
@@ -522,6 +609,8 @@ export async function measureAsset(a: Asset, root: string, opts: { faces?: reado
   const force = opts.force === true;
   let file = abs;
   const r: Partial<PictureRegions> = { ...(a.regions ?? {}) };
+  // A photo that shows only a logo is a logo: keyed like one, and filed as one for everything after.
+  if (!isLogoAsset(a) && showsOnlyLogoAsset(a, opts.faces ?? null)) a.flags.push('logo');
   if ((!r.shape || force) && isLogoAsset(a) && !a.flags.includes('logo_keyed')) {
     const keyed = await keyLogoFile(abs);
     if (keyed) file = keyed;

@@ -1,20 +1,26 @@
 import type { Queryable } from '@/lib/explainers/db';
 import { BLUE_CHIP_PLAYERS } from '@/lib/social-hub/blue-chip-players';
 import type { ReelAiDramaSettings } from '@/lib/reel-ai-drama/settings';
-import { ERAS, STORY_TYPES, type Era, type StoryType } from '@/lib/reel-ai-drama/types';
+import type { Era, StoryType } from '@/lib/reel-ai-drama/types';
 import { DAY_MS, toIso } from '@/lib/reel-ai-drama/development/util';
 
 /**
- * The search ledger (MD-27, PROCESS.md D1): one cell per blue-chip player × story type × era. The
- * producer searches one cell per call; a searched cell is due again after `cell_due_days`, unless news
- * touching its player reopens it first.
+ * The search ledger (2026-11-27: player cells). A cell is one blue-chip player, a person or a company; story types and
+ * eras are the producer's guidance for finding that player's strongest stories, never a filter. The producer searches
+ * one player per call. A searched player is not searched again for `cell_due_days` (15: the spread limit), and a
+ * player already holding MAX_POOLED_PER_PLAYER pooled ideas waits. Among the players that may go, news comes first,
+ * then the strongest unused story in the player's bank (a player never searched counts as FRESH_STRENGTH).
+ * The old player × story type × era cells stay in the table as history; they are never picked.
  */
+
+/** The key a player cell carries in the old `story_type` and `era` columns. */
+export const ANY = 'any' as const;
 
 export type CellRow = {
   id: string;
   player_id: string;
-  story_type: StoryType;
-  era: Era;
+  story_type: StoryType | typeof ANY;
+  era: Era | typeof ANY;
   searches: number;
   pitches_made: number;
   last_searched_at: string | null;
@@ -23,42 +29,17 @@ export type CellRow = {
   created_at: string;
 };
 
-/** Last year each era covers (ERAS in types.ts). */
-const ERA_LAST_YEAR: Record<Era, number> = { origins: 2014, early_labs: 2019, scale_up: 2022, race: 2024, now: 9999 };
+/** Most pooled ideas one player may hold at a time (the spread limit's second half). */
+export const MAX_POOLED_PER_PLAYER = 2;
 
-/**
- * Founding years of the companies on the list that are younger than the eras: a cell in an era that
- * ended before the company existed can only come back empty, so it is never seeded. People and older
- * companies get every era.
- */
-const FOUNDED: Record<string, number> = {
-  anthropic: 2021,
-  openai: 2015,
-  'hugging-face': 2016,
-  xai: 2023,
-  higgsfield: 2023,
-  deepseek: 2023,
-  mistral: 2023,
-  perplexity: 2022,
-};
+/** How a never-searched player ranks against banked stories: above an average bank, below a strong one. */
+export const FRESH_STRENGTH = 0.7;
 
-export function cellIsPossible(playerId: string, era: Era): boolean {
-  const founded = FOUNDED[playerId];
-  return founded === undefined || ERA_LAST_YEAR[era] >= founded;
+export function allCells(): { player_id: string; story_type: typeof ANY; era: typeof ANY }[] {
+  return BLUE_CHIP_PLAYERS.map((p) => ({ player_id: p.id, story_type: ANY, era: ANY }));
 }
 
-export function allCells(): { player_id: string; story_type: StoryType; era: Era }[] {
-  const out: { player_id: string; story_type: StoryType; era: Era }[] = [];
-  for (const p of BLUE_CHIP_PLAYERS) {
-    for (const era of Object.keys(ERAS) as Era[]) {
-      if (!cellIsPossible(p.id, era)) continue;
-      for (const story_type of Object.keys(STORY_TYPES) as StoryType[]) out.push({ player_id: p.id, story_type, era });
-    }
-  }
-  return out;
-}
-
-/** Insert every cell not yet in the ledger; returns how many were new. Idempotent. */
+/** Insert every player cell not yet in the ledger; returns how many were new. Idempotent. */
 export async function seedCells(db: Queryable): Promise<number> {
   const cells = allCells();
   const { rows } = await db.query<{ id: string }>(
@@ -75,8 +56,8 @@ export function cellFromRow(r: Record<string, unknown>): CellRow {
   return {
     id: String(r.id),
     player_id: String(r.player_id),
-    story_type: r.story_type as StoryType,
-    era: r.era as Era,
+    story_type: r.story_type as CellRow['story_type'],
+    era: r.era as CellRow['era'],
     searches: Number(r.searches),
     pitches_made: Number(r.pitches_made),
     last_searched_at: toIso(r.last_searched_at),
@@ -89,22 +70,33 @@ export function cellFromRow(r: Record<string, unknown>): CellRow {
 export type ReopenRequest = {
   playerId: string;
   reason: string;
-  /** When the news appeared: only cells searched before it reopen, so one item reopens a cell once. */
+  /** When the news appeared: only a player searched before it is reopened, so one item reopens a player once. */
   since?: string;
 };
 
-/** Why a cell is a candidate: 0 never searched, 1 due, 2 reopened by news (the pick order). */
-export function cellTier(c: CellRow, now: Date): 0 | 1 | 2 | null {
-  if (!c.last_searched_at) return 0;
-  if (c.due_at && new Date(c.due_at).getTime() <= now.getTime()) return 1;
-  if (c.reopen_reason) return 2;
-  return null;
+/** Pooled ideas per player: the cell the idea was found in, or its central player when it has no cell. */
+export async function pooledByPlayer(db: Queryable): Promise<Map<string, number>> {
+  const { rows } = await db.query<{ player_id: string; n: string }>(
+    `SELECT COALESCE(c.player_id, p.central_player_id) AS player_id, count(*) AS n
+     FROM reel_ai_drama.pitches p LEFT JOIN reel_ai_drama.cells c ON c.id = p.cell_id
+     WHERE p.status = 'pooled' AND COALESCE(c.player_id, p.central_player_id) IS NOT NULL
+     GROUP BY 1`,
+  );
+  return new Map(rows.map((r) => [r.player_id, Number(r.n)]));
+}
+
+/** The strongest unused banked story per player. */
+export async function bankLeads(db: Queryable): Promise<Map<string, number>> {
+  const { rows } = await db.query<{ player_id: string; s: string }>(
+    `SELECT player_id, max(strength) AS s FROM reel_ai_drama.story_bank WHERE status = 'unused' GROUP BY 1`,
+  );
+  return new Map(rows.map((r) => [r.player_id, Number(r.s)]));
 }
 
 /**
- * The cells to search this session: never searched first, then due, then reopened by news. Picks
- * spread across players and story types: each pass takes at most one cell per player and one per
- * story type; later passes relax the type rule, then the player rule, only when cells are short.
+ * The players to search this session. Only player cells that are due (never searched, or searched `cell_due_days`
+ * ago) and whose player holds fewer than MAX_POOLED_PER_PLAYER pooled ideas. One slot is kept for a player news
+ * reopened; the rest go by the strongest unused banked story (FRESH_STRENGTH for a player never searched).
  */
 export async function pickCells(
   db: Queryable,
@@ -115,62 +107,37 @@ export async function pickCells(
   for (const r of opts.reopen ?? []) {
     await db.query(
       `UPDATE reel_ai_drama.cells SET reopen_reason = $2
-       WHERE player_id = $1 AND last_searched_at IS NOT NULL AND due_at > $3
-         AND reopen_reason IS NULL AND ($4::timestamptz IS NULL OR last_searched_at < $4::timestamptz)`,
-      [r.playerId, r.reason.slice(0, 500), now.toISOString(), r.since ?? null],
+       WHERE player_id = $1 AND story_type = '${ANY}' AND last_searched_at IS NOT NULL
+         AND reopen_reason IS NULL AND ($3::timestamptz IS NULL OR last_searched_at < $3::timestamptz)`,
+      [r.playerId, r.reason.slice(0, 500), r.since ?? null],
     );
   }
   const { rows } = await db.query<Record<string, unknown>>(
     `SELECT * FROM reel_ai_drama.cells
-     WHERE last_searched_at IS NULL OR due_at <= $1 OR reopen_reason IS NOT NULL`,
+     WHERE story_type = '${ANY}' AND (last_searched_at IS NULL OR due_at IS NULL OR due_at <= $1)`,
     [now.toISOString()],
   );
+  const pooled = await pooledByPlayer(db);
+  const leads = await bankLeads(db);
   const random = opts.random ?? Math.random;
-  const tiers: CellRow[][] = [[], [], []];
-  for (const row of rows) {
-    const cell = cellFromRow(row);
-    const tier = cellTier(cell, now);
-    if (tier !== null) tiers[tier].push(cell);
-  }
-  // Within a tier: due cells oldest-searched first; otherwise a shuffle so no player is always first.
-  const ordered = tiers.flatMap((tier, i) => {
-    const keyed = tier.map((c) => ({ c, k: random() }));
-    keyed.sort((a, b) =>
-      i === 1 ? new Date(a.c.due_at!).getTime() - new Date(b.c.due_at!).getTime() || a.k - b.k : a.k - b.k,
-    );
-    return keyed.map((x) => x.c);
-  });
+  const eligible = rows
+    .map(cellFromRow)
+    .filter((c) => (pooled.get(c.player_id) ?? 0) < MAX_POOLED_PER_PLAYER)
+    .map((c) => ({ c, lead: c.last_searched_at ? (leads.get(c.player_id) ?? 0) : FRESH_STRENGTH, k: random() }))
+    .sort((a, b) => b.lead - a.lead || a.k - b.k);
 
   const count = opts.count ?? settings.cells_per_session;
   const picked: CellRow[] = [];
-  const taken = new Set<string>();
-  const players = new Set<string>();
-  const types = new Set<string>();
-  // One slot is kept for a cell that news reopened (MD-27); otherwise reopens never run while
-  // thousands of cells are still unexplored.
-  const reopened = ordered.find((c) => c.reopen_reason !== null);
-  if (reopened && count > 0) {
-    picked.push(reopened);
-    taken.add(reopened.id);
-    players.add(reopened.player_id);
-    types.add(reopened.story_type);
-  }
-  for (const pass of [{ player: true, type: true }, { player: true, type: false }, { player: false, type: false }]) {
-    for (const c of ordered) {
-      if (picked.length >= count) return picked;
-      if (taken.has(c.id)) continue;
-      if (pass.player && players.has(c.player_id)) continue;
-      if (pass.type && types.has(c.story_type)) continue;
-      picked.push(c);
-      taken.add(c.id);
-      players.add(c.player_id);
-      types.add(c.story_type);
-    }
+  const reopened = eligible.find((x) => x.c.reopen_reason !== null);
+  if (reopened && count > 0) picked.push(reopened.c);
+  for (const x of eligible) {
+    if (picked.length >= count) break;
+    if (!picked.includes(x.c)) picked.push(x.c);
   }
   return picked;
 }
 
-/** A cell was searched (even when it came back empty, which is information too). */
+/** A player was searched (even when it came back empty, which is information too). */
 export async function markSearched(
   db: Queryable,
   cellId: string,

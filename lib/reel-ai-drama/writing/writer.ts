@@ -4,7 +4,7 @@ import { pitchBrief, type DirectorPlan, type FactSheet, type Pitch, type StoryNo
 import { runSubmit, section, type Effort, type Ledger, type SendMessage } from '@/lib/reel-ai-drama/writing/llm';
 import { SUBMIT_REVISION_TOOL, SUBMIT_SCRIPT_TOOL } from '@/lib/reel-ai-drama/writing/schemas';
 import { factTimeline } from '@/lib/reel-ai-drama/writing/timeline';
-import { applyRevision, isCharacterImage, isLogo, knownToViewer, maxWords, targetWords, validateDraft, type Replacement, type RevisionExtras } from '@/lib/reel-ai-drama/writing/validate';
+import { applyRevision, isCharacterImage, isLogo, knownToViewer, maxWords, questionProblems, targetWords, validateDraft, type Replacement, type RevisionExtras } from '@/lib/reel-ai-drama/writing/validate';
 
 /** Every outside call the writing steps make, injected so tests stub them. */
 export type WritingDeps = Ledger & {
@@ -49,13 +49,17 @@ export function namesForWriting(cast: FactSheet['cast'] | null | undefined): { k
   return { known: all.filter(knownToViewer).map((m) => m.name), new: all.filter((m) => !knownToViewer(m)).map((m) => m.name) };
 }
 
-/** The writer's input (MD-100): the pitch's brief, the facts as a dated timeline, the names, the inventory, the length. */
+/**
+ * The writer's input (MD-100): the pitch's brief, what held of it once the facts were checked (reporting's summary,
+ * MD-158), the facts as a dated timeline, the names, the inventory, the length.
+ */
 export type WriterInput = { pitch: Pitch; facts: FactSheet; inventory: VisualsInventory; settings: ReelAiDramaSettings };
 
-/** Section names writer.md reads: "The brief", "The facts", "The names", "The visual inventory", "The length". */
+/** Section names writer.md reads: "The brief", "What held", "The facts", "The names", "The visual inventory", "The length". */
 export function writerUserMessage(input: WriterInput): string {
   return [
     section('The brief', pitchBrief(input.pitch) || input.pitch.title),
+    ...(input.facts.summary?.trim() ? [section('What held', input.facts.summary.trim())] : []),
     section('The facts', factTimeline(input.facts)),
     section('The names', namesForWriting(input.facts.cast)),
     section('The visual inventory', inventoryForWriting(input.inventory)),
@@ -74,7 +78,10 @@ export async function writeScript(deps: WritingDeps, input: WriterInput): Promis
     tool: SUBMIT_SCRIPT_TOOL,
     maxTokens: WRITER_MAX_TOKENS,
     effort: WRITER_EFFORT,
-    parse: (raw) => validateDraft(raw, { facts: input.facts, inventory: input.inventory, limits: settings }),
+    parse: (raw) => {
+      const v = validateDraft(raw, { facts: input.facts, inventory: input.inventory, limits: settings });
+      return { ...v, problems: [...v.problems, ...questionProblems(raw)] };
+    },
   });
   deps.onSpend?.('writer', result.usd);
   return result.value;
@@ -103,14 +110,18 @@ export function notesText(notes: RevisionNote[]): string {
     .join('\n');
 }
 
-/** Section names writer-revise.md reads: "The notes", "The script", "The facts", "The names", "The visual inventory". */
-export function reviseUserMessage(input: { draft: WriterDraft; notes: RevisionNote[]; facts: FactSheet; inventory: VisualsInventory | null }): string {
+/**
+ * Section names writer-revise.md reads: "The notes", "The script", "The story editor's retelling" (with its notes
+ * only, MD-160), "The facts", "The names", "The visual inventory".
+ */
+export function reviseUserMessage(input: { draft: WriterDraft; notes: RevisionNote[]; facts: FactSheet; inventory: VisualsInventory | null; retelling?: string }): string {
   const { word_count: _words, ...script } = input.draft;
   void _words;
   const hook = { line_id: input.draft.hook.line_id };
   return [
     section('The notes', notesText(input.notes)),
     section('The script', { ...script, hook }),
+    ...(input.retelling?.trim() ? [section("The story editor's retelling", input.retelling.trim())] : []),
     section('The facts', factTimeline(input.facts)),
     section('The names', namesForWriting(input.facts.cast)),
     ...(input.inventory ? [section('The visual inventory', inventoryForWriting(input.inventory))] : []),
@@ -124,7 +135,7 @@ export function reviseUserMessage(input: { draft: WriterDraft; notes: RevisionNo
  */
 export async function reviseScript(
   deps: WritingDeps,
-  input: { draft: WriterDraft; notes: RevisionNote[]; facts: FactSheet; inventory: VisualsInventory | null },
+  input: { draft: WriterDraft; notes: RevisionNote[]; facts: FactSheet; inventory: VisualsInventory | null; retelling?: string },
 ): Promise<WriterDraft> {
   const notes = input.notes.filter((n) => n.lines.length);
   if (!notes.length) return input.draft;

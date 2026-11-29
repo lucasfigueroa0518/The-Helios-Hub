@@ -208,6 +208,17 @@ export function scriptWarnings(draft: WriterDraft, facts: Pick<FactSheet, 'cast'
   return [...firstLineTooLong(lines[0]), ...tooManyNames(newNamesSaid(lines, facts.cast))];
 }
 
+/**
+ * MD-158: the story question the writer commits to before any line, in one sentence (two when it isn't the
+ * brief's). Asked of a fresh script only: a saved draft may lack it, and a revision can't add it.
+ */
+export function questionProblems(raw: unknown): string[] {
+  const q = isObject(raw) && typeof raw.question === 'string' ? raw.question.trim() : '';
+  if (!q) return ['question is missing: write the story question this script asks and answers, in one sentence'];
+  const sentences = q.split(/(?<=[.?!])\s+/).filter(Boolean).length;
+  return sentences > 2 ? [`question runs ${sentences} sentences; one, or two when it isn't the brief's`] : [];
+}
+
 export function validateDraft(
   raw: unknown,
   ctx: { facts: FactSheet; inventory: VisualsInventory | null; limits: LengthLimits },
@@ -324,20 +335,23 @@ export function playerMatcher(name: string): RegExp | null {
  * script lines. Notes past the limit are dropped (the editor puts the most important first); a line id the
  * script doesn't have is a problem (one correction), and after it is dropped from the note (fail open).
  */
+/** The id a story note uses for the close question, which plays after the last line (MD-160). */
+export const CLOSE_NOTE = 'close';
+
 export function validateStoryNotes(raw: unknown, ctx: { lineIds: readonly string[]; lenient?: boolean }): Parsed<StoryNotes> {
   if (!isObject(raw)) return { value: null, problems: ['the notes could not be read'] };
   const problems: string[] = [];
   const tell = text(raw.tell_back);
   if (!tell) problems.push('tell_back is missing: retell the story from the script alone');
   if (!Array.isArray(raw.notes)) problems.push('notes must be a list (empty when the script holds)');
-  const known = new Set(ctx.lineIds);
+  const known = new Set([...ctx.lineIds, CLOSE_NOTE]);
   const notes: StoryNotes['notes'] = [];
   (Array.isArray(raw.notes) ? raw.notes : []).slice(0, MAX_STORY_NOTES).forEach((n, i) => {
     if (!isObject(n) || !text(n.note)) return void problems.push(`note ${i + 1} says nothing`);
     const lines = Array.isArray(n.lines) ? n.lines.map(String) : [];
     if (!Array.isArray(n.lines)) problems.push(`note ${i + 1}'s lines must be a list of line ids`);
     const unknown = lines.filter((l) => !known.has(l));
-    if (unknown.length && !ctx.lenient) problems.push(`note ${i + 1} names ${unknown.join(', ')}, which the script doesn't have (lines run ${ctx.lineIds[0] ?? 'L1'}–${ctx.lineIds[ctx.lineIds.length - 1] ?? 'L1'})`);
+    if (unknown.length && !ctx.lenient) problems.push(`note ${i + 1} names ${unknown.join(', ')}, which the script doesn't have (lines run ${ctx.lineIds[0] ?? 'L1'}–${ctx.lineIds[ctx.lineIds.length - 1] ?? 'L1'}, and \`${CLOSE_NOTE}\` is the close question)`);
     notes.push({ lines: lines.filter((l) => known.has(l)), note: text(n.note) });
   });
   if (ctx.lenient) return { value: { tell_back: tell, notes }, problems: [] };
@@ -1311,7 +1325,7 @@ function sameCastFindings(plan: PlanLike, inventory: VisualsInventory): PlanFind
 /**
  * How the named-things check matches, kept low on false alarms:
  *   - A company or product matches its cast name as written when it is one word ("Apple", never "apple"), and in any case when longer. A source matches its publisher's name the same way, either credited in a known phrase or mid-sentence, so a publisher named after a common word isn't found at the head of a sentence.
- *   - A mention is passing when it only modifies something else: a possessive ("Apple's secrecy"), after a determiner ("an Apple session"), or before a role word ("Apple researchers"). A passing mention needs the thing shown in this frame or an earlier one; any other mention needs it shown in this frame.
+ *   - Once the reel has shown a thing, a later mention needs nothing more. Until then, any mention needs it shown in this frame.
  *   - Shown means a picture in the frame whose record names the thing (`shows`, `people`, `place`), or a make or wish that does. A portrait doesn't show its subject's company, even when its caption names it. A source needs a page, document, post or masthead of it, so a photo merely credited to it doesn't count. A label on a picture counts, and a note counts on a whiteboard.
  * People are held by `named_not_shown` (checks/variety.ts), which reads the same pieces.
  */
@@ -1383,7 +1397,7 @@ function frameShows(f: StoryboardFrame, t: Named, ctx: { assets: Map<string, Ass
   return false;
 }
 
-/** Every company, product and source a line names gets a real picture or logo on screen. */
+/** Every company, product and source a line names gets a real picture or logo on screen, until the reel has shown it once (Lucas, 2026-11-28: logos stop crowding out the story). */
 function namedThingFindings(plan: PlanLike, ctx: PlanContext): PlanFinding[] {
   if (!ctx.facts) return [];
   const out: PlanFinding[] = [];
@@ -1397,7 +1411,8 @@ function namedThingFindings(plan: PlanLike, ctx: PlanContext): PlanFinding[] {
     for (const t of things) {
       const here = frameShows(f, t, lookup);
       const how = mentionOf(voice, t);
-      if (!here && (how === 'full' || (how === 'passing' && !shown.has(t.name)))) {
+      // MD-161: a name used only to describe something else (a possessive, a describing word) needs no picture.
+      if (!here && how === 'full' && !shown.has(t.name)) {
         const candidates = ctx.inventory.assets.filter((a) => (t.kind === 'source' ? DOCUMENT_KINDS.has(a.kind) : a.kind !== 'person_photo') && hits(t.re, plainText(assetRecord(a, { credit: t.kind === 'source' }))));
         const have = [...candidates.filter(isLogo), ...candidates.filter((a) => !isLogo(a))].map((a) => a.id).slice(0, 4);
         const how_to = have.length ? `use ${have.join(' or ')}` : `the inventory has none, so add a wish { as: 'logo', query: '${t.name} logo' }, or show it by a labelled picture`;

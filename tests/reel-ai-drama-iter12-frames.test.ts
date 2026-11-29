@@ -162,23 +162,27 @@ test('a lone flat picture moves in steps; a picture sharing the frame keeps its 
 
 const toneLogo = (cells: string, w = 4) => ({ regions: { tone: { w, h: cells.length / w, cells } } });
 
-test('a logo\'s ground comes from its own brightness, and it is never a card', () => {
+test('a logo\'s ground comes from its own brightness: never a pool, a glow or a disc', () => {
   const dark = toneLogo('.22..22..22..22.');
-  assert.deepEqual(logoGround(dark, 0.9), { plate: false, ink: null, pool: null }, 'dark on light reads as it is');
-  assert.equal(logoGround(dark, 0.1).pool?.tone, 0.92, 'dark on dark takes a pool of light');
+  assert.deepEqual(logoGround(dark, 0.9), { plate: false, ink: null, pool: null, outline: null, tile: false, mark: null }, 'dark on light reads as it is');
+  assert.match(logoGround(dark, 0.1).ink ?? '', /invert/, 'dark on dark goes to the one light ink, whatever its colour');
+  assert.equal(logoGround(dark, 0.1).pool, null);
   const light = toneLogo('.ee..ee..ee..ee.');
-  assert.equal(logoGround(light, 0.92).pool?.tone, 0.12, 'light on light takes a pool of dark');
-  assert.match(logoGround(dark, 0.1, true).ink ?? '', /invert/, 'one colour takes the ink that reads');
-  const mixed = toneLogo('.ff..ff..11..11.');
-  assert.equal(logoGround(mixed, 0.2).pool?.tone, 0.5, 'light and dark parts both read on a middle tone');
+  assert.equal(logoGround(light, 0.92).ink, 'brightness(0)', 'light on light goes to the one dark ink');
+  // Detail drawn in tones inside the silhouette keeps its colours, outlined like a sticker.
+  const seal = toneLogo('.......' + '.fffff.' + '.ff2ff.' + '.f2f2f.' + '.ff2ff.' + '.fffff.' + '.......', 7);
+  const way = logoGround(seal, 0.92);
+  assert.equal(way.ink, null);
+  assert.match(way.outline ?? '', /drop-shadow\(3px 0 0 #14110E\)/);
 });
 
-test('a logo that kept its plate fades into the ground, lifted when the plate is dark on dark', () => {
-  assert.equal(logoGround({ regions: { chip: true } }, 0.1).plate, true);
-  const dim = logoGround(toneLogo('1111222211112222'), 0.1);
-  assert.equal(dim.plate, true);
-  assert.match(dim.ink ?? '', /brightness/);
-  assert.equal(logoGround(toneLogo('ffffffffffffffff'), 0.1).ink, null);
+test('a logo that kept its plate loses a plain plate and keeps a coloured one as a crisp tile', () => {
+  assert.equal(logoGround({ regions: { chip: true } }, 0.1).tile, true, 'unmeasured: a tile, never a mask');
+  const onWhite = logoGround(toneLogo('ffffff1fff1fffff'), 0.1);
+  assert.deepEqual(onWhite.mark, { from: 'dark', ink: '#F4EFE4' }, 'a dark mark on a white plate becomes a light mark on a dark ground');
+  assert.equal(onWhite.tile, false);
+  assert.deepEqual(logoGround(toneLogo('0000f000f0000000'), 0.9).mark, { from: 'light', ink: '#14110E' });
+  assert.equal(logoGround(toneLogo('77777f777f777777'), 0.1).tile, true, 'a coloured tile is the mark itself');
 });
 
 test('harvest: the look states a place only when shows names one', () => {
