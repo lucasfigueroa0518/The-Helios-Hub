@@ -60,6 +60,7 @@ const person = (name: string, extra: Partial<CastMember> = {}): CastMember => ({
 const shortDraft = (first = 'He told them no.'): WriterDraft =>
   ({
     title: 't',
+    question: 'Will he get his way?',
     hook: { line_id: 'L1' },
     rungs: Array.from({ length: 7 }, (_, i) => ({
       id: `R${i + 1}`,
@@ -79,7 +80,9 @@ test('the three stored scripts have long first lines and at least one crowd of n
   assert.equal(stored.length, 3);
   for (const r of stored) {
     const inventory = inventoryFor(r.draft);
-    const { deps, seen } = stubDeps([r.draft, r.draft]);
+    // A saved draft predates the question field (MD-158); the writer now always states one.
+    const saved = { ...r.draft, question: 'Will they give him what he asks for?' };
+    const { deps, seen } = stubDeps([saved, saved]);
     const value = await writeScript(deps, { pitch: r.pitch, facts: r.facts, inventory, settings: { ...limits, writer_model: 'stub' } as never });
     assert.equal(seen.length, 2, `${r.job}: one fix round, then it ships`);
     assert.deepEqual(value.hook, { line_id: 'L1' }, 'a saved draft\'s hook words load and stop there');

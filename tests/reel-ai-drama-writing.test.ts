@@ -62,7 +62,7 @@ function goodDraft(): WriterDraft {
     purpose: `purpose ${i + 1}`,
     lines: [10, 10].map((count) => ({ id: `L${++n}`, text: `${words(count)}.`, on_screen: null, fact_ids: ['F1'], must_show: null })),
   }));
-  return { title: 'T', hook: { line_id: 'L1' }, rungs, peak_rung_id: 'R6', landing_rung_id: 'R7', close_question: 'Would you have shipped it?', word_count: 0, central: [] };
+  return { title: 'T', question: 'Will the founder ship the one product?', hook: { line_id: 'L1' }, rungs, peak_rung_id: 'R6', landing_rung_id: 'R7', close_question: 'Would you have shipped it?', word_count: 0, central: [] };
 }
 
 const lineIds = (d: WriterDraft) => d.rungs.flatMap((r) => r.lines.map((l) => l.id));

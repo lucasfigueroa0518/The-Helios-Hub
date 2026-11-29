@@ -87,6 +87,7 @@ export const SUBMIT_SCRIPT_TOOL: SubmitTool = {
   strict: false,
   input_schema: obj({
     title: str,
+    question: str,
     hook: obj({ line_id: str }),
     rungs: { type: 'array', items: RUNG },
     peak_rung_id: str,

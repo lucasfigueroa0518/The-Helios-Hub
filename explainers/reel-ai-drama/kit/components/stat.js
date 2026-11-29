@@ -12,7 +12,7 @@ import { BACKDROP, backdropFilter } from './style.js';
 import { CAPTION_KEEPOUT, OVERLAY, overlapArea, picture, regionsOf } from './anchor.js';
 import { burst } from './moves.js';
 import { easeInOut, easeOut, seg } from '../geometry.js';
-import { countUp, grainOffset, wipe } from '../treatment-geometry.js';
+import { countable, countUp, grainOffset, wipe } from '../treatment-geometry.js';
 
 const W = 1080;
 const H = 1920;
@@ -140,7 +140,10 @@ export function statCues(o = {}) {
   const kind = o.kind ?? 'counter';
   const at = o.at ?? 0.3;
   const out = [];
-  if (kind === 'counter') {
+  if (kind === 'counter' && o.value != null && !countable(o.value)) {
+    // A time or a year lands whole: no ticks, one impact.
+    out.push({ t: round(at), kind: 'impact' });
+  } else if (kind === 'counter') {
     const dur = o.count ?? 1.2;
     const n = Math.min(10, Math.max(3, Math.round(dur / 0.14)));
     for (let i = 0; i < n; i++) out.push({ t: round(at + (i * dur) / n), kind: 'tick' });

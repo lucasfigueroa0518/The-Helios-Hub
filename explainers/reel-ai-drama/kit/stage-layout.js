@@ -109,6 +109,8 @@ const GAP = 22;
 const WORD_GAP = 14;
 /** A logo's clear space: nothing placed comes nearer than this. */
 const LOGO_CLEAR = 40;
+/** Two marks side by side, often in the same one ink, read as one mark unless this far apart. */
+export const LOGO_PAIR_CLEAR = 90;
 /** A logo, a note or words keep this far from the frame's side under the camera: cut, they read as a mistake. */
 const SOLID_MARGIN = 16;
 
@@ -1144,6 +1146,11 @@ function placePeople(plan, people, s, opt) {
 }
 
 const LOGO_AREA = { people: 68000, alone: 115000 };
+/**
+ * A logo is a name on the frame, never its scene: through any camera it shows no longer than `long` px and no larger than
+ * `area` px² (a symbol about 400 px square, a wordmark about 760 px long). Rest sizes sit under this; the camera holds to it.
+ */
+export const LOGO_SCREEN = { long: 760, area: 160000 };
 /** How big a loose piece may be shown, on its longest side, px. */
 function longestShown(p, plan, s) {
   if (p.note) return Infinity;
@@ -1152,7 +1159,7 @@ function longestShown(p, plan, s) {
   const bigs = plan.flat.filter((q) => isBig(q) && together(p, q)).length;
   const withPeople = plan.flat.some((q) => q.kind === 'person' && together(p, q));
   // A logo's size is its area: a long wordmark takes more length for the same presence.
-  if (p.kind === 'logo') longest = !coming ? 900 : Math.min(760, Math.sqrt((withPeople ? LOGO_AREA.people : LOGO_AREA.alone) * Math.max(p.aspect, 1 / p.aspect)));
+  if (p.kind === 'logo') longest = Math.min(LOGO_SCREEN.long / 1.15, Math.sqrt((withPeople ? LOGO_AREA.people : LOGO_AREA.alone) * Math.max(p.aspect, 1 / p.aspect)));
   else if (p.kind === 'thing' && withPeople) longest = p.aspect >= 2 ? 620 : 480;
   else if (withPeople) longest = bigs <= 1 ? 680 : bigs === 2 ? 540 : 440;
   else longest = 1020;
@@ -1224,7 +1231,7 @@ function obstaclesFor(p, plan, level) {
         if (chest) out.push({ ...chest, h: Math.min(chest.h, Math.max(0, k.y + k.h + 40 - chest.y)) });
       }
     } else {
-      out.push(pad(boxInFrame(pl, q.vis), p.kind === 'logo' || q.kind === 'logo' ? LOGO_CLEAR : GAP));
+      out.push(pad(boxInFrame(pl, q.vis), p.kind === 'logo' && q.kind === 'logo' ? LOGO_PAIR_CLEAR : p.kind === 'logo' || q.kind === 'logo' ? LOGO_CLEAR : GAP));
     }
   }
   for (const r of plan.reserved) if (!r.owner || r.owner !== p.id) if (together(p, r)) out.push(pad(r, 10));
@@ -1284,6 +1291,33 @@ function anchorOf(p, plan) {
 }
 
 const MIN_WORDMARK = 170;
+/**
+ * The narrowest a sheet of words may be shown at rest and still be read on a phone, px: a headline's big type reads smaller
+ * than a page's body. At the last resort a smaller sheet is better than none, and the checks say so.
+ */
+export const READ_WIDTH = { headline: 520, sheet: 560 };
+/** People give up at most this much of their size so a page can be read; past it the page takes what's left. */
+export const READ_SHRINK = 0.8;
+/** How wide `p` must show for its words to read, or 0 when it isn't a sheet of words. */
+/**
+ * The width a page must have to be read in this frame: READ_WIDTH, or as near it as the room allows the page alone
+ * (a tall phone page can't be 620 wide in a 900-high room). Zero when the page carries nothing to read. Pure.
+ */
+function readableIn(p, plan, s) {
+  const rw = readWidth(p, plan);
+  if (!rw || !plan.readable) return 0;
+  const room = roomOf(plan);
+  const alone = fitShown(p, room.x1 - room.x0, room.y1 - room.y0, plan, s);
+  return Math.min(rw, p.maxW ?? Infinity, (alone.w > 0 ? alone.w : rw) * 0.92);
+}
+
+export function readWidth(p, plan = {}) {
+  if (plan.lastResort || (p.kind !== 'card' && p.kind !== 'print')) return 0;
+  const t = p.treatment ?? p.media?.kind ?? null;
+  if (t === 'headline' || t === 'lift') return READ_WIDTH.headline;
+  if (TEXT_KINDS.has(t) || (p.kind === 'card' && (p.words?.length ?? 0) > 0)) return READ_WIDTH.sheet;
+  return 0;
+}
 const MIN_PRINT = 280;
 /** The greedy step with people on stage: the free room that holds this piece largest, near where it wants to be. */
 function placeFree(p, plan, s, level) {
@@ -1299,8 +1333,10 @@ function placeFree(p, plan, s, level) {
     const fit = fitShown(p, r.x1 - r.x0 - 2 * Math.min(cost, 24), r.y1 - r.y0 - tagH - 2 * Math.min(cost, 24), plan, s);
     if (!(fit.w > 0)) continue;
     // Under these a picture says nothing on a phone.
+    // A page with words to read is judged by its width, the way its lines are read; anything else by its long side.
+    const rw = readableIn(p, plan, s);
     const minW = p.kind === 'logo' ? (p.aspect >= 2 ? MIN_WORDMARK : 90) : p.kind === 'note' ? 0 : p.kind === 'thing' ? 150 : p.kind === 'print' ? MIN_PRINT : 180;
-    if (Math.max(fit.w, fit.h) < minW) continue;
+    if (rw ? fit.w < rw - 1 : Math.max(fit.w, fit.h) < minW) continue;
     const x = clamp(anchor.x - fit.w / 2, r.x0, r.x1 - fit.w);
     const y = clamp(anchor.y - fit.h / 2, r.y0, r.y1 - fit.h - tagH);
     const score = Math.sqrt(fit.w * fit.h) - Math.hypot(x + fit.w / 2 - anchor.x, y + fit.h / 2 - anchor.y) * anchor.strong;
@@ -1498,6 +1534,9 @@ function placeSliced(loose, plan, s) {
     const t = tiltCost(rot, w0, h0);
     const fit = fitShown(p, (w0 - Math.min(t, 18)) * inflate, (h0 - Math.min(t, 18)) * inflate, plan, s);
     if (!(fit.w > 0)) return false;
+    // A cell too narrow to read its page in is no cell for it: the free placement (or a smaller cast) gets a turn.
+    const rw = readableIn(p, plan, s);
+    if (rw && fit.w < rw - 1) return false;
     const slackX = w0 - fit.w, slackY = h0 - fit.h;
     // Turned away: each party to its own far side.
     let cx = r.x0 + slackX / 2 + (plan.jitter(p.id, 'cx', 1)) * Math.max(0, slackX) * 0.22;
@@ -1843,6 +1882,8 @@ function attempt(base, s, level, opt) {
     reserved: [],
     ledge: Infinity,
     progress: 0,
+    lastResort: Boolean(opt.lastResort),
+    readable: Boolean(opt.readable),
     placedPieces() { return [...plan.placed.keys()].map((id) => [id, plan.byId.get(id)]); },
   };
   // The hook's band is protected before anything is placed.
@@ -2156,7 +2197,9 @@ function baseOf(moment) {
  */
 export function solveStage(moment) {
   let base = baseOf(moment);
-  const run = () => {
+  // Two searches: first for a frame whose pages can be read (people giving up at most READ_SHRINK of their size, no last
+  // resorts); failing that, the plain search, so no frame ever comes out worse than without the reading rule.
+  const run = (readable = false) => {
     const people = base.flat.some((p) => p.kind === 'person');
     const hardFill = people && base.flat.some((p) => p.kind === 'fill' && !p.softKeep);
     const xs = hardFill ? FILL_X : [0.5];
@@ -2165,13 +2208,15 @@ export function solveStage(moment) {
     const why = new Map();
     const passes = people ? [{ last: false, lines: LINES }, { last: false, lines: LOW_LINES }, { last: true, lines: [...LINES, ...LOW_LINES] }, { last: true, plain: true, lines: [...LINES, ...LOW_LINES] }] : [{ last: false, lines: [LINES[0]] }, { last: true, lines: [LINES[0]] }];
     for (const { last, plain, lines } of passes) {
+      if (readable && last) continue;
       for (let level = 0; level < LEVELS.length; level++) {
         for (const s of SHRINK) {
+          if (readable && s < READ_SHRINK) continue;
           for (const cy of lines) {
             for (const spread of people ? SPREADS : [1]) {
               for (const fx of xs) {
                 tries += 1;
-                const got = attempt(base, s, level, { cy, spread, fx, lastResort: last, plain });
+                const got = attempt(base, s, level, { cy, spread, fx, lastResort: last, plain, readable });
                 if (!got.fail) return { ...got, s, level, cy, tries };
                 why.set(got.fail, (why.get(got.fail) ?? 0) + 1);
                 if (!best || best.plan.progress < got.plan.progress || (best.plan.progress === got.plan.progress && best.plan.placed.size < got.plan.placed.size)) best = { ...got, s, level, cy, tries };
@@ -2181,9 +2226,10 @@ export function solveStage(moment) {
         }
       }
     }
-    return { ...best, tries, why };
+    return best ? { ...best, tries, why } : { fail: 'no attempt', tries, why };
   };
-  let best = run();
+  let best = base.flat.some((p) => readWidth(p, {})) ? run(true) : { fail: 'nothing to read' };
+  if (best.fail) best = run();
   if (best.fail && base.flat.some((p) => p.kind === 'fill' && !p.softKeep)) {
     // Nothing can stand clear of what the background shows: it becomes a print of its own, and they stand beside it.
     const before = base;
@@ -2498,6 +2544,23 @@ function lonePictureSteps({ poses, prep, marks, speech, placed, poseFor, dur }) 
   return out;
 }
 
+/**
+ * What of a placed piece a camera may never leave half in the frame, frame px: every head (a person's, or one in a photo or
+ * on a page), a logo whole, and a block of words. Pure.
+ */
+export function protectedBoxes(p, pl) {
+  if (!pl) return [];
+  if (p.kind === 'logo' || p.kind === 'words' || p.kind === 'note') return [boxInFrame(pl, p.vis)];
+  if (p.head && (p.kind === 'person' || p.measuredHead)) return [boxInFrame(pl, p.head)];
+  return [];
+}
+
+/** How far the camera may zoom on a logo before it stops being a name and becomes the scene (LOGO_SCREEN). Pure. */
+export function logoZoomLimit(p, pl) {
+  const w = Math.max(1, pl.w * p.vis.w), h = Math.max(1, pl.h * p.vis.h);
+  return Math.min(LOGO_SCREEN.long / Math.max(w, h), Math.sqrt(LOGO_SCREEN.area / (w * h)));
+}
+
 function planCamera({ camera, peak, final, plan, labels, speech, marks, duration, notes }) {
   const spec = camera ?? { move: 'push', stops: [{ at: 0, aim: 'whole' }] };
   let move = spec.move ?? 'hold';
@@ -2542,6 +2605,7 @@ function planCamera({ camera, peak, final, plan, labels, speech, marks, duration
       const pl = placed.get(p.id);
       if (p.head && p.measuredHead) s = Math.min(s, LIMITS.headOnScreen / Math.max(1, p.head.h * pl.h));
       if (Number.isFinite(p.maxW)) s = Math.min(s, p.maxW / Math.max(1, pl.w));
+      if (p.kind === 'logo') s = Math.min(s, logoZoomLimit(p, pl));
     }
     return Math.max(1, s);
   };
@@ -2596,14 +2660,27 @@ function planCamera({ camera, peak, final, plan, labels, speech, marks, duration
   };
   // The words that ride with the lens, for the zoom's room.
   const wordsAt = (t0, t1) => [...labels, ...speech].filter((l) => l.at < t1 && (l.until ?? Infinity) > t0);
-  /** Whether this pose cuts something on screen at a frame edge: a piece stays in, or goes out whole; it isn't left half on. */
+  /**
+   * Whether this pose cuts something on screen at a frame edge: a piece stays in, or goes out whole; it isn't left half on.
+   * What is aimed at is held to the same rule: the camera never crops what it went to show (a logo once filled the frame,
+   * half of it off the side). Heads, logos and words are checked on both axes.
+   */
   const halfOut = (pose, on, aim) => on.some((p) => {
-    if (p.kind === 'fill' || p === aim.piece || p.asGround) return false;
-    const b = applyPose(pose, seenBox(p));
+    if (p.kind === 'fill' || p.asGround) return false;
+    const pl = placed.get(p.id);
+    // The whole of what's aimed at may run past the frame (a close look at a print); what it must keep never does.
+    const loose = p === aim.piece ? [] : [seenBox(p)];
+    const kept = [...protectedBoxes(p, pl), ...(p === aim.piece && aim.box ? [aim.box] : [])];
     const margin = SOLID_WORDS.has(p.kind) ? SOLID_MARGIN : -1;
-    const out = b.x < margin || b.x + b.w > STAGE.W - margin;
-    const gone = b.x + b.w <= 0 || b.x >= STAGE.W;
-    return out && !gone;
+    // A mark or words on screen must be seen whole; a head may leave the frame altogether, never half.
+    const strict = SOLID_WORDS.has(p.kind);
+    const cut = (r, ys) => {
+      const b = applyPose(pose, r);
+      const along = (lo, len, size) => (lo < margin || lo + len > size - margin) && (strict || !(lo + len <= 0 || lo >= size));
+      // Something taller than the frame can't be wholly in; it doesn't decide on that axis.
+      return along(b.x, b.w, STAGE.W) || (ys && b.h < STAGE.H * 0.8 && along(b.y, b.h, STAGE.H));
+    };
+    return loose.some((r) => cut(r, SOLID_WORDS.has(p.kind))) || kept.some((r) => cut(r, true));
   });
   const poseFor = (aim, at, next) => {
     // Whoever is on at any point of this hold limits how close it gets.
@@ -2621,6 +2698,11 @@ function planCamera({ camera, peak, final, plan, labels, speech, marks, duration
     // A reveal doesn't blow a head past the size it may have at rest.
     if (aim.kind === 'whole') for (const p of on) if (p.head && p.measuredHead && p.kind === 'person') s = Math.min(s, Math.max(1, LIMITS.headMax / Math.max(1, p.head.h * placed.get(p.id).h)));
     if (aim.requested != null) s = limitFor(on, Math.min(LIMITS.aimZoom, aim.requested));
+    // Aimed at a page the layout couldn't make readable, the camera goes as close as it needs to read it (and no closer
+    // than what's on lets it: the cut checks below still have the last word).
+    const rw = aim.piece && aim.kind !== 'whole' ? readWidth(aim.piece, {}) : 0;
+    const pw = rw ? placed.get(aim.piece.id)?.w ?? 0 : 0;
+    if (pw > 0 && s * pw < rw) s = Math.max(s, limitFor(on, Math.min(LIMITS.aimZoom, rw / pw)));
     if (aim.kind === 'whole' && !(box.w * 1.08 < safe.w || box.h * 1.08 < safe.h)) s = 1;
     const words = wordsAt(at, next);
     for (let i = 0; i < 12 && s > 1; i++) {
@@ -2728,6 +2810,11 @@ function planCamera({ camera, peak, final, plan, labels, speech, marks, duration
     }
     if (!slide) notes.push('slide_unused: nothing needed to slide');
   }
+  // The last word on every pose, through time: at each key, arrival, departure and word, nothing that must stay whole is
+  // left half in the frame and no logo is past its size. A key that fails eases back toward the rest pose, which the
+  // layout already makes clean; what the rest pose itself shows is the layout's to answer for, not the camera's.
+  const guard = guardKeys({ keys, prep, placed, labels, speech, slide, duration: dur });
+  if (guard.eased) notes.push(`camera_eased: ${guard.eased} step(s) eased the camera back so nothing is cut or oversized`);
   return {
     move, requested: spec.move ?? 'hold',
     stops: resolved.map((r) => ({ at: r.at, aim: r.aim, zoom: r.zoom, kind: r.kind, box: r.target.box })),
@@ -2762,11 +2849,80 @@ export function autoSlide({ prep, placed, plan, labels = [], speech = [], marks 
   dx = clamp(dx, b.x0 + (plan.onBoard ? 0 : EDGE) - u.x, b.x1 - (plan.onBoard ? 0 : EDGE) - (u.x + u.w));
   if (Math.abs(dx) < AUTO_SLIDE.least) return null;
   const moved = { x: u.x + Math.min(dx, 0), y: u.y, w: u.w + Math.abs(dx), h: u.h };
-  if (labels.some((l) => l.at < S && !l.owner && boxGap(moved, l) < 0)) return null;
-  // What leaves before the last arrival stands where it stood: nothing moves onto it.
-  const gone = prep.filter((p) => p.kind !== 'fill' && p.until <= S);
-  if (gone.some((p) => boxes.some((q) => boxGap({ ...q, x: q.x + dx }, boxInFrame(placed.get(p.id), p.vis)) < 0))) return null;
+  if (labels.some((l) => l.at < S && !l.owner && overlap(moved, l))) return null;
+  // Everything else that is on while the parts stand moved over keeps its own room: the parts' moved boxes, and the whole
+  // path of the move, never meet it (DeepSeek's logo once landed on ByteDance's, moved over for Liang).
+  const since = Math.min(...parts.map((p) => p.at));
+  const others = prep.filter((p) => p.kind !== 'fill' && !ids.includes(p.id) && p.at < S && p.until > since);
+  const path = boxes.map((q) => ({ x: q.x + Math.min(dx, 0), y: q.y, w: q.w + Math.abs(dx), h: q.h }));
+  if (others.some((p) => path.some((q) => overlap(pad(q, p.kind === 'logo' ? LOGO_CLEAR / 2 : 4), boxInFrame(placed.get(p.id), p.kind === 'person' ? p.keep : p.vis))))) return null;
+  if ([...labels, ...speech].some((l) => !ids.includes(l.owner) && !ids.includes(l.on) && l.at < S && path.some((q) => overlap(q, l)))) return null;
   return { from: Math.max(0, S - SLIDE), to: S, dx, dy: 0, scale: 1, ids, auto: true };
+}
+
+const cutBy = (lo, len, size) => (lo < -1 || lo + len > size + 1) && !(lo + len <= 0 || lo >= size);
+/** Whether a frame-px box is left part in and part out of the frame. */
+const halfIn = (b) => cutBy(b.x, b.w, STAGE.W) || cutBy(b.y, b.h, STAGE.H);
+
+/** How many things a pose cuts or oversizes at time t: protected regions half in, logos past LOGO_SCREEN, words half in. Pure. */
+export function poseFaults(pose, t, { prep, placed, labels = [], speech = [], slide = null }) {
+  let n = 0;
+  const on = (x) => (x.at ?? 0) <= t + 1e-3 && t < (x.until ?? Infinity) - 1e-3;
+  for (const p of prep) {
+    if (!on(p) || p.kind === 'fill' || p.asGround) continue;
+    const pl0 = placed.get(p.id);
+    if (!pl0) continue;
+    const sl = slideAt(slide, p.id, t);
+    const pl = { ...pl0, x: pl0.x + sl.dx, y: pl0.y + sl.dy };
+    const strict = p.kind === 'logo' || p.kind === 'words' || p.kind === 'note';
+    for (const r of protectedBoxes(p, pl)) {
+      if (r.h >= STAGE.H * 0.8) continue;
+      const b = applyPose(pose, r);
+      if (strict ? b.x < -1 || b.y < -1 || b.x + b.w > STAGE.W + 1 || b.y + b.h > STAGE.H + 1 : halfIn(b)) n += 1;
+    }
+    if (p.kind === 'logo' && pose.s > 1 + 1e-4 && pose.s > logoZoomLimit(p, pl) + 1e-3) n += 1;
+  }
+  for (const l of [...labels, ...speech]) {
+    if (!on(l) || !Number.isFinite(l.x)) continue;
+    const sl = slideAt(slide, l.owner ?? l.on, t);
+    if (halfIn(applyPose(pose, { x: l.x + sl.dx, y: l.y + sl.dy, w: l.w, h: l.h }))) n += 1;
+  }
+  return n;
+}
+
+/**
+ * The camera's keys made safe through time: every key, arrival, departure, word and slide end is checked (poses move in
+ * straight lines between keys, so a box whole at both ends is whole between). A key whose pose cuts more than the rest
+ * pose does eases back toward rest a fifth at a time. Mutates and returns { keys, eased }. Pure otherwise.
+ */
+export function guardKeys({ keys, prep, placed, labels = [], speech = [], slide = null, duration = Infinity }) {
+  if (!keys?.length) return { keys, eased: 0 };
+  const times = new Set(keys.map((k) => k.t));
+  for (const p of prep) {
+    times.add(p.at ?? 0);
+    if (Number.isFinite(p.until)) times.add(Math.max(0, p.until - 0.02));
+  }
+  for (const l of [...labels, ...speech]) times.add(l.at ?? 0);
+  if (slide) { times.add(slide.from); times.add(slide.to); }
+  const ts = [...times].filter((t) => t >= 0 && t <= duration).sort((a, b) => a - b);
+  const ctx = { prep, placed, labels, speech, slide };
+  let eased = 0;
+  for (let round = 0; round < 60; round++) {
+    const bad = ts.find((t) => {
+      const pose = poseAt(keys, t);
+      return pose.s > 1 + 1e-4 && poseFaults(pose, t, ctx) > poseFaults(REST, t, ctx);
+    });
+    if (bad === undefined) break;
+    const i = keys.findIndex((k) => k.t > bad);
+    const which = i < 0 ? [keys.length - 1] : i === 0 ? [0] : [i - 1, i];
+    for (const j of which) {
+      const k = keys[j];
+      if (k.s <= 1 + 1e-4) continue;
+      keys[j] = { ...k, s: 1 + (k.s - 1) * 0.8, tx: k.tx * 0.8, ty: k.ty * 0.8 };
+    }
+    eased += 1;
+  }
+  return { keys, eased };
 }
 
 /** Where a slide has a piece at t: an offset, nothing else. Pure. */

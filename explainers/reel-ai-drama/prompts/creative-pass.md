@@ -30,7 +30,8 @@ words, copied from that frame's voice.
 Look at the opening before anything else: it is the moment a viewer decides to stay. The message says which hook frame 1
 plays, if any, and lists the hook options, the only hooks the reel's pictures can carry. If the rendered opening is weak (it
 doesn't act out the spoken line, a face sits too close, words baked into a picture fight it, an image is obstructed or wrong
-for its word) and another option or other images would clearly be stronger, swap it. The hook's score swaps with it.
+for its word, or it opens on a logo, building or page when the option holds a photo of a person that fits the line) and
+another option or other images would clearly be stronger, swap it. The hook's score swaps with it.
 
 HARD CONSTRAINT: `hook_swap` is `null` unless you are swapping, and always `null` when the options are empty. A swap is the whole
 hook: `id` from the options; `charged`, the line's most charged words, copied exactly from frame 1's voice; `beats`, each

@@ -14,7 +14,8 @@ the stage, the seeded settings, expression marks and collage layers, exactly as 
   (`shows`), the people in it, its date, its credit, and its flags: `character_image` (a person's
   banked cutout), `logo`, `made` (made by code or drawn; `made_kind` says which), `parallax` (a parallax
   cut exists for it) and `anchor_for` (the main character whose anchor image this is). The main
-  characters are the names that have an anchor. It also gives what was measured on each picture: `expression` and
+  characters are the names that have an anchor; the protagonist is the one the script follows from its first line
+  to its last. It also gives what was measured on each picture: `expression` and
   `brightness`, so you can choose a picture by the beat's feeling; `dup_of`, when a picture is a near-copy of another;
   `cut`, a cutout's grade (`clean` or `rough`; a `rough` one shows its flaws, so prefer a clean one); `print_only`, a
   picture that can't be cut and shows as a framed print; `trusted_faces`, the faces it really holds; `sharp_width_px`,
@@ -71,7 +72,7 @@ frame a staging type, and let the type follow the moment:
 | lifted | `lift` | a person or picture worked off the page that shows them |
 | map | `map` | where it happened, and where relative to what |
 | drawn | `whiteboard` | a mechanism, a plan, an argument or an inner state, sketched and written in marker |
-| number | `stat`, `number` | one figure, or one comparison, that matters |
+| number | `stat`, `number` | one figure, or one comparison, that matters, set with what it counts |
 | collage | `collage`, `board` | many pieces at once, a montage of a period, pressure from all sides, players connected |
 | place or object | `photo` with no person | a bridge, a building, a thing that carries the story |
 
@@ -97,8 +98,9 @@ frame a staging type, and let the type follow the moment:
   where their face carries it (in the inventory or wished for), or expression marks drawn beside their
   head (a `thought` mark is the last resort). A drawn expression sketch belongs only in a made frame (HARD
   CONSTRAINT 10).
-- **One anchor, many real photos.** Each main character's anchor image recurs through the reel so the
-  viewer bonds with them, about three times, never in adjacent frames. Repetition has a limit (HARD
+- **One anchor, many real photos.** The protagonist's anchor image recurs through the reel so the viewer
+  bonds with them, never in adjacent frames; how often, and whether other main characters' anchors recur,
+  is the story's call. Repetition has a limit (HARD
   CONSTRAINT 9); past it, another way means another photo (another moment or year; wish for one the
   inventory lacks), framing, scale (a close crop, a small figure in a wide scene; on a beat that names
   them or turns on their decision, their face stays clear) or composition (alone, against
@@ -108,6 +110,14 @@ frame a staging type, and let the type follow the moment:
   frame to the next.
 - **Give every person and object a place.** A staged cutout sits in its setting; a lifted figure rises off
   its own page. A plain black void is never a backdrop.
+- **A logo is a name, not a scene.** It introduces a company (HARD CONSTRAINT 14). After that it may return when it helps,
+  as one piece of a frame, alongside the company's people, building, product or page, which can carry it too. A frame whose
+  only picture is a logo leaves the screen nearly empty.
+- **A number belongs to something.** Set a figure (a `stat` or `number` piece) in the scene beside the person, company or
+  object it counts, so the viewer sees what it measures. A figure alone on a plain ground leaves the screen nearly empty.
+- **A picture shows only as wide as it stays sharp** (`sharp_width_px`; the frame is 1080 wide). One much narrower than the
+  frame shows small, so it never carries a frame alone: stage it with the other pieces of its moment, or choose or wish
+  for a sharper picture.
 
 ## The opening hook
 
@@ -119,8 +129,10 @@ frame 1 ends. HARD CONSTRAINT 18 says what must hold.
    (the charged words start within the line's first seven spoken words); later ones are moved by code to earlier words.
 2. Choose the option whose `meaning` is closest to what the line is about. Only hooks the pictures can carry are listed, so
    choose among them by meaning alone.
-3. Choose the best image for each spoken moment of the line, from that option's `assets`, with a preference for starting on a
-   photo of a person when one fits the line.
+3. Choose the best image for each spoken moment of the line, from that option's `assets`. Open on a person where you can:
+   a face the story is about stops a scrolling viewer better than a logo, a building or a page, so start on a photo of a
+   person in the story (the protagonist when the line allows) when one in the option fits the line. Open on a logo, place or
+   page only when it clearly carries the line better than any person's photo in the option.
 
 Frame 1 keeps its whole blueprint, which plays if the hook can't: the same moment in the plain kit, with the first beat's image
 as its main image.
@@ -250,7 +262,8 @@ re-plan, each whole; what was found on them; a line each for the other frames of
 **A pre-build fix.** Before anything is built, code checked the plan and an image check looked at each frame's pictures. Each problem
 names a frame and says what is wrong: an image that doesn't show what its line claims, that implies what its words don't say, or that
 is presented as a moment it doesn't record; an asset with no source or credit recorded; a picture or person overused; a cast and
-arrangement repeated; a person, company, product or place the line names and the frame doesn't show; a stand-in that doesn't show what
+arrangement repeated; a person or place the line names and the frame doesn't show; a company, product or source the line names that
+the reel hasn't shown yet; a stand-in that doesn't show what
 its shot says; a focus share past its limit; a shot map that doesn't hold; or a blueprint field that doesn't resolve. Re-plan the frames
 so the problem is gone: for a picture, choose an asset that truly shows the line's claim, a scene tool or a make that needs none. A
 focus-share problem lists the frames of that kind; re-focus as many as it says, choosing the ones whose beats are least about that kind.
@@ -325,8 +338,11 @@ change what the hook needs; then it is the whole new hook, under HARD CONSTRAINT
    date is not one) is inside a beat's `at`. [MD-136]
 14. Players: every person, company and product in the fact sheet's cast has a beat on the line that first names
    them, with `introduces` set to their cast name and a picture in `asset_ids` (an inventory asset, a make or a
-   wish). Every person, company, product or source any line names is shown on those words by its real picture or logo
-   (wish `as: 'logo'` for a logo the inventory lacks); a person's portrait doesn't show their company. [MD-135]
+   wish). Every company, product or source a line names is shown on those words by its real picture or logo (wish
+   `as: 'logo'` for a logo the inventory lacks) until the reel has shown it once; after that, a later line may name it
+   without showing it again. A name used only to describe something else, as a possessive or a describing word,
+   is not naming it and needs no picture. A person a line names is held by HARD CONSTRAINT 8. For that first showing, a person's portrait
+   doesn't count as their company. [MD-135, MD-161]
 15. Marks on people: at most 2 `circle` marks on a `face:` target per reel, and at most 1 `thought` expression mark
    per reel. [MD-138]
 16. What the words name: every place, object or atmosphere the narration names and no inventory asset shows is

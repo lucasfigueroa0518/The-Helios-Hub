@@ -279,3 +279,15 @@ test('cutouts: the paper edge is thin and even, with no offset to throw spikes o
     assert.ok(Number(blur) <= 1);
   }
 });
+
+test('stat: a clock time or a year never counts up (no false time on screen) and lands with one impact', async () => {
+  const { countable, countUp } = await import('../explainers/reel-ai-drama/kit/treatment-geometry.js');
+  const { statCues } = await import('../explainers/reel-ai-drama/kit/components/stat.js');
+  for (const v of ['5:01 P.M.', '2016']) {
+    assert.equal(countable(v), false);
+    assert.equal(countUp(v, 0.4), v);
+    assert.deepEqual(statCues({ kind: 'counter', value: v, at: 0.5 }).map((c) => c.kind), ['impact']);
+  }
+  for (const v of ['$1 billion', '14,000', '30%', '$2016']) assert.equal(countable(v), true);
+  assert.notEqual(countUp('$1 billion', 0.4), '$1 billion');
+});

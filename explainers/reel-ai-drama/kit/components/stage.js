@@ -23,12 +23,6 @@ const PLAIN_TONE = { charcoal: 0.1, kraft: 0.2, whiteboard: 0.92 };
 /** A logo reads on what's behind it when this much of it stands this far from it in tone. */
 const LOGO_CONTRAST = 0.3;
 const LOGO_READS = 0.6;
-/** The grounds a logo that's lost can be given: a pool of light, of middle tone, or of dark, whichever separates both ends of it most. */
-const LOGO_POOLS = [{ tone: 0.12, rgb: '20,17,14' }, { tone: 0.5, rgb: '122,114,104' }, { tone: 0.92, rgb: '246,241,231' }];
-/** A nearly square plate is an icon: round it off; a wider one fades at its edges. */
-const ROUND_PLATE = [0.8, 1.25];
-/** How bright the brightest of a mark on its own dark plate has to be, on a dark ground. */
-const PLATE_LIT = 0.6;
 const SAFE_SIDE = 30;
 const GROUND_LOOK = 'grayscale(.25) contrast(1.04) brightness(.78) sepia(.08)';
 const BACKDROP_LOOK = 'grayscale(.45) brightness(.45) blur(26px)';
@@ -172,46 +166,98 @@ export function logoCollapses(media) {
   return detail >= LOGO_TONE_DETAIL || (fill >= LOGO_PLATE_FILL && detail >= LOGO_PLATE_DETAIL);
 }
 
+/** A plate this near black or white is a background the mark was printed on, not part of the mark. */
+const PLATE_PLAIN = 0.22;
+/** One ink on each kind of ground: off-white on dark, near-black on light. */
+const INK = { light: '#F4EFE4', dark: '#14110E' };
+/** A logo whose colours are its detail keeps them, outlined like a sticker in the tone that reads (frame px). */
+const STICKER_EDGE = 3;
+
 /**
- * How a logo sits on what's behind it, from its own tones (`behind`, 0-1): as it is when it reads there; in one ink when it's a single
- * colour and one ink won't erase it; else on a soft pool of the tone that separates it best. One that came with its own plate (it
- * couldn't be keyed) fades that plate's edges into the ground. Never a card. Pure.
+ * How a logo sits on what's behind it (`behind`, 0-1), from its own tones. Never a glow, never a disc, never cropped:
+ * - it reads there: as it is;
+ * - one ink can't erase it (its shape is drawn by its silhouette, whatever its colour): in the one ink that reads;
+ * - its detail is drawn in tones (a seal, a multi-colour mark): its own colours, outlined like a sticker;
+ * - it came on a plain light or dark plate it couldn't be keyed from: the plate is dropped by luminance and the mark
+ *   drawn in the one ink that reads (a black OpenAI mark on white becomes a white mark on a dark ground);
+ * - on a coloured tile (an app icon): the tile is the mark, crisp with rounded corners.
+ * Returns { plate, ink, pool: null, outline, tile, mark }. Pure.
  */
 export function logoGround(media, behind, isOneColour = false) {
+  void isOneColour;
+  const onDark = behind < 0.5;
+  const inkFor = onDark ? INK.light : INK.dark;
+  const way = { plate: false, ink: null, pool: null, outline: null, tile: false, mark: null };
   const g = gridOf(media?.regions?.tone, true);
   const tones = g ? [...g.cells].filter((c) => c !== 255).map((c) => c / 15) : [];
   const plate = Boolean(media?.regions?.chip) || (tones.length > 0 && tones.length === g.cells.length);
   if (plate) {
-    // A plate as dark as what's behind it, the mark on it dim too, is lifted until the mark reads.
-    const top = tones.length ? [...tones].sort((a, b) => a - b)[Math.floor(tones.length * 0.95)] : 1;
-    return { plate: true, ink: top < PLATE_LIT && behind < 0.5 ? `brightness(${Math.min(2.4, PLATE_LIT / Math.max(0.1, top)).toFixed(2)})` : null, pool: null };
+    way.plate = true;
+    if (!tones.length) return { ...way, tile: true };
+    // The plate's tone is what runs round its border.
+    const border = [];
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (x === 0 || y === 0 || x === g.w - 1 || y === g.h - 1) border.push(g.cells[y * g.w + x] / 15);
+    const plateTone = [...border].sort((a, b) => a - b)[border.length >> 1];
+    if (plateTone >= 1 - PLATE_PLAIN || plateTone <= PLATE_PLAIN) {
+      way.mark = { from: plateTone > 0.5 ? 'dark' : 'light', ink: inkFor };
+      return way;
+    }
+    return { ...way, tile: true };
   }
-  if (!tones.length) return { plate: false, ink: null, pool: null };
+  if (!tones.length) return way;
   const reads = tones.filter((t) => Math.abs(t - behind) >= LOGO_CONTRAST).length / tones.length;
-  if (reads >= LOGO_READS) return { plate: false, ink: null, pool: null };
-  if (isOneColour && !logoCollapses(media)) return { plate: false, ink: behind < 0.5 ? 'brightness(0) invert(.93) sepia(.08)' : 'brightness(0)', pool: null };
-  const sorted = [...tones].sort((a, b) => a - b);
-  const dark = sorted[Math.floor(sorted.length * 0.1)], light = sorted[Math.floor(sorted.length * 0.9)];
-  const sep = (t) => Math.min(Math.abs(light - t), Math.abs(dark - t));
-  const pool = LOGO_POOLS.reduce((a, b) => (sep(b.tone) > sep(a.tone) ? b : a));
-  return { plate: false, ink: null, pool };
+  if (reads >= LOGO_READS) return way;
+  if (!logoCollapses(media)) return { ...way, ink: onDark ? 'brightness(0) invert(.93) sepia(.08)' : 'brightness(0)' };
+  const edge = onDark ? INK.light : INK.dark;
+  const d = STICKER_EDGE;
+  return { ...way, outline: `drop-shadow(${d}px 0 0 ${edge}) drop-shadow(-${d}px 0 0 ${edge}) drop-shadow(0 ${d}px 0 ${edge}) drop-shadow(0 -${d}px 0 ${edge})` };
+}
+
+/** The SVG filter that turns a plain plate's mark into one ink, the plate gone: alpha from luminance, colour fixed. */
+function markFilter(doc, mark) {
+  const id = `rd-mark-${mark.from}-${mark.ink.slice(1)}`;
+  if (doc.getElementById(id)) return id;
+  let defs = doc.getElementById('rd-mark-defs');
+  if (!defs) {
+    defs = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    defs.setAttribute('id', 'rd-mark-defs');
+    defs.setAttribute('width', '0');
+    defs.setAttribute('height', '0');
+    defs.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
+    doc.body.append(defs);
+  }
+  const n = parseInt(mark.ink.slice(1), 16);
+  const [r, gg, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => (v / 255).toFixed(3));
+  // Dark marks on light plates take alpha from darkness; light marks on dark plates from lightness. Steepened so the
+  // plate's own grain drops out and the edges stay crisp.
+  const k = 1.7;
+  const L = [0.2126, 0.7152, 0.0722].map((c) => (c * k).toFixed(4));
+  // Scaled by the source's own alpha (never a constant): the filter's region runs past the picture, and what's there
+  // is transparent black, which would otherwise read as a dark mark and draw a box round it.
+  const alpha = mark.from === 'dark' ? `-${L[0]} -${L[1]} -${L[2]} ${(k - 0.35).toFixed(2)} 0` : `${L[0]} ${L[1]} ${L[2]} -0.35 0`;
+  const f = doc.createElementNS('http://www.w3.org/2000/svg', 'filter');
+  f.setAttribute('id', id);
+  f.setAttribute('color-interpolation-filters', 'sRGB');
+  const m = doc.createElementNS('http://www.w3.org/2000/svg', 'feColorMatrix');
+  m.setAttribute('type', 'matrix');
+  m.setAttribute('values', `0 0 0 0 ${r} 0 0 0 0 ${gg} 0 0 0 0 ${b} ${alpha}`);
+  f.append(m);
+  defs.append(f);
+  return id;
 }
 
 function logoHolder(doc, holder, p, src, way) {
   const inner = h(doc, 'div', { class: 'abs', style: { left: '0', top: '0', width: '100%', height: '100%' } });
   inner.append(croppedImg(doc, src, p.crop ?? { x: 0, y: 0, w: 1, h: 1 }).box);
-  if (way.ink) { inner.style.filter = way.ink; if (!way.plate) holder.dataset.inked = ''; }
-  if (way.pool) {
-    holder.dataset.logoPool = String(way.pool.tone);
-    holder.append(h(doc, 'div', { class: 'abs', style: { left: '-30%', top: '-45%', width: '160%', height: '190%', background: `radial-gradient(closest-side, rgba(${way.pool.rgb},.94) 0%, rgba(${way.pool.rgb},.8) 58%, rgba(${way.pool.rgb},0) 100%)` } }));
+  if (way.ink) { inner.style.filter = way.ink; holder.dataset.inked = ''; }
+  if (way.outline) { inner.style.filter = way.outline; holder.dataset.logoOutline = ''; }
+  if (way.plate) holder.dataset.logoPlate = '';
+  if (way.mark) {
+    inner.style.filter = `url(#${markFilter(doc, way.mark)})`;
+    holder.dataset.inked = '';
+    holder.dataset.logoMark = way.mark.from;
   }
-  if (way.plate) {
-    holder.dataset.logoPlate = '';
-    const a = holder.offsetWidth ? holder.offsetWidth / holder.offsetHeight : parseFloat(holder.style.width) / parseFloat(holder.style.height);
-    const round = a >= ROUND_PLATE[0] && a <= ROUND_PLATE[1];
-    const mask = round ? 'radial-gradient(closest-side, #000 95%, transparent 100%)' : 'linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(0deg, transparent, #000 12%, #000 88%, transparent)';
-    Object.assign(inner.style, { maskImage: mask, webkitMaskImage: mask, ...(round ? {} : { maskComposite: 'intersect', webkitMaskComposite: 'source-in' }) });
-  }
+  if (way.tile) Object.assign(inner.style, { borderRadius: '16%', overflow: 'hidden' });
   holder.append(inner);
 }
 
@@ -298,7 +344,17 @@ function buildTreatment(doc, p, base, holder, mediaIndex, keeps = []) {
     }
     case 'post': return embedSheet(holder, post(doc, sheet));
     case 'document': return embedSheet(holder, documentSheet(doc, sheet));
-    case 'headline': return p.media?.width > 1 ? embedSheet(holder, headline(doc, sheet)) : embedFull(holder, headline(doc, { ...o, credit: null }), base);
+    case 'headline': {
+      // With words to set, it is drawn as the words strip whatever picture came with it (headline() does the same).
+      if (p.media?.width > 1 && !sheet.text) return embedSheet(holder, headline(doc, sheet));
+      // Words only: the strip alone, fitted to its box like any words (it is drawn for a whole frame, 940 wide at a set
+      // height; placed as it is, it spilled out of a narrower box and was cut).
+      const made = headline(doc, { ...o, credit: null });
+      const wrap = h(doc, 'div', { class: 'abs', style: { left: '0', top: '0', width: '940px' } });
+      Object.assign(made.strip.style, { position: 'relative', left: '0', top: '0' });
+      wrap.append(made.strip);
+      return embedWords(holder, { el: wrap, render: made.render }, base);
+    }
     case 'lift': {
       const made = lift(doc, { ...sheet, at: p.at + (o.after ?? 0.8), box: liftBox(media, base), sheetBox: { w: base.w, h: base.h } });
       return { ...embedSheet(holder, made), page: made.page };
@@ -580,7 +636,9 @@ export function stage(doc, o = {}) {
       inner = drawnLogo(doc, { media, at: p.at, duration: 1.2, x: 0, y: 0, w: base.w });
       holder.append(inner.el);
     } else if (p.kind === 'logo') {
-      const beneath = records.filter((r) => (layout.z[r.p.id] ?? 0) < (layout.z[p.id] ?? 0)).map((r) => ({ p: r.p, pl: { ...r.base, z: layout.z[r.p.id] ?? 0 } }));
+      // Only what is on screen with the logo is behind it: a piece that has already gone doesn't decide its ink.
+      const together = (r) => (r.p.at ?? 0) < (p.until ?? Infinity) && (p.at ?? 0) < (r.p.until ?? Infinity);
+      const beneath = records.filter((r) => together(r) && (layout.z[r.p.id] ?? 0) < (layout.z[p.id] ?? 0)).map((r) => ({ p: r.p, pl: { ...r.base, z: layout.z[r.p.id] ?? 0 } }));
       const behind = toneBehind(base, beneath, (x, y) => toneAt({ x: x - 2, y: y - 2, w: 4, h: 4 }));
       logoHolder(doc, holder, p, src, logoGround(media, behind, isMono(media)));
     } else {

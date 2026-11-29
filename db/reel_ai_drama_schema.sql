@@ -270,3 +270,25 @@ CREATE TABLE IF NOT EXISTS reel_ai_drama.worker_state (
 -- Launch defaults, written once (the typed defaults say the same).
 INSERT INTO reel_ai_drama.settings (key, value) VALUES ('publishing_live', 'false'::jsonb) ON CONFLICT (key) DO NOTHING;
 INSERT INTO reel_ai_drama.settings (key, value) VALUES ('require_approval', 'true'::jsonb) ON CONFLICT (key) DO NOTHING;
+
+-- ════ Player cells and the story bank (2026-11-27) ═══════════════════════════
+-- A cell is now a player (story_type and era are 'any'); the story types are the producer's guidance, not a filter.
+-- The producer brainstorms a player's candidate stories, researches the strongest few and banks the rest here, so a
+-- later visit can come back to them. One row per candidate story; `strength` is the producer's latest call (0–1).
+CREATE TABLE IF NOT EXISTS reel_ai_drama.story_bank (
+    id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    player_id       text NOT NULL,
+    title           text NOT NULL,
+    line            text NOT NULL,
+    event_date      text,
+    story_type      text,
+    strength        numeric NOT NULL DEFAULT 0,
+    status          text NOT NULL DEFAULT 'unused' CHECK (status IN ('unused', 'pitched', 'dropped')),
+    drop_reason     text,
+    pitch_id        uuid,
+    session_id      uuid,
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    updated_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_rad_story_bank_player ON reel_ai_drama.story_bank (player_id, status, strength DESC);
+ALTER TABLE reel_ai_drama.pitches ADD COLUMN IF NOT EXISTS bank_id uuid;

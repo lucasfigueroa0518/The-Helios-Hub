@@ -76,8 +76,8 @@ dispute they take.
   words for the whole stretch, so the viewer feels it tighten before anything happens.
 - *Ramp and switch.* A scene that ends on its tension builds into its last word, and the music changes on the cut into
   the next scene, so the new scene opens in a new feeling.
-- *The entrance.* A person who will drive the story gets a musical answer when they first appear: a `change` or `swell`
-  landing on their name, with sound on their picture's arrival, so they register as a force.
+- *The entrance.* The protagonist, and the person or group set against them, get a musical answer when they first appear: a `change` or `swell`
+  landing on their name, with sound on their picture's arrival, so they register as a force. A company or product the script names gets no entrance of its own.
 - *Muffle and open.* Music held back, then released: for something hidden, private or about to break open. It opens on
   the word that reveals it, often with a hit.
 - *The held breath.* After a build, a short `drop` just before a key word, with the music back on it or right after.

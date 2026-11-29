@@ -12,7 +12,7 @@ import { allCells, cellFromRow, markSearched, newsTouching, pickCells, seedCells
 import { nextForProduction, pooledPitches, rankScore, tendPool, trimPool } from '@/lib/reel-ai-drama/development/pool';
 import { producePitches, selectPitches, validatePitch, type CreateMessage } from '@/lib/reel-ai-drama/development/producer';
 import { capWithoutPlayer, combineDrama, combineMaterial, DRAMA_SET, MATERIAL_SET } from '@/lib/reel-ai-drama/development/scores';
-import { CELL_ESTIMATE_USD, runDevelopmentSession } from '@/lib/reel-ai-drama/development/session';
+import { CELL_ESTIMATE_USD, bankFor, capPlayerPool, mayReturn, runDevelopmentSession, shortRef, usedStories, writeBank } from '@/lib/reel-ai-drama/development/session';
 import { checkVisuals, gradeCard, type ImageHit, type VisualsCheckDeps } from '@/lib/reel-ai-drama/development/visuals-check';
 import { RecordingDramaJevRunner } from '@/lib/reel-ai-drama/jev';
 import { ensureReelAiDramaSchema } from '@/lib/reel-ai-drama/schema';
@@ -100,9 +100,9 @@ function message(content: unknown[], stop: string, usage: Partial<Anthropic.Usag
   } as unknown as Anthropic.Message;
 }
 
-const candidate = (p: Pitch, typicality: number) => ({ ...p, typicality });
+const candidate = (p: Pitch, bank_ref: string | null = null, revives: string | null = null) => ({ ...p, bank_ref, revives });
 
-function stubCreate(candidates: unknown[], opts: { pauseFirst?: boolean } = {}): CreateMessage & { params: Anthropic.MessageCreateParamsNonStreaming[] } {
+function stubCreate(candidates: unknown[], opts: { pauseFirst?: boolean; bank?: unknown[]; drop?: unknown[] } = {}): CreateMessage & { params: Anthropic.MessageCreateParamsNonStreaming[] } {
   const params: Anthropic.MessageCreateParamsNonStreaming[] = [];
   const fn = (async (p: Anthropic.MessageCreateParamsNonStreaming) => {
     params.push(p);
@@ -112,7 +112,7 @@ function stubCreate(candidates: unknown[], opts: { pauseFirst?: boolean } = {}):
     return message(
       [
         { type: 'server_tool_use', id: 's2', name: 'web_search', input: { query: 'second query' } },
-        { type: 'tool_use', id: 't1', name: 'submit_pitches', input: { candidates } },
+        { type: 'tool_use', id: 't1', name: 'submit_pitches', input: { candidates, bank: opts.bank ?? [], drop: opts.drop ?? [] } },
       ],
       'tool_use',
     );
@@ -141,12 +141,12 @@ function visualsDeps(over: Partial<VisualsCheckDeps> = {}): VisualsCheckDeps {
 
 // ── Ledger ──────────────────────────────────────────────────────────────────
 
-test('seedCells inserts the whole grid once, skipping eras before a company existed', async () => {
+test('seedCells inserts one player cell per player, once', async () => {
   const db = await freshDb();
   const n = await seedCells(db);
   assert.equal(n, allCells().length);
-  assert.ok(!allCells().some((c) => c.player_id === 'anthropic' && c.era === 'early_labs'));
-  assert.ok(allCells().some((c) => c.player_id === 'anthropic' && c.era === 'scale_up'));
+  assert.ok(allCells().every((c) => c.story_type === 'any' && c.era === 'any'));
+  assert.equal(new Set(allCells().map((c) => c.player_id)).size, allCells().length);
   assert.equal(await seedCells(db), 0);
 });
 
@@ -160,40 +160,35 @@ async function insertCell(db: Queryable, c: { player: string; type: string; era:
   return rows[0].id;
 }
 
-test('pickCells: new before due, spread across players and types, reopened by news last', async () => {
+test('pickCells: player cells only, strongest bank first, spread limit, reopened slot', async () => {
   const db = await freshDb();
   const now = new Date('2026-10-28T12:00:00Z');
-  const a1 = await insertCell(db, { player: 'sam-altman', type: 'rivalry', era: 'now' }, now);
-  const a2 = await insertCell(db, { player: 'sam-altman', type: 'deal', era: 'now' }, now);
-  const b1 = await insertCell(db, { player: 'elon-musk', type: 'courtroom', era: 'race', searchedDaysAgo: 200, dueInDays: -80 }, now);
-  const c1 = await insertCell(db, { player: 'dario-amodei', type: 'launch', era: 'now', searchedDaysAgo: 10, dueInDays: 110 }, now);
-  const settings = { cells_per_session: 3 };
+  const fresh = await insertCell(db, { player: 'sam-altman', type: 'any', era: 'any' }, now);
+  const banked = await insertCell(db, { player: 'elon-musk', type: 'any', era: 'any', searchedDaysAgo: 20, dueInDays: -5 }, now);
+  const weak = await insertCell(db, { player: 'jensen-huang', type: 'any', era: 'any', searchedDaysAgo: 20, dueInDays: -5 }, now);
+  const notDue = await insertCell(db, { player: 'dario-amodei', type: 'any', era: 'any', searchedDaysAgo: 3, dueInDays: 12 }, now);
+  const full = await insertCell(db, { player: 'demis-hassabis', type: 'any', era: 'any' }, now);
+  const oldGrid = await insertCell(db, { player: 'sundar-pichai', type: 'rivalry', era: 'now' }, now);
+  await db.query(`INSERT INTO reel_ai_drama.story_bank (player_id, title, line, strength) VALUES ('elon-musk', 'a', 'a', 0.9), ('jensen-huang', 'b', 'b', 0.2)`);
+  for (const t of ['x', 'y']) {
+    await db.query(`INSERT INTO reel_ai_drama.pitches (cell_id, title, pitch, event_key, status) VALUES ($1, $2, '{}'::jsonb, $2, 'pooled')`, [full, t]);
+  }
   const random = () => 0.5;
 
-  const one = await pickCells(db, settings, now, { count: 1, random });
-  assert.ok([a1, a2].includes(one[0].id), 'a never-searched cell comes first');
+  const picked = await pickCells(db, { cells_per_session: 6 }, now, { random });
+  assert.deepEqual(picked.map((c) => c.id), [banked, fresh, weak], 'bank 0.9, then a fresh player (0.7), then bank 0.2');
+  assert.ok(!picked.some((c) => [notDue, full, oldGrid].includes(c.id)), 'not due, two pooled ideas, and the old grid are never picked');
 
-  const three = await pickCells(db, settings, now, { random });
-  assert.deepEqual(new Set(three.map((c) => c.id)).has(c1), false, 'a cell not due and not reopened is never picked');
-  assert.equal(three.filter((c) => c.player_id === 'sam-altman').length, 2, 'a repeated player only fills a slot nothing else can');
-  assert.equal(three[1].id, b1, 'the due cell beats a second cell of the same player');
+  const reopened = await pickCells(db, { cells_per_session: 1 }, now, { random, reopen: [{ playerId: 'jensen-huang', reason: 'news: a launch', since: new Date(now.getTime() - DAY).toISOString() }] });
+  assert.equal(reopened[0].id, weak, 'a player news reopened gets the reserved slot');
+  assert.equal(reopened[0].reopen_reason, 'news: a launch');
 
-  // News older than the last search does not reopen; newer news does.
-  await pickCells(db, settings, now, { random, reopen: [{ playerId: 'dario-amodei', reason: 'old news', since: new Date(now.getTime() - 20 * DAY).toISOString() }] });
-  const { rows: [still] } = await db.query<Record<string, unknown>>('SELECT * FROM reel_ai_drama.cells WHERE id = $1', [c1]);
-  assert.equal(cellFromRow(still).reopen_reason, null);
-  const reopened = await pickCells(db, settings, now, { random, reopen: [{ playerId: 'dario-amodei', reason: 'news: a launch', since: new Date(now.getTime() - DAY).toISOString() }] });
-  assert.ok(reopened.some((c) => c.id === b1) && reopened.some((c) => c.id === a1 || c.id === a2));
-  assert.ok(reopened.some((c) => c.id === c1 && c.reopen_reason === 'news: a launch'));
-  assert.equal(new Set(reopened.map((c) => c.player_id)).size, 3, 'three players, one cell each');
-
-  await markSearched(db, c1, { pitchesMade: 2, now, dueDays: 120 });
-  const { rows: [after] } = await db.query<Record<string, unknown>>('SELECT * FROM reel_ai_drama.cells WHERE id = $1', [c1]);
+  await markSearched(db, weak, { pitchesMade: 2, now, dueDays: 15 });
+  const { rows: [after] } = await db.query<Record<string, unknown>>('SELECT * FROM reel_ai_drama.cells WHERE id = $1', [weak]);
   const cell = cellFromRow(after);
   assert.equal(cell.searches, 2);
-  assert.equal(cell.pitches_made, 2);
   assert.equal(cell.reopen_reason, null);
-  assert.equal(new Date(cell.due_at!).getTime(), now.getTime() + 120 * DAY);
+  assert.equal(new Date(cell.due_at!).getTime(), now.getTime() + 15 * DAY);
 });
 
 test('newsTouching filters the news pool by player tokens and window', async () => {
@@ -240,27 +235,33 @@ test('validatePitch is strict on structure and resolves player ids from the blue
   }
 });
 
-test('selectPitches keeps the least typical candidates that pass', () => {
+test('selectPitches keeps the producer\'s ranking and drops what fails', () => {
   const { pitches, dropped } = selectPitches(
-    [candidate(pitch({ title: 'Typical' }), 0.9), candidate(pitch({ title: 'Rare' }), 0.1), { title: 'Broken' }, candidate(pitch({ title: 'Middling' }), 0.4)],
+    [candidate(pitch({ title: 'First' }), 'B1'), { title: 'Broken' }, candidate(pitch({ title: 'Second' }), null, 'P2'), candidate(pitch({ title: 'Third' }))],
     2,
     TODAY,
   );
-  assert.deepEqual(pitches.map((p) => p.title), ['Rare', 'Middling']);
-  assert.deepEqual(dropped.map((d) => d.title).sort(), ['Broken', 'Typical']);
+  assert.deepEqual(pitches.map((p) => [p.pitch.title, p.bankRef, p.revives]), [['First', 'B1', null], ['Second', null, 'P2']]);
+  assert.deepEqual(dropped.map((d) => d.title).sort(), ['Broken', 'Third']);
 });
 
-test('producePitches: one cell, cached prefix, nearest pitches only, resumes pause_turn, records cost', async () => {
+test('producePitches: one player, cached prefix, used stories and bank in, bank and drops out, records cost', async () => {
   const db = await freshDb();
-  const create = stubCreate([candidate(pitch({ title: 'Kept' }), 0.2), candidate(pitch({ title: 'Too typical' }), 0.95)], { pauseFirst: true });
-  const nearest = Array.from({ length: 20 }, (_, i) => pitch({ title: `Old ${i}` }));
-  const cell = { id: 'c', player_id: 'jensen-huang', story_type: 'big_bet', era: 'origins', searches: 0, pitches_made: 0, last_searched_at: null, due_at: null, reopen_reason: null, created_at: '' } as const;
+  const create = stubCreate([candidate(pitch({ title: 'Kept' }), 'B1')], {
+    pauseFirst: true,
+    bank: [{ ref: null, title: 'New one', line: 'Huang bets', event_date: null, story_type: 'big_bet', strength: 1.7 }, { ref: 'B2', title: 'Old', line: 'x', event_date: '1993-04-05', story_type: 'heist', strength: 0.4 }],
+    drop: [{ ref: 'B3', why: 'already used' }],
+  });
+  const used = Array.from({ length: 90 }, (_, i) => ({ ref: `P${i}`, title: `Old ${i}`, event_date: null, protagonist: 'Jensen Huang', status: 'pooled', may_return: 'never' }));
+  const cell = { id: 'c', player_id: 'jensen-huang', story_type: 'any', era: 'any', searches: 0, pitches_made: 0, last_searched_at: null, due_at: null, reopen_reason: null, created_at: '' } as const;
   const result = await producePitches(
-    { db, create, loadPrompt: () => 'STUB PRODUCER PROMPT', model: 'claude-sonnet-5-5', pitchesPerCell: 1, sessionId: null },
+    { db, create, loadPrompt: () => 'STUB PRODUCER PROMPT', model: 'claude-sonnet-5-5', pitchesPerCell: 3, sessionId: null },
     cell,
-    { nearest, news: [], today: TODAY },
+    { used, bank: [], news: [], today: TODAY },
   );
-  assert.deepEqual(result.pitches.map((p) => p.title), ['Kept']);
+  assert.deepEqual(result.pitches.map((p) => [p.pitch.title, p.bankRef]), [['Kept', 'B1']]);
+  assert.deepEqual(result.bank.map((b) => [b.title, b.strength, b.story_type]), [['New one', 1, 'big_bet'], ['Old', 0.4, null]]);
+  assert.deepEqual(result.drops, [{ ref: 'B3', why: 'already used' }]);
   assert.deepEqual(result.queries, ['first query', 'second query']);
   assert.equal(create.params.length, 2);
   const params = create.params[0];
@@ -269,9 +270,9 @@ test('producePitches: one cell, cached prefix, nearest pitches only, resumes pau
   assert.ok(system[system.length - 1].cache_control, 'the last system block carries the cache breakpoint');
   assert.deepEqual(params.tool_choice, { type: 'auto' });
   const user = JSON.parse(String((params.messages[0] as { content: string }).content));
-  assert.equal(user.already_pitched.length, 12);
-  assert.equal(user.candidates_wanted, 2);
-  assert.equal(user.cell.player.name, 'Jensen Huang');
+  assert.equal(user.already_used.length, 80);
+  assert.equal(user.research_top, 3);
+  assert.equal(user.player.name, 'Jensen Huang');
   const { rows } = await db.query<{ component: string; vendor: string; web_searches: number; usd: unknown }>('SELECT * FROM reel_ai_drama.cost_events');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].component, 'producer');
@@ -351,8 +352,8 @@ test('score combination: drama v7 (= v5, MD-114) weights MD-29 most and caps wit
 
   const m = combineMaterial({ famous_faces: { score: 4 }, photographed_events: { score: 4 }, published_artifacts: { score: 0 }, variety: { score: 0 }, named_place: { score: 0 }, era_photos: { score: 0 } });
   assert.equal(m.score, 0.45);
-  assert.equal(DRAMA_SET.id, 'reel-ai-drama-drama-v9');
-  assert.equal(DRAMA_SET.version, '9');
+  assert.equal(DRAMA_SET.id, 'reel-ai-drama-drama-v10');
+  assert.equal(DRAMA_SET.version, '10');
   assert.equal(MATERIAL_SET.id, 'reel-ai-drama-material-v1');
 });
 
@@ -489,13 +490,13 @@ test('a stubbed development session fills the pool and writes sessions, searches
   let n = 0;
   const create = (async (params: { messages: { content: unknown }[] }) => {
     n += 1;
-    // Each pitch stays in its cell (validatePitch checks the player, story type and era).
-    const { cell } = JSON.parse(String(params.messages[0]!.content)) as { cell: { player: { player_id: string; name: string }; story_type: { key: Pitch['story_type'] }; era: { key: Pitch['era'] } } };
-    const lead = { name: cell.player.name, role: 'founder', kind: 'person' as const, player_id: cell.player.player_id, want: 'x' };
-    const keys = { story_type: cell.story_type.key, era: cell.era.key, central_figure: cell.player.name };
+    // Each pitch has the visited player in its cast (validatePitch checks it).
+    const { player } = JSON.parse(String(params.messages[0]!.content)) as { player: { player_id: string; name: string } };
+    const lead = { name: player.name, role: 'founder', kind: 'person' as const, player_id: player.player_id, want: 'x' };
+    const keys = { central_figure: player.name };
     const strong = pitch({ ...keys, title: `Strong story ${n}`, event_date: `199${n % 10}-0${(n % 9) + 1}-01`, cast: [lead, { name: `Partner ${n}`, role: 'partner', kind: 'person', player_id: null, want: 'y' }] });
     const dull = pitch({ ...keys, title: `Dull story ${n}`, event_date: `201${n}-01-01`, cast: [lead] });
-    return message([{ type: 'tool_use', id: 't', name: 'submit_pitches', input: { candidates: [candidate(strong, 0.2), candidate(dull, 0.3)] } }], 'tool_use', { input_tokens: 1000, output_tokens: 500, server_tool_use: { web_search_requests: 1 } });
+    return message([{ type: 'tool_use', id: 't', name: 'submit_pitches', input: { candidates: [candidate(strong), candidate(dull)], bank: [], drop: [] } }], 'tool_use', { input_tokens: 1000, output_tokens: 500, server_tool_use: { web_search_requests: 1 } });
   }) as unknown as CreateMessage;
   const summary = await runDevelopmentSession(
     {
@@ -663,4 +664,54 @@ test('the nightly session goes round after round until it has made its ideas', a
   // Nothing is ever pitched, so only the round limit stops it.
   assert.equal(summary.cellsSearched, 40);
   assert.ok(calls >= 40);
+});
+
+// ── Story bank and spread limit ─────────────────────────────────────────────
+
+test('mayReturn: visuals rejects and old no-protagonist rejects may return; drama caps and everything else never', () => {
+  assert.match(mayReturn('rejected', 'thin visuals: no face', null), /new visuals/);
+  assert.match(mayReturn('rejected', 'drama 0.40 under the bar', 'no central person whose want drives the events (MD-29)'), /one protagonist/);
+  assert.equal(mayReturn('rejected', 'drama 0.40 under the bar', 'no protagonist the viewer follows and the turn lands on (MD-29)'), 'never');
+  assert.equal(mayReturn('pooled', null, null), 'never');
+  assert.equal(mayReturn('rejected', 'duplicate of x', null), 'never');
+});
+
+test('usedStories sees a player\'s stories from any cell; writeBank updates, adds and drops; capPlayerPool keeps the best 2', async () => {
+  const db = await freshDb();
+  const now = new Date('2026-10-28T12:00:00Z');
+  const { rows: [{ id: cellId }] } = await db.query<{ id: string }>(`INSERT INTO reel_ai_drama.cells (player_id, story_type, era) VALUES ('jensen-huang', 'rivalry', 'now') RETURNING id`);
+  const mk = async (title: string, status: string, extra: { cell?: string | null; reason?: string | null; rank?: number | null; cast?: string } = {}) => {
+    const p = pitch({ title, cast: [{ name: 'Jensen Huang', role: 'founder', kind: 'person', player_id: extra.cast ?? 'jensen-huang', widely_known: false }] });
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO reel_ai_drama.pitches (cell_id, title, pitch, event_key, status, reject_reason, rank_score) VALUES ($1, $2, $3::jsonb, $2, $4, $5, $6) RETURNING id`,
+      [extra.cell ?? null, title, JSON.stringify(p), status, extra.reason ?? null, extra.rank ?? null],
+    );
+    return rows[0].id;
+  };
+  await mk('From the old grid', 'made', { cell: cellId, cast: 'someone-else' });
+  const visual = await mk('Cast only, thin visuals', 'rejected', { reason: 'thin visuals: no face' });
+  await mk('Not his', 'pooled', { cast: 'someone-else' });
+  const used = await usedStories(db, 'jensen-huang');
+  assert.deepEqual(used.map((u) => u.title).sort(), ['Cast only, thin visuals', 'From the old grid']);
+  assert.equal(used.find((u) => u.id === visual)!.ref, shortRef('P', visual));
+  assert.match(used.find((u) => u.id === visual)!.may_return, /new visuals/);
+
+  const { rows: [{ id: sid }] } = await db.query<{ id: string }>(`INSERT INTO reel_ai_drama.sessions (status, mode, trigger) VALUES ('running', 'development', 'click') RETURNING id`);
+  await db.query(`INSERT INTO reel_ai_drama.story_bank (player_id, title, line, strength) VALUES ('jensen-huang', 'keep', 'k', 0.5), ('jensen-huang', 'dead', 'd', 0.6)`);
+  const before = await bankFor(db, 'jensen-huang');
+  const known = new Map(before.map((b) => [b.ref, b.id]));
+  const keepRef = before.find((b) => b.title === 'keep')!.ref;
+  const deadRef = before.find((b) => b.title === 'dead')!.ref;
+  await writeBank(db, 'jensen-huang', sid, {
+    bank: [{ ref: keepRef, title: 'keep', line: 'k2', event_date: null, story_type: 'deal', strength: 0.8 }, { ref: null, title: 'new', line: 'n', event_date: '1993-04-05', story_type: null, strength: 0.3 }],
+    drops: [{ ref: deadRef, why: 'already used' }],
+  }, known, now);
+  const after = await bankFor(db, 'jensen-huang');
+  assert.deepEqual(after.map((b) => [b.title, b.strength]), [['keep', 0.8], ['new', 0.3]]);
+
+  const { rows: [{ id: cell2 }] } = await db.query<{ id: string }>(`INSERT INTO reel_ai_drama.cells (player_id, story_type, era) VALUES ('jensen-huang', 'any', 'any') RETURNING id`);
+  for (const [t, r] of [['a', 0.9], ['b', 0.5], ['c', 0.7]] as const) await mk(t, 'pooled', { cell: cell2, rank: r });
+  assert.equal(await capPlayerPool(db, 'jensen-huang', now), 1);
+  const { rows: left } = await db.query<{ title: string }>(`SELECT title FROM reel_ai_drama.pitches WHERE cell_id = $1 AND status = 'pooled' ORDER BY title`, [cell2]);
+  assert.deepEqual(left.map((r) => r.title), ['a', 'c']);
 });

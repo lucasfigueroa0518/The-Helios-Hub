@@ -21,24 +21,27 @@ const LEVELS = 4; // score rubrics are indexed 0..4
 const NOT_THE_TELLING =
   'Judge the events the pitch describes, not how it is written. A large number, a clever ending, or a small act with a big consequence earns nothing here on its own.';
 
+// v10 (protagonist, 2026-11-27): `central_want` asks for one protagonist the viewer follows and the turn lands on; someone else
+// may drive the turn, and the scorer never checks for the protagonist's own choice (that is the producer's job). `opposition`
+// accepts a group that acts (a board, a government, a crowd of users). Question ids are unchanged so earlier answers line up.
 // v9 (iteration 12): `players` joins as a gate; the cast says which names the viewer already knows.
 // v8 (iteration 11): the central figure is a named person the viewer follows, never a company or a group, and someone who only
 // receives events doesn't count; a want at level 3 or above is now a gate. The other questions are v7's, which restored v5 (MD-114, MD-116).
 export const DRAMA_SET = defineQuestionSet({
-  id: 'reel-ai-drama-drama-v9',
-  version: '9',
+  id: 'reel-ai-drama-drama-v10',
+  version: '10',
   questions: {
     central_want: score(
       {
-        question: 'Is one named person from the AI world at the center of this story, with a want of their own that the viewer follows through it?',
-        judge: `The central figure is one named person whose wish, ambition, fear, conviction or decision sets the events moving and is tested by them, so the viewer follows that want from the start of the story to its end. A quiet want counts as fully as a fight: years spent pursuing a goal, a bet on one choice, a decision to do something a certain way. Viewers connect with people, so a company, a lab, a product, a market, a ranking, a group or a crowd is never the central figure, however it acts. Someone who only receives events does not count, even when the pitch names them as its center: a person others address, petition, hand things to or act upon, who comments, reacts or is swept along while others drive what happens. ${NOT_THE_TELLING}`,
+        question: 'Is the story told through one named person, the protagonist, who wants something, whom the viewer follows from start to end, and on whom the turn lands?',
+        judge: `The protagonist is one named person the viewer follows from the first moment to the last and sees the events through. They want something (a wish, an ambition, a fear, a conviction; a quiet want counts as fully as a fight), the story question is about them, and the turn lands on them: it changes their situation. Someone else may drive the turn; what matters is that it reaches them. Viewers connect with people, so a company, a lab, a product, a market, a ranking, a group or a crowd is never the protagonist, however it acts. A story that moves between several people with no one followed throughout has no protagonist, even when the pitch names one. ${NOT_THE_TELLING}`,
       },
       [
         'No person at the center. The story is about a company, a product, a figure, a ranking, a market move or an announcement.',
-        'People are named, but they only receive events and respond to them, or the real actor is an organization or a group.',
-        'A person acts, but their want is vague or only implied, and the events would happen without them.',
-        'A named person with a clear want whose choices move the events, and the viewer can follow that want through the story.',
-        'A named person with a specific want, pursuit or decision that sets the events moving, is tested by what happens, and carries the viewer to the end.',
+        'People are named, but no one is followed: the story moves between them, or the real subject is an organization or a group.',
+        'A person is at the center, but their want is vague, or the turn does not reach them.',
+        'One named person with a clear want, followed through the story, and the turn lands on them.',
+        'One named person with a specific want, followed from the first moment to the last, and the turn changes their situation decisively.',
       ],
     ),
     stakes: score(
@@ -96,15 +99,15 @@ export const DRAMA_SET = defineQuestionSet({
     // MD-82: the pitch gate. A plot needs someone pushing back for a reason, and one bounded episode.
     opposition: score(
       {
-        question: 'Does someone with agency push back against the central figure, for a motive the record shows?',
-        judge: `Opposition is a named person or a small named group acting as one that chooses to resist, compete with, block or turn on the central figure, wanting something of their own, and whose reason for it is on the record (said, written or reported), not guessed. Churn, a market, a deadline, physics, "the industry" or bad luck is a circumstance, not an opposition. Critics who only comment do not count. ${NOT_THE_TELLING}`,
+        question: 'Does someone with agency push back against the protagonist, for a motive the record shows?',
+        judge: `Opposition is a named person, or a group that acts (a board, a government, a crowd of users who cancel and demand), that chooses to resist, compete with, block or turn on the protagonist, wanting something of their own, and whose reason for it is on the record (said, written or reported), not guessed. Churn, a market, a deadline, physics, "the industry" or bad luck is a circumstance, not an opposition. Critics who only comment do not count. ${NOT_THE_TELLING}`,
       },
       [
         'No opposition: nothing pushes back, or only circumstances do.',
-        'Resistance from a faceless force or an unnamed crowd.',
-        'A named opponent who pushes back, but their motive is missing or only guessed.',
-        'A named opponent who chooses to push back, for a motive the record shows.',
-        'A named opponent with a want of their own and a recorded motive, whose choices collide with the central figure\'s and shape the outcome.',
+        'Resistance from a faceless force, or critics who only comment.',
+        'A named opponent or a group that acts pushes back, but the motive is missing or only guessed.',
+        'A named opponent or a group that acts chooses to push back, for a motive the record shows.',
+        'An opponent with a want of their own and a recorded motive, whose choices collide with the protagonist\'s and shape the outcome.',
       ],
     ),
     bounded_episode: score(
@@ -153,7 +156,7 @@ export const DRAMA_SET = defineQuestionSet({
 export const DRAMA_WEIGHTS = { central_want: 0.3, opposition: 0.15, bounded_episode: 0.1, stakes: 0.1, scene: 0.1, turn: 0.15, implication: 0.1 } as const;
 
 /**
- * The gate on the central figure: under this level (a person whose clear want moves the events) there is no one for the viewer to
+ * The gate on the protagonist: under this level (one person with a clear want, followed, whom the turn reaches) there is no one for the viewer to
  * follow, so the score is capped under any sensible bar, whatever the rest of the story earns (MD-29, iteration 11: a skip).
  */
 export const CENTRAL_WANT_GATE = 3;
@@ -197,7 +200,7 @@ export function combineDrama(answers: ScoreAnswers): Score {
   const want = level(answers, 'central_want');
   if (want < CENTRAL_WANT_GATE && total > NO_CENTRAL_WANT_CAP) {
     total = NO_CENTRAL_WANT_CAP;
-    notes.cap = 'no central person whose want the viewer follows through the events (MD-29)';
+    notes.cap = 'no protagonist the viewer follows and the turn lands on (MD-29)';
   }
   if (level(answers, 'opposition') < 2 && total > NO_OPPOSITION_CAP) {
     total = NO_OPPOSITION_CAP;

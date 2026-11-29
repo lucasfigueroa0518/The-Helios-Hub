@@ -60,14 +60,14 @@ export function schemaDdlAllowed(env: Record<string, string | undefined> = proce
 
 /**
  * Locally: apply the schema once per connection. Elsewhere: only check that it is there
- * (`to_regclass('reel_ai_drama.feedback')`, the newest table) and throw SchemaNotAppliedError when it isn't. Never DDL there.
+ * (`to_regclass('reel_ai_drama.story_bank')`, the newest table) and throw SchemaNotAppliedError when it isn't. Never DDL there.
  */
 export async function ensureReelAiDramaSchema(db: Queryable, opts: { env?: Record<string, string | undefined> } = {}): Promise<void> {
   if (applied.has(db)) return;
   if (schemaDdlAllowed(opts.env)) {
     for (const sql of reelAiDramaStatements()) await db.query(sql);
   } else {
-    const { rows } = await db.query<{ ready: boolean }>(`SELECT to_regclass('reel_ai_drama.feedback') IS NOT NULL AS ready`);
+    const { rows } = await db.query<{ ready: boolean }>(`SELECT to_regclass('reel_ai_drama.story_bank') IS NOT NULL AS ready`);
     if (!rows[0]?.ready) throw new SchemaNotAppliedError();
   }
   applied.add(db);

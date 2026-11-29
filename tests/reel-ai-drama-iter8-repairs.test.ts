@@ -417,7 +417,7 @@ test('validateDraft turns a repeated credit into a problem for the writer, and m
   assert.ok(v.problems.some((p) => /TIME is credited 2 times/.test(p)), v.problems.join('; '));
   const must = read('craft', 'principles.md');
   assert.match(must, /names that source once in the\s+whole reel/);
-  assert.match(must, /named again only where a dispute needs both sides/);
+  assert.match(must, /named again only where a dispute needs both\s+sides/);
   assert.doesNotMatch(read('craft', 'director-craft.md'), /source label/, 'a source is never on screen');
 });
 

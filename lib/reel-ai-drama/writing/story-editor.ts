@@ -24,7 +24,13 @@ export function scriptForEditor(draft: WriterDraft): string {
 
 export function storyEditUserMessage(input: StoryEditInput): string {
   const known = (input.cast ?? []).filter(knownToViewer).map((m) => m.name);
-  return [section('The script', scriptForEditor(input.draft)), ...(known.length ? [section('Names the viewer already knows', known)] : [])].join('\n\n');
+  // MD-160: the close question plays after the last line, so the viewer meets it and the editor reads it.
+  const close = input.draft.close_question?.trim();
+  return [
+    section('The script', scriptForEditor(input.draft)),
+    ...(close ? [section('The close question', close)] : []),
+    ...(known.length ? [section('Names the viewer already knows', known)] : []),
+  ].join('\n\n');
 }
 
 /**

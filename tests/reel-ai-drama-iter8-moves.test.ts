@@ -251,7 +251,7 @@ test('the close: white, logo at the centre, the wordmark writes itself, determin
   closeModule.render(1.2);
   assert.equal(host.innerHTML, a);
   assert.equal(GROUND, '#FFFFFF');
-  assert.equal(WORDMARK, 'Reel AI Drama');
+  assert.equal(WORDMARK, 'Reel AI History');
   assert.equal(LOGO.cx, 540);
   assert.ok(WORD_BASELINE > LOGO.cy, 'the wordmark sits beneath the logo');
   assert.match(host.innerHTML, /kit\/Helios-logo\.png/);

@@ -140,7 +140,7 @@ export type ProductionDeps = {
      * One rewrite on labelled notes (story editor, director, facts check). The inventory goes with every
      * revision so the writer can rewrite to the material and `must_show` is checked.
      */
-    reviseScript(input: { draft: WriterDraft; notes: RevisionNote[]; facts: FactSheet; inventory: VisualsInventory }, ctx: StepCtx): Promise<WriterDraft>;
+    reviseScript(input: { draft: WriterDraft; notes: RevisionNote[]; facts: FactSheet; inventory: VisualsInventory; retelling?: string }, ctx: StepCtx): Promise<WriterDraft>;
     /** `fix` re-asks for named frames: the integrity check's findings (C2's one fix) or lines the facts fix rewrote. */
     directReel(
       input: { draft: WriterDraft; inventory: VisualsInventory; facts: FactSheet; kitGuide: string; fix?: DirectorFix },
@@ -569,7 +569,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
       if (!asked.length) return;
       await stage('story_rewrite');
       try {
-        draft = await deps.writing.reviseScript({ draft, notes: asked, facts, inventory }, ctx);
+        draft = await deps.writing.reviseScript({ draft, notes: asked, facts, inventory, retelling: notes.tell_back }, ctx);
         await keepText('writer_draft', draft);
       } catch (error) {
         trace.rewriteFailed = errorText(error);
