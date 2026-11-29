@@ -17,6 +17,7 @@ import {
   AI_EVENTS_PUBLISHING_OFF_NOTE,
   AI_EVENTS_REJECTED_NOTE,
   approveAiEventsPost,
+  cityOwnSlots,
   hardPublishAiEventsPost,
   rejectAiEventsPost,
   releaseDueAiEvents,
@@ -24,6 +25,7 @@ import {
   unscheduleAiEventsPost,
 } from '@/lib/ai-events/schedule';
 import { busyFeedTimes } from '@/lib/instagram/feed-spacing';
+import { setSlotSource } from '@/lib/social-hub/slots/write';
 import { approveItem, bookSlot, ensureContentItem } from '@/lib/social-hub/spine';
 import type { Query } from '@/lib/social/store/pg';
 
@@ -194,4 +196,55 @@ test('release: an approved due slot is queued; unapproved and missed ones are ca
   ]);
   assert.ok(rows[0].publish_attempt_id);
   assert.equal((await q(`SELECT trigger FROM social_hub.publish_attempts`)).rows[0].trigger, 'auto');
+});
+
+/** Sunday 2026-10-25, 9:31 AM New York (just after the 9:30 run). */
+const SUN_0931 = new Date('2026-10-25T13:31:00Z');
+
+/** Template mode with Sunday's AI Events slots at `minutes` (meeting 2026-11-28: 10:00 AM Miami, 12:30 PM Boston). */
+async function templateDb(minutes: readonly number[] = [600, 750]) {
+  const { query, q } = await db();
+  await setSlotSource(q as never, 'template', 't');
+  await q(`DELETE FROM social_hub.slot_template WHERE vertical = 'ai_events'`);
+  for (const m of minutes) await q(`INSERT INTO social_hub.slot_template (weekday, vertical, start_minute) VALUES (0, 'ai_events', $1)`, [m]);
+  return { query, q };
+}
+
+const bookedSlot = async (q: Query, postId: string) =>
+  (await q(`SELECT slot FROM social_hub.schedule WHERE content_item_id = $1 AND status = 'scheduled'`, [await aiEventsItemId(q, postId)])).rows[0]?.slot ?? null;
+
+test('template: Miami takes the earlier AI Events slot and Boston the later, whichever books first', async () => {
+  const { query, q } = await templateDb();
+  const miami = await seedAiEventsPost(query, { metro: 'miami' });
+  const boston = await seedAiEventsPost(query, { metro: 'boston' });
+  const b = await scheduleAiEventsPost(q, boston, 'auto', SUN_0931, '2026-10-25', () => 0);
+  const m = await scheduleAiEventsPost(q, miami, 'auto', SUN_0931, '2026-10-25', () => 0);
+  assert.equal(b.scheduled ? b.publishAt : '', '2026-10-25T16:30:00.000Z', 'Boston 12:30 PM EDT');
+  assert.equal(m.scheduled ? m.publishAt : '', '2026-10-25T14:00:00.000Z', 'Miami 10:00 AM EDT');
+  assert.deepEqual([await bookedSlot(q, miami), await bookedSlot(q, boston)], ['t0600', 't0750']);
+});
+
+test('template: with no Miami post that week, Boston still waits for its own (later) slot', async () => {
+  const { query, q } = await templateDb();
+  const boston = await seedAiEventsPost(query, { metro: 'boston' });
+  assert.ok((await scheduleAiEventsPost(q, boston, 'auto', SUN_0931, '2026-10-25', () => 0)).scheduled);
+  assert.equal(await bookedSlot(q, boston), 't0750');
+});
+
+test('template: a day with one AI Events slot is Miami’s; Boston is refused, and a second Miami post too', async () => {
+  const { query, q } = await templateDb([600]);
+  const boston = await seedAiEventsPost(query, { metro: 'boston' });
+  assert.deepEqual(await scheduleAiEventsPost(q, boston, 'auto', SUN_0931, '2026-10-25', () => 0), { scheduled: false, note: 'No AI Events Boston slot is open on that day.' });
+  const miami = await seedAiEventsPost(query, { metro: 'miami' });
+  assert.ok((await scheduleAiEventsPost(q, miami, 'auto', SUN_0931, '2026-10-25', () => 0)).scheduled);
+  assert.equal(await bookedSlot(q, miami), 't0600');
+  const again = await seedAiEventsPost(query, { metro: 'miami', weekKey: '2026-W45', slug: 'x' });
+  assert.equal((await scheduleAiEventsPost(q, again, 'auto', SUN_0931, '2026-10-25', () => 0)).scheduled, false, 'Miami’s slot is taken');
+});
+
+test('cityOwnSlots: the earlier slot of each day is Miami’s, the later Boston’s, whatever order they are listed in', () => {
+  const s = (startMinute: number) => ({ vertical: 'ai_events' as const, startMinute, series: null, feedMode: null, origin: 'template' as const });
+  const byDate = new Map([['2026-10-25', [s(750), s(600)]], ['2026-11-01', [s(1080)]]]);
+  assert.deepEqual([...cityOwnSlots(byDate, 'miami')].map(([d, xs]) => [d, xs.map((x) => x.startMinute)]), [['2026-10-25', [600]], ['2026-11-01', [1080]]]);
+  assert.deepEqual([...cityOwnSlots(byDate, 'boston')].map(([d, xs]) => [d, xs.map((x) => x.startMinute)]), [['2026-10-25', [750]]]);
 });

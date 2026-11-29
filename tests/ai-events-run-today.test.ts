@@ -153,3 +153,15 @@ test('the pool buttons are a hub control that only calls its own routes', () => 
   const text = fs.readFileSync('components/content-type/AiEventsPoolButtons.tsx', 'utf8');
   assert.deepEqual([...new Set([...text.matchAll(/'(\/api\/[^']+)'/g)].map((m) => m[1]))].sort(), ['/api/ai-events/pool', '/api/content-type/progress']);
 });
+
+test('Run now counts one AI Events post per city: 2 for a two-slot Sunday, the missing city when one is made', () => {
+  const two = aeStep({ ...due, aiEvents: { due: true, made: false, posts: 2, held: 0 } })!;
+  assert.deepEqual([two.action, two.quota, two.held, two.needed], ['ai_events_run', 2, 0, 2]);
+  assert.match(two.note, /a carousel each for Miami and Boston/);
+  const one = aeStep({ ...due, aiEvents: { due: true, made: false, posts: 2, held: 1 } })!;
+  assert.deepEqual([one.action, one.quota, one.held, one.needed], ['ai_events_run', 2, 1, 1]);
+  assert.match(one.note, /the missing city’s carousel/);
+  const done = aeStep({ ...due, aiEvents: { due: true, made: true, posts: 2, held: 2 } })!;
+  assert.deepEqual([done.action, done.quota, done.held, done.needed], ['none', 2, 2, 0]);
+  assert.match(done.note, /posts are made/);
+});

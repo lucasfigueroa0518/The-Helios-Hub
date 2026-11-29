@@ -20,7 +20,7 @@ import { WEEKDAY_SHORT } from '@/lib/social-hub/time';
 import type { Vertical } from '@/lib/social-hub/types';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import {
-  boardModel, dayShortLabel, splitBooked, stackOffsets, stuckNote, switchOnCopy, yForMinute,
+  boardModel, chipNames, dayShortLabel, splitBooked, stackOffsets, stuckNote, switchOnCopy, yForMinute,
   type BoardCard, type SwitchFacts, type WeekDayInput,
 } from '@/lib/social-hub/views/week';
 import {
@@ -889,7 +889,7 @@ const cardKey = (c: BoardCard<SlimPost>) => ({ vertical: c.vertical, startMinute
 
 /** The ghost's name: the type, or the Stories series. */
 function chipLabel(c: BoardCard<SlimPost>): string {
-  return c.series ? SERIES_NAME[c.series].one : verticalInfo(c.vertical).label;
+  return c.series ? SERIES_NAME[c.series].one : chipNames(c.vertical, null, c.city).full;
 }
 
 /** The keyboard and touch path for the drag row and Ready to place: a day and a time, then Add / Place. */

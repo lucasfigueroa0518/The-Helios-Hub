@@ -44,7 +44,8 @@ export type RunInputs = {
   /** Last Few Days: due today (its days; any day from its own button) and whether today's post exists. Missing: no step. */
   lastFewDays?: { due: boolean; made: boolean };
   /** AI Events: due today (its day; any day from its own button) and whether the coming week's post exists. Missing: no step. */
-  aiEvents?: { due: boolean; made: boolean };
+  /** AI Events: `posts` is the day's city posts (its calendar slots, or both cities; default 1), `held` those already made. */
+  aiEvents?: { due: boolean; made: boolean; posts?: number; held?: number };
   /** Field Notes: due today (a calendar slot; any day from its own button) and whether a post is already waiting. Missing: no step. */
   fieldNotes?: { due: boolean; made: boolean };
   /** AI Drama Reels' day, the Explainers shape (targets are pitch ids). Missing: no step. */
@@ -181,11 +182,13 @@ export function planFrom(i: RunInputs): RunPlan {
 
   if (i.aiEvents) {
     const d = i.aiEvents;
-    const base = { vertical: 'ai_events' as const, label: label('ai_events'), quota: d.due ? 1 : 0, held: d.made ? 1 : 0, needed: d.due && !d.made ? 1 : 0 };
+    const posts = Math.max(1, d.posts ?? 1);
+    const held = Math.min(posts, d.held ?? (d.made ? posts : 0));
+    const base = { vertical: 'ai_events' as const, label: label('ai_events'), quota: d.due ? posts : 0, held, needed: d.due && !d.made ? posts - held : 0 };
     if (!d.due) steps.push({ ...base, action: 'none', targets: [], note: 'AI Events posts on Sundays; today isn’t one. Generate on its page makes one anyway.', estimateUsd: 0 });
-    else if (d.made) steps.push({ ...base, action: 'none', targets: [], note: 'The coming week’s post is made. Rebuild post on its page re-renders it.', estimateUsd: 0 });
+    else if (d.made) steps.push({ ...base, action: 'none', targets: [], note: posts > 1 ? 'The coming week’s posts are made. Rebuild post on its page re-renders them.' : 'The coming week’s post is made. Rebuild post on its page re-renders it.', estimateUsd: 0 });
     else if (i.inFlight.aiEventsRun) steps.push({ ...base, action: 'none', targets: [], note: 'An AI Events run is already queued or running.', estimateUsd: 0 });
-    else steps.push({ ...base, action: 'ai_events_run', targets: [], note: 'Ranks the coming week’s events in Miami, Boston, NYC and SF and renders the carousel. It waits for your approval.', estimateUsd: i.cost.aiEventsCap ?? 0.5 });
+    else steps.push({ ...base, action: 'ai_events_run', targets: [], note: posts > 1 ? `Ranks the coming week’s events in Miami, Boston, NYC and SF and renders ${posts - held === 1 ? 'the missing city’s carousel' : 'a carousel each for Miami and Boston'}. They wait for your approval.` : 'Ranks the coming week’s events in Miami, Boston, NYC and SF and renders the carousel. It waits for your approval.', estimateUsd: i.cost.aiEventsCap ?? 0.5 });
   }
 
   if (i.fieldNotes) {

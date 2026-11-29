@@ -21,8 +21,8 @@ export const WINDOWS: Record<Vertical, { first: [number, number]; lastEnd: [numb
   explainers: { first: [13, 0], lastEnd: [17, 0] },
   // lib/lfd/config.ts LFD_WINDOW (9:00–10:00 AM, Tue/Fri).
   last_few_days: { first: [9, 0], lastEnd: [10, 0] },
-  // lib/ai-events/config.ts AI_EVENTS_WINDOW (6:00–7:00 PM, Sunday).
-  ai_events: { first: [18, 0], lastEnd: [19, 0] },
+  // The live calendar's Sunday AI Events slots (2026-11-28): Miami 12:00 PM, Boston 2:30 PM, each with its 15-minute drift.
+  ai_events: { first: [12, 0], lastEnd: [14, 45] },
   // lib/field-notes/config.ts FIELD_NOTES_WINDOW (2:30–3:30 PM, its calendar days).
   field_notes: { first: [14, 30], lastEnd: [15, 30] },
   // lib/reel-ai-drama/hub.ts DRAMA_WINDOWS (8:00–8:45 PM).

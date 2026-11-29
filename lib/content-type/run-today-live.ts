@@ -14,7 +14,7 @@ import { loadSettings as loadExplainerSettings } from '@/lib/explainers/settings
 import { pendingRun, requestRun } from '@/lib/reels/repository';
 import { requestFinish, slateOnDayFor } from '@/lib/reels/visual/finish';
 import { liveHubQuery } from '@/lib/social-hub/db';
-import { isAiEventsDay, isFieldNotesDay, isLfdDay, slotPlan, storiesSlotsOn } from '@/lib/social-hub/slots';
+import { isAiEventsDay, isFieldNotesDay, isLfdDay, slotPlan, slotsWithinCap, storiesSlotsOn } from '@/lib/social-hub/slots';
 import { loadDataset } from '@/lib/social-hub/load';
 import { cachedCostPart, loadHubDataset } from '@/lib/social-hub/views/cached-dataset';
 import { aiEventsDueToday, fieldNotesDueToday, lfdDueToday, planFrom, quotaCandidates, seriesDueToday, stepsFor, typeDay, type PlanStep, type RunInputs, type RunPlan } from '@/lib/social-hub/run-today';
@@ -30,7 +30,7 @@ import { openStorySlots } from '@/lib/stories/schedule';
 import { DEFAULT_LFD_RUN_CAP_USD } from '@/lib/lfd/config';
 import { queueManualLfdRun } from '@/lib/lfd/manual';
 import { readLfdSettings } from '@/lib/lfd/settings';
-import { DEFAULT_AI_EVENTS_RUN_CAP_USD } from '@/lib/ai-events/config';
+import { AI_EVENTS_POST_METROS, DEFAULT_AI_EVENTS_RUN_CAP_USD, postCityOf } from '@/lib/ai-events/config';
 import { queueManualAiEventsRun } from '@/lib/ai-events/manual';
 import { readAiEventsSettings } from '@/lib/ai-events/settings';
 import { comingWeek } from '@/lib/networking/pick/week';
@@ -87,12 +87,15 @@ async function liveAiEvents(today: string, anyDay: boolean, now: Date): Promise<
     const [s, plan, made, flight] = await Promise.all([
       readAiEventsSettings(liveHubQuery),
       slotPlan(liveHubQuery, today, 1).catch(() => null),
-      dbQuery<{ status: string }>(`SELECT status FROM ai_events.posts WHERE week_key = $1 AND status <> 'rejected'`, [comingWeek(now).weekKey]),
+      dbQuery<{ status: string; metro: string | null }>(`SELECT status, metro FROM ai_events.posts WHERE week_key = $1 AND status <> 'rejected'`, [comingWeek(now).weekKey]),
       dbQuery<{ n: number }>(`SELECT count(*)::int AS n FROM ai_events.runs WHERE status IN ('requested', 'running')`),
     ]);
     const due = aiEventsDueToday(s, today, anyDay, plan ? isAiEventsDay(plan, today) : null);
-    const has = made.rows.some((r) => (anyDay ? r.status === 'published' : true));
-    return { day: { due, made: has }, inFlight: Number(flight.rows[0]?.n ?? 0) > 0, cap: s.runCapUsd ?? DEFAULT_AI_EVENTS_RUN_CAP_USD };
+    // One post per city (AE-29): the day's AI Events slots in template mode (Miami, then Boston), else both cities.
+    const posts = plan ? Math.max(1, slotsWithinCap(plan, 'ai_events', today, AI_EVENTS_POST_METROS.length).made.length) : AI_EVENTS_POST_METROS.length;
+    const cities = new Set(made.rows.filter((r) => (anyDay ? r.status === 'published' : true)).map((r) => postCityOf(r.metro)));
+    const held = AI_EVENTS_POST_METROS.slice(0, posts).filter((m) => cities.has(m)).length;
+    return { day: { due, made: held >= posts, posts, held }, inFlight: Number(flight.rows[0]?.n ?? 0) > 0, cap: s.runCapUsd ?? DEFAULT_AI_EVENTS_RUN_CAP_USD };
   } catch {
     return { day: undefined, inFlight: false, cap: DEFAULT_AI_EVENTS_RUN_CAP_USD };
   }

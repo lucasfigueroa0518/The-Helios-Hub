@@ -81,6 +81,6 @@ test('orchestration: the Sunday ingest, its details job and the snapshot are wir
 test('the overnight doc has the AI Events clock row and its paragraph', () => {
   const doc = read('docs/social-overnight.md');
   assert.match(doc, /^\| AI Events This Week \| `ai_events` \| `helios-social`/m);
-  assert.match(doc, /12:00 PM on its days \(`ai_events\.settings\.days`, Sunday\)/);
+  assert.match(doc, /9:30 AM on its days \(`ai_events\.settings\.days`, Sunday\)/);
   assert.match(doc, /AI Events This Week \(`planning\/AI Events\/DECISIONS\.md`\) also runs inside `helios-social`/);
 });

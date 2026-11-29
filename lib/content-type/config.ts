@@ -188,8 +188,8 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     postsNoun: 'AI Events posts',
     generate: {
       label: 'Generate on Sundays',
-      confirm: 'Make the AI Events post every Sunday at 12:00 PM? Each run ranks the coming week’s events with live Jev calls (about $0.02, up to the run cap). No Claude calls.',
-      hint: 'Ranks the coming week’s events and renders the carousel at 12:00 PM on Sundays, for the 6:00–7:00 PM slot. Every post waits for your approval.',
+      confirm: 'Make the AI Events posts every Sunday at 9:30 AM? Each run ranks the coming week’s events with live Jev calls (about $0.02, up to the run cap). No Claude calls.',
+      hint: 'Ranks the coming week’s events and renders a carousel each for Miami and Boston at 9:30 AM on Sundays, for the calendar’s AI Events Miami and AI Events Boston slots. Every post waits for your approval.',
     },
     perDayMin: 0,
     capPerSeries: false,

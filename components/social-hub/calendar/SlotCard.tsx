@@ -39,7 +39,7 @@ export function shortClock(m: number): string {
 const modeWord = (m: FeedMode) => (m === 'trial' ? 'Trial reel' : 'Main feed');
 
 export function cardLabel(card: BoardCard<SlimPost>, when: string): string {
-  const { full } = chipNames(card.vertical, card.series);
+  const { full } = chipNames(card.vertical, card.series, card.city);
   return [
     full,
     `${when}, ${clockLabel(card.startMinute)}`,
@@ -67,7 +67,7 @@ export function SlotCard({ card, top, when, editable, dimmed, faded, open, dragP
   /** Select mode (spec 2026-10-21 §2): a click toggles the card in the selection instead of opening it. */
   select?: { selected: boolean; onToggle: () => void } | null;
 }) {
-  const names = chipNames(card.vertical, card.series);
+  const names = chipNames(card.vertical, card.series, card.city);
   const style: CSSProperties = {
     ...typeStyle(card.vertical),
     top: `${(top / AXIS) * 100}%`,
@@ -275,7 +275,7 @@ export function SlotPanel({ card, column, anchor, flip, editable, dayOptions, ti
   onRemove: () => void;
   onReset: () => void;
 }) {
-  const names = chipNames(card.vertical, card.series);
+  const names = chipNames(card.vertical, card.series, card.city);
   const when = new Date(`${column.nyDate}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const [to, setTo] = useState(card.day);
   const [minute, setMinute] = useState(card.startMinute);
