@@ -23,6 +23,7 @@ import type { Query } from '@/lib/social/store/pg';
 
 import { FIELD_NOTES_FEED_VERTICAL } from './config';
 import { fieldNotesItemId } from './items';
+import { recordPostedUse } from './photos/store';
 import { readFieldNotesSettings } from './settings';
 import { POST_TIP_IDS_SQL } from './store';
 
@@ -53,9 +54,11 @@ export function failStaleFieldNotesAttempts(query: Query): Promise<void> {
   return failStaleAttempts(query, FIELD_NOTES_FEED_VERTICAL);
 }
 
-/** The type's step once Instagram has the post: the post is published, its tip is posted, its photos are logged. */
+/** The type's step once Instagram has the post: the post is published, its tip is posted, its photos rest and are logged. */
 export async function markFieldNotesPublished(query: Query, postId: string, finishedAt: string, info?: PublishedInfo): Promise<void> {
   await query(`UPDATE field_notes.posts SET status = 'published', published_at = $2::timestamptz, updated_at = now() WHERE id = $1`, [postId, finishedAt]);
+  // Photos rest only once posted (Lucas, 2026-11-27): from the published count this post made.
+  await recordPostedUse(query, postId);
   await query(`UPDATE field_notes.tips SET status = 'posted', updated_at = now() WHERE id IN (${POST_TIP_IDS_SQL})`, [postId]);
   // CI-32: its team photos into the used-photo ledger (a failure only logs).
   await logPublishedPhotos(query, 'field_notes', postId, finishedAt, info);

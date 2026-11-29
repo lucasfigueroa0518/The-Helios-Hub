@@ -151,9 +151,9 @@ test('a seeded run is one post: a cover, one tip slide per tip, Follow; every ti
   assert.ok(post.caption.startsWith(`${HOW_TO_TRY_HEADING}\n1. `), post.caption);
   assert.ok(post.caption.endsWith(`\n\n${heliosLine('field_notes', slug)}\n\n${FIELD_NOTES_HASHTAGS.join(' ')}`), post.caption);
   assert.ok(post.caption.length <= CAPTION_MAX_CHARS);
-  // The photos rest, the tips are drafted, the post is on the spine, nothing is approved or booked.
+  // A draft rests no photo (they rest once posted), the tips are drafted, the post is on the spine, nothing is approved or booked.
   const pool = (await query<{ photo_id: string; status: string; last_used_post_seq: number | null }>(`SELECT photo_id::text AS photo_id, status, last_used_post_seq FROM field_notes.pool`)).rows;
-  for (const id of post.photo_ids) assert.deepEqual({ s: pool.find((p) => p.photo_id === id)!.status, q: pool.find((p) => p.photo_id === id)!.last_used_post_seq }, { s: 'resting', q: post.seq });
+  for (const id of post.photo_ids) assert.deepEqual({ s: pool.find((p) => p.photo_id === id)!.status, q: pool.find((p) => p.photo_id === id)!.last_used_post_seq }, { s: 'live', q: null });
   assert.equal(pool.find((p) => p.photo_id === photoIds[2])!.status, 'live');
   for (const id of tipIds) assert.equal(await tipStatus(query, id), 'drafted');
   assert.equal((await query(`SELECT 1 FROM social_hub.content_items WHERE vertical = 'field_notes' AND native_ref = $1`, [post.id])).rows.length, 1);
@@ -424,13 +424,22 @@ test('max_pending_drafts: a full review queue stops neither the Generate button 
   void ids;
 });
 
-test('the photo rest rule: used photos sit out the next 8 posts, newest first, and come back after', async () => {
+test('the photo rest rule: photos rest only once their post is published, sit out the next 8 published posts, and come back after', async () => {
   const { query } = await freshDb();
   const ids = await addPool(query, 6);
   // First post uses 5 of 6 (the only people photo among them).
   const first = await seedSet(query, 3, 'first');
   const { w } = worker(query, stubEngine(query));
-  assert.equal((await carryOutFieldNotesRun(w, await claim(query, first[0]))).status, 'ok');
+  const r1 = await carryOutFieldNotesRun(w, await claim(query, first[0]));
+  assert.equal(r1.status, 'ok');
+  // A draft rests nothing (Lucas, 2026-11-27).
+  assert.deepEqual((await query<{ status: string }>(`SELECT DISTINCT status FROM field_notes.pool`)).rows.map((r) => r.status), ['live']);
+  // Published (the first post out): its photos rest from published post 1.
+  const { markFieldNotesPublished } = await import('@/lib/field-notes/publish');
+  await markFieldNotesPublished(query, r1.postId!, NOW.toISOString());
+  const rested = (await query<{ photo_id: string; status: string; last_used_post_seq: number | null }>(`SELECT photo_id::text AS photo_id, status, last_used_post_seq FROM field_notes.pool`)).rows;
+  const firstPhotos = (await posts(query))[0]!.photo_ids;
+  for (const id of firstPhotos) assert.deepEqual(rested.filter((p) => p.photo_id === id).map((p) => [p.status, p.last_used_post_seq]), [['resting', 1]]);
   // Second post: the one photo of our faces is resting and one photo is left: skipped, tips untouched, nothing paid.
   const second = await seedSet(query, 3, 'second');
   const engine2 = stubEngine(query);
@@ -439,10 +448,14 @@ test('the photo rest rule: used photos sit out the next 8 posts, newest first, a
   assert.match((await runRow(query, r2.runId)).stop_reason ?? '', /^photos-short: no photo of your faces is ready/);
   assert.equal(engine2.claudeStub.calls.length, 0);
   assert.equal(await tipStatus(query, second[0]!), 'candidate');
-  // The rest ends after 8 further posts: with nextSeq 9 (posts 1..8 exist) 9 - 1 = 8 is not > 8; at nextSeq 10 it is.
-  for (let n = 2; n <= 9; n++) await insertPost(query, `field-notes-2026-09-${String(n).padStart(2, '0')}`, { runId: null, tipIds: [], nyDate: '2026-09-01', slides: [], photoIds: [], caption: 'c', slideObjects: ['a', 'b'], fitProblems: [], renderProblems: [], softNotes: [] });
-  await query(`UPDATE field_notes.posts SET status = 'published' WHERE seq > 1`);
+  // Drafts never move the clock: 8 more drafts in review leave the photos resting.
+  const draftOf = (n: number) => insertPost(query, `field-notes-2026-09-${String(n).padStart(2, '0')}`, { runId: null, tipIds: [], nyDate: '2026-09-01', slides: [], photoIds: [], caption: 'c', slideObjects: ['a', 'b'], fitProblems: [], renderProblems: [], softNotes: [] });
+  for (let n = 2; n <= 9; n++) await draftOf(n);
   assert.equal(await nextPostSeq(query), 10);
+  const stillShort = await carryOutFieldNotesRun(worker(query, stubEngine(query)).w, await claim(query, second[0]));
+  assert.equal(stillShort.status, 'skipped', 'unposted drafts do not end a rest');
+  // The rest ends after 8 further PUBLISHED posts: 8 published since post 1, so the published clock is 10 and 10 - 1 > 8.
+  await query(`UPDATE field_notes.posts SET status = 'published' WHERE seq > 1`);
   const engine3 = stubEngine(query);
   const r3 = await carryOutFieldNotesRun(worker(query, engine3).w, await claim(query, second[0]));
   assert.equal(r3.status, 'ok', r3.note);
@@ -455,6 +468,22 @@ test('the photo rest rule: used photos sit out the next 8 posts, newest first, a
   const poolRow = { photoId: 'x', uploadedBy: 't', uploadedAt: NOW.toISOString(), status: 'resting' as const, lastUsedPostSeq: 1, rejectReason: null, kind: 'working' as const, opener: false };
   assert.equal(pickPhotos({ pool: [poolRow], nextSeq: 9, restPosts: 8, count: 1 }).length, 0);
   assert.equal(pickPhotos({ pool: [poolRow], nextSeq: 10, restPosts: 8, count: 1 }).length, 1);
+});
+
+test('photos in a draft still in review are free but picked last: never twice across waiting drafts while the pool can avoid it', () => {
+  const photo = (id: string, kind: PhotoKind, minutes: number): PoolPhoto => ({ photoId: id, uploadedBy: 't', uploadedAt: new Date(NOW.getTime() - minutes * 60_000).toISOString(), status: 'live', lastUsedPostSeq: null, rejectReason: null, kind, opener: false });
+  const pool = [photo('p1', 'people', 1), photo('w1', 'working', 2), photo('s1', 'scenery', 3), photo('e1', 'event', 4), photo('w2', 'working', 5),
+    photo('p2', 'people', 6), photo('w3', 'working', 7), photo('s2', 'scenery', 8), photo('e2', 'event', 9), photo('w4', 'working', 10)];
+  const R = { nextSeq: 1, restPosts: 8, count: 5 };
+  const firstDraft = pickPostPhotos({ pool, ...R }).photoIds;
+  assert.equal(firstDraft.length, 5);
+  const second = pickPostPhotos({ pool, ...R, pending: new Set(firstDraft) }).photoIds;
+  assert.equal(second.length, 5);
+  assert.deepEqual(second.filter((id) => firstDraft.includes(id)), [], 'a second waiting draft takes other photos');
+  // When the free photos cannot make a post on their own, the waiting draft's photos are used: a draft never blocks a post.
+  const short = pickPostPhotos({ pool: pool.slice(0, 6), ...R, pending: new Set(firstDraft) }).photoIds;
+  assert.equal(short.length, 5);
+  assert.equal(checkPhotoPool({ pool: pool.slice(0, 5), nextSeq: 1, restPosts: 8 }).ok, true);
 });
 
 test('photos: the cover is the starred people opener even when an unstarred people photo is newer; tip slides keep to two of a kind', async () => {

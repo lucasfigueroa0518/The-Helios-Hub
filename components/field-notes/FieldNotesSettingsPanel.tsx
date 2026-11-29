@@ -89,7 +89,7 @@ export function FieldNotesSettingsPanel({ initial = null }: { initial?: PanelSet
       >
         Publishing live
       </Switch>
-      <Stepper label="Photo rest" value={s.photoRestPosts} min={0} max={50} unit="post of rest" hint="A photo sits out this many posts after it is used, then may come back." onSave={(n) => void save({ photoRestPosts: n })} />
+      <Stepper label="Photo rest" value={s.photoRestPosts} min={0} max={50} unit="post of rest" hint="Once a post using a photo is published, the photo sits out this many published posts, then may come back. Drafts never rest a photo." onSave={(n) => void save({ photoRestPosts: n })} />
       <Stepper label="Pending draft cap" value={s.maxPendingDrafts} min={1} max={10} unit="draft" hint="No new post is made while this many are waiting for review." onSave={(n) => void save({ maxPendingDrafts: n })} />
       <Stepper label="Tip expiry (days)" value={s.tipExpiryDays} min={1} max={365} unit="day" hint="A tip nobody used expires after this many days." onSave={(n) => void save({ tipExpiryDays: n })} />
       {note ? <p className="rh-muted" role="status">{note}</p> : null}

@@ -1,6 +1,10 @@
 /**
- * The photo pool's rules, pure (CONTRACT.md section 2): a photo sits out the `restPosts` posts after
- * its use, then may return; the pick is newest-uploaded first. Nothing here touches a database.
+ * The photo pool's rules, pure (CONTRACT.md section 2): a photo rests only once a post that used it is PUBLISHED
+ * (Lucas, 2026-11-27), then sits out the next `restPosts` published posts and may return. A draft that is never
+ * posted rests nothing. The counter (`nextSeq` below) is the count of published Field Notes posts + 1, and a photo's
+ * `lastUsedPostSeq` is the published count when its post went out (photos/store.ts recordPostedUse). Photos in a
+ * draft still waiting for review are not resting; the picker only takes them last, so two waiting drafts do not
+ * repeat a photo when the pool can avoid it (`pending`). The pick is newest-uploaded first. Nothing here touches a database.
  */
 import { mediaLibraryKey, usedMatch, type UsedLedger } from '@/lib/photos/used-match';
 
@@ -14,7 +18,7 @@ export function publishedPhotoIds(pool: readonly PoolPhoto[], ledger: UsedLedger
   return new Set(pool.filter((p) => usedMatch(ledger, { url: mediaLibraryKey(p.photoId), dhash: dhashes.get(p.photoId) ?? null })).map((p) => p.photoId));
 }
 
-/** Rest has ended once `restPosts` posts have been made since the photo's last use. */
+/** Rest has ended once `restPosts` posts have been published since the post that used the photo went out. */
 export function restEnded(photo: PoolPhoto, nextSeq: number, restPosts: number): boolean {
   return photo.lastUsedPostSeq === null || nextSeq - photo.lastUsedPostSeq > restPosts;
 }
@@ -35,7 +39,7 @@ export function pickPhotos(o: { pool: PoolPhoto[]; nextSeq: number; restPosts: n
     .slice(0, Math.max(0, o.count));
 }
 
-/** The photo after post `seq` used it: resting until `restPosts` more posts pass. */
+/** The photo once the `seq`-th published post used it: resting until `restPosts` more posts are published. */
 export function markUsed(photo: PoolPhoto, seq: number): PoolPhoto {
   if (photo.status === 'retired') throw new Error(`photo ${photo.photoId} is retired and cannot be used`);
   return { ...photo, status: 'resting', lastUsedPostSeq: seq };
@@ -163,14 +167,24 @@ export function describePicks(photos: PoolPhoto[], available: PoolPhoto[]): stri
 const availableSorted = (pool: PoolPhoto[], nextSeq: number, restPosts: number) => pool.filter((p) => isAvailable(p, nextSeq, restPosts)).sort(byNewestUpload);
 
 /**
+ * The photos to pick from: those not in a draft still waiting for review when they can make a whole post on their own
+ * (`count` of them, a usable cover among them), else every available photo. A waiting draft never blocks a post.
+ */
+function preferFree(available: PoolPhoto[], count: number, pending?: ReadonlySet<string>): PoolPhoto[] {
+  if (!pending?.size) return available;
+  const free = available.filter((p) => !pending.has(p.photoId));
+  return free.length >= count && bestCover(free) ? free : available;
+}
+
+/**
  * Whether a run may start: at least one available `people` photo for the cover and MIN_POST_PHOTOS in all.
  * Checked before anything is paid for. `message` is the plain reason for the review screen and the run record.
  */
 export function checkPhotoPool(o: { pool: PoolPhoto[]; nextSeq: number; restPosts: number }): { ok: true } | { ok: false; message: string } {
   const available = availableSorted(o.pool, o.nextSeq, o.restPosts);
   const people = available.filter((p) => p.kind === 'people').length;
-  if (people === 0) return { ok: false, message: `no photo of your faces is ready (the cover needs a Faces photo; resting ones come back after ${o.restPosts} posts). Upload a photo where a face is large and clear: Faces are found automatically.` };
-  if (available.length < MIN_POST_PHOTOS) return { ok: false, message: `${available.length} photo(s) are ready and a post needs ${MIN_POST_PHOTOS} (resting ones come back after ${o.restPosts} posts). Upload more.` };
+  if (people === 0) return { ok: false, message: `no photo of your faces is ready (the cover needs a Faces photo; a posted one comes back after ${o.restPosts} more posts go out). Upload a photo where a face is large and clear: Faces are found automatically.` };
+  if (available.length < MIN_POST_PHOTOS) return { ok: false, message: `${available.length} photo(s) are ready and a post needs ${MIN_POST_PHOTOS} (a posted photo comes back after ${o.restPosts} more posts go out). Upload more.` };
   return { ok: true };
 }
 
@@ -181,9 +195,10 @@ export function checkPhotoPool(o: { pool: PoolPhoto[]; nextSeq: number; restPost
  * neighbours of one kind when the pool allows (kind used least so far wins, then newest upload); Follow takes the
  * calmest left. Every relaxation lands in `warnings`.
  */
-export function pickPostPhotos(o: { pool: PoolPhoto[]; nextSeq: number; restPosts: number; count: number; published?: ReadonlySet<string> }): PostPhotoPick {
+export function pickPostPhotos(o: { pool: PoolPhoto[]; nextSeq: number; restPosts: number; count: number; published?: ReadonlySet<string>; pending?: ReadonlySet<string> }): PostPhotoPick {
   // `published` (publishedPhotoIds): photos the used-photo ledger holds are never offered (CI-32).
-  const available = availableSorted(o.pool, o.nextSeq, o.restPosts).filter((p) => !o.published?.has(p.photoId));
+  // `pending`: photos in drafts still waiting for review, taken only when the rest cannot make the post (preferFree).
+  const available = preferFree(availableSorted(o.pool, o.nextSeq, o.restPosts).filter((p) => !o.published?.has(p.photoId)), o.count, o.pending);
   const n = Math.min(Math.max(0, o.count), available.length);
   const chosen: PoolPhoto[] = [];
   const left = () => available.filter((p) => !chosen.includes(p));
@@ -215,20 +230,21 @@ export function pickPostPhotos(o: { pool: PoolPhoto[]; nextSeq: number; restPost
  * always another people photo (starred opener first); a tip slide's follows the tip rules against the neighbours that
  * stay; Follow's takes the calmest left. Null when nothing else is available.
  */
-export function pickReplacement(o: { pool: PoolPhoto[]; nextSeq: number; restPosts: number; chosen: string[]; index: number; exclude?: string[] }): { photoId: string; warnings: string[] } | null {
+export function pickReplacement(o: { pool: PoolPhoto[]; nextSeq: number; restPosts: number; chosen: string[]; index: number; exclude?: string[]; pending?: ReadonlySet<string> }): { photoId: string; warnings: string[] } | null {
   const available = availableSorted(o.pool, o.nextSeq, o.restPosts);
   const lookup = byId(o.pool);
   const banned = new Set([...(o.exclude ?? []), ...o.chosen]);
   const cands = available.filter((p) => !banned.has(p.photoId));
   const last = o.chosen.length - 1;
   const kindAt = (i: number) => lookup.get(o.chosen[i]!)?.kind;
-  let pick: PoolPhoto | null;
-  if (o.index === 0) pick = bestCover(cands);
-  else if (o.index === last) pick = bestFollow(cands, kindAt(last - 1));
-  else {
+  const choose = (from: PoolPhoto[]): PoolPhoto | null => {
+    if (o.index === 0) return bestCover(from);
+    if (o.index === last) return bestFollow(from, kindAt(last - 1));
     const stay = o.chosen.slice(1, -1).filter((_, i) => i + 1 !== o.index).map((id) => lookup.get(id)).filter((p): p is PoolPhoto => !!p);
-    pick = bestTip(cands, { prev: kindAt(o.index - 1), next: kindAt(o.index + 1), counts: kindCounts(stay) });
-  }
+    return bestTip(from, { prev: kindAt(o.index - 1), next: kindAt(o.index + 1), counts: kindCounts(stay) });
+  };
+  // A photo in a draft still waiting for review only when nothing else fits the slide.
+  const pick = (o.pending?.size ? choose(cands.filter((p) => !o.pending!.has(p.photoId))) : null) ?? choose(cands);
   if (!pick) return null;
   const all = o.chosen.map((id, i) => (i === o.index ? pick! : lookup.get(id))).filter((p): p is PoolPhoto => !!p);
   return { photoId: pick.photoId, warnings: describePicks(all, available) };

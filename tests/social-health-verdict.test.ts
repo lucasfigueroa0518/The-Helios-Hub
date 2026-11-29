@@ -80,3 +80,37 @@ test('nightsEnding is ascending and weekdayIndex is 0 = Sunday', () => {
   assert.deepEqual(nightsEnding('2026-10-13', 3), ['2026-10-11', '2026-10-12', '2026-10-13']);
   assert.equal(weekdayIndex('2026-10-11'), 0);
 });
+
+test('a run blocked on a person (photos short) leaves an empty slot yellow, not red, and the cause says what to do', () => {
+  const blocked = base({ vertical: 'field_notes', target: 1, made: 0, ready: 0, needed: 1, scheduledYesterday: 0, postedYesterday: 0, failures: [
+    { vertical: 'field_notes', night: '2026-10-13', at: '2026-10-13T06:00:00.000Z', stage: 'run', reason: 'photos_short', severity: 'warning', rawError: 'photos-short: 3 photo(s) are ready and a post needs 5. Upload more.' },
+  ] });
+  const v = typeVerdict(blocked, 'worked');
+  assert.deepEqual(v.checks.slice(0, 2).map((c) => c.tone), ['short', 'short']);
+  assert.equal(v.tone, 'short');
+  assert.equal(v.cause, 'Run: not enough photos were ready, so there was no post (3 photo(s) are ready and a post needs 5. Upload more.)');
+  // Any other skip that leaves the slot empty is a bad night.
+  const noTip = { ...blocked, failures: [{ ...blocked.failures[0]!, reason: 'no_tip', rawError: 'insufficient_source: nothing usable' }] };
+  assert.equal(typeVerdict(noTip, 'worked').tone, 'failed');
+});
+
+test('Field Notes health judges the slot its run actually filled (the run ny_date), not night + 2', async () => {
+  const { reportFieldNotes } = await import('@/lib/social-hub/health/reporters/field-notes');
+  const run = (status: string, stop: string | null, nyDate: string) => ({ id: 'r1', status, stop_reason: stop, error: null, total_usd: 0, cap_usd: 0.5, at: '2026-11-27T07:00:02.000Z', ny_date: nyDate });
+  const fakeQ = (runs: unknown[], booked: unknown[] = []) => (async (sql: string) => ({
+    rows: sql.includes('FROM field_notes.runs') ? runs : sql.includes('GROUP BY source') ? booked : [],
+  })) as never;
+  // Tuesday and Friday are Field Notes days; night 2026-11-27 (Fri) + 2 is Sunday, but the run aimed at Friday 11-27.
+  const posting = { type: 'field_notes', generate: true, days: [2, 5], cap: 1 } as never;
+  const ctx = { night: '2026-11-27', posting, now: new Date('2026-11-27T12:30:00Z') };
+  const skipped = await reportFieldNotes(fakeQ([run('skipped', 'photos-short: 3 photo(s) are ready and a post needs 5. Upload more.', '2026-11-27')]), ctx);
+  assert.deepEqual([skipped.needed, skipped.target, skipped.made, skipped.ready], [1, 1, 0, 0]);
+  assert.equal(typeVerdict(skipped, 'worked').tone, 'short', 'blocked on photos: yellow');
+  const made = await reportFieldNotes(fakeQ([run('ok', null, '2026-11-27')]), ctx);
+  assert.equal(typeVerdict(made, 'worked').tone, 'worked');
+  const empty = await reportFieldNotes(fakeQ([run('skipped', 'insufficient_source: no usable tip', '2026-11-27')]), ctx);
+  assert.equal(typeVerdict(empty, 'worked').tone, 'failed', 'the slot it could fill stayed empty');
+  // No run that night: the steady-state night + 2 (Sunday) owes nothing.
+  const none = await reportFieldNotes(fakeQ([]), ctx);
+  assert.equal(none.needed, 0);
+});

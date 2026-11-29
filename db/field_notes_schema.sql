@@ -199,3 +199,12 @@ CREATE INDEX IF NOT EXISTS idx_field_notes_posts_ny_date ON field_notes.posts (n
 -- A tip makes one post that is not rejected.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_field_notes_posts_one_per_tip
     ON field_notes.posts (tip_id) WHERE tip_id IS NOT NULL AND status <> 'rejected';
+
+-- ── Photos rest only once posted (Lucas, 2026-11-27) ───────────────────────────
+-- A photo rests from the moment a post that used it is PUBLISHED (lib/field-notes/publish.ts recordPostedUse), counted
+-- in published posts. Drafts used to rest photos too, which froze the pool with nothing ever posted. A resting photo
+-- that no published post used goes back to live. Idempotent: after this change only a publish rests a photo.
+UPDATE field_notes.pool p
+   SET status = 'live', last_used_post_seq = NULL
+ WHERE p.status = 'resting'
+   AND NOT EXISTS (SELECT 1 FROM field_notes.posts x WHERE x.status = 'published' AND p.photo_id = ANY (x.photo_ids));
