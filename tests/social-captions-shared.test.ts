@@ -158,7 +158,7 @@ test('copy fix: every caption prompt describes the Helios line as one concrete p
   const { CAPTIONER_CAROUSEL_RULES } = await import('@/lib/social/captioner/prompt');
   // Explainers (caption v10) carry the Helios-line rules only through CAPTION_SHARED_RULES, which every check above covers.
   const skill = readFileSync('.cursor/skills/explainer-caption/SKILL.md', 'utf8');
-  // LFD (lfd-caption-v3, caption voice 2026-11-24) no longer has a model-written Helios line or the shared rules.
+  // LFD (lfd-caption-v4, 2026-11-28) no longer has a model-written Helios line or the shared rules.
   for (const [name, text] of Object.entries({ CAPTIONER_CAROUSEL_RULES, COPY_SKILL, skill })) {
     const flat = text.replace(/\s+/g, ' ');
     assert.match(flat, /one concrete point/i, name);
@@ -183,22 +183,20 @@ test('copy fix: usually one emoji before the hook and one after the question, st
   }
 });
 
-test('copy fix: Reels and Explainers keep paragraphs to one or two sentences and cut secondary facts', async () => {
+test('copy fix: Reels keep paragraphs to one or two sentences and cut secondary facts; Explainers v15 writes short lines', async () => {
   const { CAPTION_INSTRUCTIONS } = await import('@/lib/explainers/caption');
   const { COPY_SKILL } = await import('@/lib/reels/copy/skill');
-  for (const [name, text] of Object.entries({ COPY_SKILL, CAPTION_INSTRUCTIONS })) {
-    assert.match(text, /one or two sentences/, name);
-  }
+  assert.match(COPY_SKILL, /one or two sentences/);
   assert.match(COPY_SKILL, /[Cc]ut (a|the) secondary (fact|detail)|cut secondary (facts|details)/);
-  // Explainers caption v14 (caption voice, 2026-11-24) replaced "cut a secondary detail" with stopping once the question is answered.
-  assert.match(CAPTION_INSTRUCTIONS, /Stop as soon as the question is answered/);
+  // Explainers caption v15 (2026-11-28) writes a prompt for the viewer's AI, not paragraphs: short sentences, one part per line.
+  assert.match(CAPTION_INSTRUCTIONS, /short sentences, one part per line/);
 });
 
-test('caption voice (lfd-caption-v3): LFD allows at most two emoji, none in the body, and leaves the Helios line to code', async () => {
+test('lfd-caption-v4: one emoji per recap line, recaps carry none, and code owns the hook and the Helios line', async () => {
   const { LFD_CAPTION_INSTRUCTIONS } = await import('@/lib/lfd/caption-lines');
-  assert.match(LFD_CAPTION_INSTRUCTIONS, new RegExp(`At most ${CAPTION_EMOJI_MAX} emoji in the whole caption`));
-  assert.match(LFD_CAPTION_INSTRUCTIONS, /No emoji\./);
-  assert.match(LFD_CAPTION_INSTRUCTIONS, /adds the Helios line/);
+  assert.match(LFD_CAPTION_INSTRUCTIONS, /emoji: one emoji that fits that story/);
+  assert.match(LFD_CAPTION_INSTRUCTIONS, /has no emoji/);
+  assert.match(LFD_CAPTION_INSTRUCTIONS, /Code writes everything around them/);
   assert.ok(!LFD_CAPTION_INSTRUCTIONS.includes(CAPTION_SHARED_RULES), 'LFD no longer carries the shared Helios-line rules');
   assert.ok(!LFD_CAPTION_INSTRUCTIONS.includes(HELIOS_CONTEXT), 'LFD no longer carries the Helios context');
 });

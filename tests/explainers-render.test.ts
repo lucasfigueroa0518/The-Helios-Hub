@@ -11,6 +11,7 @@ import test from 'node:test';
 
 import type { EntryType, Questions, SystemOneResult } from '@typesafe-ai/sdk';
 
+import { LESSON_RULES } from '@/lib/explainers/caption-format';
 import type { ExplainersDb } from '@/lib/explainers/db';
 import { NO_ANALOGY_REASON } from '@/lib/explainers/ideas/analogy';
 import { ANALOGY_WRITER_VERSION, GAP_WRITER_VERSION, type AnalogyRequest, type GapRequest, type IdeaModel } from '@/lib/explainers/ideas/generator';
@@ -501,7 +502,9 @@ test('a render runs plan → checkpoint → build → collect and keeps every ar
   assert.ok(outcome.status === 'ok' && outcome.warnings.count >= 1);
   assert.ok(outcome.status === 'ok' && outcome.warnings.first.length === Math.min(2, outcome.warnings.count));
   const caption = (await listArtifacts(db, job.id)).find((a) => a.kind === 'post_caption');
-  assert.match(caption?.content ?? '', /^The hook stays under the preview limit/);
+  // v15: code composes the caption around the writer's text (lead-in, screenshot line, prompt, fixed rules, Helios line).
+  assert.match(caption?.content ?? '', /The hook stays under the preview limit/);
+  assert.ok((caption?.content ?? '').includes(LESSON_RULES));
   assert.doesNotMatch(caption?.content ?? '', /Episode \d/i);
   const video = (await listArtifacts(db, job.id)).find((a) => a.kind === 'video')!;
   assert.equal(fs.readFileSync(d.store.localPath(video.storage_path!)!, 'utf8'), 'mp4-bytes');

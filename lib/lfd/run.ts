@@ -17,7 +17,6 @@ import { nyDateKey } from '@/lib/reels/scoring/decide';
 import type { HubQuery } from '@/lib/social-hub/db';
 import { markPromoteUsed, recordPromoteSkip, type MovesQuery } from '@/lib/social-hub/moves-store';
 import { finishNightPlacements, readNightQueue } from '@/lib/social-hub/queue-store';
-import type { ClosingsLog } from '@/lib/social/captions/closings-store';
 import type { FetchedArticle } from '@/lib/social/ingest/fetch-feeds';
 import type { FetchBody } from '@/lib/social/ingest/select/enrich';
 import type { JevAsk } from '@/lib/social/jev/client';
@@ -89,8 +88,6 @@ export type LfdRunDeps = {
   capUsd: number;
   /** Claude and Jev spend so far (the CLI wires the run budget and Jev tally here). */
   spend: () => { claudeUsd: number; jevUsd: number };
-  /** The Last Few Days caption closings (closingsLog(query, 'lfd')): recent closings for the caption call. Absent: no closings block, nothing recorded. */
-  closings?: ClosingsLog;
   /** A run the worker already claimed (lfd.runs status running): it is adopted instead of inserting a new row. */
   runId?: string;
   /**
@@ -1195,14 +1192,12 @@ export async function runLastFewDays(d: LfdRunDeps): Promise<{ ok: true; runId: 
     const { slideObjects, fit, visionProblems } = rendered;
     // The caption is on no slide, so it is written once, for the stories that made the final render.
     // Any failure ships the template caption. The call goes through d.create, so the run budget prices it.
-    const recent = d.closings ? await d.closings.recent().catch(() => []) : [];
-    const caption = await writeLfdCaptionLines(final, recent, d.create);
-    // Telemetry and the closings log follow what shipped: model lines that cannot fit fall back to the template.
+    const caption = await writeLfdCaptionLines(final, d.create);
+    // Telemetry follows what shipped: model lines that cannot fit fall back to the template.
     const shipped = composeCaption(final, caption.lines);
     record.caption = shipped.by === 'model'
       ? { by: 'model', version: LFD_CAPTION_VERSION, usd: caption.costUsd }
       : { by: 'template', usd: caption.costUsd, reason: caption.reason ?? 'the model caption did not fit the limit' };
-    if (shipped.by === 'model' && caption.lines) await d.closings?.record(runId, caption.lines.question, false);
     const render = { ...rendered.render, caption: shipped.caption };
     // The post row keeps the stored cover image, never the data URL the render drew.
     const coverSlide = render.slides[0];

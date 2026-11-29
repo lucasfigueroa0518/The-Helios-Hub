@@ -11,6 +11,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { runLastFewDays, type LfdNewsChain, type LfdRunDeps } from '@/lib/lfd/run';
 import type { PhotoResult } from '@/lib/news-photos';
+import { LFD_CAPTION_HOOKS } from '@/lib/lfd/post';
 import { heliosLines } from '@/lib/social/captions/helios-line';
 import type { JevAsk } from '@/lib/social/jev/client';
 
@@ -57,12 +58,19 @@ function createStub(opts: { vision?: (s: VisionStory, photo: string | null) => s
 }
 
 const CAPTION_REPLY = {
-  opener: '⬅️ Swipe for a new Claude Haiku and a few niche things that happened.',
-  body: ['Anthropic put out Claude Haiku 5.5 this week.', 'A niche thing happened.', 'Another niche thing happened.', 'A third niche thing happened.', 'A fourth niche thing happened.', 'A fifth niche thing happened.'].join('\n'),
-  question: 'Which one caught your attention?',
+  recaps: [
+    { emoji: '🤖', recap: 'Anthropic put out Claude Haiku 5.5 this week.' },
+    { emoji: '🧩', recap: 'A niche thing happened.' },
+    { emoji: '🔧', recap: 'Another niche thing happened.' },
+    { emoji: '📦', recap: 'A third niche thing happened.' },
+    { emoji: '🧪', recap: 'A fourth niche thing happened.' },
+    { emoji: '🛰️', recap: 'A fifth niche thing happened.' },
+  ],
 };
 /** The caption ends on one of the code-written Helios lines, then the credits. */
 const endsOnHeliosLine = (caption: string, before: string) => heliosLines('lfd').some((l) => caption.includes(`${before}\n\n${l}\n\nSources:`));
+/** The caption opens on one of the code-written caption hooks. */
+const opensOnHook = (caption: string) => LFD_CAPTION_HOOKS.some((h) => caption.startsWith(`${h}\n\n`));
 
 /** Jev: only the last-post same-event check is left in the run (the shortlist is stubbed). */
 const jev: JevAsk = async () => ({ answers: { same_event: { noul: 0.1 } }, usage: { input_tokens: 10, output_tokens: 0 }, model: 's' });
@@ -523,53 +531,48 @@ test('a run the worker claimed is adopted, never inserted twice', async () => {
   assert.deepEqual([runs.n, runs.status], [1, 'ok']);
 });
 
-test('the caption is written once by the model, ends on the code Helios line, and its question is recorded', async () => {
+test('the caption is written once by the model: code hook, emoji recaps, then the code Helios line', async () => {
   const w = createStub();
-  const recorded: Array<[string, string, boolean]> = [];
-  const closings = { recent: async () => [{ closing: 'Last week Helios said real estate.', buildLine: false, createdAt: NOW }], record: async (id: string, c: string, b: boolean) => { recorded.push([id, c, b]); } };
-  const d = await deps({ create: w.create, closings });
+  const d = await deps({ create: w.create });
   const res = await runLastFewDays(d);
   assert.ok(res.ok, JSON.stringify(res));
   assert.equal(w.captionCalls().length, 1);
-  assert.match(String(w.captionCalls()[0]!.messages[0]!.content), /Last week Helios said real estate/);
   const { rows } = await d.query<{ caption: string; render: { caption: string } }>(`SELECT caption, render FROM lfd.posts`);
-  assert.match(rows[0]!.caption, /^⬅️ Swipe for a new Claude Haiku/);
-  assert.ok(endsOnHeliosLine(rows[0]!.caption, CAPTION_REPLY.question), rows[0]!.caption);
-  assert.equal(rows[0]!.render.caption, rows[0]!.caption);
-  assert.deepEqual(recorded, [[res.runId, CAPTION_REPLY.question, false]]);
+  const caption = rows[0]!.caption;
+  assert.ok(opensOnHook(caption), caption);
+  assert.match(caption, /\n\n🤖 Anthropic put out Claude Haiku 5\.5 this week\.\n\n🧩 A niche thing happened\./);
+  assert.ok(endsOnHeliosLine(caption, '🛰️ A fifth niche thing happened.'), caption);
+  assert.equal(rows[0]!.render.caption, caption);
   const rec = (await recordOf(d, res.runId)) as unknown as { caption: { by: string; version: string; usd: number } };
   assert.equal(rec.caption.by, 'model');
-  assert.equal(rec.caption.version, 'lfd-caption-v3');
+  assert.equal(rec.caption.version, 'lfd-caption-v4');
   assert.ok(rec.caption.usd > 0);
 });
 
-test('a failed caption call or a rejected reply ships the template caption and records no closing', async () => {
-  for (const reply of [new Error('run cap'), { ...CAPTION_REPLY, question: 'Would Helios pick this one?' }]) {
+test('a failed caption call or a rejected reply ships the template caption', async () => {
+  const rejected = { recaps: CAPTION_REPLY.recaps.map((r, i) => (i === 0 ? { ...r, recap: 'Would Helios pick this one?' } : r)) };
+  for (const reply of [new Error('run cap'), rejected]) {
     resetSeed();
-    const recorded: string[] = [];
-    const closings = { recent: async () => { throw new Error('table missing'); }, record: async (_id: string, c: string) => { recorded.push(c); } };
-    const d = await deps({ create: createStub({ caption: () => reply }).create, closings });
+    const d = await deps({ create: createStub({ caption: () => reply }).create });
     const res = await runLastFewDays(d);
     assert.ok(res.ok, JSON.stringify(res));
     const { rows } = await d.query<{ caption: string }>(`SELECT caption FROM lfd.posts`);
-    assert.match(rows[0]!.caption, /^Do you realize what just happened in AI in the last few days\?/);
+    assert.ok(opensOnHook(rows[0]!.caption), rows[0]!.caption);
+    assert.match(rows[0]!.caption, /\n\n📰 /);
     assert.ok(heliosLines('lfd').some((l) => rows[0]!.caption.includes(l)), 'the template carries the code Helios line');
-    assert.deepEqual(recorded, []);
     const rec = (await recordOf(d, res.runId)) as unknown as { caption: { by: string; reason: string } };
     assert.equal(rec.caption.by, 'template');
     assert.ok(rec.caption.reason);
   }
 });
 
-test('model lines that cannot fit ship the template: telemetry says template and no closing is recorded', async () => {
-  const recorded: string[] = [];
-  const closings = { recent: async () => [], record: async (_id: string, c: string) => { recorded.push(c); } };
-  const d = await deps({ create: createStub({ caption: () => ({ ...CAPTION_REPLY, body: Array.from({ length: 6 }, () => 'x'.repeat(2200)).join('\n') }) }).create, closings });
+test('model recaps that cannot fit ship the template, and telemetry says template', async () => {
+  const huge = { recaps: CAPTION_REPLY.recaps.map((r) => ({ ...r, recap: 'x'.repeat(2200) })) };
+  const d = await deps({ create: createStub({ caption: () => huge }).create });
   const res = await runLastFewDays(d);
   assert.ok(res.ok, JSON.stringify(res));
   const { rows } = await d.query<{ caption: string }>(`SELECT caption FROM lfd.posts`);
-  assert.match(rows[0]!.caption, /^Do you realize what just happened/);
-  assert.deepEqual(recorded, []);
+  assert.match(rows[0]!.caption, /\n\n📰 /);
   const rec = (await recordOf(d, res.runId)) as unknown as { caption: { by: string; reason: string } };
   assert.equal(rec.caption.by, 'template');
   assert.match(rec.caption.reason, /did not fit/);
@@ -580,7 +583,8 @@ test('a caption reply with no usage does not fail the run', async () => {
   const res = await runLastFewDays(d);
   assert.ok(res.ok, JSON.stringify(res));
   const { rows } = await d.query<{ caption: string }>(`SELECT caption FROM lfd.posts`);
-  assert.match(rows[0]!.caption, /^⬅️ Swipe for a new Claude Haiku/);
+  assert.ok(opensOnHook(rows[0]!.caption), rows[0]!.caption);
+  assert.match(rows[0]!.caption, /\n\n🤖 Anthropic put out Claude Haiku/);
 });
 
 // ── Memes: the ladder's second rung (D16/D19) and the one-meme-story scan. ──

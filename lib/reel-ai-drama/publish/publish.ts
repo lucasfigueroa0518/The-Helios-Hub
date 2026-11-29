@@ -53,8 +53,8 @@ export function postedCredit(credit: string): string | null {
 }
 
 /**
- * caption, question, Helios line, hashtags, a gap, then the credits one per line (caption voice,
- * 2026-11-24). Trimmed to fit Instagram's limit: credits go first. `seed` (the job id) picks the
+ * question (the one spoken at the end of the reel), the model's commentary, Helios line, hashtags, a
+ * gap, then the credits one per line (Lucas, 2026-11-28). Trimmed to fit Instagram's limit: credits go first. `seed` (the job id) picks the
  * Helios line, so a re-compose keeps it.
  */
 export function composeDramaCaption(post: Partial<PostText> | null | undefined, seed: string, max = CAPTION_MAX_CHARS): string | null {
@@ -64,7 +64,7 @@ export function composeDramaCaption(post: Partial<PostText> | null | undefined, 
   const hashtags = Array.isArray(post.hashtags) ? post.hashtags.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.trim()) : [];
   const credits = [...new Set((Array.isArray(post.credits) ? post.credits : []).filter((c): c is string => typeof c === 'string').map(postedCredit).filter((c): c is string => c !== null))];
   if (!caption && !question) return null;
-  const head = [caption, question, heliosLine('ai_drama', seed), hashtags.join(' ')].filter((part) => part !== '').join('\n\n');
+  const head = [question, caption, heliosLine('ai_drama', seed), hashtags.join(' ')].filter((part) => part !== '').join('\n\n');
   const build = (cr: readonly string[]) => (cr.length ? `${head}\n${CREDITS_GAP}\n${cr.join('\n')}` : head);
   let kept = credits;
   let text = build(kept);

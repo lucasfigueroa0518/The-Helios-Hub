@@ -22,10 +22,12 @@ const ready = (i: number): Ready => ({
 });
 
 const VALID = {
-  opener: '⬅️ Swipe for a robot that folds laundry and a new Claude model.',
-  body: 'A robot folded a full load of laundry on its own this week.\nAnthropic also put out a new Claude model.',
-  question: 'Which one caught your attention? 👇',
+  recaps: [
+    { emoji: '🧺', recap: 'A robot folded a full load of laundry on its own this week.' },
+    { emoji: '🤖', recap: 'Anthropic also put out a new Claude model.' },
+  ],
 };
+const recap = (i: number, patch: Record<string, string>) => ({ recaps: VALID.recaps.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
 
 function stub(reply: unknown | Error, opts: { noUsage?: boolean } = {}) {
   const calls: Anthropic.MessageCreateParamsNonStreaming[] = [];
@@ -41,79 +43,70 @@ function stub(reply: unknown | Error, opts: { noUsage?: boolean } = {}) {
   return { create, calls };
 }
 
-const recent = [{ closing: 'Which of these would change your week?', buildLine: false, createdAt: new Date('2026-10-12T00:00:00Z') }];
 const two = [0, 1].map(ready);
 
-test('valid lines pass through: opener, body, question only', async () => {
+test('valid recaps pass through: one emoji and one line per story', async () => {
   const s = stub(VALID);
-  const res = await writeLfdCaptionLines(two, recent, s.create);
+  const res = await writeLfdCaptionLines(two, s.create);
   assert.deepEqual(res.lines, VALID);
   assert.ok(res.costUsd > 0, 'the call is priced');
   assert.equal(s.calls.length, 1);
 });
 
-test('body lines are trimmed and blank lines collapse to single newlines', () => {
-  const lines = checkLfdCaptionLines({ ...VALID, body: '  Line one.  \n\n\nLine two.  ' }, 2);
-  assert.equal(lines.body, 'Line one.\nLine two.');
+test('recaps are trimmed and inner whitespace collapses', () => {
+  const lines = checkLfdCaptionLines(recap(0, { emoji: ' 🧺 ', recap: '  Line one\n spans.  ' }), 2);
+  assert.deepEqual(lines.recaps[0], { emoji: '🧺', recap: 'Line one spans.' });
 });
 
-test('a body whose line count differs from the story count gives null', async () => {
-  const res = await writeLfdCaptionLines([0, 1, 2].map(ready), [], stub(VALID).create);
+test('a recap count that differs from the story count gives null', async () => {
+  const res = await writeLfdCaptionLines([0, 1, 2].map(ready), stub(VALID).create);
   assert.equal(res.lines, null);
-  assert.match(res.reason ?? '', /2 lines for 3 stories/);
-  assert.doesNotThrow(() => checkLfdCaptionLines(VALID), 'no story count: no line-count check');
-});
-
-test('opener over 125 chars gives null', async () => {
-  const res = await writeLfdCaptionLines([ready(0)], [], stub({ ...VALID, body: 'One line.', opener: `Swipe ${'x'.repeat(125)}` }).create);
-  assert.equal(res.lines, null);
-  assert.match(res.reason ?? '', /opener/);
+  assert.match(res.reason ?? '', /2 recaps for 3 stories/);
   assert.ok(res.costUsd > 0, 'a rejected reply still cost money');
+  assert.doesNotThrow(() => checkLfdCaptionLines(VALID), 'no story count: no count check');
 });
 
-test('Helios named in any field gives null', () => {
-  for (const field of ['opener', 'body', 'question'] as const) {
-    const raw = { ...VALID, [field]: field === 'body' ? `${VALID.body} Helios` : `${VALID[field]} Helios` };
-    assert.throws(() => checkLfdCaptionLines(raw, 2), /names Helios/, field);
-  }
+test('the emoji field must be exactly one emoji', () => {
+  for (const emoji of ['', '🧺🔥', 'x', '🧺 a']) assert.throws(() => checkLfdCaptionLines(recap(0, { emoji }), 2), /exactly one emoji/, emoji);
+  assert.doesNotThrow(() => checkLfdCaptionLines(recap(0, { emoji: '❤️' }), 2), 'a variation selector is still one emoji');
+  assert.doesNotThrow(() => checkLfdCaptionLines(recap(0, { emoji: '👩‍💻' }), 2), 'a ZWJ sequence is still one emoji');
 });
 
-test('en and em dashes give null', () => {
-  assert.throws(() => checkLfdCaptionLines({ ...VALID, opener: 'Swipe — three stories' }, 2), /dash/);
-  assert.throws(() => checkLfdCaptionLines({ ...VALID, question: 'Which one, 2024–2026?' }, 2), /dash/);
+test('two recaps may not share an emoji', () => {
+  assert.throws(() => checkLfdCaptionLines(recap(1, { emoji: '🧺' }), 2), /share an emoji/);
 });
 
-test('an empty body or question gives null', async () => {
-  assert.equal((await writeLfdCaptionLines(two, [], stub({ ...VALID, body: '  ' }).create)).lines, null);
-  assert.equal((await writeLfdCaptionLines(two, [], stub({ ...VALID, question: '' }).create)).lines, null);
+test('a recap with an emoji, Helios, a dash, a link or a hashtag gives null', () => {
+  assert.throws(() => checkLfdCaptionLines(recap(0, { recap: 'Laundry robot 🔥 arrived.' }), 2), /has an emoji/);
+  assert.throws(() => checkLfdCaptionLines(recap(0, { recap: 'Helios saw a laundry robot.' }), 2), /names Helios/);
+  assert.throws(() => checkLfdCaptionLines(recap(0, { recap: 'A robot — folding laundry.' }), 2), /dash/);
+  assert.throws(() => checkLfdCaptionLines(recap(0, { recap: 'From 2024–2026.' }), 2), /dash/);
+  assert.throws(() => checkLfdCaptionLines(recap(0, { recap: 'See https://x.com now.' }), 2), /link or hashtag/);
+  assert.throws(() => checkLfdCaptionLines(recap(0, { recap: 'A #robot folded laundry.' }), 2), /link or hashtag/);
 });
 
-test('emoji: none in the body, at most two in total', () => {
-  assert.throws(() => checkLfdCaptionLines({ ...VALID, body: `🤖 ${VALID.body}` }, 2), /body has an emoji/);
-  assert.throws(() => checkLfdCaptionLines({ ...VALID, question: 'Which one caught your eye? 👇🔥' }, 2), /3 emoji/);
-  assert.doesNotThrow(() => checkLfdCaptionLines({ ...VALID, question: 'Which one caught your eye? 👇' }, 2));
-});
-
-test('a malformed reply gives null', async () => {
-  assert.equal((await writeLfdCaptionLines([ready(0)], [], stub({ opener: 'Swipe' }).create)).lines, null);
-  assert.equal((await writeLfdCaptionLines([ready(0)], [], stub('not an object').create)).lines, null);
+test('an empty recap or a malformed reply gives null', async () => {
+  assert.equal((await writeLfdCaptionLines(two, stub(recap(0, { recap: '  ' })).create)).lines, null);
+  assert.equal((await writeLfdCaptionLines([ready(0)], stub({ recaps: [] }).create)).lines, null);
+  assert.equal((await writeLfdCaptionLines([ready(0)], stub({ opener: 'Swipe' }).create)).lines, null);
+  assert.equal((await writeLfdCaptionLines([ready(0)], stub('not an object').create)).lines, null);
 });
 
 test('create throws gives null', async () => {
-  const res = await writeLfdCaptionLines([ready(0)], [], stub(new Error('budget')).create);
+  const res = await writeLfdCaptionLines([ready(0)], stub(new Error('budget')).create);
   assert.equal(res.lines, null);
   assert.equal(res.costUsd, 0);
   assert.match(res.reason ?? '', /budget/);
 });
 
-test('system is the cached voice + instructions; stories and recent questions in the user message', async () => {
+test('system is the cached voice + instructions; the stories are in the user message', async () => {
   const s = stub(VALID);
-  await writeLfdCaptionLines(two, recent, s.create);
+  await writeLfdCaptionLines(two, s.create);
   const p = s.calls[0]! as Anthropic.MessageCreateParamsNonStreaming & { output_config?: { effort?: string; format?: { type: string; schema: { required: string[] } } } };
   assert.equal(p.model, 'claude-sonnet-5-5');
   assert.equal(p.output_config?.effort, 'low');
   assert.equal(p.output_config?.format?.type, 'json_schema');
-  assert.deepEqual(p.output_config?.format?.schema.required, ['opener', 'body', 'question']);
+  assert.deepEqual(p.output_config?.format?.schema.required, ['recaps']);
   const system = p.system as Array<{ text: string; cache_control?: unknown }>;
   assert.equal(system.length, 1);
   assert.ok(system[0]!.cache_control, 'the system prefix carries the cache breakpoint');
@@ -121,33 +114,26 @@ test('system is the cached voice + instructions; stories and recent questions in
   assert.ok(system[0]!.text.startsWith(readHeliosVoice()), 'the shared voice leads the prefix');
   assert.ok(system[0]!.text.includes(LFD_CAPTION_INSTRUCTIONS));
   assert.ok(system[0]!.text.includes(LFD_CAPTION_VERSION));
-  assert.ok(!system[0]!.text.includes('change your week'), 'recent questions stay out of the cached prefix');
+  assert.ok(!system[0]!.text.includes('Story 0 Just Dropped'), 'stories stay out of the cached prefix');
   const user = String(p.messages[0]!.content);
-  assert.match(user, /change your week/);
   assert.match(user, /Story 0 Just Dropped/);
   assert.match(user, /Body 1 sentence one/);
-});
-
-test('no recent-questions block when the log is empty', async () => {
-  const s = stub({ ...VALID, body: 'One line.' });
-  await writeLfdCaptionLines([ready(0)], [], s.create);
-  assert.doesNotMatch(String(s.calls[0]!.messages[0]!.content), /Recent posts asked/);
 });
 
 test('the instructions are plain product copy: no em dashes', () => {
   assert.doesNotMatch(LFD_CAPTION_INSTRUCTIONS, /—/);
 });
 
-test('a reply with no usage never throws: the lines still come back, priced at 0', async () => {
-  const res = await writeLfdCaptionLines(two, [], stub(VALID, { noUsage: true }).create);
+test('a reply with no usage never throws: the recaps still come back, priced at 0', async () => {
+  const res = await writeLfdCaptionLines(two, stub(VALID, { noUsage: true }).create);
   assert.ok(res.lines, res.reason);
   assert.ok(Number.isFinite(res.costUsd));
-  const bad = await writeLfdCaptionLines(two, [], stub({ ...VALID, opener: 'Helios says swipe' }, { noUsage: true }).create);
+  const bad = await writeLfdCaptionLines(two, stub(recap(0, { recap: 'Helios says hi.' }), { noUsage: true }).create);
   assert.equal(bad.lines, null);
 });
 
-test('lfd-caption-v3 (caption voice, 2026-11-24): version bumped, no model-written Helios line', () => {
-  assert.equal(LFD_CAPTION_VERSION, 'lfd-caption-v3');
-  assert.match(LFD_CAPTION_INSTRUCTIONS, /No field names Helios/);
-  assert.match(LFD_CAPTION_INSTRUCTIONS, /exactly one line per story/);
+test('lfd-caption-v4 (2026-11-28): the model writes only emoji recaps; no opener, question or Helios line', () => {
+  assert.equal(LFD_CAPTION_VERSION, 'lfd-caption-v4');
+  assert.match(LFD_CAPTION_INSTRUCTIONS, /exactly one entry per story/);
+  assert.doesNotMatch(LFD_CAPTION_INSTRUCTIONS, /opener|question/i);
 });

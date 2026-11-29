@@ -1,18 +1,42 @@
 /**
- * Instagram caption shape for Explainer Reels (caption voice, 2026-11-24).
+ * Instagram caption shape for Explainer Reels (v15, 2026-11-28; planning/Caption Voice/PLAN.md).
  *
- * The writer stores a short explanation and hashtags, plus the parts of a learn-more prompt; code
- * assembles the prompt after the explanation (`learnMoreBlock`, `withLearnMore`, caption v15), then puts
- * the Helios line (helios-line.ts) before the hashtags (`withHeliosLine`). There is no episode line any more: Lucas dropped "AI 101 Episode N:" as too hard to
- * track. `stripEpisodePrefix` still removes one from captions written before.
+ * The caption hands the viewer a prompt to screenshot into any chatbot or coding agent, whose first
+ * reply is an interactive lesson. In order: a seeded lead-in (block 1), a seeded screenshot line
+ * (block 2), the prompt (the writer's subject-specific part, then LESSON_RULES, fixed), the Helios line
+ * and the writer's hashtags. `composeExplainerCaption` puts them together. There is no episode line;
+ * `stripEpisodePrefix` still removes one from captions written before.
  */
 
 import { CAPTION_EMOJI_MAX, countEmoji } from '@/lib/social/captions/emoji';
-import { hash, heliosLine, heliosLines, longestHeliosLine } from '@/lib/social/captions/helios-line';
+import { heliosLine, longestHeliosLine, seededPick } from '@/lib/social/captions/helios-line';
 
 export const CAPTION_MAX_CHARS = 2200;
-/** Room the writer leaves for the Helios line code adds (the longest one, plus its blank line). */
-export const CAPTION_WRITER_MAX_CHARS = CAPTION_MAX_CHARS - longestHeliosLine('explainers').length - 2;
+
+/** Block 1, approved by Lucas 2026-11-28. */
+export const LEAD_INS: readonly string[] = ['Want to learn more?', 'Want to go deeper?', 'Curious what comes next?', 'Want your AI to teach you the rest?'];
+/** Block 2, approved by Lucas 2026-11-28 (he asked for 4+; a fourth is still to pick). */
+export const SCREENSHOT_LINES: readonly string[] = [
+  'Screenshot this prompt for your AI:',
+  'Screenshot this and send it to your AI:',
+  'Screenshot this, then paste it into your AI:',
+  'Screenshot this and give it to your AI:',
+];
+/**
+ * The fixed end of the prompt. It owns how the chatbot replies: the first reply is the lesson, with no
+ * questions first, as an interactive page when the tool can build one, else in the chat. The writer's
+ * part never restates any of it. Changing this wording needs a fresh screenshot test in the mainstream chatbots.
+ */
+export const LESSON_RULES =
+  "Your first reply is the lesson itself. Ask me nothing first. If you can, build it as one interactive page (an artifact, canvas or HTML file) with the pieces above and a 3-question quiz that explains each answer. If you can't make a page, teach it right here in the same order. Plain words, under 5 minutes.";
+/**
+ * The writer's part of the prompt. Kept short enough that blocks 2 and 3 fit one phone screenshot.
+ */
+export const TEACH_MIN_CHARS = 200;
+export const TEACH_MAX_CHARS = 700;
+/** Room the writer has for its part plus hashtags, so the composed caption always fits. */
+export const CAPTION_WRITER_MAX_CHARS =
+  CAPTION_MAX_CHARS - Math.max(...LEAD_INS.map((l) => l.length)) - Math.max(...SCREENSHOT_LINES.map((l) => l.length)) - LESSON_RULES.length - longestHeliosLine('explainers').length - 8;
 /** v14: lowered from 200, since a caption only has to answer one question (Lucas: "Not all captions need to be long"). */
 export const CAPTION_MIN_BODY_CHARS = 120;
 export const CAPTION_HOOK_PREVIEW = 125;
@@ -20,78 +44,6 @@ export const CAPTION_HOOK_PREVIEW = 125;
 export const CAPTION_MIN_PARAGRAPHS = 2;
 export const CAPTION_MIN_TAGS = 3;
 export const CAPTION_MAX_TAGS = 5;
-
-/**
- * v15 (Lucas, 2026-11-24): the explanation stays but is short, "because we're pointing them to a treasure trove of
- * additional knowledge": a "want to learn more?" line and a prompt the viewer gives their own AI, naming the ideas
- * around the reel's term. The writer's text before the hashtags stays within this.
- */
-export const CAPTION_BODY_MAX_CHARS = 450;
-export const LEARN_MORE_TOPICS_MIN = 3;
-export const LEARN_MORE_TOPICS_MAX = 5;
-export const LEARN_MORE_TOPIC_MAX_CHARS = 40;
-export const LEARN_MORE_SO_I_MAX_CHARS = 160;
-export const LEARN_MORE_OPENERS: readonly string[] = ['Want to learn more?', 'Want to go deeper?', 'Curious to learn more?'];
-export const LEARN_MORE_HANDOFFS: readonly string[] = ['Screenshot this prompt for your AI:', 'Give this prompt to your AI:'];
-
-/** The writer's parts of the prompt: "Teach me about {topic}. Dive into {diveInto}, so I {soI}." */
-export type LearnMore = { topic: string; diveInto: string[]; soI: string };
-
-function promptPart(value: unknown, field: string, max: number): string {
-  const text = (typeof value === 'string' ? value : '').replace(/\s+/g, ' ').trim().replace(/[.,;:!]+$/, '');
-  if (!text) throw new Error(`The prompt's ${field} is empty.`);
-  if (text.length > max) throw new Error(`The prompt's ${field} "${text}" is over ${max} characters.`);
-  if (/["“”#]|https?:\/\//i.test(text)) throw new Error(`The prompt's ${field} "${text}" has a quote mark, a hashtag or a URL.`);
-  if (countEmoji(text) > 0) throw new Error(`The prompt's ${field} "${text}" has an emoji.`);
-  return text;
-}
-
-/**
- * The writer's prompt parts, cleaned, or a throw the retry can use. `names` are the reel's term and its other
- * names (empty when the term is unknown); "Teach me about" must name one of them.
- */
-export function parseLearnMore(raw: { topic: unknown; diveInto: unknown; soI: unknown }, names: readonly string[]): LearnMore {
-  const topic = promptPart(raw.topic, 'teach_me_about', LEARN_MORE_TOPIC_MAX_CHARS);
-  const said = names.map((name) => name.trim().toLowerCase()).filter(Boolean);
-  if (said.length && !said.some((name) => topic.toLowerCase().includes(name))) {
-    throw new Error(`teach_me_about is "${topic}"; it must name the reel's term, ${names[0]}.`);
-  }
-  const list = Array.isArray(raw.diveInto) ? raw.diveInto : [];
-  if (list.length < LEARN_MORE_TOPICS_MIN || list.length > LEARN_MORE_TOPICS_MAX) {
-    throw new Error(`dive_into has ${list.length} topics; give ${LEARN_MORE_TOPICS_MIN} to ${LEARN_MORE_TOPICS_MAX}.`);
-  }
-  const diveInto = list.map((item) => promptPart(item, 'dive_into topic', LEARN_MORE_TOPIC_MAX_CHARS));
-  const keys = diveInto.map((item) => item.toLowerCase());
-  if (new Set(keys).size !== keys.length) throw new Error('dive_into names the same topic twice.');
-  if (keys.some((key) => key === topic.toLowerCase() || said.includes(key))) throw new Error("dive_into repeats the reel's own term; name the ideas around it.");
-  const soI = promptPart(String(raw.soI ?? '').replace(/^\s*so\s+I\s+/i, ''), 'so_i', LEARN_MORE_SO_I_MAX_CHARS);
-  return { topic, diveInto, soI };
-}
-
-function joinList(items: readonly string[]): string {
-  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-}
-
-/** The learn-more paragraphs code writes: an opener and a hand-off line, then the quoted prompt. `seed` picks the wording. */
-export function learnMoreBlock(learn: LearnMore, seed: string): string {
-  const opener = LEARN_MORE_OPENERS[hash(`learn-more:${seed}`) % LEARN_MORE_OPENERS.length]!;
-  const handoff = LEARN_MORE_HANDOFFS[hash(`handoff:${seed}`) % LEARN_MORE_HANDOFFS.length]!;
-  const prompt = `"Teach me about ${learn.topic}. Dive into ${joinList(learn.diveInto)}, so I ${learn.soI}."`;
-  return `${opener}\n${handoff}\n\n${prompt}`;
-}
-
-/** The writer's text before its hashtags. */
-export function captionBody(text: string): string {
-  const at = text.search(/#[\p{L}\p{N}_]/u);
-  return (at >= 0 ? text.slice(0, at) : text).trim();
-}
-
-/** The writer's text with the learn-more block placed after the explanation, before the hashtags. */
-export function withLearnMore(text: string, block: string): string {
-  const at = text.search(/#[\p{L}\p{N}_]/u);
-  const tags = at >= 0 ? text.slice(at).trim() : '';
-  return [captionBody(text), block, tags].filter(Boolean).join('\n\n');
-}
 
 const EPISODE_PREFIX =
   /^(?:AI BRAIN BREAK\s*[-–—]?\s*EPISODE\s+\d+:|AI Brain Break Episode\s+\d+:|AI 101 Episode\s+\d+:|AI 101 Episode\s+—:)\s*/i;
@@ -113,16 +65,24 @@ export function reviewCaption(body: string): string {
 }
 
 /**
- * The writer's text with the Helios line inserted before the hashtags. `seed` (the job id) picks the
- * line. A caption that already carries a Helios line is returned as it is.
+ * The posting caption from the writer's text (its part of the prompt, then its hashtags). `seed` (the job
+ * id) picks block 1, block 2 and the Helios line, so a re-render keeps them. A caption that already
+ * carries LESSON_RULES is returned as it is.
  */
-export function withHeliosLine(text: string, seed: string): string {
+export function composeExplainerCaption(text: string, seed: string): string {
   const clean = stripEpisodePrefix(text);
-  if (heliosLines('explainers').some((line) => clean.includes(line))) return clean;
+  if (clean.includes(LESSON_RULES)) return clean;
   const at = clean.search(/#[\p{L}\p{N}_]/u);
-  const body = (at >= 0 ? clean.slice(0, at) : clean).trim();
+  const teach = (at >= 0 ? clean.slice(0, at) : clean).trim();
   const tags = at >= 0 ? clean.slice(at).trim() : '';
-  return [body, heliosLine('explainers', seed), tags].filter(Boolean).join('\n\n');
+  return [
+    seededPick(LEAD_INS, `explainers-lead:${seed}`),
+    seededPick(SCREENSHOT_LINES, `explainers-shot:${seed}`),
+    teach,
+    LESSON_RULES,
+    heliosLine('explainers', seed),
+    tags,
+  ].filter(Boolean).join('\n\n');
 }
 
 function paragraphs(text: string): string[] {

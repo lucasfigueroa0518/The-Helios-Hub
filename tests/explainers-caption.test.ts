@@ -6,9 +6,10 @@ import {
   parseCaption,
   reviewCaption,
   stripEpisodePrefix,
-  withHeliosLine,
+  composeExplainerCaption,
+  LESSON_RULES,
 } from '@/lib/explainers/caption';
-import { CAPTION_WRITER_MAX_CHARS } from '@/lib/explainers/caption-format';
+import { CAPTION_WRITER_MAX_CHARS, LEAD_INS, SCREENSHOT_LINES, TEACH_MAX_CHARS, TEACH_MIN_CHARS } from '@/lib/explainers/caption-format';
 import { nextPublishedEpisode, queuePublish } from '@/lib/explainers/publish/publish';
 import { saveFeedback } from '@/lib/explainers/repository';
 import { heliosLine, heliosLines, longestHeliosLine } from '@/lib/social/captions/helios-line';
@@ -51,10 +52,9 @@ test('v14 minimums: a 120-character body with a hook and one paragraph passes; o
   assert.throws(() => parseCaption(`${hook} ${para}\n\n#contextwindow #tokens #ai`), /hook and at least one paragraph/);
 });
 
-test('parseCaption has no Helios-line rule: the writer text and the text with its Helios line both pass', () => {
-  assert.equal(parseCaption(CONTEXT_WINDOW), CONTEXT_WINDOW);
-  const withLine = withHeliosLine(CONTEXT_WINDOW, 'job-1');
-  assert.equal(parseCaption(withLine), withLine);
+test('parseCaption passes a composed v15 caption', () => {
+  const composed = composeExplainerCaption(TEACH_TEXT, 'job-1');
+  assert.equal(parseCaption(composed), composed);
 });
 
 test('an older caption has its episode line stripped; the review drawer shows it as it posts', () => {
@@ -64,28 +64,48 @@ test('an older caption has its episode line stripped; the review drawer shows it
   assert.equal(reviewCaption(old), CONTEXT_WINDOW);
 });
 
-test('withHeliosLine puts the Helios line between the text and the hashtags', () => {
-  const out = withHeliosLine(CONTEXT_WINDOW, 'job-1');
-  const line = heliosLine('explainers', 'job-1');
-  const body = CONTEXT_WINDOW.slice(0, CONTEXT_WINDOW.indexOf('#contextwindow')).trim();
-  assert.equal(out, `${body}\n\n${line}\n\n#contextwindow #tokens #ai`);
-  assert.ok(heliosLines('explainers').includes(line));
-  assert.equal(withHeliosLine('A caption with no tags yet.', 'job-1'), `A caption with no tags yet.\n\n${line}`);
+/** v15 writer text: its part of the viewer's prompt, then hashtags. */
+const TEACH_TEXT = `Teach me how a context window works, then tokens and long-term memory in chat apps.
+For the context window, let me type into a chat and watch the oldest lines slide out of view as it fills.
+For tokens, let me paste a sentence and see it split into pieces, each with a count.
+For memory, show me a note the app saves outside the window and brings back later.
+The quiz should test whether I think the model remembers everything I ever said.
+
+#contextwindow #tokens #ai`;
+
+test('composeExplainerCaption: lead-in, screenshot line, the prompt with its fixed rules, the Helios line, then hashtags', () => {
+  const out = composeExplainerCaption(TEACH_TEXT, 'job-1');
+  const parts = out.split('\n\n');
+  assert.ok(LEAD_INS.includes(parts[0]!), parts[0]);
+  assert.ok(SCREENSHOT_LINES.includes(parts[1]!), parts[1]);
+  assert.equal(parts[2], TEACH_TEXT.slice(0, TEACH_TEXT.indexOf('#contextwindow')).trim());
+  assert.equal(parts[3], LESSON_RULES);
+  assert.equal(parts[4], heliosLine('explainers', 'job-1'));
+  assert.ok(heliosLines('explainers').includes(parts[4]!));
+  assert.equal(parts[5], '#contextwindow #tokens #ai');
+  assert.equal(composeExplainerCaption(TEACH_TEXT, 'job-1'), out, 'the same job always gets the same blocks');
 });
 
-test('withHeliosLine is idempotent, whatever the seed, and drops an old episode line', () => {
-  const once = withHeliosLine(CONTEXT_WINDOW, 'job-1');
-  assert.equal(withHeliosLine(once, 'job-1'), once);
-  assert.equal(withHeliosLine(once, 'another-job'), once, 'a caption that already has a Helios line keeps it');
-  assert.equal(withHeliosLine(`AI 101 Episode 3:\n\n${CONTEXT_WINDOW}`, 'job-1'), once);
+test('composeExplainerCaption is idempotent, whatever the seed, and drops an old episode line', () => {
+  const once = composeExplainerCaption(TEACH_TEXT, 'job-1');
+  assert.equal(composeExplainerCaption(once, 'job-1'), once);
+  assert.equal(composeExplainerCaption(once, 'another-job'), once, 'a composed caption keeps its blocks');
+  assert.equal(composeExplainerCaption(`AI 101 Episode 3:\n\n${TEACH_TEXT}`, 'job-1'), once);
 });
 
-test('the writer leaves room for the longest Helios line', () => {
-  assert.equal(CAPTION_WRITER_MAX_CHARS, CAPTION_MAX_CHARS - longestHeliosLine('explainers').length - 2);
+test('the seeded blocks spread across jobs', () => {
+  const leads = new Set(Array.from({ length: 60 }, (_, i) => composeExplainerCaption(TEACH_TEXT, `job-${i}`).split('\n\n')[0]));
+  const shots = new Set(Array.from({ length: 60 }, (_, i) => composeExplainerCaption(TEACH_TEXT, `job-${i}`).split('\n\n')[1]));
+  assert.equal(leads.size, LEAD_INS.length);
+  assert.equal(shots.size, SCREENSHOT_LINES.length);
+});
+
+test('the writer budget leaves room for every block, so a full-length writer text still fits', () => {
   const tags = '#a #b #c';
   const text = `${'x'.repeat(CAPTION_WRITER_MAX_CHARS - tags.length - 2)}\n\n${tags}`;
-  assert.equal(text.length, CAPTION_WRITER_MAX_CHARS);
-  assert.ok(withHeliosLine(text, 'x').length <= CAPTION_MAX_CHARS);
+  assert.ok(composeExplainerCaption(text, 'x').length <= CAPTION_MAX_CHARS);
+  assert.ok(TEACH_MAX_CHARS + 60 <= CAPTION_WRITER_MAX_CHARS);
+  assert.ok(longestHeliosLine('explainers').length > 0);
 });
 
 test('episode numbers count published explainers, not finished renders', async () => {
@@ -136,64 +156,34 @@ test('the post caption never says "critter" (explainer-caption-v7, EX3-121)', as
   assert.doesNotThrow(() => checkNoCritter('The searcher plates one slice.'));
 });
 
-test('caption v15: the shared voice then the instructions, a short text, and code owns the learn-more prompt and the Helios line', async () => {
-  const { CAPTION_INSTRUCTIONS, CAPTION_VERSION, CAPTION_BODY_MAX_CHARS, captionParams, captionSystem, writeExplainerCaption, CaptionError } = await import('@/lib/explainers/caption');
+test('caption v15: the shared voice then high-altitude instructions; the writer returns teach and hashtags only', async () => {
+  const { CAPTION_INSTRUCTIONS, CAPTION_VERSION, captionParams, captionSystem, writeExplainerCaption, CaptionError } = await import('@/lib/explainers/caption');
   assert.equal(CAPTION_VERSION, 'explainer-caption-v15');
   assert.equal(captionSystem(), `${readHeliosVoice()}\n\n# This caption\n\n${CAPTION_INSTRUCTIONS}\n\nVersion: ${CAPTION_VERSION}`);
-  assert.match(CAPTION_INSTRUCTIONS, /a line about the page, then your hashtags/);
-  assert.match(CAPTION_INSTRUCTIONS, /do not write an episode title or number/);
-  assert.match(CAPTION_INSTRUCTIONS, new RegExp(`at most ${CAPTION_BODY_MAX_CHARS} characters before the hashtags`));
-  assert.match(CAPTION_INSTRUCTIONS, /Teach me about <teach_me_about>\. Dive into <dive_into/);
-  assert.doesNotMatch(CAPTION_INSTRUCTIONS, /Helios line|industr|builder_read/i);
-  const facts = { title: 'T', term: 'inference', scope: 'S', analogy: 'A', storyboard: 'BOARD', script: 'The final words.', source: 'SRC' };
+  assert.match(CAPTION_INSTRUCTIONS, /first reply is an interactive lesson/);
+  assert.match(CAPTION_INSTRUCTIONS, /Leave to code what code owns/);
+  assert.match(CAPTION_INSTRUCTIONS, new RegExp(`between ${TEACH_MIN_CHARS} and ${TEACH_MAX_CHARS} characters`));
+  assert.doesNotMatch(CAPTION_INSTRUCTIONS, /Helios line|industr|save this|episode/i);
+  assert.ok(!CAPTION_INSTRUCTIONS.includes(LESSON_RULES), 'the fixed rules live in code only');
+  const facts = { title: 'T', scope: 'S', analogy: 'A', storyboard: 'BOARD', script: 'The final words.', source: 'SRC' };
   const params = captionParams(facts, 'm', { retryReason: 'Too thin.' });
   const system = params.system as Array<{ text: string; cache_control?: unknown }>;
   assert.ok(system[0]!.cache_control, 'the system prefix carries the cache breakpoint');
   assert.equal(system[0]!.text, captionSystem());
   const user = String(params.messages[0]!.content);
   assert.match(user, /The final words\./);
-  assert.match(user, /The reel's term: inference/);
-  assert.match(user, /Nearby syllabus topics: .+/);
   assert.match(user, /rejected: Too thin\./);
   assert.doesNotMatch(user, /BOARD|SRC|Analogy:|Scope:/);
-  const clean = `A short hook that promises more below.\n\n${'A plain extra thought for the viewer. '.repeat(8).trim()}\n\n#ai #tokens #learn`;
-  const prompt = { teach_me_about: 'inference', dive_into: ['AI models', 'tokens', 'latency', 'GPUs'], so_i: 'so I understand how a trained model answers me.' };
-  const reply = (caption: string, parts: Record<string, unknown> = prompt) => ({ messages: { create: async () => ({ content: [{ type: 'text', text: JSON.stringify({ caption, ...parts }) }], usage: { input_tokens: 1, output_tokens: 1 }, model: 'm', stop_reason: 'end_turn' }) } }) as never;
-  const text = (await writeExplainerCaption(facts, 'm', { client: reply(clean) })).text;
-  assert.ok(text.startsWith('A short hook that promises more below.'));
-  assert.match(text, /\n\n(Want to learn more\?|Want to go deeper\?|Curious to learn more\?)\n(Screenshot this prompt for your AI:|Give this prompt to your AI:)\n\n"Teach me about/);
-  assert.ok(text.includes('\n\n"Teach me about inference. Dive into AI models, tokens, latency and GPUs, so I understand how a trained model answers me."\n\n#ai #tokens #learn'));
-  assert.equal(parseCaption(text), text);
-  const posted = withHeliosLine(text, 'job-1');
-  assert.ok(posted.indexOf('"Teach me about') < posted.indexOf(heliosLine('explainers', 'job-1')));
-  assert.ok(posted.endsWith(`${heliosLine('explainers', 'job-1')}\n\n#ai #tokens #learn`));
-  await assert.rejects(writeExplainerCaption(facts, 'm', { client: reply(clean.replace('A short hook', 'At Helios, a short hook')) }), (e: unknown) => e instanceof CaptionError && /names Helios/.test(e.message));
-  await assert.rejects(writeExplainerCaption(facts, 'm', { client: reply(clean, { ...prompt, teach_me_about: 'AI models' }) }), (e: unknown) => e instanceof CaptionError && /must name the reel's term, inference/.test(e.message));
-  const tooLong = `A short hook that promises more below.\n\n${'word '.repeat(Math.ceil(CAPTION_WRITER_MAX_CHARS / 5))}\n\n#ai #tokens #learn`;
-  assert.ok(tooLong.length > CAPTION_WRITER_MAX_CHARS && tooLong.length <= CAPTION_MAX_CHARS);
-  await assert.rejects(writeExplainerCaption(facts, 'm', { client: reply(tooLong) }), (e: unknown) => e instanceof CaptionError && new RegExp(`keep it within ${CAPTION_BODY_MAX_CHARS}`).test(e.message));
-});
-
-test('caption v15: the prompt parts are cleaned and checked, and the block is stable per seed', async () => {
-  const { parseLearnMore, learnMoreBlock, LEARN_MORE_OPENERS } = await import('@/lib/explainers/caption-format');
-  const { termNames, syllabusNeighbors } = await import('@/lib/explainers/caption');
-  const ok = { topic: 'AI models', diveInto: ['machine learning', 'model training', 'inference'], soI: 'So I see what I am really running.' };
-  const learn = parseLearnMore(ok, termNames('AI model'));
-  assert.deepEqual(learn, { topic: 'AI models', diveInto: ['machine learning', 'model training', 'inference'], soI: 'see what I am really running' });
-  assert.throws(() => parseLearnMore({ ...ok, diveInto: ['a', 'b'] }, ['AI model']), /give 3 to 5/);
-  assert.throws(() => parseLearnMore({ ...ok, diveInto: ['a', 'b', 'c', 'd', 'e', 'f'] }, ['AI model']), /give 3 to 5/);
-  assert.throws(() => parseLearnMore({ ...ok, diveInto: ['tokens', 'Tokens', 'GPUs'] }, ['AI model']), /same topic twice/);
-  assert.throws(() => parseLearnMore({ ...ok, diveInto: ['tokens', 'AI model', 'GPUs'] }, ['AI model']), /repeats the reel's own term/);
-  assert.throws(() => parseLearnMore({ ...ok, diveInto: ['tokens', '#GPUs', 'latency'] }, ['AI model']), /hashtag/);
-  assert.throws(() => parseLearnMore({ ...ok, soI: '' }, ['AI model']), /so_i is empty/);
-  assert.throws(() => parseLearnMore({ ...ok, topic: 'neural networks' }, ['AI model']), /must name the reel's term/);
-  assert.doesNotThrow(() => parseLearnMore({ ...ok, topic: 'anything' }, []), 'no term known: no term check');
-  const block = learnMoreBlock(learn, 'AI model');
-  assert.equal(block, learnMoreBlock(learn, 'AI model'));
-  assert.ok(LEARN_MORE_OPENERS.includes(block.split('\n')[0]!));
-  assert.ok(block.endsWith('"Teach me about AI models. Dive into machine learning, model training and inference, so I see what I am really running."'));
-  assert.ok(termNames('machine learning').includes('ML'));
-  assert.ok(syllabusNeighbors('AI model').includes('model training'), 'what it requires');
-  assert.ok(syllabusNeighbors('machine learning').includes('neural network'), 'what requires it');
-  assert.deepEqual(syllabusNeighbors('not a syllabus term'), []);
+  const teach = TEACH_TEXT.slice(0, TEACH_TEXT.indexOf('#')).trim();
+  const reply = (body: unknown) => ({ messages: { create: async () => ({ content: [{ type: 'text', text: JSON.stringify(body) }], usage: { input_tokens: 1, output_tokens: 1 }, model: 'm', stop_reason: 'end_turn' }) } }) as never;
+  const ok = await writeExplainerCaption(facts, 'm', { client: reply({ teach, hashtags: ['contextwindow', '#tokens', '#ai'] }) });
+  assert.equal(ok.text, `${teach}\n\n#contextwindow #tokens #ai`);
+  const rejects = async (body: unknown, why: RegExp) =>
+    assert.rejects(writeExplainerCaption(facts, 'm', { client: reply(body) }), (e: unknown) => e instanceof CaptionError && why.test(e.message));
+  await rejects({ teach: `At Helios, ${teach}`, hashtags: ['#a', '#b', '#c'] }, /names Helios/);
+  await rejects({ teach: `${teach} See https://example.com`, hashtags: ['#a', '#b', '#c'] }, /link/);
+  await rejects({ teach: 'Too short.', hashtags: ['#a', '#b', '#c'] }, /characters/);
+  await rejects({ teach: 'x '.repeat(TEACH_MAX_CHARS), hashtags: ['#a', '#b', '#c'] }, /characters/);
+  await rejects({ teach, hashtags: ['#a'] }, /3 to 5 hashtags/);
+  await rejects({ teach: `${teach} #ai`, hashtags: ['#a', '#b', '#c'] }, /hashtag/);
 });

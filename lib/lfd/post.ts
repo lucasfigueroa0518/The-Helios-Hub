@@ -1,6 +1,6 @@
 /** The render Post, caption and credits for a Last Few Days post (spec §4.5, §6). */
 import { placeMemes, type Placement } from '@/lib/memes/lfd-placement';
-import { heliosLine } from '@/lib/social/captions/helios-line';
+import { heliosLine, seededPick } from '@/lib/social/captions/helios-line';
 import type { Post as RenderPost, SlideCanvas, SlideCopy } from '@/lib/social/render/types';
 import { FOLLOW_LINE } from '@/lib/social/writer/draft';
 
@@ -99,33 +99,55 @@ export function lfdHeliosLine(ready: Ready[]): string {
   return heliosLine('lfd', ready.map((r) => r.pick.key).sort().join('|'));
 }
 
-/** The fallback caption, built by code: the fixed hook, the headlines, the Helios line and credits. */
+/**
+ * The caption's opening hook library (Lucas, 2026-11-28), seeded per post. It is a second hook, never
+ * the cover's (LFD_COVER_HOOKS). Every line must stay true in any week, since it is picked blind.
+ */
+export const LFD_CAPTION_HOOKS: readonly string[] = [
+  'Missed the last few days in AI? Here’s the short version.',
+  'Busy week? Here’s what happened in AI.',
+  'The AI news worth your time, in one swipe.',
+  'Catch up on AI in under a minute.',
+  'Short on time? These are the AI stories that mattered.',
+];
+
+/** The post's caption hook. Seeded by its story keys (order-free), like the Helios line. */
+export function lfdCaptionHook(ready: Ready[]): string {
+  return seededPick(LFD_CAPTION_HOOKS, `lfd-hook:${ready.map((r) => r.pick.key).sort().join('|')}`);
+}
+
+/** The emoji a template recap line leads with: the model picks per story; code has no story sense. */
+export const TEMPLATE_RECAP_EMOJI = '📰';
+
+/**
+ * The caption, in four blocks: the seeded hook; one `emoji recap` line per slide with an empty line
+ * between each; the Helios line; credits. `recaps` is the model's (caption-lines.ts), or the headlines
+ * under TEMPLATE_RECAP_EMOJI. Over the limit, recap lines go from the end first; the hook, Helios line
+ * and credits stay whole. Null when even one recap line will not fit.
+ */
+function buildCaption(ready: Ready[], recaps: string[]): string | null {
+  const build = (n: number) => [lfdCaptionHook(ready), recaps.slice(0, n).join('\n\n'), lfdHeliosLine(ready), creditsFor(ready)].filter(Boolean).join('\n\n');
+  for (let n = recaps.length; n >= 1; n--) {
+    const caption = build(n);
+    if (caption.length <= CAPTION_MAX_CHARS) return caption;
+  }
+  return null;
+}
+
+/** The fallback caption, built by code: the same blocks, with each slide's headline as its recap. */
 function templateCaption(ready: Ready[]): string {
-  const hook = 'Do you realize what just happened in AI in the last few days? Swipe ⬅️ to catch up.';
-  const headlines = ready.map((r) => `– ${r.copy.headline}`);
-  const build = (n: number) => [hook, headlines.slice(0, n).join('\n'), lfdHeliosLine(ready), creditsFor(ready)].filter(Boolean).join('\n\n');
-  // Over the limit: drop the lowest-ranked headline lines; hook, Helios line and credits stay whole.
-  let n = headlines.length;
-  let caption = build(n);
-  while (caption.length > CAPTION_MAX_CHARS && n > 0) caption = build(--n);
-  return caption;
+  return buildCaption(ready, ready.map((r) => `${TEMPLATE_RECAP_EMOJI} ${r.copy.headline}`)) ?? [lfdCaptionHook(ready), lfdHeliosLine(ready), creditsFor(ready)].filter(Boolean).join('\n\n');
 }
 
 /**
- * The caption and the path that produced it: the model-written lines (caption-lines.ts), the Helios
- * line, then credits; or the template when `lines` is null. Over the limit, recap lines go from the end
- * first; the opener, question and Helios line stay whole. If even one recap line will not fit, the
- * template ships and `by` says so.
+ * The caption and the path that produced it: the model's recaps (caption-lines.ts) inside the code
+ * blocks, or the template when `lines` is null. If even one model recap will not fit, the template
+ * ships and `by` says so.
  */
 export function composeCaption(ready: Ready[], lines?: LfdCaptionLines | null): { caption: string; by: 'model' | 'template' } {
   if (!lines) return { caption: templateCaption(ready), by: 'template' };
-  const recap = lines.body.split(/\n+/).map((p) => p.trim()).filter(Boolean);
-  const build = (n: number) => [lines.opener, recap.slice(0, n).join('\n'), lines.question, lfdHeliosLine(ready), creditsFor(ready)].filter(Boolean).join('\n\n');
-  for (let n = recap.length; n >= 1; n--) {
-    const caption = build(n);
-    if (caption.length <= CAPTION_MAX_CHARS) return { caption, by: 'model' };
-  }
-  return { caption: templateCaption(ready), by: 'template' };
+  const caption = buildCaption(ready, lines.recaps.map((x) => `${x.emoji} ${x.recap}`));
+  return caption ? { caption, by: 'model' } : { caption: templateCaption(ready), by: 'template' };
 }
 
 /**
