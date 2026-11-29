@@ -45,7 +45,7 @@ export function validateCaption(raw: unknown): { value: { caption: string; hasht
   if (!caption) problems.push('the caption is empty');
   if (caption.length > CAPTION_MAX_CHARS) problems.push(`the caption runs ${caption.length} characters; keep it under ${CAPTION_MAX_CHARS}`);
   if (/#[\p{L}\p{N}_]/u.test(caption)) problems.push('the caption has a hashtag; hashtags go in `hashtags` only');
-  if (/\?\s*$/.test(caption)) problems.push('the caption ends on a question; code adds the comment question');
+  if (/\?\s*$/.test(caption)) problems.push('the commentary ends on a question; code puts the closing question above it');
   if (HELIOS_NAME.test(caption)) problems.push('the caption names Helios; code adds the Helios line');
   if (caption.includes('\u2014')) problems.push('the caption has an em dash');
   if (hashtags.length === 0 || hashtags.length > MAX_HASHTAGS) problems.push(`give one to ${MAX_HASHTAGS} hashtags; you gave ${hashtags.length}`);
@@ -55,9 +55,10 @@ export function validateCaption(raw: unknown): { value: { caption: string; hasht
 }
 
 /**
- * P9 post text: the model writes the caption and its hashtags in the shared Helios voice; code adds the
- * comment question (the one spoken over the close, so the viewer hears and reads the same one), the
- * Helios line and the credits (publish.ts composeDramaCaption).
+ * P9 post text (2026-11-28): the model writes the commentary (why the story matters today) and its
+ * hashtags in the shared Helios voice. Code opens the caption with the question spoken over the close, so
+ * the viewer hears and reads the same one, then adds the Helios line, hashtags and credits
+ * (publish.ts composeDramaCaption). The model sees the question so it never repeats or answers it.
  */
 export async function writePost(
   deps: WritingDeps,
@@ -69,7 +70,7 @@ export async function writePost(
     component: 'post_text',
     model: postModel(settings),
     system: `${readHeliosVoice(deps.root)}\n\n# This caption\n\n${loadPrompt('post-text', deps.root)}`,
-    user: [section('Title', input.draft.title), section('Script', script), section('Fact sheet', input.facts)].join('\n\n'),
+    user: [section('Title', input.draft.title), section('Script', script), section('Fact sheet', input.facts), section('Closing question', input.draft.close_question)].join('\n\n'),
     tool: SUBMIT_CAPTION_TOOL,
     maxTokens: 4_000,
     effort: 'medium',

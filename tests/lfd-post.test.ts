@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { markRuns } from '@/lib/lfd/marks';
-import { arrangeMemes, buildPost, captionFor, composeCaption, coverMemeOf, creditsFor, LFD_HOOK_LINES, lfdHeliosLine, nextLfdCanvas, outletOf, recreditCaption } from '@/lib/lfd/post';
+import { arrangeMemes, buildPost, captionFor, composeCaption, coverMemeOf, creditsFor, LFD_CAPTION_HOOKS, LFD_COVER_HOOKS, LFD_HOOK_LINES, lfdCaptionHook, lfdHeliosLine, nextLfdCanvas, outletOf, recreditCaption } from '@/lib/lfd/post';
 import type { Ready } from '@/lib/lfd/types';
 import { heliosLines } from '@/lib/social/captions/helios-line';
 
@@ -35,7 +35,7 @@ test('the post is cover, one story slide per story, then Follow', () => {
 test('the template caption opens with the hook, lists each headline, ends with the Helios line + credits, no hashtags', () => {
   const items = [0, 1].map(ready);
   const caption = captionFor(items);
-  assert.match(caption, /^Do you realize what just happened in AI in the last few days\? Swipe ⬅️ to catch up\./);
+  assert.ok(caption.startsWith(`${lfdCaptionHook(items)}\n\n`));
   assert.match(caption, /Story 0 Just Dropped/);
   assert.ok(caption.includes(`\n\n${lfdHeliosLine(items)}\n\nSources:`), 'the Helios line sits right before the credits');
   assert.doesNotMatch(caption, /Follow Helios/);
@@ -50,7 +50,7 @@ test('an over-long caption drops lowest-ranked headlines and keeps hook, Helios 
   for (const r of items) r.copy.headline = `${'Very Long Headline '.repeat(20)}${r.copy.key}`;
   const caption = captionFor(items);
   assert.ok(caption.length <= 2200);
-  assert.match(caption, /^Do you realize what just happened/);
+  assert.ok(caption.startsWith(`${lfdCaptionHook(items)}\n\n`));
   assert.ok(caption.includes(lfdHeliosLine(items)));
   assert.match(caption, /Photos: Credit 0; Credit 1; Credit 2; Credit 3; Credit 4; Credit 5$/);
   assert.match(caption, /k0/);
@@ -119,21 +119,32 @@ test('the cover mosaic has a layout for every story count from 1 to 6', async ()
 });
 
 const LINES = {
-  opener: '⬅️ Swipe for a laundry robot and a new Claude model.',
-  body: 'A robot folded a full load of laundry this week.\nAnthropic put out a new Claude model.',
-  question: 'Which one caught your attention? 👇',
+  recaps: [
+    { emoji: '🧺', recap: 'A robot folded a full load of laundry this week.' },
+    { emoji: '🤖', recap: 'Anthropic put out a new Claude model.' },
+  ],
 };
+const CREDITS = 'Sources: Outlet 0, Outlet 1\nPhotos: Credit 0; Credit 1';
 
-test('captionFor with lines: opener, recap lines, question, the code Helios line, credits', () => {
+test('captionFor with lines: seeded hook, emoji recap lines with an empty line between, Helios line, credits', () => {
   const items = [0, 1].map(ready);
   const caption = captionFor(items, LINES);
   assert.equal(
     caption,
-    [LINES.opener, LINES.body, LINES.question, lfdHeliosLine(items), 'Sources: Outlet 0, Outlet 1\nPhotos: Credit 0; Credit 1'].join('\n\n'),
+    [lfdCaptionHook(items), '🧺 A robot folded a full load of laundry this week.', '🤖 Anthropic put out a new Claude model.', lfdHeliosLine(items), CREDITS].join('\n\n'),
   );
-  assert.doesNotMatch(caption, /Do you realize what just happened/);
   assert.doesNotMatch(caption, /Follow Helios/);
-  assert.doesNotMatch(caption, /– Story 0/);
+});
+
+test('the caption hook is seeded from the library, ignores story order, and is never a cover hook', () => {
+  const items = [0, 1, 2].map(ready);
+  assert.ok(LFD_CAPTION_HOOKS.includes(lfdCaptionHook(items)));
+  assert.equal(lfdCaptionHook(items), lfdCaptionHook([...items].reverse()));
+  const covers = new Set(LFD_COVER_HOOKS.map((h) => h.text));
+  for (const h of LFD_CAPTION_HOOKS) assert.ok(!covers.has(h), h);
+  assert.ok(LFD_CAPTION_HOOKS.length >= 4);
+  const seen = new Set(Array.from({ length: 60 }, (_, i) => lfdCaptionHook([ready(i)])));
+  assert.equal(seen.size, LFD_CAPTION_HOOKS.length, 'every hook shows up across 60 posts');
 });
 
 test('lfdHeliosLine is one of the 16 LFD lines and ignores story order', () => {
@@ -142,36 +153,39 @@ test('lfdHeliosLine is one of the 16 LFD lines and ignores story order', () => {
   assert.equal(lfdHeliosLine(items), lfdHeliosLine([...items].reverse()));
 });
 
-test('falls back to template when lines is null', () => {
+test('the template caption has the same blocks, with each headline as its recap', () => {
   const items = [0, 1].map(ready);
   assert.equal(captionFor(items, null), captionFor(items));
-  assert.match(captionFor(items, null), /^Do you realize what just happened in AI in the last few days\?/);
+  assert.equal(
+    captionFor(items),
+    [lfdCaptionHook(items), '📰 Story 0 Just Dropped', '📰 Story 1 Just Dropped', lfdHeliosLine(items), CREDITS].join('\n\n'),
+  );
   assert.equal(buildPost(items, new Date('2026-10-13T07:00:00Z'), null).caption, captionFor(items));
   assert.equal(buildPost(items, new Date('2026-10-13T07:00:00Z'), LINES).caption, captionFor(items, LINES));
 });
 
-test('an over-long model caption drops recap lines from the end, never the question or the Helios line', () => {
+test('an over-long model caption drops recap lines from the end, never the hook, Helios line or credits', () => {
   const items = [0, 1, 2].map(ready);
-  const line = (n: number) => `Recap ${n} ${'word '.repeat(150)}`.trim();
-  const lines = { ...LINES, body: [line(1), line(2), line(3)].join('\n') };
-  const caption = captionFor(items, lines);
+  const line = (n: number) => ({ emoji: ['🧺', '🤖', '🚀'][n - 1]!, recap: `Recap ${n} ${'word '.repeat(150)}`.trim() });
+  const caption = captionFor(items, { recaps: [line(1), line(2), line(3)] });
   assert.ok(caption.length <= 2200, String(caption.length));
-  assert.match(caption, /Recap 1/);
+  assert.ok(caption.startsWith(`${lfdCaptionHook(items)}\n\n🧺 Recap 1`));
   assert.doesNotMatch(caption, /Recap 3/);
-  assert.ok(caption.includes(`${LINES.question}\n\n${lfdHeliosLine(items)}\n\nSources:`));
+  assert.ok(caption.includes(`\n\n${lfdHeliosLine(items)}\n\nSources:`));
 });
+
+const TOO_LONG = { recaps: [{ emoji: '🧺', recap: 'x'.repeat(2200) }] };
 
 test('a model caption that cannot fit even with one recap line falls back to the template', () => {
   const items = [0, 1].map(ready);
-  const caption = captionFor(items, { ...LINES, body: 'x'.repeat(2200) });
-  assert.equal(caption, captionFor(items));
+  assert.equal(captionFor(items, TOO_LONG), captionFor(items));
 });
 
 test('composeCaption reports the path that shipped', () => {
   const items = [0, 1].map(ready);
   assert.equal(composeCaption(items, LINES).by, 'model');
   assert.equal(composeCaption(items, null).by, 'template');
-  const tooLong = composeCaption(items, { ...LINES, body: 'x'.repeat(2200) });
+  const tooLong = composeCaption(items, TOO_LONG);
   assert.equal(tooLong.by, 'template');
   assert.equal(tooLong.caption, captionFor(items));
 });
@@ -197,7 +211,7 @@ test('recreditCaption: a model caption keeps its head and swaps only the credits
   const head = caption.slice(0, -(creditsFor(from).length + 2));
   assert.equal(next, `${head}\n\n${creditsFor(to)}`);
   assert.match(next!, /Photos: Credit 1; Meme$/);
-  assert.ok(next!.startsWith(LINES.opener));
+  assert.ok(next!.startsWith(lfdCaptionHook(from)));
   assert.equal(recreditCaption(caption, from, from), caption, 'same credits: unchanged');
 });
 
@@ -212,7 +226,7 @@ test('recreditCaption: the template caption is rebuilt whole for the new order',
   const from = [0, 1, 2].map(ready);
   const to = [from[2]!, from[0]!, from[1]!];
   assert.equal(recreditCaption(captionFor(from), from, to), captionFor(to));
-  assert.match(recreditCaption(captionFor(from), from, to)!, /– Story 2 Just Dropped\n– Story 0 Just Dropped/);
+  assert.match(recreditCaption(captionFor(from), from, to)!, /📰 Story 2 Just Dropped\n\n📰 Story 0 Just Dropped/);
 });
 
 test('design profiles rotate evenly from black, and every slide carries the post profile', () => {
@@ -225,7 +239,7 @@ test('design profiles rotate evenly from black, and every slide carries the post
 });
 
 test('cover hooks rotate through the library and fill in the story count', async () => {
-  const { LFD_COVER_HOOKS, nextLfdCoverHook } = await import('@/lib/lfd/post');
+  const { nextLfdCoverHook } = await import('@/lib/lfd/post');
   assert.equal(LFD_COVER_HOOKS.length, 7);
   for (const h of LFD_COVER_HOOKS) assert.ok(h.text.includes(h.accent), h.text);
   assert.equal(nextLfdCoverHook(null, 5).text, LFD_COVER_HOOKS[0]!.text);

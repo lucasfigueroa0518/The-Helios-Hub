@@ -46,7 +46,7 @@ const claim = (db: Awaited<ReturnType<typeof dramaHubDb>>, id: string) =>
 test('caption source: the newest post_caption, else composed from post_text; within 2200 characters', async () => {
   const db = await dramaHubDb();
   const { jobId } = await finishedJob(db);
-  assert.equal(await dramaCaption(db, jobId), `${POST.caption}\n\n${POST.question}\n\n${heliosLine('ai_drama', jobId)}\n${CREDITS_GAP}\nPhoto: AP\nPhoto: Reuters`);
+  assert.equal(await dramaCaption(db, jobId), `${POST.question}\n\n${POST.caption}\n\n${heliosLine('ai_drama', jobId)}\n${CREDITS_GAP}\nPhoto: AP\nPhoto: Reuters`);
   await afterDramaJob(db, { id: jobId, trigger: 'click' });
   const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM reel_ai_drama.artifacts WHERE job_id = $1 AND kind = 'post_caption'`, [jobId]);
   assert.equal(rows[0].n, 1, 'a finished job writes its posting caption');
@@ -64,12 +64,12 @@ test('caption source: the newest post_caption, else composed from post_text; wit
   assert.equal(await dramaCaption(db, none), null);
 });
 
-test('composeDramaCaption order: caption, question, Helios line, hashtags, then the gap and one credit per line', () => {
+test('composeDramaCaption order: question, commentary, Helios line, hashtags, then the gap and one credit per line', () => {
   const text = composeDramaCaption(
     { caption: ' The deal. ', question: 'Would you sign?', hashtags: ['#ai', ' #deals ', ''], credits: ['Photo: AP', 'Illustration: Helios', 'Photo: AP', 'Photo: Reuters'] },
     'job-7',
   );
-  assert.equal(text, `The deal.\n\nWould you sign?\n\n${heliosLine('ai_drama', 'job-7')}\n\n#ai #deals\n${CREDITS_GAP}\nPhoto: AP\nPhoto: Reuters`);
+  assert.equal(text, `Would you sign?\n\nThe deal.\n\n${heliosLine('ai_drama', 'job-7')}\n\n#ai #deals\n${CREDITS_GAP}\nPhoto: AP\nPhoto: Reuters`);
   assert.equal(CREDITS_GAP.split('\n').length, 6);
   assert.ok(CREDITS_GAP.split('\n').every((l) => l === '\u2800'), 'six braille-blank lines');
   assert.equal(composeDramaCaption({ caption: 'Only a caption.' }, 'job-7'), `Only a caption.\n\n${heliosLine('ai_drama', 'job-7')}`, 'no credits: no gap');
@@ -159,7 +159,7 @@ test('carry with a stub Meta client: container, poll, publish, permalink; the sl
   const out = await dramaCarryAttempt({ db, meta: stubMeta(calls), signVideo: async (p) => (signed.push(p), 'https://signed/video.mp4'), sleep: async () => undefined }, queued.id);
   assert.deepEqual(out, { id: queued.id, status: 'published' });
   assert.match(signed[0], /reel-ai-drama\/jobs\/.+\/video\.mp4$/);
-  assert.deepEqual(calls, ['create:true:The deal nob', 'status', 'publish']);
+  assert.deepEqual(calls, ['create:true:Would you ha', 'status', 'publish']);
   const { rows } = await db.query<{ status: string; media_id: string; permalink: string }>(`SELECT status, media_id, permalink FROM social_hub.publish_attempts WHERE id = $1`, [queued.id]);
   assert.deepEqual(rows[0], { status: 'published', media_id: 'media-1', permalink: 'https://instagram.com/p/x' });
   const again = await dramaQueuePublish(db, jobId, 'force');

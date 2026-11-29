@@ -73,7 +73,7 @@ import {
 import { loadSettings, loadThemeBrief, type ExplainersSettings, type OpenerVoice } from '@/lib/explainers/settings';
 import type { ArtifactStore } from '@/lib/explainers/storage';
 import type { ArtifactKind, JobRow, LintViolation, Mode, TopicRow } from '@/lib/explainers/types';
-import { CaptionError, withHeliosLine, writeExplainerCaption, type CaptionDraft, type CaptionFacts, type CaptionOptions } from '@/lib/explainers/caption';
+import { CaptionError, composeExplainerCaption, writeExplainerCaption, type CaptionDraft, type CaptionFacts, type CaptionOptions } from '@/lib/explainers/caption';
 import type { JevTransport } from '@/lib/reels/jev/runner';
 import { briefOpenerVoice, critterLooks, eventsFromDir, lintStoryboard, section, wearKit, wearReady } from '../../../explainers/lint/lint-storyboard.mjs';
 import { mountFrames } from '../../../explainers/world-kit/mount.mjs';
@@ -1956,8 +1956,8 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
     }
     if (draft) {
       await recordCaptionCost(db, job.id, job.mode, draft);
-      // Code adds the Helios line before the hashtags, seeded by the job so a re-render keeps it (caption voice).
-      await keepText('post_caption', withHeliosLine(draft.text, job.id));
+      // Code composes the caption around the writer's part, seeded by the job so a re-render keeps it (v15).
+      await keepText('post_caption', composeExplainerCaption(draft.text, job.id));
     } else {
       // Fail open (Explainers 4.2): the reel is made; it waits for a caption before it can post.
       const detail = captionError instanceof Error ? captionError.message : String(captionError);

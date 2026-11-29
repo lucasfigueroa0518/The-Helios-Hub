@@ -40,10 +40,15 @@ export function heliosLines(type: HeliosLineType): string[] {
   return HELIOS_LINE_BASES.flatMap((base) => HELIOS_LINE_VALUES[type].map((value) => base.replace('{value}', value)));
 }
 
+/** One item of `list`, chosen by `seed`: the same seed always gets the same item. */
+export function seededPick<T>(list: readonly T[], seed: string): T {
+  if (list.length === 0) throw new Error('seededPick needs a non-empty list');
+  return list[hash(seed) % list.length]!;
+}
+
 /** The line for this post. `seed` must be stable for the post (its id, its job id, or its story keys). */
 export function heliosLine(type: HeliosLineType, seed: string): string {
-  const all = heliosLines(type);
-  return all[hash(`${type}:${seed}`) % all.length]!;
+  return seededPick(heliosLines(type), `${type}:${seed}`);
 }
 
 /** The longest line a type can get: length gates check against it, so any pick fits. */

@@ -73,3 +73,52 @@ One owner, this session. The work is sequential and mostly prompts, so parallel 
 14. **Field Notes value 2** = "AI workflows worth stealing".
 15. **LFD body is a plain recap.** "this caption shouldn't try to be different. Here the caption can just give each slide 1 line and recap it." The LFD body is one line per story, recapping it. This overrides the "answer the next question" principle for LFD only.
 16. **Explainers save ask is dropped.** Lucas: "drop the save this". The Helios line is the call to action.
+
+## Explainers caption v15: the "learn more" prompt (aligning, 2026-11-28)
+Lucas: "This should be the logic for the explainers videos captions. Each block shouldn't be just copied verbatim every single time. We should have 4+ seeded phrases that can be used."
+- **Block 1:** a seeded lead-in of the "want to learn more?" kind.
+- **Block 2:** a seeded line of the "Screenshot this prompt for your AI:" kind.
+- **Block 3:** a prompt the viewer gives their chatbot, so it teaches them this subject and the subjects around it. "The prompt should tell the chatbot to do something sick, like open up an interactive learning experience." Every prompt includes the same open-source learning skill.
+- This replaces decision 11 (the "answer the next question" body) once Lucas confirms.
+
+Research (2026-11-28):
+- **mattpocock/skills `teach`** (MIT, ~335k stars, updated 2026-11-27): builds short, beautiful interactive HTML lessons tied to the learner's reason for learning, with quizzes and simulators, retrieval practice and spacing. It was written for agent workspaces (Claude Code, Codex). In a chat app it would have to fall back to canvas or artifacts, which is untested.
+- **Mr. Ranedeer AI Tutor** (~29.5k stars, no license, last push 2025-09): made to be pasted into ChatGPT. It is a personalized text tutor with depth levels and /plan, /start and /test commands. It is not visual.
+- **claude-tutor** (MIT, 16 stars): too small to trust.
+
+Open: which skill, how the prompt points at it, what follows block 3, and the phrase sets.
+
+Lucas, 2026-11-28: "I want anybody to be able to screenshot the prompt and the caption and paste that screenshot into any mainstream chatbot (desktop apps, coding agents, etc.), and the FIRST RESPONSE from the chatbot should be the lesson. Any skill used should just be part of the prompt ("use [skill] to...")."
+- The prompt must work on its own from a screenshot: no link to fetch, no install, no setup questions.
+- The chatbot's first reply is the lesson.
+- Implication: the `teach` skill's first step is to ask why you want to learn, which breaks "first response is the lesson". Recommendation: don't name it. Put its best ideas (one short lesson, one tangible win, a recall quiz) into the prompt itself.
+
+Decisions, 2026-11-28 (v15):
+- **No named skill.** Lucas: "drop the named skill."
+- **Altitude.** Lucas: "I want our prompt that writes the prompt to be written at a high level of prompting altitude (so that then the prompt that these people are sending to our coding agents has specific examples on how to build the HTML curriculum that are optimized to that subject and its adjacent subjects)."
+  - The writer prompt states principles only, with no examples.
+  - The prompt it writes for the viewer is specific: the concept, two adjacent ideas, and for each one the interaction that makes it click, plus what the quiz tests.
+- **Fixed parts.** "Yes, some parts of it should be fixed. The first reply is the lesson."
+  - Code owns one fixed instruction block: first reply is the lesson, no questions first, an interactive page if the tool can build one, a fallback in chat, plain words, under 5 minutes.
+  - The writer never restates any of it.
+- **Block 1, approved:** Want to learn more? / Want to go deeper? / Curious what comes next? / Want your AI to teach you the rest?
+- **Block 2, approved:** Screenshot this prompt for your AI: / Screenshot this and send it to your AI: / Screenshot this, then paste it into your AI: / Screenshot this and give it to your AI:
+  - The 4th was added 2026-11-28 ("Add option A").
+- **Order:** block 1, block 2, block 3 (the writer's part, then the fixed instructions), the Helios line, hashtags. The old explanation body is gone.
+- **Test:** a phone-style screenshot of the overfitting caption. Lucas pastes it into ChatGPT, Claude, Gemini and a coding agent, and judges whether the first reply is the lesson.
+
+## Last Few Days caption v4 (2026-11-28)
+Lucas: "For last few days, I want it to be as follows: Block 1 (seeded library): [another hook]. Block 2: [emoji] [a one line recap of the slide] (for each slide, put an empty line in between each one). Block 3: Helios line. Block 4: Credits."
+- **Block 1:** code picks a hook from `LFD_CAPTION_HOOKS` (lib/lfd/post.ts), seeded by the post's story keys. It is a second hook, never one of the cover hooks. The five lines are drafts awaiting Lucas's pick.
+- **Block 2:** the model writes only `recaps`: one emoji and one recap sentence per slide, no two emoji alike. Code joins them as `emoji recap` lines with an empty line between.
+- **Blocks 3 and 4:** the code Helios line, then Sources and Photos.
+- The model's opener and question are gone, and so is the LFD closings log (it only fed the question).
+- Fallback when the model call fails: the same blocks, with each headline after 📰.
+- Recap length: Lucas: "Cap it at ABOUT 13 words. Not a strict limit." The prompt asks for about 13 words; code does not count them.
+
+## AI Drama caption order (2026-11-28)
+Lucas: "Block 1: Question (spoken at the end of the reel). Block 2: Commentary on the significance of the story as it pertains to today's world. Written from the perspective of a likeable, relatable everyday person who knows tech. Almost as if you were talking with someone at a party about the subject (not in style of writing, just in scope of thought). Block 3: Helios line. Block 4: Hashtags. Block 5: Credits."
+- `composeDramaCaption` now puts the closing question first, then the model's commentary.
+- `post-text.md` was rewritten around significance, not retelling. The party framing sets the scope of thought; the shared voice still sets the style. Two to four short sentences.
+- The model now sees the closing question, so it never repeats or answers it.
+- Tightened the same day (Lucas: "Yes, tighten it"): every sentence says what the story means beyond itself; reporting what someone in the story said, did, found or decided counts as retelling.
