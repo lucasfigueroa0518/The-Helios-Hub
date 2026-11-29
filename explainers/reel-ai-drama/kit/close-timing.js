@@ -2,7 +2,7 @@
 // the Node tools that pace, mount, mix and check it. No imports. The look is AI Brain Break's close
 // (explainers/world-kit/close.js, read and ported, never imported).
 //
-// The close is the last frame, 2.5s: white, the Helios logo scales in at the centre, "Reel AI Drama" writes
+// The close is the last frame, 2.5s: white, the Helios logo scales in at the centre, "Reel AI History" writes
 // itself beneath it in the print handwriting, then a still hold. The comment question is spoken and
 // captioned over it. A question voiced past maxQuestion stretches the close to its voice plus a short tail
 // (pace.mjs closeLength), so it is never cut off. The last story frame crossfades into it (CLOSE_FADE).

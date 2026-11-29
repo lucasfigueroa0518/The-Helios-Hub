@@ -58,6 +58,7 @@ import { parseFormat } from "./lib/dimensions.mjs";
 import { stageAssets } from "./lib/assets.mjs";
 import { parseColors, semanticColors } from "./lib/tokens.mjs";
 import { bgmDefaultVolume } from "./lib/bgm-volume.mjs";
+import { sfxStart } from "./lib/sfx-start.mjs";
 
 // ---------- argv ----------
 const argv = process.argv.slice(2);
@@ -485,8 +486,9 @@ if (existsSync(join(hyperframesDir, "compositions/captions.html"))) {
 // (track 20+i) SFX — placed at its frame's start + offset.
 let sfxEmitted = 0;
 audio.sfx.forEach((cue, i) => {
-  const host = cue.frame != null ? startOfFrameNumber.get(cue.frame) : undefined;
-  if (!host) {
+  // The premixed events track plays in reel time from 0; other cues hang on their frame.
+  const t = sfxStart(cue, startOfFrameNumber);
+  if (t == null) {
     anomalies.push(`sfx ${cue.file}: frame ${cue.frame} not mounted — skipped`);
     return;
   }
@@ -495,7 +497,6 @@ audio.sfx.forEach((cue, i) => {
     anomalies.push(`sfx ${rel} not on disk — skipped`);
     return;
   }
-  const t = r3(host.start + (cue.offset_s ?? 0));
   const dur = r3(cue.duration_s ?? 1);
   const vol = cue.volume != null ? cue.volume : 0.35;
   if (sfxEmitted === 0) body.push(`      <!-- SFX -->`);

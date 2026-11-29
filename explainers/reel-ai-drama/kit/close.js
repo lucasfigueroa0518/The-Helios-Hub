@@ -1,5 +1,5 @@
 // The brand close (MD-143): the last frame, the same in every reel, built by code. AI Brain Break's close
-// with this series' wordmark: a white screen, the Helios logo scales in, "Reel AI Drama" writes itself
+// with this series' wordmark: a white screen, the Helios logo scales in, "Reel AI History" writes itself
 // beneath it in the print handwriting, the two centred on the screen together. The comment question is
 // spoken and captioned over it, in ink: the block sits below the caption band (y 260–560). The project's
 // close module is one line written by frames.mjs. Sounds and the crossfade in: close-timing.js.
@@ -10,7 +10,7 @@ import { clamp, seg } from './geometry.js';
 export const TREATMENT = 'close';
 export const GROUND = '#FFFFFF';
 /** The words under the logo. */
-export const WORDMARK = 'Reel AI Drama';
+export const WORDMARK = 'Reel AI History';
 const INK = '#1F1915';
 /** The wordmark's width on screen, and the gap between the logo and its cap line. */
 const WORD_W = 640;
