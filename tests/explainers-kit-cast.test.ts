@@ -86,7 +86,7 @@ test('critter() draws critter D in every main mood and D mood, on every body: no
       const hex = cast.D.BODY_COLORS[cast.D.bodyName(body)];
       assert.ok(fig.includes(`<rect x="26" y="40" width="148" height="136" rx="46" fill="${hex}"`), `${mood} ${body}: D's body`);
       assert.equal((fig.match(/<ellipse cx="(74|126)" cy="96" rx=/g) ?? []).length, 2, `${mood} ${body}: two eye whites`);
-      assert.doesNotMatch(fig, /Gradient|filter=|url\(#/, `${mood} ${body}: flat: no gradient, gloss or filter`);
+      assert.doesNotMatch(fig.replace(/clip-path="url\(#hx-eye-[^"]+\)"/g, ''), /Gradient|filter=|url\(#/, `${mood} ${body}: flat: no gradient, gloss or filter (the eye's own lid clip aside)`);
       assert.doesNotMatch(fig, /<circle [^>]*fill="#FFFFFF"/, `${mood} ${body}: no catch-light`);
       assert.doesNotMatch(fig, /stroke-width="5\.[25]"/, `${mood} ${body}: no mouth or brows`);
       if (body !== 'orange') assert.doesNotMatch(svg, /#FF5E1A|#FF9462|#E24213|#A02B02/i, `${mood} ${body}: no orange on a cast member`);

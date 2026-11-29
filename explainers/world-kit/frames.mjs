@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { CLOSE_EVENTS } from './close-timing.js';
+import { ctaLine, pickCta, spokenCta } from './cta-bank.js';
 import { openerByKey } from './openers/bank.js';
 import { HANDOFF_FRAME, handoffByKey, handoffEvents } from './handoff-bank.js';
 import { chosenOpener } from './openers/sound.mjs';
@@ -55,20 +56,88 @@ export function projectFrames(root) {
 /** The close is frame 8 (EX3-95). */
 export const CLOSE_FRAME = 8;
 
-/** The voiceless close: frame 8 with no voiceover (EX3-95). Code builds it, not a worker. */
+/** The close: frame 8, always (EX3-95). Code builds it, never a worker, and its line (the call to
+ *  action, cta-bank.js) is code's too, so a voiced frame 8 is still the close. */
 export function isClose(f) {
-  return Boolean(f) && f.number === CLOSE_FRAME && !String(f.fields?.voiceover ?? '').replace(/["'\u201c\u201d]/g, '').trim();
+  return Boolean(f) && f.number === CLOSE_FRAME;
 }
 
-/** The close's scene module: the kit's close.js. */
-export const CLOSE_MODULE = "// The close (EX3-95): the kit's, the same in every reel. Written by code; never edit.\nexport { default } from '../kit/close.js';\n";
+/** Where a job names its call to action (job.ts assignCta): { line }. */
+export const CTA_CHOICE = join('assets', 'close.json');
+
+/** The project's call to action: its choice file's line, else the bank's pick seeded by the project's path. */
+export function chosenCta(root) {
+  try {
+    const line = ctaLine(JSON.parse(readFileSync(join(root, CTA_CHOICE), 'utf8'))?.line);
+    if (line) return line;
+  } catch {
+    // no choice on file: the seeded pick
+  }
+  return pickCta(root);
+}
+
+/** The close's scene module for call to action `line`: the kit's close.js with the line baked in. */
+/** The close module; `from` is the ground of the frame before it, so the close's white comes up from it (close.js GROUND_RAMP). */
+export const closeModule = (line, from = null) => [
+  "// The close (EX3-95): the kit's, with this reel's call to action. Written by code; never edit.",
+  "import { closeFrame } from '../kit/close.js';",
+  '',
+  from && from !== 'paper' ? `export default closeFrame(${JSON.stringify(line)}, { from: ${JSON.stringify(from)} });` : `export default closeFrame(${JSON.stringify(line)});`,
+  '',
+].join('\n');
 
 /** Write the close's module and sound events for storyboard frame `f` of the project at `root`. */
-export function writeClose(root, f) {
+export function writeClose(root, f, from = null) {
   const dir = join(root, 'assets', 'frames');
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${f.id}.js`), CLOSE_MODULE);
+  writeFileSync(join(dir, `${f.id}.js`), closeModule(chosenCta(root), from));
   writeFileSync(join(dir, `${f.id}.events.json`), `${JSON.stringify(CLOSE_EVENTS, null, 1)}\n`);
+}
+
+/** The heading of the close's line in SCRIPT.md (script-format: `## Line N — label (Frame N)`). */
+export const CLOSE_LINE_HEADING = `## Line ${CLOSE_FRAME} — Close (Frame ${CLOSE_FRAME})`;
+
+/**
+ * SCRIPT.md with frame 8's line set to call to action `line`, spoken (no emoji), in the same shape as
+ * every other line: whatever frame 8 section was there is replaced, and the line goes after the last
+ * frame's section (before any section that is not a frame's). Idempotent.
+ */
+export function scriptWithClose(script, line) {
+  const lines = String(script ?? '').replace(/\s+$/, '').split(/\r?\n/);
+  const frameOf = (l) => /^##\s+.*\(\s*frame\s+(\d+)\s*\)/i.exec(l)?.[1];
+  const kept = [];
+  let skipping = false;
+  for (const l of lines) {
+    if (/^#{1,2}\s/.test(l)) skipping = Number(frameOf(l)) === CLOSE_FRAME;
+    if (!skipping) kept.push(l);
+  }
+  while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+  // after the last frame section: at the first non-frame `## ` heading that follows one
+  let at = kept.length;
+  let lastFrame = -1;
+  kept.forEach((l, i) => {
+    if (frameOf(l) !== undefined) lastFrame = i;
+  });
+  if (lastFrame >= 0) {
+    const next = kept.findIndex((l, i) => i > lastFrame && /^#{1,2}\s/.test(l));
+    if (next >= 0) at = next;
+  }
+  const before = kept.slice(0, at);
+  while (before.length && !before[before.length - 1].trim()) before.pop();
+  const after = kept.slice(at);
+  const block = [CLOSE_LINE_HEADING, '', `    ${spokenCta(line)}`];
+  return `${[...before, ...(before.length ? [''] : []), ...block, ...(after.length ? ['', ...after] : [])].join('\n')}\n`;
+}
+
+/** Put the project's call to action into its SCRIPT.md as frame 8's line (before the voice is made). */
+export function writeCloseLine(root) {
+  const file = join(root, 'SCRIPT.md');
+  if (!existsSync(file)) return null;
+  const line = chosenCta(root);
+  const before = readFileSync(file, 'utf8');
+  const next = scriptWithClose(before, line);
+  if (next !== before) writeFileSync(file, next);
+  return line;
 }
 
 /** The opener is frame 1 (EX3-102): the bank's opener, landing on the AI 101 card (hx-6). */

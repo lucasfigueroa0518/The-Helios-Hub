@@ -235,8 +235,9 @@ export type ReelTest = {
  * The whole reel as a viewer meets it (UNDERSTANDING.md Step 2), built from STORYBOARD.md and SCRIPT.md:
  * per beat, the `scene:` line (what a viewer sees), each shot's subject in plain nouns (an entity id
  * becomes what the entity is, from the anchor scene), the voice (SCRIPT.md's line,
- * else the storyboard's `voiceover:`) and the words on screen (4.3: the opener's wordmark, frame 3's
- * hand-off card, the dictionary card on the frame with `definition:`); frame 8 ends on the logo.
+ * else the storyboard's `voiceover:`) and the words on screen (4.3: the opener's wordmark and frame 3's
+ * hand-off card; no reel has the dictionary card since 2026-11-28); frame 8 ends on the logo, and its
+ * line (code's call to action, never teaching content) is described, never quoted.
  * Never the shots' `why`, a cast list, the anchor scene's "stands for" or the mapping. With
  * `standIn`, the term is that word everywhere.
  */
@@ -252,7 +253,7 @@ export function reelTestMarkdown(input: { storyboard: string; script: string; te
   for (let n = 1; n <= 8; n += 1) {
     out.push(`## Beat ${n}`, '');
     if (n === 8) {
-      out.push('The video ends on the Helios logo.', '');
+      out.push("The video ends on the Helios logo. Its last spoken line points to the post's caption; it is not part of the lesson.", '');
       continue;
     }
     const block = blocks.get(n) ?? '';
@@ -275,11 +276,6 @@ export function reelTestMarkdown(input: { storyboard: string; script: string; te
     }
     if (n === 1) out.push('Words on screen: "AI 101".');
     if (n === 3) out.push(`Words on screen: a card that reads "today's AI Lesson: ${shown}".`);
-    const definition = blockField(block, 'definition');
-    if (definition) {
-      const pos = blockField(block, 'part_of_speech');
-      out.push(`Words on screen: a dictionary card: "${shown}"${pos ? ` (${pos})` : ''}: ${say(definition)}`);
-    }
     const voice = spoken.get(n) ?? blockField(block, 'voiceover');
     out.push(voice ? `Voice: ${say(voice)}` : 'Voice: (none)');
     out.push('');
@@ -486,8 +482,8 @@ export const DIAGNOSER_INSTRUCTIONS = [
   'For each finding, name two things:',
   "(a) the first beat where the viewer's understanding diverged from the answer key. That is often earlier than the beat where the error surfaced: read the beat notes in order and find where the wrong idea first appears.",
   '(b) the root cause, exactly one of:',
-  "- definition: beat 2's or beat 5's wording of what the term is, an untrue line there included;",
-  '- mapping: the analogy\'s lines call a part inconsistently;',
+  "- definition: beat 2's sentence saying what the term is, an untrue line there included;",
+  '- mapping: the analogy\'s lines or beat 5\'s pairs call a part inconsistently;',
   '- missing_beat: a step never shown or said;',
   '- wording: jargon, ear-ambiguity, a pronoun with no clear referent, or a line elsewhere that is untrue, or whose plain words a newcomer would take, at their everyday meaning, to say something untrue;',
   '- order: a thing used before it is introduced;',
@@ -897,13 +893,13 @@ export async function judgeReader(input: JudgeInput): Promise<UnderstandingFindi
   for (const b of answers.beats) {
     for (const c of b.could_not_follow) out.minor.push({ text: `Beat ${b.beat}, ${reader}: could not follow "${c.quote}"${c.why ? ` (${c.why})` : ''}.`, beat: b.beat || null });
     // The truth check (2026-11-25): the curious reader judges each line against what experts know. A line it
-    // traced to the reel is serious (beat 2 or 5 is the definition's cause); a fixed line (beats 1 and 3), or one it
+    // traced to the reel is serious (beat 2 is the definition's cause); a fixed line (beats 1 and 3), or one it
     // could not trace, is recorded only.
     for (const c of b.untrue ?? []) {
       const beat = reader === 'curious' ? quoteBeat(reelTest, c.quote) : null;
       const why = `${who} found a line untrue: "${c.quote}"${c.why ? ` (${c.why})` : ''}.`;
       const fixedLine = beat === 1 || beat === 3;
-      if (beat !== null && !fixedLine) out.serious.push({ type: 'untrue', reader, reader_quote: c.why, script_quote: c.quote, beat, cause: beat === 2 || beat === 5 ? 'definition' : DEFAULT_CAUSE.untrue, why });
+      if (beat !== null && !fixedLine) out.serious.push({ type: 'untrue', reader, reader_quote: c.why, script_quote: c.quote, beat, cause: beat === 2 ? 'definition' : DEFAULT_CAUSE.untrue, why });
       else out.minor.push({ text: `${why} (${fixedLine ? 'a fixed line' : 'no quoted line from the video behind it'}: recorded, not fixed)`, beat: beat ?? (b.beat || null) });
     }
   }

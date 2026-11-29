@@ -225,6 +225,10 @@ export function ensureOpener(root, rand = Math.random) {
   const key = chosenOpener(root);
   if (key) return key;
   if (existsSync(join(root, 'assets', 'frames', '01-opener.js'))) return null;
+  // No opener frame (settings opener_on false, 2026-11-28): nothing to draw.
+  const board = join(root, 'STORYBOARD.md');
+  const plan = existsSync(board) ? readFileSync(board, 'utf8') : '';
+  if (/^##\s*Frame\s+\d/m.test(plan) && !/^##\s*Frame\s+1\b/m.test(plan)) return null;
   // the hero's kind is the storyboard's (`- hero: <id> — object`): an object-led reel draws only
   // from the openers that never touch a critter hero (EX3-111), and the choice records it
   const sb = join(root, 'STORYBOARD.md');

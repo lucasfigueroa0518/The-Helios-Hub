@@ -79,6 +79,85 @@ const attrs = (o) =>
 export const el = (tag, o = {}, inner = '') => `<${tag} ${attrs(o)}>${inner}</${tag}>`;
 export const g = (o, inner) => el('g', o, Array.isArray(inner) ? inner.join('') : inner);
 
+// ── Layers that are not depth: labels on top, light under its subject ───────────────────────
+/** A name tag or call-out on a thing goes on the label layer: drawn above every object (liftLayers). */
+export const labelLayer = (svg) => (svg ? g({ 'data-layer-lift': 'label' }, svg) : '');
+const OPEN_RE = /<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+/** The g attributes a lifted part carries from its old ancestors (its place, size and fade; not a
+ *  blur or a tag). */
+const carried = (a) => a.replace(/\s(filter|data-[\w-]+|id|class)="[^"]*"/g, '');
+/** Labels above every object, glows under their subject, in one pass (motion.js frame() runs it).
+ *  Label-layer groups (labelLayer, labelFor) move to the end, keeping their ancestors' transform and
+ *  fade; a glow drawn after a lens picture moves under its items. Idempotent. @param {string} svg */
+export function liftLayers(svg) {
+  svg = String(svg ?? '');
+  if (!/data-layer-lift="label"|data-light="glow"/.test(svg)) return svg;
+  const doc = svg.match(/^(\s*<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>)([\s\S]*)(<\/svg>\s*)$/);
+  if (doc) return doc[1] + liftLayers(doc[2]) + doc[3];
+  const stack = [];
+  const cuts = []; // { a, b, kind, chain, parent }
+  let slot = null; // { at (insert index), parent }
+  OPEN_RE.lastIndex = 0;
+  let m;
+  while ((m = OPEN_RE.exec(svg))) {
+    const [all, close, tag, at, self] = m;
+    if (close) {
+      const top = stack.pop();
+      if (top && top.lift) cuts.push({ a: top.start, b: m.index + all.length, kind: top.lift, chain: top.chain, parent: top.parent });
+      continue;
+    }
+    if (self) {
+      if (tag === 'g' && /data-under-light="1"/.test(at) && !slot) slot = { at: m.index, end: m.index + all.length, parent: stack.length ? stack[stack.length - 1].start : -1, selfClosing: true };
+      continue;
+    }
+    const inDefs = stack.some((e) => e.tag !== 'g' && e.tag !== 'svg');
+    const lifting = stack.some((e) => e.lift);
+    let lift = null;
+    if (tag === 'g' && !inDefs && !lifting) {
+      if (/data-layer-lift="label"/.test(at)) lift = 'label';
+      else if (/data-light="glow"/.test(at)) lift = 'glow';
+    }
+    if (tag === 'g' && /data-under-light="1"/.test(at) && !slot) slot = { at: m.index + all.length, parent: stack.length ? stack[stack.length - 1].start : -1, inner: true };
+    stack.push({ tag, attrs: at, start: m.index, lift, chain: stack.filter((e) => e.tag === 'g').map((e) => carried(e.attrs)), parent: stack.length ? stack[stack.length - 1].start : -1 });
+  }
+  const labels = cuts.filter((c) => c.kind === 'label');
+  // a glow sinks only into a slot of the same parent, drawn before it (the lens picture it lights)
+  const glows = cuts.filter((c) => c.kind === 'glow' && slot && c.a > slot.at && c.parent === parentOfSlot(svg, slot));
+  if (!labels.length && !glows.length) return svg;
+  const moved = [...labels, ...glows].sort((x, y) => x.a - y.a);
+  const wrap = (c) => c.chain.reduceRight((inner, a) => (a.trim() ? `<g${a}>${inner}</g>` : inner), svg.slice(c.a, c.b));
+  let out = '';
+  let i = 0;
+  const glowSvg = glows.map((c) => svg.slice(c.a, c.b)).join('');
+  let sunk = !glowSvg;
+  for (const c of moved) {
+    if (!sunk && slot.at >= i && slot.at <= c.a) {
+      out += svg.slice(i, slot.at) + glowSvg;
+      i = slot.at;
+      sunk = true;
+    }
+    out += svg.slice(i, c.a);
+    i = c.b;
+  }
+  out += svg.slice(i);
+  return out + labels.map(wrap).join('');
+}
+/** The parent (its start index) of the lens picture that holds an under-light slot. */
+function parentOfSlot(svg, slot) {
+  const stack = [];
+  OPEN_RE.lastIndex = 0;
+  let m;
+  let lensParent = -1;
+  while ((m = OPEN_RE.exec(svg)) && m.index < slot.at) {
+    const [, close, , at, self] = m;
+    if (close) { stack.pop(); continue; }
+    if (self) continue;
+    if (/data-lensed="1"/.test(at)) lensParent = stack.length ? stack[stack.length - 1] : -1;
+    stack.push(m.index);
+  }
+  return lensParent;
+}
+
 /** A def id from its content (FNV-1a): the same def always gets the same id. */
 function hid(kind, content) {
   let h = 0x811c9dc5;

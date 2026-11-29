@@ -172,8 +172,10 @@ const STATES = {
 const D_EYES = [[74, 96, -1], [126, 96, 1]];
 const cls = (c) => (c ? ` class="${c}"` : '');
 
-/** One D eye (critter_d.py eye(), pupils plain): the white, the pupil, the lids, a crescent. */
-function dEye(cx, cy, side, m, color, s, { blink = null, look = '', eyew = WHITE, gaze = null } = {}) {
+/** One D eye (critter_d.py eye(), pupils plain): the white, the pupil, the lids, a crescent.
+ *  `safe` (critter(), every reel drawing): the mood's lids and crescent stop short of the pupil and
+ *  are clipped to the eye white (safeLids); `keep` an explicit lid (a blink) still shuts the eye. */
+function dEye(cx, cy, side, m, color, s, { blink = null, look = '', eyew = WHITE, gaze = null, safe = false, keep = 0 } = {}) {
   const o = [`<g${cls(blink?.cls)}${blink?.tf ? ` transform="${blink.tf(cx, cy)}"` : ''}>`];
   const [px, py] = m.p;
   const rx = 20 * s;
@@ -182,18 +184,89 @@ function dEye(cx, cy, side, m, color, s, { blink = null, look = '', eyew = WHITE
   o.push(`<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="${eyew}"></ellipse>`);
   const gz = gaze ? ` transform="translate(${f(gaze[0])} ${f(gaze[1])})"` : '';
   o.push(`<g${cls(look)}${gz}><circle cx="${f(cx + px * 0.8)}" cy="${f(cy + py * 0.8)}" r="${f(r)}" fill="${INK}"></circle></g>`);
-  const [lo, li] = m.lid;
+  let [lo, li] = m.lid;
+  let cr = m.cr ? 1 : 0;
+  const R = side < 0;
+  if (safe) {
+    const pup = { x: cx + px * 0.8 + (gaze ? gaze[0] : 0), y: cy + py * 0.8 + (gaze ? gaze[1] : 0), r };
+    const L = safeLids({ cx, cy, rx, ry, R, pup, lo, li, low: 0, cr, curve: 0, s, crRx: rx * 1.45 });
+    [lo, li, cr] = [Math.max(L.lo, keep), Math.max(L.li, keep), L.cr];
+  }
+  const lids = [];
   if (lo > 0 || li > 0) {
     const y0 = cy - ry - 3;
     const H = 2 * ry + 6;
     const [yl, yr] = side < 0 ? [y0 + lo * H, y0 + li * H] : [y0 + li * H, y0 + lo * H];
     const xl = cx - rx - 4;
     const xr = cx + rx + 4;
-    o.push(`<polygon points="${f(xl)},${f(y0 - 2)} ${f(xr)},${f(y0 - 2)} ${f(xr)},${f(yr)} ${f(xl)},${f(yl)}" fill="${color}"></polygon>`);
+    lids.push(`<polygon points="${f(xl)},${f(y0 - 2)} ${f(xr)},${f(y0 - 2)} ${f(xr)},${f(yr)} ${f(xl)},${f(yl)}" fill="${color}"></polygon>`);
   }
-  if (m.cr) o.push(`<ellipse cx="${f(cx)}" cy="${f(cy + ry * 1.05)}" rx="${f(rx * 1.45)}" ry="${f(ry * 0.82)}" fill="${color}"></ellipse>`);
+  if (cr > 0.001) lids.push(`<ellipse cx="${f(cx)}" cy="${f(cy + ry * (2.05 - cr))}" rx="${f(rx * 1.45)}" ry="${f(ry * 0.82)}" fill="${color}"></ellipse>`);
+  o.push(safe ? eyeClipped(cx, cy, rx, ry, lids.join('')) : lids.join(''));
   o.push('</g>');
   return o.join('');
+}
+
+/**
+ * The face rule (critter D in every reel): a mood's lids and crescents shape the eye, never hide
+ * it. The upper lid stops above the pupil, the lower lid and the crescent below it, so the pupil
+ * is always whole; a blink (an explicit lid, or the life layer's) is the one thing that shuts the
+ * eye. Returns { lo, li, low, cr } scaled down just enough (the shape keeps its slant and curve).
+ * pup { x, y, r }: the drawn pupil. curve: the upper lid's sag in px at full depth.
+ */
+function safeLids({ cx, cy, rx, ry, R, pup, lo, li, low = 0, cr = 0, curve = 0, crRx = rx * 1.45 }) {
+  const GAP = 1.5;
+  const y0 = cy - ry - 3;
+  const y1 = cy + ry + 3;
+  const H = 2 * ry + 6;
+  const xl = cx - rx - 4;
+  const xr = cx + rx + 4;
+  const xs = [-1, -0.7, -0.4, 0, 0.4, 0.7, 1].map((k) => [pup.x + k * pup.r, Math.sqrt(Math.max(0, 1 - k * k)) * pup.r]);
+  const upperOk = (a, b) => {
+    const [yl, yr] = R ? [y0 + a * H, y0 + b * H] : [y0 + b * H, y0 + a * H];
+    const sag = curve * Math.min(1, Math.max(a, b) * 4);
+    return xs.every(([x, h]) => {
+      const u = Math.max(0, Math.min(1, (x - xl) / (xr - xl)));
+      return yl + (yr - yl) * u + 2 * u * (1 - u) * sag <= pup.y - h - GAP;
+    });
+  };
+  const lowerOk = (v) => {
+    const yb = y1 - v * H;
+    return xs.every(([x, h]) => {
+      const u = Math.max(0, Math.min(1, (x - xl) / (xr - xl)));
+      return yb - 2 * u * (1 - u) * v * 8 >= pup.y + h + GAP;
+    });
+  };
+  const ryc = ry * 0.82;
+  const crOk = (c) => {
+    const ccy = cy + ry * (2.05 - c);
+    return xs.every(([x, h]) => {
+      const d = (x - cx) / crRx;
+      if (Math.abs(d) >= 1) return true;
+      return ccy - ryc * Math.sqrt(1 - d * d) >= pup.y + h + GAP;
+    });
+  };
+  const shrink = (ok, hi) => {
+    if (hi <= 0.001 || ok(1)) return 1;
+    let a = 0;
+    let b = 1;
+    for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
+    return a;
+  };
+  const ku = shrink((k) => upperOk(lo * k, li * k), Math.max(lo, li));
+  const kl = shrink((k) => lowerOk(low * k), low);
+  const kc = shrink((k) => crOk(cr * k), cr);
+  return { lo: lo * ku, li: li * ku, low: low * kl, cr: cr * kc };
+}
+
+/** Lid and crescent shapes clipped to their eye white: nothing of a mood paints onto the face (a
+ *  lit or shaded body would show it as a band). The clip is named by its geometry, so every
+ *  critter shares it. */
+function eyeClipped(cx, cy, rx, ry, inner) {
+  if (!inner) return '';
+  const key = `hx-eye-${[cx, cy, rx, ry].map((v) => f(v).replace('-', 'm').replace('.', 'p')).join('-')}`;
+  const [a, b] = [rx + 0.6, ry + 0.6];
+  return `<clipPath id="${key}"><path d="M${f(cx - a)} ${f(cy)}a${f(a)} ${f(b)} 0 1 0 ${f(2 * a)} 0a${f(a)} ${f(b)} 0 1 0 ${f(-2 * a)} 0Z"></path></clipPath><g clip-path="url(#${key})">${inner}</g>`;
 }
 
 /** One D arm (critter_d.py arm()) from a pose, in the tile: side −1 left, +1 right. */
@@ -209,11 +282,15 @@ function dArm(pose, side, c = '', extra = '') {
 
 /** The eye shape keys only the added moods and the acting track use (the ten draw as before). */
 const isX = (m) => m.low != null || m.curve != null || m.ey != null || m.pr != null || m.lidR != null || typeof m.cr === 'number' || m.sq != null;
-const ACT = actingSystem({ moods: D_MOODS, poses: D_ARM_POSES, states: STATES, alias: (m) => dMood(m), known: (m) => !!D_MOODS[m] || !!MOODS[m] });
+/** The moods as the reels draw them (critter(), actingAt): D's table, with 'focused' re-drawn so it
+ *  reads as attention, not a glare (open, arched lids a little lowered, full pupils on the task). The
+ *  reference sheets (critterTile) keep D's own drawing. */
+const REEL_MOODS = { ...D_MOODS, focused: { p: [0, 4], lid: [0.16, 0.16], curve: -0.35, cr: false, es: [1, 1], tilt: 0, arms: ['down', 'chin'], pr: 0.92 } };
+const ACT = actingSystem({ moods: REEL_MOODS, poses: D_ARM_POSES, states: STATES, alias: (m) => dMood(m), known: (m) => !!D_MOODS[m] || !!MOODS[m] });
 
 /** One D eye from a face vector (acting.js FACE_VEC): the white, a pupil kept inside it, curved
  *  upper lids, a lower lid and a crescent, all in the body colour; nothing above or below the eye. */
-function dEyeV(cx, cy, side, F, color, eyew, gaze = null, hk = {}) {
+function dEyeV(cx, cy, side, F, color, eyew, gaze = null, hk = {}, { safe = false, keep = 0 } = {}) {
   const R = side < 0;
   const s = R ? F.esl : F.esr;
   const rx = 20 * s;
@@ -227,22 +304,34 @@ function dEyeV(cx, cy, side, F, color, eyew, gaze = null, hk = {}) {
   const e = Math.hypot(dx / ax, dy / ay);
   if (e > 1) { dx /= e; dy /= e; }
   o.push(`<g${cls(hk.look)}><circle cx="${f(cx + dx)}" cy="${f(cy + dy)}" r="${f(r)}" fill="${INK}"></circle></g>`);
-  const [lo, li] = R ? [F.lo, F.li] : [F.ro, F.ri];
+  let [lo, li] = R ? [F.lo, F.li] : [F.ro, F.ri];
+  let low = F.low;
+  let cr = F.cr;
+  if (safe) {
+    // the held face is capped; the life layer's blink (F.blink) and an explicit lid still shut it
+    const b = Math.max(0, Math.min(1, F.blink ?? 0));
+    const held = (v) => (b < 0.999 ? Math.max(0, Math.min(1, (v - b) / (1 - b))) : 0);
+    const L = safeLids({ cx, cy, rx, ry, R, pup: { x: cx + dx, y: cy + dy, r }, lo: held(lo), li: held(li), low: Math.max(0, low - b * 0.2), cr, curve: F.curve * 28 * s, crRx: Math.min(rx * 1.45, 29) });
+    const back = (v) => Math.max(v + (1 - v) * b, keep);
+    [lo, li, low, cr] = [back(L.lo), back(L.li), L.low + b * 0.2, L.cr];
+  }
   const xl = cx - rx - 4;
   const xr = cx + rx + 4;
   const H = 2 * ry + 6;
+  const lids = [];
   if (lo > 0.001 || li > 0.001) {
     const y0 = cy - ry - 3;
     const [yl, yr] = R ? [y0 + lo * H, y0 + li * H] : [y0 + li * H, y0 + lo * H];
     const sag = F.curve * 28 * s * Math.min(1, Math.max(lo, li) * 4);
-    o.push(`<path d="M${f(xl)} ${f(y0 - 2)} H${f(xr)} V${f(yr)} Q${f(cx)} ${f((yl + yr) / 2 + sag)} ${f(xl)} ${f(yl)} Z" fill="${color}"></path>`);
+    lids.push(`<path d="M${f(xl)} ${f(y0 - 2)} H${f(xr)} V${f(yr)} Q${f(cx)} ${f((yl + yr) / 2 + sag)} ${f(xl)} ${f(yl)} Z" fill="${color}"></path>`);
   }
-  if (F.low > 0.001) {
+  if (low > 0.001) {
     const y1 = cy + ry + 3;
-    const yb = y1 - F.low * H;
-    o.push(`<path d="M${f(xl)} ${f(y1 + 2)} H${f(xr)} V${f(yb)} Q${f(cx)} ${f(yb - F.low * 8)} ${f(xl)} ${f(yb)} Z" fill="${color}"></path>`);
+    const yb = y1 - low * H;
+    lids.push(`<path d="M${f(xl)} ${f(y1 + 2)} H${f(xr)} V${f(yb)} Q${f(cx)} ${f(yb - low * 8)} ${f(xl)} ${f(yb)} Z" fill="${color}"></path>`);
   }
-  if (F.cr > 0.001) o.push(`<ellipse cx="${f(cx)}" cy="${f(cy + ry * (2.05 - F.cr))}" rx="${f(Math.min(rx * 1.45, 29))}" ry="${f(ry * 0.82)}" fill="${color}"></ellipse>`);
+  if (cr > 0.001) lids.push(`<ellipse cx="${f(cx)}" cy="${f(cy + ry * (2.05 - cr))}" rx="${f(Math.min(rx * 1.45, 29))}" ry="${f(ry * 0.82)}" fill="${color}"></ellipse>`);
+  o.push(safe ? eyeClipped(cx, cy, rx, ry, lids.join('')) : lids.join(''));
   o.push('</g>');
   return o.join('');
 }
@@ -272,13 +361,6 @@ function dArmPts(pts) {
   const [[a, b], [cx, cy], [e, gg]] = armQuadTile(pts);
   return `<g><path d="M${f(a)} ${f(b)} Q${f(cx)} ${f(cy)} ${f(e)} ${f(gg)}" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round"></path>`
     + `<circle cx="${f(e)}" cy="${f(gg)}" r="12" fill="${INK}"></circle></g>`;
-}
-
-/** A face vector with main's explicit lid (a blink) on top. */
-function applyLid(F, opts) {
-  if (opts.lid == null) return F;
-  const lv = Number(opts.lid) || 0;
-  return { ...F, lo: Math.max(F.lo, lv), li: Math.max(F.li, lv), ro: Math.max(F.ro, lv), ri: Math.max(F.ri, lv) };
 }
 
 /** A face vector for a mood name (actingAt's face for a held mood at full intensity, no life). */
@@ -634,13 +716,15 @@ export function critter(x, y, opts = {}) {
 
   // the D mood, with main's explicit face options on top (a blink, a gaze, a pupil size); an
   // acting pose (actingAt) or an added mood draws from its face vector
-  const m = { ...D_MOODS[dMood(opts.mood)] };
+  // (the reel's moods: REEL_MOODS; the safe face rule, safeLids, holds for every mood)
+  const m = { ...REEL_MOODS[dMood(opts.mood)] };
   const F = opts.face ?? (isX(m) ? faceOf(dMood(opts.mood)) : null);
   const clamp = (v) => Math.max(0, Math.min(1, v));
+  let keep = [0, 0];
   if (opts.lid != null) {
     const lv = Number(opts.lid) || 0;
     const t = (Number(opts.lidTilt) || 0) * 0.02;
-    m.lid = [clamp(Math.max(m.lid[0], lv) - t), clamp(Math.max(m.lid[1], lv) + t)];
+    keep = [clamp(lv - t), clamp(lv + t)];
   }
   if (opts.pr != null) m.small = Number(opts.pr) < 0.42;
   const lk = opts.look;
@@ -664,7 +748,7 @@ export function critter(x, y, opts = {}) {
   const bodyTile = g({ 'data-part': 'body' }, tileOpen + legSvg + BODY_TILE(color, edge) + '</g></g>');
   const faceTile = [];
   if (!back) {
-    D_EYES.forEach(([cx, cy, side], i) => faceTile.push(F ? dEyeV(cx, cy, side, applyLid(F, opts), color, eyew, gaze) : dEye(cx, cy, side, m, color, m.es[i], { eyew, gaze })));
+    D_EYES.forEach(([cx, cy, side], i) => faceTile.push(F ? dEyeV(cx, cy, side, F, color, eyew, gaze, {}, { safe: true, keep: Math.max(...keep) }) : dEye(cx, cy, side, m, color, m.es[i], { eyew, gaze, safe: true, keep: Math.max(...keep) })));
     if (W.bowtie) faceTile.push(bowtieSvg(bname));
   }
   if (W.head && !(back && W.head === 'glasses')) faceTile.push(headSvg(W.head, bname, W.headTone));
@@ -683,7 +767,10 @@ export function critter(x, y, opts = {}) {
   const arm = (side, i) => g({ 'data-part': `arm-${side}` }, drawArm(sol.quads[i], shoulderOf(sol.quads[i])));
   const holdSides = hold ? ['both', 'l', 'r'].filter((sd) => hold[sd]) : [];
   const inside = (i) => Math.abs(sol.hands[i][0]) < 62;
-  const hidden = (sd) => back && (sd === 'both' || front.includes(sd) || inside(sd === 'l' ? 0 : 1));
+  // seen from behind, the hand doing the action (sent to a reach or a point: act()'s `reaching`)
+  // is drawn over the body, so the body never hides what that hand does
+  const acting = (sd) => back && sd !== 'both' && Array.isArray(o.reaching) && o.reaching.includes(sd);
+  const hidden = (sd) => back && !acting(sd) && (sd === 'both' || front.includes(sd) || inside(sd === 'l' ? 0 : 1));
   const holdsOf = (pick) => {
     const hs = holdSides.filter(pick);
     return hs.length ? drawHolds(C, sol, Object.fromEntries(hs.map((sd) => [sd, hold[sd]])), { tilt, L, body }) : '';
@@ -694,14 +781,15 @@ export function critter(x, y, opts = {}) {
   const under = [];
   const over = [];
   if (back) {
-    ['l', 'r'].forEach((side, i) => { if (front.includes(side)) under.push(arm(side, i)); });
+    ['l', 'r'].forEach((side, i) => { if (front.includes(side) && !acting(side)) under.push(arm(side, i)); });
     under.push(holdsOf(hidden));
-    if (W.hand) under.push(handProp);
+    if (W.hand && !acting('r')) under.push(handProp);
   }
   const bodySvg = bodyTile;
   if (back) {
-    ['l', 'r'].forEach((side, i) => { if (!front.includes(side)) over.push(arm(side, i)); });
+    ['l', 'r'].forEach((side, i) => { if (!front.includes(side) || acting(side)) over.push(arm(side, i)); });
     over.push(face);
+    if (W.hand && acting('r')) over.push(handProp);
   } else {
     over.push(face);
     ['l', 'r'].forEach((side, i) => over.push(arm(side, i)));
@@ -726,6 +814,15 @@ export function critter(x, y, opts = {}) {
     // the hands on screen and what they hold, for the checks (try.mjs handProblems)
     const onScreen = toScreen(x, y, o);
     tag['data-hands'] = sol.hands.map((h) => onScreen(h).map(r2).join(' ')).join(' ');
+    // a hand sent to a reach it cannot get to (D's stub stops it short): how far short, screen px,
+    // so a check can see a held tool or a placed thing that would act with no hand on it
+    const short = ['l', 'r'].map((sd, i) => {
+      const q = sol.requested?.[i];
+      const going = Array.isArray(o.reaching) && o.reaching.includes(sd);
+      const d = going && q ? dist(q, sol.hands[i]) * s : 0;
+      return d > 16 ? `${sd}:${Math.round(d)}` : '';
+    }).filter(Boolean);
+    if (short.length) tag['data-hand-short'] = short.join(' ');
     if (holdSides.length) tag['data-holds'] = holdSides.join(' ');
   }
   if (who) {

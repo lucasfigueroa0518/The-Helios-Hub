@@ -149,11 +149,11 @@ export type AnalogyCandidate = {
   actor?: string;
 };
 
-/** Jev's whole-analogy gates per candidate (explainers-analogy-gates-v3, EX4-192), in question order. */
-export const ANALOGY_GATE_KEYS = ['false_cause', 'missing_step', 'is_the_system', 'real_names'] as const;
+/** Jev's whole-analogy gates per candidate (explainers-analogy-gates-v4, EX4-192; Teaching 2.0), in question order. */
+export const ANALOGY_GATE_KEYS = ['false_cause', 'is_the_system', 'real_names', 'lost_opening', 'loose_detail', 'no_layer', 'misread_word'] as const;
 export type AnalogyGateKey = (typeof ANALOGY_GATE_KEYS)[number];
-/** The two gates that judge truth against the Lesson (with the per-row check); the fallback ranks on them first. */
-export const ANALOGY_TRUTH_KEYS = ['false_cause', 'missing_step'] as const;
+/** The gate that judges truth against the Lesson (with the per-row check); the fallback ranks on it first. */
+export const ANALOGY_TRUTH_KEYS = ['false_cause'] as const;
 /**
  * Jev's probability of "yes" per gate; a candidate fails a gate at or above ANALOGY_GATE_MAX. `rows` is the
  * per-row false-part probability (explainers-analogy-row-gate-v1), in mapping order. Notes from gates v1/v2 hold
@@ -172,9 +172,9 @@ export type AnalogyTry = {
 
 /** Jev's comparison of two passing candidates, asked twice with the order swapped (EX3-124). */
 export type AnalogyComparison = {
-  /** p(the first is more repeatable than the second), the first order. */
+  /** p(the first teaches a newcomer more clearly than the second), the first order. */
   first_over_second: number;
-  /** p(the second is more repeatable than the first), the swapped order. */
+  /** p(the second teaches a newcomer more clearly than the first), the swapped order. */
   second_over_first: number;
   /** (first_over_second + 1 − second_over_first) / 2: the first wins at 0.5 or more. */
   first_score: number;

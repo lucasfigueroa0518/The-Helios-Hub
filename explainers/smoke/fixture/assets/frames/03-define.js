@@ -1,11 +1,10 @@
-// Smoke fixture, frame 3 (define): the kit's dictionary card in the top half, filling in word by
-// word on its voice times and staying (EX3-80); a visual of the definition below it.
+// Smoke fixture, frame 3 (define): a visual of the definition, timed to the voice's words. No
+// dictionary card (unused since 2026-11-28): the frame keeps its captions.
 
 import { scope } from '../kit/draw.js';
 import { iso } from '../kit/core.js';
 import { stamp, sheet as paperSheet } from '../kit/examples.js';
 import { twos, frame } from '../kit/motion.js';
-import { dictionaryCard } from '../kit/cards.js';
 
 const GROUND = 'paper';
 const DEFINITION = 'Prompt caching is when a model provider saves the repeated start of your prompt, so later requests reuse it instead of reading it again.';
@@ -27,7 +26,6 @@ export default {
       paperSheet(P, 0, 0, 380, 300),
       stamp(P, s, 40, 30, 5 + z, 300, 160, 60, { squash: 0.25 * Math.max(press(SAVES_AT), press(REUSE_AT)) }),
     ];
-    return frame(t, { camera: { zoom: 1 }, pivot: [540, 1250], cell: 84 }, parts)
-      + dictionaryCard(t, { headword: 'prompt caching', pos: 'noun', words: WORDS }).svg;
+    return frame(t, { camera: { zoom: 1 }, pivot: [540, 1250], cell: 84 }, parts);
   },
 };

@@ -668,14 +668,18 @@ export function chatBubble(text, x, y, { from = 'user', maxW = 400, size = 34, p
  * highlight, the island and status icons, the chat header `title` (≥ 30px; '' for none) over a
  * hairline, then `messages` stacked down the screen ([{ text, from, progress, typing, meta }]) and
  * `children` on top (an SVG string, or a function of the screen rect { x, y, w, h, top, bottom,
- * left, right, next } returning SVG). `fade` (default true) dissolves the lower third into the
- * paper, as in the still, so keep what must be read in the top two thirds. The screen is the
- * phone's data-k="shape", so bounds.mjs keeps its text on the screen.
+ * left, right, next } returning SVG). Everything on the screen is clipped to the screen's rounded
+ * rect. `input` draws the message field at the foot of the screen: { text, typed (0..1, the share of
+ * the text typed so far), sent (0..1: once the message is sent its words leave the field, which is
+ * empty again) }. `fade` (default false) dissolves the phone's lower third into the paper, for a
+ * phone that floats with nothing under it; a phone that rests on or is held by something keeps its
+ * whole body. The screen is the phone's data-k="shape", so bounds.mjs keeps its text on the screen.
  * @param {number} x @param {number} y
  * @param {{ w?: number, h?: number, title?: string, messages?: object[], children?: string | Function,
- *           fade?: boolean, bubbleSize?: number, appear?: number }} [o]
+ *           fade?: boolean, bubbleSize?: number, appear?: number,
+ *           input?: { text?: string, typed?: number, sent?: number } | null }} [o]
  */
-export function phone(x, y, { w = 380, h = 660, title = 'New chat', messages = [], children = '', fade = true, bubbleSize = null, appear = 1 } = {}) {
+export function phone(x, y, { w = 380, h = 660, title = 'New chat', messages = [], children = '', fade = false, bubbleSize = null, appear = 1, input = null } = {}) {
   const k = w / 336;
   const R = 58 * k;
   const inset = 10 * k;
@@ -716,16 +720,24 @@ export function phone(x, y, { w = 380, h = 660, title = 'New chat', messages = [
   }
   // Messages stacked down the screen.
   const bsz = Math.max(MIN_TEXT, bubbleSize ?? 34);
-  const area = { x: sx, y: sy, w: sw, h: sh, top, bottom: sy + sh - 24 * k, left: sx + 18 * k, right: sx + sw - 18 * k };
+  // the message field takes the foot of the screen when there is one
+  const fieldH = 64 * k;
+  const fieldY = sy + sh - 22 * k - fieldH;
+  const area = { x: sx, y: sy, w: sw, h: sh, top, bottom: input ? fieldY - 14 * k : sy + sh - 24 * k, left: sx + 18 * k, right: sx + sw - 18 * k };
+  const onScreen = [];
   let cy = top;
   for (const m of messages) {
     const from = m.from ?? 'user';
     const b = chatBubble(m.text ?? '', from === 'user' ? area.right : area.left, cy, { from, maxW: sw * 0.86, size: m.size ?? bsz, progress: m.progress ?? 1, typing: m.typing ?? false, meta: m.meta ?? null, surface: 'flat' });
-    out.push(b.svg);
+    onScreen.push(b.svg);
     cy += b.box.h + (m.meta ? 22 + MIN_DECOR * 1.4 : 22);
   }
   area.next = cy;
-  out.push(svgOf(typeof children === 'function' ? children(area) : children));
+  onScreen.push(svgOf(typeof children === 'function' ? children(area) : children));
+  if (input) onScreen.push(messageField(area.left, fieldY, area.right - area.left, fieldH, input, k));
+  // nothing on the screen draws past its rounded corners
+  const cid = id(`gl-s${hash(`${f(sx)},${f(sy)},${f(sw)},${f(sh)}`)}`);
+  out.push(el('defs', {}, el('clipPath', { id: cid }, el('path', { d: roundRect(sx, sy, sw, sh, sr) }))), g({ 'clip-path': `url(#${cid})` }, onScreen.join('')));
   // The glass sheen over the screen.
   out.push(el('path', { d: roundRect(sx, sy, sw, sh, sr), fill: sheen.ref, 'pointer-events': 'none' }));
   let body = out.join('');
@@ -735,6 +747,31 @@ export function phone(x, y, { w = 380, h = 660, title = 'New chat', messages = [
     body = defs(fadeG) + el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: f(x - w), y: f(y - h * 0.5), width: f(w * 3), height: f(h * 2.2) }, el('rect', { x: f(x - w), y: f(y - h * 0.5), width: f(w * 3), height: f(h * 2.2), fill: fadeG.ref })) + g({ mask: `url(#${mid})` }, body);
   }
   return pop(g({ 'data-k': 'textbox', 'data-ui': 'phone' }, body), x + w / 2, y + h / 2, appear);
+}
+
+/**
+ * A message field at (x, y), w × h: a rounded field and its send button, both inside the field's
+ * width. `text` types in by `typed` (0..1); once `sent` rises (0..1) the words lift out of the field
+ * and fade (a sent message never stays in the input), and the field is empty again.
+ */
+export function messageField(x, y, w, h, { text = '', typed = 1, sent = 0 } = {}, k = 1) {
+  const out = [];
+  const r = h / 2;
+  out.push(el('path', { d: roundRect(x, y, w, h, r), fill: pal().reply ?? T['paper-lit'], stroke: INK(), 'stroke-opacity': 0.12, 'stroke-width': f(Math.max(1, k)) }));
+  const br = h * 0.36;
+  const bx = x + w - r;
+  const by = y + h / 2;
+  out.push(el('circle', { cx: f(bx), cy: f(by), r: f(br), fill: tk('blue', 'ink') }));
+  out.push(uiIcon('send', bx - br * 0.06, by + br * 0.04, br * 1.05, { color: WHITE, sw: 2.2 }));
+  const words = String(text);
+  const n = Math.round(clamp01(typed) * words.length);
+  const gone = clamp01(sent / 0.5);
+  const size = Math.max(MIN_TEXT, h * 0.48);
+  if (n > 0 && gone < 1) {
+    const e = easeUI(gone);
+    out.push(label(words.slice(0, n), x + r * 0.7, by + size * 0.36 - e * h * 0.9, size, { color: INK(), opacity: f(1 - e) }));
+  }
+  return g({ 'data-ui': 'message-field' }, out);
 }
 
 // ── Routes and packets ──────────────────────────────────────────────────────────────────────

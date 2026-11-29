@@ -67,6 +67,8 @@ _The Explainers world kit, drawing (hx-4, visual system 4.0: Soft 3D, still 08):
 - `line()` — The color for the few line marks that remain (icons, handwriting, ticks): ink on paper, paper-lit on the stage (V-3).
 - `el(tag, o = {}, inner = '')`
 - `g(o, inner)`
+- `labelLayer(svg)` — A name tag or call-out on a thing goes on the label layer: drawn above every object (liftLayers).
+- `liftLayers(svg)` — Labels above every object, glows under their subject, in one pass (motion.js frame() runs it).
 - `defs(_old = {})`
 - `stippleShade(shapeTag, shapeAttrs, color, { x1 = 0, y1 = 0, x2 = 0, y2 = 1, from = 0, to = 1 } = {})` — Smooth shading (hx-4; it used to be riso stipple): `shape` filled with `color`, fading from `from` to `to` opacity along the given direction.
 - `ground(name = 'paper')` — The ground: `paper` the warm studio sweep (light top, a soft floor falloff low, a faint warm key-light bloom top right), `stage` the Helios premium l…
@@ -94,7 +96,7 @@ _The Explainers world kit, drawing (hx-4, visual system 4.0: Soft 3D, still 08):
 - `ring(P, s, x, y, z, r0, r1, u, { color = line() } = {})` — A pulse ring lying flat on an iso plane, at a point of contact (u: 0..1 through it).
 - `shock(x, y, u, scale = 1, rays = [[-0.95, -0.55], [-0.35, -1], [0.35, -1.05]])` — Cartoon shock marks: three short tapered strokes that pop out and fade (u: 0..1).
 - `icon(name, x, y, size = 64, { color = line(), sw = 2 } = {})` — A 24-unit line icon (Lucide style), centered at (x, y), size px wide.
-- `T` = { paper, paper-lit, paper-shade, paper-dark, paper-sweep, canvas, ink, ink-lit, ink-shade, ink-dark, text-secondary, text-tertiary, orange, orange-lit, orange-shade, orange-dark, orange-text, green, green-lit, green-shade, green-dark, yellow, yellow-lit, yellow-shade, yellow-dark, blue, blue-lit, blue-shade, blue-dark, teal, teal-lit, teal-shade, teal-dark, lilac, lilac-lit, lilac-shade, lilac-dark, red, red-lit, red-shade, red-dark, slate, slate-lit, slate-shade, slate-dark, mustard, mustard-lit… } (77 keys) — re-exported
+- `T` — re-exported, same as `TOKENS` (core.js)
 
 ## motion.js
 _The Explainers world kit (from Explainer 2.0), motion (hx-4): timing helpers and the frame every shot draws_
@@ -103,6 +105,11 @@ _The Explainers world kit (from Explainer 2.0), motion (hx-4): timing helpers an
 - `cubicBezier(x1, y1, x2, y2)` — A CSS cubic-bezier(x1, y1, x2, y2) as a curve on 0..1 (exact at both ends).
 - `E` = { linear, slam, snap, ramp-up, glide, spring, reverse, drift, ramp, inOut, in, out, world, ui } (14 keys) — Curves for in-shot animation; the named polarities (V-8) plus a cubic ease-out and an undamped-end spring for quick physical settles.
 - `seg(t, a, b, e = E.inOut)` — Progress 0..1 through [a, b], shaped by curve e.
+- `MIN_RAMP_FRAMES` = 4 — The shortest visible change, in frames at 30 fps.
+- `MIN_RAMP` = 0.13333333333333333 — MIN_RAMP_FRAMES in seconds.
+- `rampIn(t, a, len = MIN_RAMP)` — A smooth 0 → 1 step from `a` over `len` s, never shorter than MIN_RAMP.
+- `impulse(tau, amp, { freq = 2.3, damp = 7.5, rise = MIN_RAMP } = {})` — An impact's response `tau` s after it, never landing in one frame.
+- `tremble(t, { amp = 1, freq = 4, seed = 0 } = {})` — A smooth tremble or jitter offset at time t, never per-frame noise. Returns a value in about [-amp, amp].
 - `lerp(a, b, u)`
 - `L2(a, b, u)`
 - `arch(t, a, b)` — 0 → 1 → 0 over [a, b].
@@ -121,7 +128,7 @@ _The Explainers world kit (from Explainer 2.0), motion (hx-4): timing helpers an
 - `blurOf(layer, focus = 'mid')` — Kept for older callers (layer blur is no longer drawn; see lens.js dofBlur).
 - `depthProblems({ lens = null, focus } = {}, parts)` — The depth rules for a frame, as error strings (frame() throws the first; try.mjs can report them): on the isometric camera (no `lens`) there are no d…
 - `frame(t, opts = {}, parts, seam = null)` — The world frame at shot time t: the camera, then the parts.
-- `twos` — re-exported
+- `twos` — re-exported, same as `onTwos` (core.js)
 
 ## lens.js
 _The Explainers world kit, lens (hx-4.1; approved still 13 "depth & camera"): a perspective camera_
@@ -172,7 +179,7 @@ _The Explainers world kit, lens (hx-4.1; approved still 13 "depth & camera"): a 
 - `groupParts(it)` — A render item, or its `parts` as items of their own (each with the group's id and set flag).
 - `INSERT_APERTURE` = 14 — The aperture of a close or insert's implied focus: the background goes soft enough that its text reads as set.
 - `shotFocus(shot)` — A camera shot's focus: its own `focus` ({ reason, on, … }), else, for a close or an insert, the subject (2026-11-24: on a close shot the wall behind …
-- `render(P, { env = [], items: given = [], focus: rawFocus = null, aperture = 7, max = 26, shot = null, local = 0 } = {})` — Draw a shot through the lens P: `env` first, in the order given (the room: floor, walls, a backdrop seen through a window, light on the floor), then …
+- `render(P, { env = [], items: given = [], focus: rawFocus = null, aperture = 7, max = 26, shot = null, local = 0 } = {})` — Draw a shot through the lens P: `env` first, in order (the room), then `items` in depth order (paintOrder); an item may say `into: <id>` (it goes int…
 - `dedupeDefs(svg)` — Ids here are named from their content, so a gradient, clip or filter drawn by many solids is the same element many times: keep the first of each id, …
 - `byDistance(P, items)` — Items in draw order (farthest first), for tests and tools: the same order render() paints.
 - `boundsOf(it, P = null)`
@@ -180,10 +187,10 @@ _The Explainers world kit, lens (hx-4.1; approved still 13 "depth & camera"): a 
 - `paintOrder(P, list)`
     The paint order of render()'s items (4.1): farthest first by each item's `at`, corrected for
     things with extent. An item may give `bounds` (its world box; setBuilder gives its fixtures
-    theirs); two items whose boxes a plane separates are painted back to front across that plane,
-    so a long counter no longer paints over the critter in front of it, and a pin on a table's top
-    is never covered by the table; flat things that overlap lie in height order (stacked). A
-    topological sort over those pairs, ties by distance.
+    theirs); two items that can cover each other on screen and whose boxes a plane separates are
+    painted back to front across that plane; flat things that overlap lie in height order. A cycle
+    of such claims drops its weakest one and never moves an outside thing ahead. An item with
+    `into: <id>` is always painted before that item (it goes in behind its front).
     @param {any} P  @param {Array<{ it: any, i: number, d: number }>} list
 - `SAFE` = { x0, x1, y0, y1 } — The safe area (FRAME.safe): x 96–940, y 570–1600.
 - `screenBox(P, at, size)` — The screen box of a world box (corner `at`, `size` [w, d, h] cm) through the lens.
@@ -331,11 +338,16 @@ _The Explainers world kit, shots (Explainers 3.2, EX3-83; a camera only in 3.3, 
 - `SUBJECT_AT` = [518, 1085] — Where a shot puts its subject: the middle of the safe area.
 - `shotAt(t, shots)` — The shot on screen at frame time t.
 - `shotCamera(shot, local = 0, length = 3, pivot = [540, 960])` — The camera that frames `shot` at `local` seconds into it (cameraTransform semantics), for a frame whose camera pivots on `pivot` (frame()'s pivot; th…
+- `RECOMPOSE` = { fade, glide } — A same-camera shot change is a recompose, not a cut.
+- `CUT_SLIP` = 0.3 — How far a cut may slip off its cue (s).
+- `carried(id, svg, box)` — Mark an element as one thing across a frame's shots.
+- `plainCuts(fn)` — Run fn() with every shot change a plain cut on its cue; returns fn's result.
 - `shotFrame(t, shots, draw, o = {}, seam = null)`
     The frame at time t under its shot list. `draw(shot, local, i)` returns the scene's parts (an SVG
     string, a list, or, in a lens.js perspective shot, its stack { bg, mid, fg }): the same scene in
     every shot (EX3-90), framed by the active shot's camera. A shot never adds a layer or hides
-    what is in view. `o` passes through to frame() (pivot, lens); `seam` as frame().
+    what is in view. Around each change of shot the continuity rules above (RECOMPOSE, CUT_SLIP) hold
+    on their own. `o` passes through to frame() (pivot, lens); `seam` as frame().
 - `validateShots(shots, duration)` — The shot list's shape (EX3-83, EX3-90; 4.2 breakage only) as error strings, [] when good: known kinds, shots in order from 0, a crop push within MAX_…
 - `SAME_VIEW_PX` = 40 — Two crop shots whose `on` points are this close frame the same subject.
 - `JUMP_CUT_RATIO` = 2 — A cut that stays on the same subject goes in or out by at least this much on screen (4.2, Lucas: "Twice is fine"): its size at least ×2, or at most ×…
@@ -559,17 +571,20 @@ _The Explainers world kit, space (hx-4, approved stills 01, 02, 04 and 05; 4.2):
 - `plane(at, origin, u, v)` — The SVG transform that lays flat 2D drawing on any world face: local (u, v) = (1, 0) is the world vector `u` from `origin`, (0, 1) is `v` (cm; e.g.
 - `depth(x, y, z = 0)` — The draw order key of a world point (cm): larger is nearer the viewer, so it is drawn later.
 - `depthSort(items)` — Items [{ at: [x, y, z], svg, depth? }] joined back to front (stable for equal depth).
-- `sizeProblems(SIZES)` — The problems with a world's SIZES ({ id: { w, d, h } } in cm, `scale?` 'cheat' | number, `exaggerate?` a number (older name for scale), `far?`): its …
+- `sizeProblems(SIZES)` — The problems with a world's SIZES ({ id: { w, d, h } } in cm, `scale?` 'cheat' | number, `exaggerate?` a number (older name for scale), `insert?` tru…
+- `proportionProblems(SIZES)` — True scale (a net): props drawn bigger than life share one factor.
 - `sizes(SIZES)` — The world's SIZES and its helpers: `problems` (its shape, error strings), `ok`, `cm(id)` (the real size), `scale(id)` (the factor it is drawn at: 'ch…
 - `container({ clip, back = '', contents = '', front = '', ao = 0.16 } = {})` — A container drawn so its contents sit inside it: `back` (the inner walls and floor seen through the opening) and `contents` are clipped to the openin…
 - `magnifier({ from, at, r = 220, zoom = 4, draw, label = true } = {})` — A lens inset that makes a tiny thing readable without drawing it huge: the scene point `from` is shown magnified `zoom`× in a lens of radius `r` cent…
-- `CHEAT` = { readCm, max } — re-exported
-- `propScale` — re-exported
+- `CHEAT` — re-exported, same as `CHEAT` (core.js)
+- `propScale` — re-exported, same as `propScale` (core.js)
 
 ## objects.js
 _The Explainers world kit, objects and motion (4.2, PLAN turns 11–15): the real things a mechanism_
 
 - `READ_MIN` = 34 — The smallest text read in a mechanism frame (= explain.js READ_MIN; explain.js imports this module for the identity map, so the value is restated her…
+- `RIGID_TILT` = 2 — The most a rigid isometric object turns in the picture plane, in degrees.
+- `MERGE_HITS` = 0.45 — Seconds within which impacts on one object merge into one envelope.
 - `OBJECTS` = { laptop, phone, tablet, screen, server, rack, chip, database, router, cloud, document, folder, envelope, box, key, lock, card, speaker } (18 keys) — The object library: id → { states, hinge (true when it opens and closes), mass, accent (the part orange marks), label ('plate' | 'screen') }.
 - `OBJECT_IDS` = [laptop, phone, tablet, screen, server, rack, chip, database, router, cloud, document, folder, envelope, box, key, lock, card, speaker]
 - `PIN_NAMES` = [base, center, top, front, hinge] — The puppet pins every object has (`hinge` only on the objects that open).
@@ -617,13 +632,13 @@ _The Explainers world kit, objects and motion (4.2, PLAN turns 11–15): the rea
 - `slideTo(obj, to, o = {})` — slideTo(obj, to, { at, dur }): pushed along the floor to `to`: a small counter-lean first, the top lags as it accelerates and runs on as it brakes (f…
 - `lookAt(obj, target, o = {})` — lookAt(obj, target, { at, dur, amount }): the object tilts toward `target` (a point, an object or a pin; null turns it back upright) and holds there:…
 - `react(obj, kind, o = {})` — react(obj, kind, { at, dur }): a motion reaction, never a face.
-- `nod(obj, o = {})` — nod(obj, { at, times, dur }): the top tips toward the front and back, smaller each time, settling.
+- `nod(obj, o = {})` — nod(obj, { at }): one soft dip.
 - `shake(obj, o = {})` — shake(obj, { at, times, dur }): side to side about its base, smaller each swing, then settles.
 - `openHinge(obj, o = {})` — openHinge(obj, { at, dur, state }): lid, flap, cover or shackle opens: a tiny press first, an ease-out swing past open, a settle back (follow-through…
 - `closeHinge(obj, o = {})` — closeHinge(obj, { at, dur, state }): a lift first, then it swings shut accelerating, and the body takes the impact and settles.
 - `settle(obj, o = {})` — settle(obj, { at, amount }): the object takes a hit (something lands on or in it) and settles: a quick squash, a smaller stretch back, still.
 - `breathe(obj, o = {})` — breathe(obj, { at, dur, amount, period }): a moving hold: the faintest rise and fall (volume kept) and sway, so a held object never looks dead.
-- `setState(obj, state, o = {})` — setState(obj, state, { at, sound }): the object switches state at `at` (a screen lights, a box shows open); a click by default (every state flip gets…
+- `setState(obj, state, o = {})` — setState(obj, state, { at, sound }): switch state at `at`, over MIN_RAMP.
 - `setAccent(obj, level = 1, o = {})` — setAccent(obj, level, { at, dur }): its accent part eases to orange (1) or back (0): orange marks what to look at now, so it moves with the voice.
 - `courier(kind, from, to, o = {})` — courier(kind, from, to, { at, dur, label, state, startState, arc, keep, arrive, bump, accent, tone, size, trail }): the travelling element.
 - `play(t, segments = [], objects = [])` — Every object posed at t (back to front by their floor line), then the couriers and marks. Returns one SVG string.
@@ -670,7 +685,8 @@ _The Explainers world kit, glass and gloss (hx-4, approved still 10, EX3-134…1
 - `pill(text, x, y, { dot = false, color = 'orange', tone = 'glass', icon = null, size = MIN_TEXT, caps = true, tracking = 0.12, appear = 1, maxW = 640 } = {})` — A label chip centred on (x, y): Roboto 700 (tracked capitals by default) on glass (`tone: 'glass'`), on a tint of `color` (`'tint'`) or on the glossy…
 - `glassCard(x, y, w, h, { title = '', sub = '', icon = null, state = 'plain', accent = 'teal', lit = null, badge = null, appear = 1, radius = null } = {})` — A frosted glass card, top-left (x, y), w × h: a glossy tile with `icon` in `accent` top left, the title in Pragmatica, `sub` beneath in Roboto, and a…
 - `chatBubble(text, x, y, { from = 'user', maxW = 400, size = 34, progress = 1, typing = false, meta = null, surface = 'glass' } = {})` — A chat bubble. Returns { svg, box } (also usable as the svg string).
-- `phone(x, y, { w = 380, h = 660, title = 'New chat', messages = [], children = '', fade = true, bubbleSize = null, appear = 1 } = {})` — A phone, top-left at (x, y), w × h (default 380 × 660): graphite frame with a hairline and a top highlight, the island and status icons, the chat hea…
+- `phone(x, y, { w = 380, h = 660, title = 'New chat', messages = [], children = '', fade = false, bubbleSize = null, appear = 1, input = null } = {})` — A phone, top-left at (x, y), w × h (default 380 × 660): graphite frame with a hairline and a top highlight, the island and status icons, the chat hea…
+- `messageField(x, y, w, h, { text = '', typed = 1, sent = 0 } = {}, k = 1)` — A message field at (x, y), w × h: a rounded field and its send button, both inside the field's width.
 - `routeAt(points, u, { bend = 'smooth', pull = 0.5 } = {})` — { x, y, angle } at arc-length fraction u of the route through `points` (route's bend).
 - `routePath(points, { bend = 'smooth', pull = 0.5 } = {})` — The SVG path data of the route through `points`.
 - `route(points, { color = 'teal', progress = 1, glow = true, dashed = false, width = 4, bend = 'smooth', pull = 0.5, track = true, ends = true, trail = null } = {})`
@@ -702,6 +718,10 @@ _UI spacing: neighbours never closer than MIN_GAP (4.3 visual fixes, 2026-10-28)
 - `row(items, o = {})` — Items [{ w, h? }] in a row, at least MIN_GAP apart. Returns { at: [{ x, y, w, h }], width, fits } (fits: false when the row is wider than `width`).
 - `column(items, { x = 0, y = 0, gap = MIN_GAP } = {})` — Items [{ h, w? }] in a column, at least MIN_GAP apart. Returns { at, height }.
 - `clearZone(boxes, h, o = {})` — The y where a card of height h is clear of the things on screen. Returns the y.
+- `PANE_PAD` = 36 — Inner padding of a split pane (px).
+- `DIVIDER_W` = 8 — The divider's stroke between two panes (px).
+- `split({ at = (SAFE.y0 + SAFE.y1) / 2, gap = DIVIDER_W, pad = PANE_PAD } = {})` — A split screen: two panes stacked top and bottom, one divider between them. Returns: top, bottom each pane: { name, rect, safe, cx, cy, w, h }.
+- `paneSafeOf(svg, who)` — The safe area { x0, y0, x1, y1 } of the pane thing `who` is drawn in, or null.
 
 ## explain.js
 _The Explainers world kit, visual explanation (Explainers 4.1; 4.2 craft.md § 10): diagram_
@@ -723,7 +743,7 @@ _The Explainers world kit, visual explanation (Explainers 4.1; 4.2 craft.md § 1
 - `conceptChip(d, x, y, { text: str = '', h = 64, tone = 'solid', dim = 0, emph = 0, appear = 1, showIcon = true } = {})` — A concept as a capsule chip centred on (x, y): its colour, its icon and optional `text` (≥ READ_MIN). Returns { svg, box }.
 - `identityProblems(usage)` — The identity problems in a reel: one concept drawn with two icons, two colours or two shapes (the node shape and its travelling chip count as one), a…
 - `emptyShellProblems(samples)` — Containers drawn with nothing inside them, in one SVG or a frame's samples ([svg] or [{ t, svg }]).
-- `connector(reg, cid, a, b, { progress = 1, bend = 'h', dashed = false, color = null, via = [], width = 4, ends = false } = {})` — A connector from a to b ([x, y]) in a concept's colour (or `color`): a route, lit to progress.
+- `connector(reg, cid, a, b, { progress = 1, bend = 'h', dashed = false, color = null, via = [], width = 4, ends = false } = {})` — A connector from a to b in a concept's colour (or `color`): a route, lit to `progress`.
 - `travel(reg, cid, points, u, { text: str = '', h = 64, bend = 'h', trail = 0.35, hideAfter = false, tone = 'solid', emph = 0 } = {})` — A concept travelling a path ([[x, y], …]) at u (0..1): its chip (with `text`) rides the route upright with a lit trail behind it. Returns { svg, box,…
 - `queue(reg, items, x, y, { axis = 'h', gap = 18, h = 64, arrived = items.length, served = 0, from = null } = {})` — Items waiting in line: chips stacked from (x, y) along `axis`, the first in front.
 - `fan(reg, cid, paths, u, { stagger = 0.12, text: str = '', items = null, h = 60, bend = 'v', lit = true } = {})` — One item splitting into copies that travel to several targets: from `a` along each path in `paths` ([[x, y], …] each, starting at a).
@@ -763,16 +783,7 @@ _The Explainers world kit, cards (Explainers 3.2, EX3-80; glass and gloss in hx-
 
 - `textWidth(text, size, face = 'roboto-500')` — Width of `text` in px at font size `size` in `face` (a METRICS key).
 - `typeset(words, { width, size, face = 'roboto-500' })` — Greedy line breaks: words fill each line up to `width` px. Returns [{ words: [index…], width }].
-- `dictionaryCard(t, { headword, pos = 'noun', words, inAt = 0, x = 104, y = 270, w = 872, size = 42, tilt = 0 })`
-    The dictionary card (EX3-69; 4.3: frame 5, the definition payoff): a frosted glass card in the top half that slides in, shows the
-    headword (the topic's term) and its part of speech, then fills in the definition word by word
-    on the voice's word times and stays. Captions are quiet for the frame (the card replaces
-    them). Returns the card group (data-role="definition") and its bottom edge, so the visual
-    below it can be placed.
-    @param {number} t   frame time
-    @param {{ headword: string, pos?: string, words: { text: string, start: number }[],
-              inAt?: number, x?: number, y?: number, w?: number, size?: number, tilt?: number }} o
-    @returns {{ svg: string, bottom: number }}
+- `dictionaryCard(t, { headword, pos = 'noun', words, inAt = 0, x = 104, y = 270, w = 872, size = 42, tilt = 0 })` — The dictionary card (EX3-69), unused since 2026-11-28: no frame draws it. Returns the card group (data-role="definition") and its bottom edge, so the…
 - `TITLE_LANDS` = 0.25 — The title card lands this long after the reel starts, and starts writing (EX3-93).
 - `TITLE_BAND` = { x, y, w, h } — The title card's top band: above the safe area, where captions would be (quiet in frame 1).
 - `titleCard(t, { term, from = TITLE_LANDS, to, band = TITLE_BAND, tilt = 0 })` — Frame 1's title card (EX3-61, EX3-79, EX3-93): a frosted glass card in the top band that starts sliding in on the reel's first frame, lands by TITLE_…
@@ -817,18 +828,6 @@ _The Explainers world kit (from Explainer 2.0), the mark (hx-4): the Helios logo
 - `markOk(box)` — True when the box, grown by its clear space on every side, sits inside the safe area (V-T3), and its width is within V-19's 40 to 55% of the frame.
 - `markContact(at, dur = 1.0)` — Shot time of the frame where the mark touches the table, for a landing that starts at `at`: the first on-twos frame at or after contact.
 - `markLanding(t, at, { cx, cy, width = DEFAULT_WIDTH, dark = false, dur = 1.0 })` — The mark landing at shot time `at`, centered at rest on (cx, cy), `width` px wide, over `dur` seconds. Returns '' before it starts.
-
-## close.js
-_The close (Explainers 3.3, EX3-95): the last frame, the same in every reel, built by code (no_
-
-- `GROUND` = "white"
-- `WORDMARK` = "AI 101" — The words under the logo.
-- `WORD_SIZE` = 84 — The wordmark's cap height.
-- `LOGO` = { cx, cy, w }
-- `WORD_BASELINE` = 1250.39 — The words' baseline.
-- `HALO_R` = 1.32 — The halo's outer radius, as a multiple of the circle's.
-- `halo(cx, cy, w)` — The brand's halo (helios-design-system: "a halo around the whole mark is fine"): a warm sun glow that starts at the circle's edge and fades out.
-- re-exported: `default`
 
 ## examples.js
 _The Explainers world kit (from Explainer 2.0), examples (hx-4, soft 3D): finished objects built from the primitives in_

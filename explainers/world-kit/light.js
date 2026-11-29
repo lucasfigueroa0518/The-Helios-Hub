@@ -151,7 +151,9 @@ export function rim(shape, { side = 'key', color, width = 6, level: lv = 1, soft
   return g({ 'data-k': 'light', 'data-light': 'rim', opacity: n2(clamp01(lv)), ...blend() }, [el('defs', {}, filter), body]);
 }
 
-/** A soft radial bloom of light at (cx, cy), radius r (screen px). */
+/** A soft radial bloom of light at (cx, cy), radius r (screen px). It lights the room behind a
+ *  subject and is required to sit under the subject it highlights, never over it (over it, it tints
+ *  the subject): pass it among a lens render()'s items, or draw it before the subject. */
 export function glow(cx, cy, r, { color = 'warm', level: lv = 1, core: hotCore = true } = {}) {
   if (!(lv > 0.002) || !(r > 0)) return '';
   const c = lightColor(color);

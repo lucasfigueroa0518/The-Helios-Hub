@@ -7,15 +7,18 @@ one carries its number (`minimum:<n>`).
 
 ## The eight minimums
 
-1. **HARD CONSTRAINT: the analogy plays out in full at least once:** its defining trait doing its
-   job, with every part the reel maps.
+1. **HARD CONSTRAINT: the analogy plays out in full at least once:** its turn, with every part the
+   reel maps.
 2. **HARD CONSTRAINT: the real mechanism is shown working at least once.**
-3. **HARD CONSTRAINT: the definition is true, as experts in the field know it, and clear,
-   and the definitions, the analogy and the takeaway never contradict each other.** If a true definition and the analogy ever seem to
-   disagree, one of them is wrong: fix the definition, or, if the analogy is the wrong one, flag it
-   (a warning). The analogy never changes in the reel, except that a mapping row found untrue is left
-   out or said truly; nothing leans on where it stops matching, and every detail that stages it is
-   held to the same truth.
+3. **HARD CONSTRAINT: the definition (beat 2's line) is true, as experts in the field know it, and
+   clear, and the definition, the analogy and the takeaway never contradict each other.** If a true
+   definition and the analogy ever seem to disagree, one of them is wrong: fix the definition, or, if
+   the analogy is the wrong one, flag it (a warning). The analogy never changes in the reel, except
+   that a mapping row found untrue is left out or said truly. **It is staged only where it is
+   true:** no line, beat or staged detail leans on BRIEF.md's `Where it stops matching`, its `Cut as
+   untrue` rows are never staged or said, and every detail added to stage it (what a part does, what
+   makes it happen, in what order) is a claim about the concept, held to the same truth as the
+   voice.
 4. **HARD CONSTRAINT: what the voice describes is on screen as it is said,** trips and actions
    included.
 5. **HARD CONSTRAINT: the hero (a critter or an object) reads clearly the moment it is named:** big

@@ -259,8 +259,16 @@ export default {
 - **Events:** `assets/frames/<frame id>.events.json`, § Sound events.
 
 ### The opener (frame 1)
-Frame 1 is code's: its storyboard `src` is `01-opener`, and code writes `01-opener.js` (the opener
+Only when the storyboard has a frame 1 (BRIEF.md's `## Opener line` is not Off). Frame 1 is code's: its storyboard `src` is `01-opener`, and code writes `01-opener.js` (the opener
 named in `assets/opener.json`) and `01-hook.js` (the AI 101 card it lands on). Nobody builds frame 1.
+
+### The first frame (frame 2, when there is no frame 1)
+Its job is story-design.md § 2's picture rule (the hook, and the concept's general form); build it so the job is done before the voice is heard:
+`draw(0)` is already a finished, striking picture (never an empty ground, a fade up from nothing, or
+a scene still assembling); something moves or changes within its first 0.5 s; and nothing sits in
+the caption band (house-style.md § Captions, voice and pacing). Its events may open with one
+attention sound at `t` 0–0.3, a `pop`, `whoosh`, `click` or `foley` that matches what the picture
+does at that moment, never a bass `impact` or a `sting`.
 
 ### The hand-off (frame 3)
 Code writes `03-handoff.js` and its events from `assets/handoff.json` (the job's pick from the
@@ -271,17 +279,15 @@ renders the storyboard's `handoff_parts:` (`LENS` ids) on their own. Code rewrit
 once frame 4 is built. Nobody builds frame 3. Without a frame 4 it draws the world's first `VIEWS`
 camera, and a world that cannot be drawn leaves the card alone on its ground.
 
-### The dictionary card (frame 5)
-`dictionaryCard(t, { headword, pos, words })` (`cards.js`): `headword` the term, `pos` the
-`part_of_speech:`, `words` the word times of the `definition:` (the voiceover's first words; the rest
-of the line plays under the card). Draw it after the frame's picture; it returns `{ svg, bottom }`, and the picture below it uses `bottom` + 40 px to
-y 1600. It writes its first word as it appears, on an opaque plate. **HARD CONSTRAINT:** the card sits
-in a clear zone: its `y` is `clearZone(objectBoxes, cardHeight)` (`layout.js`, the boxes of the
-shot's objects), and no object is under it.
+### The dictionary card (unused)
+`dictionaryCard()` (`cards.js`) stays in the kit, unused since 2026-11-28: no frame draws it, and no
+storyboard block has `definition:` or `part_of_speech:`. Frame 5 keeps its captions like every frame.
 
 ### The close (frame 8) and the 1→2 cut
-`close.js` is the close, written by `pace.mjs`; nobody builds frame 8. The hit on the 1→2 cut is
-placed by `opener-sfx.mjs`.
+`close.js` is the close, written by `pace.mjs` with the reel's call to action: a line of
+`cta-bank.js` that code picks and puts into `SCRIPT.md` as frame 8's line, so the voice says it and
+the captions show it; the close draws only the logo and "AI 101". Nobody builds frame 8 or changes its line. With a frame 1, the hit on
+the 1→2 cut is placed by `opener-sfx.mjs`; without one there is no cut and no hit.
 
 ## Timing
 
@@ -689,7 +695,7 @@ time) and returns `{ svg, box }`; the primitives refuse to draw an empty contain
 "what"?: <plain words>, "dur"?: <seconds>, "sound"?: <library id>, "motif"?: <name> }`, `t` on the
 landing frame, from 0 to the frame's `duration`. `sound.mjs` mixes every frame's events into
 `assets/sfx/events.wav` and lists what it dropped and what it varied; `opener-sfx.mjs` places the
-opener's sound and the 1→2 hit, which no events file declares.
+opener's sound and the 1→2 hit when the reel has a frame 1, which no events file declares.
 
 | kind | for |
 |---|---|
@@ -752,8 +758,8 @@ to this section from the start. Errors still left go to the build's one fix roun
 turns whatever is left into warnings and still renders.
 
 - **Every frame:** the module loads and `draw(t)` returns clean SVG at every moment (`load`, `draw`),
-  on its storyboard ground (`ground`), with valid sound events (`events`); the dictionary card on
-  the frame with `definition:` (`cards`); a shot list that can play
+  on its storyboard ground (`ground`), with valid sound events (`events`); a worker-built frame 1's title card
+  (`cards`); a shot list that can play
   (`shots`); no critter drawn twice at one moment, vanishing mid-shot, or left out of a later shot's
   cast of the place it is in (`cast`); nothing a critter lets go of travelling on with no hand on it
   (`hands`); one look per concept:

@@ -110,13 +110,23 @@ export function depthSort(items) {
 
 const CM_KEYS = ['w', 'd', 'h'];
 
-/** The factor an entry of SIZES is drawn at: its `scale` ('cheat' or a number), else its older
- *  `exaggerate` (a number), else 1. */
+/** The factor an entry of SIZES is drawn at on its own: its `scale` ('cheat' or a number), else
+ *  its older `exaggerate` (a number), else 1. */
 const entryScale = (s) => propScale(s.scale ?? s.exaggerate, [s.w, s.d, s.h]);
+/** Props keep their real proportions to each other (true scale): every 'cheat' entry of a ledger
+ *  is drawn at ONE factor, the one its largest cheated prop needs, so a small thing never grows
+ *  past the thing it goes into or sits on. An entry with `insert: true` (an exaggerated close-up
+ *  shown on its own) keeps its own factor. */
+function ledgerCheat(SIZES) {
+  const fs = Object.values(SIZES ?? {}).filter((s) => s && s.scale === 'cheat' && !s.insert && [s.w, s.d, s.h].every((v) => v > 0)).map(entryScale);
+  return fs.length ? Math.min(...fs) : 1;
+}
+// cheated entries whose factors differ by more than this ratio break their real proportions
+const PROPORTION_SLACK = 1.25;
 
 /** The problems with a world's SIZES ({ id: { w, d, h } } in cm, `scale?` 'cheat' | number,
- *  `exaggerate?` a number (older name for scale), `far?`): its shape only (4.2: no cap, no check
- *  of what is drawn). */
+ *  `exaggerate?` a number (older name for scale), `insert?` true, `far?`): its shape only (true
+ *  scale between its props: proportionProblems). */
 export function sizeProblems(SIZES) {
   if (!SIZES || typeof SIZES !== 'object' || Array.isArray(SIZES)) return ['SIZES must be an object { id: { w, d, h } } of real sizes in cm'];
   const out = [];
@@ -128,6 +138,25 @@ export function sizeProblems(SIZES) {
     for (const k of CM_KEYS) if (!(typeof s[k] === 'number' && s[k] > 0 && Number.isFinite(s[k]))) out.push(`SIZES.${key}.${k} must be a positive number of cm (got ${JSON.stringify(s[k] ?? null)})`);
     if (s.scale !== undefined && s.scale !== 'cheat' && !(typeof s.scale === 'number' && s.scale > 0 && Number.isFinite(s.scale))) out.push(`SIZES.${key}.scale must be 'cheat' or a positive number (got ${JSON.stringify(s.scale)})`);
     if (s.exaggerate !== undefined && !(typeof s.exaggerate === 'number' && s.exaggerate > 0 && Number.isFinite(s.exaggerate))) out.push(`SIZES.${key}.exaggerate must be a positive number (or use scale: 'cheat' | <number>)`);
+  }
+  return out;
+}
+
+/** True scale (a net): props drawn bigger than life share one factor. They keep their real
+ *  proportions to each other; only an entry marked `insert: true` (an exaggerated
+ *  close-up shown on its own) may take its own. Problem strings; [] when the ledger holds. */
+export function proportionProblems(SIZES) {
+  if (sizeProblems(SIZES).length) return [];
+  const out = [];
+  const shared = ledgerCheat(SIZES);
+  const grown = Object.entries(SIZES)
+    .filter(([, s]) => !s.insert)
+    .map(([key, s]) => [key, s.scale === 'cheat' ? shared : entryScale(s)])
+    .filter(([, k]) => k > 1.001)
+    .sort((a, b) => a[1] - b[1]);
+  if (grown.length > 1) {
+    const [lo, hi] = [grown[0], grown[grown.length - 1]];
+    if (hi[1] / lo[1] > PROPORTION_SLACK) out.push(`SIZES.${hi[0]} is drawn at ${+hi[1].toFixed(2)}x and SIZES.${lo[0]} at ${+lo[1].toFixed(2)}x: props seen together keep their real proportions, so give the props drawn bigger than life one factor (or mark an exaggerated close-up insert: true)`);
   }
   return out;
 }
@@ -146,12 +175,14 @@ export function sizes(SIZES) {
     if (!s) throw new Error(`space.sizes: "${key}" has no real size in SIZES`);
     return s;
   };
-  const px = (key, { ppcm = PX_PER_CM, axis = 'h' } = {}) => get(key)[axis] * entryScale(get(key)) * ppcm;
+  const shared = problems.length ? 1 : ledgerCheat(SIZES);
+  const factor = (s) => (s.scale === 'cheat' && !s.insert ? shared : entryScale(s));
+  const px = (key, { ppcm = PX_PER_CM, axis = 'h' } = {}) => get(key)[axis] * factor(get(key)) * ppcm;
   return {
     problems,
     ok: problems.length === 0,
     cm: (key) => ({ w: get(key).w, d: get(key).d, h: get(key).h }),
-    scale: (key) => entryScale(get(key)),
+    scale: (key) => factor(get(key)),
     px,
     scaleOf: (key, drawnPxHeight, o = {}) => px(key, o) / drawnPxHeight,
   };

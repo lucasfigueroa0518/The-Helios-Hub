@@ -587,6 +587,24 @@ export async function setJobHandoff(db: Queryable, id: string, handoff: string):
   await db.query('UPDATE explainers.jobs SET handoff = $2 WHERE id = $1', [id, handoff]);
 }
 
+/** Job `id`'s seq (the order jobs were queued in), or null. The close's line rotates on it (cta-bank.js pickCta). */
+export async function jobSeq(db: Queryable, id: string): Promise<number | null> {
+  const { rows } = await db.query<{ seq: string | number | null }>(`SELECT seq FROM explainers.jobs WHERE id = $1`, [id]);
+  const n = rows[0]?.seq == null ? NaN : Number(rows[0].seq);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** The call to action job `id` drew, or null. */
+export async function getJobCta(db: Queryable, id: string): Promise<string | null> {
+  const { rows } = await db.query<{ cta: string | null }>('SELECT cta FROM explainers.jobs WHERE id = $1', [id]);
+  return rows[0]?.cta ?? null;
+}
+
+/** Record the call to action job `id` drew. */
+export async function setJobCta(db: Queryable, id: string, cta: string): Promise<void> {
+  await db.query('UPDATE explainers.jobs SET cta = $2 WHERE id = $1', [id, cta]);
+}
+
 /** Record the opener job `id` drew. */
 export async function setJobOpener(db: Queryable, id: string, opener: string): Promise<void> {
   await db.query('UPDATE explainers.jobs SET opener = $2 WHERE id = $1', [id, opener]);

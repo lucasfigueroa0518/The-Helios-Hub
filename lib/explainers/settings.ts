@@ -65,6 +65,12 @@ export type ExplainersSettings = {
    * teach you an AI concept.") exactly as before.
    */
   opener_voice: OpenerVoice;
+  /**
+   * The opener frame (2026-11-28, Lucas: "Lets get rid of the opening beat … I just want to go straight to the
+   * definition"; inactive, never deleted). false (the default): no frame 1; the reel opens on the quick definition,
+   * whose picture carries the hook. true restores the opener bank exactly as before, with opener_voice.
+   */
+  opener_on: boolean;
 };
 
 export type OpenerVoice = 'silent' | 'spoken';
@@ -104,10 +110,11 @@ export const DEFAULT_SETTINGS: ExplainersSettings = {
   analogy_model: 'claude-opus-5-5',
   music_enabled: true,
   sfx_enabled: true,
-  // Explainers 3.9 (EX3-123). An existing database keeps its stored version until Lucas flips it.
-  theme_brief_version: 'v4',
+  // Teaching 2.0 (2026-11-28; v4 since EX3-123). An existing database keeps its stored version until Lucas flips it.
+  theme_brief_version: 'v6',
   // EX6-14 (D124; Lucas, round 30): no spoken opener line. 'spoken' brings it back.
   opener_voice: 'silent',
+  opener_on: false,
 };
 
 type Parser<K extends SettingKey> = (value: unknown) => ExplainersSettings[K];
@@ -169,6 +176,7 @@ const PARSERS: { [K in SettingKey]: Parser<K> } = {
   music_enabled: bool('music_enabled'),
   sfx_enabled: bool('sfx_enabled'),
   theme_brief_version: text('theme_brief_version'),
+  opener_on: bool('opener_on'),
   opener_voice: (value) =>
     OPENER_VOICES.includes(value as OpenerVoice) ? (value as OpenerVoice) : fail('opener_voice', OPENER_VOICES.join(' or '), value),
 };

@@ -26,7 +26,9 @@ import {
   type SessionResult,
 } from '@/lib/explainers/render/agent';
 import { HYPERFRAMES_BIN } from '@/lib/explainers/render/workspace';
+import type { LintViolation } from '@/lib/explainers/types';
 import { blockingFor } from '../../../explainers/world-kit/blocking.js';
+import { projectFrames, writeCloseLine } from '../../../explainers/world-kit/frames.mjs';
 
 export type BuilderAgent = typeof SCENE_BUILDER_AGENT | typeof SCENE_FRAME_WORKER_AGENT | typeof TECH_FRAME_WORKER_AGENT;
 export type CmdResult = { status: number | null; stdout: string; stderr: string };
@@ -98,6 +100,34 @@ const errorsOf = (r: CmdResult): string[] => {
 };
 
 /** The number a frame id, file or message starts with (`05-payoff`, `compositions/frames/05-payoff.html`), or null. */
+/**
+ * The SCRIPT.md lines (by frame) with no voice in audio_meta.json. A line the voice engine omitted
+ * (a failed TTS call) once shipped its frame silent and caption-less (2026-11-28); the build fills
+ * these once and stops if any is still missing.
+ */
+export function unvoicedFrames(projectDir: string): number[] {
+  const read = (f: string) => (fs.existsSync(path.join(projectDir, f)) ? fs.readFileSync(path.join(projectDir, f), 'utf8') : '');
+  const lines = new Set<number>();
+  let frame: number | null = null;
+  for (const line of read('SCRIPT.md').split('\n')) {
+    const h = /^#{2,3}\s+.*?\(frame\s+(\d+)\)/i.exec(line);
+    if (h) {
+      frame = Number(h[1]);
+      continue;
+    }
+    if (/^#/.test(line)) frame = null;
+    else if (frame != null && line.trim() && !/^\s*\*\*/.test(line)) lines.add(frame);
+  }
+  let voiced = new Set<number>();
+  try {
+    const meta = JSON.parse(read('audio_meta.json') || '{}') as { voices?: { frame?: number; duration_s?: number }[] };
+    voiced = new Set((meta.voices ?? []).filter((v) => Number(v.duration_s) > 0).map((v) => Number(v.frame)));
+  } catch {
+    // An unreadable audio_meta.json voices nothing.
+  }
+  return [...lines].filter((n) => !voiced.has(n)).sort((a, b) => a - b);
+}
+
 export function frameNumberOf(text: string): number | null {
   const m = /(?:^|[\s/"'(#])f?0?(\d)-[a-z]/i.exec(text) ?? /^0?(\d)-/.exec(text);
   return m ? Number(m[1]) : null;
@@ -313,6 +343,10 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
       outcome.stopped = true;
       return outcome;
     }
+    // The close's call to action is code's line (assets/close.json): it is in SCRIPT.md before the
+    // voice is made, so audio.mjs says it like any other line (job.ts assignCta wrote it already).
+    const cta = writeCloseLine(projectDir);
+    if (cta) log('build_close_line', { cta });
     const audio = node(skill('audio.mjs'), ['--script', './SCRIPT.md', '--storyboard', './STORYBOARD.md', '--hyperframes', '.', '--out', './audio_meta.json', '--voice', deps.voiceId], RUN_HANG_BACKSTOP_MS);
     if (audio.status !== 0 || !fs.existsSync(metaFile)) {
       notes.push(`audio.mjs failed, so nothing could be built: ${tail(audio)}`);
@@ -320,6 +354,22 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
       outcome.stopped = true;
       return outcome;
     }
+  }
+
+  // Every SCRIPT.md line has its voice, resumed or not: a missing one is voiced once (--missing-only keeps
+  // the rest), and the build stops if it is still missing, so a reel never ships a silent frame.
+  let unvoiced = unvoicedFrames(projectDir);
+  if (unvoiced.length && deps.voiceId.trim()) {
+    log('voice_missing', { frames: unvoiced });
+    const fill = node(skill('audio.mjs'), ['--missing-only', '--script', './SCRIPT.md', '--storyboard', './STORYBOARD.md', '--hyperframes', '.', '--out', './audio_meta.json', '--voice', deps.voiceId], RUN_HANG_BACKSTOP_MS);
+    if (fill.status !== 0) notes.push(`audio.mjs --missing-only: ${tail(fill)}`);
+    unvoiced = unvoicedFrames(projectDir);
+  }
+  if (unvoiced.length) {
+    notes.push(`No voice for frame(s) ${unvoiced.join(', ')} after a second try: the build stopped, so the reel never ships a silent frame.`);
+    log('build_stopped', { reason: 'voice missing', frames: unvoiced });
+    outcome.stopped = true;
+    return outcome;
   }
 
   // ── Step 5.1: durations, pacing, music, the opener's sound ───────────────────────────────────
@@ -490,6 +540,114 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
   for (const [n, errs] of final) notes.push(`Frame ${ids.get(n) ?? n}: finalize checks left:\n${list(errs)}`);
   log('build_done', { dispatches: outcome.dispatches, capped: outcome.capped, notes: notes.length });
   return outcome;
+}
+
+// ── Post-render net: 1–3 frame transients (2026-11-29, render review 3) ─────────────────────────
+/** The scan's picture: the rendered video at this size, in grey levels (one byte a pixel). */
+export const TRANSIENT_SCAN = { width: 108, height: 192, fps: 30 } as const;
+/** A pixel changed when its grey level moves by more than this. */
+const TRANSIENT_LEVEL = 24;
+/** A jump: more than this share of the pixels changed from one frame to the next. */
+const TRANSIENT_JUMP = 0.004;
+/** The frames either side of a transient match: their change is under this share of the jump. */
+const TRANSIENT_BRIDGE = 0.35;
+
+export type Transient = { t: number; frame: number; len: number; jump: number; bridge: number };
+
+/**
+ * The 1–3 frame transients of a grey video (`frames` × `size` bytes): a run of frames that differs
+ * from both neighbours while the neighbours match each other (a thing popping for a frame, a blank
+ * frame, a one-frame state flash). Pure. Overlapping hits within 3 frames keep the biggest jump.
+ */
+export function findTransients(gray: Uint8Array, size: number, fps: number = TRANSIENT_SCAN.fps): Transient[] {
+  const count = size > 0 ? Math.floor(gray.length / size) : 0;
+  const at = (i: number) => gray.subarray(i * size, (i + 1) * size);
+  const diff = (a: number, b: number) => {
+    const A = at(a);
+    const B = at(b);
+    let c = 0;
+    for (let k = 0; k < size; k++) if (Math.abs(A[k] - B[k]) > TRANSIENT_LEVEL) c++;
+    return c / size;
+  };
+  const hits: Transient[] = [];
+  for (let len = 1; len <= 3; len++) {
+    for (let i = 1; i + len < count; i++) {
+      const jumpIn = diff(i - 1, i);
+      if (jumpIn <= TRANSIENT_JUMP) continue;
+      const jumpOut = diff(i + len - 1, i + len);
+      if (jumpOut <= TRANSIENT_JUMP) continue;
+      const bridge = diff(i - 1, i + len);
+      if (bridge < Math.min(jumpIn, jumpOut) * TRANSIENT_BRIDGE) hits.push({ t: Math.round((i / fps) * 1000) / 1000, frame: i, len, jump: Math.round(jumpIn * 1e4) / 1e4, bridge: Math.round(bridge * 1e4) / 1e4 });
+    }
+  }
+  hits.sort((a, b) => a.frame - b.frame);
+  const keep: Transient[] = [];
+  for (const h of hits) {
+    const last = keep[keep.length - 1];
+    if (last && h.frame - last.frame <= 3) {
+      if (h.jump > last.jump) keep[keep.length - 1] = h;
+    } else keep.push(h);
+  }
+  return keep;
+}
+
+/** The rendered video's transients, or null when ffmpeg is missing or fails (never throws). */
+export function scanTransients(video: string): Transient[] | null {
+  try {
+    const { width, height } = TRANSIENT_SCAN;
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-i', video, '-vf', `fps=${TRANSIENT_SCAN.fps},scale=${width}:${height}:flags=area,format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 30, timeout: 120_000 });
+    if (r.status !== 0 || !r.stdout?.length) return null;
+    return findTransients(new Uint8Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length), width * height);
+  } catch {
+    return null;
+  }
+}
+
+/** Where reel time t falls: the storyboard frame (number, id) and the time into it. */
+export function frameAtTime(projectDir: string, t: number): { number: number | null; id: string; local: number } {
+  let from = 0;
+  for (const f of projectFrames(projectDir) as { number: number | null; id: string; duration: number }[]) {
+    const d = f.duration > 0 ? f.duration : 0;
+    if (t < from + d) return { number: f.number, id: f.id, local: Math.round((t - from) * 100) / 100 };
+    from += d;
+  }
+  return { number: null, id: '', local: t };
+}
+
+/**
+ * The post-render transient net: scans renders/video.mp4 (or `video`) at 30 fps for 1–3 frame
+ * transients and returns them as reel warnings (rule `breakage:transient`, one per hit, with the
+ * frame, the time into it and the reel time), writing the scan to .hyperframes/transients.json for
+ * telemetry. Call it after the render (job.ts, once the video is kept); it never throws, never
+ * blocks, and returns [] when there is no video or no ffmpeg.
+ */
+export function transientNet(projectDir: string, log?: (event: string, data?: Record<string, unknown>) => void, video = path.join(projectDir, 'renders', 'video.mp4')): LintViolation[] {
+  try {
+    if (!fs.existsSync(video)) return [];
+    const hits = scanTransients(video);
+    if (!hits) {
+      log?.('transient_scan_skipped', { reason: 'ffmpeg missing or failed' });
+      return [];
+    }
+    const found = hits.map((h) => ({ ...h, ...frameAtTime(projectDir, h.t) }));
+    try {
+      fs.mkdirSync(path.join(projectDir, '.hyperframes'), { recursive: true });
+      fs.writeFileSync(path.join(projectDir, '.hyperframes', 'transients.json'), `${JSON.stringify({ blips: found }, null, 1)}\n`);
+    } catch {
+      // telemetry only
+    }
+    log?.('transient_scan', { count: found.length, blips: found.map((b) => ({ frame: b.id, local: b.local, t: b.t, len: b.len })) });
+    return found.map((b) => ({
+      source: 'hyperframes',
+      rule: 'breakage:transient',
+      frame: b.number,
+      severity: 'warning',
+      detail: `${b.id || 'reel'}: the picture changes for ${b.len} frame${b.len > 1 ? 's' : ''} and back at ${b.local.toFixed(2)}s (reel ${b.t.toFixed(2)}s): a pop, gap or flash too short to be motion`,
+    }));
+  } catch (error) {
+    log?.('transient_scan_failed', { error: error instanceof Error ? error.message : String(error) });
+    return [];
+  }
 }
 
 /**

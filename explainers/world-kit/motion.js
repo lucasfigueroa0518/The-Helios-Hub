@@ -6,8 +6,9 @@
 // perspective camera moving through the world (lens.js), never from layers at speeds of their own.
 
 import { POLARITY, clamp, cam, camAt, cameraTransform, onTwos } from './core.js';
-import { defs, ground, g, scope } from './draw.js';
+import { defs, ground, g, liftLayers, scope } from './draw.js';
 import { seamed } from './seams.js';
+import { dropSpecks, noteFlight } from './continuity.js';
 
 /** Kept for old frames: core's onTwos returns t in 4.0 (smooth motion everywhere). */
 export { onTwos as twos };
@@ -61,6 +62,44 @@ export const E = {
 
 /** Progress 0..1 through [a, b], shaped by curve e. */
 export const seg = (t, a, b, e = E.inOut) => e(clamp01((t - a) / (b - a)));
+
+// ── No one-frame changes (2026-11-29) ─────────────────────────────────────────────────────
+
+/** The shortest visible change, in frames at 30 fps. 4 frames (133 ms) is past the ~100 ms a change must take to stop reading as instantaneous. Every state
+ *  switch, squash, settle, bump, appear or disappear, colour or accent switch and screen on/off in
+ *  the kit ramps over at least this. */
+export const MIN_RAMP_FRAMES = 4;
+/** MIN_RAMP_FRAMES in seconds. */
+export const MIN_RAMP = MIN_RAMP_FRAMES / 30;
+/** A smooth 0 → 1 step from `a` over `len` s, never shorter than MIN_RAMP. */
+export const rampIn = (t, a, len = MIN_RAMP) => {
+  const u = clamp01((t - a) / Math.max(MIN_RAMP, len));
+  return u * u * (3 - 2 * u);
+};
+/**
+ * An impact's response `tau` s after it, never landing in one frame. It rises smoothly to `amp`
+ * over MIN_RAMP, then rings down (a damped cosine at `freq` Hz decaying at `damp` per second); 0
+ * before the hit.
+ */
+export function impulse(tau, amp, { freq = 2.3, damp = 7.5, rise = MIN_RAMP } = {}) {
+  if (tau <= 0) return 0;
+  const r = Math.max(MIN_RAMP, rise);
+  if (tau < r) {
+    const u = tau / r;
+    return amp * u * u * (3 - 2 * u);
+  }
+  const s = tau - r;
+  return amp * Math.exp(-damp * s) * Math.cos(2 * Math.PI * freq * s);
+}
+/**
+ * A smooth tremble or jitter offset at time t, never per-frame noise. Two incommensurate sines, at
+ * most `freq` Hz and never over 5 Hz, so every swing spans six frames or more. `seed` keeps two tremblers out of step. Returns a value in about [-amp, amp].
+ */
+export function tremble(t, { amp = 1, freq = 4, seed = 0 } = {}) {
+  const fq = Math.min(5, Math.max(0.5, freq));
+  const p = seed * 2.399963;
+  return amp * (0.62 * Math.sin(2 * Math.PI * fq * t + p) + 0.38 * Math.sin(2 * Math.PI * fq * 0.618 * t + 1.7 * p + 1.1));
+}
 export const lerp = (a, b, u) => a + (b - a) * u;
 export const L2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
 /** 0 → 1 → 0 over [a, b]. */
@@ -99,6 +138,7 @@ export function follow(t, stopAt, { amp = 1, freq = 2.2, damp = 4.5 } = {}) {
 /** A point on a parabolic arc from p0 to p1 whose middle is lifted `apexLift` px above the
  *  straight line (screen y up is negative), at u 0..1. Nothing travels in a straight line. */
 export function arcPath(p0, p1, apexLift, u) {
+  if (u > 0 && u < 1) noteFlight();
   return [lerp(p0[0], p1[0], u), lerp(p0[1], p1[1], u) - 4 * apexLift * u * (1 - u)];
 }
 
@@ -119,6 +159,7 @@ export function smear(from, to, u, { frames = SMEAR_FRAMES, size = 120 } = {}) {
   const dist = Math.hypot(dx, dy);
   const n = Math.max(1, Math.round(frames));
   const at = Math.round(clamp01(u) * n);
+  if (u > 0 && u < 1) noteFlight();
   const isOn = frames <= SMEAR_FRAMES + 1e-9 && n >= 2 && at === Math.floor(n / 2) && u > 0 && u < 1;
   if (!isOn) return { stretch: 1, angle, on: false };
   // An in-out move peaks at about twice its mean speed; a smear covers about one frame of it.
@@ -202,7 +243,9 @@ export function frame(t, opts = {}, parts, seam = null) {
   const problems = depthProblems(opts, parts);
   if (problems.length) throw new Error(`frame: ${problems[0]}`);
   const c = camera.legs ? camAt(camera.start, camera.legs, t) : cam(camera);
-  const inner = isLayered(parts) ? LAYERS.map((name) => (parts[name] ? g({ 'data-layer': name }, joinParts(parts[name])) : '')).join('') : parts;
+  // hidden means not drawn: a group scaled to a speck is dropped (continuity.js dropSpecks)
+  // labels lift above every object and a glow sinks under its subject, frame-wide (draw.js liftLayers)
+  const inner = liftLayers(dropSpecks(isLayered(parts) ? LAYERS.map((name) => (parts[name] ? g({ 'data-layer': name }, joinParts(parts[name])) : '')).join('') : joinParts(parts)));
   // a lens shot records its 2D framing (zoom, x, y, pivot), so the framing check can map the
   // boxes its critters and focal carry to the final screen (lens.js framedBoxes)
   const lensed = !!opts.lens || /data-lensed="/.test(isLayered(parts) ? LAYERS.map((k) => joinParts(parts[k])).join('') : joinParts(parts));

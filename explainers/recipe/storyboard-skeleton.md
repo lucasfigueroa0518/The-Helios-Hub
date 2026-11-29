@@ -51,10 +51,10 @@ music: none
 - type: product_intro
 - ground: <fill in: paper or stage; room only for an anchor-scene look: world frame staging the analogy>
 - look: <fill in: world, mechanism or blend>
-- voiceover: "<fill in: one plain sentence, about 15 words or fewer: what kind of thing the term is, then what it does ([Term] is a [kind of thing] that … for a noun)>"
+- voiceover: "<fill in: one plain sentence, about 15 words or fewer: what kind of thing the term is, then what it does>"
 - shots:
   - <fill in: one line per shot>
-- scene: <fill in: what the viewer sees>
+- scene: <fill in: what the viewer sees; with no frame 1 this is the first frame, and its picture is the hook (story-design.md § 2)>
 
 ## Frame 3 — Hand-off
 
@@ -81,12 +81,12 @@ music: none
 - type: feature_showcase
 - ground: <fill in: paper or stage; room only for an anchor-scene look: world frame staging the analogy>
 - look: <fill in: world, mechanism or blend>
-- voiceover: "<fill in: the analogy plays, opening inside its action>"
+- voiceover: "<fill in: BRIEF.md's explanation nearly as written, its first words placing the viewer in the situation (story-design.md § 4)>"
 - shots:
   - <fill in: one line per shot>
 - scene: <fill in: what the viewer sees>
 
-## Frame 5 — Definition payoff
+## Frame 5 — Scene to concept
 
 - duration: 10s
 - hold: 0.15s
@@ -94,14 +94,12 @@ music: none
 - status: outline
 - src: compositions/frames/05-payoff.html
 - type: feature_showcase
-- ground: <fill in: paper or stage; room only for an anchor-scene look: world frame staging the analogy>
-- look: <fill in: world, mechanism or blend>
-- definition: "<fill in: the term's definition, true on its own, with the analogy attached as a comparison, word for word as the voiceover's first sentence>"
-- part_of_speech: <fill in: usually noun>
-- voiceover: "<fill in: the definition, then why the analogy works>"
+- ground: <fill in: paper or stage>
+- look: <fill in: blend>
+- voiceover: "<fill in: the turn first, what it is in the concept and why that is the concept's job; another part only when the viewer needs it; it resolves, never adds (story-design.md § 5)>"
 - shots:
-  - <fill in: one line per shot, or one framing under the card>
-- scene: <fill in: the dictionary card, and what the viewer sees below it>
+  - <fill in: one line per shot>
+- scene: <fill in: what the viewer sees: each scene part beside its concept part, lit as the voice names it>
 
 ## Frame 6 — Tiny real example
 
@@ -128,19 +126,19 @@ music: none
 - type: benefit_highlight
 - ground: <fill in: paper or stage; room only for an anchor-scene look: world frame staging the analogy>
 - look: <fill in: world, mechanism or blend>
-- voiceover: "<fill in: the analogy's trait on the real example, then what it means for the viewer>"
+- voiceover: "<fill in: the analogy's turn on the real example, then what it means for the viewer>"
 - shots:
   - <fill in: one line per shot>
 - scene: <fill in: what the viewer sees>
 
 ## Frame 8 — Close
 
-- duration: 2.5s
+- duration: 4s
 - transition_in: cut
 - status: outline
 - src: compositions/frames/08-close.html
 - type: branding
 - ground: white
-- scene: White screen; the Helios logo animates in and AI 101 writes itself beneath it, centred together
+- scene: White screen; the Helios logo animates in, AI 101 writes itself beneath it, centred together; the voice then says the call to action
 
-The close is fixed and built by code (the kit's close.js): no voiceover, no hold, no look, no shots. Copy this block as it is.
+The close is built by code (the kit's close.js), and its line is code's: a call to action from the kit's bank, put into SCRIPT.md after the plan and spoken by the voice. Give it no voiceover, no hold, no look and no shots, and no line in SCRIPT.md. Copy this block as it is.

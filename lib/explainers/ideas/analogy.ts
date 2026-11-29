@@ -1,6 +1,6 @@
 import type { Queryable } from '@/lib/explainers/db';
 import {
-  ANALOGY_CALLS,
+  ANALOGY_WORDS,
   ANALOGY_WRITER_VERSION,
   GOLDEN_ANALOGIES,
   ideaUsd,
@@ -35,10 +35,10 @@ import {
  * 1. Jev reads each of Lucas's golden examples against the topic and hides the ones that teach the
  *    same concept (the leave-one-out, decided by meaning, not by name).
  * 2. Two identical Opus calls each write one named analogy from the golden-set prompt.
- * 3. Code checks each (sentences, rows, the term, where it breaks), then Jev gates it against the
- *    Lesson (gates v3, EX4-192): each mapping row for a false part, then, with the false rows cut, the
- *    whole for a false cause, a missing step, the real system at work and a real name. Code cuts a false row and keeps the
- *    analogy, unless the row is the first (the defining trait) or fewer than MIN_TRUE_ROWS true rows
+ * 3. Code checks each (sentences, words, rows, the term, where it breaks), then Jev gates it against the
+ *    Lesson (gates v4, Teaching 2.0): each mapping row for a false part, then, with the false rows cut, the
+ *    whole for a false cause, the real system at work and a real name. Code cuts a false row and keeps the
+ *    analogy, unless the row is the first (the turn) or fewer than MIN_TRUE_ROWS true rows
  *    would be left. Jev never sees the golden set.
  * 4. Both pass: the same analogy (by name) is taken; two different ones are compared by Jev, twice,
  *    with the order swapped. One passes: it wins. Neither: a third call, told what failed and why.
@@ -64,9 +64,12 @@ export const NO_ANALOGY_REASON =
 
 const GATE_MISS: Record<(typeof ANALOGY_GATE_KEYS)[number], string> = {
   false_cause: 'it shows the lesson happening for a different reason than the real one',
-  missing_step: 'it leaves out a step the lesson depends on',
   is_the_system: 'it is the real system at work, not a comparison',
   real_names: 'it names a real brand, person or character',
+  lost_opening: 'its first words do not say what situation or thing this is and what it is for',
+  loose_detail: 'it holds a detail a viewer would ask about that it never uses',
+  no_layer: 'its everyday side is no easier to picture than the concept',
+  misread_word: 'it relies on a word most people would take another way',
 };
 
 /** Sentences, split where a full stop, question or exclamation mark is followed by a capital or a digit. */
@@ -75,6 +78,14 @@ export function sentenceCount(text: string): number {
     .trim()
     .split(/(?<=[.!?])["”’')\]]*\s+(?=["“‘(]?[\p{Lu}\p{N}])/u)
     .filter((s) => s.trim()).length;
+}
+
+/** Words, counted as the storyboard lint counts them (`countWords`): dashes split, a token needs a letter or digit. */
+export function wordCount(text: string): number {
+  return String(text ?? '')
+    .replace(/[—–]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
 
 /** The name, lowercased, without punctuation or a leading article: two calls that agree match on it. */
@@ -97,8 +108,8 @@ const said = (text: string, term: string) => {
 };
 
 /**
- * The rules code checks before any Jev spend: a name, two or three sentences, three to six complete
- * rows, and the term never echoed in the name or the analogy's side of the mapping (the analogy is a
+ * The rules code checks before any Jev spend: a name, two or three sentences of ANALOGY_WORDS words, two to
+ * four complete rows, and the term never echoed in the name or the analogy's side of the mapping (the analogy is a
  * comparison, never the concept renamed). Empty when it passes.
  */
 export function analogyCheckProblems(candidate: AnalogyCandidate, term: string): string[] {
@@ -108,6 +119,8 @@ export function analogyCheckProblems(candidate: AnalogyCandidate, term: string):
   if (sentences < MIN_ANALOGY_SENTENCES || sentences > MAX_ANALOGY_SENTENCES) {
     out.push(`its explanation is ${sentences} sentences (${MIN_ANALOGY_SENTENCES} or ${MAX_ANALOGY_SENTENCES})`);
   }
+  const words = wordCount(candidate.explanation);
+  if (words < ANALOGY_WORDS[0] || words > ANALOGY_WORDS[1]) out.push(`its explanation is ${words} words (${ANALOGY_WORDS[0]} to ${ANALOGY_WORDS[1]})`);
   const rows = candidate.mapping.length;
   if (rows < MIN_ANALOGY_ROWS || rows > MAX_ANALOGY_ROWS) out.push(`its mapping has ${rows} rows (${MIN_ANALOGY_ROWS} to ${MAX_ANALOGY_ROWS})`);
   if (candidate.mapping.some((row) => !row.analogy || !row.concept)) out.push('a mapping row is missing a side');
@@ -129,21 +142,21 @@ export const cutRowMiss = (row: AnalogyMapping) => `its row "${rowLine(row)}" is
 
 /**
  * The per-row verdicts applied (EX4-192): a row Jev finds false is cut. The analogy still passes unless
- * the cut takes its first row (the defining trait) or leaves fewer than MIN_TRUE_ROWS true rows.
+ * the cut takes its first row (the turn) or leaves fewer than MIN_TRUE_ROWS true rows.
  */
 export function cutFalseRows(mapping: readonly AnalogyMapping[], rows: readonly number[]): { kept: AnalogyMapping[]; cut: AnalogyMapping[]; misses: string[] } {
   const isFalse = (i: number) => (rows[i] ?? 0) >= ANALOGY_GATE_MAX;
   const kept = mapping.filter((_, i) => !isFalse(i));
   const cut = mapping.filter((_, i) => isFalse(i));
   const misses: string[] = [];
-  if (mapping.length && isFalse(0)) misses.push(`its first row, the defining trait, is untrue ("${rowLine(mapping[0])}")`);
+  if (mapping.length && isFalse(0)) misses.push(`its first row, the turn, is untrue ("${rowLine(mapping[0])}")`);
   if (cut.length && kept.length < MIN_TRUE_ROWS) misses.push(`only ${kept.length} true row${kept.length === 1 ? '' : 's'} would be left once the untrue ones are cut`);
   return { kept, cut, misses };
 }
 
 /**
- * The swapped-order comparison (EX3-124): Jev is asked "is the first more repeatable than the
- * second?" in both orders. The first's score is the mean of the two readings; it wins at 0.5 or more.
+ * The swapped-order comparison (EX3-124; v3, Teaching 2.0): Jev is asked "would a newcomer hearing it once
+ * understand the lesson more clearly from the first than from the second?" in both orders. The first's score is the mean of the two readings; it wins at 0.5 or more.
  */
 export function compareScore(firstOverSecond: number, secondOverFirst: number): number {
   return Math.round(((firstOverSecond + 1 - secondOverFirst) / 2) * 1000) / 1000;
@@ -169,8 +182,8 @@ export function topicAnalogy(topic: Pick<TopicRow, 'jev_notes'>): AnalogyCandida
  * Fail open (Explainers 4.2; Lucas, 2026-10-27: "I don't want things to block the reel"): when nothing
  * passed in three calls, the most truthful candidate the writer returned, with its false rows already cut
  * and why it missed (Lucas, 2026-11-27, EX4-192: ship with the false parts cut). Gated candidates come
- * before ones the code checks refused; then a true first row; then the fewest truth misses (a false cause,
- * a missing step); then the fewest cut rows; then the fewest misses; then the lowest summed gate
+ * before ones the code checks refused; then a true first row; then the fewest truth misses (a false cause);
+ * then the fewest cut rows; then the fewest misses; then the lowest summed gate
  * probabilities. The misses name each cut row, for the director's fix pass. Null only when no call
  * returned a usable analogy.
  */
@@ -216,7 +229,7 @@ export function analogyMarkdown(candidate: AnalogyCandidate): string {
     '|---|---|',
     ...candidate.mapping.map((row) => `| ${cell(row.analogy)} | ${cell(row.concept)} |`),
     '',
-    'Rows are most important first; the reel maps the first three or four.',
+    candidate.cut?.length ? 'The rows are the parts the reel shows.' : 'The rows are the parts the reel shows; the first is the turn.',
     ...(candidate.breaks?.trim() ? ['', `Where it stops matching: ${candidate.breaks.trim()} The reel never leans on this.`] : []),
     ...(candidate.cut?.length
       ? ['', 'Cut as untrue (never staged or said):', ...candidate.cut.map((row) => `- ${cell(row.analogy)}: ${cell(row.concept)}`)]
@@ -268,23 +281,6 @@ const noul = (answers: unknown, key: string, what: string): number => {
   return p;
 };
 
-/** The golden concepts Jev matched to this topic's concept, left out of the writer's prompt (EX3-124). */
-export async function hiddenGolden(deps: Pick<AnalogyDeps, 'jev'>, topic: AnalogyTopic): Promise<string[]> {
-  const scope = topic.scope ?? topic.title;
-  const verdicts = await Promise.all(
-    GOLDEN_ANALOGIES.map(async (g) => {
-      const result = await deps.jev.ask({
-        component: 'analogy_golden_match',
-        state: { topic_title: topic.title, topic_scope: scope, example_concept: g.concept, example: `${g.name}: ${g.text}` },
-        set: GOLDEN_MATCH,
-        questions: GOLDEN_MATCH.questions,
-        topicId: topic.id,
-      });
-      return noul(result.answers, 'same_concept', 'a golden example') >= GOLDEN_HIDE_AT;
-    }),
-  );
-  return GOLDEN_ANALOGIES.filter((_, i) => verdicts[i]).map((g) => g.concept);
-}
 
 /** The analogy as Jev reads it: the name, the explanation, the mapping, and where it stops matching. */
 export function analogyText(candidate: AnalogyCandidate): string {
@@ -301,15 +297,22 @@ export function analogyText(candidate: AnalogyCandidate): string {
  * not a failed pass. The stored analogy has its false rows cut (`cut` keeps them); `gates.rows` is in the
  * writer's row order. `rejected` (the third call) tells the writer what failed and why.
  */
-async function writeOne(deps: AnalogyDeps, topic: AnalogyTopic, hidden: string[], rejected: readonly AnalogyRejected[] = []): Promise<AnalogyTry> {
+async function writeOne(
+  deps: AnalogyDeps,
+  topic: AnalogyTopic,
+  hidden: string[],
+  rejected: readonly AnalogyRejected[] = [],
+  taken: AnalogyCandidate | null = null,
+): Promise<AnalogyTry> {
   const scope = topic.scope ?? topic.title;
   const term = topic.term?.trim() || topic.title;
   let candidate: AnalogyCandidate;
   try {
     const response = await deps.ideaModel.writeAnalogy({
       model: deps.model, term, scope, hidden, payload: topic.lesson_payload,
-      context: { title: topic.title, altitude: topic.lesson_altitude, map: topic.lesson_map },
+      context: { title: topic.title, altitude: topic.lesson_altitude },
       ...(rejected.length ? { rejected } : {}),
+      ...(taken ? { taken: { name: taken.name, explanation: taken.explanation } } : {}),
     });
     await recordCost(deps.db, {
       jobId: deps.jobId ?? null,
@@ -372,7 +375,7 @@ export async function gateAnalogy(deps: Pick<AnalogyDeps, 'jev'>, topic: Analogy
 
 /** Jev's swapped-order comparison of two passing candidates (EX3-124). */
 async function compare(deps: AnalogyDeps, topic: AnalogyTopic, first: AnalogyCandidate, second: AnalogyCandidate): Promise<AnalogyComparison> {
-  // Comparison v2 (2026-11-25): the Lesson rides with the topic, so "get it at once" includes it, as the writer's Lesson rule does.
+  // Comparison v2 (2026-11-25): the Lesson rides with the topic; v3 (Teaching 2.0) judges which one teaches it more clearly.
   const lesson = topic.lesson_payload?.trim();
   const subject = `${topic.title} — ${topic.scope ?? topic.title}${lesson ? `\nLesson: ${lesson}` : ''}`;
   const ask = async (a: AnalogyCandidate, b: AnalogyCandidate) => {
@@ -395,8 +398,12 @@ async function compare(deps: AnalogyDeps, topic: AnalogyTopic, first: AnalogyCan
  */
 export async function chooseAnalogy(deps: AnalogyDeps, topic: AnalogyTopic): Promise<AnalogyNote> {
   const now = () => (deps.now ?? new Date()).toISOString();
-  const hidden = await hiddenGolden(deps, topic);
-  const candidates = await Promise.all(Array.from({ length: ANALOGY_CALLS }, () => writeOne(deps, topic, hidden)));
+  // The writer's prompt has no examples since v18 (Lucas, 2026-11-28), so none is hidden and no golden match runs.
+  const hidden: string[] = [];
+  // The second call sees the first's analogy and writes a different situation (Lucas, 2026-11-28), so the pick
+  // compares two real choices instead of two copies of the model's first instinct.
+  const first = await writeOne(deps, topic, hidden);
+  const candidates = [first, await writeOne(deps, topic, hidden, [], first.analogy)];
   const passed = candidates.flatMap((c, i) => (c.misses.length === 0 && c.analogy ? [i as 0 | 1] : []));
   const base = { version: ANALOGY_WRITER_VERSION, golden_hidden: hidden, candidates };
 

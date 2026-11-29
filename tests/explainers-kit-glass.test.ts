@@ -172,8 +172,8 @@ test('phone: a screen that is its textbox shape, a header, messages stacked, chi
   assert.match(svg, /data-test="child"/);
   const area = seen[0];
   assert.ok(area && area.next > area.top && area.right > area.left);
-  assert.match(svg, /<mask /, 'the lower third fades into the paper');
-  assert.ok(!/<mask /.test(G.phone(0, 0, { fade: false })));
+  assert.ok(!/<mask /.test(svg), 'the phone does not fade its own bottom by default');
+  assert.match(G.phone(0, 0, { fade: true }), /<mask /, 'fade: true still fades the lower third');
 });
 
 test('glossTile, glassPanel and glassGround: pure, scoped ids, both grounds', async () => {

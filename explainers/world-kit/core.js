@@ -227,7 +227,9 @@ export const PX_PER_CM = CRITTER_PX / CRITTER_CM;
 /** Scale is believable, not true (4.2, house style): things stay plausible next to each other, and
  *  the props the action depends on are cheated bigger so they read on a phone. `scale: 'cheat'`
  *  grows a prop until its longest side is at least `readCm` next to the 72 cm critter, at most
- *  `max` times its real size, and never shrinks it. A number is the factor itself. */
+ *  `max` times its real size, and never shrinks it. A number is the factor itself. Props seen
+ *  together keep their real proportions to each other: a world's cheated props share one factor
+ *  (space.js sizes, sizeProblems). */
 export const CHEAT = { readCm: 30, max: 3 };
 /**
  * The factor a prop is drawn at: `scale` 'cheat' (CHEAT, from its real size `sizeCm`, a number or

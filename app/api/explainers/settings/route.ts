@@ -37,6 +37,7 @@ const EDITABLE = new Set<SettingKey>([
   'music_enabled',
   'sfx_enabled',
   'opener_voice',
+  'opener_on',
 ]);
 
 function errorMessage(error: unknown) {

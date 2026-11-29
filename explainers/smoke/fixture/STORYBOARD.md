@@ -71,15 +71,13 @@ Fixture frame. Checks elements arriving as they are named, a cut from wide to a 
 - ground: paper
 - type: product_intro
 - engagement: Grounding definition
-- definition: Prompt caching is when a model provider saves the repeated start of your prompt, so later requests reuse it instead of reading it again.
-- part_of_speech: noun
 - voiceover: "Prompt caching is when a model provider saves the repeated start of your prompt, so later requests reuse it instead of reading it again."
 
-Fixture frame. Checks the dictionary card filling in on its word times, quiet captions, and a visual below.
+Fixture frame. Checks a visual timed to the voice's words, with captions running (no card: the dictionary card is unused since 2026-11-28).
 
 ## Frame 8 — Close
 
-- duration: 2.5s
+- duration: 4s
 - transition_in: cut
 - status: animated
 - src: compositions/frames/08-close.html
@@ -87,4 +85,4 @@ Fixture frame. Checks the dictionary card filling in on its word times, quiet ca
 - type: branding
 - engagement: Brand close
 
-Fixture frame. Checks the kit's close (EX3-95): written by code, 2.5s, no voice, the logo and AI BRAIN BREAK centred together, the words writing beneath the logo, and its fixed sounds.
+Fixture frame. Checks the kit's close (EX3-95): written by code, at least 4s, the logo, AI 101 and the call to action centred together, the words writing beneath the logo, and its fixed sounds.

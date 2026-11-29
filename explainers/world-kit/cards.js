@@ -5,8 +5,8 @@
 //
 //   textWidth(text, size, face)      the real width in px (measured advance widths, metrics.js)
 //   typeset(words, { width, size })  greedy line breaks from real widths
-//   dictionaryCard(t, o)             frame 5's card (4.3; frame 3's before): headword, part of speech, rule, and the
-//                                    definition filling in word by word on its voice times
+//   dictionaryCard(t, o)             unused since 2026-11-28 (frame 5's card in 4.3, frame 3's before): headword,
+//                                    part of speech, rule, and the definition filling in word by word
 //   titleCard(t, o)                  a worker-built frame 1's top-band card (before 4.3; 4.3's
 //                                    card is handoff.js handoffCard, frame 3): "today's AI lesson:" and the
 //                                    term, handwritten in Hershey Sans while the opener line plays,
@@ -77,10 +77,10 @@ function textLine(words, x, y, size, face, fill, opacities, extra = {}) {
 const escapeXml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * The dictionary card (EX3-69; 4.3: frame 5, the definition payoff): a frosted glass card in the top half that slides in, shows the
+ * The dictionary card (EX3-69), unused since 2026-11-28: no frame draws it. It was a frosted glass card in the top half that slides in, shows the
  * headword (the topic's term) and its part of speech, then fills in the definition word by word
- * on the voice's word times and stays. Captions are quiet for the frame (the card replaces
- * them). Returns the card group (data-role="definition") and its bottom edge, so the visual
+ * on the voice's word times and stays; captions are quiet on a frame whose block has
+ * `definition:`. Returns the card group (data-role="definition") and its bottom edge, so the visual
  * below it can be placed.
  * @param {number} t   frame time
  * @param {{ headword: string, pos?: string, words: { text: string, start: number }[],

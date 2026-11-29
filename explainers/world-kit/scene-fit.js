@@ -8,7 +8,12 @@
 //   framed      the subject is fitted to its shot kind inside the safe area (x 96–940, y 570–1600):
 //               moved in by the lens centre (cx, cy: the picture slides, the angle stays), dollied
 //               back when it is bigger than the safe area, dollied in when it is under its kind's
-//               share (wide 0.6%, medium 3%, close or insert 10%)
+//               share (wide 0.6%, medium 3%, close or insert 10%). A shot drawn inside a split pane
+//               (layout.js split(), or any clip that cuts the frame into a pane) is fitted to that
+//               pane's inner area instead (2026-11-29: panes framed for the whole frame cut their props)
+//   heroes      the picture then slides (never past the subject's own fit) so the faces of the
+//               critters in shot and the shot's cast things sit below the caption band, inside the
+//               safe area; set dressing may stay under the captions (the caption scrim covers it)
 //   no pop-in   a thing that would appear within 0.3 s after a cut is there at the cut: the shot
 //               opens that much later in its own action (a cut may skip time) and catches up to the
 //               voice within a second
@@ -17,10 +22,12 @@
 // Each fix is computed once per shot from probe draws (pure: the same frame in, the same frame out,
 // whatever order times are drawn in). Opt-outs on a shot: `fit: false` (no orbit, no resizing: the
 // builder's angle and size, but a subject over the safe area's edge is still backed off or slid
-// whole inside it), `fit: { orbit: false }` or `fit: { frame: false }` (that containment only), `popIn: false`; `undress: [ids]` for a piece of
-// dressing. Plumbing only: builders follow frame.md, not this file.
+// whole inside it), `fit: { orbit: false }` or `fit: { frame: false }` (that containment only),
+// `fit: { heroes: false }`, `popIn: false`; `undress: [ids]` for a piece of dressing. Plumbing
+// only: builders follow frame.md, not this file.
 
 import { snapCuts, isCameraShot, shotAt } from './shots.js';
+import { paneSafeOf } from './layout.js';
 import { faceEdgeCut, framedBoxes, lens, SAFE } from './lens.js';
 import { setShotCamera, setProbeCamera } from './continuity.js';
 import { useWorld } from './setlock.js';
@@ -168,6 +175,48 @@ export function framePlan(boxes, kind, { centre = [W / 2, H / 2], safe = SAFE, m
   return { zoom, dx: Math.round(dx), dy: Math.round(dy) };
 }
 
+/** A critter's face: the top HEAD share of its framed box. */
+export const HEAD = 0.42;
+
+/**
+ * The boxes a shot keeps out of the caption band in one probe (lens.js framedBoxes): the face of
+ * every critter in shot (the top HEAD of its box, at least half of it across the frame) and every
+ * thing the shot names in its cast. The subject is the fit's own; set dressing is not a hero.
+ */
+export function heroBoxes(boxes, subject, shot = null) {
+  const cast = new Set(Array.isArray(shot?.cast) ? shot.cast : []);
+  const out = [];
+  for (const b of boxes ?? []) {
+    if (b.who === subject || !b.who) continue;
+    const [x0, y0, x1, y1] = b.box;
+    const across = Math.min(x1, W) - Math.max(x0, 0);
+    if (!(across > 0) || y1 <= 0 || y0 >= H) continue;
+    if (b.kind === 'critter' && across >= (x1 - x0) * 0.5) out.push([x0, y0, x1, y0 + (y1 - y0) * HEAD]);
+    else if (b.kind === 'entity' && cast.has(b.who)) out.push([x0, y0, x1, y1]);
+  }
+  return out;
+}
+
+/** How far (px) the highest hero (and the subject's top) of one probe reaches above `safe`'s top; 0 when none does. */
+export function heroIntrusion(boxes, subject, shot = null, safe = SAFE) {
+  if (!boxes) return 0;
+  const sub = subjectBox(boxes, subject);
+  const tops = [...heroBoxes(boxes, subject, shot), ...(sub ? [sub] : [])].filter((b) => b[3] > 0).map((b) => b[1]);
+  return tops.length ? Math.max(0, safe.y0 - Math.min(...tops)) : 0;
+}
+
+/**
+ * The slide down (px, ≥ 0) that takes the heroes of every probe below `safe`'s top without the
+ * subject leaving `safe` at its bottom (at most MAX_SHIFT). `rows`: framedBoxes per probe.
+ */
+export function heroSlide(rows, subject, shot = null, safe = SAFE, margin = 10) {
+  const need = Math.max(0, ...rows.map((b) => heroIntrusion(b, subject, shot, safe)));
+  if (!need) return 0;
+  const bottoms = rows.map((b) => (b ? subjectBox(b, subject) : null)).filter(Boolean).map((b) => b[3]);
+  const room = bottoms.length ? safe.y1 - margin - Math.max(...bottoms) : MAX_SHIFT;
+  return Math.round(clamp(Math.min(need + margin, room), 0, MAX_SHIFT));
+}
+
 /**
  * The pop-in fix after one cut, from what is on screen (sets of ids) at probe times `xs` (s after the
  * cut, ascending): 0 when nothing appears within POP_IN of the cut, else the least shift δ (≤
@@ -245,6 +294,11 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
     const fit = shot.fit === false ? { orbit: false, frame: false } : typeof shot.fit === 'object' && shot.fit ? shot.fit : {};
     const opts = { ...fit, contain: fit.frame === false };
     const times = probeTimes(shot.at ?? 0, endOf(list, i));
+    // where the subject must sit: the shot's pane (shot.pane, else the split pane it is drawn in), else the safe area
+    const given = shot.pane?.safe ?? (Number.isFinite(shot.pane?.y0) ? shot.pane : null);
+    const first = given ? null : probe(times[0], i, shot.camera);
+    const safe = given ?? (first ? paneSafeOf(first, id) : null) ?? SAFE;
+    const spot = [(safe.x0 + safe.x1) / 2, (safe.y0 + safe.y1) / 2];
     const look = (cam) => times.map((t) => {
       const svg = probe(t, i, cam);
       return svg ? framedBoxes(svg) : null;
@@ -280,13 +334,13 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
     };
     const frame = (passes, aim) => {
       for (let pass = 0; pass < passes; pass++) {
-        const plan = framePlan(rows.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [cam.cx ?? W / 2, cam.cy ?? H / 2], contain: opts.contain });
+        const plan = framePlan(rows.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [cam.cx ?? W / 2, cam.cy ?? H / 2], contain: opts.contain, safe });
         if (!plan) return;
         const resize = Math.abs(plan.zoom - 1) >= 0.01;
         if (aim && pass === 0 && (resize || Math.abs(plan.dx) >= MAX_SHIFT || Math.abs(plan.dy) >= MAX_SHIFT)) {
           // a size change or a long slide: aim at the subject, put it mid safe area, dolly about it
           const at = pivotOf(cam, rows);
-          cam = aimCamera(cam, at);
+          cam = aimCamera(cam, at, spot);
           if (resize) cam = dollyCamera(cam, Math.max(1 / plan.zoom, 40 / Math.max(1, Math.hypot(...cam.pos.map((v, k) => v - at[k])))));
         } else cam = shiftCamera(resize ? dollyCamera(cam, 1 / plan.zoom) : cam, plan.dx, plan.dy);
         rows = look(cam);
@@ -305,7 +359,7 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
     if (cam !== shot.camera && cutCritters(rows) > cutCritters(look(shot.camera))) {
       const tries = [];
       for (const k of [1, 1.15, 1.3]) for (let s = 60; s <= MAX_SHIFT + 60; s += 60) tries.push([k, s], [k, -s]);
-      const fine = (c, r) => !cutCritters(r) && !framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true });
+      const fine = (c, r) => !cutCritters(r) && !framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true, safe });
       let found = false;
       for (const [k, s] of tries) {
         const c = shiftCamera(k === 1 ? cam : dollyCamera(cam, 1 / k), s, 0);
@@ -321,7 +375,7 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
         for (const [yaw, raise] of ORBITS) {
           let c = orbitCamera(cam, yaw, raise, pivot);
           let r = look(c);
-          const plan = framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true });
+          const plan = framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true, safe });
           if (plan) {
             c = shiftCamera(Math.abs(plan.zoom - 1) >= 0.01 ? dollyCamera(c, 1 / plan.zoom) : c, plan.dx, plan.dy);
             r = look(c);
@@ -329,6 +383,19 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
           if (!fine(c, r)) continue;
           ({ cam, rows } = { cam: c, rows: r });
           break;
+        }
+      }
+    }
+    // heroes out of the caption band: slide the picture down (as far as the subject's own fit
+    // allows) until the faces in shot and the cast's things sit below the band
+    if (fit.heroes !== false) {
+      const slid = heroSlide(rows, id, shot, safe);
+      if (slid >= 4) {
+        const c = shiftCamera(cam, 0, slid);
+        const r = look(c);
+        const intrude = (rs) => Math.max(0, ...rs.map((b) => heroIntrusion(b, id, shot, safe)));
+        if (intrude(r) < intrude(rows) && cutCritters(r) <= cutCritters(rows) && !framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true, safe })) {
+          ({ cam, rows } = { cam: c, rows: r });
         }
       }
     }

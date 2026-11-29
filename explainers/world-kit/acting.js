@@ -479,6 +479,7 @@ export function actingSystem({ moods, poses, states = {}, alias = (m) => m, know
     f.ey = clamp(f.ey, 0.85, 1.12); f.pr = clamp(f.pr, 0.5, 1.3);
     f.lift = clamp(f.lift, 0, 1); f.hop = Math.max(0, f.hop);
     f.curve = clamp(f.curve, -0.5, 0.5);
+    f.blink = L.blink; // the life layer's blink, so a drawing can tell it from a held lid
     const b = beats[Math.max(0, i)];
     return {
       mood: alias(b ? emotionOf(b) : 'neutral'),

@@ -282,6 +282,17 @@ function lessonFrameLines(topic: { lesson_payload?: string | null; lesson_altitu
  * marker the lint reads (lint-storyboard.mjs briefOpenerVoice); story-design.md owns the rule.
  */
 export const SILENT_OPENER_BRIEF = 'Silent. Frame 1 is the opener over the AI 101 card: no opener line, and its voiceover is empty. The voice starts on frame 2.';
+/**
+ * BRIEF.md's `## Opener line` with the opener off (settings opener_on false, 2026-11-28): there is no frame 1. Its first
+ * word is the marker the lint reads (lint-storyboard.mjs briefOpenerVoice); story-design.md owns the rule.
+ */
+export const OFF_OPENER_BRIEF =
+  'Off. There is no opener frame: the storyboard has no frame 1 and starts at frame 2, the quick definition, the first thing the viewer sees and hears (story-design.md § 2). Frames 2–8 keep their numbers and their beats.';
+
+/** The storyboard skeleton without its frame 1 block, for a reel with the opener off. */
+export function skeletonWithoutOpener(skeleton: string): string {
+  return skeleton.replace(/^## Frame 1\b[\s\S]*?(?=^## Frame 2\b)/m, '');
+}
 
 /** BRIEF.md for an autonomous Helios run (brief-format.md), with the term (EX3-86), the opener line (EX3-130; none with a silent hook, EX6-14), the picked analogy (EX3-15, EX3-123), and a curiosity gap only when one is passed (4.3 reels pass none). */
 export function briefMarkdown(
@@ -294,7 +305,7 @@ export function briefMarkdown(
   },
   analogy: AnalogyCandidate | null = null,
   gap: GapNote | null = null,
-  { openerVoice = 'silent' }: { openerVoice?: OpenerVoice } = {},
+  { openerVoice = 'silent', openerOn = true }: { openerVoice?: OpenerVoice; openerOn?: boolean } = {},
 ): string {
   const gapBody = gap ? gapMarkdown(gap) : '';
   const message = (topic.scope ?? topic.title).replace(/"/g, "'");
@@ -311,7 +322,7 @@ export function briefMarkdown(
     'length: 60s',
     'angle: concept',
     'narration: yes',
-    'audience: broad business audience, nontechnical through technically curious',
+    'audience: non-technical though technically curious Americans aged 15 to 45 who want to get better at AI',
     '---',
     '',
     '## Intent',
@@ -326,12 +337,12 @@ export function briefMarkdown(
     '## Term',
     '',
     topic.term?.trim()
-      ? `${topic.term.trim()}\n\nThe reel defines exactly this term: the hand-off card writes it, the dictionary card's headword is it, and the definitions define it, not a broader concept it belongs to and not a narrower part of it.`
+      ? `${topic.term.trim()}\n\nThe reel defines exactly this term: the hand-off card writes it and the quick definition defines it, not a broader concept it belongs to and not a narrower part of it.`
       : "No term was recorded for this topic: take the exact name of the concept the title asks about, and define that, not a broader or narrower one.",
     '',
     '## Opener line',
     '',
-    openerVoice === 'spoken' ? openerLineFor(topic) : SILENT_OPENER_BRIEF,
+    !openerOn ? OFF_OPENER_BRIEF : openerVoice === 'spoken' ? openerLineFor(topic) : SILENT_OPENER_BRIEF,
     '',
     '## Analogy',
     '',
@@ -382,6 +393,8 @@ export function prepareWorkspace(input: {
   gap?: GapNote | null;
   /** Frame 1's voice (settings opener_voice, EX6-14): 'silent' unless given. */
   openerVoice?: OpenerVoice;
+  /** The opener frame (settings opener_on, 2026-11-28): on unless given false. Off: no frame 1. */
+  openerOn?: boolean;
 }): Workspace {
   const ws = workspacePaths(input.jobsRoot, input.jobId);
   fs.rmSync(ws.jobDir, { recursive: true, force: true });
@@ -450,7 +463,7 @@ export function prepareWorkspace(input: {
   fs.writeFileSync(path.join(ws.projectDir, 'music-avoid.json'), `${JSON.stringify(readMusicHistory(input.jobsRoot))}\n`);
 
   // Brief, source, and the synthetic capture package (faceless Step 1).
-  fs.writeFileSync(path.join(ws.projectDir, 'BRIEF.md'), briefMarkdown(input.topic, input.analogy ?? null, input.gap ?? null, { openerVoice: input.openerVoice ?? 'silent' }));
+  fs.writeFileSync(path.join(ws.projectDir, 'BRIEF.md'), briefMarkdown(input.topic, input.analogy ?? null, input.gap ?? null, { openerVoice: input.openerVoice ?? 'silent', openerOn: input.openerOn ?? true }));
   if (input.sourceText) fs.writeFileSync(path.join(ws.projectDir, 'source.txt'), input.sourceText);
   const extracted = path.join(ws.projectDir, 'capture', 'extracted');
   fs.mkdirSync(extracted, { recursive: true });
@@ -493,6 +506,11 @@ export function prepareWorkspace(input: {
   // silent one.
   const absent = RECIPE_LAYERS.filter((f) => !fs.existsSync(path.join(ws.projectDir, RECIPE_PATH, f)));
   if (absent.length) throw new Error(`The recipe is missing ${absent.join(', ')} (explainers/recipe/).`);
+  // The opener off (2026-11-28): the skeleton the director copies starts at frame 2.
+  if (input.openerOn === false) {
+    const skeleton = path.join(ws.projectDir, RECIPE_PATH, 'storyboard-skeleton.md');
+    if (fs.existsSync(skeleton)) fs.writeFileSync(skeleton, skeletonWithoutOpener(fs.readFileSync(skeleton, 'utf8')));
+  }
   return ws;
 }
 

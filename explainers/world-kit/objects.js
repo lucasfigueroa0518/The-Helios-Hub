@@ -37,10 +37,12 @@
 // measured, and wrapped as a data-k="textbox" so bounds.mjs checks it.
 
 import { FRAME, iso, mixHex, resolveTone, propScale } from './core.js';
-import { T, el, g, id, isDark, isoBox, isoDisc, softShape, shadow, tonesOf, TONES } from './draw.js';
+import { T, el, g, id, isDark, isoBox, isoDisc, labelLayer, softShape, shadow, tonesOf, TONES } from './draw.js';
 import { label as textEl, measure, boxShadow, glowAt, roundRect, onColor } from './glass.js';
 import { obox, cylinder as lensCylinder, rig as lensRig, contactShadow, shadowsOf, lightAt } from './lens.js';
 import { lit, irradiance } from './light.js';
+import { MIN_RAMP, impulse, rampIn } from './motion.js';
+import { noteFlight } from './continuity.js';
 
 /** The smallest text read in a mechanism frame (= explain.js READ_MIN; explain.js imports this
  *  module for the identity map, so the value is restated here rather than imported). */
@@ -77,6 +79,14 @@ const hsh = (s) => {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const WHITE = T.canvas;
 const isHex = (c) => typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c);
+/** The most a rigid isometric object turns in the picture plane, in degrees. Every library object
+ *  but the soft cloud is rigid; a bigger 2D turn shears its box. Its lean is a hint, softly
+ *  capped; its motion reads through squash, lift and travel. */
+export const RIGID_TILT = 2;
+const SOFT = new Set(['cloud']);
+const capTilt = (deg) => RIGID_TILT * Math.tanh(deg / RIGID_TILT);
+/** Seconds within which impacts on one object merge into one envelope. */
+export const MERGE_HITS = 0.45;
 
 /** A linear gradient def (content-hashed id) and its paint. */
 function lin(stops, x1 = 0, y1 = 0, x2 = 0, y2 = 1) {
@@ -357,13 +367,19 @@ function display(a0, b0, w, h, r, { on, acc, bars = true }) {
  *  orange when it is the accent. */
 function lights(points, rr, { st, acc, t }) {
   return points.map(([a, b], i) => {
-    const blink = st === 'busy' ? (Math.sin(t * 9 + i * 2.1) > 0.1 ? 1 : 0.25) : 1;
+    // busy: a smooth pulse (never an on/off flip between two frames)
+    const sn = Math.sin(t * 9 + i * 2.1);
+    const pv = clamp01((sn + 0.35) / 0.8);
+    const blink = st === 'busy' ? 0.25 + 0.75 * pv * pv * (3 - 2 * pv) : 1;
+    // a status light keeps its status colour: the accent is an orange halo around it, never an
+    // orange or red lamp, which would read as a warning
     const base = st === 'off' ? T['ink-lit'] : T['status-success'];
-    const col = acc > 0 ? accHex(st === 'off' ? T['paper-dark'] : T['status-success'], acc) : base;
+    const col = base;
     const glow = st !== 'off' || acc > 0;
+    const halo = acc > 0 ? mixHex(st === 'off' ? T['paper-dark'] : T['status-success'], T.orange, clamp01(acc)) : col;
     return [
-      glow ? el('circle', { cx: r1(a), cy: r1(b), r: r1(rr * 2.1), fill: col, opacity: r3(0.28 * blink) }) : '',
-      el('circle', { cx: r1(a), cy: r1(b), r: r1(rr), fill: col, opacity: r3(st === 'off' && !(acc > 0) ? 1 : 0.35 + 0.65 * blink) }),
+      glow ? el('circle', { cx: r1(a), cy: r1(b), r: r1(rr * 2.1), fill: halo, opacity: r3((st === 'off' ? 0.3 * clamp01(acc) : 0.28 * blink) + 0.12 * clamp01(acc)) }) : '',
+      el('circle', { cx: r1(a), cy: r1(b), r: r1(rr), fill: col, opacity: r3(st === 'off' ? 1 : 0.35 + 0.65 * blink) }),
       el('circle', { cx: r1(a - rr * 0.3), cy: r1(b - rr * 0.35), r: r1(rr * 0.35), fill: WHITE, opacity: r3((glow ? 0.7 : 0.25) * blink) }),
     ].join('');
   }).join('');
@@ -974,7 +990,8 @@ function labelOn(text, x, y, { size, screen, screenOn, acc, fit }) {
   out.push(el('path', { d: roundRect(bx, by, w, h, rr), fill: 'none', stroke: T.ink, 'stroke-opacity': 0.1, 'stroke-width': 1.2 }));
   out.push(el('rect', { 'data-k': 'shape', x: r1(bx), y: r1(by), width: r1(w), height: r1(h), rx: r1(rr), fill: 'none' }));
   out.push(textEl(str, x, y + sz * 0.36, sz, { face: 'roboto-700', color: T.ink, anchor: 'middle' }));
-  return g({ 'data-k': 'textbox', 'data-ui': 'object-label' }, out);
+  // a printed plate is a name tag: the label layer, so nothing in the scene hides it (draw.js labelLayer)
+  return labelLayer(g({ 'data-k': 'textbox', 'data-ui': 'object-label' }, out));
 }
 
 // ── Objects ───────────────────────────────────────────────────────────────────────────────
@@ -1186,8 +1203,9 @@ function worldFrame(obj, pose, P) {
 }
 
 /** Draw an object in a pose. Returns { svg, pins, box } (and, through a lens, at, bounds, dist). */
-function drawPosed(obj, pose, { courier = false, lens = null, segments = [], t = 0 } = {}) {
+function drawPosed(obj, pose0, { courier = false, lens = null, segments = [], t = 0 } = {}) {
   const spec = LIB[obj.id];
+  const pose = SOFT.has(obj.id) ? pose0 : { ...pose0, rot: capTilt(pose0.rot ?? 0) };
   let G;
   let m;
   let wf = null;
@@ -1210,7 +1228,8 @@ function drawPosed(obj, pose, { courier = false, lens = null, segments = [], t =
       };
       const [r0, q0] = tiltOf(pose.lookFrom);
       const [r1x, q1] = tiltOf(pose.lookTo);
-      ps = { ...pose, rot: pose.rot + r0 + (r1x - r0) * pose.lookK, sq: pose.sq + q0 + (q1 - q0) * clamp01(pose.lookK) };
+      const rot = pose.rot + r0 + (r1x - r0) * pose.lookK;
+      ps = { ...pose, rot: SOFT.has(obj.id) ? rot : capTilt(rot), sq: pose.sq + q0 + (q1 - q0) * clamp01(pose.lookK) };
     }
     const bs = P(...wf.B);
     m = pivotMatrix([bs[0], bs[1]], [bs[0], bs[1]], ps);
@@ -1218,8 +1237,26 @@ function drawPosed(obj, pose, { courier = false, lens = null, segments = [], t =
     G = geo(obj.at, obj.size, obj.facing);
     m = poseMatrix(obj, pose);
   }
-  const st = spec.hinge && ps.hinge < 0.5 && ps.state !== spec.hinge.closed && obj.id === 'laptop' ? 'off' : ps.state;
-  const model = M[obj.id](G, { st, hinge: ps.hinge, acc: clamp01(ps.accent), tone: obj.tone ?? DEFAULT_TONE[obj.id](), t: ps.t ?? 0, hasLabel: !!obj.label });
+  // a laptop's screen wakes as its lid passes upright: a ramp across the middle of the swing
+  const lidWake = spec.hinge && obj.id === 'laptop' && ps.state !== spec.hinge.closed;
+  const st = lidWake && ps.hinge < 0.5 ? 'off' : ps.state;
+  const modelOf = (state) => M[obj.id](G, { st: state, hinge: ps.hinge, acc: clamp01(ps.accent), tone: obj.tone ?? DEFAULT_TONE[obj.id](), t: ps.t ?? 0, hasLabel: !!obj.label });
+  // a state switch is never one frame (MIN_RAMP): the old look stays under the new one, which comes
+  // up over it (a screen lighting, lights coming on)
+  let topSt = st;
+  let fromSt = null;
+  let fromK = 1;
+  if (lidWake && ps.state !== 'off' && Math.abs(ps.hinge - 0.5) < 0.08) {
+    topSt = ps.state;
+    fromSt = 'off';
+    const u = clamp01((ps.hinge - 0.42) / 0.16);
+    fromK = u * u * (3 - 2 * u);
+  } else if (ps.stateFrom && ps.stateFrom !== ps.state && (ps.stateK ?? 1) < 1) {
+    fromSt = lidWake && ps.hinge < 0.5 ? 'off' : ps.stateFrom;
+    fromK = ps.stateK;
+  }
+  const model = modelOf(topSt);
+  const under = fromSt && fromSt !== topSt && LIB[obj.id].states.includes(fromSt) ? paint(modelOf(fromSt).parts) : '';
   const pins = {};
   for (const [name, p] of Object.entries(model.pins)) {
     const q = apply(m, G.L(p[0], p[1], p[2]));
@@ -1231,7 +1268,7 @@ function drawPosed(obj, pose, { courier = false, lens = null, segments = [], t =
     pins.front = apply(m, G.P(r, r, model.pins.front[2])).map(r1);
     model.label.screenAt = G.P(r, r, model.label.at[2]);
   }
-  let body = paint(model.parts);
+  let body = under ? under + g({ opacity: r3(clamp01(fromK)) }, paint(model.parts)) : paint(model.parts);
   // its ports: a dark socket on every face that is seen, and where each is (screen, and world through a lens)
   const ports = {};
   for (const [name, pt] of Object.entries(PORTS[obj.id] ?? {})) {
@@ -1403,7 +1440,8 @@ export function poseAt(obj, t, segments = []) {
   const ordered = [...list.filter((s) => s.persistent), ...list.filter((s) => !s.persistent)].sort((a, b) => (a.persistent === b.persistent ? a.at - b.at : a.persistent ? -1 : 1));
   let pose = { ...obj.rest, t };
   for (const s of ordered) if (t >= s.at) pose = s.apply(obj, t, pose) ?? pose;
-  return pose;
+  const hit = hitsAt(obj, t, flat(segments));
+  return hit ? { ...pose, sq: pose.sq + hit } : pose;
 }
 /** An object's pins ({ base, center, top, front, hinge? }, screen px) at t under the segments. */
 /** A screen object's ports at t: { name: { screen, sdir } }, for connect.js screenCable. */
@@ -1475,6 +1513,7 @@ export function hopTo(obj, to, o = {}) {
         q.y = end[1];
         return q;
       }
+      if (u > 0.2 && u < 0.78) noteFlight();
       let sq = 0;
       let rot = 0;
       let lift = 0;
@@ -1494,8 +1533,9 @@ export function hopTo(obj, to, o = {}) {
         pos = 1;
         const tau = (u - 0.78) * D;
         const peak = 0.22 * k;
-        sq = tau < 0.06 ? peak * span(tau, 0, 0.06, ease.out) : wave(tau - 0.06, peak, 1.9, 7.5);
-        rot = wave(tau, dir * 5, 1.6, 6);
+        // the landing stretch turns into the squash over MIN_RAMP, never in one frame
+        sq = tau < MIN_RAMP ? lerp(-0.14, peak, rampIn(tau, 0)) : impulse(tau, peak, { freq: 1.9, damp: 7.5 });
+        rot = impulse(tau, dir * 5, { freq: 1.6, damp: 6 });
       }
       q.x = lerp(x0, end[0], pos);
       q.y = lerp(y0, end[1], pos);
@@ -1545,6 +1585,7 @@ export function slideTo(obj, to, o = {}) {
         sq = 0.06 * span(u, 0, 0.15, ease.out);
       } else if (u < 0.85) {
         const pf = (u - 0.15) / 0.7;
+        noteFlight();
         pos = ease.inOut(pf);
         rot = -dir * 3.5 * (1 - span(u, 0.15, 0.3)) - dir * 7 * (acc(pf) / 12);
         sq = 0.06 * (1 - span(u, 0.15, 0.3));
@@ -1552,7 +1593,7 @@ export function slideTo(obj, to, o = {}) {
         pos = 1;
         const tau = (u - 0.85) * D;
         rot = dir * 8 * Math.exp(-5 * tau) * Math.sin(2 * Math.PI * 1.4 * tau);
-        sq = wave(tau, 0.04, 2, 8) * (1 - Math.exp(-40 * tau));
+        sq = impulse(tau, 0.04, { freq: 2, damp: 8 });
       }
       q.x = lerp(p.x, end[0], pos);
       q.y = lerp(p.y, end[1], pos);
@@ -1692,7 +1733,7 @@ export function react(obj, kind, o = {}) {
           sq = lerp(0.14, -0.17, span(u, 0.12, 0.2, ease.out)) * (1 - span(u, 0.3, 0.5)) + -0.05 * span(u, 0.3, 0.5) * (1 - down) + -0.12 * down;
         } else {
           const tau = (u - 0.68) * D;
-          sq = lerp(-0.12, wave(tau, 0.16, 2, 7), Math.min(1, tau * 25)) * (1 - span(u, 0.86, 1));
+          sq = lerp(-0.12, impulse(tau, 0.16, { freq: 2, damp: 7 }), rampIn(tau, 0)) * (1 - span(u, 0.86, 1));
         }
       } else if (kind === 'proud') {
         if (u < 0.12) sq = 0.06 * span(u, 0, 0.12, ease.out);
@@ -1708,13 +1749,17 @@ export function react(obj, kind, o = {}) {
       } else if (kind === 'worried') {
         const env = span(u, 0, 0.18, ease.out) * (1 - span(u, 0.85, 1, ease.inOut));
         sq = 0.13 * env;
-        rot = 4 * lean * env + 1.4 * Math.sin((t - at) * 2 * Math.PI * 11 + 1) * span(u, 0.15, 0.3) * (1 - span(u, 0.8, 0.9));
-        dx = 3 * z * Math.sin((t - at) * 2 * Math.PI * 14) * span(u, 0.15, 0.3) * (1 - span(u, 0.8, 0.9));
+        // the tremble is smooth and slow enough to read (≤ 4 Hz), never per-frame noise
+        const shiver = span(u, 0.15, 0.3) * (1 - span(u, 0.8, 0.9));
+        rot = 4 * lean * env + 1.2 * Math.sin((t - at) * 2 * Math.PI * 3.6 + 1) * shiver;
+        sq += 0.025 * Math.sin((t - at) * 2 * Math.PI * 4.1) * shiver;
+        dx = 3 * z * Math.sin((t - at) * 2 * Math.PI * 3.1 + 0.4) * shiver;
       } else if (kind === 'no') {
         if (u < 0.12) sq = 0.06 * span(u, 0, 0.12, ease.out);
         else if (u < 0.88) {
           const pf = (u - 0.12) / 0.76;
           rot = 10 * Math.exp(-1.6 * pf) * Math.sin(2 * Math.PI * 2.5 * pf) * span(pf, 0, 0.12, ease.out);
+          dx = (rot / 10) * 7 * z;
           sq = 0.06 * (1 - span(u, 0.12, 0.3)) + 0.03 * span(u, 0.12, 0.3);
         } else {
           rot = 0;
@@ -1725,7 +1770,7 @@ export function react(obj, kind, o = {}) {
         const b2 = bounce(u, 0.48, 0.86, 18 * z, 0.09);
         lift = b1.lift + b2.lift;
         sq = b1.sq + b2.sq;
-        if (u > 0.86) sq = wave((u - 0.86) * D, 0.05, 2, 9) * Math.min(1, (u - 0.86) * D * 30);
+        if (u > 0.86) sq = impulse((u - 0.86) * D, 0.05, { freq: 2, damp: 9 });
       }
       q.sq = p.sq + sq;
       q.lift = p.lift + lift;
@@ -1772,40 +1817,17 @@ export function react(obj, kind, o = {}) {
   });
 }
 
-/** nod(obj, { at, times, dur }): the top tips toward the front and back, smaller each time, settling. */
+/** nod(obj, { at }): one soft dip. An object has no neck, and turning a rigid box in the picture
+ *  shears it, so this is a hit (settle) that joins any other hit on it nearby. `times` and `dur` are accepted for older frames. */
 export function nod(obj, o = {}) {
   needObj('nod', obj);
   const { at = 0, times = 2, dur = null } = known('nod', o, ['at', 'times', 'dur']);
-  const n = clamp(Math.round(times), 1, 4);
-  const D = dur ?? 0.36 * n + 0.25;
-  const fs = frontSign(obj);
+  const D = Math.max(0.4, dur ?? 0.36 * clamp(Math.round(times), 1, 4) + 0.25);
   return segment('nod', at, D, {
     targets: [obj.key],
     objRef: obj,
-    events: Array.from({ length: n }, (_, i) => ({ t: r3(at + (i + 0.5) * ((D - 0.25) / n)), kind: 'tick' })),
-    apply(_o, t, p) {
-      const u = (t - at) / D;
-      if (u < 0 || u > 1) return p;
-      const q = { ...p };
-      const body = (D - 0.25) / D;
-      let sq = 0;
-      let rot = 0;
-      if (u < body) {
-        const pf = u / body;
-        const i = Math.min(n - 1, Math.floor(pf * n));
-        const v = pf * n - i;
-        const amp = Math.pow(0.6, i);
-        const dip = Math.sin(Math.PI * ease.sine(v));
-        sq = 0.1 * amp * dip;
-        rot = fs * 6 * amp * dip;
-      } else {
-        const tau = (u - body) * D;
-        rot = wave(tau, fs * -1.2, 2, 9) * Math.min(1, tau * 30);
-      }
-      q.sq = p.sq + sq;
-      q.rot = p.rot + rot;
-      return q;
-    },
+    events: [{ t: r3(at + MIN_RAMP), kind: 'tick' }],
+    hits: [{ key: obj.key, at, amp: 0.08, freq: 2, damp: 8, ring: Math.max(0.25, D - MIN_RAMP) }],
   });
 }
 
@@ -1831,6 +1853,8 @@ export function shake(obj, o = {}) {
         rot = 9 * Math.exp(-2.2 * pf) * Math.sin(2 * Math.PI * (n / 2) * pf) * (1 - span(pf, 0.85, 1));
         sq = 0.05 * (1 - span(u, 0.1, 0.3));
       }
+      // a rigid thing's turn is capped (RIGID_TILT): the shake reads as a sway side to side
+      q.dx = (p.dx ?? 0) + (rot / 9) * 7 * (obj.u ?? obj.size ?? 1);
       q.rot = p.rot + rot;
       q.sq = p.sq + sq;
       return q;
@@ -1868,7 +1892,7 @@ function hingeVerb(name, obj, open, o) {
         } else {
           const tau = (u - 0.72) * dur;
           h = to + wave(tau, 0.07, 1.8, 8);
-          sq = wave(tau, -0.03, 2, 9);
+          sq = impulse(tau, -0.03, { freq: 2, damp: 9 }) * (1 - span(u, 0.85, 1));
         }
       } else if (u < 0.15) {
         h = from + 0.05 * span(u, 0, 0.15, ease.out);
@@ -1877,7 +1901,7 @@ function hingeVerb(name, obj, open, o) {
       } else {
         const tau = (u - 0.6) * dur;
         h = to;
-        sq = wave(tau, 0.1, 2.2, 9) * Math.min(1, tau * 40);
+        sq = impulse(tau, 0.1, { freq: 2.2, damp: 9 }) * (1 - span(u, 0.85, 1));
       }
       if (u >= 1) {
         h = to;
@@ -1885,7 +1909,12 @@ function hingeVerb(name, obj, open, o) {
       }
       q.hinge = h;
       q.sq = p.sq + sq;
-      if (u >= 1 || (open ? u >= 0.3 : u >= 0.6)) q.state = state;
+      const flip = at + dur * (open ? 0.3 : 0.6);
+      if (t >= flip && p.state !== state) {
+        q.state = state;
+        q.stateFrom = p.state;
+        q.stateK = rampIn(t, flip);
+      }
       return q;
     },
   });
@@ -1898,22 +1927,40 @@ export const openHinge = (obj, o = {}) => hingeVerb('openHinge', obj, true, o);
 export const closeHinge = (obj, o = {}) => hingeVerb('closeHinge', obj, false, o);
 
 /** settle(obj, { at, amount }): the object takes a hit (something lands on or in it) and settles:
- *  a quick squash, a smaller stretch back, still. */
+ *  a quick squash, a smaller stretch back, still. Hits on one object close together (MERGE_HITS:
+ *  settles, a courier's bump, a nod) make one envelope: it is pressed down while they land and
+ *  springs back once, never a jolt per hit. */
 export function settle(obj, o = {}) {
   needObj('settle', obj);
   const { at = 0, amount = 1, dur = 0.55 } = known('settle', o, ['at', 'amount', 'dur']);
-  return segment('settle', at, dur, {
+  return segment('settle', at, Math.max(dur, MIN_RAMP * 2), {
     targets: [obj.key],
     objRef: obj,
     events: [],
-    apply(_o, t, p) {
-      const tau = t - at;
-      if (tau < 0 || tau > dur) return p;
-      const q = { ...p };
-      q.sq = p.sq + wave(tau, 0.14 * amount, 2.3, 7.5) * Math.min(1, tau * 30) * (1 - span(tau, dur * 0.8, dur));
-      return q;
-    },
+    hits: [{ key: obj.key, at, amp: 0.14 * amount, freq: 2.3, damp: 7.5, ring: Math.max(0.2, dur - MIN_RAMP) }],
   });
+}
+
+/** The squash every hit on `obj` adds at t: hits closer than MERGE_HITS form one envelope (rise
+ *  over MIN_RAMP at the first, held while the rest land, one ring-down after the last). */
+function hitsAt(obj, t, segs) {
+  const hs = segs.flatMap((sg) => (sg.hits ?? []).filter((h) => h.key === obj.key)).sort((a, b) => a.at - b.at);
+  let out = 0;
+  for (let i = 0; i < hs.length; ) {
+    let j = i;
+    while (j + 1 < hs.length && hs[j + 1].at - hs[j].at < MERGE_HITS) j++;
+    const c = hs.slice(i, j + 1);
+    i = j + 1;
+    const start = c[0].at;
+    if (t < start) continue;
+    const lead = c.reduce((a, b) => (Math.abs(b.amp) > Math.abs(a.amp) ? b : a));
+    const ringAt = Math.max(start + MIN_RAMP, c[c.length - 1].at);
+    const end = ringAt + lead.ring;
+    if (t >= end) continue;
+    const v = t < ringAt ? lead.amp * rampIn(t, start) : lead.amp * Math.exp(-lead.damp * (t - ringAt)) * Math.cos(2 * Math.PI * lead.freq * (t - ringAt));
+    out += v * (1 - span(t, end - Math.min(0.15, lead.ring * 0.4), end, ease.inOut));
+  }
+  return out;
 }
 
 /** breathe(obj, { at, dur, amount, period }): a moving hold: the faintest rise and fall (volume kept)
@@ -1937,13 +1984,13 @@ export function breathe(obj, o = {}) {
   });
 }
 
-/** setState(obj, state, { at, sound }): the object switches state at `at` (a screen lights, a box
- *  shows open); a click by default (every state flip gets a sound). */
+/** setState(obj, state, { at, sound }): switch state at `at`, over MIN_RAMP. A screen lights, a box
+ *  shows open; a click by default (every state flip gets a sound). */
 export function setState(obj, state, o = {}) {
   needObj('setState', obj);
   const { at = 0, sound = 'click' } = known('setState', o, ['at', 'sound']);
   if (!LIB[obj.id].states.includes(state)) throw new Error(`HX: setState: "${obj.id}" has states ${LIB[obj.id].states.join(', ')}; got "${state}".`);
-  return segment('setState', at, 0.05, {
+  return segment('setState', at, MIN_RAMP, {
     persistent: true,
     targets: [obj.key],
     objRef: obj,
@@ -1951,9 +1998,15 @@ export function setState(obj, state, o = {}) {
     events: sound ? [{ t: r3(at), kind: sound }] : [],
     apply(_o, t, p) {
       if (t < at) return p;
+      // the switch ramps over MIN_RAMP: the old look under the new one coming up (drawPosed)
+      const k = rampIn(t, at);
       const q = { ...p, state };
+      if (p.state !== state) {
+        q.stateFrom = p.state;
+        q.stateK = k;
+      }
       const sp = LIB[obj.id].hinge;
-      if (sp) q.hinge = state === sp.closed ? 0 : 1;
+      if (sp) q.hinge = lerp(p.hinge, state === sp.closed ? 0 : 1, k);
       return q;
     },
   });
@@ -1963,7 +2016,8 @@ export function setState(obj, state, o = {}) {
  *  what to look at now, so it moves with the voice. */
 export function setAccent(obj, level = 1, o = {}) {
   needObj('setAccent', obj);
-  const { at = 0, dur = 0.3 } = known('setAccent', o, ['at', 'dur']);
+  const { at = 0, dur: dur0 = 0.3 } = known('setAccent', o, ['at', 'dur']);
+  const dur = Math.max(MIN_RAMP, dur0);
   const to = level === true ? 1 : level === false ? 0 : clamp01(Number(level));
   return segment('setAccent', at, dur, {
     persistent: true,
@@ -2016,7 +2070,7 @@ function arcOf(a, b, arc) {
 }
 
 /** The request tag: a glossy orange (or paper) ticket with an arrow and its label. */
-function requestTag(label, { acc, st }) {
+function requestTag(label, { acc, st, badgeK = 1 }) {
   const size = 38;
   const str = label ? String(label) : '';
   const tw = str ? measure(str, size, 'roboto-700') : 0;
@@ -2041,12 +2095,13 @@ function requestTag(label, { acc, st }) {
       textEl(str, ax + 22, y0 + h / 2 + size * 0.36, size, { face: 'roboto-700', color: ink }),
     ]));
   }
-  return { svg: out.join('') + badge(st, w / 2 - 10, y0 + 8), w, h };
+  return { svg: out.join('') + badge(st, w / 2 - 10, y0 + 8, badgeK), w, h };
 }
 
 /** The universal arrival states: a ✓ (status success) or an ✕ (status error) badge. */
-function badge(st, x, y) {
-  if (st !== 'ok' && st !== 'error') return '';
+function badge(st, x, y, k = 1) {
+  if ((st !== 'ok' && st !== 'error') || k <= 0) return '';
+  if (k < 1) return g({ opacity: r3(k), transform: `translate(${r1(x)} ${r1(y)}) scale(${r3(0.6 + 0.4 * k)}) translate(${r1(-x)} ${r1(-y)})` }, badge(st, x, y, 1));
   const c = st === 'ok' ? T['status-success'] : T['status-error'];
   const glyph = st === 'ok' ? `M ${x - 9} ${y} L ${x - 2} ${y + 7} L ${x + 10} ${y - 7}` : `M ${x - 7} ${y - 7} L ${x + 7} ${y + 7} M ${x + 7} ${y - 7} L ${x - 7} ${y + 7}`;
   return g({ 'data-mark': `badge-${st}` }, [
@@ -2102,6 +2157,8 @@ export function courier(kind, from, to, o = {}) {
   const snd = ARRIVE_SOUND[kind] ?? { kind: 'foley', what: 'place' };
   const seg = segment('courier', at, end - at, {
     targets: [...(toObj && (bump || arrive) ? [toObj.key] : [])],
+    // its bump on what it lands on is a hit (settle): hits close together make one envelope
+    hits: toObj && bump ? [{ key: toObj.key, at: tLand, amp: 0.1 * (heavy(toObj) ? 0.65 : 1), freq: 2.3, damp: 7.5, ring: 0.45 }] : [],
     courier: kind,
     from,
     to,
@@ -2109,10 +2166,10 @@ export function courier(kind, from, to, o = {}) {
     apply(obj, t, p) {
       if (!toObj || obj.key !== toObj.key || t < tLand) return p;
       const q = { ...p };
-      if (arrive) q.state = arrive;
-      if (bump) {
-        const tau = t - tLand;
-        if (tau < 0.55) q.sq = p.sq + wave(tau, 0.1 * (heavy(obj) ? 0.65 : 1), 2.3, 7.5) * Math.min(1, tau * 30);
+      if (arrive && p.state !== arrive) {
+        q.state = arrive;
+        q.stateFrom = p.state;
+        q.stateK = rampIn(t, tLand);
       }
       return q;
     },
@@ -2130,7 +2187,10 @@ export function courier(kind, from, to, o = {}) {
       let scale = 1;
       let alpha = 1;
       const landed = t >= tLand;
+      if (t > tFly && !landed) noteFlight();
       const st = landed ? badgeState ?? startBadge : startBadge;
+      // a badge that changes on landing comes up over MIN_RAMP
+      const badgeK = landed && (badgeState ?? startBadge) !== startBadge ? rampIn(t, tLand) : 1;
       const objState = carried ? (landed && arrivedObjState ? arrivedObjState : carried.rest.state) : null;
       let u = 0;
       if (t < tFly) {
@@ -2149,9 +2209,11 @@ export function courier(kind, from, to, o = {}) {
         u = ease.inOut(pf);
         const q = A.at(u);
         pos = q.p;
-        // it leans into the arc (half the path's slope, never upside down) and stretches with speed
+        // it leans into the arc (half the path's slope, never upside down) and stretches with speed;
+        // the lean grows out of launch and is gone by touchdown, so it lands upright with no snap
         const deg = (Math.atan(q.tan[1] / (Math.abs(q.tan[0]) < 1e-6 ? 1e-6 : q.tan[0])) * 180) / Math.PI;
-        rot = clamp(deg * 0.35, -12, 12);
+        rot = clamp(deg * 0.35, -12, 12) * Math.sin(Math.PI * pf);
+        if (carried && !SOFT.has(objId)) rot = capTilt(rot);
         const h = 0.01;
         const speed = ((ease.inOut(clamp01(pf + h)) - ease.inOut(clamp01(pf - h))) / (2 * h)) * (A.total / (tLand - tFly));
         const k = 1 + Math.min(0.15, Math.abs(speed) / 6000);
@@ -2160,7 +2222,7 @@ export function courier(kind, from, to, o = {}) {
       } else {
         pos = b;
         const tau = t - tLand;
-        const k = wave(tau, 0.16, 2.2, 9) * Math.min(1, tau * 40);
+        const k = impulse(tau, 0.16, { freq: 2.2, damp: 9 });
         sy = 1 - k;
         sx = 1 / sy;
         if (!keep && tau > 0.22) {
@@ -2181,8 +2243,8 @@ export function courier(kind, from, to, o = {}) {
       let body;
       if (carried) {
         const d = drawPosed(carried, { ...carried.rest, state: objState, accent: accent ? 1 : 0, t }, { courier: true });
-        body = d.svg + badge(st, d.box.x + d.box.w - 6, d.box.y + 10);
-      } else body = requestTag(label, { acc: accent, st }).svg;
+        body = d.svg + badge(st, d.box.x + d.box.w - 6, d.box.y + 10, badgeK);
+      } else body = requestTag(label, { acc: accent, st, badgeK }).svg;
       const tf = `translate(${r1(pos[0])} ${r1(pos[1])}) rotate(${r1(rot)}) scale(${r3(sx * scale)} ${r3(sy * scale)})`;
       parts.push(g({ transform: tf, opacity: alpha < 1 ? r3(clamp01(alpha)) : undefined }, body));
       return g({ 'data-courier': kind, 'data-state': st ?? objState ?? 'out' }, parts);

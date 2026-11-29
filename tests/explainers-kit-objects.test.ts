@@ -180,7 +180,7 @@ test('hopTo: anticipation, take-off stretch, an arc with the shadow on the floor
   assert.ok(apex.lift > 100, `in the air (${apex.lift})`);
   assert.ok(Math.abs(apex.sq) < 0.05, 'round at the apex');
   assert.ok(apex.rot > 0, 'leans into the travel');
-  assert.ok(P(1 + D * 0.82).sq > 0.12, 'squash on landing');
+  assert.ok(P(1 + D * 0.9).sq > 0.12, 'squash on landing (ramped in over MIN_RAMP after contact)');
   assert.equal(P(1 + D * 0.82).lift, 0, 'on the floor when it lands');
   const end = P(s.end + 0.01);
   assert.deepEqual([end.x, end.y, end.lift, end.sq, end.rot], [700, 1250, 0, 0, 0]);
@@ -263,9 +263,8 @@ test('nod and shake: smaller each time, then still', async () => {
   const d1 = O.poseAt(o, per * 0.5, [n]);
   const d2 = O.poseAt(o, per * 1.5, [n]);
   assert.ok(d1.sq > d2.sq && d2.sq > 0, 'the second nod is smaller');
-  assert.ok(d1.rot < 0, 'facing left, the top tips toward the lower left');
-  assert.ok(O.poseAt(O.object('speaker', [0, 0], { facing: 'right' }), per * 0.5, [O.nod(O.object('speaker', [0, 0], { facing: 'right' }), { at: 0 })]).rot > 0);
-  assert.equal(n.events.length, 2);
+  assert.equal(d1.rot, 0, 'a non-living object never nods: the nod is a dip, no rotation');
+  assert.equal(n.events.length, 1, "one dip, one sound");
   const s = O.shake(o, { at: 0, times: 3 });
   const rots = Array.from({ length: 60 }, (_, i) => O.poseAt(o, (s.dur * i) / 60, [s]).rot);
   assert.ok(Math.max(...rots) > 4 && Math.min(...rots) < -3, 'swings both ways');
@@ -577,7 +576,7 @@ test('worldObject + lensObject: a real thing in a perspective world, scaled by d
   // lookAt resolves on screen: a target to the right tilts it right
   const look = O.lookAt(hero, [300, 40, 40], { at: 0 });
   const m = O.lensObject(P, hero, { t: 2, segments: [look] }).svg.match(/<g transform="matrix\(([^)]+)\)"/)![1].split(' ').map(Number);
-  assert.ok(m[1] > 0.05, `tilted clockwise toward the target (${m[1]})`);
+  assert.ok(m[1] > 0.02 && m[1] <= Math.sin((O.RIGID_TILT * Math.PI) / 180) + 1e-3, `tilted clockwise toward the target, within the rigid cap (${m[1]})`);
   // react draws its marks through the lens too
   assert.match(O.lensObject(P, hero, { t: 0.3, segments: [O.react(hero, 'surprised', { at: 0 })] }).svg, /data-mark="shock"/);
   // at night the rig darkens it (one lit filter on the body), its shadows come from the lights

@@ -41,8 +41,7 @@ This section is the look of every frame except the analogy frames, which § The 
   secondary labels and UI text; no other faces. Hierarchy comes from size, case and colour.
 - **HARD CONSTRAINT: never** photos, stock footage, emoji, unicode glyph icons, real brands or
   logos other than Helios, real people's likenesses, infographic templates, bullet lists,
-  headlines, or narration sentences on screen (the dictionary card's definition is the one
-  exception). The topic's own term is never a brand here, even when it names a product.
+  headlines, or narration sentences on screen. The topic's own term is never a brand here, even when it names a product.
 
 ## Palette and orange
 
@@ -187,21 +186,19 @@ frame keeps § The look.
 
 ## Bookends
 
-- **The opener bank, the hand-off card, the dictionary card and the logo close stay exactly as they
-  are,** handwritten feel and all. The contrast between the handwritten bookends and the Soft-3D
-  body is intended.
-- The opener lands on the AI 101 card and cuts to frame 2: no scene of the analogy there. The card
+- **The opener bank, the hand-off card and the logo close stay exactly as they are,** handwritten
+  feel and all. The contrast between the handwritten bookends and the Soft-3D body is intended.
+- When the reel has an opener frame, it lands on the AI 101 card and cuts to frame 2: no scene of
+  the analogy there. With the opener off, there is no frame 1 and the reel opens on frame 2. The card
   "today's AI Lesson: <term>" is the hand-off's (frame 3).
-- They are built by code, the opener bank and the hand-off bank; no builder redraws them (a builder
-  draws only the dictionary card's call, `frame.md` § The dictionary card). The Helios logo itself
-  is never changed.
+- They are built by code, the opener bank and the hand-off bank; no builder redraws them. The
+  Helios logo itself is never changed.
 
 ## Captions, voice and pacing
 
 - **Captions:** big lowercase Pragmatica Extended Bold in the caption band at the top of the
   frame, no plate, typed letter by letter as each word is spoken, **at most 2 lines**. The caption
-  skin draws them; frames never do. They stay quiet while the opener and the dictionary card own
-  the screen.
+  skin draws them; frames never do. They stay quiet over the opener frame and the close.
 - **The voice is tight:** no pause runs longer than 0.2 s. Code trims a silence inside a line to
   0.15 s (0.2 s after a sentence ends), and each frame ends on a 0.15 s hold. The picture keeps
   pace with the voice.

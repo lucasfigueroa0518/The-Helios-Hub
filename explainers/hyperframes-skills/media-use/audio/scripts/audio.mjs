@@ -108,6 +108,8 @@ try {
   die(`audio_request.json parse: ${e.message}`);
 }
 const lines = Array.isArray(request.lines) ? request.lines : [];
+/** Attempts per TTS line before it is omitted. */
+const TTS_TRIES = 3;
 const lang = langOverride || request.lang || "en";
 const speedInput = speedOverride ?? request.speed ?? 1;
 const speed = Number(speedInput);
@@ -151,17 +153,26 @@ if (only.has("tts") && lines.length) {
     }
     const rel = paths.get(id);
     const abs = join(hyperframesDir, rel);
-    const { ok, words, error } = await synthesizeOne({
-      provider: ttsProvider,
-      text,
-      voiceId,
-      lang,
-      speed,
-      model: flag("tts-model", request.tts_model),
-      style: flag("style", line.style ?? request.style),
-      wavAbs: abs,
-      hyperframesDir,
-    });
+    // A provider error on one line is often transient: try it up to TTS_TRIES times before it is
+    // omitted, so a reel never loses a line's voice to one bad response (2026-11-28).
+    let ok = false;
+    let words = null;
+    let error = null;
+    for (let attempt = 1; attempt <= TTS_TRIES && !ok; attempt++) {
+      if (attempt > 1) await new Promise((r) => setTimeout(r, 1500 * (attempt - 1)));
+      ({ ok, words, error } = await synthesizeOne({
+        provider: ttsProvider,
+        text,
+        voiceId,
+        lang,
+        speed,
+        model: flag("tts-model", request.tts_model),
+        style: flag("style", line.style ?? request.style),
+        wavAbs: abs,
+        hyperframesDir,
+      }));
+      if (!ok) console.error(`  voice ${id}: attempt ${attempt} failed${error ? ` (${error})` : ""}`);
+    }
     if (!ok) {
       anomalies.push(`line ${id}: TTS failed — omitted${error ? ` (${error})` : ""}`);
       return null;

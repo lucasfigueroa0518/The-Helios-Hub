@@ -47,8 +47,8 @@ export const BED_LUFS = -16.5;
 /** The most a quiet track is raised (dB), and the most a loud one is lowered. */
 export const MAX_GAIN_UP = 6;
 export const MAX_GAIN_DOWN = 15;
-/** The bed fades out across the close (EX3-95). */
-export const FADE_OUT = CLOSE.duration;
+/** The bed fades out over the reel's last CLOSE.minDuration seconds: across the close, under its call to action (EX3-95). */
+export const FADE_OUT = CLOSE.minDuration;
 /** How many recent tracks never repeat. */
 export const NO_REPEAT = 3;
 /** The shortest track worth looping. */

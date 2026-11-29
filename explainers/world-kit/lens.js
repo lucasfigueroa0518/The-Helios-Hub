@@ -21,7 +21,7 @@
 // A thing on screen is a pure function of the camera and the world at time t.
 
 import * as core from './core.js';
-import { T, TONES, el, g, id, isDark, roundedPath, tonesOf } from './draw.js';
+import { T, TONES, el, g, id, isDark, roundedPath, tonesOf, liftLayers } from './draw.js';
 import { blurDef, hashId, V3, irradiance, lightColor, untag, lit, castShadow, mood as moodOf } from './light.js';
 import { E } from './motion.js';
 import { critter, BODY_D, handAt, heldBoxes, gripAt } from './cast.js';
@@ -1021,13 +1021,13 @@ export function shotFocus(shot) {
 }
 
 /**
- * Draw a shot through the lens P: `env` first, in the order given (the room: floor, walls, a
- * backdrop seen through a window, light on the floor), then `items` back to front by their real
- * distance from the lens (`at`: the world point that stands for the thing, e.g. the centre of
- * its footprint at mid-height), corrected by `bounds` (an item's world box) where things have
- * extent (paintOrder). Each thing blurs by its distance from `focus` (cm; animate it
- * for a rack focus); an env piece or item may give its own `blur` (px) or `sharp: true`.
- * Returns the SVG string.
+ * Draw a shot through the lens P: `env` first, in order (the room), then `items` in depth order
+ * (paintOrder); an item may say `into: <id>` (it goes into that thing, behind its front) or
+ * `from: <id>` (emitted by it: drawn only while that source is drawn and in frame). `at`: the
+ * world point that stands for the thing (its footprint's centre at mid-height); `bounds` its world
+ * box. Each thing blurs by its distance from `focus` (cm); an env piece or item may give its own
+ * `blur` (px) or `sharp: true`. Labels (labelFor) draw above every item; a light glow (light.js
+ * glow) among the items lights the room under them, never the subject. Returns the SVG string.
  */
 export function render(P, { env = [], items: given = [], focus: rawFocus = null, aperture = 7, max = 26, shot = null, local = 0 } = {}) {
   // 4.1: given a camera shot (shots.js), only its cast is drawn and depth of field is by intent:
@@ -1045,7 +1045,16 @@ export function render(P, { env = [], items: given = [], focus: rawFocus = null,
   // a group (a crowd, a herd, a stack) gives `parts: [{ svg, at, bounds? }]`: each part takes its own
   // place in the depth order under the group's id (2026-11-24, job 87: four dogs joined into one svg
   // at their mean point were painted over and under the critters as one thing)
-  const items = cast.filter((it) => !sliver(it)).flatMap(groupParts);
+  // a thing emitted by a source (`from: <its id>`: a sound wave, a thought bubble, a stream of
+  // beads) is drawn only while its source is drawn and in frame: nothing comes from off-shot
+  const emitted = (it) => it && typeof it === 'object' && it.from != null;
+  const sourceOk = (it) => {
+    const src = cast.find((c) => c && typeof c === 'object' && c.id === it.from && !sliver(c));
+    if (!src?.at) return false;
+    const q = P(...src.at);
+    return q[2] > (P.near ?? 5) && q[0] >= 0 && q[0] <= P.w && q[1] >= 0 && q[1] <= P.h;
+  };
+  const items = cast.filter((it) => !sliver(it) && (!emitted(it) || sourceOk(it))).flatMap(groupParts);
   // a culled sliver is still on the set, out of frame: leave its dressing mark (set-lock check)
   const culled = cast.filter(sliver).map((it) => String(it.svg ?? '').match(/data-dressing="([^"]+)"/)?.[1]).filter(Boolean).map((d) => `<g data-dressing="${d}" data-culled="sliver"></g>`).join('');
   let focus = camShot ? null : rawFocus;
@@ -1093,12 +1102,18 @@ export function render(P, { env = [], items: given = [], focus: rawFocus = null,
     .filter(({ it }) => it.svg);
   const order = paintOrder(P, listed);
   logPaint(P, order);
-  const sorted = order.map(({ it }) => piece(it));
+  // a light glow among the items lights the room under them, never the subject over it
+  const isGlow = (svg) => /^<g [^>]*data-light="glow"/.test(svg);
+  const drawn = order.map(({ it }) => piece(it));
+  const under = drawn.filter(isGlow);
+  const sorted = drawn.filter((svg) => !isGlow(svg));
   const defs = [...filters.values()].map((f) => f.defs).join('');
   // marked as a lens picture, so frame() (and the try's framing check) know it was drawn
   // through a lens even when the frame passes no { lens }
   const camKey = [...P.pos, ...P.target, P.fov].map((v) => Math.round(v)).join(' ');
-  return g({ 'data-lensed': '1' }, dedupeDefs(el('g', { 'data-cam': camKey }) + (defs ? el('defs', {}, defs) : '') + back.join('') + sorted.join('') + culled));
+  // the label layer above every object, and a slot under the objects that a glow drawn after the
+  // picture sinks into (draw.js liftLayers), so light never tints the subject it falls on
+  return g({ 'data-lensed': '1' }, liftLayers(dedupeDefs(el('g', { 'data-cam': camKey }) + (defs ? el('defs', {}, defs) : '') + back.join('') + g({ 'data-under-light': '1' }, under.join('')) + sorted.join('') + culled)));
 }
 
 /** Ids here are named from their content, so a gradient, clip or filter drawn by many solids is
@@ -1153,13 +1168,13 @@ export function boundsOf(it, P = null) {
   }
   return [it.at, it.at];
 }
-/** Must A be painted before B (B is in front of it)? +1 yes, −1 the other way, 0 undecided. Two
+/** Must A be painted before B (B is in front of it)? [+1 yes, −1 the other way, 0 undecided; the margin in cm]. Two
  *  world boxes that a plane along one axis separates: the one on the lens's side of the gap is in
  *  front (a counter in front of a critter, a pin on a table's top). When two axes separate them and
  *  disagree (the lens stands level with one box's side face, beyond the other's: a critter beside a
  *  tall fridge), the axis the lens stands farthest beyond decides (4.2): it is the one that holds
  *  for the rays that see both, and it does not flip as a critter takes a step along the other. */
-function behind(P, A, B) {
+function behindM(P, A, B) {
   let best = 0;
   let margin = -Infinity;
   for (let k = 0; k < 3; k++) {
@@ -1177,7 +1192,7 @@ function behind(P, A, B) {
       best = r;
     }
   }
-  return best;
+  return [best, best ? margin : 0];
 }
 /** Flat things (a sheet, a card, a folder, a tray, a desk) are at most this tall (cm), or lower
  *  than 0.6 of their width (a sheet tilted up as it is dealt is still flat). */
@@ -1212,13 +1227,41 @@ function logPaint(P, order) {
   if (!Array.isArray(log)) return;
   log.push(order.map(({ it }) => ({ id: it.id ?? null, bounds: boundsOf(it, P) })).filter((x) => x.id && x.bounds));
 }
+/** A thing's box on screen for the paint order (px, padded): its world box's corners through the
+ *  lens, joined with its drawn box when it is tagged (data-frame-box: a critter's billboard, an
+ *  entity); null when unknown (a point with no tag, a box crossing the near plane): such a thing is
+ *  ordered against everything, as before. */
+const SCREEN_PAD = 24;
+function screenBoxOf(P, it, b) {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  const take = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  const point = b && b[0].every((v, k) => v === b[1][k]);
+  if (b && !point) {
+    for (const x of [b[0][0], b[1][0]]) for (const y of [b[0][1], b[1][1]]) for (const z of [b[0][2], b[1][2]]) {
+      const q = P(x, y, z);
+      if (!(q[2] > (P.near ?? 5)) || !Number.isFinite(q[0]) || !Number.isFinite(q[1])) return null;
+      take(q[0], q[1]);
+    }
+  }
+  const head = typeof it.svg === 'string' ? it.svg.slice(0, 1200) : '';
+  const tag = head.match(/data-frame-box="([^"]+)"/)?.[1]?.split(' ').map(Number);
+  if (tag?.length === 4 && tag.every(Number.isFinite)) { take(tag[0], tag[1]); take(tag[2], tag[3]); }
+  if (!(x1 > x0 || y1 > y0)) return null;
+  // a critter's arms and what it holds reach past its body's box
+  const pad = SCREEN_PAD + (/data-frame-kind="critter"/.test(head.slice(0, 600)) ? 0.35 * (x1 - x0) : 0.08 * Math.max(x1 - x0, y1 - y0));
+  return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+}
+const screenApart = (a, b) => !!a && !!b && (a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]);
 /**
  * The paint order of render()'s items (4.1): farthest first by each item's `at`, corrected for
  * things with extent. An item may give `bounds` (its world box; setBuilder gives its fixtures
- * theirs); two items whose boxes a plane separates are painted back to front across that plane,
- * so a long counter no longer paints over the critter in front of it, and a pin on a table's top
- * is never covered by the table; flat things that overlap lie in height order (stacked). A
- * topological sort over those pairs, ties by distance.
+ * theirs); two items that can cover each other on screen and whose boxes a plane separates are
+ * painted back to front across that plane; flat things that overlap lie in height order. A cycle
+ * of such claims drops its weakest one and never moves an outside thing ahead. An item with
+ * `into: <id>` is always painted before that item (it goes in behind its front).
  * @param {any} P  @param {Array<{ it: any, i: number, d: number }>} list
  */
 export function paintOrder(P, list) {
@@ -1228,43 +1271,92 @@ export function paintOrder(P, list) {
   // only pairs where at least one thing has extent need more than their distance
   const sized = bx.map((b) => !!b && (b[0][0] !== b[1][0] || b[0][1] !== b[1][1] || b[0][2] !== b[1][2]));
   if (!sized.some(Boolean)) return base;
-  const after = Array.from({ length: n }, () => []);
+  const sb = base.map(({ it }, k) => (typeof P === 'function' ? screenBoxOf(P, it, bx[k]) : null));
+  // edges a → b (a paints first), each with its margin (cm): the strength of the claim
+  const out = Array.from({ length: n }, () => new Map());
   const indeg = new Array(n).fill(0);
+  const link = (a, b, m) => { if (!out[a].has(b)) { out[a].set(b, m); indeg[b] += 1; } };
   for (let a = 0; a < n; a++) {
     if (!bx[a]) continue;
     for (let b = a + 1; b < n; b++) {
       if (!bx[b] || !(sized[a] || sized[b])) continue;
-      const r = behind(P, bx[a], bx[b]) || stacked(P, bx[a], bx[b]);
-      if (r === 1) { after[a].push(b); indeg[b] += 1; }
-      else if (r === -1) { after[b].push(a); indeg[a] += 1; }
+      if (screenApart(sb[a], sb[b])) continue;
+      let [r, m] = behindM(P, bx[a], bx[b]);
+      if (!r) {
+        r = stacked(P, bx[a], bx[b]);
+        m = Math.abs(bx[a][0][2] + bx[a][1][2] - bx[b][0][2] - bx[b][1][2]) / 2;
+      }
+      if (r === 1) link(a, b, m);
+      else if (r === -1) link(b, a, m);
     }
   }
-  // Kahn's sort; among the ready ones, the farthest (the base order) first; a cycle (three boxes
-  // overlapping round each other, as cards dealt past a folder can) starts from the lowest left
-  const out = [];
+  // "B goes into A" (an item's `into: <A's id>`): B is painted before A whatever the geometry says,
+  // so A's front face and opening cover it as it goes in; the claim is never dropped by a cycle
+  const byId = new Map(base.map(({ it }, k) => [it?.id, k]).filter(([key]) => key != null));
+  for (let b = 0; b < n; b++) {
+    const into = base[b].it?.into;
+    const a = into != null ? byId.get(into) : undefined;
+    if (a === undefined || a === b) continue;
+    if (out[a].has(b)) { out[a].delete(b); indeg[b] -= 1; }
+    if (out[b].has(a)) out[b].set(a, Infinity);
+    else link(b, a, Infinity);
+  }
   const done = new Array(n).fill(false);
+  /** Strongly connected sets among the things not painted yet (Tarjan). */
+  const cycles = () => {
+    const idx = new Array(n).fill(-1);
+    const low = new Array(n).fill(0);
+    const on = new Array(n).fill(false);
+    const st = [];
+    const comp = new Array(n).fill(-1);
+    let c = 0;
+    let k = 0;
+    const visit = (v) => {
+      idx[v] = low[v] = k++;
+      st.push(v);
+      on[v] = true;
+      for (const w of out[v].keys()) {
+        if (done[w]) continue;
+        if (idx[w] < 0) { visit(w); low[v] = Math.min(low[v], low[w]); } else if (on[w]) low[v] = Math.min(low[v], idx[w]);
+      }
+      if (low[v] === idx[v]) {
+        let w;
+        do { w = st.pop(); on[w] = false; comp[w] = c; } while (w !== v);
+        c += 1;
+      }
+    };
+    for (let v = 0; v < n; v++) if (!done[v] && idx[v] < 0) visit(v);
+    return comp;
+  };
+  const order = [];
   for (let step = 0; step < n; step++) {
     let pick = -1;
-    for (let k = 0; k < n; k++) if (!done[k] && indeg[k] === 0) { pick = k; break; }
-    if (pick < 0) {
-      // a cycle: anything standing goes first, farthest first (a shelf must not paint over the room
-      // because it is tall); then the lowest flat thing (the bottom of a stack), the same way every
-      // frame, so a cycle never flips the order from frame to frame as a thing moves
-      for (let k = 0; k < n && pick < 0; k++) if (!done[k] && !(bx[k] && isFlat(bx[k]))) pick = k;
-      if (pick < 0) {
-        let low = Infinity;
-        for (let k = 0; k < n; k++) {
-          if (done[k]) continue;
-          const z = bx[k][0][2] + bx[k][1][2];
-          if (z < low - 0.02) { pick = k; low = z; }
+    for (let guard = 0; pick < 0 && guard <= n * n; guard++) {
+      for (let k = 0; k < n; k++) if (!done[k] && indeg[k] === 0) { pick = k; break; }
+      if (pick >= 0) break;
+      // a cycle (three boxes overlapping round each other, as cards dealt past a folder can): drop
+      // its weakest claim, the same one every frame for the same geometry
+      const comp = cycles();
+      let ea = -1;
+      let eb = -1;
+      let em = Infinity;
+      for (let a = 0; a < n; a++) {
+        if (done[a]) continue;
+        for (const [b, m] of out[a]) {
+          if (done[b] || comp[a] !== comp[b] || m === Infinity) continue;
+          if (m < em - 1e-9) { em = m; ea = a; eb = b; }
         }
       }
+      if (ea < 0) break;
+      out[ea].delete(eb);
+      indeg[eb] -= 1;
     }
+    if (pick < 0) pick = done.indexOf(false);
     done[pick] = true;
-    out.push(base[pick]);
-    for (const m of after[pick]) indeg[m] -= 1;
+    order.push(base[pick]);
+    for (const m of out[pick].keys()) indeg[m] -= 1;
   }
-  return out;
+  return order;
 }
 
 // ── Framing (hx-4.1): the subject and the cast stay in the safe area through a move ──────
@@ -1343,7 +1435,7 @@ export function labelFor(id, text, { P, shot = null, at, height = CRITTER_CM, li
     el('rect', { x: n2(box[0]), y: n2(box[1]), width: w, height: h, rx: n2(h / 2), fill: color }),
     el('text', { x: n2(cx), y: n2(box[1] + h / 2 + size * 0.35), 'text-anchor': 'middle', 'font-family': 'Roboto, Helvetica, Arial, sans-serif', 'font-weight': 500, 'font-size': size, fill: ink }, str.replace(/&/g, '&amp;').replace(/</g, '&lt;')),
   ].join('');
-  return g({ 'data-label': id, 'data-label-text': str.replace(/"/g, ''), 'data-label-box': box.map(n2).join(' '), 'data-label-anchor': `${n2(ax)} ${n2(ay)}`, opacity: n2(Math.min(1, k * 2)), transform: k < 1 ? `translate(${n2(cx * (1 - s))} ${n2(bottom * (1 - s))}) scale(${n2(s)})` : undefined }, body);
+  return g({ 'data-layer-lift': 'label', 'data-label': id, 'data-label-text': str.replace(/"/g, ''), 'data-label-box': box.map(n2).join(' '), 'data-label-anchor': `${n2(ax)} ${n2(ay)}`, opacity: n2(Math.min(1, k * 2)), transform: k < 1 ? `translate(${n2(cx * (1 - s))} ${n2(bottom * (1 - s))}) scale(${n2(s)})` : undefined }, body);
 }
 
 /** The labels a lens frame's SVG carries ([{ who, text, box, anchor }], final screen px). */

@@ -71,8 +71,12 @@ the map's own options (`accent`, `emph`, `dim`).
 ## Frames with a contract of their own
 
 - **Frames 1 and 3** are code's (the opener over the AI 101 card, and the hand-off over the world):
-  nobody builds them.
-- **Frame 5** draws the dictionary card over its picture (frame.md § The dictionary card).
+  nobody builds them. A reel with the opener off has no frame 1.
+- **Frame 2, when the storyboard has no frame 1,** is the reel's first frame, and you are
+  responsible for the viewer's first second: its picture is the hook that stops them scrolling
+  (story-design.md § 2), built as frame.md § The first frame says.
+- **Frame 5** sets each scene part the voice names beside its concept part and lights each pair
+  as it is named (story-design.md § 5). It has no card, and its captions run as on every frame.
 - **Frame 8** is code's: nobody builds it.
 
 ## New objects

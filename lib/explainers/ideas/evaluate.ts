@@ -1,9 +1,9 @@
 import type { Questions } from '@typesafe-ai/sdk';
 
 import type { ExplainersDb } from '@/lib/explainers/db';
-import { chooseAnalogySafely } from '@/lib/explainers/ideas/analogy';
+import { chooseAnalogySafely, wordCount } from '@/lib/explainers/ideas/analogy';
 import { normalizeTerm, topicBucket } from '@/lib/explainers/ideas/coverage';
-import { ideaUsd, type IdeaModel } from '@/lib/explainers/ideas/generator';
+import { ideaUsd, PAYLOAD_MAX_WORDS, type IdeaModel } from '@/lib/explainers/ideas/generator';
 import { ALTITUDE_CHECK, ALTITUDE_MARGIN, FAMILIAR_YES } from '@/lib/explainers/jev/questions/altitude';
 import type { ExplainersJevRunner } from '@/lib/explainers/jev/runner';
 import {
@@ -342,6 +342,7 @@ export async function evaluateTopic(deps: EvaluateDeps, topicId: string): Promis
 
   if (!match) {
     await checkAltitude(deps, candidate);
+    await checkPayloadLength(deps, candidate);
     await setStatus(deps, topicId, 'pool');
     await pickAnalogyFor(deps, candidate);
     return { outcome: 'entered_pool', score };
@@ -350,6 +351,7 @@ export async function evaluateTopic(deps: EvaluateDeps, topicId: string): Promis
   const scored = { ...candidate, ...scores, weighted_score: score };
   if (challengerWins(scored, match)) {
     await checkAltitude(deps, candidate);
+    await checkPayloadLength(deps, candidate);
     await pickAnalogyFor(deps, candidate);
     await setStatus(deps, match.id, 'displaced', {
       reason: 'Lost a duplicate head-to-head.',
@@ -394,6 +396,7 @@ async function evaluateSeed(
   await saveScores(deps, candidate.id, scores, score);
   if (failedGates(scores).length > 0) flags.push('below_gate');
   await checkAltitude(deps, candidate);
+  await checkPayloadLength(deps, candidate);
   await deps.db.query(
     `UPDATE explainers.topics
         SET status = 'pool', reject_reason = NULL, duplicate_of = NULL,
@@ -444,39 +447,9 @@ export async function checkAltitude(deps: EvaluateDeps, topic: TopicRow): Promis
     ? null
     : familiar && labelled !== 'familiar' ? 'familiar' : !familiar && labelled === 'familiar' ? 'unfamiliar' : null;
   const note: Record<string, unknown> = { p_familiar: p, labelled, corrected };
-  if (corrected && deps.ideaModel) {
-    try {
-      const rewritten = await deps.ideaModel.rewritePayload({
-        model: deps.settings.idea_model,
-        themeBrief: deps.themeBrief,
-        title: topic.title,
-        scope: topic.scope ?? '',
-        term: topic.term ?? topic.title,
-        altitude: corrected,
-        payload: topic.lesson_payload,
-        mapPosition: topic.lesson_map,
-      });
-      await recordCost(deps.db, {
-        ideaCycleId: deps.ideaCycleId ?? null,
-        mode: deps.settings.mode,
-        vendor: 'anthropic',
-        component: 'payload_rewriter',
-        inputTokens: Number(rewritten.usage.input_tokens ?? 0),
-        outputTokens: Number(rewritten.usage.output_tokens ?? 0),
-        cacheReadTokens: Number(rewritten.usage.cache_read_input_tokens ?? 0),
-        cacheWriteTokens: Number(rewritten.usage.cache_creation_input_tokens ?? 0),
-        usd: ideaUsd(rewritten),
-      });
-      await deps.db.query(
-        `UPDATE explainers.topics SET lesson_payload = $2, lesson_altitude = $3, updated_at = now() WHERE id = $1`,
-        [topic.id, rewritten.payload, corrected],
-      );
-      // The analogy writer reads this row next; it carries the rewritten payload.
-      topic.lesson_payload = rewritten.payload;
-      topic.lesson_altitude = corrected;
-    } catch (error) {
-      note.rewrite_error = error instanceof Error ? error.message : String(error);
-    }
+  if (corrected) {
+    const error = await rewritePayloadFor(deps, topic, corrected, `the altitude was wrong; write it for ${corrected}`);
+    if (error) note.rewrite_error = error;
   }
   await deps.db.query(
     `UPDATE explainers.topics
@@ -485,6 +458,76 @@ export async function checkAltitude(deps: EvaluateDeps, topic: TopicRow): Promis
     [topic.id, JSON.stringify(note)],
   );
   return corrected;
+}
+
+/**
+ * One payload rewrite for a fault a check found, its cost recorded like the other idea calls. The topic row and the
+ * in-memory topic both carry the new payload (the analogy writer reads it next). Returns the error text when the rewrite
+ * failed; the generator's payload then stays.
+ */
+async function rewritePayloadFor(deps: EvaluateDeps, topic: TopicRow, altitude: LessonAltitude, fault: string): Promise<string | null> {
+  if (!deps.ideaModel || !topic.lesson_payload) return null;
+  try {
+    const rewritten = await deps.ideaModel.rewritePayload({
+      model: deps.settings.idea_model,
+      themeBrief: deps.themeBrief,
+      title: topic.title,
+      scope: topic.scope ?? '',
+      term: topic.term ?? topic.title,
+      altitude,
+      payload: topic.lesson_payload,
+      mapPosition: topic.lesson_map,
+      fault,
+    });
+    await recordCost(deps.db, {
+      ideaCycleId: deps.ideaCycleId ?? null,
+      mode: deps.settings.mode,
+      vendor: 'anthropic',
+      component: 'payload_rewriter',
+      inputTokens: Number(rewritten.usage.input_tokens ?? 0),
+      outputTokens: Number(rewritten.usage.output_tokens ?? 0),
+      cacheReadTokens: Number(rewritten.usage.cache_read_input_tokens ?? 0),
+      cacheWriteTokens: Number(rewritten.usage.cache_creation_input_tokens ?? 0),
+      usd: ideaUsd(rewritten),
+    });
+    await deps.db.query(`UPDATE explainers.topics SET lesson_payload = $2, lesson_altitude = $3, updated_at = now() WHERE id = $1`, [
+      topic.id,
+      rewritten.payload,
+      altitude,
+    ]);
+    topic.lesson_payload = rewritten.payload;
+    topic.lesson_altitude = altitude;
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/**
+ * The payload's word cap (Teaching 2.0, 2026-11-28; Lucas: "word cap at 45"). A code check, no model: a payload over
+ * PAYLOAD_MAX_WORDS is rewritten once with the fault named; the rewrite is not checked again, and a failed rewrite keeps
+ * the payload. Returns true when it rewrote.
+ */
+export async function checkPayloadLength(deps: EvaluateDeps, topic: TopicRow): Promise<boolean> {
+  if (!topic.lesson_altitude || !topic.lesson_payload) return false;
+  const words = wordCount(topic.lesson_payload);
+  if (words <= PAYLOAD_MAX_WORDS) return false;
+  const note: Record<string, unknown> = { words, before: topic.lesson_payload };
+  const error = await rewritePayloadFor(deps, topic, topic.lesson_altitude, payloadLengthFault(words));
+  if (error) note.rewrite_error = error;
+  else note.after_words = wordCount(topic.lesson_payload);
+  await deps.db.query(
+    `UPDATE explainers.topics
+        SET jev_notes = COALESCE(jev_notes, '{}'::jsonb) || jsonb_build_object('payload_length', $2::jsonb), updated_at = now()
+      WHERE id = $1`,
+    [topic.id, JSON.stringify(note)],
+  );
+  return !error && Boolean(deps.ideaModel);
+}
+
+/** The fault the rewriter is told about a long payload. */
+export function payloadLengthFault(words: number): string {
+  return `it is ${words} words, over the ${PAYLOAD_MAX_WORDS}-word cap: keep the one cause the reel most needs and its consequence, and cut everything else`;
 }
 
 /**
