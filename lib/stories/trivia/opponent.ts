@@ -3,12 +3,13 @@
  * from what it already knows (no web search, no tools to look anything up), and must pick an option. The
  * slide names it before the reveal and shows what it picked, right or wrong, after.
  *
- * The opponent is Llama 3.1 8B (Lucas, 2026-11-30, as GPT-5 nano is being retired; his 2026-11-16 test: Haiku 4.5
- * got 10 of 10 right, GPT-5 nano 7, Llama 3.1 8B 6). It is an open model, so it outlives any one host: fal serves
- * it first, Hugging Face's router second, and GPT-5 nano stays last while OpenAI still serves it.
+ * The opponent is GPT-5 nano until OpenAI stops serving it (Lucas, 2026-11-30); then Llama 3.1 8B takes over
+ * (his 2026-11-16 test: Haiku 4.5 got 10 of 10 right, GPT-5 nano 7, Llama 3.1 8B 6). Llama is an open model, so it
+ * outlives any one host: fal serves it, and Hugging Face's router behind it.
  *
- * A call that fails because the model is gone (or its host has no key here) moves to the next in OPPONENTS; any
- * other failure leaves the question without an answer (never block a reel). A model reported gone on
+ * Any failed call moves on to the next in OPPONENTS within the same question, so the switch misses no answer: a
+ * deactivation can come back as a 401 or 403 as well as a 404. Only a failure that says the model is gone counts
+ * toward retiring it (a host with no key here is skipped, never counted). A model reported gone on
  * RETIRE_AFTER_DAYS separate days with no answer in between is retired (stories.settings `trivia_opponent`): it
  * is no longer asked and the next one becomes the opponent. Should every model be retired, all are tried again.
  * The label always names the model that actually answered; the day's pick reads the stored answers, so a
@@ -28,11 +29,11 @@ type OpponentModel = { id: string; model: string; label: string; via: Via; price
 
 /** In order: the opponent, then who takes over when it is gone. The same model at two hosts keeps one label. */
 export const OPPONENTS: readonly OpponentModel[] = [
+  { id: 'gpt-5-nano@openai', model: 'gpt-5-nano', label: 'GPT-5 nano', via: 'openai', price: { input: 0.05, output: 0.4 } },
   // fal's any-llm returns no token counts: the row is an estimate (characters / 4) at a deliberately high rate.
   { id: 'llama-3.1-8b@fal', model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', via: 'fal', price: { input: 0.2, output: 0.2 } },
   // Hugging Face's router (OpenAI-style chat) picks a provider that serves the model; the rate is a high estimate.
   { id: 'llama-3.1-8b@hf', model: 'meta-llama/Llama-3.1-8B-Instruct', label: 'Llama 3.1 8B', via: 'hf', price: { input: 0.2, output: 0.2 } },
-  { id: 'gpt-5-nano@openai', model: 'gpt-5-nano', label: 'GPT-5 nano', via: 'openai', price: { input: 0.05, output: 0.4 } },
 ];
 
 /** A model reported gone on this many separate days, with no answer in between, is retired. */
@@ -223,9 +224,10 @@ export async function askOpponent(a: AskInput): Promise<Opponent | null> {
         log(`trivia-opponent: ${m.id} unavailable (${(e as Error).message.slice(0, 160)}); trying the next model`);
         continue;
       }
-      await save();
-      log(`trivia-opponent: ${m.id} failed, no opponent answer (${(e as Error).message.slice(0, 160)})`);
-      return null;
+      // Busy, broken, refused access: not counted against it, but the next model answers this question.
+      gone = m.id;
+      log(`trivia-opponent: ${m.id} failed (${(e as Error).message.slice(0, 160)}); trying the next model`);
+      continue;
     }
     // It answered: whatever was counted against it starts over.
     if (state.gone[m.id]) {
