@@ -51,7 +51,7 @@ test('schema applies, and re-applies cleanly', async () => {
   const { pg } = await openLocalStoriesDb();
   await pg.exec(schemaSql());
   const { rows } = await pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'stories'`);
-  assert.equal(rows[0]!.n, 15, 'the spine plus AI Trivia\'s trivia_cells, trivia_archive and trivia_game_days, and Real or AI?\'s roa_archive and roa_lab');
+  assert.equal(rows[0]!.n, 16, 'the spine plus AI Trivia\'s trivia_cells, trivia_archive and trivia_game_days, and Real or AI?\'s roa_archive, roa_lab and roa_game_days');
 });
 
 test('nyDate is the New York calendar date', () => {

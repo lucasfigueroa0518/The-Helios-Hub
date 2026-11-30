@@ -17,6 +17,10 @@ import type { RoaQuestionData, RoaRevealData, SubjectRect } from '@/lib/stories/
  *               effort  effort gap large: what it took (real) or would have taken (AI), in a soft dark box
  *               camera  real, otherwise: the camera, its settings, when and where, on a white card
  *               origin  AI with no prompt to show, otherwise: what made it and where it came from (RA-27)
+ *             a set's last reveal may also carry the web game's call to action (`cta`, HUB-HANDOFF §5): one line in the
+ *             soft box, Roboto 500 like the effort line, the first line of the reveal's stack (above the verdict), so it
+ *             never touches the verdict, the card or the proof and stays in the safe band wherever the stack goes. When
+ *             the stack must split around the subject it goes above alone; with no room anywhere it is left out
  *
  * Text never covers the subject (RA-28): with a `subject` (layout.ts), each stack carries `data-avoid` and the renderer
  * moves it into the empty space (lib/stories/render/avoid.ts). The question prefers the top, the reveal the bottom; the
@@ -31,7 +35,7 @@ export const VERDICT: Record<RoaRevealData['truth'], string> = { real: 'REAL', a
 export const PROMPT_HEAD = 'The prompt';
 /** What each slide may show, in order. */
 export const QUESTION_ELEMENTS = ['photo', 'label'] as const;
-export const REVEAL_ELEMENTS = ['photo', 'verdict', 'line', 'card', 'proof'] as const;
+export const REVEAL_ELEMENTS = ['photo', 'cta', 'verdict', 'line', 'card', 'proof'] as const;
 /** The reveal's dim: "slightly", so the photo still reads. */
 export const REVEAL_DIM = 0.3;
 /** The text column (the same gutters as AI Trivia), and the band it stays inside. */
@@ -75,9 +79,9 @@ function Photo({ data, dim }: { data: RoaSlideData; dim: number }) {
 }
 
 /** The renderer's cue to keep this stack off the subject (RA-28); nothing when the subject is unknown. */
-function avoid(subject: SubjectRect | undefined, prefer: 'top' | 'bottom', split = false): Record<string, string> {
+function avoid(subject: SubjectRect | undefined, prefer: 'top' | 'bottom', split: boolean | string = false): Record<string, string> {
   if (!subject) return {};
-  return { 'data-avoid': JSON.stringify(subject), 'data-band': `${BAND_TOP},${BAND_BOTTOM}`, 'data-prefer': prefer, ...(split ? { 'data-split': '' } : {}) };
+  return { 'data-avoid': JSON.stringify(subject), 'data-band': `${BAND_TOP},${BAND_BOTTOM}`, 'data-prefer': prefer, ...(split !== false ? { 'data-split': split === true ? '' : split } : {}) };
 }
 
 function Question({ data }: { data: RoaQuestionData }) {
@@ -113,15 +117,28 @@ function Card({ card }: { card: RoaCard }) {
 function Reveal({ data }: { data: RoaRevealData }) {
   const card = cardOf(data);
   const line = data.payoff === 'effort' ? data.line?.trim() : '';
+  const cta = data.cta?.trim();
+  const verdict = (
+    <div className="tv-line rs-verdict" data-el="verdict" data-safe="true" data-fit-min={96}>
+      <span className={`tv-hl ${data.truth === 'real' ? 'tv-box--white' : 'tv-box--orange'} tv-text`} data-ink={data.truth === 'real' ? '#000000' : '#FFFFFF'}>
+        {VERDICT[data.truth]}
+      </span>
+    </div>
+  );
   return (
     <>
       <Photo data={data} dim={REVEAL_DIM} />
-      <div className="rs-stack rs-stack--bottom" style={{ bottom: FRAME_H - BAND_BOTTOM, left: GUTTER, right: GUTTER }} {...avoid(data.subject, 'bottom', true)}>
-        <div className="tv-line rs-verdict" data-el="verdict" data-safe="true" data-fit-min={96}>
-          <span className={`tv-hl ${data.truth === 'real' ? 'tv-box--white' : 'tv-box--orange'} tv-text`} data-ink={data.truth === 'real' ? '#000000' : '#FFFFFF'}>
-            {VERDICT[data.truth]}
-          </span>
-        </div>
+      {/* With the call to action, a split tries it alone above the subject (the reveal below as it would be without
+          it), then with the verdict; when neither fits, the renderer drops it (data-optional) rather than cover the subject. */}
+      <div className="rs-stack rs-stack--bottom" style={{ bottom: FRAME_H - BAND_BOTTOM, left: GUTTER, right: GUTTER }} {...avoid(data.subject, 'bottom', cta ? '1,2' : true)}>
+        {cta ? (
+          <div className="tv-line rs-cta" data-el="cta" data-optional="true" data-safe="true" data-fit-min={30}>
+            <span className="tv-hl tv-box--soft tv-text" data-ink="#FFFFFF">
+              {cta}
+            </span>
+          </div>
+        ) : null}
+        {verdict}
         {line ? (
           <div className="tv-line rs-line" data-el="line" data-safe="true" data-fit-min={40}>
             <span className="tv-hl tv-box--soft tv-text" data-ink="#FFFFFF">

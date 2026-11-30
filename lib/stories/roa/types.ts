@@ -119,7 +119,14 @@ export type RoaPoolPayload = {
   writtenOn: string;
   /** The reveal line failed open: what is still off about it, shown at approval. */
   revealFlags?: string[];
+  /**
+   * The web game only: the image passed every check but the room for the Story's text (RA-28). The game shows it at
+   * 4:5 with no text on it, so it can use it; the Stories never pick it (buildRealOrAi).
+   */
+  gameOnly?: boolean;
 };
+/** Why a Story never picks a game-only row. */
+export const GAME_ONLY_PROBLEM = 'web game only (no room for the Story text)';
 
 /** The subject in frame pixels after the crop (RA-28, layout.ts): the slide's text keeps off it. */
 export type SubjectRect = { top: number; bottom: number; left: number; right: number };
@@ -140,7 +147,15 @@ export type RoaRevealData = {
   receipt?: Receipt;
   /** ≤ 60 chars. Real: "place, year · credit"; AI: the model or source. */
   proof: string;
+  /** The web game's call to action (GAME_CTA): only on a set's last reveal, only while the type's `gameCta` flag is on. */
+  cta?: string;
 };
+
+/**
+ * The line on a set's last reveal that sends people to the web game (the website's HUB-HANDOFF §5). The Story path has
+ * no link sticker, so it is text; heliosgroup.ai/real-or-ai redirects to the game with Instagram UTM tags.
+ */
+export const GAME_CTA = "Play today's 5 at heliosgroup.ai/real-or-ai";
 
 /** The camera or origin card: a small heading and up to three rows. */
 export type Receipt = { head: string; rows: string[] };
@@ -155,7 +170,7 @@ export const roaStoragePath = (imageKey: string) => `roa/candidates/${imageKey}.
 /** The pool holds at most this many open candidates. */
 export const ROA_POOL_CAP = 40;
 /** Candidates made per pool day (RA-16). */
-export const ROA_PER_DAY = 8;
+export const ROA_PER_DAY = 10;
 /** Rounds per set (RA-9). */
 export const ROA_ROUNDS = 2;
 /** The swipe lab: the engine passes a batch when Lucas scores at or below this (RA-7). */

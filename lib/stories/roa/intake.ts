@@ -4,8 +4,8 @@
  *
  *   check     truth, trap and provenance agree; provenance complete; never a used image   → rejected (nothing stored)
  *   screen    Jev roa-screen@4; a fail                                                    → archived, reason `screen`
- *   room      RA-28: the reveal must fit beside the subject (layout.ts hasRoom); no room  → archived, reason `screen`,
- *             problem `no_room_for_text`
+ *   room      RA-28: the reveal must fit beside the subject (layout.ts hasRoom); no room → pooled `gameOnly` for the
+ *             web game (no text on its image), which the Stories never pick (problem `game_only`)
  *   reveal    RA-26 payoff: AI → its prompt (an AI image not ours, or a prompt over the cap → archived, reason
  *             `screen`); real → roa-reveal@2 picks the effort line or the camera card (fails open, flagged)
  *   store     the JPEG at roa/candidates/<imageKey>.jpg in the stories bucket
@@ -112,13 +112,11 @@ export async function intakeCandidate(deps: IntakeDeps, item: IntakeItem): Promi
     return { ...base, status: 'archived', difficulty: screen.difficulty, problems: screen.reasons };
   }
 
-  // Room for the text beside the subject (RA-28), before the reveal writer is paid for.
+  // Room for the text beside the subject (RA-28). No room keeps it for the web game alone: the game shows the image
+  // with no text on it. Its reveal is still written (the game's answer card), and the Stories never pick it.
+  let gameOnly = false;
   try {
-    if (!hasRoom(await layoutOfImage(item.jpeg, screen.subjectBox))) {
-      const problems = ['no_room_for_text'];
-      await archiveRoa(deps.db, key, { ...row('', screen), answers: screened.answers, problems }, 'screen', deps.now);
-      return { ...base, status: 'archived', difficulty: screen.difficulty, problems };
-    }
+    gameOnly = !hasRoom(await layoutOfImage(item.jpeg, screen.subjectBox));
   } catch (err) {
     // An unreadable size is not a reason to drop it: the renderer still places the text away from the subject.
     deps.log?.(`${key}: layout check skipped (${(err as Error).message})`);
@@ -146,10 +144,10 @@ export async function intakeCandidate(deps: IntakeDeps, item: IntakeItem): Promi
        payload = EXCLUDED.payload, score = EXCLUDED.score, refreshed_at = EXCLUDED.refreshed_at
      WHERE stories.pool.used_at IS NULL
      RETURNING id`,
-    [ROA_SERIES, key, item.imageKey, `${item.truth === 'real' ? 'Real' : 'AI'} · ${item.subject} · ${item.trap}`, JSON.stringify({ ...row(rv.line, finalScreen, rv.payoff), ...(rv.flags ? { revealFlags: rv.flags } : {}), ...(item.seed ? { seed: true } : {}) }), finalScreen.difficulty, deps.now.toISOString()],
+    [ROA_SERIES, key, item.imageKey, `${item.truth === 'real' ? 'Real' : 'AI'} · ${item.subject} · ${item.trap}`, JSON.stringify({ ...row(rv.line, finalScreen, rv.payoff), ...(rv.flags ? { revealFlags: rv.flags } : {}), ...(item.seed ? { seed: true } : {}), ...(gameOnly ? { gameOnly: true } : {}) }), finalScreen.difficulty, deps.now.toISOString()],
   );
   if (!rows.length) return { ...base, status: 'rejected', difficulty: finalScreen.difficulty, problems: ['pool key already used'] };
-  if (deps.bank) {
+  if (deps.bank && !gameOnly) {
     try {
       const offer = bankOffer(item, key, deps.now, finalScreen.difficulty);
       if (offer) deps.bank.offerHeld(offer);
@@ -157,7 +155,7 @@ export async function intakeCandidate(deps: IntakeDeps, item: IntakeItem): Promi
       deps.log?.(`bank offer ${key}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  return { ...base, status: 'pooled', difficulty: finalScreen.difficulty, problems: rv.flags ?? [] };
+  return { ...base, status: 'pooled', difficulty: finalScreen.difficulty, problems: [...(gameOnly ? ['game_only'] : []), ...(rv.flags ?? [])] };
 }
 
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
