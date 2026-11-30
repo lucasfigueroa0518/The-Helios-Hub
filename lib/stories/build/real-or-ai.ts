@@ -11,16 +11,19 @@
  *   layout      RA-28: each image's crop and subject rect (layout.ts), from the screen's subject box or, for rows
  *               screened before it, the pixels; the slide keeps its text off the subject. An image that cannot be
  *               read keeps the plain layout
+ *   cta         the last reveal carries the web game's call to action (GAME_CTA) while TYPE_CONFIG.real_or_ai.gameCta
+ *               is on (HUB-HANDOFF §5); question frames and earlier reveals never do
  *   skip        fewer than 2 usable rows, logged on the set as roaSkip
  *
  * The rows are marked used by the build step (historyKeys, lib/stories/build/index.ts).
  */
+import { TYPE_CONFIG } from '@/lib/content-type/config';
 import { archiveRoa, openPool } from '@/lib/stories/pool';
 import type { Photo } from '@/lib/stories/render/types';
 import type { NewCandidate, NewFrame } from '@/lib/stories/repository';
 import { createStoriesStorage } from '@/lib/stories/storage';
 import { readRoaHistory } from '@/lib/stories/roa/history';
-import { ROA_ROUNDS, ROA_SERIES, roaPoolKey, type RoaPoolPayload, type RoaQuestionData, type RoaRevealData, type RoaRound, type RoaSetPayload, type Truth } from '@/lib/stories/roa/types';
+import { GAME_CTA, ROA_ROUNDS, ROA_SERIES, roaPoolKey, type RoaPoolPayload, type RoaQuestionData, type RoaRevealData, type RoaRound, type RoaSetPayload, type Truth } from '@/lib/stories/roa/types';
 import { originOf, receiptOf } from '@/lib/stories/roa/camera';
 import { layoutOfImage, type RoaLayout } from '@/lib/stories/roa/layout';
 import { candidateProblems, proofOf, promptProblems } from '@/lib/stories/roa/validate';
@@ -37,6 +40,8 @@ export type RealOrAiOptions = {
   sign?: (storagePath: string) => Promise<string>;
   /** The stored candidate's bytes, for its layout (default: the stories bucket). */
   download?: (storagePath: string) => Promise<Buffer>;
+  /** The web game's call to action on the last reveal (default: TYPE_CONFIG.real_or_ai.gameCta). */
+  gameCta?: boolean;
 };
 
 export type RoaSkipRecord = { poolOffered: number; truths: Truth[]; rejected: Array<{ key: string; problems: string[] }> };
@@ -174,7 +179,9 @@ export async function buildRealOrAi(deps: BuildDeps, opts: RealOrAiOptions = {})
     const subject = layout ? { subject: layout.subject } : {};
     const question: RoaQuestionData = { role: 'roa_question', round, photo, ...subject };
     frames.push({ seq: seq++, role: 'roa_question', backdrop: 'black', template: null, copy: question, photo });
-    frames.push({ seq: seq++, role: 'roa_reveal', backdrop: 'black', template: null, copy: { ...revealCopy(p, round, photo), ...subject }, photo });
+    // The web game's call to action, on the set's last reveal only (HUB-HANDOFF §5), while the flag is on.
+    const cta = (opts.gameCta ?? TYPE_CONFIG.real_or_ai.gameCta === true) && i === choice.picks.length - 1 ? { cta: GAME_CTA } : {};
+    frames.push({ seq: seq++, role: 'roa_reveal', backdrop: 'black', template: null, copy: { ...revealCopy(p, round, photo), ...subject, ...cta }, photo });
     rounds.push({ key: roaPoolKey(p.c.imageKey), truth: p.c.truth, difficulty: p.screen.difficulty, provenance: p.c.provenance });
     candidates.push({ origin: 'model', ref: roaPoolKey(p.c.imageKey), payload: { c: p.c, screen: p.screen }, score: p.screen.difficulty, chosen: true, reason: null });
   }

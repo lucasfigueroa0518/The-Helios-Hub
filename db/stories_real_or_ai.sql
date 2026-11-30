@@ -135,3 +135,20 @@ BEGIN
         );
     END IF;
 END $$;
+
+-- ── "Real or AI?" web game days (the website's docs/real-or-ai/HUB-HANDOFF.md) ──
+-- One row per game day: five pool images built the day before as a draft (their pool rows reserved through
+-- stories.pool.used_at), pullable until 11 pm New York, then locked and exported to heliosgroup.ai. `images` holds each
+-- image's random id, its public game copy, truth, reveal and (never exported) pool key and provenance.
+-- live_at: when the day's date started and its images went into the used-photo ledger (social.used_photos).
+-- Code: lib/stories/roa/game-days.ts.
+CREATE TABLE IF NOT EXISTS stories.roa_game_days (
+    day_number  int PRIMARY KEY CHECK (day_number >= 1),
+    ny_date     date NOT NULL UNIQUE,
+    status      text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'locked')),
+    images      jsonb NOT NULL DEFAULT '[]'::jsonb,
+    log         jsonb NOT NULL DEFAULT '[]'::jsonb,
+    built_at    timestamptz DEFAULT now(),
+    locked_at   timestamptz,
+    live_at     timestamptz
+);

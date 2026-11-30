@@ -140,7 +140,15 @@ export type RoaRevealData = {
   receipt?: Receipt;
   /** ≤ 60 chars. Real: "place, year · credit"; AI: the model or source. */
   proof: string;
+  /** The web game's call to action (GAME_CTA): only on a set's last reveal, only while the type's `gameCta` flag is on. */
+  cta?: string;
 };
+
+/**
+ * The line on a set's last reveal that sends people to the web game (the website's HUB-HANDOFF §5). The Story path has
+ * no link sticker, so it is text; heliosgroup.ai/real-or-ai redirects to the game with Instagram UTM tags.
+ */
+export const GAME_CTA = "Play today's 5 at heliosgroup.ai/real-or-ai";
 
 /** The camera or origin card: a small heading and up to three rows. */
 export type Receipt = { head: string; rows: string[] };
