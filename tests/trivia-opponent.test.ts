@@ -1,6 +1,7 @@
 /**
- * AI Trivia's opponent (AT-74, AT-75): Llama 3.1 8B (fal, then Hugging Face, then GPT-5 nano) answers each question
- * once, with no web search, and must pick; a model gone for RETIRE_AFTER_DAYS days is retired. The build leans the day's pick so the
+ * AI Trivia's opponent (AT-74, AT-75): GPT-5 nano, then Llama 3.1 8B on fal, then on Hugging Face, answers each
+ * question once, with no web search, and must pick; any failure passes the question on; a model gone for
+ * RETIRE_AFTER_DAYS days is retired. The build leans the day's pick so the
  * AI wins about half the time. The slide names it before the reveal and turns the name into its result after;
  * the critter celebrates or deflates. The endpoints are stubs: no live calls.
  */
@@ -65,22 +66,12 @@ async function retire(db: Awaited<ReturnType<typeof harnessDb>>['db'], ids: stri
   await db.query(`INSERT INTO stories.settings (key, value) VALUES ($1, $2::jsonb)`, [OPPONENT_STATE_KEY, JSON.stringify({ gone: {}, retired })]);
 }
 
-test('askOpponent: Llama 3.1 8B on fal first: one call, one letter, labelled and costed as Llama', async () => {
-  const { db } = await harnessDb();
-  const client = stubClient([{ text: 'B.' }]);
-  const o = await askOpponent({ client, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet });
-  assert.deepEqual(o, { model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', picked: 'B' });
-  assert.deepEqual(client.calls.map((c) => [c.via, c.body.model]), [['fal', 'meta-llama/llama-3.1-8b-instruct']]);
-  const fal = client.calls[0]!.body;
-  assert.match(String(fal.system_prompt), /Reply with only the letter/);
-  assert.equal(fal.prompt, `${QUESTION}\n\nA. About 3 minutes\nB. About 3 seconds\nC. About 30 seconds`);
-  assert.deepEqual((await costRows(db)).map((r) => [r.vendor, r.model]), [['fal', 'meta-llama/llama-3.1-8b-instruct']]);
-  assert.deepEqual(OPPONENTS.map((m) => m.id), ['llama-3.1-8b@fal', 'llama-3.1-8b@hf', 'gpt-5-nano@openai']);
+test('the line: GPT-5 nano, then Llama 3.1 8B on fal, then the same Llama on Hugging Face', () => {
+  assert.deepEqual(OPPONENTS.map((m) => m.id), ['gpt-5-nano@openai', 'llama-3.1-8b@fal', 'llama-3.1-8b@hf']);
 });
 
-test('askOpponent (GPT-5 nano, last in line): no web search, a forced strict answer tool, minimal reasoning; its pick and a cost row at its rates', async () => {
+test('askOpponent: one GPT-5 nano call, no web search, a forced strict answer tool, minimal reasoning; its pick and a cost row at its rates', async () => {
   const { db } = await harnessDb();
-  await retire(db, ['llama-3.1-8b@fal', 'llama-3.1-8b@hf']);
   const client = stubClient([{ choice: 'A' }]);
   const o = await askOpponent({ client, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet });
   assert.deepEqual(o, { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: 'A' });
@@ -106,32 +97,45 @@ test('askOpponent (GPT-5 nano, last in line): no web search, a forced strict ans
   assert.ok(Math.abs(rows[0]!.usd - (200 * 0.05 + 30 * 0.4) / 1e6) < 1e-9);
 });
 
-test('askOpponent: a refusal, no tool call, a letter off the options, or a busy or broken endpoint → no answer, never a second try', async () => {
+test('askOpponent: nano answered badly (a refusal, no tool call, a letter off the options) → no answer, no second model', async () => {
   const { db } = await harnessDb();
-  for (const reply of [{ refusal: true }, {}, { choice: 'D' }, new OpponentHttpError(429, 'rate limited'), new OpponentHttpError(500, 'server error'), new OpponentHttpError(401, 'no key'), new Error('socket hang up')] as Reply[]) {
-    const client = stubClient([reply, { choice: 'B' }]);
+  for (const reply of [{ refusal: true }, {}, { choice: 'D' }] as Reply[]) {
+    const client = stubClient([reply, { text: 'B' }]);
     assert.equal(await askOpponent({ client, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet }), null);
-    assert.equal(client.calls.length, 1, 'no retry and no switch');
+    assert.equal(client.calls.length, 1);
   }
 });
 
-test('askOpponent: fal gone → the same Llama on Hugging Face answers, same label; both gone → GPT-5 nano; a missing key skips without counting', async () => {
+test('askOpponent: nano failing in any way (busy, broken, access refused, gone) → Llama answers the same question; only "gone" is counted', async () => {
+  for (const err of [new OpponentHttpError(429, 'rate limited'), new OpponentHttpError(500, 'server error'), new OpponentHttpError(403, 'model access revoked'), new Error('socket hang up'), GONE()]) {
+    const { db } = await harnessDb();
+    const client = stubClient([err, { text: 'B' }]);
+    assert.deepEqual(await askOpponent({ client, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet }), { model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', picked: 'B' });
+    assert.deepEqual(client.calls.map((c) => c.via), ['openai', 'fal']);
+    assert.deepEqual(Object.keys((await readOpponentState(db)).gone), modelGone(err) ? ['gpt-5-nano@openai'] : []);
+  }
+});
+
+test('askOpponent: nano gone → Llama on fal; both gone → the same Llama on Hugging Face, same label; a missing key skips without counting', async () => {
   const { db } = await harnessDb();
   const lines: string[] = [];
   const c1 = stubClient([GONE(), { text: 'C' }]);
-  assert.deepEqual(await askOpponent({ client: c1, db, setId: null, question: QUESTION, options: OPTIONS, log: (l) => lines.push(l) }), { model: 'meta-llama/Llama-3.1-8B-Instruct', label: 'Llama 3.1 8B', picked: 'C' });
-  assert.deepEqual(c1.calls.map((c) => c.via), ['fal', 'hf']);
-  const hf = c1.calls[1]!.body as { messages: Array<{ role: string; content: string }>; tools?: unknown };
+  assert.deepEqual(await askOpponent({ client: c1, db, setId: null, question: QUESTION, options: OPTIONS, log: (l) => lines.push(l) }), { model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', picked: 'C' });
+  const fal = c1.calls[1]!.body;
+  assert.match(String(fal.system_prompt), /Reply with only the letter/);
+  assert.equal(fal.prompt, `${QUESTION}\n\nA. About 3 minutes\nB. About 3 seconds\nC. About 30 seconds`);
+  assert.ok(lines.some((l) => /gpt-5-nano@openai unavailable, answered with llama-3.1-8b@fal/.test(l)));
+  assert.deepEqual((await costRows(db)).map((r) => [r.vendor, r.model]), [['fal', 'meta-llama/llama-3.1-8b-instruct']]);
+
+  const c2 = stubClient([GONE(), GONE(), { text: 'A' }]);
+  assert.deepEqual(await askOpponent({ client: c2, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet }), { model: 'meta-llama/Llama-3.1-8B-Instruct', label: 'Llama 3.1 8B', picked: 'A' });
+  assert.deepEqual(c2.calls.map((c) => c.via), ['openai', 'fal', 'hf']);
+  const hf = c2.calls[2]!.body as { messages: Array<{ role: string; content: string }>; tools?: unknown };
   assert.equal(hf.tools, undefined, 'no tools: no web search');
   assert.match(hf.messages[0]!.content, /cannot look anything up/);
-  assert.ok(lines.some((l) => /llama-3.1-8b@fal unavailable, answered with llama-3.1-8b@hf/.test(l)));
-  assert.deepEqual((await costRows(db)).map((r) => [r.vendor, r.model]), [['hf', 'meta-llama/Llama-3.1-8B-Instruct']]);
-
-  const c2 = stubClient([GONE(), GONE(), { choice: 'A' }]);
-  assert.deepEqual(await askOpponent({ client: c2, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet }), { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: 'A' });
 
   const { db: db2 } = await harnessDb();
-  const c3 = stubClient([new OpponentNoKeyError('no key for fal'), { text: 'A' }]);
+  const c3 = stubClient([new OpponentNoKeyError('no key for openai'), { text: 'A' }]);
   assert.equal((await askOpponent({ client: c3, db: db2, setId: null, question: QUESTION, options: OPTIONS, log: quiet }))?.picked, 'A');
   assert.deepEqual((await readOpponentState(db2)).gone, {}, 'a missing key is not the model being gone');
 });
@@ -147,26 +151,26 @@ test(`retirement: a model gone on ${RETIRE_AFTER_DAYS} separate days is retired 
   await ask([GONE(), { text: 'A' }], '2026-12-01');
   await ask([GONE(), { text: 'A' }], '2026-12-01');
   await ask([GONE(), { text: 'A' }], '2026-12-02');
-  assert.deepEqual((await readOpponentState(db)).gone, { 'llama-3.1-8b@fal': ['2026-12-01', '2026-12-02'] });
-  await ask([{ text: 'B' }], '2026-12-03');
+  assert.deepEqual((await readOpponentState(db)).gone, { 'gpt-5-nano@openai': ['2026-12-01', '2026-12-02'] });
+  await ask([{ choice: 'B' }], '2026-12-03');
   assert.deepEqual((await readOpponentState(db)).gone, {});
   // Three days gone in a row: retired.
   for (const day of ['2026-12-04', '2026-12-05', '2026-12-06']) await ask([GONE(), { text: 'A' }], day);
   const st = await readOpponentState(db);
-  assert.deepEqual(Object.keys(st.retired), ['llama-3.1-8b@fal']);
-  assert.ok(lines.some((l) => /ALERT llama-3.1-8b@fal retired/.test(l)));
-  // From then on Hugging Face is asked first, and fal never again.
+  assert.deepEqual(Object.keys(st.retired), ['gpt-5-nano@openai']);
+  assert.ok(lines.some((l) => /ALERT gpt-5-nano@openai retired/.test(l)));
+  // From then on Llama on fal is the opponent, and nano is never asked again.
   const next = await ask([{ text: 'C' }], '2026-12-07');
-  assert.deepEqual(next.vias, ['hf']);
+  assert.deepEqual(next.vias, ['fal']);
   assert.equal(next.o?.label, 'Llama 3.1 8B');
 });
 
 test('retirement: with every model retired, all are tried again so the game never loses its AI', async () => {
   const { db } = await harnessDb();
   await retire(db, OPPONENTS.map((m) => m.id));
-  const client = stubClient([{ text: 'A' }]);
+  const client = stubClient([{ choice: 'A' }]);
   assert.equal((await askOpponent({ client, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet }))?.picked, 'A');
-  assert.deepEqual(client.calls.map((c) => c.via), ['fal']);
+  assert.deepEqual(client.calls.map((c) => c.via), ['openai']);
 });
 
 test('modelGone: a 404, a 400 naming a retired model, or fal dropping the model; a bad parameter, a 429 or a 500 is not', () => {
