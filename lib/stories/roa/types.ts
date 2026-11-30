@@ -163,7 +163,7 @@ export const roaStoragePath = (imageKey: string) => `roa/candidates/${imageKey}.
 /** The pool holds at most this many open candidates. */
 export const ROA_POOL_CAP = 40;
 /** Candidates made per pool day (RA-16). */
-export const ROA_PER_DAY = 8;
+export const ROA_PER_DAY = 10;
 /** Rounds per set (RA-9). */
 export const ROA_ROUNDS = 2;
 /** The swipe lab: the engine passes a batch when Lucas scores at or below this (RA-7). */
