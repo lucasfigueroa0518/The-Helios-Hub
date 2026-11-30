@@ -69,7 +69,8 @@ test('template booking: the calendar slot and its feed mode', async () => {
 
 test('scheduleApprovedDrama books approved reels only while live; releaseDue: reject wins, approval gate, else queue', async () => {
   const db = await dramaHubDb();
-  const approved = await finishedJob(db);
+  // Made for today: the worker books an approved reel only on its own day still ahead (slot ring R1, 2026-11-29).
+  const approved = await finishedJob(db, { nightDate: '2026-11-09' });
   const unreviewed = await finishedJob(db);
   const rejected = await finishedJob(db);
   await setDramaVerdict(db, approved.jobId, 'approved', 'lucas');
@@ -163,10 +164,10 @@ test('lead time: a night reel books on its target date when it finishes and when
   const refused = await scheduleDramaJob(db, other, 'auto', MONDAY, '2026-11-09');
   assert.equal(refused.scheduled, false, 'Wednesday’s one evening window is taken: nothing, not Monday');
   if (!refused.scheduled) assert.match(refused.note, /2026-11-11/);
-  // The worker's booking of approved reels: the target date or later, never before it.
+  // The worker's booking of approved reels (slot ring R1): the target date only, never a later one by approval order.
   await setDramaVerdict(db, other, 'approved', 'lucas');
-  assert.equal(await scheduleApprovedDrama(db, MONDAY), 1);
-  assert.deepEqual((await slotsOf(db, other)).map((s) => s.ny_date), ['2026-11-12']);
+  assert.equal(await scheduleApprovedDrama(db, MONDAY), 0);
+  assert.deepEqual((await slotsOf(db, other)).map((s) => s.ny_date), []);
 
   // A person's reel (no target date) books today as before.
   const { jobId: mine } = await finishedJob(db);

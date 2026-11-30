@@ -133,8 +133,13 @@
 .pl-confirm { grid-column: 3 / -1; grid-row: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--pl-muted); padding-top: 8px; cursor: default; }
 .pl-row__error { grid-column: 3 / -1; grid-row: 3; font-size: 12px; color: var(--pl-failed-ink); padding-top: 4px; }
 
-/* Made row */
-.pl-row--made { grid-template-columns: 40px minmax(0, 1fr) 136px auto; }
+/* Made mark (one pool, R7): the made post's thumbnail and state badge, in the row's badge column */
+.pl-mark { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; }
+.pl-mark .pl-thumb { width: 22px; height: 30px; }
+.pl-mark .pl-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pl-mark--btn { cursor: pointer; border-radius: var(--pl-r-sm); }
+.pl-mark--btn:hover .pl-badge { border-color: var(--pl-orange); color: var(--pl-orange-ink); }
+.pl-mark--btn:focus-visible { outline: 2px solid var(--pl-orange); outline-offset: 2px; }
 
 /* Badges */
 .pl-badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--pl-pill); border: 1px solid var(--pl-hair); background: var(--pl-surface); color: var(--pl-muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
@@ -224,8 +229,6 @@
   .pl-row__make-gap { display: none; }
   .pl-confirm { grid-column: 2 / -1; grid-row: 3; }
   .pl-row__error { grid-column: 2 / -1; grid-row: 4; }
-  .pl-row--made { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "thumb main main" "thumb badge acts"; }
-  .pl-row--made .pl-thumb { grid-area: thumb; }
   .pl-days-head { flex-wrap: wrap; row-gap: 2px; }
   .pl-days-head__range { order: 3; flex-basis: 100%; }
   .pl-days { grid-template-columns: repeat(3, 78%); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }

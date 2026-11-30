@@ -14,11 +14,11 @@ import { PLAN } from '@/lib/social-hub/views/plan';
 /** Moving to Live (CONTRACT.md §2). */
 export const LIVE_CONFIRM = 'Approved posts will go to Instagram at their slot times.';
 
-/** Moving to Paused (D17): the type's scheduled posts leave their slots and go back to the Made tab, still approved (D18). */
+/** Moving to Paused (D17): the type's scheduled posts leave their slots and go back to the pool, still approved (D18). */
 export function pauseConfirm(scheduledAhead: number): string {
   const n = Math.max(0, Math.floor(scheduledAhead));
-  if (n === 0) return 'No scheduled posts will go back to the Made tab.';
-  return `${n} scheduled ${n === 1 ? 'post' : 'posts'} will go back to the Made tab.`;
+  if (n === 0) return 'No scheduled posts will go back to the pool.';
+  return `${n} scheduled ${n === 1 ? 'post' : 'posts'} will go back to the pool.`;
 }
 
 /** The question asked before a state change, or null when the move needs none (Live to Approval, or no move). */

@@ -248,7 +248,7 @@ export function narrowStep(step: PlanStep, target: string | undefined): PlanStep
  * day's plan still names it (its quota full, its slot passed, or a Stories series with no open slot today). It still
  * refuses only what would spend twice: a card already being made, or a card that already has its content (that one
  * competes for the next slot on its own). The person's click approves the one card's spend (rule 1). Where it goes:
- * the type's booking rule (an evergreen card on its normal day, a time-sensitive one today or it waits in Made).
+ * the type's booking rule (an evergreen card on its normal day, a time-sensitive one today or it waits in the pool).
  */
 export function makeItStep(plan: RunPlan, vertical: Vertical, target: string): PlanStep {
   const own = plan.steps.find((s) => s.vertical === vertical);

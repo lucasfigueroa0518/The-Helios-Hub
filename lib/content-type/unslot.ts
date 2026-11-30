@@ -12,13 +12,13 @@
  * stored as the bare word so schedulers can match it (`unslottedSql`); it has no "approv" in it, so the adapters'
  * cancelNote shows it as written instead of "Not approved before its slot".
  *
- * How the Made tab shows an unslotted approved post (checked by reading the code, not a live run):
+ * How the pool shows an unslotted approved post (checked by reading the code, not a live run):
  *  - Each adapter turns a cancelled spine row into a candidate post with status `cancelled`, its `generatedAt`, and
  *    `approval.approvedAt` from COALESCE(schedule.approved_at, approvals.decided_at)
  *    (lib/social-hub/queries/spine.ts:80, lib/social-hub/adapters/carousels.ts:202–215). The approvals row is kept.
  *  - foldLifecycle (lib/social-hub/lifecycle.ts) keeps one post per content; with no live slot, the cancelled
  *    candidate (or a `ready` content candidate, where the type has one) is the current state.
- *  - The Made tab (poolMade, lib/content-type/pool-view.ts:360) lists every post made in the last 30 days in any
+ *  - The pool's made mark (poolMade, lib/content-type/pool-view.ts:360) lists every post made in the last 30 days in any
  *    status; madeRowState (lib/content-type/pool-rules.ts:55) reads `cancelled` with an approval as `ready`, so the
  *    row shows "Ready", not "Needs you". The pool's source (components/content-type/pool/pool-data.ts:33) keeps
  *    posts by generatedAt, so a cancelled one is still in it.
@@ -97,7 +97,7 @@ export function typeSlotWhere(type: Vertical, first = 1, alias = ''): { sql: str
   };
 }
 
-/** How many of the type's slots are scheduled ahead: what Pause sends back to the Made tab (D17). SELECT only. */
+/** How many of the type's slots are scheduled ahead: what Pause sends back to the pool (D17). SELECT only. */
 export async function scheduledAhead(query: UnslotQuery, type: Vertical): Promise<number> {
   const where = typeSlotWhere(type);
   const { rows } = await query(

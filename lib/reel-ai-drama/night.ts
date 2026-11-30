@@ -199,11 +199,13 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
         if (handMoved.has(idea)) await markPromoteUsed(movesQ, 'reel_ai_drama', idea).catch(() => false);
         continue;
       }
-      seats += 1;
-      if (c.player) { st.players.add(c.player); blocked.add(c.player); }
+      // An unmade winner takes a seat only once its request is accepted (slot ring 2026-11-29 R2): over the render or
+      // spend cap, refused or failed, it leaves the seat open and the ring goes on, where a made reel further down can take it.
       if (capped) continue;
       const req = await requestDramaJob(db, { pitchId: c.pitchId, by: 'night', now, trigger: 'auto', nightDate: day });
       if (req.ok) {
+        seats += 1;
+        if (c.player) { st.players.add(c.player); blocked.add(c.player); }
         requested.push(req.jobId);
         if (handMoved.has(idea)) await markPromoteUsed(movesQ, 'reel_ai_drama', idea).catch(() => false);
       } else {

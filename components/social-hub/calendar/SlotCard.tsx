@@ -77,8 +77,11 @@ export function SlotCard({ card, top, when, editable, dimmed, faded, open, dragP
     right: '4px',
   };
   const canFlip = editable && !card.locked && card.feedMode != null && !select;
-  // A post that went out opens its analytics in one click (the post drawer), on any day.
+  // A post that went out, or one made for a slot whose time passed without it going out (calendar plan D9),
+  // opens the post in one click (the post drawer), on any day.
   const posted = card.status === 'posted' && card.booked && !select ? card.booked : null;
+  const missed = card.status === 'missed' && card.booked && !select ? card.booked : null;
+  const linked = posted ?? missed;
   const lead = posted?.lead ?? null;
   const face = (
     <>
@@ -88,14 +91,15 @@ export function SlotCard({ card, top, when, editable, dimmed, faded, open, dragP
         <span className="sh-board__dot" />
         <span className="sh-board__short">{names.short}</span>
       </span>
-      {lead ? (
+      {card.status === 'posted' ? (
         <span className="sh-board__lead" aria-hidden="true">
-          {lead.value}
-          {lead.vs ? <span className="sh-board__vs">{lead.vs}</span> : null}
+          <Check size={11} className="sh-board__posted" />
+          {lead ? lead.value : 'Posted'}
         </span>
       ) : null}
-      {card.booked && !posted ? <span className="sh-board__mark" aria-hidden="true" title="A post is booked for this slot" /> : null}
-      {card.locked && card.status !== 'posted' ? <Lock size={11} className="sh-board__lock" aria-hidden="true" /> : null}
+      {card.status === 'missed' ? <span className="sh-board__missed" aria-hidden="true">Didn’t post</span> : null}
+      {card.booked && card.status !== 'posted' && card.status !== 'missed' ? <span className="sh-board__mark" aria-hidden="true" title="A post is booked for this slot" /> : null}
+      {card.locked && card.status !== 'posted' && card.status !== 'missed' ? <Lock size={11} className="sh-board__lock" aria-hidden="true" /> : null}
     </>
   );
   const activate = (el: HTMLElement) => (select ? select.onToggle() : onOpen(el));
@@ -116,8 +120,8 @@ export function SlotCard({ card, top, when, editable, dimmed, faded, open, dragP
       // In select mode the whole card toggles, the Trial / Main tag included.
       onClick={select ? () => select.onToggle() : undefined}
     >
-      {posted ? (
-        <PostLink id={posted.id} className="sh-board__open" label={`${cardLabel(card, when)}${lead ? `, ${lead.label}` : ''}. Open its analytics`}>
+      {linked ? (
+        <PostLink id={linked.id} className="sh-board__open" label={`${cardLabel(card, when)}${lead ? `, ${lead.label}` : ''}. Open the post`}>
           {face}
         </PostLink>
       ) : (

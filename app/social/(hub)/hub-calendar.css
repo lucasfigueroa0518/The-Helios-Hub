@@ -9,7 +9,12 @@
 
 .sh-month { background: var(--color-surface); border: 1px solid var(--sh-hairline); border-radius: var(--radius-md); overflow: hidden; }
 .sh-month__head, .sh-month__week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.sh-month__head span { padding: 8px 12px; border-bottom: 1px solid var(--sh-hairline); color: var(--color-text-muted); font-size: var(--sh-fs-label); font-weight: var(--font-weight-medium); }
+.sh-month__head.has-weeks, .sh-month__week.has-weeks { grid-template-columns: 28px repeat(7, minmax(0, 1fr)); }
+.sh-month__wk { display: grid; place-items: center; border-right: 1px solid var(--sh-hairline); border-bottom: 1px solid var(--sh-hairline); color: var(--color-text-subtle); text-decoration: none; }
+.sh-month__wk:hover { background: var(--color-surface-hover); color: var(--color-text); }
+.sh-month__wk:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sh-focus); }
+.sh-month__week:last-child .sh-month__wk { border-bottom: 0; }
+.sh-month__head > span { padding: 8px 12px; border-bottom: 1px solid var(--sh-hairline); color: var(--color-text-muted); font-size: var(--sh-fs-label); font-weight: var(--font-weight-medium); }
 .sh-month__key { display: flex; flex-direction: column; gap: 6px; margin: -8px 0 0; }
 .sh-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; color: var(--color-text-muted); font-size: var(--sh-fs-small); }
 .sh-key li { display: inline-flex; align-items: center; gap: 6px; }
@@ -74,7 +79,8 @@
 @media (max-width: 720px) {
   .sh-summary { gap: 10px 16px; }
   .sh-summary div { min-width: calc(50% - 16px); }
-  .sh-month__head span { padding: 6px 0; text-align: center; }
+  .sh-month__head > span { padding: 6px 0; text-align: center; }
+  .sh-month__head.has-weeks, .sh-month__week.has-weeks { grid-template-columns: 20px repeat(7, minmax(0, 1fr)); }
   .sh-month__wd-rest { display: none; }
   .sh-cell { min-height: 64px; padding: 6px 2px; align-items: center; gap: 3px; }
   .sh-cell__top { flex-direction: column; gap: 2px; }
@@ -207,6 +213,18 @@
 a.sh-board__open { color: inherit; text-decoration: none; cursor: pointer; }
 .sh-board__lead { display: inline-flex; align-items: baseline; gap: 4px; flex: none; margin-left: auto; padding-right: 4px; color: var(--color-text); font-size: var(--sh-fs-label); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sh-board__vs { color: var(--color-text-muted); font-weight: var(--font-weight-regular); }
+/* Calendar plan D2, D7, D10: a past card (posted or not) and today's passed-and-missed card are dimmed; a missed one is
+   also transparent and dashed, and says so. Hover or focus brings it back to full strength; a click opens the post. */
+.sh-board__posted { align-self: center; color: var(--color-text-muted); }
+.sh-board__day.is-past .sh-board__card:not([data-dimmed='true']), .sh-board__card[data-status='missed']:not([data-dimmed='true']) { opacity: 0.62; }
+.sh-board__day.is-past .sh-board__card:hover, .sh-board__day.is-past .sh-board__card:focus-within,
+.sh-board__card[data-status='missed']:hover, .sh-board__card[data-status='missed']:focus-within { opacity: 1; }
+.sh-board__card[data-status='missed'] { border-style: dashed; background: transparent; box-shadow: none; cursor: pointer; }
+.sh-board__card[data-status='missed'] .sh-board__time, .sh-board__card[data-status='missed'] .sh-board__short { color: var(--color-text-muted); }
+.sh-board__card[data-status='missed']:hover { background: var(--color-surface-hover); }
+.sh-board__missed { flex: none; margin-left: auto; padding-right: 4px; color: var(--color-text-muted); font-size: var(--sh-fs-label); white-space: nowrap; }
+.sh-agenda__row[data-past='true'], .sh-agenda__row[data-status='missed'] { opacity: 0.62; }
+.sh-agenda__row[data-status='missed'] { border-style: dashed; background: transparent; }
 .sh-board__card[data-over-cap='true'] { border-style: dashed; background: var(--color-surface); }
 .sh-board__card[data-dimmed='true'] { opacity: 0.35; }
 .sh-board__card[data-faded='true'] { opacity: 0.3; }

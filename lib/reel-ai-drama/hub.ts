@@ -22,6 +22,7 @@ export {
   dramaPublishingLive,
   dramaRequireApproval,
   scheduleDramaJob,
+  approvedDramaBooking,
   unscheduleDramaJob,
   dramaReleaseDue,
   scheduleApprovedDrama,

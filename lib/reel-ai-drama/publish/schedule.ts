@@ -89,6 +89,30 @@ export async function dramaJobTarget(db: Queryable, jobId: string): Promise<stri
   return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : null;
 }
 
+/** What Approve says when a reel waits for the ring (slot ring 2026-11-29 R1). */
+export const DRAMA_RING_WAIT_NOTE = 'It has no open slot on its own day, so it waits in the pool and competes for the next slot in the night\u2019s ring.';
+
+/**
+ * Approve's booking (slot ring 2026-11-29 R1): a reel that already holds a slot keeps it; one the night made for a day
+ * that has passed (a rejoin) is not booked by approval time and waits for the night fill's ring; anything else books as
+ * before (its own day still ahead, or a person's reel today: scheduleDramaJob through today).
+ */
+export async function approvedDramaBooking(db: Queryable, jobId: string, now = new Date()): Promise<DramaScheduleOutcome> {
+  const today = calendarDateKey(now, SOCIAL_TIMEZONE);
+  const target = await dramaJobTarget(db, jobId);
+  if (target && target < today) {
+    const itemId = await dramaItemId(db, jobId);
+    const active = itemId
+      ? (await db.query<{ id: string; publish_at: string }>(
+          `SELECT id, publish_at FROM social_hub.schedule WHERE content_item_id = $1 AND status IN ('scheduled', 'publishing') LIMIT 1`,
+          [itemId],
+        )).rows[0]
+      : undefined;
+    return active ? { scheduled: true, id: active.id, publishAt: new Date(active.publish_at).toISOString() } : { scheduled: false, note: DRAMA_RING_WAIT_NOTE };
+  }
+  return scheduleDramaJob(db, jobId, 'auto', now, today);
+}
+
 /**
  * The days a booking may use (Bald-Eagle D4, lib/social-hub/lead.ts). An explicit `fromDate` wins (the night placing a
  * surviving reel on the date it fills). Otherwise a reel made for a date still ahead books from that date, never
@@ -247,10 +271,12 @@ SELECT j.id, j.pitch_id, f.created_at AS reviewed_at, j.finished_at
 }
 
 /**
- * Approved (or, with approval off, unreviewed), unbooked reels with their video in Storage: booked, oldest approval
- * first. Only in Approval or Live (holdsSlots, contract §4.3); never a reel a person's hold sent back to Made (D18). A
- * reel made for a date still ahead books on that date or later; one whose date has passed (a rejoined reel, S6) from
- * today on (dramaBookingDays, premortem P4). A reel that finds no slot is passed over and the next one tried (P4).
+ * Approved (or, with approval off, unreviewed), unbooked reels with their video in Storage, oldest approval first. Only
+ * in Approval or Live (holdsSlots, contract §4.3); never a reel a person's hold sent back to Made (D18). Outside the
+ * night fill nothing books by approval time (slot ring 2026-11-29 R1): a reel made for a day still ahead (today or
+ * later, its `night_date`) books on that day only, when a slot there is free; that covers a reel the night already
+ * chose, approved later. A reel with no target day, or whose day has passed (a rejoined reel, S6), is left for the
+ * night's ring, which books it by score. A reel that finds no slot is passed over and the next one tried (P4).
  */
 export async function scheduleApprovedDrama(db: Queryable, now = new Date(), rng?: (count: number) => number): Promise<number> {
   if (!(await dramaHoldsSlots(db))) return 0;
@@ -259,9 +285,13 @@ export async function scheduleApprovedDrama(db: Queryable, now = new Date(), rng
     `SELECT r.id FROM (${dramaPlaceableRenders('approved')}) r ORDER BY r.reviewed_at NULLS LAST, r.finished_at`,
     [approvalNeeded],
   );
+  const today = calendarDateKey(now, SOCIAL_TIMEZONE);
   let scheduled = 0;
   for (const row of rows) {
-    const result = await scheduleDramaJob(db, row.id, 'auto', now, undefined, rng);
+    const target = await dramaJobTarget(db, row.id);
+    // No day of its own ahead: the night's ring books it, never the approval order.
+    if (!target || target < today) continue;
+    const result = await scheduleDramaJob(db, row.id, 'auto', now, target, rng, target);
     if (!result.scheduled) continue;
     scheduled += 1;
   }

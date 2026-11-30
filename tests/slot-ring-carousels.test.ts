@@ -84,9 +84,10 @@ test('a made winner is reused (no stage runs); an unmade winner is made', async 
 
 // ── Eligibility: time-sensitive ─────────────────────────────────────────────
 
-test('a made post made for another day is out of the ring (S5); a pin or a drag still brings it (P7)', async () => {
+test('a story whose made post is for another day competes as unmade (2026-11-29 R5); a pin or a drag keeps it (P7)', async () => {
   const stale = new Map([['story-b', { madeFor: YESTERDAY, held: false }]]);
-  assert.deepEqual(await order({ made: stale }), ['story-a', 'story-c'], 'stale: neither reused nor made again');
+  // Changed 2026-11-29 (slot ring R5, G6): it was dropped; now it competes as an unmade idea (made fresh if it wins).
+  assert.deepEqual(await order({ made: stale }), ['story-a', 'story-b', 'story-c'], 'stale post: the story competes as unmade');
   assert.deepEqual(await order({ made: stale }, undefined, [fresh[1]!]), ['story-b', 'story-a', 'story-c'], 'pinned: exempt');
   assert.deepEqual(await order({ made: stale, placed: new Map([['story-b', 3.5]]) }), ['story-a', 'story-b', 'story-c'], 'dragged: exempt');
 });

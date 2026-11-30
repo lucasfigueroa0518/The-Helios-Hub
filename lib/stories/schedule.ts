@@ -106,17 +106,17 @@ export function windowLabel(w: PostingWindow): string {
  * What a person should be told when they approve a set: does the worker still
  * have a minute to schedule it? The worker never posts a set late
  * (worker.ts: a passed window is skipped), so after the window only
- * Publish now moves it, unless the series is evergreen (`evergreen`): then it books its next free day.
+ * Publish now moves it, unless the series is evergreen (`evergreen`): then it competes in its ring for the next day the night fills.
  */
 export function approvalNote(w: PostingWindow, date: string, now: Date, state: TypeState = 'live', evergreen = false): string {
   const label = windowLabel(w);
   if (pickPublishAt(w, date, now, () => 0) === null) {
-    // An evergreen series' set rejoins the ring and books its next free day (slot ring S6, 2026-11-28).
-    if (evergreen) return `Approved. The ${label} window has passed for ${date}, so it books the next free day.`;
+    // An evergreen series' set rejoins the ring and competes for the next day the night fills (slot ring S6; R3, 2026-11-29).
+    if (evergreen) return `Approved. The ${label} window has passed for ${date}, so it competes for the next day the night fills.`;
     return `Approved, but the ${label} window has passed for ${date}, so this will not be scheduled and will not post unless you press Publish now.`;
   }
   // D16, D17: Paused holds no slots; Approval books the slot but only Live posts.
-  if (state === 'paused') return `Approved. This type is Paused, so it stays in the Made tab and is not scheduled (its Settings tab).`;
+  if (state === 'paused') return `Approved. This type is Paused, so it stays in the pool and is not scheduled (its Settings tab).`;
   if (state === 'approval') return `Approved. It takes a minute in its ${label} window, but nothing posts until this type is Live (its Settings tab).`;
   return `Approved. It posts at a random minute in its ${label} window.`;
 }

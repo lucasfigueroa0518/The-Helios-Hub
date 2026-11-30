@@ -6,8 +6,9 @@
  *  - unslottedSetIds: approved sets whose spine slot was cancelled for an unslot reason ('paused', 'slot-passed'), or
  *    that were approved while their type was Paused (holdApprovedSet, D18), and that hold no live slot. The worker's
  *    step 3 never books them again (D18): they post only after a person places them in a slot while the type is Live.
- *    Evergreen series (slot ring S6/S12): a slot that passed in Approval or Live does not hold; the set rejoins and
- *    books from today on (rejoinDay). Morning Download keeps every hold.
+ *    Evergreen series (slot ring S6/S12): a slot that passed in Approval or Live does not hold; the set competes again
+ *    in its series' ring when the night next makes a set (lib/stories/build/made-ring.ts, slotting 2026-11-29 R3).
+ *    Morning Download keeps every hold.
  *  - returnPassedSets: a scheduled set whose minute passed while its type is not Live goes back to `approved` with no
  *    publish_at, and its spine slot is cancelled with reason 'slot-passed', in one statement (as unslotType does for a
  *    paused Stories type). The publisher's sweep (scripts/publisher_worker.ts) does not cover Stories sets, which the
@@ -16,11 +17,9 @@
  */
 import { holdApprovedWhilePaused, PAUSED_PASSED_REASON, unslottedSql } from '@/lib/content-type/unslot';
 import { ringRule } from '@/lib/social-hub/ring';
-import { addDays } from '@/lib/social-hub/time';
 import { isStoryVertical, verticalOfSeries } from '@/lib/social-hub/story-types';
 import type { UnslotReason } from '@/lib/content-type/state';
 import type { Queryable } from '@/lib/stories/db';
-import { SLOT_MINUTE_SQL } from '@/lib/stories/repository';
 import type { Series } from '@/lib/stories/render/types';
 
 /**
@@ -50,34 +49,6 @@ export async function unslottedSetIds(db: Queryable, ids: readonly string[]): Pr
   } catch {
     return new Set();
   }
-}
-
-/**
- * The first New York day from `today` (at most `horizon` days on) on which a rejoined evergreen set can book: no other
- * live set of its series holds that day and slot (the uq_stories_sets_live_slot key), and `minuteOn` gives a minute
- * (its slot exists that day and has not passed). Premortem P4: a rejoined set books from today on, never on its old day.
- */
-export async function rejoinDay(
-  db: Queryable,
-  set: { id: string; series: Series; slot_minute: number | null },
-  today: string,
-  minuteOn: (day: string) => Promise<Date | null>,
-  horizon = 14,
-): Promise<{ day: string; at: Date } | null> {
-  const { rows } = await db.query<{ d: string }>(
-    `SELECT ny_date::text AS d FROM stories.sets
-      WHERE series = $1 AND id::text <> $2 AND ny_date >= $3::date AND coalesce(${SLOT_MINUTE_SQL}, -1) = coalesce($4::smallint, -1)
-        AND status NOT IN ('rejected', 'failed', 'skipped')`,
-    [set.series, set.id, today, set.slot_minute],
-  );
-  const held = new Set(rows.map((r) => r.d));
-  for (let i = 0; i <= horizon; i++) {
-    const day = addDays(today, i);
-    if (held.has(day)) continue;
-    const at = await minuteOn(day);
-    if (at) return { day, at };
-  }
-  return null;
 }
 
 /**

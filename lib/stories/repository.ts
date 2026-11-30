@@ -376,6 +376,31 @@ export async function rescheduleSet(db: Queryable, setId: string, nyDate: string
   return move(db, setId, ['approved', 'scheduled'], 'scheduled', sets.join(', '), params);
 }
 
+/**
+ * The made-set ring (slotting 2026-11-29 R3): an evergreen made set (approved, or built and waiting for its Approve) that
+ * won a day's slot from the set the night would make moves onto that day, never rebuilt. Its day and slot minute move
+ * together (the uq_stories_sets_live_slot key; the minute is written only when either side has one, R12); status,
+ * approval and frames stay, so the worker's step 3 books an approved one into the slot as usual. An unapproved one
+ * records the passes it has had (`payload.rejoinPasses`, capped by REJOIN_MAX_UNAPPROVED). Re-projected like every move.
+ */
+export async function moveMadeSet(
+  db: Queryable,
+  setId: string,
+  to: { nyDate: string; slotMinute: number | null; fromSlotMinute: number | null; unapprovedPasses?: number },
+): Promise<StorySet> {
+  const params: unknown[] = [setId, to.nyDate];
+  const sets = ['ny_date = $2::date', 'publish_at = NULL', 'updated_at = now()'];
+  if (to.slotMinute !== null || to.fromSlotMinute !== null) sets.push(`slot_minute = $${params.push(to.slotMinute)}::smallint`);
+  if (to.unapprovedPasses != null) sets.push(`payload = payload || jsonb_build_object('rejoinPasses', $${params.push(to.unapprovedPasses)}::int)`);
+  const { rows } = await db.query<StorySet>(
+    `UPDATE stories.sets SET ${sets.join(', ')} WHERE id = $1 AND status IN ('approved', 'ready') RETURNING ${SET_COLS}`,
+    params,
+  );
+  if (!rows[0]) throw new StaleStatusError(setId, ['approved', 'ready'], 'approved');
+  await projectSet(db, setId);
+  return rows[0];
+}
+
 /** Scheduled sets whose minute has come, oldest first. */
 export async function dueSets(db: Queryable, now: Date = new Date()): Promise<StorySet[]> {
   const { rows } = await db.query<StorySet>(`SELECT ${SET_COLS} FROM stories.sets WHERE status = 'scheduled' AND publish_at <= $1 ORDER BY publish_at`, [now.toISOString()]);

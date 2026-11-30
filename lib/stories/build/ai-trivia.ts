@@ -5,8 +5,9 @@
  *   lean        the opponent answers the top 3 (each question only ever once, stored on its row); the last 6 sets
  *               decide whether one it missed or one it got right goes first, so it wins about half (AT-75)
  *   pick        the pool's top open question (queue order when the build hands one in), after the lean
- *   order       questions the game already served first, then the unused bank, so the story never eats into what the
- *               game can still play (2026-11-22)
+ *   order       pins first, in the order pinned (slotting 2026-11-29 T2/R4: a pin beats a served question); then
+ *               questions the game already served, then the unused bank, so the story never eats into what the game
+ *               can still play (2026-11-22). The lean reorders only the unpinned part
  *   repeats     one fact, one question (lib/stories/trivia/repeats.ts): a question code finds repeats an earlier one is
  *               archived without a fact-check
  *   fact-check  trivia-check@5 (≤3 web searches; also fails a repeat of an earlier fact on the list repeats.ts gives, AT-57, AT-78).
@@ -67,16 +68,28 @@ async function recordTriviaSkip(deps: BuildDeps, rec: TriviaSkipRecord): Promise
   }
 }
 
+/**
+ * AI Trivia's order (slotting 2026-11-29 T2, R4): pins in the order pinned, then the questions the game already served,
+ * then the rest; each group keeps the order it came in (the ring's). `pinned` is what the opponent lean must not move.
+ */
+export function triviaOrder<T>(list: readonly T[], keyOf: (x: T) => string, pins: readonly string[], served: ReadonlySet<string>): { pinned: T[]; unpinned: T[] } {
+  const pinAt = new Map(pins.map((k, i) => [k, i]));
+  const pinned = list.filter((x) => pinAt.has(keyOf(x))).sort((a, b) => pinAt.get(keyOf(a))! - pinAt.get(keyOf(b))!);
+  const rest = list.filter((x) => !pinAt.has(keyOf(x)));
+  return { pinned, unpinned: [...rest.filter((x) => served.has(keyOf(x))), ...rest.filter((x) => !served.has(keyOf(x)))] };
+}
+
 export async function buildAiTrivia(deps: BuildDeps): Promise<BuildResult> {
   const log: string[] = [];
   const open = deps.pool?.trivia ?? (await openPool(deps.db, TRIVIA_SERIES)).trivia ?? [];
-  // Served questions first (each group keeps its order): the unused bank is the game's.
+  // Pins first (R4), then served questions (each group keeps its order): the unused bank is the game's.
   const servedKeys = await servedTriviaKeys(deps.db);
-  const scored = [...open.filter((p) => servedKeys.has(poolKeyOf(p.q))), ...open.filter((p) => !servedKeys.has(poolKeyOf(p.q)))];
+  const { pinned, unpinned } = triviaOrder(open, (p) => poolKeyOf(p.q), deps.pool?.pins ?? [], servedKeys);
   const earlier = await loadEarlier(deps.db);
-  // 0. The opponent lean (AT-75): the opponent answers the top questions (each only ever once), and the last
-  //    sets decide whether a question it missed or one it got right goes first, so it wins about half the time.
-  let pool = scored;
+  // 0. The opponent lean (AT-75): the opponent answers the top unpinned questions (each only ever once), and the last
+  //    sets decide whether a question it missed or one it got right goes first, so it wins about half the time. It
+  //    never moves a pin (R4).
+  let pool = [...pinned, ...unpinned];
   let lean: Lean = null;
   // Questions already put to the opponent in this build (answered or not): never asked twice.
   const putToOpponent = new Set<string>();
@@ -84,8 +97,8 @@ export async function buildAiTrivia(deps: BuildDeps): Promise<BuildResult> {
     const d = { db: deps.db, setId: deps.setId, opponent: deps.opponent };
     try {
       lean = leanFrom(await recentAiResults(deps.db, deps.setId));
-      for (const p of scored.slice(0, LEAN_TOP)) putToOpponent.add(poolKeyOf(p.q));
-      pool = leanOrder(await answerTop(d, scored), lean);
+      for (const p of unpinned.slice(0, LEAN_TOP)) putToOpponent.add(poolKeyOf(p.q));
+      pool = [...pinned, ...leanOrder(await answerTop(d, unpinned), lean)];
     } catch (err) {
       log.push(`opponent lean skipped: ${err instanceof Error ? err.message : String(err)}`);
     }

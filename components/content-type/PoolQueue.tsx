@@ -41,7 +41,8 @@ const HOLD = { delay: 180, tolerance: 8 };
 export type QueueClasses = { list: string; zone: string; grip: string };
 const RH: QueueClasses = { list: 'rh-rest__list rh-rest__list--queue', zone: 'rh-pinzone', grip: 'rh-row__grip' };
 
-export type QueueRow = { id: string; pinned: boolean; hasContent: boolean; title: string };
+/** `fixed`: a row that is not an idea (the pool's made-post rows, R7). It never moves, and no move names it as a neighbour. */
+export type QueueRow = { id: string; pinned: boolean; hasContent: boolean; title: string; fixed?: boolean };
 
 export function PoolQueue({ vertical, rows, topN, enabled, generate, classes, renderRow, onOrder }: {
   vertical: string;
@@ -108,11 +109,21 @@ export function PoolQueue({ vertical, rows, topN, enabled, generate, classes, re
         if (!wasPinned) await postQueue({ vertical, action: 'pin', ideaId: active });
         await postQueue({ vertical, action: 'reorder-pins', order: next.slice(0, pinnedCount + (wasPinned ? 0 : 1)) });
       } else {
-        const side = (id: string | undefined) => (id && !byId.get(id)?.pinned ? id : null);
-        await postQueue({ vertical, action: 'place', ideaId: active, aboveId: side(next[to - 1]), belowId: side(next[to + 1]), up: to < from });
+        // The nearest idea on each side: a fixed row (a made post's own row) is not in the queue.
+        const side = (step: -1 | 1) => {
+          for (let i = to + step; i >= 0 && i < next.length; i += step) {
+            const r = byId.get(next[i]!);
+            if (r?.fixed) continue;
+            return r && !r.pinned ? r.id : null;
+          }
+          return null;
+        };
+        await postQueue({ vertical, action: 'place', ideaId: active, aboveId: side(-1), belowId: side(1), up: to < from });
       }
       const row = byId.get(active)!;
-      if (to < topN && !row.hasContent && generate) setAsking(row);
+      // Today's slots count ideas only: a made post's fixed row ahead of it takes no place.
+      const place = next.slice(0, to).filter((id) => !byId.get(id)?.fixed).length;
+      if (place < topN && !row.hasContent && generate) setAsking(row);
       router.refresh();
     } catch (err) {
       setOrder(ids);
@@ -130,7 +141,7 @@ export function PoolQueue({ vertical, rows, topN, enabled, generate, classes, re
         <SortableContext items={live} strategy={verticalListSortingStrategy}>
           <ul className={cls.list}>
             {live.map((id) => (
-              <SortableRow key={id} id={id} pinned={byId.get(id)?.pinned === true} title={byId.get(id)?.title ?? ''} grip={cls.grip} renderRow={renderRow} />
+              <SortableRow key={id} id={id} pinned={byId.get(id)?.pinned === true} fixed={byId.get(id)?.fixed === true} title={byId.get(id)?.title ?? ''} grip={cls.grip} renderRow={renderRow} />
             ))}
           </ul>
         </SortableContext>
@@ -150,8 +161,8 @@ function PinZone({ active, className }: { active: boolean; className: string }) 
   );
 }
 
-function SortableRow({ id, pinned, title, grip, renderRow }: { id: string; pinned: boolean; title: string; grip: string; renderRow: (id: string, handle: ReactNode) => ReactNode }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+function SortableRow({ id, pinned, fixed, title, grip, renderRow }: { id: string; pinned: boolean; fixed: boolean; title: string; grip: string; renderRow: (id: string, handle: ReactNode) => ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: fixed });
   const style: CSSProperties = { transform: CSS.Translate.toString(transform), transition, position: 'relative', zIndex: isDragging ? 2 : undefined };
   // A drag ends with a click on the row it started on; that click must not open the row.
   const droppedAt = useRef(0);
@@ -188,7 +199,7 @@ function SortableRow({ id, pinned, title, grip, renderRow }: { id: string; pinne
         }
       }}
     >
-      {renderRow(id, handle)}
+      {renderRow(id, fixed ? null : handle)}
     </li>
   );
 }

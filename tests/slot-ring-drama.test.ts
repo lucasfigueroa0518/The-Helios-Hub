@@ -129,8 +129,9 @@ test('the night: a made winner that finds no slot takes no seat; the next candid
 test('scheduleApprovedDrama: a reel whose booking fails is passed over and the next one tried (P4)', async () => {
   const db = await dramaHubDb();
   await on(db);
-  const first = await madeReel(db, 'First', 0.5, { approved: true });
-  const second = await madeReel(db, 'Second', 0.4, { approved: true });
+  // Both made for the run day: scheduleApprovedDrama books only a reel's own day (slot ring R1, 2026-11-29).
+  const first = await madeReel(db, 'First', 0.5, { approved: true, nightDate: DATES[0] });
+  const second = await madeReel(db, 'Second', 0.4, { approved: true, nightDate: DATES[0] });
   const real = db.query.bind(db);
   const stub = Object.assign(Object.create(db), {
     query: (text: string, params?: unknown[]) =>

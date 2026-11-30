@@ -1,3 +1,4 @@
+import type { UnslotReason } from '@/lib/content-type/state';
 import { clockLabel, SERIES_NAME } from '@/lib/social-hub/slots/times';
 import { parseSlotId } from '@/lib/social-hub/slots/types';
 import { nyDateOf } from '@/lib/social-hub/time';
@@ -81,11 +82,28 @@ export function scheduleStatus(status: string): HubStatus {
 
 export const CANCELLED_UNAPPROVED = 'Not approved before its slot';
 
-/** A cancel reason in words: the overnight code writes the reason into `error`. */
+/**
+ * A cancel reason in words: the overnight code writes the reason into `error`. Only the sweep's "Nobody approved
+ * this … before its slot" becomes CANCELLED_UNAPPROVED; any other reason (a person unscheduling it, a rejection)
+ * shows as written, so a missed slot can be told from a pulled post.
+ */
 export function cancelNote(error: string | null): string {
   const note = text(error);
   if (!note) return 'Cancelled';
-  return /approv/i.test(note) ? CANCELLED_UNAPPROVED : note;
+  return /^(nobody approved this |not approved before its slot)/i.test(note) ? CANCELLED_UNAPPROVED : note;
+}
+
+/**
+ * Cancel notes that mean the booking's slot came and went without the post going out: the missed slots of
+ * lib/content-type/unslot.ts `missedSlotSql`, and a slot that came due while its type was Paused. A person's
+ * unschedule, a rejection, a delete or a hard publish is not one.
+ */
+// 'paused-passed' is lib/content-type/unslot.ts PAUSED_PASSED_REASON, written out: unslot.ts writes to the DB, and hub read
+// code must never import a write module (tests/social-hub-scope.test.ts).
+const MISSED_SLOT_NOTES: ReadonlySet<string> = new Set([CANCELLED_UNAPPROVED, 'slot-passed' satisfies UnslotReason, 'paused-passed']);
+
+export function missedSlotNote(note: string | null | undefined): boolean {
+  return note != null && MISSED_SLOT_NOTES.has(note);
 }
 
 /**

@@ -436,3 +436,24 @@
 @keyframes sh-ops-wipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes sh-ops-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-cost-gx { from { transform: scaleX(0); } }
+
+/* ---------- day rows (2026-11-29 rework: live, green / red / grey, today in progress) */
+.sh-ops-b.is-live { background: transparent; box-shadow: inset 0 0 0 2px var(--sh-ops-good); }
+.sh-ops-row__status b.is-live { color: var(--color-text); }
+.sh-ops-pill.is-live { background: var(--color-surface-2); color: var(--color-text); }
+.sh-ops-tip--day { width: 320px; }
+.sh-ops-tip__events { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.sh-ops-tip__events li { position: relative; padding-left: 14px; color: var(--color-text); }
+.sh-ops-tip__events li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 7px; height: 7px; border-radius: 2px; background: var(--sh-ops-quiet); }
+.sh-ops-tip__events li.is-ok::before { background: var(--sh-ops-good); }
+.sh-ops-tip__events li.is-failed { color: var(--sh-failed-ink); }
+.sh-ops-tip__events li.is-failed::before { background: var(--sh-failed-ink); }
+.sh-ops-tip__events li.is-pending::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sh-ops-good); }
+.sh-ops-tip__events li.is-planned { color: var(--color-text-muted); }
+.sh-ops-lede--list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.sh-ops-chips li.is-bad { color: var(--sh-failed-ink); border-color: var(--sh-failed-ink); }
+.sh-ops-unread { margin-top: 10px; color: var(--sh-failed-ink); font-size: var(--sh-fs-small); }
+.sh-ops-key { font-weight: var(--font-weight-semibold); }
+.sh-ops-key.is-worked { color: var(--sh-ops-good); }
+.sh-ops-key.is-failed { color: var(--sh-failed-ink); }
+.sh-ops-key.is-none { color: var(--color-text-subtle); }

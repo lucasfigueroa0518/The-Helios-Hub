@@ -101,7 +101,7 @@ test('Paused (and a Generate off + Live on mismatch): Approve approves without b
     assert.equal((await q(`SELECT count(*)::int AS n FROM social_hub.schedule`)).rows[0].n, 0, state);
     assert.equal((await q(`SELECT decision FROM social_hub.approvals`)).rows[0].decision, 'approved', state);
   }
-  assert.equal(LFD_APPROVED_OFF_NOTE, 'Approved. Last Few Days is Paused, so it stays in the Made tab. Place it in a slot once it’s in Approval or Live (its Settings tab).');
+  assert.equal(LFD_APPROVED_OFF_NOTE, 'Approved. Last Few Days is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).');
 });
 
 test('Approval: Approve books its own day’s slot (contract §4.3); it posts only once Live', async () => {

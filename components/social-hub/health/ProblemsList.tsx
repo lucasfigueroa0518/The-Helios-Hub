@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { FIXED_AFTER, type Problem } from '@/lib/social-hub/health/problems';
@@ -61,12 +60,11 @@ function InfoButton() {
         <strong className="sh-ops-pop__title">What&apos;s in Problems?</strong>
         Each row is one kind of failure. Every time the same thing goes wrong (same type, same stage, same reason), it&apos;s counted on the same row instead of being listed again.
         <dl>
-          <dt>Dot</dt><dd>Red broke something last night · yellow healed or heads-up · grey quiet lately</dd>
-          <dt>Strip</dt><dd>The last 14 nights; a tick marks each night it happened</dd>
+          <dt>Dot</dt><dd>Red happened today · grey quiet lately</dd>
+          <dt>Strip</dt><dd>The days on screen; a tick marks each day it happened</dd>
           <dt>Count</dt><dd>Times in the window, and when it first appeared</dd>
           <dt>Back again</dt><dd>It returned after a quiet stretch, so a fix didn&apos;t hold</dd>
-          <dt>Healed</dt><dd>The system recovered on its own (e.g. retried)</dd>
-          <dt>Fixed</dt><dd>Quiet for 7 nights after a change. It moves to Fixed.</dd>
+          <dt>Fixed</dt><dd>Quiet for 7 days after a change. It moves to Fixed.</dd>
         </dl>
       </div>
     </div>
@@ -90,7 +88,7 @@ function FixedCheck() {
   );
 }
 
-export function ProblemsList({ problems, fixed, briefs, base, clean, nights }: { problems: Problem[]; fixed: Problem[]; briefs: Record<string, string>; base: string; clean: boolean; nights: string[] }) {
+export function ProblemsList({ problems, fixed, briefs, clean, nights }: { problems: Problem[]; fixed: Problem[]; briefs: Record<string, string>; clean: boolean; nights: string[] }) {
   return (
     <>
       <section aria-labelledby="h-problems">
@@ -101,7 +99,7 @@ export function ProblemsList({ problems, fixed, briefs, base, clean, nights }: {
         <p className="sh-ops-sub">What keeps going wrong, newest first.</p>
         <div className="sh-ops-panel">
           {problems.length === 0 ? (
-            <p className="sh-ops-none">{clean ? 'Nothing new last night. 🎯' : 'Nothing new last night.'}</p>
+            <p className="sh-ops-none">{clean ? 'Nothing went wrong in these days. 🎯' : 'Nothing open.'}</p>
           ) : (
             <ul className="sh-ops-issues">
               {problems.map((p) => (
@@ -114,12 +112,10 @@ export function ProblemsList({ problems, fixed, briefs, base, clean, nights }: {
                     </div>
                     <div className="sh-ops-meta">
                       {p.latest.rawError ? <><span>{clip(p.latest.rawError, 90)}</span><span aria-hidden> · </span></> : null}
-                      <Link className="sh-ops-link" href={`${base}/health/night/${p.lastSeen}`}>See items</Link>
-                      <span aria-hidden> · </span>
                       <CopyBrief text={briefs[p.key] ?? ''} />
                     </div>
                   </div>
-                  <span className="sh-ops-strip" role="img" aria-label={`Happened on ${p.count} of the last ${nights.length} nights`}>
+                  <span className="sh-ops-strip" role="img" aria-label={`Happened on ${p.count} of the last ${nights.length} days`}>
                     {nights.map((n) => (
                       <i key={n} className={p.nights.includes(n) ? (p.latest.severity === 'failed' ? 'is-failed' : 'is-short') : undefined} />
                     ))}
@@ -144,8 +140,8 @@ export function ProblemsList({ problems, fixed, briefs, base, clean, nights }: {
                   <div className="sh-ops-iss__title">{p.title}</div>
                   <div className="sh-ops-meta">
                     {p.state === 'almost'
-                      ? `Quiet ${p.quietNights} nights · 1 more to confirm`
-                      : `Fixed ${shortDay(addDays(p.lastSeen, FIXED_AFTER))} · quiet ${p.quietNights} nights · was ${p.count}×`}
+                      ? `Quiet ${p.quietNights} days · 1 more to confirm`
+                      : `Fixed ${shortDay(addDays(p.lastSeen, FIXED_AFTER))} · quiet ${p.quietNights} days · was ${p.count}×`}
                   </div>
                 </div>
                 <span className="sh-ops-tag">{p.state === 'almost' ? 'Almost' : 'Fixed'}</span>

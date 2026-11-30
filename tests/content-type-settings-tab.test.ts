@@ -31,15 +31,15 @@ test('moving to Live asks with the contract line', () => {
   assert.equal(ask.ok, 'Go live');
 });
 
-test('moving to Paused says how many scheduled posts go back to the Made tab (D17)', () => {
-  assert.equal(pauseConfirm(4), '4 scheduled posts will go back to the Made tab.');
-  assert.equal(pauseConfirm(1), '1 scheduled post will go back to the Made tab.');
-  assert.equal(pauseConfirm(0), 'No scheduled posts will go back to the Made tab.');
-  assert.equal(pauseConfirm(-2), 'No scheduled posts will go back to the Made tab.');
+test('moving to Paused says how many scheduled posts go back to the pool (D17)', () => {
+  assert.equal(pauseConfirm(4), '4 scheduled posts will go back to the pool.');
+  assert.equal(pauseConfirm(1), '1 scheduled post will go back to the pool.');
+  assert.equal(pauseConfirm(0), 'No scheduled posts will go back to the pool.');
+  assert.equal(pauseConfirm(-2), 'No scheduled posts will go back to the pool.');
   for (const from of ['approval', 'live'] as const) {
     const ask = stateAsk('explainers', from, 'paused', 2);
     assert.ok(ask);
-    assert.equal(ask.lines[0], '2 scheduled posts will go back to the Made tab.');
+    assert.equal(ask.lines[0], '2 scheduled posts will go back to the pool.');
     assert.equal(ask.ok, 'Pause');
   }
 });
@@ -106,7 +106,7 @@ test('also affected by: publisher (D10; the Schedule line links the Calendar)', 
   for (const a of ALSO_AFFECTED) assert.match(a.href, /^\/social\//);
 });
 
-test('wiring: no Auto-publish or approval control, no gear drawer, every pool gets Ideas | Made | Settings', () => {
+test('wiring: no Auto-publish or approval control, no gear drawer, every pool gets Pool | Settings (one pool, R7)', () => {
   const tab = readFileSync('components/content-type/pool/SettingsTab.tsx', 'utf8');
   // Code only: the doc comment says there is no such control.
   const code = tab.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
@@ -123,6 +123,8 @@ test('wiring: no Auto-publish or approval control, no gear drawer, every pool ge
   assert.match(readFileSync('app/reels/reels-hub.tsx', 'utf8'), /settings=\{<SettingsTab type="reels"/);
   const tabs = readFileSync('components/content-type/pool/PoolTabs.tsx', 'utf8');
   assert.match(tabs, /segment\('settings', 'Settings', null\)/);
+  assert.match(tabs, /segment\('pool', 'Pool', count\)/);
+  assert.doesNotMatch(tabs, /segment\('(ideas|made)'/);
 });
 
 test('Explainers and AI Drama Settings show a short list; the rest is behind Advanced settings', () => {

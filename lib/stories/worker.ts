@@ -57,7 +57,6 @@ import {
   recordFramePublished,
   recordHistory,
   recordInsights,
-  rescheduleSet,
   scheduleSet,
   typeDaySpendUsd,
 } from '@/lib/stories/repository';
@@ -81,7 +80,7 @@ import type { IntakeJevHandle } from '@/lib/intake/jev';
 import { logRefillCapped, readStoriesRefillCap, typeGate, type RefillLog, type TypeGate } from '@/lib/social/refill';
 import type { RefillBudget } from '@/lib/stories/trivia/daily';
 import { beginRefill, peekRefill, recordRefill, settleRefill, type RefillGrant } from '@/lib/content-type/refill-total';
-import { EVERGREEN_SERIES, rejoinDay, returnPassedSets, unslottedSetIds } from '@/lib/stories/unslot';
+import { returnPassedSets, unslottedSetIds } from '@/lib/stories/unslot';
 import { nyDateOf } from '@/lib/social-hub/time';
 
 /** Auto sets are requested in the Stories hour of the night clock (docs/social-overnight.md, night schedule v2). */
@@ -206,43 +205,25 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
     return out;
   }
 
-  // 3. Schedule approved sets; a set held in Made (paused, approved while Paused, a pass while Paused, or any pass of
-  //    Morning Download) is never re-slotted (D18). An evergreen set whose day passed (a pass in Approval or Live, or
-  //    approved after its window) rejoins (slot ring S6/S12): it books the first free day of its slot from today on
-  //    (P4). A failed booking skips to the next set (P4); a set holds one live slot, so it books once (P5).
+  // 3. Schedule approved sets onto their own day (slotting 2026-11-29 R1); a set held in Made (paused, approved while
+  //    Paused, a pass while Paused, or any pass of Morning Download) is never re-slotted (D18). A set whose day passed
+  //    is not booked here: Morning Download's is stale (the Hub offers Publish now or reject); an evergreen one competes
+  //    in its series' ring when the night next makes a set (lib/stories/build/made-ring.ts, R3), which moves a winner onto
+  //    the new day, and this step then books it there. A failed booking skips to the next set (P4); a set holds one
+  //    live slot, so it books once (P5).
   const approved = await listSets(deps.db, { statuses: ['approved'] });
   const unslotted = await unslottedSetIds(deps.db, approved.map((s) => s.id));
   const today = nyDateOf(now)!;
-  const daySlots = new Map<string, Promise<readonly ResolvedSlot[] | null>>();
-  const slotsOn = (date: string) => {
-    if (!daySlots.has(date)) daySlots.set(date, storiesSlotsOn((t, p) => deps.db.query(t, p), date).catch(() => null));
-    return daySlots.get(date)!;
-  };
   for (const s of approved) {
     if (!holds(s.series) || unslotted.has(s.id)) continue;
     const window = settings.series[s.series].window;
     try {
       // A set with a slot (template mode) books in [slot, slot + 15]; one without, in its series' window.
       const at = s.ny_date >= today ? pickSetPublishAt(window, s, now) : null;
-      if (at) {
-        await scheduleSet(deps.db, s.id, at);
-        out.scheduled++;
-        log(`scheduled ${s.series} ${s.ny_date} for ${at.toISOString()}`);
-        continue;
-      }
-      // Time-sensitive (Morning Download): its day passed, so it is stale; the Hub offers Publish now or reject.
-      if (!EVERGREEN_SERIES.includes(s.series)) continue;
-      const free = await rejoinDay(deps.db, s, today, async (day) => {
-        if (s.slot_minute != null) {
-          const slots = await slotsOn(day);
-          if (slots && !slots.some((x) => x.series === s.series && x.startMinute === s.slot_minute)) return null;
-        }
-        return pickSetPublishAt(window, { ...s, ny_date: day }, now);
-      });
-      if (!free) continue;
-      await rescheduleSet(deps.db, s.id, free.day, free.at, s.slot_minute ?? null);
+      if (!at) continue;
+      await scheduleSet(deps.db, s.id, at);
       out.scheduled++;
-      log(`rejoined ${s.series} ${s.ny_date} -> ${free.day} for ${free.at.toISOString()}`);
+      log(`scheduled ${s.series} ${s.ny_date} for ${at.toISOString()}`);
     } catch (err) {
       log(`schedule ${s.series} ${s.ny_date}: ${err instanceof Error ? err.message : String(err)}; next set`);
     }
