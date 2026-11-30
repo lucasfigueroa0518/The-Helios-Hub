@@ -23,7 +23,7 @@ import type { Photo } from '@/lib/stories/render/types';
 import type { NewCandidate, NewFrame } from '@/lib/stories/repository';
 import { createStoriesStorage } from '@/lib/stories/storage';
 import { readRoaHistory } from '@/lib/stories/roa/history';
-import { GAME_CTA, ROA_ROUNDS, ROA_SERIES, roaPoolKey, type RoaPoolPayload, type RoaQuestionData, type RoaRevealData, type RoaRound, type RoaSetPayload, type Truth } from '@/lib/stories/roa/types';
+import { GAME_CTA, GAME_ONLY_PROBLEM, ROA_ROUNDS, ROA_SERIES, roaPoolKey, type RoaPoolPayload, type RoaQuestionData, type RoaRevealData, type RoaRound, type RoaSetPayload, type Truth } from '@/lib/stories/roa/types';
 import { originOf, receiptOf } from '@/lib/stories/roa/camera';
 import { layoutOfImage, type RoaLayout } from '@/lib/stories/roa/layout';
 import { candidateProblems, proofOf, promptProblems } from '@/lib/stories/roa/validate';
@@ -140,7 +140,7 @@ export async function buildRealOrAi(deps: BuildDeps, opts: RealOrAiOptions = {})
   const ringed = deps.pool?.roa != null && deps.pool.meta?.roa?.length === deps.pool.roa.length;
   const pool = deps.pool?.roa ?? (await openPool(deps.db, ROA_SERIES)).roa ?? [];
   const { usedKeys } = await readRoaHistory(deps.db, { excludeSetId: deps.setId });
-  const choice = chooseRounds(pool, opts.rand ?? Math.random, (p) => candidateProblems(p.c, { used: usedKeys }), ROA_ROUNDS, ringed);
+  const choice = chooseRounds(pool, opts.rand ?? Math.random, (p) => (p.gameOnly ? [GAME_ONLY_PROBLEM] : candidateProblems(p.c, { used: usedKeys })), ROA_ROUNDS, ringed);
   log.push(...choice.log);
 
   // Provenance failures leave the pool for the archive.

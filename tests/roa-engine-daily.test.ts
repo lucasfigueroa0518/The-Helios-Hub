@@ -28,7 +28,7 @@ async function solid(seed: number, format: 'png' | 'jpeg' = 'jpeg', size = { wid
 
 type Answers = Partial<Record<'glance_tell' | 'looks_ai' | 'real_person' | 'brand' | 'readable_text' | 'clear_subject' | 'off_putting' | 'subtle_tell', number>>;
 
-function stubVision(answers: (call: number) => Answers = () => ({})): RoaVisionTransport & { calls: Array<{ keys: string[]; model?: string; headers?: Record<string, string> }> } {
+function stubVision(answers: (call: number) => Answers = () => ({}), subjectBox = { top: 0.6, bottom: 0.9, left: 0.2, right: 0.8 }): RoaVisionTransport & { calls: Array<{ keys: string[]; model?: string; headers?: Record<string, string> }> } {
   const calls: Array<{ keys: string[]; model?: string; headers?: Record<string, string> }> = [];
   const base: Required<Answers> = { glance_tell: 0.1, looks_ai: 0.45, real_person: 0.05, brand: 0.05, readable_text: 0.05, clear_subject: 0.9, off_putting: 0.05, subtle_tell: 0.8 };
   return {
@@ -43,7 +43,7 @@ function stubVision(answers: (call: number) => Answers = () => ({})): RoaVisionT
           k === 'tell_box'
             ? { type: 'box', box: { top: 0.2, bottom: 0.35, left: 0.4, right: 0.6 }, confidence: 0.7 }
             : k === 'subject_box'
-              ? { type: 'box', box: { top: 0.6, bottom: 0.9, left: 0.2, right: 0.8 }, confidence: 0.8 }
+              ? { type: 'box', box: subjectBox, confidence: 0.8 }
               : { type: 'noul', noul: a[k as keyof Answers] },
         ]),
       );
@@ -225,6 +225,27 @@ test('import (RA-27): dataset and viral AI images go by the effort gap: a line w
   assert.deepEqual(pooled.rows, [{ payoff: 'effort', reveal: EFFORT }, { payoff: 'origin', reveal: '' }]);
   const arch = await db.query<{ reason: string }>(`SELECT reason FROM stories.roa_archive`);
   assert.deepEqual(arch.rows, []);
+});
+
+test('no room for the Story text: pooled for the web game only (reveal written, not offered to the bank), never archived', async () => {
+  const { db } = await openLocalStoriesDb();
+  const manifest = [{ file: 'big.png', subject: 'animals', provenance: { kind: 'dataset', dataset: 'Example set', id: 'img-009', model: 'some-model' } }];
+  const offers: HeldOfferInput[] = [];
+  const res = await runRoaImport(
+    {
+      db, write: writer(() => ({ effort: 'large', line: EFFORT })), settings: DEFAULT_SETTINGS, storage: storage(), now: NOW, day: '2026-11-17', used: new Set(),
+      // The subject fills the frame top to bottom: no band holds the reveal.
+      vision: stubVision(() => ({ subtle_tell: 0.2 }), { top: 0.05, bottom: 0.95, left: 0.2, right: 0.8 }),
+      bank: { offerHeld: (o: HeldOfferInput) => { offers.push(o); return true; } } as never,
+    },
+    manifest,
+    async () => solid(21, 'png'),
+  );
+  assert.deepEqual(res.outcomes.map((o) => [o.status, o.problems]), [['pooled', ['game_only']]]);
+  const pooled = await db.query<{ game_only: boolean; reveal: string }>(`SELECT (payload->>'gameOnly')::boolean AS game_only, payload->>'reveal' AS reveal FROM stories.pool WHERE series = 'real_or_ai'`);
+  assert.deepEqual(pooled.rows, [{ game_only: true, reveal: EFFORT }]);
+  assert.deepEqual((await db.query(`SELECT 1 FROM stories.roa_archive`)).rows, []);
+  assert.deepEqual(offers, []);
 });
 
 test('screen: a dark image is rejected in code before any Jev call; a bright one goes on to Jev', async () => {

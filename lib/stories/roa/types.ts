@@ -119,7 +119,14 @@ export type RoaPoolPayload = {
   writtenOn: string;
   /** The reveal line failed open: what is still off about it, shown at approval. */
   revealFlags?: string[];
+  /**
+   * The web game only: the image passed every check but the room for the Story's text (RA-28). The game shows it at
+   * 4:5 with no text on it, so it can use it; the Stories never pick it (buildRealOrAi).
+   */
+  gameOnly?: boolean;
 };
+/** Why a Story never picks a game-only row. */
+export const GAME_ONLY_PROBLEM = 'web game only (no room for the Story text)';
 
 /** The subject in frame pixels after the crop (RA-28, layout.ts): the slide's text keeps off it. */
 export type SubjectRect = { top: number; bottom: number; left: number; right: number };

@@ -210,6 +210,14 @@ test('builder: never the ledger, a held photo, a posted Story or another game da
   assert.equal(next.day_number, 2);
 });
 
+test('builder: a game-only row (no room for the Story text) is fair game', async () => {
+  const { db } = await seeded();
+  await db.query(`UPDATE stories.pool SET payload = payload || '{"gameOnly": true}'::jsonb WHERE key = 'roa:0000000000000001'`);
+  const r = await buildRoaGameDay(deps(db, { rand: () => 0.1 }), LAUNCH, LAUNCH);
+  assert.ok('images' in r && r.images === 5, JSON.stringify(r));
+  assert.equal((await readRoaDay(db, LAUNCH))!.images[0]!.key, 'roa:0000000000000001', 'the hardest real image, game-only, leads');
+});
+
 test('chooseGameImages: draws are kept per slot (0 to 5 real), the other truth only when one runs out', () => {
   const pool = [1, 2, 3, 4, 5, 6].map((n) => payload(n, 'real', SUBJECTS[n]!, 0.9 - n / 100)).concat([payload(10, 'ai', 'space', 0.8)]);
   const all = chooseGameImages(pool, ['real', 'real', 'real', 'real', 'real'], () => null);

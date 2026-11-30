@@ -54,6 +54,18 @@ async function built(gameCta?: boolean) {
   return r.frames!;
 }
 
+test('a game-only row (no room for the Story text) is never in a Story, even as the hardest', async () => {
+  const { db } = await harnessDb();
+  const pool = [{ ...row(9, 'real', 'food', 0.99), gameOnly: true }, row(1, 'real', 'animals', 0.9), row(2, 'ai', 'space', 0.8)];
+  const deps = { db, sourceDb: db, settings: DEFAULT_SETTINGS, now: new Date('2026-12-01T12:00:00Z'), setId: randomUUID(), nyDate: '2026-12-01', pool: { stories: [], leads: [], roa: pool } } as unknown as BuildDeps;
+  const jpeg = await sharp({ create: { width: 900, height: 1600, channels: 3, background: { r: 120, g: 140, b: 160 } } }).jpeg().toBuffer();
+  for (const rand of [0.05, 0.3, 0.7, 0.95]) {
+    const r = await buildRealOrAi({ ...deps, setId: randomUUID() } as BuildDeps, { rand: () => rand, sign: async (p) => `https://x.test/${p}`, download: async () => jpeg });
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.ok(!JSON.stringify(r.frames).includes(row(9, 'real', 'food', 0).c.imageKey), `rand ${rand}: the game-only row is in the Story`);
+  }
+});
+
 test('the flag is off by default; on, only the last reveal (frame 4) carries the call to action', async () => {
   assert.equal(TYPE_CONFIG.real_or_ai.gameCta, false);
   const off = await built();
