@@ -8,6 +8,7 @@
  *                   ↘ failed / skipped     ↘ rejected            ↘ failed
  */
 import { RUN_HANG_BACKSTOP_MINUTES } from '@/lib/content-runs/hang-guard';
+import { itemGoneSql } from '@/lib/social-hub/reopen';
 import { hasColumn } from '@/lib/social-hub/slots/columns';
 import type { SetBy } from '@/lib/social-hub/slots/types';
 import { SERIES_OF_VERTICAL, SETLESS_COMPONENT_PREFIX, STORY_VERTICALS, type StoryVertical } from '@/lib/social-hub/story-types';
@@ -346,6 +347,29 @@ export async function rejectSet(db: StoriesDb, setId: string, fb: { tags?: strin
     await tx.query(`INSERT INTO stories.feedback (set_id, verdict, tags, note, created_by) VALUES ($1, 'reject', $2::text[], $3, $4)`, [setId, fb.tags ?? [], fb.note ?? null, fb.by ?? null]);
     return set;
   });
+}
+
+/**
+ * Sets whose spine item was deleted or rejected outside the Stories verbs (the hub's delete, a purge: 2026-11-29) are
+ * rejected here too, as rejectSet would, so every Stories reader (the day's live set, the made-set ring, booking,
+ * posting) treats them as gone and the series' day opens for a new set (lib/social-hub/reopen.ts). Only sets that have
+ * not started posting. Returns the ids rejected.
+ */
+export async function rejectSetsGoneOnSpine(db: StoriesDb): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT s.id::text AS id FROM stories.sets s
+      WHERE s.status IN ('ready', 'approved', 'scheduled') AND ${itemGoneSql(null, 's.id::text')}`,
+  );
+  const done: string[] = [];
+  for (const { id } of rows) {
+    try {
+      await rejectSet(db, id, { note: 'Deleted or archived in the Social Hub.', by: 'spine' });
+      done.push(id);
+    } catch (err) {
+      if (!(err instanceof StaleStatusError)) throw err;
+    }
+  }
+  return done;
 }
 
 /** The minute it posts (S-20). Publish now is a schedule at now(). */

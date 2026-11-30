@@ -59,7 +59,7 @@ test('an unapproved made post waiting on its date fills that date: the clock mak
   const seen: string[] = [];
   const q = (async (text: string) => (seen.push(text), { rows: [{ d: '2026-11-30' }] })) as never;
   const filled = await fieldNotesFilledDates(q, ['2026-11-28', '2026-11-29', '2026-11-30']);
-  assert.match(seen[0]!, /field_notes\.posts WHERE ny_date = ANY\(\$1::date\[\]\) AND status IN \('review', 'published'\)/, 'a post in review counts');
+  assert.match(seen[0]!, /field_notes\.posts p WHERE ny_date = ANY\(\$1::date\[\]\) AND status IN \('review', 'published'\)/, 'a post in review counts');
   assert.equal(fieldNotesTarget('2026-11-28', (d) => d === '2026-11-30', filled), null, 'its day is filled');
   assert.equal(fieldNotesTarget('2026-11-28', (d) => d === '2026-11-29' || d === '2026-11-30', filled), '2026-11-29', 'the next date is made instead (one post a day)');
 });

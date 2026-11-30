@@ -57,6 +57,7 @@ import {
   recordFramePublished,
   recordHistory,
   recordInsights,
+  rejectSetsGoneOnSpine,
   scheduleSet,
   typeDaySpendUsd,
 } from '@/lib/stories/repository';
@@ -161,6 +162,11 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
   await triviaGameIfDue(deps, settings, now);
   // 0c. The "Real or AI?" web game: lock, go live (the used-photo ledger), then build the next day.
   await roaGameIfDue(deps, now);
+
+  // 0d. A set deleted or archived on the spine outside the Stories verbs (the hub's delete, a purge) is rejected here
+  //     too, before the auto step counts the day's sets and before anything books or posts (lib/social-hub/reopen.ts).
+  const gone = await rejectSetsGoneOnSpine(deps.db).catch((err) => (log(`spine reconcile: ${err instanceof Error ? err.message : String(err)}`), []));
+  if (gone.length) log(`spine reconcile: ${gone.length} set(s) deleted or archived in the Social Hub are rejected (${gone.join(', ')})`);
 
   // 1. Auto series.
   if (nyClock(now) >= AUTO_REQUEST_AFTER) {
