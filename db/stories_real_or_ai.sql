@@ -64,7 +64,7 @@ BEGIN
     END LOOP;
 END $$;
 ALTER TABLE stories.cost_events ADD CONSTRAINT cost_events_vendor_check
-    CHECK (vendor IN ('anthropic', 'jev', 'web_search', 'openai', 'fal'));
+    CHECK (vendor IN ('anthropic', 'jev', 'web_search', 'openai', 'fal', 'hf'));
 
 -- ── Candidate archive ───────────────────────────────────────────────────────
 -- Candidates the pool cap dropped, the screen failed, or the builder's
