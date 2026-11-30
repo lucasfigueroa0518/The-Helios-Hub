@@ -171,13 +171,18 @@ async function main() {
   const pinnedLib = pinnedIds.length ? await import('@/lib/social/overnight/pinned') : null;
   const pinned = pinnedLib ? await pinnedLib.loadPinnedCandidates(store.query!, pinnedIds) : null;
   // Tonight's promote: its newest shortlist entry. Already posted or not found: skipped, with why on the move.
-  const promoteLib = pinIds.length || demoteIds.length || archiveIds.length || placedKeys.size || (runIdArg && !rerunPostArg && !pinnedIds.length) ? await import('@/lib/social/overnight/promote') : null;
+  // The ring (promotedStages) and the made state load on every run that has the Postgres store (slot ring 2026-11-29 R5),
+  // not only the worker's --run-id night: a run by hand ranks the same way. Two paths cannot: a rerun (--rerun-post) and
+  // a run of named stories (--story-id) are one chosen story each, with no field to rank; and the file store (no
+  // DATABASE_URL) has no made posts, queue or seeds to read.
+  const ringRun = !!store.query && !rerunPostArg && !pinnedIds.length;
+  const promoteLib = pinIds.length || demoteIds.length || archiveIds.length || placedKeys.size || ringRun ? await import('@/lib/social/overnight/promote') : null;
   const promoted = promoteLib && pinIds.length ? await promoteLib.pickPins(store.query!, pinIds) : [];
   const archivedUrls = promoteLib && archiveIds.length ? await promoteLib.loadArchivedUrls(store.query!, archiveIds) : new Set<string>();
   // Stories the person's queue holds that tonight's selection may not return: a dragged story, and the qualified seeds (each
   // gated as a pin is: not already posted, not already on the calendar). They slot in by score (promotedStages).
   const extra: Array<{ candidate: import('@/lib/social/pipeline/types').ScoredCandidate; key: number; enteredAt?: string | null }> = [];
-  if (promoteLib && runIdArg && !rerunPostArg && !pinnedIds.length) {
+  if (promoteLib && ringRun) {
     const { readOpenSeeds } = await import('@/lib/social/overnight/seeds');
     const wanted = new Map<string, number>(placedKeys);
     // A seed entered the pool when it was added: the slot ring's freshness window reads it (S5; drags are exempt, P7).
@@ -199,13 +204,15 @@ async function main() {
   const ringDay = (await import('@/lib/instagram/clock')).calendarDateKey(now, (await import('@/lib/social/overnight/config')).SOCIAL_TIMEZONE);
   const madeStates = new Map<string, import('@/lib/social/overnight/promote').CarouselMadeState>();
   let madeExtra: Array<{ candidate: import('@/lib/social/pipeline/types').ScoredCandidate; key: number | null }> = [];
-  if (promoteLib && runIdArg && !rerunPostArg && !pinnedIds.length) {
+  if (promoteLib && ringRun) {
     try {
       const { madeCarousels } = await import('@/lib/social/store/pg');
       const made = await madeCarousels(store.query!);
       for (const m of made) madeStates.set(m.storyId, { madeFor: m.madeFor, held: m.held });
       const tonight = made.filter((m) => m.madeFor === ringDay && !m.held && !archiveIds.includes(m.storyId)).map((m) => m.storyId);
-      madeExtra = await (await import('@/lib/social/overnight/pinned')).loadStoredScored(store.query!, tonight);
+      // Tonight's made posts outside the selection join only where a made winner is reused (the worker's --run-id runs,
+      // runDay's `stored`); a run by hand cannot reuse one, so it would pay to make it again.
+      madeExtra = runIdArg ? await (await import('@/lib/social/overnight/pinned')).loadStoredScored(store.query!, tonight) : [];
       if (tonight.length) console.error(`[helios-social] slot ring: ${tonight.length} made carousel(s) for ${ringDay} compete (${madeExtra.length} with a stored story)`);
     } catch (error) {
       madeStates.clear();
@@ -365,7 +372,14 @@ async function main() {
     // The worker's runs reuse a story's finished post instead of making it again (SH-60, P2-M4); a rerun makes it again on purpose.
     // A story whose post already holds a slot (a person placed it) is passed over: the daily fill counted it (D54).
     ...(runIdArg && store.query && !rerun
-      ? { stored: (storyId: string) => storedPostFor(store.query!, storyId), onCalendar: (storyId: string) => storyOnCalendar(store.query!, storyId) }
+      ? {
+          // A story whose made post is for another day competed as unmade (R5): it is made fresh, its stale post is not reused.
+          stored: async (storyId: string) =>
+            !promoteLib || promoteLib.reusesStoredPost(storyId, madeStates, ringDay, new Set([...pinIds, ...promoted.map((p) => p.id), ...placedKeys.keys()]))
+              ? storedPostFor(store.query!, storyId)
+              : null,
+          onCalendar: (storyId: string) => storyOnCalendar(store.query!, storyId),
+        }
       : {}),
   });
 

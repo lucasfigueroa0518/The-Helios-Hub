@@ -97,6 +97,10 @@ import { COVER_HOOK_GAP, pickCoverHeadline } from './write/caps';
 import { INSUFFICIENT_SOURCE_REASON, writePost, type FieldNotesClient } from './write/call';
 import { UNTRUSTED_EXCERPT_CAP } from './write/caps';
 import type { FactChecker } from './write/types';
+import { bookFirstMade, listMadeFieldNotesPosts, madeRing } from './made';
+import { scheduleFieldNotesPost } from './schedule';
+import type { ScheduleOutcome } from '@/lib/social/overnight/schedule';
+import type { Query } from '@/lib/social/store/pg';
 
 /** The fewest photos a post can need: cover, three tip slides and the Follow slide (checked before the Writer is paid). Each further tip, up to TIP_SLIDES_MAX, needs one more (6 tips: 8 photos). */
 export { MIN_POST_PHOTOS };
@@ -138,6 +142,11 @@ export type FieldNotesEngineDeps = {
    * (intake.ts). Absent, 'legacy' or 'stale-fallback' (or an intake read that throws): the collect + score path.
    */
   intake?: FieldNotesIntakeDeps;
+  /**
+   * Book a made post onto the night's target day (slot ring R3, made.ts). Live: scheduleFieldNotesPost with `onDate`;
+   * tests: a stub. Only the clock's run (trigger 'scheduled', no seeded tip) books.
+   */
+  bookMade?: (postId: string, day: string) => Promise<ScheduleOutcome>;
 };
 
 export type FieldNotesRunInput = {
@@ -361,6 +370,14 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
         `a post needs at least ${TIP_SLIDES_MIN} tips with different subjects and ${tips.length} ${tips.length === 1 ? 'is' : 'are'} available (seeded links, plus scored ones once the questions are approved). Paste more seed links.`,
       );
     }
+    // 3b. The slot ring (2026-11-29 R3, made.ts): before the clock's run makes a post for its day, every unbooked made
+    // post competes with the post it would make (the mean of their tips' scores; a tie goes to the made one). A made
+    // winner is booked onto the day and nothing is made; a booking that fails tries the next; none booked: make as before.
+    // A person's Generate or Make it always makes (S3). Nothing is claimed or paid for the new post before this.
+    if (!input.seedTipId && input.nyDate && (await runTrigger(q, input)) === 'scheduled') {
+      const outcome = await madeFirst(d, q, night, tips, input.nyDate, record);
+      if (outcome) return skipped('made-booked', outcome);
+    }
     record.tipIds = tips.map((t) => t.id);
     await claimTips(tips.map((t) => t.id));
     record.tipId = tips[0]!.id;
@@ -564,6 +581,33 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
   } finally {
     // Tips this run claimed but did not put on a post go back to the pool (rejected and drafted ones keep their status).
     if (claimedTipIds.length) await q(`UPDATE field_notes.tips SET status = 'candidate', updated_at = now() WHERE id = ANY($1::uuid[]) AND status = 'selected'`, [claimedTipIds]).catch(() => undefined);
+  }
+}
+
+/**
+ * The ring step (made.ts): the note for a made post booked onto `day` in place of the new post, or null (none ahead of it,
+ * none booked, or the made posts could not be read: the night makes its post as before). Never throws.
+ */
+async function madeFirst(d: FieldNotesEngineDeps, q: HubQuery, night: SelectQueue, tips: Tip[], day: string, record: FieldNotesRunRecord): Promise<string | null> {
+  try {
+    const made = await listMadeFieldNotesPosts(q, d.now);
+    if (!made.length) return null;
+    const pins = new Set(night.pins);
+    // Only a person's pin leads (pins lead the ring); seeds the run took on its own compete by score (R3).
+    const handPicked = tips.some((t) => pins.has(t.id));
+    const ring = madeRing(made, { tipScores: tips.map((t) => night.placed.get(t.id) ?? t.score ?? null), handPicked }, day);
+    const ringRecord: Record<string, unknown> = { made: made.length, nextScore: ring.nextScore, ahead: ring.ahead.map((m) => m.postId), ...(handPicked ? { handPicked: true } : {}) };
+    record.madeRing = ringRecord;
+    if (!ring.ahead.length) return null;
+    const book = d.bookMade ?? ((postId: string, onDate: string) => scheduleFieldNotesPost(q as unknown as Query, postId, 'auto', d.now, undefined, undefined, onDate));
+    const res = await bookFirstMade(ring.ahead, day, book);
+    if (res.failures.length) ringRecord.bookingFailures = res.failures;
+    if (!res.booked) return null;
+    ringRecord.booked = res.booked.postId;
+    return `the made post ${res.booked.postId} outranks the post tonight would make, so it is booked for ${day}${res.publishAt ? ` (${res.publishAt})` : ''} and nothing new is made.`;
+  } catch (error) {
+    record.madeRing = { error: errorText(error).slice(0, 200) };
+    return null;
   }
 }
 

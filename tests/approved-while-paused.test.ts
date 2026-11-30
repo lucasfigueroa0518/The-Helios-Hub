@@ -1,5 +1,5 @@
 /**
- * D18 (Tommy, 2026-11-20): a post approved while its type is Paused stays approved in the Made tab and is never put in
+ * D18 (Tommy, 2026-11-20): a post approved while its type is Paused stays approved in the pool and is never put in
  * a slot automatically when the type later moves to Approval or Live; only a person places it. Approve while Paused
  * writes the hold marker (lib/content-type/unslot.ts holdApprovedWhilePaused, reason 'paused-hold'), which every
  * scheduler's unslotted filter already skips. Approving in Approval or Live still books, and the night's fresh posts are
@@ -134,7 +134,7 @@ test('Explainers (D18): approved while Paused, neither scheduleApproved nor the 
   const jobId = await explainerRender(db, 'Approved while paused');
   const out = await layer.approve!({ jobId }, 'tommy', {});
   assert.equal(out.ok, true);
-  assert.match(out.note, /Explainers are Paused, so it stays in the Made tab/);
+  assert.match(out.note, /Explainers are Paused, so it stays in the pool/);
   const itemId = (await explainerItemId(db, jobId))!;
   assert.deepEqual(await rowsOf(q, itemId), [['cancelled', APPROVED_PAUSED_REASON]], 'no slot, only the hold');
   assert.equal((await getFeedback(db, jobId))?.verdict, 'approved', 'it stays approved');
@@ -169,6 +169,8 @@ test('Explainers: approved in Approval still books its slot, with no hold; the r
 
   // The review page (E-08) saves the verdict, then holds only while Paused.
   const other = await explainerRender(db, 'Review page');
+  // Made for a day ahead: the worker's scheduleApproved books only a render's own day (slot ring R1).
+  await db.query(`UPDATE explainers.jobs SET target_date = '2026-10-10' WHERE id = $1`, [other]);
   await saveFeedback(db, { jobId: other, verdict: 'approved', tags: [] });
   assert.equal(await holdApprovedRender(db, other, CYCLE_AT), false, 'Approval: no hold; scheduleApproved places it');
   assert.equal(await scheduleApproved(db, CYCLE_AT, first), 1);
@@ -212,7 +214,7 @@ test('AI Drama (D18): approved while Paused, the state change and scheduleApprov
   const back = await finishedJob(db);
   const out = await layer.approve!({ jobId: back.jobId }, 'lucas', {});
   assert.equal(out.ok, true);
-  assert.match(out.note, /AI Drama Reels are Paused, so it stays in the Made tab/);
+  assert.match(out.note, /AI Drama Reels are Paused, so it stays in the pool/);
   const itemId = (await dramaItemId(db, back.jobId))!;
   assert.deepEqual(await rowsOf(q, itemId), [['cancelled', APPROVED_PAUSED_REASON]]);
 
@@ -278,7 +280,7 @@ test('Text on Screen (D18): approved while Paused, scheduleLatestToday on the mo
   const layer = reelLayer();
   const out = await layer.approve!({ postIdeaId: NORMAL, videoJobId: VIDEO }, 'tommy', {});
   assert.equal(out.ok, true, out.note);
-  assert.match(out.note, /Text on Screen is Paused, so it stays in the Made tab/);
+  assert.match(out.note, /Text on Screen is Paused, so it stays in the pool/);
   const itemId = (await reelItemId(VIDEO))!;
   assert.deepEqual(await rowsOf(reelsSpine, itemId), [['cancelled', APPROVED_PAUSED_REASON]]);
   const ideaHeld = async (idea: string) => (await dbQuery<{ u: boolean }>(`SELECT ${reelIdeaUnslottedSql('$1::uuid')} AS u`, [idea])).rows[0]!.u;

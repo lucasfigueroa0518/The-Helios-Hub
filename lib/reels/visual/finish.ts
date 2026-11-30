@@ -120,7 +120,7 @@ export async function slateOnDayFor(postIdeaId: string, nyDate: string): Promise
  * day's newest slate (the idea joins it from its stored score if it is not on it). While Text on Screen holds slots
  * (Approval or Live) the idea is booked at once, as the night books its picks before the video is done; it is picked
  * on the slate only when the booking landed on that slate's day, so the day's fill never counts it twice. No free
- * slot, or Paused: it is still made and waits in Made, where it competes in the next night's ring.
+ * slot, or Paused: it is still made and waits in the pool, where it competes in the next night's ring.
  * Returns the finish outcome and the day booked (null: not booked).
  */
 export async function makeReelForItsDay(
@@ -156,7 +156,7 @@ export async function makeReelForItsDay(
   }
   const when = bookedFor
     ? ` Booked for ${bookedFor}.`
-    : holds ? ` No free slot from ${day} on, so it waits in Made.` : ' Text on Screen is Paused, so it waits in Made.';
+    : holds ? ` No free slot from ${day} on, so it waits in the pool.` : ' Text on Screen is Paused, so it waits in the pool.';
   return { ...started, note: `${started.note}${when}`, slateId, bookedFor };
 }
 

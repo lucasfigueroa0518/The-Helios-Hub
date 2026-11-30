@@ -87,6 +87,11 @@ export type TypeHubModel = {
   scoreMax: number | null;
   /** AI Events: the week the pool shows, and whether Pin / Exclude still change it (only the coming week's post can). */
   poolWeek?: { label: string; editable: boolean } | null;
+  /**
+   * The type's ideas outside the bench that a post made in the last 30 days holds (approved, posted, or past the
+   * day's freshness): the pool scores that post's own row by them (one pool, slotting 2026-11-29 R7).
+   */
+  madeIdeas?: HubIdea[];
 };
 
 /** How many days back the strip reaches; later days with scheduled posts always show. */
@@ -200,6 +205,11 @@ export function typeHubModel(dataset: HubDataset, vertical: Vertical, now: Date)
     if (vertical === 'ai_events') rows.unshift(item);
     else rows.push(item);
   }
+  // One pool (R7): the ideas a recent post holds that the bench doesn't list, so the pool can score that post's row.
+  const listed = new Set(rows.map((r) => r.idea.id));
+  const recent = dataset.posts.filter((p) => p.vertical === vertical && p.generatedAt && Date.parse(p.generatedAt) >= now.getTime() - 31 * 86_400_000);
+  const holds = (idea: HubIdea, p: HubPost) => ideaOwns(idea, p) || (vertical === 'field_notes' && (p.tipNotes ?? []).some((t) => t.subject === idea.title));
+  const madeIdeas = recent.length ? dataset.ideas.filter((i) => i.vertical === vertical && !listed.has(i.id) && recent.some((p) => holds(i, p))) : [];
   return {
     vertical,
     today,
@@ -219,6 +229,7 @@ export function typeHubModel(dataset: HubDataset, vertical: Vertical, now: Date)
     // No series tabs (SS-1): each Stories-format page shows its own series only.
     groups: vertical === 'ai_events' ? AI_EVENTS_CITY_TABS : [],
     scoreMax: vertical === 'ai_events' ? EVENT_SCORE_MAX : null,
+    madeIdeas,
     ...(vertical === 'ai_events'
       ? { poolWeek: dataset.aiEventsWeek ? { label: weekLabel(dataset.aiEventsWeek.startDate, dataset.aiEventsWeek.endDate), editable: dataset.aiEventsWeek.editable } : null }
       : {}),

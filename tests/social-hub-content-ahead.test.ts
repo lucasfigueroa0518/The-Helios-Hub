@@ -94,3 +94,11 @@ test('a made-ahead post is offered its own day’s windows, never today’s (Bal
   const ahead = { ...ready, nyDate: later };
   assert.deepEqual(slotChoices(withCalendar, ahead, FIXTURE_NOW).map((s) => [s.nyDate, s.slot]), [[later, 't0480']], 'made for later: that day’s window, even though today’s is still open');
 });
+
+test('a later day uses its own slot count, not today’s (2026-11-29: Tuesday’s slots hidden on a Sunday)', () => {
+  // Today has no reel slots; D2 has two (template mode carries each date's own count in byDate).
+  const quotas = { ...QUOTAS, reels: 0, byDate: { [TODAY]: { reels: 0 }, [D2]: { reels: 2 } } };
+  const data = { posts: [reelFor(3, D2)], ideas: IDEAS, dayQuotas: quotas };
+  assert.deepEqual(shape(quotaCandidates(data, 'reels', NOW, D2)), [['REEL 3', null], [null, null]], 'the made reel, then an open slot');
+  assert.deepEqual(quotaCandidates(data, 'reels', NOW), [], 'today still has none');
+});

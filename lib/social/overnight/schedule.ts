@@ -205,15 +205,17 @@ export async function approveSchedule(query: Query, scheduleId: string): Promise
   return true;
 }
 
-export const CAROUSEL_APPROVED_PAUSED_NOTE = 'Approved. Carousels is Paused, so it stays in the Made tab. Place it in a slot once it’s in Approval or Live (its Settings tab).';
+export const CAROUSEL_APPROVED_PAUSED_NOTE = 'Approved. Carousels is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
 export const CAROUSEL_NOT_LIVE_NOTE = 'Carousels isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
 
 /**
  * A person approves a carousel that has no slot yet (Content ready, P2-M4). In Approval or Live (holdsSlots,
  * contract §4.3) it is approved and placed in the earliest open window; one already waiting in a slot is approved
- * there. Only Live posts it. Paused: it is approved and stays in the Made tab (D17).
+ * there. Only Live posts it. Paused: it is approved and stays in the pool (D17).
  */
 export async function approvePost(query: Query, postId: string, now = new Date()): Promise<ScheduleOutcome | { scheduled: false; approved: true; note: string }> {
+  // One post per story: a newer post of the same story (made fresh after this one, slot ring R5) is the one that goes out.
+  if (await newerPostOfStory(query, postId)) return { scheduled: false, note: CAROUSEL_SUPERSEDED_NOTE };
   if (!(await readTypeGate(query, 'carousels')).holds) {
     const itemId = await carouselItemId(query, postId);
     if (!itemId) return { scheduled: false, note: 'The post is gone.' };
@@ -223,6 +225,25 @@ export async function approvePost(query: Query, postId: string, now = new Date()
     return { scheduled: false, approved: true, note: CAROUSEL_APPROVED_PAUSED_NOTE };
   }
   return schedulePost(query, postId, 'user', now);
+}
+
+export const CAROUSEL_SUPERSEDED_NOTE = 'A newer post of this story was made since, so this one isn’t approved. Approve the newer one.';
+
+/**
+ * Whether the story of `postId` has a newer post (same origin) in review or published (slot ring 2026-11-29 R5: a
+ * story whose made post was for another day is made fresh when it wins, and the older post must not be approved and
+ * post the story twice). A rejected newer post does not count. SELECT only.
+ */
+export async function newerPostOfStory(query: Query, postId: string): Promise<boolean> {
+  const { rows } = await query(
+    `SELECT EXISTS (
+       SELECT 1 FROM social.posts p
+         JOIN social.posts n ON n.story_id = p.story_id AND n.id <> p.id AND n.origin = p.origin
+                            AND n.created_at > p.created_at AND n.status IN ('review', 'published')
+        WHERE p.id::text = $1 AND p.story_id IS NOT NULL) AS newer`,
+    [postId],
+  );
+  return rows[0]?.newer === true;
 }
 
 export const NOT_APPROVED_NOTE = 'Nobody approved this carousel before its slot, so it was not posted.';

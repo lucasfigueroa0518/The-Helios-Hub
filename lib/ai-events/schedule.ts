@@ -40,7 +40,7 @@ import { readAiEventsSettings } from './settings';
 export const AI_EVENTS_NOT_APPROVED_NOTE = 'Nobody approved this AI Events post before its slot, so it was not posted.';
 export const AI_EVENTS_REJECTED_NOTE = 'This AI Events post was rejected, so it was not posted.';
 export const AI_EVENTS_HARD_PUBLISH_NOTE = 'Hard published from the Social Hub (posted now, outside its slot).';
-export const AI_EVENTS_APPROVED_OFF_NOTE = 'Approved. AI Events is Paused, so it stays in the Made tab. Place it in a slot once it’s in Approval or Live (its Settings tab).';
+export const AI_EVENTS_APPROVED_OFF_NOTE = 'Approved. AI Events is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
 export const AI_EVENTS_DAY_PASSED_NOTE = 'Its Sunday has passed; use Place to pick a day with an AI Events slot.';
 export const AI_EVENTS_PUBLISHING_OFF_NOTE = 'AI Events isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
 export const AI_EVENTS_MISSED_NOTE = 'Missed its window; place it again to post.';
@@ -148,7 +148,7 @@ const aiEventsState = (query: Query): Promise<TypeState> =>
  * A person approves a post. In Approval or Live (holdsSlots, contract §4.3) it is booked in its
  * own Sunday's city window only (ai_events.posts.ny_date); when that window has passed or is
  * taken it is approved without a slot (Place picks another day). Only Live posts it. Paused: it
- * is approved and stays in the Made tab (D17).
+ * is approved and stays in the pool (D17).
  */
 export async function approveAiEventsPost(query: Query, postId: string, now = new Date()): Promise<AiEventsApproveOutcome> {
   const itemId = await aiEventsItemId(query, postId);

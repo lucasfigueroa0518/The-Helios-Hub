@@ -50,10 +50,10 @@ export const makesPosts = (state: TypeState): boolean => state !== 'paused';
 /** Whether approved posts may go to Instagram in this state. */
 export const postsToInstagram = (state: TypeState): boolean => state === 'live';
 
-/** A paused type holds no slots (D17): its scheduled posts go back to the Made tab, still approved (D18). */
+/** A paused type holds no slots (D17): its scheduled posts go back to the pool, still approved (D18). */
 export const holdsSlots = (state: TypeState): boolean => state !== 'paused';
 
-/** The reason written on a slot taken back to the Made tab (D17). */
+/** The reason written on a slot taken back to the pool (D17). */
 export type UnslotReason = 'paused' | 'slot-passed';
 
 /**

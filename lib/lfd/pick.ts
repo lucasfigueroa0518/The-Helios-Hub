@@ -182,6 +182,17 @@ export function applyLfdQueue(leads: LeadEntry[], rundown: LfdCandidate[], queue
   };
 }
 
+/**
+ * Hand moves survive the shortlist (slot ring 2026-11-29 R6, G7): the dragged stories of `rundown` (queue.placed) that
+ * the shortlist's top (`judged`, story keys) did not hold. The run adds them back after the rerank, so a drag places its
+ * story wherever its key sorts, as a pin keeps its story whatever the shortlist says. Archived and pinned stories are
+ * already out of `rundown` (applyLfdQueue). Pure.
+ */
+export function survivingDrags(rundown: readonly LfdCandidate[], judged: ReadonlySet<string>, queue: LfdQueue | undefined): LfdCandidate[] {
+  if (!queue?.placed.size) return [];
+  return rundown.filter((c) => named(c, queue.placed) && !judged.has(c.key));
+}
+
 export class Selector {
   readonly picks: Pick[] = [];
   /** Majors and builders together, by leadOf margin (a tie keeps input order). */

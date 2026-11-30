@@ -195,8 +195,8 @@ async function main(): Promise<void> {
   const standDown = () => publisherOwnsPublishing((text, params) => db.query(text, params) as never, 'explainers');
 
   /**
-   * Approved reels onto the clock in Approval and Live (holdsSlots, contract §4.3; never one sent back to Made, D18);
-   * due slots into attempts and one attempt to Instagram only while Live (D16).
+   * Approved reels onto their own day still ahead in Approval and Live (holdsSlots, contract §4.3; never one sent back
+   * to Made, D18; one whose day passed waits for the 2 AM ring, slot ring R1); due slots into attempts and one attempt to Instagram only while Live (D16).
    */
   const publishStep = async (): Promise<void> => {
     if (!(await explainersHoldsSlots(db))) return;

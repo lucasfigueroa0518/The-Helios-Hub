@@ -599,16 +599,16 @@ test('explainers Approve after today’s last window approves, books nothing, ne
   await publishingOn(pg);
   const e = await explainer(pg);
   const out = await explainerLayer(pg, new Date('2026-10-08T21:30:00Z')).approve!({ jobId: e.job }, 'tommy', {}); // 5:30 PM New York
-  assert.deepEqual(out, { ok: true, note: 'Approved. No window is left on its day, so it takes the next open window after that; Post now can still post it today.' });
+  assert.deepEqual(out, { ok: true, note: 'Approved. It has no open slot on its own day, so it waits in the pool and competes for the next slot in the night\u2019s ring; Post now can still post it today.' });
   assert.deepEqual(await explainerSlots(pg), []);
   assert.equal((await getFeedback(explainersDb(pg), e.job))?.verdict, 'approved', 'the approval stands');
 });
 
-test('explainers Approve while Paused approves and books nothing; it stays in the Made tab (D17)', async () => {
+test('explainers Approve while Paused approves and books nothing; it stays in the pool (D17)', async () => {
   const { pg } = await spineDb();
   const e = await explainer(pg);
   const out = await explainerLayer(pg).approve!({ jobId: e.job }, 'tommy', {});
-  assert.deepEqual(out, { ok: true, note: 'Approved. Explainers are Paused, so it stays in the Made tab. Place it in a slot once they’re in Approval or Live (the Settings tab).' });
+  assert.deepEqual(out, { ok: true, note: 'Approved. Explainers are Paused, so it stays in the pool. Place it in a slot once they’re in Approval or Live (the Settings tab).' });
   assert.deepEqual(await explainerSlots(pg), []);
   // Generate off with Live on is not Live (it reads as paused, contract §3): still nothing is booked.
   await pg.query(`INSERT INTO explainers.settings (key, value) VALUES ('publishing_live', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);

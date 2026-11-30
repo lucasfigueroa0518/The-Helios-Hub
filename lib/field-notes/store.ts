@@ -89,7 +89,8 @@ export async function scheduledRunToday(q: HubQuery, nyDate: string): Promise<bo
  * Of `dates`, those that already have a Field Notes post made for them (in review or published; a 'preview'
  * row is a throwaway nothing writes today and never reaches review, and a rejected post frees its day), a booking on them
  * (waiting, posting or posted), or a scheduled run still queued or running for them: the clock skips them
- * (one post per Field Notes day, Bald-Eagle D4).
+ * (one post per Field Notes day, Bald-Eagle D4). A post in review holds only its OWN day, which is still ahead; once that
+ * day has passed unbooked, it competes in a later night's ring (slot ring 2026-11-29 R3, made.ts).
  */
 export async function fieldNotesFilledDates(q: HubQuery, dates: readonly string[]): Promise<Set<string>> {
   if (!dates.length) return new Set();

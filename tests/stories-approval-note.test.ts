@@ -31,7 +31,7 @@ test('approvalNote: before and inside the window it posts; after, it will not', 
   assert.match(approvalNote(W, '2026-10-11', at('2026-10-13T08:10:00Z')), /will not post unless you press Publish now/, 'a stale day');
   assert.match(approvalNote(W, '2026-10-14', at('2026-10-13T08:10:00Z')), /posts at a random minute/, 'a future day');
   // The state (D16): Paused holds no slot (D17); Approval takes its minute but posts nothing until Live.
-  assert.match(approvalNote(W, '2026-10-13', at('2026-10-13T08:10:00Z'), 'paused'), /Paused, so it stays in the Made tab/);
+  assert.match(approvalNote(W, '2026-10-13', at('2026-10-13T08:10:00Z'), 'paused'), /Paused, so it stays in the pool/);
   assert.match(approvalNote(W, '2026-10-13', at('2026-10-13T08:10:00Z'), 'approval'), /nothing posts until this type is Live/);
   assert.match(approvalNote(W, '2026-10-13', at('2026-10-13T08:10:00Z'), 'live'), /posts at a random minute/);
 });
@@ -98,7 +98,7 @@ test('approve after the window, or with publishing off, approves without a minut
   const offDone = await approve(off.db, off.id, at('2026-10-10T12:00:00Z'));
   assert.equal(offDone.status, 'approved');
   assert.equal(offDone.publish_at, null);
-  assert.match(offDone.approvalNote, /Paused, so it stays in the Made tab/);
+  assert.match(offDone.approvalNote, /Paused, so it stays in the pool/);
 });
 
 test('approve in Approval (Generate on, Live off) books today’s window (contract §4.3) and says nothing posts until Live', async () => {

@@ -52,9 +52,9 @@ test('approve books a slot in Live and in Approval (contract §4.3; only Live po
   assert.match(approval.note, /^Approved\. It holds its slot .*nothing posts until AI Drama Reels are Live/);
   const paused = await actions({ publishingLive: async () => false, holdsSlots: async () => false, scheduleJob: async () => assert.fail('Paused books nothing') }).a.approve!(T, 'lucas');
   assert.equal(paused.ok, true);
-  assert.match(paused.note, /AI Drama Reels are Paused, so it stays in the Made tab/);
+  assert.match(paused.note, /AI Drama Reels are Paused, so it stays in the pool/);
   const full = await actions({ scheduleJob: async () => ({ scheduled: false }) }).a.approve!(T, 'lucas');
-  assert.match(full.note, /No slot is left on its day/);
+  assert.match(full.note, /waits in the pool and competes for the next slot/);
 });
 
 test('reject passes the review tags and note', async () => {

@@ -14,7 +14,7 @@
  *   live   – posts; the type workers stand down from releasing and posting.
  * Each type's own publishing_live still decides whether that type posts at all.
  * In every mode but shadow, a due slot of a type that is not Live is cancelled with reason `slot-passed`
- * (settings standard D17): it goes back to the Made tab still approved and is never posted late or re-slotted
+ * (settings standard D17): it goes back to the pool still approved and is never posted late or re-slotted
  * on its own (D18).
  * No Claude, no Jev: Instagram Graph and Supabase only, plus the website's deploy hook
  * (VERCEL_DEPLOY_HOOK_URL, when set) after an AI Events post refreshes the public calendar.

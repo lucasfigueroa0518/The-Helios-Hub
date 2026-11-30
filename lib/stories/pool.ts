@@ -434,6 +434,11 @@ export type OpenPool = {
   roa?: RoaPoolPayload[];
   /** Each list's entries' pool key and score, in the same order (set by openPool; a pool built by hand may omit it). */
   meta?: { stories: PoolMeta[]; leads: PoolMeta[]; trivia?: PoolMeta[]; roa?: PoolMeta[] };
+  /**
+   * The pool keys a person pinned for this series, in the order pinned (set by inQueueOrder, lib/stories/build/index.ts).
+   * A builder whose own final pick reorders its list keeps these ahead (slotting 2026-11-29 R4, R6). Absent: no pins.
+   */
+  pins?: string[];
 };
 
 /**

@@ -17,7 +17,7 @@ import type { ReviewCall } from '@/lib/stories/render/review';
 import { createIntakeJev } from '@/lib/intake/jev';
 import { ensureIntakeFresh } from '@/lib/intake/run';
 import { INTAKE_TOPUP_CAP_USD, type IntakeJev } from '@/lib/intake/types';
-import { markPoolUsed, openPool, refreshPoolIfDue, type OpenPool, type PoolMeta, type PoolModes } from '@/lib/stories/pool';
+import { markPoolUsed, openPool, refreshPoolIfDue, servedTriviaKeys, type OpenPool, type PoolMeta, type PoolModes } from '@/lib/stories/pool';
 import { anyIntake, storiesPoolReads, type ReadConsumerMode } from '@/lib/stories/pool-intake';
 import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
 import type { NightQueue } from '@/lib/social-hub/queue';
@@ -26,7 +26,7 @@ import { nyDateOf } from '@/lib/social-hub/time';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
 import { storyKey } from '@/lib/stories/sources/reels';
 import { runRenderStage, type RenderClips } from '@/lib/stories/render-stage';
-import { failSet, getSet, markSkipped, recordCost, saveBuild } from '@/lib/stories/repository';
+import { failSet, getSet, markSkipped, moveMadeSet, recordCost, saveBuild, type StorySet } from '@/lib/stories/repository';
 import { loadSettings, seriesTypeSettings } from '@/lib/stories/settings';
 import { verticalOfSeries } from '@/lib/social-hub/story-types';
 import type { StoriesStorage } from '@/lib/stories/storage';
@@ -36,6 +36,7 @@ import { capSpendUsd, type BuildDeps, type BuildResult } from './common';
 import { buildAiTrivia } from './ai-trivia';
 import { buildMorningDownload } from './morning-download';
 import { buildRealOrAi } from './real-or-ai';
+import { madeCandidates, madeSetsCompete, madeWinner, newSetPinned, newSetScore, type MadeSet } from './made-ring';
 
 export type SetBuilderDeps = {
   db: StoriesDb;
@@ -81,6 +82,9 @@ export async function buildSet(deps: SetBuilderDeps, setId: string): Promise<Set
   const cap = seriesTypeSettings(settings, got.set.series).dailyCapUsd;
   const today = await capSpendUsd(deps.db, got.set.series, got.set.ny_date, now);
   if (today >= cap) {
+    // The new set cannot be made, so it does not hold the seat: an eligible made set takes the day (R2, R3).
+    const won = await madeSetTakesDay(deps, got.set, undefined, now);
+    if (won) return { status: 'skipped', detail: `daily cap reached; made set ${won.id} took the slot` };
     await markSkipped(deps.db, setId, `daily cap reached ($${today.toFixed(2)} of $${cap})`);
     return { status: 'skipped', detail: 'daily cap reached' };
   }
@@ -89,6 +93,13 @@ export async function buildSet(deps: SetBuilderDeps, setId: string): Promise<Set
     const series = got.set.series;
     const poolReadAt = new Date();
     const { pool, modes } = await seriesPool(deps, series, now);
+    // The made-set ring (R3): before the night makes an evergreen set, the made sets compete with it; a made winner moves
+    // onto this day and slot, and this set is skipped (nothing is built or spent).
+    if (got.set.trigger === 'auto' && madeSetsCompete(series)) {
+      const served = series === 'ai_trivia' ? await servedTriviaKeys(deps.db).catch(() => new Set<string>()) : new Set<string>();
+      const won = await madeSetTakesDay(deps, got.set, newSetScore(series, pool, served), now, newSetPinned(series, pool, served));
+      if (won) return { status: 'skipped', detail: `made set ${won.id} took the slot` };
+    }
     const jev = createStoriesJev(deps.jevTransport, deps.db);
     const order = ORDER_OF[series];
     const onIntake = order ? modes?.[order] === 'intake' : false;
@@ -125,6 +136,32 @@ export async function buildSet(deps: SetBuilderDeps, setId: string): Promise<Set
     const message = err instanceof Error ? err.message : String(err);
     await failSet(deps.db, setId, message).catch(() => {});
     return { status: 'failed', detail: message };
+  }
+}
+
+/**
+ * The made-set ring for a night set (R3): an auto set of an evergreen series only. The winner between the eligible made
+ * sets and the new set (`newScore`; undefined when the new set cannot be made) is decided by madeWinner; a made winner
+ * moves onto the set's day and slot and the set is skipped, in one transaction (the slot key never holds both). Any
+ * failure leaves the night as it was (the set builds as usual). Returns the made set that took the day, or null.
+ */
+async function madeSetTakesDay(deps: SetBuilderDeps, set: StorySet, newScore: number | null | undefined, now: Date, newPinned = false): Promise<MadeSet | null> {
+  if (set.trigger !== 'auto' || !madeSetsCompete(set.series)) return null;
+  try {
+    const made = await madeCandidates(deps.db, set.series, nyDateOf(now)!, now);
+    const won = madeWinner(set.series, set.ny_date, made, newScore, newPinned);
+    if (!won) return null;
+    await deps.db.transaction(async (tx) => {
+      await markSkipped(tx, set.id, `the ring gave this slot to made set ${won.id} (made for ${won.nyDate})`);
+      await moveMadeSet(tx, won.id, { nyDate: set.ny_date, slotMinute: set.slot_minute, fromSlotMinute: won.slotMinute, ...(won.status === 'ready' ? { unapprovedPasses: won.passes } : {}) });
+    });
+    const slot = set.slot_minute == null ? '' : `@${set.slot_minute}`;
+    const beat = newScore === undefined ? 'cannot be made' : String(newScore ?? 'none');
+    deps.log?.(`made-set ring: ${set.series} ${set.ny_date}${slot}: made set ${won.id} (${won.status}, score ${won.score ?? 'none'}) beat the new set (${beat}); moved from ${won.nyDate}`);
+    return won;
+  } catch (err) {
+    deps.log?.(`made-set ring: ${err instanceof Error ? err.message : String(err)}; the night's set goes on`);
+    return null;
   }
 }
 
@@ -206,15 +243,30 @@ export async function inQueueOrder(db: SetBuilderDeps['db'], series: string, poo
   );
   const ids: NightQueue = { pins: night.pins.map((p) => p.ideaId), placed: new Map(night.placed), archived: new Set(night.archived), demoted: new Set(night.demoted) };
   const rule = ringRule(vertical);
-  const reorder = <T,>(list: readonly T[] | undefined, meta: readonly PoolMeta[] | undefined): T[] | undefined => {
-    if (!list || !meta || meta.length !== list.length) return list ? [...list] : list;
-    return ringForNight(list.map((x, i) => ({ x, ...meta[i]! })), (e): RingEntry => ({ id: e.key, score: e.score, made: false, enteredAt: null }), ids, rule, day).map((e) => e.x);
+  // Each list and its meta move together, so meta stays parallel to its list (the made-set ring scores from it).
+  const reorder = <T,>(list: readonly T[] | undefined, meta: readonly PoolMeta[] | undefined): { list: T[]; meta: PoolMeta[] | undefined } | undefined => {
+    if (!list) return undefined;
+    if (!meta || meta.length !== list.length) return { list: [...list], meta: meta ? [...meta] : meta };
+    const ordered = ringForNight(list.map((x, i) => ({ x, ...meta[i]! })), (e): RingEntry => ({ id: e.key, score: e.score, made: false, enteredAt: null }), ids, rule, day);
+    return { list: ordered.map((e) => e.x), meta: ordered.map((e) => ({ key: e.key, score: e.score })) };
   };
+  const stories = reorder(pool.stories, pool.meta.stories)!;
+  const leads = reorder(pool.leads, pool.meta.leads)!;
+  const trivia = reorder(pool.trivia, pool.meta.trivia);
+  const roa = reorder(pool.roa, pool.meta.roa);
   return {
     ...pool,
-    stories: reorder(pool.stories, pool.meta.stories)!,
-    leads: reorder(pool.leads, pool.meta.leads)!,
-    ...(pool.trivia ? { trivia: reorder(pool.trivia, pool.meta.trivia) } : {}),
-    ...(pool.roa ? { roa: reorder(pool.roa, pool.meta.roa) } : {}),
+    stories: stories.list,
+    leads: leads.list,
+    ...(trivia ? { trivia: trivia.list } : {}),
+    ...(roa ? { roa: roa.list } : {}),
+    meta: {
+      stories: stories.meta ?? pool.meta.stories,
+      leads: leads.meta ?? pool.meta.leads,
+      ...(trivia?.meta ? { trivia: trivia.meta } : pool.meta.trivia ? { trivia: pool.meta.trivia } : {}),
+      ...(roa?.meta ? { roa: roa.meta } : pool.meta.roa ? { roa: pool.meta.roa } : {}),
+    },
+    // The series' pins in pin order (R4, R6): builders that reorder after the ring keep these ahead.
+    pins: [...ids.pins],
   };
 }

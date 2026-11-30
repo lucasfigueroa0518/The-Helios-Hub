@@ -497,7 +497,7 @@ test('stories: a set paused back to Made is never re-slotted by step 3 when the 
   await saveSeriesSetting(db, 'ai_trivia', { auto: true });
   await saveTypeSetting(db, 'ai_trivia', { publishingLive: true });
   const { deps } = storiesDeps(db, before3);
-  assert.equal((await tick(deps as never)).scheduled, 0, 'it stays in the Made tab, approved');
+  assert.equal((await tick(deps as never)).scheduled, 0, 'it stays in the pool, approved');
   const row = (await db.query<{ status: string; publish_at: string | null }>(`SELECT status, publish_at FROM stories.sets WHERE id = $1`, [id])).rows[0]!;
   assert.deepEqual([row.status, row.publish_at], ['approved', null]);
 });

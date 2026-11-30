@@ -40,10 +40,10 @@ export function TypeHub({ model, title, headerActions, progress, nav, make, gene
   postExtras?: (post: HubPost) => ReactNode;
   /** A type's own controls in the idea panel (Text on Screen). */
   ideaExtras?: (idea: HubIdea) => ReactNode;
-  /** The pool's Settings tab (SettingsTab), built by the type page because it writes (D8, D9). None: Ideas | Made. */
+  /** The pool's Settings tab (SettingsTab), built by the type page because it writes (D8, D9). None: Pool only. */
   settings?: ReactNode;
   /** The pool tab shown first (`?tab=settings`). */
-  initialTab?: PoolTab;
+  initialTab?: PoolTab | 'ideas' | 'made';
   /** Where "Open the full post" goes: the hub (live) or its preview mirror. */
   fullPostBase?: string;
 }) {

@@ -576,21 +576,30 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
         if (handMoved.has(ideaOfTopic(candidate.topicId))) await markPromoteUsed(movesQ, 'explainers', ideaOfTopic(candidate.topicId));
         continue;
       }
-      seats += 1;
+      // An unmade winner takes a seat only once its render starts (slot ring 2026-11-29 R2): over the render or spend
+      // cap, or refused, it leaves the seat open and the ring goes on, where a made render further down can take it.
       if (capped || renders.length >= renderCap) continue;
       await db.query(
         `UPDATE explainers.topics SET status = 'promoted', updated_at = now() WHERE id = $1`,
         [candidate.topicId],
       );
       best ??= candidate.topicId;
-      renders.push(candidate.topicId);
       const requested = await requestRender(db, { topicId: candidate.topicId, trigger: 'auto', settings, now: deps.now, ...(lead > 0 ? { targetDate: day } : {}) });
       render ??= requested;
-      if (!requested.ok) capped = true;
+      if (requested.ok) {
+        seats += 1;
+        renders.push(candidate.topicId);
+      } else {
+        st.event('night_request_refused', { vertical: 'explainers', nyDate: day, topicId: candidate.topicId, reason: requested.reason });
+        // Not started: back to the pool, so it competes again (fillCandidates reads 'pool' topics only).
+        await db.query(`UPDATE explainers.topics SET status = 'pool', updated_at = now() WHERE id = $1 AND status = 'promoted'`, [candidate.topicId]);
+        // A day's cap stops further renders tonight (made renders below can still take the open seats); any other
+        // refusal is this topic's alone, and the ring goes on to the next.
+        if (requested.reason === 'daily_render_cap' || requested.reason === 'daily_spend_cap') capped = true;
+      }
       if (handMoved.has(ideaOfTopic(candidate.topicId))) {
         if (requested.ok) await markPromoteUsed(movesQ, 'explainers', ideaOfTopic(candidate.topicId));
-        // A render that doesn't start caps the night, so no other topic is tried. That is transient: no skip is
-        // recorded, so the pin stays active for next night.
+        // A render that doesn't start is transient: no skip is recorded, so the pin stays active for next night.
         else console.info(`[explainers] ${candidate.topicId} not rendered tonight (${requested.reason.replace(/_/g, ' ')}); kept for next night`);
       }
     }

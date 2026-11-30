@@ -203,8 +203,9 @@ test('the night: a made winner whose booking fails takes no seat; the next candi
 
 test('scheduleApproved: a render whose booking fails is passed over and the next one tried (P4)', async () => {
   const db = await explainersOn();
-  const a = await renderedTopic(db, 'A', 90);
-  const b = await renderedTopic(db, 'B', 80);
+  // Both made for a day ahead: scheduleApproved books only a render's own day (slot ring R1, 2026-11-29).
+  const a = await renderedTopic(db, 'A', 90, 'approved', { target: '2026-10-10' });
+  const b = await renderedTopic(db, 'B', 80, 'approved', { target: '2026-10-10' });
   assert.equal(await scheduleApproved(failingBooking(db, a.jobId), new Date('2026-10-08T12:00:00Z'), () => 0), 1, 'B is booked after A fails');
   const bItem = (await explainerItemId(db, b.jobId))!;
   assert.equal((await db.query(`SELECT 1 FROM social_hub.schedule WHERE content_item_id = $1 AND status = 'scheduled'`, [bItem])).rows.length, 1);

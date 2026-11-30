@@ -12,9 +12,9 @@ import { shortDate } from '@/lib/social-hub/views/format';
 /**
  * An idea's side panel (DESIGN.md Pool screen, Idea panel): full title and text, details, where the score comes from,
  * the source, and Make it, Pin and Archive. A failed try's full error shows here, and only here, under "The last try
- * stopped."
+ * stopped." A made idea's Make it says it is made and opens the post (one pool, R7).
  */
-export function IdeaPanel({ idea, state, run, now, details, pinned, moves, readOnly, extras, onClose, onMake, onPin, onArchive }: {
+export function IdeaPanel({ idea, state, run, now, details, pinned, moves, readOnly, extras, onOpenPost, onClose, onMake, onPin, onArchive }: {
   idea: HubIdea;
   state: PoolRowState;
   /** The idea's render (live poll first), for the status line and the error. */
@@ -27,6 +27,8 @@ export function IdeaPanel({ idea, state, run, now, details, pinned, moves, readO
   readOnly: boolean;
   /** A type's own controls for the idea (Text on Screen: Generate Reel). */
   extras?: ReactNode;
+  /** The idea is made (one pool, R7): its Make it reads Made and opens the post instead of making it again. */
+  onOpenPost?: () => void;
   onClose: () => void;
   onMake: () => void;
   onPin: () => void;
@@ -36,7 +38,8 @@ export function IdeaPanel({ idea, state, run, now, details, pinned, moves, readO
   const status = run && run.state !== 'failed' ? runStatusText(run, now) : null;
   const foot = readOnly ? null : (
     <>
-      {canMake ? <button type="button" className="pl-btn pl-btn--primary" onClick={onMake}><Sparkles className="pl-i" aria-hidden="true" />Make it</button> : null}
+      {canMake ? <button type="button" className="pl-btn pl-btn--primary" onClick={onMake}><Sparkles className="pl-i" aria-hidden="true" />Make it</button>
+        : onOpenPost ? <button type="button" className="pl-btn pl-btn--primary" onClick={onOpenPost} title="Already made: opens the post">Made · Open the post</button> : null}
       {moves.pin ? <button type="button" className="pl-btn" onClick={onPin} disabled={state === 'making'}><Pin className="pl-i" aria-hidden="true" />{pinned ? 'Unpin' : 'Pin'}</button> : null}
       {moves.archive ? <button type="button" className="pl-btn" onClick={onArchive} disabled={state === 'making'}><Archive className="pl-i" aria-hidden="true" />Archive</button> : null}
     </>
