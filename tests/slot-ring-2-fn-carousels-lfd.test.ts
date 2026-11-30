@@ -120,7 +120,7 @@ test('R3 a made post in review still holds its own day; the clock makes no secon
   const seen: string[] = [];
   const q = (async (text: string) => (seen.push(text), { rows: [] })) as never;
   await fieldNotesFilledDates(q, ['2026-11-30']);
-  assert.match(seen[0]!, /field_notes\.posts WHERE ny_date = ANY\(\$1::date\[\]\) AND status IN \('review', 'published'\)/);
+  assert.match(seen[0]!, /field_notes\.posts p WHERE ny_date = ANY\(\$1::date\[\]\) AND status IN \('review', 'published'\)/);
 });
 
 /** A found tip, scored with the current question set (selectable). */
