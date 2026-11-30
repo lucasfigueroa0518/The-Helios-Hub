@@ -746,12 +746,12 @@ test('buildAiTrivia with an opponent (AT-74/75): both frames carry its label and
     const write = stubWriter({ submit_check: () => ({ verdict: 'pass', problems: [], sources: ['https://check.test/1'] }) });
     const asked: Array<Record<string, unknown>> = [];
     const opponent: NonNullable<BuildDeps['opponent']> = {
-      openai: async (body) => {
+      fal: async (body) => {
         asked.push(body);
-        return { choices: [{ message: choice ? { tool_calls: [{ function: { arguments: JSON.stringify({ choice }) } }] } : { refusal: 'no' } }], usage: { prompt_tokens: 200, completion_tokens: 30 } };
+        return { output: choice ?? 'I would rather not say.' };
       },
-      fal: async () => {
-        throw new Error('fal is only the fallback');
+      openai: async () => {
+        throw new Error('GPT-5 nano is only the last fallback');
       },
     };
     const deps = { ...(await trivDeps(db, write)), opponent };
@@ -762,10 +762,10 @@ test('buildAiTrivia with an opponent (AT-74/75): both frames carry its label and
     assert.equal(write.calls.length, 2, 'the fact-check and the critter direction; the opponent does not go through the writer');
     for (const f of r.frames) {
       const o = (f.copy as unknown as { opponent?: unknown }).opponent;
-      assert.deepEqual(o, choice ? { label: 'GPT-5 nano', picked: choice } : undefined, `${f.role}`);
+      assert.deepEqual(o, choice ? { label: 'Llama 3.1 8B', picked: choice } : undefined, `${f.role}`);
     }
     const p = (r.payload.trivia as { opponent?: unknown }).opponent;
-    assert.deepEqual(p, choice ? { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: choice } : undefined);
+    assert.deepEqual(p, choice ? { model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', picked: choice } : undefined);
   }
 });
 
@@ -781,8 +781,8 @@ test('buildAiTrivia lean (AT-75): the AI has been winning, so a top-3 question i
   // The answer is B on both: the AI gets the top one right and the second wrong.
   const replies = ['B', 'A'];
   const opponent: NonNullable<BuildDeps['opponent']> = {
-    openai: async () => ({ choices: [{ message: { tool_calls: [{ function: { arguments: JSON.stringify({ choice: replies.shift() }) } }] } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }),
-    fal: async () => ({}),
+    fal: async () => ({ output: replies.shift() }),
+    openai: async () => ({}),
   };
   const r = await buildAiTrivia({ ...(await trivDeps(db, write)), opponent });
   assert.equal(r.ok, true);

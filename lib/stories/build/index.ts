@@ -42,7 +42,7 @@ export type SetBuilderDeps = {
   sourceDb: StoriesDb;
   jevTransport: JevTransport;
   write: WriterCreate;
-  /** AI Trivia's opponent (AT-74/75): GPT-5 nano on OpenAI, Llama 3.1 8B on fal. Absent: no opponent. */
+  /** AI Trivia's opponent (AT-74/75): Llama 3.1 8B on fal, then Hugging Face, then GPT-5 nano (opponent.ts). Absent: no opponent. */
   opponent?: import('@/lib/stories/trivia/opponent').OpponentClient;
   /** The old Stories photo finder: only the retired Free vs. Paid builder used it. Absent (the worker): no finder photos. */
   photos?: PhotoFinder;
