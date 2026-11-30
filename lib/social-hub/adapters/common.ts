@@ -1,5 +1,4 @@
 import type { UnslotReason } from '@/lib/content-type/state';
-import { PAUSED_PASSED_REASON } from '@/lib/content-type/unslot';
 import { clockLabel, SERIES_NAME } from '@/lib/social-hub/slots/times';
 import { parseSlotId } from '@/lib/social-hub/slots/types';
 import { nyDateOf } from '@/lib/social-hub/time';
@@ -99,7 +98,9 @@ export function cancelNote(error: string | null): string {
  * lib/content-type/unslot.ts `missedSlotSql`, and a slot that came due while its type was Paused. A person's
  * unschedule, a rejection, a delete or a hard publish is not one.
  */
-const MISSED_SLOT_NOTES: ReadonlySet<string> = new Set([CANCELLED_UNAPPROVED, 'slot-passed' satisfies UnslotReason, PAUSED_PASSED_REASON]);
+// 'paused-passed' is lib/content-type/unslot.ts PAUSED_PASSED_REASON, written out: unslot.ts writes to the DB, and hub read
+// code must never import a write module (tests/social-hub-scope.test.ts).
+const MISSED_SLOT_NOTES: ReadonlySet<string> = new Set([CANCELLED_UNAPPROVED, 'slot-passed' satisfies UnslotReason, 'paused-passed']);
 
 export function missedSlotNote(note: string | null | undefined): boolean {
   return note != null && MISSED_SLOT_NOTES.has(note);
