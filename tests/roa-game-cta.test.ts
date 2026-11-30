@@ -1,6 +1,6 @@
 /**
  * The Real or AI? Stories' call to the web game (the website's HUB-HANDOFF §5): only on a set's last reveal (frame 4),
- * only while TYPE_CONFIG.real_or_ai.gameCta is on (off by default). Frame 4 rendered with the flag on and off through
+ * only while TYPE_CONFIG.real_or_ai.gameCta is on (on since 2026-11-30). Frame 4 rendered with the flag on and off through
  * the Stories renderer (headless Chromium, local files only): the renderer's checks pass, the line stays in the safe
  * band, touches neither the verdict, the card nor the proof, and reads on a bright photo. The JPEGs land in
  * .stories-local/roa-cta/ for a look.
@@ -66,9 +66,10 @@ test('a game-only row (no room for the Story text) is never in a Story, even as 
   }
 });
 
-test('the flag is off by default; on, only the last reveal (frame 4) carries the call to action', async () => {
-  assert.equal(TYPE_CONFIG.real_or_ai.gameCta, false);
-  const off = await built();
+test('the flag is on (the game is live); only the last reveal (frame 4) carries the call to action; off, none do', async () => {
+  assert.equal(TYPE_CONFIG.real_or_ai.gameCta, true);
+  assert.deepEqual((await built()).map((f) => (f.copy as RoaRevealData).cta ?? null), [null, null, null, GAME_CTA], 'the default follows the flag');
+  const off = await built(false);
   assert.deepEqual(off.map((f) => (f.copy as RoaRevealData).cta ?? null), [null, null, null, null]);
   const on = await built(true);
   assert.deepEqual(on.map((f) => f.role), ['roa_question', 'roa_reveal', 'roa_question', 'roa_reveal']);
