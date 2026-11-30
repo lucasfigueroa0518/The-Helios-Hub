@@ -30,7 +30,16 @@ export type CalendarStats = {
   viewsNote: string | null;
 };
 
-/* ── Are you smarter than AI? ────────────────────────────────────────── */
+/* ── The two daily games ─────────────────────────────────────────────── */
+
+/** `stai` = "Are you smarter than AI?" (a model answers too); `roa` = "Real or AI?" (no opponent: a win is a perfect 5/5). */
+export type GameKey = 'stai' | 'roa';
+export const GAME_KEYS: readonly GameKey[] = ['stai', 'roa'];
+export const GAME_TITLE: Record<GameKey, string> = { stai: 'Are you smarter than AI?', roa: 'Real or AI?' };
+
+export function parseGame(value: string | null | undefined): GameKey | 'both' {
+  return value === 'stai' || value === 'roa' ? value : 'both';
+}
 
 export type GameDayRow = {
   dayNumber: number;
@@ -46,8 +55,10 @@ export type GameDayRow = {
   avgPoints: number | null;
   aiScore: number | null;
   aiPoints: number | null;
-  /** Players who beat the AI (on points when both have points, else on correct answers). */
+  /** Players who beat the AI (on points when both have points, else on correct answers); always 0 for `roa`. */
   beatAi: number;
+  /** Finished games with all 5 right. */
+  perfect: number;
 };
 
 export type TopPlayer = {
@@ -56,10 +67,11 @@ export type TopPlayer = {
   saved: boolean;
   games: number;
   avgScore: number;
+  /** Games won: beat the AI (`stai`) or a perfect 5/5 (`roa`). */
   wins: number;
   lastDay: number;
-  /** Day number → that day's correct answers (0–5) and whether they beat the AI. */
-  byDay: Record<number, { score: number; beatAi: boolean }>;
+  /** Day number → that day's correct answers (0–5) and whether it was a win. */
+  byDay: Record<number, { score: number; win: boolean }>;
 };
 
 export type GameQuestionRow = {
@@ -75,7 +87,20 @@ export type GameQuestionRow = {
   medianSeconds: number | null;
 };
 
+/** One "Real or AI?" picture and how players did on it. `calledAi` = answers that said AI. */
+export type GameImageRow = {
+  position: number;
+  url: string;
+  truth: 'real' | 'ai';
+  answers: number;
+  right: number;
+  calledAi: number;
+  timeouts: number;
+  medianSeconds: number | null;
+};
+
 export type GameStats = {
+  game: GameKey;
   range: TrackerRange;
   configured: boolean;
   error: string | null;
@@ -83,6 +108,22 @@ export type GameStats = {
   topPlayers: TopPlayer[];
   /** Day number → its five questions with how players did. */
   questions: Record<number, GameQuestionRow[]>;
-  totals: { players: number; plays: number; finishRate: number | null; returningShare: number | null; beatAiShare: number | null };
+  /** `roa` only: day number → its five pictures with how players did. */
+  images: Record<number, GameImageRow[]>;
+  totals: {
+    players: number;
+    plays: number;
+    finishRate: number | null;
+    returningShare: number | null;
+    beatAiShare: number | null;
+    perfectShare: number | null;
+    avgScore: number | null;
+    /** `roa` only: right answers on real photos and on AI images, over every answer in the range. */
+    realRight?: number | null;
+    aiRight?: number | null;
+  };
   viewsNote: string | null;
 };
+
+/** Both games together (the overview): unique players across both, and how many played both. */
+export type GamesOverview = { range: TrackerRange; configured: boolean; error: string | null; stai: GameStats; roa: GameStats; players: number; playedBoth: number };
