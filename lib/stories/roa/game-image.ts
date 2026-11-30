@@ -31,10 +31,23 @@ const QUALITY_STEP = 6;
 /** Every game file is exactly this long (250 KB): load time counts against the player's 15 s. */
 export const GAME_IMAGE_BYTES = 250_000;
 
-export type GameCopy = { jpeg: Buffer; width: number; height: number; focus: { x: number; y: number }; quality: number; encodedBytes: number };
-
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const round4 = (n: number) => Number(n.toFixed(4));
+
+/** `subject`: the vision box mapped into the copy (fractions of it); absent when the crop came from the pixel guess. */
+export type GameBox = { x: number; y: number; w: number; h: number };
+export type GameCopy = { jpeg: Buffer; width: number; height: number; focus: { x: number; y: number }; subject?: GameBox; quality: number; encodedBytes: number };
+
+/** A box clipped to 0–1 and rounded; null when too thin to mean anything (under 2% either way). */
+export function gameBox(x0: number, y0: number, x1: number, y1: number): GameBox | null {
+  const [l, t, r, b] = [clamp(x0, 0, 1), clamp(y0, 0, 1), clamp(x1, 0, 1), clamp(y1, 0, 1)];
+  if (r - l < 0.02 || b - t < 0.02) return null;
+  const x = round4(l);
+  const y = round4(t);
+  return { x, y, w: Math.min(round4(r - l), round4(1 - x)), h: Math.min(round4(b - t), round4(1 - y)) };
+}
+export const boxCentre = (b: GameBox) => ({ x: round4(b.x + b.w / 2), y: round4(b.y + b.h / 2) });
+
 
 /**
  * The game copy of one stored candidate: 1080×1350 JPEG, no metadata, exactly GAME_IMAGE_BYTES long, and where the
@@ -55,7 +68,8 @@ export async function gameCopy(src: Buffer, box?: TellBox | null): Promise<GameC
   const cy = clamp(subject.y + subject.h / 2, 0, 1) * rh;
   const left = Math.round(clamp(cx - GAME_W / 2, 0, rw - GAME_W));
   const top = Math.round(clamp(cy - GAME_H / 2, 0, rh - GAME_H));
-  const focus = { x: round4(clamp((cx - left) / GAME_W, 0, 1)), y: round4(clamp((cy - top) / GAME_H, 0, 1)) };
+  const mapped = box ? gameBox((box.x * rw - left) / GAME_W, (box.y * rh - top) / GAME_H, ((box.x + box.w) * rw - left) / GAME_W, ((box.y + box.h) * rh - top) / GAME_H) : null;
+  const focus = mapped ? boxCentre(mapped) : { x: round4(clamp((cx - left) / GAME_W, 0, 1)), y: round4(clamp((cy - top) / GAME_H, 0, 1)) };
   for (let quality = GAME_JPEG_QUALITY; quality >= GAME_MIN_QUALITY; quality -= QUALITY_STEP) {
     const out = await sharp(src)
       .rotate()
@@ -66,7 +80,7 @@ export async function gameCopy(src: Buffer, box?: TellBox | null): Promise<GameC
       .toBuffer();
     if (out.length <= GAME_IMAGE_BYTES) {
       const jpeg = Buffer.concat([out, Buffer.alloc(GAME_IMAGE_BYTES - out.length)]);
-      return { jpeg, width: GAME_W, height: GAME_H, focus, quality, encodedBytes: out.length };
+      return { jpeg, width: GAME_W, height: GAME_H, focus, ...(mapped ? { subject: mapped } : {}), quality, encodedBytes: out.length };
     }
   }
   throw new Error(`game copy: over ${GAME_IMAGE_BYTES} bytes even at quality ${GAME_MIN_QUALITY}`);

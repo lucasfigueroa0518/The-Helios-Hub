@@ -33,9 +33,9 @@ import { EMPTY_LEDGER, usedMatch, type UsedLedger } from '@/lib/photos/used-matc
 import type { Query } from '@/lib/social/store/pg';
 
 import { roaDayProblems, revealProblems, ROA_GAME_SIZE, type HubRoaDay, type HubRoaExport, type RoaReveal } from './game-contract';
-import { gameCopy, gameImageId, gameObjectPath, type RoaGameStore } from './game-image';
+import { boxCentre, gameBox, gameCopy, gameImageId, gameObjectPath, type GameBox, type RoaGameStore } from './game-image';
 import { readRoaHistory } from './history';
-import { ROA_SERIES, roaPoolKey, type Provenance, type RoaPoolPayload, type Subject, type Truth } from './types';
+import { ROA_SERIES, roaPoolKey, type Provenance, type RoaPoolPayload, type Subject, type TellBox, type Truth } from './types';
 import { bareImageKey, candidateProblems } from './validate';
 
 export { ROA_GAME_SIZE };
@@ -67,7 +67,7 @@ export type RoaGameImage = {
   subject: Subject;
   twinOf: string | null;
   difficulty: number;
-  image: { url: string; width: number; height: number; focus?: { x: number; y: number }; path: string; bytes: number; quality: number };
+  image: { url: string; width: number; height: number; focus?: { x: number; y: number }; subject?: GameBox; path: string; bytes: number; quality: number };
   reveal: RoaReveal;
   provenance: Provenance;
   /** The pool's own file (`roa/candidates/<imageKey>.jpg`, stories bucket): the ledger's key for it. */
@@ -263,8 +263,20 @@ export type RoaGameBuildDeps = {
   store?: RoaGameStore;
   newId?: () => string;
   newPath?: () => string;
+  /** The main subject's box in an image, from the vision model (default: Jev's subject call; tests stub it). */
+  subjectOf?: SubjectOf;
   log?: (line: string) => void;
 };
+
+export type SubjectOf = (jpeg: Buffer, imageKey: string) => Promise<TellBox | null>;
+
+/** Jev's subject call, for rows screened before it existed and for reframing a game copy. Null on no answer. */
+export function liveSubjectOf(db: StoriesDb): SubjectOf {
+  return async (jpeg, imageKey) => {
+    const { askSubjectBox, liveRoaVisionTransport } = await import('./screen');
+    return askSubjectBox({ db, vision: liveRoaVisionTransport }, { jpeg, imageKey });
+  };
+}
 
 export type RoaGameBuildResult =
   | { date: string; dayNumber: number; images: number; real: number; added: number }
@@ -345,7 +357,10 @@ export async function buildRoaGameDay(deps: RoaGameBuildDeps, date: string, laun
   if (!store) store = (await import('./game-image')).createRoaGameStore();
   const copies = new Map<string, RoaGameImage>();
   const makeCopy = async (p: RoaPoolPayload): Promise<RoaGameImage> => {
-    const copy = await gameCopy(await download!(p.c.storagePath), p.screen.subjectBox ?? null);
+    const src = await download!(p.c.storagePath);
+    // Every game image is framed on a vision box: a row screened before RA-28 has none, so it is asked for here.
+    const box = p.screen.subjectBox ?? (await (deps.subjectOf ?? liveSubjectOf(deps.db as StoriesDb))(src, p.c.imageKey));
+    const copy = await gameCopy(src, box ?? null);
     const path = (deps.newPath ?? gameObjectPath)();
     await store!.upload(path, copy.jpeg);
     return {
@@ -356,7 +371,7 @@ export async function buildRoaGameDay(deps: RoaGameBuildDeps, date: string, laun
       subject: p.c.subject,
       twinOf: p.c.twinOf ?? null,
       difficulty: p.screen.difficulty,
-      image: { url: store!.url(path), width: copy.width, height: copy.height, focus: copy.focus, path, bytes: copy.jpeg.length, quality: copy.quality },
+      image: { url: store!.url(path), width: copy.width, height: copy.height, focus: copy.focus, ...(copy.subject ? { subject: copy.subject } : {}), path, bytes: copy.jpeg.length, quality: copy.quality },
       reveal: revealOf(p),
       provenance: p.c.provenance,
       storagePath: p.c.storagePath,
@@ -423,6 +438,27 @@ export async function pullRoaImage(db: Queryable, date: string, id: string, by: 
 /* ── Lock ────────────────────────────────────────────────────────────── */
 
 /** Lock one full draft now (the worker's 11 pm rule, or a person locking a test day). False when it is not a full draft. */
+/**
+ * Reframe a built day (draft or locked; the website takes a corrected crop even on a played day): ask the vision model
+ * for the main subject's box on each game copy as published, and set `subject` and `focus` (its centre). Nothing else
+ * changes. An image with no answer keeps what it had.
+ */
+export async function reframeRoaDay(db: Queryable, date: string, now: Date, subjectOf: SubjectOf, fetchImage: (url: string) => Promise<Buffer>): Promise<{ framed: number; kept: number }> {
+  const day = await readRoaDay(db, date);
+  if (!day) throw new Error(`no game day for ${date}`);
+  let framed = 0;
+  const images: RoaGameImage[] = [];
+  for (const im of day.images) {
+    const b = await subjectOf(await fetchImage(im.image.url), im.key.slice(4));
+    const subject = b ? gameBox(b.x, b.y, b.x + b.w, b.y + b.h) : null;
+    if (subject) framed++;
+    images.push(subject ? { ...im, image: { ...im.image, subject, focus: boxCentre(subject) } } : im);
+  }
+  const note = { at: now.toISOString(), kind: 'note', detail: `reframed: ${framed} of ${images.length} images got a subject box` };
+  await db.query(`UPDATE stories.roa_game_days SET images = $2::jsonb, log = log || $3::jsonb WHERE ny_date = $1::date`, [date, JSON.stringify(images), JSON.stringify([note])]);
+  return { framed, kept: images.length - framed };
+}
+
 export async function lockRoaDay(db: Queryable, date: string, now: Date): Promise<boolean> {
   const d = await readRoaDay(db, date);
   if (!d || d.status !== 'draft' || d.images.length !== ROA_GAME_SIZE) return false;
@@ -501,7 +537,7 @@ export function exportRoaDay(d: Pick<RoaGameDayRow, 'day_number' | 'ny_date' | '
     images: [...d.images].sort((a, b) => a.position - b.position).map((im) => ({
       id: im.id,
       position: im.position,
-      image: { url: im.image.url, width: im.image.width, height: im.image.height, ...(im.image.focus ? { focus: { x: im.image.focus.x, y: im.image.focus.y } } : {}) },
+      image: { url: im.image.url, width: im.image.width, height: im.image.height, ...(im.image.focus ? { focus: { x: im.image.focus.x, y: im.image.focus.y } } : {}), ...(im.image.subject ? { subject: { x: im.image.subject.x, y: im.image.subject.y, w: im.image.subject.w, h: im.image.subject.h } } : {}) },
       truth: im.truth,
       reveal: {
         payoff: im.reveal.payoff,

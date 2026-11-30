@@ -40,8 +40,14 @@ export type HubRoaImage = {
     url: string;
     width: number;
     height: number;
-    /** Where the subject is (0–1), for object-position. Optional. */
+    /** Where the subject is (0–1). Optional; `subject` wins when both are sent. */
     focus?: { x: number; y: number };
+    /**
+     * The main subject's bounding box, as fractions of the image (0–1): left, top, width, height. The site crops the
+     * picture to its frame so this box sits as close to the middle as the picture's edges allow. Optional but
+     * strongly recommended: without it the site centres on `focus`, then on the middle of the picture.
+     */
+    subject?: { x: number; y: number; w: number; h: number };
   };
   truth: RoaTruth;
   reveal: RoaReveal;
@@ -89,6 +95,15 @@ export function revealProblems(truth: unknown, r: unknown): string[] {
  * What is wrong with one exported day (§2.4); [] when the website would import it. `idsElsewhere`: ids already used
  * on other days (an id is never reused).
  */
+/** A subject box: x, y, w, h numbers, w and h above 0, inside 0–1. */
+const boxOk = (b: unknown): boolean => {
+  if (!b || typeof b !== 'object') return false;
+  const { x, y, w, h } = b as Record<string, unknown>;
+  if (![x, y, w, h].every((n) => typeof n === 'number' && Number.isFinite(n))) return false;
+  const [bx, by, bw, bh] = [x, y, w, h] as number[];
+  return bx! >= 0 && by! >= 0 && bw! > 0 && bh! > 0 && bx! + bw! <= 1 + 1e-9 && by! + bh! <= 1 + 1e-9;
+};
+
 export function roaDayProblems(day: unknown, idsElsewhere: ReadonlySet<string> = new Set()): string[] {
   if (!isObj(day)) return ['day: not an object'];
   const out: string[] = [];
@@ -125,6 +140,7 @@ export function roaDayProblems(day: unknown, idsElsewhere: ReadonlySet<string> =
       else urls.add(img.url as string);
       if (!posInt(img.width) || !posInt(img.height)) out.push(`${at}.image: width and height must be positive integers`);
       if (img.focus !== undefined && !(isObj(img.focus) && unit(img.focus.x) && unit(img.focus.y))) out.push(`${at}.image.focus: x and y must be 0–1`);
+      if (img.subject !== undefined && !boxOk(img.subject)) out.push(`${at}.image.subject: a non-empty box inside 0–1`);
     }
     if (im.truth !== 'real' && im.truth !== 'ai') out.push(`${at}.truth: ${String(im.truth)}`);
     out.push(...revealProblems(im.truth, im.reveal).map((p) => `${at}.${p}`));

@@ -107,3 +107,14 @@ test('the store: a public bucket upload that never overwrites, and a clear error
   const missing = createRoaGameStore({ baseUrl: 'https://abc.supabase.co', serviceRole: 'k', sleep: async () => {}, fetch: (async () => new Response('Bucket not found', { status: 404 })) as never });
   await assert.rejects(missing.upload('b.jpg', Buffer.from('x')), /roa-game bucket does not exist.*roa_game\.ts bucket/);
 });
+
+test('the copy carries the vision box mapped into it (focus at its centre); a pixel guess carries none', async () => {
+  const src = readFileSync(`${PHOTOS}/capitol.jpg`);
+  const boxed = await gameCopy(src, { x: 0.45, y: 0.4, w: 0.1, h: 0.2 });
+  const s = boxed.subject!;
+  assert.ok(s && s.x >= 0 && s.y >= 0 && s.x + s.w <= 1 && s.y + s.h <= 1, JSON.stringify(s));
+  assert.deepEqual(boxed.focus, { x: Number((s.x + s.w / 2).toFixed(4)), y: Number((s.y + s.h / 2).toFixed(4)) });
+  // The 4:5 slice of a wide photo: the box is wider within the copy than within the source.
+  assert.ok(s.w > 0.1);
+  assert.equal((await gameCopy(src, null)).subject, undefined);
+});
