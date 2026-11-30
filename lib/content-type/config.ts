@@ -174,7 +174,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'round', many: 'rounds' }, order: 'score', moves: liveMoves(false) },
-    gameCta: false,
+    gameCta: true, // on since 2026-11-30: the web game went live that day
   },
   // Last Few Days runs once a day; its night picks stories in queue order (pins first, then drag order; Tommy, 2026-11-16).
   last_few_days: {

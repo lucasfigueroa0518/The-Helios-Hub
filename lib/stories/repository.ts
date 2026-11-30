@@ -508,7 +508,7 @@ export async function sameDayKeys(db: Queryable, series: Series, nyDate: string,
 
 export type CostEvent = {
   setId?: string | null;
-  vendor: 'anthropic' | 'jev' | 'web_search' | 'openai' | 'fal';
+  vendor: 'anthropic' | 'jev' | 'web_search' | 'openai' | 'fal' | 'hf';
   component: string;
   model?: string | null;
   inputTokens?: number;

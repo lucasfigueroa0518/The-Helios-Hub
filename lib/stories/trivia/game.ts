@@ -3,7 +3,7 @@
  * game day builder makes. No database and no model calls here; the builder (after the per-type engine split) feeds
  * these the pool questions that passed the fact-check, each with the opponent's stored answer.
  *
- *   choose   5 questions so the AI (GPT-5 nano) scores AI_RIGHT_TARGET (4) when the candidates allow: the best AI-right
+ *   choose   5 questions so the AI (the opponent, opponent.ts) scores AI_RIGHT_TARGET (4) when the candidates allow: the best AI-right
  *            questions and the best AI-wrong ones by pool score. Never trades a question for a lower-scored one of
  *            the same kind. A question the opponent could not answer is not eligible (the site shows its pick).
  *            The target is an aim, not a gate (RT-3): when the check budget runs out first, the day keeps 3 or 5.

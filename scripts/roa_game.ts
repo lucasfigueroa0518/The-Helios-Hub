@@ -10,6 +10,7 @@
  *   npx tsx scripts/roa_game.ts pull 2026-12-05 g_…       drop one draft image (the next build fills its slot)
  *   npx tsx scripts/roa_game.ts show 2026-12-05           the day's images: position, id, truth, pool key, file size
  *   npx tsx scripts/roa_game.ts export [after]            the export's JSON, as the website reads it
+ *   npx tsx scripts/roa_game.ts reframe <date>             ask Jev for each image's subject box; sets subject and focus only
  *   npx tsx scripts/roa_game.ts supply                    images a day that reached the pool over the last 14 days
  */
 import './stories_env';
@@ -63,11 +64,21 @@ async function main(): Promise<void> {
     case 'export':
       console.log(JSON.stringify(await exportRoaDays(db, a ? date(a) : null), null, 2));
       return;
+    case 'reframe': {
+      const { liveSubjectOf, reframeRoaDay } = await import('@/lib/stories/roa/game-days');
+      const fetchImage = async (url: string) => {
+        const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+        if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+        return Buffer.from(await res.arrayBuffer());
+      };
+      console.log(`${date(a)}: ${JSON.stringify(await reframeRoaDay(db, date(a), now, liveSubjectOf(db as never), fetchImage))}`);
+      return;
+    }
     case 'supply':
       console.log(JSON.stringify(await roaSupply(db, now)));
       return;
     default:
-      throw new Error('usage: roa_game.ts bucket | launch <date|off> | build <date> | lock <date> | pull <date> <id> | show <date> | export [after] | supply');
+      throw new Error('usage: roa_game.ts bucket | launch <date|off> | build <date> | lock <date> | pull <date> <id> | show <date> | export [after] | reframe <date> | supply');
   }
 }
 

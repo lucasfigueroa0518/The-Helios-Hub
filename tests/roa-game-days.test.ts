@@ -16,8 +16,8 @@ import type { StoriesDb } from '@/lib/stories/db';
 import { openPool } from '@/lib/stories/pool';
 import { roaDayProblems, type HubRoaExport } from '@/lib/stories/roa/game-contract';
 import {
-  buildRoaGameDay, chooseGameImages, exportRoaDay, exportRoaDays, goLiveRoaDays, lockRoaDue, pullRoaImage, readRoaDay, readRoaLaunch,
-  revealOf, roaDayToBuild, roaExportResponse, roaSupply, ROA_GAME_LAUNCH_KEY, saveRoaLaunch, type RoaGameBuildDeps, type RoaGameImage,
+  buildRoaGameDay, chooseGameImages, exportRoaDay, exportRoaDays, goLiveRoaDays, lockRoaDay, lockRoaDue, pullRoaImage, readRoaDay, readRoaLaunch,
+  reframeRoaDay, revealOf, roaDayToBuild, roaExportResponse, roaSupply, ROA_GAME_LAUNCH_KEY, saveRoaLaunch, type RoaGameBuildDeps, type RoaGameImage,
 } from '@/lib/stories/roa/game-days';
 import type { RoaGameStore } from '@/lib/stories/roa/game-image';
 import type { RoaPoolPayload, Subject, Truth } from '@/lib/stories/roa/types';
@@ -96,6 +96,8 @@ function deps(db: Db, o: Partial<RoaGameBuildDeps> & { ledger?: UsedLedger } = {
     store,
     newId: () => `g_${(++seq).toString(16).padStart(16, '0')}`,
     newPath: () => `00000000-0000-4000-8000-${(++seq).toString(16).padStart(12, '0')}.jpg`,
+    // Never the live vision model in a test: a row with no box gets this stub's.
+    subjectOf: o.subjectOf ?? (async () => ({ x: 0.1, y: 0.55, w: 0.3, h: 0.25 })),
     log: () => {},
     ...o,
   } as RoaGameBuildDeps & { store: ReturnType<typeof memStore> };
@@ -216,6 +218,69 @@ test('builder: a game-only row (no room for the Story text) is fair game', async
   const r = await buildRoaGameDay(deps(db, { rand: () => 0.1 }), LAUNCH, LAUNCH);
   assert.ok('images' in r && r.images === 5, JSON.stringify(r));
   assert.equal((await readRoaDay(db, LAUNCH))!.images[0]!.key, 'roa:0000000000000001', 'the hardest real image, game-only, leads');
+});
+
+test('framing: every image carries the vision subject box in copy fractions, focus at its centre; a row screened without one asks the model', async () => {
+  const { db } = await seeded();
+  // Row 1 was screened before the subject call: no box on the row.
+  await db.query(`UPDATE stories.pool SET payload = payload #- '{screen,subjectBox}' WHERE key = 'roa:0000000000000001'`);
+  const asked: string[] = [];
+  const d = deps(db, { rand: () => 0.1, subjectOf: async (_jpeg, key) => (asked.push(key), { x: 0.05, y: 0.7, w: 0.4, h: 0.2 }) });
+  const r = await buildRoaGameDay(d, LAUNCH, LAUNCH);
+  assert.ok('images' in r, JSON.stringify(r));
+  assert.deepEqual(asked, ['0000000000000001'], 'only the row without a box is asked');
+  const day = (await readRoaDay(db, LAUNCH))!;
+  for (const im of day.images) {
+    const s = im.image.subject!;
+    assert.ok(s && s.w > 0 && s.h > 0 && s.x >= 0 && s.y >= 0 && s.x + s.w <= 1 && s.y + s.h <= 1, `${im.key}: ${JSON.stringify(s)}`);
+    assert.deepEqual(im.image.focus, { x: Number((s.x + s.w / 2).toFixed(4)), y: Number((s.y + s.h / 2).toFixed(4)) });
+  }
+  // The asked box sat low on the source: the crop follows it, so it is not cut off the copy.
+  assert.ok(day.images[0]!.image.subject!.y + day.images[0]!.image.subject!.h <= 1);
+  await lockRoaDay(db, LAUNCH, new Date('2026-12-02T05:00:00Z'));
+  const out = await exportRoaDays(db, '2026-11-01');
+  const ex = out.days[0]!.images[0]!.image;
+  assert.deepEqual(Object.keys(ex).sort(), ['focus', 'height', 'subject', 'url', 'width']);
+  assert.deepEqual(ex.subject, day.images[0]!.image.subject);
+});
+
+test('reframe: a built (even locked) day gets subject and focus from the model on its published copies; nothing else changes', async () => {
+  const { db } = await seeded();
+  await buildRoaGameDay(deps(db), LAUNCH, LAUNCH);
+  await lockRoaDay(db, LAUNCH, new Date('2026-12-02T05:00:00Z'));
+  const before = (await readRoaDay(db, LAUNCH))!;
+  const fetched: string[] = [];
+  const res = await reframeRoaDay(db, LAUNCH, new Date('2026-12-02T06:00:00Z'),
+    async (_j, key) => (key.endsWith('1') ? null : { x: 0.2, y: 0.1, w: 0.5, h: 0.4 }),
+    async (url) => (fetched.push(url), Buffer.from('jpeg')));
+  const after = (await readRoaDay(db, LAUNCH))!;
+  assert.deepEqual(fetched, before.images.map((i) => i.image.url), 'the copies as published');
+  assert.equal(res.framed + res.kept, 5);
+  assert.equal(after.status, 'locked');
+  for (const [i, im] of after.images.entries()) {
+    const was = before.images[i]!;
+    const framed = !im.key.endsWith('1');
+    if (framed) {
+      assert.deepEqual(im.image.subject, { x: 0.2, y: 0.1, w: 0.5, h: 0.4 });
+      assert.deepEqual(im.image.focus, { x: 0.45, y: 0.3 });
+    } else assert.deepEqual(im.image, was.image, 'no answer keeps what it had');
+    const strip = (x: typeof im) => ({ ...x, image: { ...x.image, subject: undefined, focus: undefined } });
+    assert.deepEqual(JSON.parse(JSON.stringify(strip(im))), JSON.parse(JSON.stringify(strip(was))), 'nothing else changes');
+  }
+  assert.equal(after.log.at(-1)!.kind, 'note');
+});
+
+test('the website check: a subject box must be non-empty and inside 0–1', async () => {
+  const { db } = await seeded();
+  await buildRoaGameDay(deps(db), LAUNCH, LAUNCH);
+  await lockRoaDay(db, LAUNCH, new Date('2026-12-02T05:00:00Z'));
+  const day = (await exportRoaDays(db, '2026-11-01')).days[0]!;
+  assert.deepEqual(roaDayProblems(day), []);
+  for (const bad of [{ x: 0.5, y: 0, w: 0.6, h: 0.2 }, { x: 0, y: 0, w: 0, h: 0.2 }, { x: -0.1, y: 0, w: 0.2, h: 0.2 }]) {
+    const d2 = JSON.parse(JSON.stringify(day));
+    d2.images[0].image.subject = bad;
+    assert.match(roaDayProblems(d2).join(' '), /image\.subject/, JSON.stringify(bad));
+  }
 });
 
 test('chooseGameImages: draws are kept per slot (0 to 5 real), the other truth only when one runs out', () => {
