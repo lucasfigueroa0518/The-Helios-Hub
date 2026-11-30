@@ -96,7 +96,7 @@ export type HubPost = {
   /** Older ids this post was shown under (attempt, slot, content-ready ids); links to them still open it. */
   aliases?: string[];
   /** Earlier tries that didn't post (a failed attempt, a cancelled slot), newest first. */
-  tries?: Array<{ status: HubStatus; at: string | null; note: string | null }>;
+  tries?: Array<{ status: HubStatus; at: string | null; note: string | null; /** The slot and day it was booked on, if any. */ slot?: string | null; nyDate?: string | null }>;
   vertical: Vertical;
   format: Format;
   name: string;

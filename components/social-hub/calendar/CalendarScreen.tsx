@@ -35,7 +35,8 @@ import { displayName, plural, shortDate, whenInline } from '@/lib/social-hub/vie
 import { offerer } from '@/lib/social-hub/views/offer';
 import { leadNumber, typicals, type Typicals } from '@/lib/social-hub/views/typical';
 import { minuteLabel, windowRange } from '@/lib/social-hub/views/plan';
-import { mondayOf, weekLabel, type SwitchFacts, type WeekDayInput } from '@/lib/social-hub/views/week';
+import { missedSlotNote } from '@/lib/social-hub/adapters/common';
+import { lastMissedBooking, mondayOf, weekLabel, type SwitchFacts, type WeekDayInput } from '@/lib/social-hub/views/week';
 import type { HubPost, MetricKey, Vertical } from '@/lib/social-hub/types';
 import { needsGroups } from '@/lib/social-hub/views/today';
 import { isStoryVertical, SERIES_OF_VERTICAL } from '@/lib/social-hub/story-types';
@@ -92,13 +93,18 @@ function ViewToggle({ path, view }: { path: string; view: 'week' | 'month' }) {
   );
 }
 
-/** Hold-the-slot statuses the board shows on a card (plus a placed post still waiting as ready). */
-const ON_BOARD = new Set(['scheduled', 'publishing', 'published', 'ready']);
+/**
+ * Statuses the board reads: hold-the-slot ones (plus a placed post still waiting as ready), and failed / skipped /
+ * missed-slot cancels, which stay on the slot they filled once its time passed (calendar plan D6, D7). Any other
+ * cancel (unscheduled by a person, rejected, deleted) stays off.
+ */
+const ON_BOARD = new Set(['scheduled', 'publishing', 'published', 'ready', 'failed', 'skipped']);
+const onBoard = (p: HubPost) => ON_BOARD.has(p.status) || (p.status === 'cancelled' && missedSlotNote(p.statusNote));
 
 /** A post as the board needs it: small enough to send to the client. */
 function slim(p: HubPost, typical?: Typicals): SlimPost {
   const refs = Object.fromEntries(Object.entries(contentRefs(p)).filter((e): e is [string, string] => typeof e[1] === 'string'));
-  return { id: p.id, vertical: p.vertical, nyDate: p.nyDate, slot: p.slot, status: p.status, publishAt: p.publishAt, postedAt: p.postedAt, approval: { required: p.approval.required, approvedAt: p.approval.approvedAt }, name: displayName(p), refs, thumb: thumbOf(p.media).src, lead: typical ? leadNumber(p, typical) : null };
+  return { id: p.id, vertical: p.vertical, nyDate: p.nyDate, slot: p.slot, status: p.status, statusNote: p.statusNote, publishAt: p.publishAt, postedAt: p.postedAt, approval: { required: p.approval.required, approvedAt: p.approval.approvedAt }, name: displayName(p), refs, thumb: thumbOf(p.media).src, lead: typical ? leadNumber(p, typical) : null };
 }
 
 /** Ready to place (decision 16): made, approved or not, with no slot (the Content page's "Made, waiting for a slot"). */
@@ -123,8 +129,8 @@ function WeekScreen({ dataset, base, params, now, week }: { dataset: HubDataset;
   const editable = actionEnabled('editSlots') && !week.readOnly && !legacy;
   const dates = new Set(week.days.map((d) => d.nyDate).filter(Boolean));
   const typical = typicals(dataset.posts, now);
-  // A post that went out shows on its past day even without a slot (boardModel places it by when it posted).
-  const posts = dataset.posts.filter((p) => p.nyDate && dates.has(p.nyDate) && (p.slot || p.status === 'published') && ON_BOARD.has(p.status)).map((p) => slim(p, typical));
+  // A made post shows on its past day even without a slot: by when it posted, else its booked time (boardModel).
+  const posts = dataset.posts.map((p) => lastMissedBooking(p) ?? p).filter((p) => p.nyDate && dates.has(p.nyDate) && (p.slot || p.publishAt || p.status === 'published') && onBoard(p)).map((p) => slim(p, typical));
   const ready = !editable || !actionEnabled('reschedule') ? [] : readyItems(dataset.posts, now);
   const sandbox = week.sandbox === true;
   const boardProps = {
@@ -185,6 +191,7 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
   const keep: HubParams = { view: SOCIAL_HUB_FLAGS.views.calendarWeek ? 'month' : undefined, month: params.month, types: params.types, metric: params.metric };
   const href = (changes: Record<string, string | null>) => withParams(path, '', keep, changes);
   const metricLabel = metricSpec(metric).label.toLowerCase();
+  const weekLinks = SOCIAL_HUB_FLAGS.views.calendarWeek;
 
   // A past day's sheet carries its total, and says when it was the month's best.
   const daySub = (d: string) => {
@@ -235,11 +242,13 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
       </div>
 
       <MonthGrid label={monthLabel(month)}>
-        <div className="sh-month__head" role="row">
+        <div className={`sh-month__head${weekLinks ? ' has-weeks' : ''}`} role="row">
+          {weekLinks ? <span aria-hidden="true" /> : null}
           {WEEKDAY_SHORT.map((d) => <span key={d} role="columnheader">{d[0]}<span className="sh-month__wd-rest">{d.slice(1)}</span></span>)}
         </div>
         {m.weeks.map((week, i) => (
-          <div key={i} className="sh-month__week" role="row">
+          <div key={i} className={`sh-month__week${weekLinks ? ' has-weeks' : ''}`} role="row">
+            {weekLinks ? <WeekLink path={path} monday={(week[1] ?? week[0])!.day} /> : null}
             {week.map((cell) => <Cell key={cell.day} cell={cell} href={href({ day: cell.day, month: cell.day.slice(0, 7) === today.slice(0, 7) ? null : cell.day.slice(0, 7) })} metric={metric} />)}
           </div>
         ))}
@@ -268,6 +277,15 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
         </DaySheet>
       ) : null}
     </>
+  );
+}
+
+/** Month → a week (calendar plan D5): the row's Monday opens that week's board, every post made for it on its slot. */
+function WeekLink({ path, monday }: { path: string; monday: string }) {
+  return (
+    <HubLink className="sh-month__wk" href={withParams(path, '', {}, { week: mondayOf(monday) })} aria-label={`Open the week of ${shortDate(mondayOf(monday))}`} title="Open this week">
+      <ChevronRight size={14} aria-hidden="true" />
+    </HubLink>
   );
 }
 
