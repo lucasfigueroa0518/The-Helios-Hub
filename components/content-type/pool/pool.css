@@ -95,6 +95,7 @@
 .pl-band span { font-weight: 400; color: var(--pl-muted); font-size: 12px; }
 .pl-band--up { background: var(--pl-orange-soft); }
 .pl-band--later { border-top: 1px solid var(--pl-hair); }
+.pl-list--review { border-bottom: 1px solid var(--pl-hair); }
 .pl-band__live { width: 8px; height: 8px; border-radius: 50%; background: var(--pl-orange); align-self: center; flex: none; animation: pl-beat 2s ease-in-out infinite; }
 @keyframes pl-beat { 50% { box-shadow: 0 0 0 4px rgba(255, 94, 26, 0.18); } }
 .pl-list { list-style: none; margin: 0; padding: 0; }

@@ -78,3 +78,6 @@ Status: **Stage 6, contract then build** (Stages 2–3 skipped: ordering logic, 
 - Also fixed (Tommy, 2026-11-29): the Content page's later days used today's slot count per type, so a type with no
   slot today (Sunday) showed none on Tuesday. `DayQuotas.byDate` + `quotaOn` (day-rank.ts, queries/day.ts).
 - Known, not tonight: Field Notes Approve of a post whose day passed still books from today (R1 pattern); G8, G9.
+- Tommy, 2026-11-30 ("Yes, top"): a made post waiting for approval with no idea row sits in a Needs you band at
+  the top of every pool, above Up next and out of the ordered list (PoolScreen). Idea rows with a Needs you mark keep
+  their ring place.
