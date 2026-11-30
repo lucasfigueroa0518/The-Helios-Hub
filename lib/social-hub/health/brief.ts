@@ -23,7 +23,7 @@ export function briefFor(p: Problem): string {
     `# Helios Social health problem: ${verticalInfo(p.vertical).label} · ${stageLabel(p.stage)}`,
     '',
     `- Reason: ${p.reason} (${REASON_LABEL[p.reason] ?? 'unlabeled'})`,
-    `- Seen on ${p.count} night(s): ${p.nights.join(', ')}${p.backAgain ? ' (back again after a quiet stretch)' : ''}`,
+    `- Seen on ${p.count} day(s): ${p.nights.join(', ')}${p.backAgain ? ' (back again after a quiet stretch)' : ''}`,
     `- Latest: ${p.latest.at}${p.latest.runId ? ` · run ${p.latest.runId}` : ''}${p.latest.item ? ` · ${p.latest.item.kind} ${p.latest.item.id} (${p.latest.item.label})` : ''}`,
     '',
     '## Raw errors (newest first)',
