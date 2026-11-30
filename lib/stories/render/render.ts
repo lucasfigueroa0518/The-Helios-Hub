@@ -190,7 +190,8 @@ export async function openRenderer(): Promise<Renderer> {
             // 4. Safe zones.
             const top = b.top + safeTop;
             const bottom = b.top + frameH - safeBottom;
-            const safe = [...host.querySelectorAll<HTMLElement>('[data-safe]')];
+            // Only text on the frame: a block the avoid placer left out (display: none) has no box to judge.
+            const safe = [...host.querySelectorAll<HTMLElement>('[data-safe]')].filter((el) => el.getClientRects().length > 0);
             for (const el of safe) {
               const r = el.getBoundingClientRect();
               if (r.top < top - tol) problems.push(`in the top ${safeTop}px: ${label(el)} (y=${Math.round(r.top - b.top)})`);

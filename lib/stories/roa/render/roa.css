@@ -35,6 +35,10 @@
 .rs-verdict { font-size: 132px; line-height: 1.34; }
 .rs-label .tv-hl, .rs-verdict .tv-hl { padding: 0.06em 0.28em 0.04em; border-radius: 0.2em; }
 
+/* The web game's call to action (HUB-HANDOFF §5): one line above the verdict, Roboto 500 like the effort line, smaller
+   so it stays on one line. */
+.rs-cta { font-size: 40px; line-height: 1.38; white-space: nowrap; }
+
 /* The line (Roboto 500) and the proof (Roboto 400). */
 .rs-line { font-size: 56px; line-height: 1.38; max-height: 260px; }
 .rs-proof { font-size: 32px; font-weight: 400; max-height: 110px; line-height: 1.5; }

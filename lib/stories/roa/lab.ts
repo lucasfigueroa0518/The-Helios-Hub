@@ -76,7 +76,7 @@ export async function openPool(db: Queryable): Promise<Array<{ imageKey: string;
   );
   return rows.flatMap((r) => {
     const c = r.payload?.c;
-    if (!c || !IMAGE_KEY.test(c.imageKey) || !c.storagePath || !TRUTHS.includes(c.truth)) return [];
+    if (!c || r.payload?.gameOnly || !IMAGE_KEY.test(c.imageKey) || !c.storagePath || !TRUTHS.includes(c.truth)) return [];
     return [{ imageKey: c.imageKey, storagePath: c.storagePath, truth: c.truth }];
   });
 }

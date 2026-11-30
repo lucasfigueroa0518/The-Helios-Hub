@@ -213,6 +213,23 @@ export function storiesCandidate(set: { id: string; series: string; built_at: un
   return { vertical, postId: String(set.id), caption: null, builtAt: at(set.built_at), coverRender: renders[0] ?? null, frameRenders: renders, photos };
 }
 
+/**
+ * The "Real or AI?" web game's day (lib/stories/roa/game-days.ts) as a post: each image's stored pool candidate (its
+ * stable storage key, as a Story frame logs it) and, for a real image, the original URL it was found at. The ledger
+ * holds it while the day waits (./pending.ts) and records it when the day goes live, under `real_or_ai` `game-<date>`.
+ */
+export function roaGameCandidate(day: { nyDate: string; builtAt: unknown; images: readonly unknown[] }): CandidatePost {
+  const id = `game-${day.nyDate}`;
+  const images = day.images.map(obj);
+  return storiesCandidate(
+    { id, series: 'real_or_ai', built_at: day.builtAt, rounds: images.map((im) => ({ key: im.key, provenance: im.provenance })) },
+    images.flatMap((im, i) => {
+      const path = str(im.storagePath);
+      return path ? [{ set_id: id, seq: Number(im.position) || i + 1, role: 'roa_game', photo: { src: storageRef(STORIES_BUCKET, path), kind: 'scene' }, storage_path: null }] : [];
+    }),
+  );
+}
+
 /** The series one Stories-format type's adapter reads: its own, and (Morning Download) every retired or unknown one. */
 function seriesFilter(vertical: StoryVertical): { sql: string; series: string[] } {
   const own = STORY_VERTICALS.filter((v) => v !== 'stories').map((v) => SERIES_OF_VERTICAL[v] as string);

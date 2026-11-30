@@ -59,6 +59,11 @@ export type TypeConfig = {
    * (slotting 2026-11-29). tests/content-type-freshness.test.ts keeps it in step with lead days (lib/social-hub/lead.ts).
    */
   freshness: 'evergreen' | 'time_sensitive';
+  /**
+   * Real or AI? only: its Stories' last reveal carries the web game's call to action (GAME_CTA, the website's
+   * HUB-HANDOFF §5). Off by default; Lucas turns it on the day the game launches on the website. Read when a set is built.
+   */
+  gameCta?: boolean;
 };
 
 /** slots/write.ts writeCaps takes 0–10. */
@@ -169,6 +174,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'round', many: 'rounds' }, order: 'score', moves: liveMoves(false) },
+    gameCta: false,
   },
   // Last Few Days runs once a day; its night picks stories in queue order (pins first, then drag order; Tommy, 2026-11-16).
   last_few_days: {

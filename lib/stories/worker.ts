@@ -72,6 +72,7 @@ import { accountBusy } from '@/lib/stories/spine';
 import type { StoriesStorage } from '@/lib/stories/storage';
 import { runTriviaDaily, type TriviaDailyDeps } from '@/lib/stories/trivia/daily';
 import { runRoaDaily, type RoaDailyDeps } from '@/lib/stories/roa/daily';
+import { buildRoaGameDay, goLiveRoaDays, lockRoaDue, readRoaLaunch, roaDayToBuild, roaSupply } from '@/lib/stories/roa/game-days';
 import type { StoriesSeedDepsFactories } from '@/lib/seed/one-box/workers';
 import { buildGameDay, dayToBuild, lockDue, readLaunch } from '@/lib/stories/trivia/game-days';
 import { createBankReader } from '@/lib/media-library/reader';
@@ -111,6 +112,8 @@ export type WorkerDeps = {
   triviaGame?: (now: Date, settings: StoriesSettings, date: string, launch: string) => Promise<unknown>;
   /** Real or AI?'s daily candidate run; tests stub it. Default: runRoaDaily with the builder's live clients. `refill`: its refill cap (D14). */
   roaDaily?: (now: Date, settings: StoriesSettings, refill?: RefillBudget) => Promise<unknown>;
+  /** The "Real or AI?" web game's day builder; tests stub it. Default: buildRoaGameDay (no model calls, storage only). */
+  roaGame?: (now: Date, date: string, launch: string) => Promise<unknown>;
   /** Fetches a published photo to hash it for the used-photo ledger (tests stub it). */
   photoHttp?: typeof fetch;
 };
@@ -156,6 +159,8 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
   }
   // 0b. The web game (HUB-PLAN.md): lock what is due (any hour), then build the next day under the type's spend cap.
   await triviaGameIfDue(deps, settings, now);
+  // 0c. The "Real or AI?" web game: lock, go live (the used-photo ledger), then build the next day.
+  await roaGameIfDue(deps, now);
 
   // 1. Auto series.
   if (nyClock(now) >= AUTO_REQUEST_AFTER) {
@@ -362,6 +367,44 @@ async function triviaGameIfDue(deps: WorkerDeps, settings: StoriesSettings, now:
     if (after.locked.length) log(`trivia-game: ${JSON.stringify(after)}`);
   } catch (err) {
     log(`trivia-game: failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+/**
+ * The "Real or AI?" web game (lib/stories/roa/game-days.ts; the website's docs/real-or-ai/HUB-HANDOFF.md), while a
+ * launch date is set: lock every full day whose 11 pm has come, put the images of a day whose date has started into the
+ * used-photo ledger, then build the next day. No model call and no spend cap: a day costs storage only. A day the pool
+ * cannot fill is alerted once (the website then shows "no game today"); the builder tries it again hourly. Once a pool
+ * day, the supply check (§4.1) warns when fewer than ROA_SUPPLY_LOW images a day reached the pool over 14 days.
+ */
+async function roaGameIfDue(deps: WorkerDeps, now: Date): Promise<void> {
+  const log = deps.log ?? (() => {});
+  try {
+    const launch = await readRoaLaunch(deps.db);
+    if (!launch) return;
+    const locked = await lockRoaDue(deps.db, now);
+    if (locked.locked.length || locked.missed.length) log(`roa-game: ${JSON.stringify(locked)}`);
+    if (locked.missed.length) log(`roa-game: ALERT no game on ${locked.missed.join(', ')} (the pool could not fill 5 images)`);
+    const live = await goLiveRoaDays(deps.db, sharedQuery(deps), now);
+    if (live.length) log(`roa-game: live ${live.join(', ')} (images in the used-photo ledger)`);
+    if (nyClock(now) >= AUTO_REQUEST_AFTER) {
+      const day = poolDay(now);
+      if (!logged.has(`roa-supply:${day}`)) {
+        const supply = await roaSupply(deps.db, now);
+        once(`roa-supply:${day}`, () => log(`roa-game: supply ${supply.perDay}/day over ${supply.days} days${supply.low ? ' — LOW: raise ROA_PER_DAY to 10' : ''}`));
+      }
+    }
+    const date = await roaDayToBuild(deps.db, launch, now);
+    if (!date) return;
+    const run = deps.roaGame ?? ((at: Date, day: string, l: string) => buildRoaGameDay({ db: deps.db, sourceDb: deps.sourceDb, now: at, log }, day, l));
+    const r = (await run(now, date, launch)) as { short?: string } | null;
+    const line = `roa-game: ${JSON.stringify(r)}`;
+    once(`roa-game:${line}`, () => log(line));
+    if (r?.short) once(`roa-game:short:${date}`, () => log(`roa-game: ALERT ${date} has no game yet: ${r.short}`));
+    const after = await lockRoaDue(deps.db, now);
+    if (after.locked.length) log(`roa-game: ${JSON.stringify(after)}`);
+  } catch (err) {
+    log(`roa-game: failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 

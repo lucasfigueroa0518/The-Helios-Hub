@@ -140,7 +140,8 @@ test('the published 20-day rule is unchanged: same read, same window, same answe
   // A caller's own window applies to the published half; a shorter one caps the undated half too.
   const { query: q2, calls: c2 } = stubDb({ published, pending: [] });
   await readUsedLedger(q2 as never, NOW, 7);
-  assert.deepEqual(c2.map((c) => c.params[1]), [7, PENDING_UNDATED_DAYS]);
+  assert.deepEqual(c2.map((c) => c.params[1]), [7, PENDING_UNDATED_DAYS, undefined]);
+  assert.match(c2[2]!.text, /FROM stories\.roa_game_days/, 'then the web game days not yet live (their own read, no window)');
   const { query: q3, calls: c3 } = stubDb({ published, pending: [] });
   await readUsedLedger(q3 as never, NOW, 0);
   assert.equal(c3.length, 1, 'a rule turned off (0 days) reads no waiting items');
