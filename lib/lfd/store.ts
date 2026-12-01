@@ -58,6 +58,29 @@ export async function reapRunsAtStartup(q: HubQuery): Promise<number> {
   return rows.length;
 }
 
+/**
+ * After a crash (the worker died mid-run and reapRunsAtStartup failed the run as 'abandoned'): queue the day's
+ * scheduled run once more, when today's scheduled run was abandoned and no other scheduled run was queued today.
+ * That allows one retry per day: if the retry dies too, today then has two scheduled runs and nothing is queued again.
+ * The caller decides whether today's slot is still ahead (`slotAhead`); the run itself still checks the state and
+ * the day's quota (carryOutLfdRun). Returns the new run's id, or null.
+ */
+export async function requeueCrashedRun(q: HubQuery, nyDate: string, slotAhead: () => Promise<boolean>): Promise<string | null> {
+  const { rows } = await q<{ id: string; cap_usd: number }>(
+    `SELECT r.id::text AS id, r.cap_usd::double precision AS cap_usd FROM lfd.runs r
+      WHERE r.trigger = 'scheduled' AND r.status = 'failed' AND r.stop_reason = 'abandoned'
+        AND (r.requested_at AT TIME ZONE 'America/New_York')::date = $1::date
+        AND NOT EXISTS (SELECT 1 FROM lfd.runs o
+                         WHERE o.trigger = 'scheduled' AND o.id <> r.id
+                           AND (o.requested_at AT TIME ZONE 'America/New_York')::date = $1::date)
+      ORDER BY r.requested_at DESC LIMIT 1`,
+    [nyDate],
+  );
+  const crashed = rows[0];
+  if (!crashed || !(await slotAhead())) return null;
+  return requestRun(q, 'scheduled', crashed.cap_usd);
+}
+
 export async function startRun(q: HubQuery, trigger: 'scheduled' | 'manual', capUsd: number, nyDate: string): Promise<string> {
   await q(
     `UPDATE lfd.runs SET status = 'failed', finished_at = now(), stop_reason = 'abandoned'

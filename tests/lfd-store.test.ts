@@ -133,3 +133,48 @@ test('storeSlideJpegs uploads nothing when a slide image failed to load', async 
   );
   assert.deepEqual(uploads, []);
 });
+
+test('a scheduled run killed by a crash is queued once more while the slot is ahead; never twice a day', async () => {
+  const { requeueCrashedRun, requestRun, claimRun, reapRunsAtStartup } = await import('@/lib/lfd/store');
+  const { query } = await openHubTestDb();
+  const today = '2026-12-01';
+  const at = '2026-12-01T08:00:00Z'; // 3:00 AM New York
+  // Today's 3 AM run, claimed, then the worker dies: the startup reap fails it as abandoned.
+  const first = await requestRun(query, 'scheduled', 1.5);
+  await query(`UPDATE lfd.runs SET requested_at = $2 WHERE id = $1`, [first, at]);
+  await claimRun(query);
+  assert.equal(await reapRunsAtStartup(query), 1);
+
+  // The slot has passed: nothing is queued.
+  assert.equal(await requeueCrashedRun(query, today, async () => false), null);
+  // The slot is ahead: one retry, with the crashed run's cap.
+  const retry = await requeueCrashedRun(query, today, async () => true);
+  assert.ok(retry);
+  const { rows } = await query<{ status: string; trigger: string; cap_usd: number }>(`SELECT status, trigger, cap_usd FROM lfd.runs WHERE id = $1`, [retry]);
+  assert.deepEqual(rows[0], { status: 'requested', trigger: 'scheduled', cap_usd: 1.5 });
+
+  // The retry crashes too: today now has two scheduled runs, so nothing more is queued.
+  await query(`UPDATE lfd.runs SET requested_at = $2 WHERE id = $1`, [retry, '2026-12-01T08:15:00Z']);
+  await claimRun(query);
+  assert.equal(await reapRunsAtStartup(query), 1);
+  assert.equal(await requeueCrashedRun(query, today, async () => true), null);
+});
+
+test('a crashed manual run, a run that failed for a reason, or another day are not retried', async () => {
+  const { requeueCrashedRun, requestRun, claimRun, reapRunsAtStartup, failRun } = await import('@/lib/lfd/store');
+  const { query } = await openHubTestDb();
+  // A person's "Make now" that crashed.
+  const manual = await requestRun(query, 'manual', 1);
+  await query(`UPDATE lfd.runs SET requested_at = '2026-12-01T14:00:00Z' WHERE id = $1`, [manual]);
+  await claimRun(query);
+  await reapRunsAtStartup(query);
+  assert.equal(await requeueCrashedRun(query, '2026-12-01', async () => true), null);
+  // A scheduled run that failed with an error (not a crash).
+  const failed = await requestRun(query, 'scheduled', 1);
+  await query(`UPDATE lfd.runs SET requested_at = '2026-12-02T08:00:00Z' WHERE id = $1`, [failed]);
+  await claimRun(query);
+  await failRun(query, failed!, 'engine said no');
+  assert.equal(await requeueCrashedRun(query, '2026-12-02', async () => true), null);
+  // Yesterday's crash is not today's.
+  assert.equal(await requeueCrashedRun(query, '2026-12-03', async () => true), null);
+});

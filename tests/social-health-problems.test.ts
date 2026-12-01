@@ -63,3 +63,8 @@ test('streaks count trailing worked nights and skip grey nights', () => {
   assert.equal(cleanStreak(['worked', 'short']), 0);
   assert.equal(bestStreak(['worked', 'worked', 'failed', 'worked']), 2);
 });
+
+test('a run the startup reap failed (stop_reason abandoned) reads as cut off, not "unrecognized error"', () => {
+  assert.equal(reasonFor('run', 'abandoned'), 'abandoned');
+  assert.match(REASON_LABEL.abandoned!, /crashed or restarted/);
+});
