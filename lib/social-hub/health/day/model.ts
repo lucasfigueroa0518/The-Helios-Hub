@@ -1,7 +1,7 @@
 import { groupProblems, type Problem } from '@/lib/social-hub/health/problems';
 import type { Readiness } from '@/lib/social-hub/health/readiness';
 import type { FailureEvent } from '@/lib/social-hub/health/types';
-import { dayStreak, dayTone, EMPTY_SLOTS_FROM, emptySlotEvent, sortEvents, type DayEvent, type DayTone } from '@/lib/social-hub/health/day/rules';
+import { dayStreak, dayTone, EMPTY_SLOTS_FROM, emptySlotEvent, GONE_REASONS, sortEvents, type DayEvent, type DayTone } from '@/lib/social-hub/health/day/rules';
 import { addDays } from '@/lib/social-hub/time';
 import type { Vertical } from '@/lib/social-hub/types';
 import { VERTICALS, verticalInfo } from '@/lib/social-hub/verticals';
@@ -45,6 +45,19 @@ export const cardDay = (day: string) => {
 };
 const longDay = (day: string) => noon(day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
+/** A booking this close to another covers the same calendar slot. */
+const SAME_SLOT_MS = 45 * 60_000;
+
+/**
+ * Drops a gone post's slot line (deleted or rejected in the hub) when another booking of the same type and day took
+ * that slot (a remake, a person's replacement): the slot was filled, so the gone post is history, not a miss.
+ */
+export function dropReplaced(events: readonly DayEvent[]): DayEvent[] {
+  const isGone = (e: DayEvent) => e.kind === 'slot' && GONE_REASONS.has(e.reason);
+  return events.filter((e) => !isGone(e) || !events.some((o) =>
+    o !== e && o.kind === 'slot' && !isGone(o) && o.vertical === e.vertical && o.day === e.day && Math.abs(Date.parse(o.at) - Date.parse(e.at)) <= SAME_SLOT_MS));
+}
+
 /**
  * Adds an empty-slot event for each calendar slot that no booking covers (from EMPTY_SLOTS_FROM, never after
  * today). A booking covers the nearest slot of its type within 45 minutes; the number of empties is never more
@@ -66,7 +79,7 @@ export function withEmptySlots(events: readonly DayEvent[], expected: readonly E
       const t = Date.parse(s.at);
       let best = -1;
       bookings.forEach((b, i) => {
-        if (used.has(i) || Math.abs(b - t) > 45 * 60_000) return;
+        if (used.has(i) || Math.abs(b - t) > SAME_SLOT_MS) return;
         if (best < 0 || Math.abs(b - t) < Math.abs(bookings[best]! - t)) best = i;
       });
       if (best >= 0) used.add(best);
@@ -98,7 +111,7 @@ export function dayHealthModel(input: {
 }): DayHealthModel {
   const { today, now } = input;
   const days = daysEnding(today, input.windowDays);
-  const all = withEmptySlots(input.events, input.expected, today, now);
+  const all = withEmptySlots(dropReplaced(input.events), input.expected, today, now);
   const by = new Map<string, DayEvent[]>();
   for (const e of all) {
     const k = `${e.vertical}|${e.day}`;

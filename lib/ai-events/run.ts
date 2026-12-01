@@ -30,7 +30,7 @@ import type { BarTier } from '@/lib/networking/pick/picks';
 import { AI_EVENTS_POST_METROS, AI_EVENTS_SLIDE_PREFIX, type AiEventsPostMetro } from './config';
 import { isLook, LOOK_HISTORY, pickLook, type Look } from './looks';
 import { buildAiEventsCityPost } from './post';
-import { freeSlug, insertPost, recentDraws, updatePostRender, weekPost, type RunKind, type WeekPost } from './store';
+import { freeSlug, insertPost, recentDraws, rejectSpineGonePosts, updatePostRender, weekPost, type RunKind, type WeekPost } from './store';
 import { AI_EVENTS_CITIES, AI_EVENTS_METROS, type AiEventsMetro, type CityPicks, type PickedEvent } from './types';
 
 export type AiEventsEngineDeps = {
@@ -184,6 +184,8 @@ export async function runAiEvents(d: AiEventsEngineDeps, input: AiEventsRunInput
   const week = weekFromKey(input.weekKey);
   const record: AiEventsRunRecord = { kind: input.kind, weekKey: week.weekKey };
   const existing = new Map<AiEventsPostMetro, WeekPost | null>();
+  // A post deleted on the spine before it went out frees its city's week; reject it here so the remake can insert.
+  await rejectSpineGonePosts(q, week.weekKey);
   for (const metro of AI_EVENTS_POST_METROS) existing.set(metro, await weekPost(q, week.weekKey, metro));
   const wanted = input.metros ?? AI_EVENTS_POST_METROS;
   const open = AI_EVENTS_POST_METROS.filter((m) => wanted.includes(m) && (!existing.get(m) || existing.get(m)!.status === 'review'));

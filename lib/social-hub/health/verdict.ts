@@ -4,6 +4,9 @@ import { BLOCKED_REASONS, REASON_LABEL, stageLabel } from '@/lib/social-hub/heal
 /** The run stopped because a person has to act (upload photos, approve questions): short, not failed. */
 const blockedBy = (r: NightReport) => r.failures.find((f) => f.severity === 'warning' && BLOCKED_REASONS.has(f.reason));
 
+/** Built but waiting for a person's approval: not covered yet, but nothing broke (yellow, not red). */
+const awaitingApproval = (r: NightReport) => r.failures.some((f) => f.reason === 'awaiting_approval');
+
 const RANK: Record<Tone, number> = { none: 0, worked: 1, short: 2, failed: 3 };
 
 export function worst(tones: readonly Tone[]): Tone {
@@ -26,7 +29,7 @@ export function checksFor(r: NightReport, publisher: Tone): Check[] {
       : { id: 'made', tone: r.made < r.target ? (blockedBy(r) ? 'short' : 'failed') : 'worked', note: `${r.made} of ${r.target} made` };
   const ready: Check = r.needed === 0
     ? { id: 'ready', tone: r.due ? 'worked' : 'none', note: 'Nothing needed' }
-    : { id: 'ready', tone: r.ready === 0 && !blockedBy(r) ? 'failed' : r.ready < r.needed ? 'short' : 'worked', note: `${Math.min(r.ready, r.needed)} of ${r.needed} slots covered` };
+    : { id: 'ready', tone: r.ready === 0 && !blockedBy(r) && !awaitingApproval(r) ? 'failed' : r.ready < r.needed ? 'short' : 'worked', note: `${Math.min(r.ready, r.needed)} of ${r.needed} slots covered` };
   const posted: Check = r.scheduledYesterday === 0
     ? { id: 'posted', tone: r.due ? 'worked' : 'none', note: 'Nothing scheduled' }
     : {

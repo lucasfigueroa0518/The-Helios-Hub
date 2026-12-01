@@ -232,3 +232,17 @@ test('Field Notes: a post in review deleted or archived on the spine no longer f
   assert.match(seen[0]!, /ci\.deleted_at IS NOT NULL/);
   assert.match(seen[0]!, /a\.decision = 'rejected'/);
 });
+
+test('Explainers: a date whose slots are all behind is not reopened (a daytime restart must not remake a passed day)', async () => {
+  const db = await explainersFilled();
+  // Today's render archived, but the run is at 9:38 PM: today's slot is gone, so nothing is made for today.
+  const archived = await nightRender(db, D0);
+  await deleteItem((t, p) => db.query(t, p) as never, (await explainerItemId(db, archived))!, 'lucas');
+  const evening = new Date('2026-10-09T01:38:00Z'); // 9:38 PM New York, still 2026-10-08
+  const result = await runIdeaCycle({ db, ideaModel: stubIdeas(), jevTransport: stubJev(), now: evening, totalQuery: fakeTotalLedger().q });
+  assert.equal(result.dates?.find((d) => d.nyDate === D0)?.status, 'skipped');
+  const rows = await cycleRows(db, D0);
+  assert.deepEqual(rows.filter((r) => r.startsWith('ok')), ['ok'], 'the old cycle stays the date\'s, nothing superseded');
+  const remade = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM explainers.jobs WHERE target_date = $1::date AND id <> $2`, [D0, archived])).rows[0]!.n;
+  assert.equal(remade, 0, 'no render for a passed day');
+});

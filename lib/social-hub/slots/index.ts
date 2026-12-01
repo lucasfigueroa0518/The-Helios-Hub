@@ -1,5 +1,7 @@
 // lib/social-hub/slots/index.ts
+import { zonedTime } from '@/lib/instagram/clock';
 import { addCalendarDays } from '@/lib/instagram/window';
+import { nyDateOf } from '@/lib/social-hub/time';
 import { STORY_VERTICALS } from '@/lib/social-hub/story-types';
 import type { Vertical } from '@/lib/social-hub/types';
 
@@ -88,6 +90,21 @@ export async function quotaFromSlots(q: SlotQuery, vertical: Vertical, nyDate: s
   if (!plan) return null;
   const caps = await readCaps(q);
   return slotsWithinCap(plan, vertical, nyDate, caps[vertical]).made.length;
+}
+
+/**
+ * Whether `vertical` still has a calendar slot on `nyDate` that starts after `now` (template mode, within its cap). A
+ * night that reopens a date (lib/social-hub/reopen.ts) makes it again only then: a day whose slots are all behind can't
+ * use a remake. Legacy (no template): true when the date is after today, else false.
+ */
+export async function slotAheadOn(q: SlotQuery, vertical: Vertical, nyDate: string, now: Date): Promise<boolean> {
+  const plan = await slotPlan(q, nyDate, 1);
+  if (!plan) return nyDate > (nyDateOf(now) ?? nyDate);
+  const caps = await readCaps(q);
+  const [y, m, d] = nyDate.split('-').map(Number) as [number, number, number];
+  return slotsWithinCap(plan, vertical, nyDate, caps[vertical]).made.some(
+    (s) => zonedTime(y, m, d, Math.floor(s.startMinute / 60), s.startMinute % 60).getTime() > now.getTime(),
+  );
 }
 
 /**

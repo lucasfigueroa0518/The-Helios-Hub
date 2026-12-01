@@ -7,7 +7,8 @@ import {
 } from '@/lib/social-hub/health/day/rules';
 import { loadSlots } from '@/lib/social-hub/slots/load';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
-import { isStoryVertical, verticalOfSeries } from '@/lib/social-hub/story-types';
+import { itemGoneSql } from '@/lib/social-hub/reopen';
+import { isStoryVertical, STORY_VERTICALS, verticalOfSeries } from '@/lib/social-hub/story-types';
 import type { Vertical } from '@/lib/social-hub/types';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 
@@ -23,6 +24,14 @@ export const PUBLISHER_STALE_MS = 5 * 60_000;
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? null : String(v));
 const iso = (v: unknown) => new Date(String(v)).toISOString();
+
+/**
+ * A Stories set's spine item: 'deleted' (content_items.deleted_at), 'rejected' (an approval said no), else null.
+ * The same test as lib/social-hub/reopen.ts itemGoneSql, split so the slot line can say which.
+ */
+const GONE_SET_SQL = `CASE WHEN ${itemGoneSql(STORY_VERTICALS, 'stories.sets.id::text')} THEN
+    CASE WHEN EXISTS (SELECT 1 FROM social_hub.content_items ci WHERE ci.vertical IN (${STORY_VERTICALS.map((v) => `'${v}'`).join(', ')})
+                         AND ci.native_ref = stories.sets.id::text AND ci.deleted_at IS NOT NULL) THEN 'deleted' ELSE 'rejected' END END`;
 
 export type DayRead = { events: DayEvent[]; expected: ExpectedSlot[]; unread: string[]; publisher: 'worked' | 'failed' | 'none' };
 
@@ -81,7 +90,8 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
     read('AI Drama nights', eq, `SELECT status, skip_reason, error, started_at::text AS at FROM reel_ai_drama.nights WHERE started_at >= $1 AND started_at < $2`, w),
     read('AI Drama renders', eq, `SELECT status, error, capped, requested_at::text AS at FROM reel_ai_drama.jobs WHERE requested_at >= $1 AND requested_at < $2`, w),
     read('Stories sets', q,
-      `SELECT series, status, trigger, error, ny_date::text AS ny_date, publish_at::text AS publish_at, published_at::text AS published_at, created_at::text AS created_at
+      `SELECT series, status, trigger, error, ny_date::text AS ny_date, publish_at::text AS publish_at, published_at::text AS published_at, created_at::text AS created_at,
+              ${GONE_SET_SQL} AS gone
          FROM stories.sets WHERE mode = 'production' AND ((ny_date >= $3::date AND ny_date <= $4::date) OR (created_at >= $1 AND created_at < $2))
         ORDER BY created_at`, [start, end, from, to]),
     read('Calendar bookings', q,
@@ -128,7 +138,12 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
   for (const r of sets) {
     const vertical = verticalOfSeries(String(r.series));
     if (r.trigger === 'auto') push(storyBuildEvent({ ...base(vertical, r.created_at), label: `${seriesLabel(String(r.series))} set`, status: String(r.status), error: s(r.error) }));
-    latest.set(`${r.series}|${r.ny_date}`, r); // ORDER BY created_at: the last one wins
+    // ORDER BY created_at: the last one wins, except that a later set deleted or rejected in the hub never hides an
+    // earlier one still alive and made (that one is what can fill the slot).
+    const k = `${r.series}|${r.ny_date}`;
+    const prev = latest.get(k);
+    const usable = (x: Row) => !x.gone && ['ready', 'approved', 'scheduled', 'publishing', 'published'].includes(String(x.status));
+    if (!prev || usable(r) || !usable(prev)) latest.set(k, r);
   }
   for (const r of latest.values()) {
     const vertical = verticalOfSeries(String(r.series));
@@ -138,6 +153,7 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
     push(storySlotEvent({
       vertical, day, at, label: `${seriesLabel(String(r.series))} set`, status: String(r.status), error: s(r.error),
       publishedAt: r.published_at ? iso(r.published_at) : null, live: live[vertical]?.publishingLive !== false,
+      gone: r.gone === 'deleted' || r.gone === 'rejected' ? r.gone : null,
     }, now));
   }
 

@@ -125,7 +125,15 @@ export function storyBuildEvent(r: Base & { label: string; status: string; error
 
 // ---------- slots ----------
 
-const PERSON_REASONS = /^(paused|paused-hold|paused-passed)$|^Deleted from the Social Hub|^Taken off the calendar by a person/;
+const PERSON_REASONS = /^(paused|paused-hold|paused-passed)$|^Taken off the calendar by a person/;
+
+/**
+ * Reasons a made post is gone on the spine (deleted in the hub, or rejected by a person). A gone post never covers its
+ * slot: the slot is missing, with this reason, unless another booking replaced it (model.ts dropReplaced).
+ */
+export const GONE_REASONS: ReadonlySet<string> = new Set(['deleted_in_hub', 'rejected_in_hub']);
+const GONE_TEXT = { deleted: 'was deleted in the Social Hub', rejected: 'was rejected by a person' } as const;
+const goneReason = (g: 'deleted' | 'rejected') => (g === 'deleted' ? 'deleted_in_hub' : 'rejected_in_hub');
 
 /** A booking on social_hub.schedule, any status. `slotAt` is its publish time. */
 export function scheduleEvent(r: Base & { label: string; status: string; error: string | null; publishedAt: string | null }, now: Date): DayEvent | null {
@@ -140,6 +148,9 @@ export function scheduleEvent(r: Base & { label: string; status: string; error: 
     case 'cancelled':
       if (/^Nobody approved/.test(e)) return ev(r, 'slot', 'failed', `${time} ${r.label} didn't go out: nobody approved it before its slot`, 'publish', r.error, 'not_approved');
       if (e === 'slot-passed') return ev(r, 'slot', 'ok', `${time} ${r.label} was approved and held its slot (Approval mode, not posted to Instagram)`, 'publish', null);
+      // A gone post leaves its slot empty: a miss with the reason, not a planned no-post (the end state: every slot filled or honestly empty).
+      if (/^Deleted from the Social Hub/.test(e)) return ev(r, 'slot', 'failed', `${time} ${r.label} ${GONE_TEXT.deleted}, so the slot had nothing to post`, 'publish', r.error, 'deleted_in_hub');
+      if (/was rejected, so it was not posted/.test(e)) return ev(r, 'slot', 'failed', `${time} ${r.label} ${GONE_TEXT.rejected}, so the slot had nothing to post`, 'publish', r.error, 'rejected_in_hub');
       if (PERSON_REASONS.test(e)) return ev(r, 'slot', 'planned', `${time} ${r.label} was taken off by a person or a pause`, 'publish', r.error);
       return null;
     case 'scheduled':
@@ -152,14 +163,25 @@ export function scheduleEvent(r: Base & { label: string; status: string; error: 
   }
 }
 
+/** A Stories set that was made and has not posted yet: what a deletion or rejection in the hub takes away. */
+const MADE_SET = ['ready', 'approved', 'scheduled', 'publishing'];
+
 /** A Stories set's slot (they post themselves). `slotAt`: its booked minute, else its calendar slot. */
 export function storySlotEvent(
-  r: Base & { label: string; status: string; error: string | null; publishedAt: string | null; live: boolean },
+  r: Base & { label: string; status: string; error: string | null; publishedAt: string | null; live: boolean; gone?: 'deleted' | 'rejected' | null },
   now: Date,
 ): DayEvent | null {
   const time = clock(r.at);
   const passed = now.getTime() > Date.parse(r.at) + EMPTY_GRACE_MINUTES * 60_000;
   const late = now.getTime() > Date.parse(r.at) + LATE_MINUTES * 60_000;
+  // Deleted or rejected on the spine (social_hub.content_items / approvals): the set can't post, whatever its own status says.
+  // Only a made set (built, waiting or approved) can be gone; a skipped or failed set already says why its slot is empty.
+  const gone = r.status === 'rejected' ? 'rejected' : MADE_SET.includes(r.status) ? r.gone ?? null : null;
+  if (gone) {
+    return passed
+      ? ev(r, 'slot', 'failed', `${time} ${r.label} ${GONE_TEXT[gone]}, so the slot had nothing to post`, 'publish', r.error, goneReason(gone))
+      : ev(r, 'slot', 'pending', `${time} ${r.label} ${GONE_TEXT[gone]}; nothing is ready for this slot yet`, 'publish', null);
+  }
   switch (r.status) {
     case 'published':
       return ev(r, 'slot', 'ok', `${time} ${r.label} posted${r.publishedAt ? ` at ${clock(r.publishedAt)}` : ''}`, 'publish', null);
@@ -183,8 +205,6 @@ export function storySlotEvent(
     case 'failed':
       // The build already says why (its run line); the slot line only says the slot went empty.
       return ev(r, 'slot', 'failed', `${time} slot had nothing to post: the ${r.label} was ${r.status === 'skipped' ? 'skipped' : 'not built'}`, 'publish', r.error, 'empty_slot');
-    case 'rejected':
-      return ev(r, 'slot', 'planned', `${time} ${r.label} was rejected by a person`, 'publish', null);
     default:
       return null;
   }

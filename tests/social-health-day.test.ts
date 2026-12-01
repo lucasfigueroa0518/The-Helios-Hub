@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dayHealthModel, withEmptySlots, type ExpectedSlot } from '@/lib/social-hub/health/day/model';
+import { dayHealthModel, dropReplaced, withEmptySlots, type ExpectedSlot } from '@/lib/social-hub/health/day/model';
 import {
   dayStreak, dayTone, dramaNightEvent, renderEvent, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, type DayEvent,
 } from '@/lib/social-hub/health/day/rules';
@@ -121,4 +121,39 @@ test('model: a red day today names the type and the miss', () => {
   assert.equal(m.headline, "Today isn't clean.");
   assert.equal(m.emphasis, 'AI Events This Week missed.');
   assert.match(m.lede[0]!, /nobody approved it before its slot/);
+});
+
+test('gone posts: deleted or rejected in the hub is a missed slot with its reason, never covered or planned', () => {
+  const deleted = slot({ status: 'cancelled', error: 'Deleted from the Social Hub.' });
+  assert.equal(deleted.outcome, 'failed');
+  assert.equal(deleted.reason, 'deleted_in_hub');
+  assert.match(deleted.text, /deleted in the Social Hub/);
+  const rejected = slot({ status: 'cancelled', error: 'This reel was rejected, so it was not posted.' });
+  assert.equal(rejected.reason, 'rejected_in_hub');
+  assert.equal(slot({ status: 'cancelled', error: 'Taken off the calendar by a person (unscheduled).' }).outcome, 'planned', 'unscheduling stays a person\'s plan');
+
+  const base = { vertical: 'ai_trivia' as const, day: DAY, at: at('13:30'), label: 'Trivia set', error: null, publishedAt: null, live: false };
+  const goneSet = storySlotEvent({ ...base, status: 'ready', gone: 'deleted' }, NOW)!;
+  assert.equal(goneSet.outcome, 'failed');
+  assert.equal(goneSet.reason, 'deleted_in_hub');
+  // Approved but then deleted: not "held its slot".
+  assert.equal(storySlotEvent({ ...base, status: 'approved', gone: 'rejected' }, NOW)!.reason, 'rejected_in_hub');
+  assert.equal(storySlotEvent({ ...base, status: 'ready', gone: 'deleted', at: at('23:45') }, NOW)!.outcome, 'pending');
+  // A skipped set's deletion changes nothing: the slot is empty because it was skipped.
+  assert.equal(storySlotEvent({ ...base, status: 'skipped', gone: 'deleted' }, NOW)!.reason, 'empty_slot');
+  assert.equal(storySlotEvent({ ...base, status: 'rejected' }, NOW)!.outcome, 'failed');
+});
+
+test('gone posts: a remake or replacement booked into the same slot drops the gone line', () => {
+  const gone = slot({ status: 'cancelled', error: 'Deleted from the Social Hub.', at: at('17:00') });
+  const remade = slot({ status: 'published', at: at('17:10') });
+  assert.deepEqual(dropReplaced([gone, remade]), [remade]);
+  assert.deepEqual(dropReplaced([gone]), [gone]);
+  const otherDay = slot({ status: 'published', day: '2026-11-28', at: '2026-11-28T17:00:00.000Z' });
+  assert.equal(dropReplaced([gone, otherDay]).length, 2);
+  // The gone booking still occupies its calendar slot: no extra "nothing was ready" line on top of it.
+  const out = withEmptySlots([gone], [{ vertical: 'ai_events', day: DAY, at: at('17:00'), label: 'Events slot', planned: false }], DAY, NOW);
+  assert.equal(out.length, 1);
+  const m = dayHealthModel({ events: [gone], expected: [], readiness: [], now: NOW, today: DAY, windowDays: 14, publisher: 'worked' });
+  assert.equal(m.rows.find((r) => r.id === 'ai_events')!.blocks.at(-1)!.tone, 'failed');
 });

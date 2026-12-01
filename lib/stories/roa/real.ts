@@ -18,7 +18,9 @@
  */
 import type { BankReader } from '@/lib/media-library/reader';
 import { PHOTO_PROFILES, ROA_MIN_HEIGHT } from '@/lib/photos/profiles';
-import { searchCommons, searchNasa, USER_AGENT, yearOf } from '@/lib/photos/sources/archives';
+import sharp from 'sharp';
+
+import { NASA_API, searchCommons, searchNasa, USER_AGENT, yearOf } from '@/lib/photos/sources/archives';
 import type { ArchiveFind, FindOptions, FoundPhotos, PhotoDeps, PhotoNeed, PhotoProfile } from '@/lib/photos/types';
 import { usedMatch, type UsedLedger } from '@/lib/photos/used-match';
 
@@ -91,6 +93,51 @@ async function getBytes(deps: RealDeps, url: string): Promise<Buffer> {
   const res = await deps.fetch(url, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`${new URL(url).host}: HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
+}
+
+/** NASA's asset manifest for one item: the files that actually exist (`~large`, `~orig`, `~medium`, ...). */
+export const nasaAssetUrl = (id: string) => `${NASA_API}/asset/${encodeURIComponent(id)}`;
+
+/** The NASA id in an images-assets URL (`.../image/{id}/{id}~large.jpg`), or null. */
+const nasaIdOf = (imageUrl: string): string | null => {
+  const m = /^https?:\/\/images-assets\.nasa\.gov\/image\/([^/]+)\//.exec(imageUrl);
+  return m ? decodeURIComponent(m[1]!) : null;
+};
+
+/** Renditions tried for a NASA photo, best first: large when it exists, else the original, else medium. */
+const NASA_RENDITIONS = ['large', 'orig', 'medium'] as const;
+
+/**
+ * The image URLs to download for a hit. NASA: only the renditions the item's asset manifest lists. Many items (JPL's PIA
+ * photos among them) have no `~large`, and the asset store answers a missing file with HTTP 403 (2026-11-30 audit: every
+ * NASA 403 was a `~large` that does not exist). When the manifest can't be read, the guessed URLs as before.
+ */
+async function sourcesOf(deps: RealDeps, h: Hit): Promise<string[]> {
+  const guessed = [h.imageUrl, ...(h.alt ?? [])];
+  if (h.provenance.kind !== 'nasa') return guessed;
+  const id = nasaIdOf(h.imageUrl);
+  if (!id) return guessed;
+  try {
+    const res = await deps.fetch(nasaAssetUrl(id), { headers: { 'user-agent': USER_AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = (await res.json()) as { collection?: { items?: Array<{ href?: unknown }> } };
+    const listed = (body.collection?.items ?? []).map((i) => (typeof i.href === 'string' ? i.href.replace(/^http:\/\//, 'https://') : '')).filter(Boolean);
+    const out: string[] = [];
+    for (const r of NASA_RENDITIONS) {
+      const url = listed.find((u) => u.toLowerCase().endsWith(`~${r}.jpg`));
+      if (url) out.push(url);
+    }
+    return out.length ? out : guessed;
+  } catch (err) {
+    deps.log?.(`real nasa ${id} asset list: ${errText(err)}, trying the usual files`);
+    return guessed;
+  }
+}
+
+/** Upright pixel height of a downloaded picture (0 when unreadable). */
+async function heightOf(bytes: Buffer): Promise<number> {
+  const m = await sharp(bytes).metadata();
+  return ((m.orientation ?? 1) >= 5 ? m.width : m.height) ?? 0;
 }
 
 /** A shared archives find as this file's hit: the reveal's provenance and what the source says about it. */
@@ -166,9 +213,17 @@ async function take(deps: RealDeps, name: string, h: Hit, c: Collect): Promise<v
     return;
   }
   const checkPicture = !!deps.used && (deps.used.phashes.length > 0 || deps.used.dhashes.length > 0);
-  for (const src of [h.imageUrl, ...(h.alt ?? [])]) {
+  for (const src of await sourcesOf(deps, h)) {
     try {
       const original = await getBytes(deps, src);
+      // A source that does not give the size (NASA) is checked here, as Commons and the bank are before download.
+      if (!h.height) {
+        const height = await heightOf(original);
+        if (height < MIN_HEIGHT) {
+          deps.log?.(`real ${name} ${src}: ${height} px tall (min ${MIN_HEIGHT}), skipped`);
+          continue;
+        }
+      }
       if (checkPicture) {
         const hashes = await (deps.hash ?? (await import('@/lib/photos/used-hash')).hashesOf)(original);
         const why = usedMatch(deps.used!, hashes);
