@@ -11,7 +11,7 @@ import { markPromoteUsed, readMoves, recordPromoteSkip, type MovesQuery } from '
 import { ringQueue } from '@/lib/social-hub/ring';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
 import { canSupersede, itemGoneSql, madeIsGone, type MadeForDate } from '@/lib/social-hub/reopen';
-import { quotaFromSlots } from '@/lib/social-hub/slots';
+import { quotaFromSlots, slotAheadOn } from '@/lib/social-hub/slots';
 import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
 
 /**
@@ -144,7 +144,9 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
   // The old row is marked superseded only once this run is sure to take the date (just before its own row).
   const reopen = prior.map((r) => r.id);
   if (prior.length) {
-    if (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await dramaMadeFor(db, day, reopen))) {
+    if (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await dramaMadeFor(db, day, reopen))
+        // Only while a slot of the date is still ahead: a day whose slots passed can't use a remake (a daytime restart).
+        || !(await slotAheadOn((t, p) => db.query(t, p) as never, 'reel_ai_drama', day, now))) {
       return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
     }
   } else if (Number(ran[0]?.failed ?? 0) >= NIGHT_TRIES) return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };

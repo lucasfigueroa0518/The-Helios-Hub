@@ -30,6 +30,7 @@ import { quotaFromSlots } from '@/lib/social-hub/slots';
 import { consoleFillLog, dailyFillOrQuota, reportFill, type DailyFill, type FillLog } from '@/lib/social-hub/fill';
 import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
 import { canSupersede, itemGoneSql, madeIsGone, type MadeForDate } from '@/lib/social-hub/reopen';
+import { slotAheadOn } from '@/lib/social-hub/slots';
 import { jobDaySql } from '@/lib/explainers/lead';
 import { markPromoteUsed, readMoves, recordPromoteSkip, type MovesQuery } from '@/lib/social-hub/moves-store';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
@@ -517,7 +518,9 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
   )).rows;
   // The old row is marked superseded only once this run is sure to take the date (just before its own row).
   const reopen = prior.map((r) => r.id);
-  if (prior.length && (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await explainersMadeFor(db, day)))) {
+  if (prior.length && (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await explainersMadeFor(db, day))
+      // Only while a slot of the date is still ahead: a day whose slots passed can't use a remake (a daytime restart).
+      || !(await slotAheadOn((t, p) => db.query(t, p) as never, 'explainers', day, deps.now ?? new Date())))) {
     return { status: 'skipped', reason: 'already_ran_today' };
   }
   // A failed read of the placements never stops the night: it fills the whole quota, as before the rule.
