@@ -2,18 +2,26 @@
 import { readUsedLedger, USED_PHOTO_DAYS, type LedgerReadOptions, type UsedLedger } from '@/lib/photos/used';
 import { RUN_HANG_BACKSTOP_INTERVAL } from '@/lib/content-runs/hang-guard';
 import type { HubQuery } from '@/lib/social-hub/db';
+import { itemGoneSql } from '@/lib/social-hub/reopen';
 
 export type PreviousPost = { nyDate: string; ideaIds: string[]; stories: Array<{ headline: string; body: string }> };
 
 /**
- * The last n posts that weren't rejected, newest first. Their stories feed the repeat check (spec §3.3).
- * `beforeNyDate` (a replay in the meme lab's LFD simulation) keeps only posts dated before that day.
+ * SQL: the lfd.posts row aliased `p` still counts as a made post. A rejected post doesn't, and neither does a post in
+ * review deleted or archived on the spine (the hub's delete, the 2026-11-29 purge; lib/social-hub/reopen.ts): it never
+ * went out, so its stories are not used. A published post stays used even if its spine item is deleted later.
+ */
+export const LFD_POST_LIVE_SQL = `p.status <> 'rejected' AND NOT (p.status = 'review' AND ${itemGoneSql('last_few_days', 'p.id::text')})`;
+
+/**
+ * The last n posts that weren't rejected (or deleted on the spine before going out), newest first. Their stories feed
+ * the repeat check (spec §3.3). `beforeNyDate` (a replay in the meme lab's LFD simulation) keeps only posts dated before that day.
  */
 export async function previousPosts(q: HubQuery, n: number, beforeNyDate?: string): Promise<PreviousPost[]> {
   const { rows } = await q<{ ny_date: string; idea_ids: string[]; stories: Array<{ headline: string; body: string }> }>(
     beforeNyDate
-      ? `SELECT ny_date::text AS ny_date, idea_ids, stories FROM lfd.posts WHERE status <> 'rejected' AND ny_date < $2::date ORDER BY ny_date DESC, created_at DESC LIMIT $1`
-      : `SELECT ny_date::text AS ny_date, idea_ids, stories FROM lfd.posts WHERE status <> 'rejected' ORDER BY ny_date DESC, created_at DESC LIMIT $1`,
+      ? `SELECT ny_date::text AS ny_date, idea_ids, stories FROM lfd.posts p WHERE ${LFD_POST_LIVE_SQL} AND ny_date < $2::date ORDER BY ny_date DESC, created_at DESC LIMIT $1`
+      : `SELECT ny_date::text AS ny_date, idea_ids, stories FROM lfd.posts p WHERE ${LFD_POST_LIVE_SQL} ORDER BY ny_date DESC, created_at DESC LIMIT $1`,
     beforeNyDate ? [n, beforeNyDate] : [n],
   );
   return rows.map((r) => ({ nyDate: r.ny_date, ideaIds: r.idea_ids, stories: r.stories.map((s) => ({ headline: s.headline, body: s.body })) }));

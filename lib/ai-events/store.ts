@@ -1,6 +1,7 @@
 /** ai_events.runs and ai_events.posts reads and writes (plan M4; the lib/lfd/store.ts patterns). */
 import { RUN_HANG_BACKSTOP_INTERVAL } from '@/lib/content-runs/hang-guard';
 import type { HubQuery } from '@/lib/social-hub/db';
+import { itemGoneSql } from '@/lib/social-hub/reopen';
 
 import type { CityPicks } from './types';
 
@@ -114,18 +115,37 @@ export type WeekPost = {
 };
 
 /**
- * The week's post that is not rejected, or null (at most one per city, AE-29). `metro` names the
- * city; without it, any of the week's posts.
+ * SQL: the ai_events.posts row aliased `p` is a post in review whose spine item is deleted or archived (the hub's
+ * delete, the 2026-11-29 purge; lib/social-hub/reopen.ts). It never went out, so it doesn't hold its week.
+ */
+export const AI_EVENTS_POST_GONE_SQL = `(p.status = 'review' AND ${itemGoneSql('ai_events', 'p.id::text')})`;
+
+/**
+ * The week's post that is not rejected (nor deleted on the spine before going out), or null (at most one per city,
+ * AE-29). `metro` names the city; without it, any of the week's posts.
  */
 export async function weekPost(q: HubQuery, weekKey: string, metro?: string): Promise<WeekPost | null> {
   const { rows } = await q<{ id: string; slug: string; status: WeekPost['status']; hook: string; look: string; render_version: number }>(
-    `SELECT id::text AS id, slug, status, hook, look, render_version FROM ai_events.posts
-      WHERE week_key = $1 AND status <> 'rejected' AND ($2::text IS NULL OR metro = $2)
+    `SELECT id::text AS id, slug, status, hook, look, render_version FROM ai_events.posts p
+      WHERE week_key = $1 AND status <> 'rejected' AND NOT ${AI_EVENTS_POST_GONE_SQL} AND ($2::text IS NULL OR metro = $2)
       ORDER BY created_at DESC LIMIT 1`,
     [weekKey, metro ?? null],
   );
   const r = rows[0];
   return r ? { id: r.id, slug: r.slug, status: r.status, hook: r.hook, look: r.look, renderVersion: Number(r.render_version) } : null;
+}
+
+/**
+ * Marks the week's posts that are gone on the spine (AI_EVENTS_POST_GONE_SQL) rejected in ai_events.posts, as the
+ * hub's Archive would, so a remade post for the week and city clears the one-per-week-city index (AE-29). Returns how many.
+ */
+export async function rejectSpineGonePosts(q: HubQuery, weekKey: string): Promise<number> {
+  const { rows } = await q<{ id: string }>(
+    `UPDATE ai_events.posts p SET status = 'rejected', updated_at = now()
+      WHERE p.week_key = $1 AND ${AI_EVENTS_POST_GONE_SQL} RETURNING p.id::text AS id`,
+    [weekKey],
+  );
+  return rows.length;
 }
 
 /**

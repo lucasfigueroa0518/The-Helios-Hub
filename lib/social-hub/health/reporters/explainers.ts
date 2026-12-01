@@ -1,6 +1,6 @@
 import type { HubQuery } from '@/lib/social-hub/db';
 import { reasonFor } from '@/lib/social-hub/health/reasons';
-import { emptyReport, funnelFrom, publishingFor, withPublishing, type ReportContext, type Reporter } from '@/lib/social-hub/health/reporters/shared';
+import { emptyReport, funnelFrom, goneFailures, goneRefs, publishingFor, withPublishing, type ReportContext, type Reporter } from '@/lib/social-hub/health/reporters/shared';
 import { cycleBounds } from '@/lib/social-hub/health/time';
 import type { FailureEvent } from '@/lib/social-hub/health/types';
 
@@ -46,7 +46,11 @@ export function makeExplainersReporter(hubQ?: HubQuery) {
         severity: 'failed', rawError: j.error ?? undefined, spentUsd: j.spend, item: { kind: 'job', id: j.id, label: `Render ${j.id.slice(0, 8)}` },
       });
     }
-    const made = jobs.filter((j) => j.status === 'ok').length;
+    // A render deleted or rejected in the hub is not made (lib/social-hub/reopen.ts): it can't post.
+    const ok = jobs.filter((j) => j.status === 'ok');
+    const gone = await goneRefs(hubQ ?? q, 'explainers', ok.map((j) => j.id));
+    failures.push(...goneFailures('explainers', night, ok.filter((j) => gone.has(j.id)).map((j) => ({ id: j.id, at: j.at, label: `Render ${j.id.slice(0, 8)}`, kind: 'job' }))));
+    const made = ok.length - gone.size;
     const generated = cycles.reduce((n, c) => n + c.generated, 0);
     const pool = cycles.reduce((n, c) => n + c.pool, 0);
     const base = {

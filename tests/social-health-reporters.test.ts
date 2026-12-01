@@ -119,10 +119,10 @@ test('carousels: made from run posts, pipeline-fault set-asides are failures, sh
 test('stories: failed set is a failure, watch-reached skip is a cap warning; each Stories-format type reports its own sets (SS-1)', async () => {
   const { pg, query } = await openHubTestDb();
   await pg.exec(`
-    INSERT INTO stories.sets (series, ny_date, trigger, style, status, error, spend_usd) VALUES
-      ('morning_download', '2026-10-13', 'auto', 'polished', 'failed', 'Request timed out', 0.4),
-      ('ai_trivia', '2026-10-15', 'auto', 'polished', 'skipped', 'monthly watch reached (25)', 0),
-      ('ai_trivia', '2026-10-13', 'auto', 'polished', 'failed', 'made by an earlier night', 0);
+    INSERT INTO stories.sets (series, ny_date, trigger, style, status, error, spend_usd, created_at) VALUES
+      ('morning_download', '2026-10-13', 'auto', 'polished', 'failed', 'Request timed out', 0.4, '2026-10-13T08:00:00Z'),
+      ('ai_trivia', '2026-10-15', 'auto', 'polished', 'skipped', 'monthly watch reached (25)', 0, '2026-10-13T08:00:00Z'),
+      ('ai_trivia', '2026-10-13', 'auto', 'polished', 'failed', 'made by an earlier night', 0, '2026-10-11T08:00:00Z');
   `);
   const md = await reportStories(query, { night: NIGHT, posting: posting({ type: 'stories', perDay: null, days: [0, 1, 2, 3, 4, 5, 6] } as never), now: NOW });
   assert.equal(md.made, 0);
@@ -138,8 +138,8 @@ test('stories: failed set is a failure, watch-reached skip is a cap warning; eac
 test('stories: a 402 out-of-credits failure has its own cause, not "unrecognized error"', async () => {
   const { pg, query } = await openHubTestDb();
   await pg.exec(`
-    INSERT INTO stories.sets (series, ny_date, trigger, style, status, error, spend_usd) VALUES
-      ('morning_download', '2026-10-13', 'auto', 'polished', 'failed', '402 Your organization has no available TypeSafe API credits. Please add more credits and/or set up auto-reload at https://console.typesafe.ai/settings/billing', 0);
+    INSERT INTO stories.sets (series, ny_date, trigger, style, status, error, spend_usd, created_at) VALUES
+      ('morning_download', '2026-10-13', 'auto', 'polished', 'failed', '402 Your organization has no available TypeSafe API credits. Please add more credits and/or set up auto-reload at https://console.typesafe.ai/settings/billing', 0, '2026-10-13T08:00:00Z');
   `);
   const r = await reportStories(query, { night: NIGHT, posting: posting({ type: 'stories', perDay: null, days: [0, 1, 2, 3, 4, 5, 6] } as never), now: NOW });
   assert.equal(r.failures[0]?.reason, 'out_of_credits');
@@ -148,8 +148,8 @@ test('stories: a 402 out-of-credits failure has its own cause, not "unrecognized
 test('stories: a built set still waiting on a person is built, with a visible heads-up that it cannot post yet', async () => {
   const { pg, query } = await openHubTestDb();
   await pg.exec(`
-    INSERT INTO stories.sets (series, ny_date, trigger, style, status, flagged, spend_usd) VALUES
-      ('morning_download', '2026-10-13', 'auto', 'polished', 'ready', true, 0.1);
+    INSERT INTO stories.sets (series, ny_date, trigger, style, status, flagged, spend_usd, created_at) VALUES
+      ('morning_download', '2026-10-13', 'auto', 'polished', 'ready', true, 0.1, '2026-10-13T08:00:00Z');
   `);
   const r = await reportStories(query, { night: NIGHT, posting: posting({ type: 'stories', perDay: null, days: [0, 1, 2, 3, 4, 5, 6] } as never), now: NOW });
   assert.equal(r.made, 1, 'it was built');
@@ -157,6 +157,66 @@ test('stories: a built set still waiting on a person is built, with a visible he
   assert.ok(waiting, 'the heads-up is there');
   assert.equal(waiting!.severity, 'warning');
   assert.match(waiting!.rawError ?? '', /flagged/);
+});
+
+test('stories: a set the night built for an earlier empty date counts for that night, not for night + lead (Didn\'t run misreport)', async () => {
+  const { pg, query } = await openHubTestDb();
+  // Tuesday's night filled Wednesday (the earliest empty Trivia date), not Thursday.
+  await pg.exec(`
+    INSERT INTO stories.sets (series, ny_date, trigger, style, status, spend_usd, created_at) VALUES
+      ('ai_trivia', '2026-10-14', 'auto', 'polished', 'approved', 0.2, '2026-10-13T08:00:00Z');
+  `);
+  const r = await makeStoriesReporter('ai_trivia')(query, { night: NIGHT, posting: posting({ type: 'ai_trivia', perDay: null, days: [0, 1, 4] } as never), now: NOW });
+  assert.equal(r.ran, true);
+  assert.equal(r.made, 1);
+  assert.equal(r.ready, 1, 'approved: it covers its slot');
+  assert.equal(typeVerdict(r, 'worked').tone, 'worked');
+});
+
+test('stories: a set deleted or rejected in the hub is not made and covers no slot', async () => {
+  const { pg, query } = await openHubTestDb();
+  await pg.exec(`
+    INSERT INTO stories.sets (id, series, ny_date, trigger, style, status, spend_usd, created_at) VALUES
+      ('00000000-0000-0000-0000-00000000aa01', 'morning_download', '2026-10-13', 'auto', 'polished', 'ready', 0.1, '2026-10-13T08:00:00Z');
+    INSERT INTO social_hub.content_items (vertical, format, native_ref, deleted_at) VALUES ('stories', 'story', '00000000-0000-0000-0000-00000000aa01', '2026-10-13T09:00:00Z');
+  `);
+  const r = await reportStories(query, { night: NIGHT, posting: posting({ type: 'stories', perDay: null, days: [0, 1, 2, 3, 4, 5, 6] } as never), now: NOW });
+  assert.equal(r.ran, true);
+  assert.equal(r.made, 0);
+  assert.equal(r.ready, 0);
+  assert.ok(r.failures.some((f) => f.reason === 'gone_in_hub'));
+  const v = typeVerdict(r, 'worked');
+  assert.equal(v.tone, 'failed');
+  assert.notEqual(v.checks.find((c) => c.id === 'ready')!.note, '1 of 1 slots covered');
+});
+
+test('stories: built but not approved on its own day is made, not covered (yellow, not "worked")', async () => {
+  const { pg, query } = await openHubTestDb();
+  await pg.exec(`
+    INSERT INTO stories.sets (series, ny_date, trigger, style, status, spend_usd, created_at) VALUES
+      ('morning_download', '2026-10-13', 'auto', 'polished', 'ready', 0.1, '2026-10-13T08:00:00Z');
+  `);
+  const r = await reportStories(query, { night: NIGHT, posting: posting({ type: 'stories', perDay: null, days: [0, 1, 2, 3, 4, 5, 6] } as never), now: NOW });
+  assert.equal(r.made, 1);
+  assert.equal(r.ready, 0);
+  const v = typeVerdict(r, 'worked');
+  assert.equal(v.tone, 'short');
+  assert.equal(v.checks.find((c) => c.id === 'ready')!.note, '0 of 1 slots covered');
+});
+
+test('explainers: a render deleted in the hub is not made', async () => {
+  const { pg, query } = await openHubTestDb();
+  await pg.exec(`
+    INSERT INTO explainers.topics (id, title, scope, source_url, origin, status, audience_fit, teachability_45s, analogy_potential, visual_potential, accuracy_under_simplification, hook_strength, weighted_score)
+      VALUES ('00000000-0000-0000-0000-0000000000e3', 'Queues', NULL, NULL, 'generated', 'queued', 3, 3, 3, 3, 3, 3, 70);
+    INSERT INTO explainers.jobs (id, topic_id, status, stage, trigger, mode, spend_usd, spend_cap_usd, capped, error, orchestrator_model, frame_worker_model, requested_at, finished_at) VALUES
+      ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000e3', 'ok', 'done', 'auto', 'production', 1, 5, false, NULL, 'claude-opus-5-5', 'claude-sonnet-5-5', '2026-10-13T06:00:00Z', '2026-10-13T06:40:00Z'),
+      ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000e3', 'ok', 'done', 'auto', 'production', 1, 5, false, NULL, 'claude-opus-5-5', 'claude-sonnet-5-5', '2026-10-13T06:01:00Z', '2026-10-13T06:41:00Z');
+    INSERT INTO social_hub.content_items (vertical, format, native_ref, deleted_at) VALUES ('explainers', 'reel', '00000000-0000-0000-0000-0000000000f3', '2026-10-13T09:00:00Z');
+  `);
+  const r = await reportExplainers(query, { night: NIGHT, posting: posting({ type: 'explainers', perDay: 2 }), now: NOW });
+  assert.equal(r.made, 1);
+  assert.ok(r.failures.some((f) => f.reason === 'gone_in_hub' && f.item?.id === '00000000-0000-0000-0000-0000000000f3'));
 });
 
 test('feed staleness counts distinct days, not rows', async () => {

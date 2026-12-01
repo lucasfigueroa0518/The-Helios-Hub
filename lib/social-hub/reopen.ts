@@ -22,7 +22,11 @@ const IN_FLIGHT = new Set(['requested', 'queued', 'running']);
 /** Job statuses that mean the render will never exist. */
 const DEAD = new Set(['failed', 'killed']);
 
-/** Pure. True when the night made or placed something for the date and none of it can still post. */
+/**
+ * Pure. True when the night made or placed something for the date and none of it can still post (archived, deleted or
+ * failed). A night that made nothing keeps its date: a finished run with nothing made is also how a date reads as done
+ * (a forced run, a quota met), and the run rows do not say which. The caller still checks the date's quota and caps.
+ */
 export function madeIsGone(made: readonly MadeForDate[]): boolean {
   if (!made.length) return false;
   return made.every((m) => {

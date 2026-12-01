@@ -515,12 +515,10 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
       WHERE ny_date = $1::date AND status IN ('running', 'ok')${supersede ? ' AND superseded_at IS NULL' : ''}`,
     [day],
   )).rows;
-  if (prior.length) {
-    if (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await explainersMadeFor(db, day))) {
-      return { status: 'skipped', reason: 'already_ran_today' };
-    }
-    await db.query(`UPDATE explainers.idea_cycles SET superseded_at = now() WHERE id = ANY($1::uuid[])`, [prior.map((r) => r.id)]);
-    (deps.event ?? consoleEvent)('date_reopened', { vertical: 'explainers', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
+  // The old row is marked superseded only once this run is sure to take the date (just before its own row).
+  const reopen = prior.map((r) => r.id);
+  if (prior.length && (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await explainersMadeFor(db, day)))) {
+    return { status: 'skipped', reason: 'already_ran_today' };
   }
   // A failed read of the placements never stops the night: it fills the whole quota, as before the rule.
   const fill = await dailyFillOrQuota(
@@ -531,6 +529,8 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
     (error) => fillLog('fill_failed', { vertical: 'explainers', nyDate: day, error: error instanceof Error ? error.message : String(error) }),
     lead > 0 ? { lead } : {},
   );
+  // A reopened date whose quota is met after all (a person placed one) stays the earlier night's, quietly.
+  if (reopen.length && fill.making < 1) return { status: 'skipped', reason: 'already_ran_today' };
   reportFill(fill, fillLog, { dailyRenderCap: settings.daily_render_cap });
   if (fill.making < 1) return { status: 'skipped', reason: 'quota_filled', fill };
 
@@ -543,6 +543,10 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
   const gate = await cycleRetryGate(db, day, deps.now);
   if (!gate.run) return { status: 'skipped', reason: gate.reason };
 
+  if (reopen.length) {
+    await db.query(`UPDATE explainers.idea_cycles SET superseded_at = now() WHERE id = ANY($1::uuid[])`, [reopen]);
+    (deps.event ?? consoleEvent)('date_reopened', { vertical: 'explainers', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
+  }
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO explainers.idea_cycles (status, mode, ny_date, started_at)
      VALUES ('running', $1, $2::date, $3)

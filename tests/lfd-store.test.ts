@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { finishRun, insertPost, previousPosts, recentPhotoUrls, startRun, usedIdeaIds } from '@/lib/lfd/store';
+import { lfdItemId } from '@/lib/lfd/items';
+import { deleteItem, rejectItem } from '@/lib/social-hub/spine';
 import { SlideImagesFailed, storeSlideJpegs } from '@/lib/social/overnight/slides';
 
 import { openHubTestDb } from './fixtures/social-hub/pglite';
@@ -26,6 +28,27 @@ test('rejected posts do not count as previous posts', async () => {
   const id = await insertPost(query, { runId: null, slug: 'lfd-x', nyDate: '2026-10-09', ideaIds: ['a'], stories: [], render: {}, caption: 'c', slideObjects: [], fitProblems: [], short: false });
   await query(`UPDATE lfd.posts SET status = 'rejected' WHERE id = $1`, [id]);
   assert.deepEqual(await previousPosts(query, 2), []);
+});
+
+test('a post in review deleted or archived on the spine (the 11-29 purge) is not a previous post; a published one still is', async () => {
+  const { query } = await openHubTestDb();
+  const post = (slug: string, nyDate: string, ideaIds: string[]) =>
+    insertPost(query, { runId: null, slug, nyDate, ideaIds, stories: [{ headline: slug, body: 'x' }], render: {}, caption: 'c', slideObjects: [], fitProblems: [], short: false });
+  const kept = await post('lfd-2026-11-20', '2026-11-20', ['kept']);
+  const published = await post('lfd-2026-11-22', '2026-11-22', ['published']);
+  const deleted = await post('lfd-2026-11-25', '2026-11-25', ['deleted']);
+  const archived = await post('lfd-2026-11-27', '2026-11-27', ['archived']);
+  await query(`UPDATE lfd.posts SET status = 'published' WHERE id = $1`, [published]);
+  assert.ok(await deleteItem(query, (await lfdItemId(query, deleted))!, 'purge-2026-11-29'));
+  await rejectItem(query, (await lfdItemId(query, archived))!, 'someone');
+  // A published post whose spine item is deleted afterwards still went out: its stories stay used.
+  await query(`UPDATE social_hub.content_items SET deleted_at = now() WHERE id = $1`, [(await lfdItemId(query, published))!]);
+  await lfdItemId(query, kept);
+
+  const prev = await previousPosts(query, 2);
+  assert.deepEqual(prev.map((p) => p.nyDate), ['2026-11-22', '2026-11-20']);
+  assert.deepEqual([...usedIdeaIds(prev)].sort(), ['kept', 'published']);
+  assert.deepEqual((await previousPosts(query, 5, '2026-11-26')).map((p) => p.nyDate), ['2026-11-22', '2026-11-20']);
 });
 
 test('recent photo urls read the CI-32 ledger: published rows of the last 20 days', async () => {

@@ -141,12 +141,12 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
     `SELECT id::text AS id, status FROM reel_ai_drama.nights WHERE ny_date = $1::date AND status IN ('running', 'ok')${live}`,
     [day],
   )).rows;
+  // The old row is marked superseded only once this run is sure to take the date (just before its own row).
+  const reopen = prior.map((r) => r.id);
   if (prior.length) {
-    if (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await dramaMadeFor(db, day, prior.map((r) => r.id)))) {
+    if (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await dramaMadeFor(db, day, reopen))) {
       return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
     }
-    await db.query(`UPDATE reel_ai_drama.nights SET superseded_at = now() WHERE id = ANY($1::uuid[])`, [prior.map((r) => r.id)]);
-    log('date_reopened', { vertical: 'reel_ai_drama', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
   } else if (Number(ran[0]?.failed ?? 0) >= NIGHT_TRIES) return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
 
   // A failed slot read throws (ruling P2); a failed read of placements fills the whole quota. Lead time: every booking
@@ -160,6 +160,8 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
     (error) => log('fill_failed', { nyDate: day, error: error instanceof Error ? error.message : String(error) }),
     { lead: leadDaysFor('reel_ai_drama') },
   );
+  // A reopened date whose quota is met after all (a person placed one) stays the earlier night's, quietly.
+  if (reopen.length && fill.making < 1) return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
   if (fill.making < 1) {
     await writeSkipped(db, day, 'quota_filled', quota);
     return { nyDate: day, status: 'skipped', reason: 'quota_filled' };
@@ -187,6 +189,10 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
     return { nyDate: day, status: 'skipped', reason: 'pool_empty' };
   }
 
+  if (reopen.length) {
+    await db.query(`UPDATE reel_ai_drama.nights SET superseded_at = now() WHERE id = ANY($1::uuid[])`, [reopen]);
+    log('date_reopened', { vertical: 'reel_ai_drama', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
+  }
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO reel_ai_drama.nights (ny_date, status, quota) VALUES ($1::date, 'running', $2) ON CONFLICT DO NOTHING RETURNING id`,
     [day, quota],
