@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { aheadParam, AHEAD_DAYS } from '@/components/social-hub/content/ContentScreen';
-import { nightFor } from '@/components/social-hub/content/TodayStrip';
+import { aheadLine, makingFor, nightFor } from '@/components/social-hub/content/TodayStrip';
 import { reelPosts } from '@/lib/social-hub/adapters/reels';
 import type { HubIdea, HubPost } from '@/lib/social-hub/types';
 import { allQuotaCandidates, quotaCandidates, type QuotaCandidate } from '@/lib/social-hub/views/day-rank';
@@ -101,4 +101,20 @@ test('a later day uses its own slot count, not today’s (2026-11-29: Tuesday’
   const data = { posts: [reelFor(3, D2)], ideas: IDEAS, dayQuotas: quotas };
   assert.deepEqual(shape(quotaCandidates(data, 'reels', NOW, D2)), [['REEL 3', null], [null, null]], 'the made reel, then an open slot');
   assert.deepEqual(quotaCandidates(data, 'reels', NOW), [], 'today still has none');
+});
+
+test('a later day is never "not made": once its steady night passed, tonight can still make it; a render in flight says so', () => {
+  // Mon 2026-11-30 9:50 PM New York, looking at Tue 12-01 (2026-11-30 UI showed "Yesterday's run made nothing" here).
+  const now = new Date('2026-12-01T02:50:00Z');
+  const slot = (vertical: QuotaCandidate['vertical'], seriesId?: string): QuotaCandidate => ({ vertical, idea: null, post: null, locked: false, rank: null, moved: null, ...(seriesId ? { seriesId, series: seriesId } : {}) });
+  assert.equal(aheadLine(slot('field_notes'), '2026-12-01', now, null), 'Tonight’s run can still make it.');
+  assert.equal(aheadLine(slot('stories', 't0480:morning_download'), '2026-12-01', now, null), 'Tonight’s run makes it.', 'lead 0: unchanged');
+  assert.equal(aheadLine(slot('reels'), '2026-12-03', now, null), 'Tonight’s run makes it.', 'lead 2: Thursday’s steady night is tonight');
+  assert.equal(aheadLine(slot('reels'), '2026-12-02', now, null), 'Tonight’s run can still make it.', 'its steady night was this morning');
+  const running = { id: 'j', label: 'x', state: 'running' as const, stage: null, error: null, topicId: null, requestedAt: '', startedAt: '', typicalSeconds: null, forDate: '2026-12-01' };
+  const runs = { carousels: [], stories: [], explainers: [], reel_ai_drama: [running] };
+  assert.equal(makingFor(slot('reel_ai_drama'), '2026-12-01', runs), running);
+  assert.equal(makingFor(slot('reel_ai_drama'), '2026-12-03', runs), null, 'a render for another day is not this card’s');
+  assert.equal(makingFor(slot('field_notes'), '2026-12-01', runs), null);
+  assert.equal(aheadLine(slot('reel_ai_drama'), '2026-12-01', now, running), 'Being made now.');
 });
