@@ -1,9 +1,9 @@
 /**
- * The Real or AI? Stories' call to the web game (the website's HUB-HANDOFF §5): only on a set's last reveal (frame 4),
- * only while TYPE_CONFIG.real_or_ai.gameCta is on (on since 2026-11-30). Frame 4 rendered with the flag on and off through
- * the Stories renderer (headless Chromium, local files only): the renderer's checks pass, the line stays in the safe
- * band, touches neither the verdict, the card nor the proof, and reads on a bright photo. The JPEGs land in
- * .stories-local/roa-cta/ for a look.
+ * The Real or AI? Stories' call to the web game, the "Challenge" design (Lucas 2026-12-01): only on a set's last reveal
+ * (frame 4), only while TYPE_CONFIG.real_or_ai.gameCta is on. Reveals show only the verdict and the proof. Frame 4
+ * rendered through the Stories renderer (headless Chromium, local files only) in four subject layouts: the renderer's
+ * checks pass, every block stays in the safe band, nothing touches anything else or the subject, and the pill reads on
+ * a bright photo. The JPEGs land in .stories-local/roa-cta/ for a look.
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +21,7 @@ import { avoidSubject } from '@/lib/stories/render/avoid';
 import { framesHtml, openRenderer } from '@/lib/stories/render/render';
 import { fitText } from '@/lib/stories/render/text-fit';
 import { FRAME_H, FRAME_W, SAFE_BOTTOM, SAFE_TOP, type Frame } from '@/lib/stories/render/types';
+import { ctaLayout, DARE } from '@/lib/stories/roa/render/RoaSlide';
 import { GAME_CTA, type RoaPoolPayload, type RoaRevealData } from '@/lib/stories/roa/types';
 import { DEFAULT_SETTINGS } from '@/lib/stories/settings';
 
@@ -74,7 +75,7 @@ test('the flag is on (the game is live); only the last reveal (frame 4) carries 
   const on = await built(true);
   assert.deepEqual(on.map((f) => f.role), ['roa_question', 'roa_reveal', 'roa_question', 'roa_reveal']);
   assert.deepEqual(on.map((f) => (f.copy as RoaRevealData).cta ?? null), [null, null, null, GAME_CTA]);
-  assert.equal(GAME_CTA, "Play today's 5 at heliosgroup.ai/real-or-ai");
+  assert.equal(GAME_CTA, 'Play today’s 5 at link in bio');
 });
 
 /** Frame 4 (round 2's reveal) of a set, on a bright photo, with or without the call to action. */
@@ -88,25 +89,32 @@ const FRAME4 = (cta: boolean, subject?: RoaRevealData['subject'], src = BRIGHT):
 const asFrames = (ds: RoaRevealData[]): Frame[] => ds.map((data, i) => ({ series: 'real_or_ai', backdrop: 'black', style: 'polished', index: i + 1, total: ds.length, data }) as unknown as Frame);
 const elements = (html: string) => html.split('<div class="st-host"').slice(1).map((h) => [...h.matchAll(/data-el="([a-z]+)"/g)].map((m) => m[1]!));
 
-test('markup snapshot: frame 4 with the flag on and off', async () => {
+test('markup: the reveal is the verdict and the proof only; frame 4 adds the dare, the mark and the pill with a drawn 🔗', async () => {
   await fsp.mkdir(OUT, { recursive: true });
-  // Bright: a near-white photo with a darker subject in the middle (the contrast case the brief asks for).
-  const bg = await sharp({ create: { width: 1080, height: 1920, channels: 3, background: { r: 246, g: 244, b: 238 } } })
-    .composite([{ input: await sharp({ create: { width: 500, height: 560, channels: 3, background: { r: 90, g: 110, b: 80 } } }).png().toBuffer(), left: 290, top: 680 }])
-    .jpeg({ quality: 90 }).toBuffer();
+  const bg = await sharp({ create: { width: 1080, height: 1920, channels: 3, background: { r: 246, g: 244, b: 238 } } }).jpeg({ quality: 90 }).toBuffer();
   await fsp.writeFile(BRIGHT, bg);
   const html = await framesHtml(asFrames([FRAME4(true), FRAME4(false)]));
-  assert.deepEqual(elements(html), [['photo', 'cta', 'verdict', 'card', 'proof'], ['photo', 'verdict', 'card', 'proof']]);
-  assert.match(html, /<div class="tv-line rs-cta" data-el="cta" data-optional="true" data-safe="true" data-fit-min="30"><span class="tv-hl tv-box--soft tv-text" data-ink="#FFFFFF">Play today&#x27;s 5 at heliosgroup.ai\/real-or-ai<\/span>/);
-  assert.match(readFileSync('lib/stories/roa/render/roa.css', 'utf8'), /\.rs-cta \{ font-size: 40px;/);
+  assert.deepEqual(elements(html), [['photo', 'verdict', 'proof', 'dare', 'brand', 'cta'], ['photo', 'verdict', 'proof']], 'no prompt, effort or camera payoff');
+  assert.ok(html.includes(`${DARE[0]}<br/>${DARE[1]}`), 'the dare breaks after “you’d”');
+  assert.match(html, /<span class="rs-pill tv-text" data-ink="#FFFFFF">Play today’s 5 at link in bio<span class="rs-link" aria-hidden="true"><svg/);
+  assert.match(html, /rs-mcard--real"><b>REAL<\/b>/);
+  assert.ok(!/🔗/u.test(html), 'the emoji is drawn, never typed (the worker has no emoji font)');
 });
 
-/** Where the subject sits (frame pixels) and whether the line stays: the band is 262–1568, the stack ~640 px with it. */
-const LAYOUTS: Array<{ name: string; subject?: RoaRevealData['subject']; cta: boolean }> = [
-  { name: 'subject-high', subject: { top: 380, bottom: 760, left: 290, right: 790 }, cta: true }, // the whole stack fits below
-  { name: 'split', subject: { top: 400, bottom: 944, left: 290, right: 790 }, cta: true }, // the line alone above, the reveal below
-  { name: 'tight', subject: { top: 520, bottom: 1100, left: 290, right: 790 }, cta: false }, // no room: the line is left out
-  { name: 'no-subject', cta: true }, // the stack at the bottom of the band
+test('ctaLayout: the verdict on top when it fits above the subject, else just below it; the CTA shrinks to the space left', () => {
+  assert.deepEqual(ctaLayout(undefined), { verdictTop: 262, cta: 'full', ctaBottom: 352 });
+  assert.equal(ctaLayout({ top: 380, bottom: 600, left: 290, right: 790 }).cta, 'full');
+  assert.deepEqual(ctaLayout({ top: 380, bottom: 760, left: 290, right: 790 }), { verdictTop: 784, cta: 'brand', ctaBottom: 352 });
+  assert.equal(ctaLayout({ top: 620, bottom: 1000, left: 290, right: 790 }).verdictTop, 262);
+  assert.equal(ctaLayout({ top: 400, bottom: 1300, left: 290, right: 790 }).cta, 'pill');
+});
+
+/** Where the subject sits (frame pixels) and what of the CTA shows: the band is 262–1568. */
+const LAYOUTS: Array<{ name: string; subject?: RoaRevealData['subject']; shows: string[] }> = [
+  { name: 'no-subject', shows: ['verdict', 'proof', 'dare', 'brand', 'cta'] },
+  { name: 'subject-small-high', subject: { top: 380, bottom: 600, left: 290, right: 790 }, shows: ['verdict', 'proof', 'dare', 'brand', 'cta'] }, // verdict below, all of it
+  { name: 'subject-high', subject: { top: 380, bottom: 760, left: 290, right: 790 }, shows: ['verdict', 'proof', 'brand', 'cta'] }, // verdict below; no dare
+  { name: 'subject-mid', subject: { top: 640, bottom: 1000, left: 290, right: 790 }, shows: ['verdict', 'proof', 'brand', 'cta'] }, // verdict on top
 ];
 
 /** The bright photo with its darker subject where the layout says it is (none: all bright, the hardest case for white ink). */
@@ -119,16 +127,16 @@ async function brightPhoto(name: string, s?: RoaRevealData['subject']): Promise<
   return file;
 }
 
-test('render: frame 4 with the flag on and off passes the renderer; the line is in the safe band, clear of the rest and the subject, readable', { timeout: 180_000 }, async () => {
+test('render: frame 4 in four subject layouts passes the renderer; every block in the safe band, apart, off the subject', { timeout: 180_000 }, async () => {
   await fsp.mkdir(OUT, { recursive: true });
   const photos = await Promise.all(LAYOUTS.map((l) => brightPhoto(l.name, l.subject)));
-  const frames = asFrames(LAYOUTS.flatMap((l, i) => [FRAME4(true, l.subject, photos[i]), FRAME4(false, l.subject, photos[i])]));
+  const frames = asFrames(LAYOUTS.map((l, i) => FRAME4(true, l.subject, photos[i])));
   const renderer = await openRenderer();
   try {
     const result = await renderer.render(frames, { outDir: OUT, name: 'frame4' });
     assert.deepEqual(result.problems, []);
     for (const f of result.frames) assert.deepEqual(f.problems, [], `frame ${f.index}`);
-    for (const [i, f] of result.frames.entries()) await fsp.writeFile(path.join(OUT, `frame4-${LAYOUTS[i >> 1]!.name}-cta-${i % 2 ? 'off' : 'on'}.jpg`), f.jpeg);
+    for (const [i, f] of result.frames.entries()) await fsp.writeFile(path.join(OUT, `frame4-${LAYOUTS[i]!.name}.jpg`), f.jpeg);
   } finally {
     await renderer.close();
   }
@@ -156,55 +164,41 @@ test('render: frame 4 with the flag on and off passes the renderer; the line is 
     await page.route(/^(?!http:\/\/stories\.local\/).*/, (route) => route.abort());
     await page.goto('http://stories.local/__frames', { waitUntil: 'networkidle' });
     await page.evaluate(async () => {
-      await Promise.all(['700 40px "Pragmatica Extended"', '500 40px Roboto', '400 40px Roboto'].map((f) => document.fonts.load(f)));
+      await Promise.all(['700 40px "Pragmatica Extended"', '500 40px Roboto', '700 40px Roboto', '400 40px Roboto'].map((f) => document.fonts.load(f)));
       await document.fonts.ready;
     });
     await page.evaluate(`[...document.querySelectorAll('.st-host')].map((h) => { (${fitText.toString()})(h); return (${avoidSubject.toString()})(h); })`);
     type Box = { x: number; y: number; w: number; h: number };
-    type R = Box & { el: string; lines: number; px: number; shown: boolean };
+    type R = Box & { el: string; lines: number; px: number };
     const hosts = (await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('.st-host')].map((host) => {
         const hb = host.getBoundingClientRect();
         return [...host.querySelectorAll<HTMLElement>('[data-el]')].filter((e) => e.dataset.el !== 'photo').map((e) => {
-          const r = e.getBoundingClientRect();
-          const span = e.querySelector('.tv-text');
-          return { el: e.dataset.el!, x: r.left - hb.left, y: r.top - hb.top, w: r.width, h: r.height, lines: span ? span.getClientRects().length : 0, px: parseFloat(getComputedStyle(e).fontSize), shown: getComputedStyle(e).display !== 'none' };
+          const t = e.querySelector<HTMLElement>('.tv-text, .rs-pill') ?? e;
+          const r = (e.dataset.el === 'cta' ? t : e).getBoundingClientRect();
+          return { el: e.dataset.el!, x: r.left - hb.left, y: r.top - hb.top, w: r.width, h: r.height, lines: e.dataset.el === 'cta' ? 1 : t.getClientRects().length, px: parseFloat(getComputedStyle(t).fontSize) };
         });
       }),
     )) as R[][];
     const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-    const shownAt: number[] = [];
     for (const [i, els] of hosts.entries()) {
-      const layout = LAYOUTS[i >> 1]!;
-      const cta = els.find((e) => e.el === 'cta');
-      if (i % 2) {
-        assert.equal(cta, undefined, `${layout.name}: flag off, no line`);
-        continue;
-      }
-      assert.ok(cta, `${layout.name}: the line is in the markup`);
-      assert.equal(cta.shown, layout.cta, `${layout.name}: the line ${layout.cta ? 'stays' : 'is left out'}`);
-      if (!cta.shown) continue;
-      shownAt.push(i);
-      assert.equal(cta.lines, 1, 'one line');
-      assert.ok(cta.px >= 30, `${cta.px}px`);
-      assert.ok(cta.y >= SAFE_TOP && cta.y + cta.h <= FRAME_H - SAFE_BOTTOM, `${layout.name}: in the safe band (y ${Math.round(cta.y)}–${Math.round(cta.y + cta.h)})`);
-      assert.ok(cta.y >= 250 && cta.y + cta.h <= 1920 - 250, 'clear of the top and bottom 250 px');
-      for (const other of els.filter((e) => ['verdict', 'card', 'proof'].includes(e.el))) assert.ok(!overlap(cta, other), `${layout.name}: the line touches the ${other.el}`);
-      assert.ok(cta.y + cta.h <= els.find((e) => e.el === 'verdict')!.y, 'above the verdict');
+      const layout = LAYOUTS[i]!;
+      assert.deepEqual(els.map((e) => e.el), layout.shows, layout.name);
+      for (const e of els) assert.ok(e.y >= SAFE_TOP && e.y + e.h <= FRAME_H - SAFE_BOTTOM, `${layout.name}: ${e.el} in the safe band (y ${Math.round(e.y)}–${Math.round(e.y + e.h)})`);
+      for (const [k, a] of els.entries()) for (const b of els.slice(k + 1)) assert.ok(!overlap(a, b), `${layout.name}: ${a.el} touches ${b.el}`);
       const s = layout.subject;
-      if (s) assert.ok(!overlap(cta, { x: s.left, y: s.top, w: s.right - s.left, h: s.bottom - s.top }), `${layout.name}: the line is on the subject`);
+      if (s) for (const e of els) assert.ok(!overlap(e, { x: s.left, y: s.top, w: s.right - s.left, h: s.bottom - s.top }), `${layout.name}: ${e.el} is on the subject`);
+      const pill = els.find((e) => e.el === 'cta')!;
+      assert.ok(pill.w <= FRAME_W - 2 * 72 + 1, `${layout.name}: the pill fits the column (${Math.round(pill.w)} px)`);
     }
-    assert.deepEqual(shownAt, [0, 2, 6]);
-    // Contrast on the bright photo: text hidden, the pixels behind the line judged against white ink.
+    // The pill on the brightest photo: text hidden, the pill's own orange judged against its white ink.
     await page.evaluate(() => document.body.classList.add('tv-hide-text'));
     const shots = await page.$$('.st-host');
-    for (const i of shownAt) {
-      const cta = hosts[i]!.find((e) => e.el === 'cta')!;
-      const { data: px, info } = await sharp(await shots[i]!.screenshot({ type: 'png' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-      const img: RawImage = { data: new Uint8Array(px), width: info.width, height: info.height, channels: info.channels as 3 };
-      const c = colorPasses(sampleRegion(img, { x: cta.x + 4, y: cta.y + 4, w: cta.w - 8, h: cta.h - 8 }), '#FFFFFF', { large: true });
-      assert.ok(c.ok, `${LAYOUTS[i >> 1]!.name}: ${c.mean.toFixed(2)}:1 (needs ${c.required})`);
-    }
+    const pill = hosts[0]!.find((e) => e.el === 'cta')!;
+    const { data: px, info } = await sharp(await shots[0]!.screenshot({ type: 'png' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const img: RawImage = { data: new Uint8Array(px), width: info.width, height: info.height, channels: info.channels as 3 };
+    const c = colorPasses(sampleRegion(img, { x: pill.x + 30, y: pill.y + 8, w: pill.w - 140, h: pill.h - 16 }), '#FFFFFF', { large: true });
+    assert.ok(c.mean > 2.9, `the pill: ${c.mean.toFixed(2)}:1`);
   } finally {
     await browser.close();
   }

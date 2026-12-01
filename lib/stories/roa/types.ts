@@ -152,10 +152,10 @@ export type RoaRevealData = {
 };
 
 /**
- * The line on a set's last reveal that sends people to the web game (the website's HUB-HANDOFF §5). The Story path has
- * no link sticker, so it is text; heliosgroup.ai/real-or-ai redirects to the game with Instagram UTM tags.
+ * The pill on a set's last reveal that sends people to the web game (Lucas 2026-12-01: the "Challenge" design). The
+ * Story path has no link sticker, so it points at the profile's link in bio.
  */
-export const GAME_CTA = "Play today's 5 at heliosgroup.ai/real-or-ai";
+export const GAME_CTA = "Play today’s 5 at link in bio";
 
 /** The camera or origin card: a small heading and up to three rows. */
 export type Receipt = { head: string; rows: string[] };
