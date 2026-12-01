@@ -1,6 +1,6 @@
 import type { HubQuery } from '@/lib/social-hub/db';
 import { reasonFor } from '@/lib/social-hub/health/reasons';
-import { emptyReport, funnelFrom, goneFailures, goneRefs, publishingFor, quotaDay, withPublishing, type Reporter } from '@/lib/social-hub/health/reporters/shared';
+import { emptyReport, funnelFrom, goneFailures, goneRefs, publishingFor, quotaDay, quotaFor, withPublishing, type Reporter } from '@/lib/social-hub/health/reporters/shared';
 import { cycleBounds } from '@/lib/social-hub/health/time';
 import { nyDateOf } from '@/lib/social-hub/time';
 import { SERIES_OF_VERTICAL, STORY_VERTICALS, verticalOfSeries, type StoryVertical } from '@/lib/social-hub/story-types';
@@ -59,6 +59,11 @@ export function makeStoriesReporter(vertical: StoryVertical): Reporter {
       failures,
       spendUsd: sets.reduce((n, s) => n + s.spend_usd, 0),
     };
+    // The date the night filled: the earliest date it built a set for (a catch-up fills an empty date before
+    // night+lead), else the type's steady target date. Its slots are what the night owed.
+    // A filled date with no slot of the type's (an old fixture, a moved slot) keeps the steady date.
+    const builtDay = built.map((s) => s.ny_date).filter(Boolean).sort()[0];
+    const filledDay = builtDay && quotaFor(posting, night, builtDay) > 0 ? builtDay : date;
     const publishing = await publishingFor(q, vertical, night);
     // Bookings on the type's target date (a booking's slot names its series: `ai_trivia` or `t0510:ai_trivia`).
     const { rows } = await q<{ source: string; n: number }>(
@@ -66,11 +71,11 @@ export function makeStoriesReporter(vertical: StoryVertical): Reporter {
         WHERE vertical = $3 AND ny_date = $1::date AND status <> 'cancelled'
           AND (slot = $2 OR split_part(slot, ':', 2) = $2)
         GROUP BY source`,
-      [date, series, vertical],
+      [filledDay, series, vertical],
     );
     const placed = rows.find((r) => r.source === 'user')?.n ?? 0;
     const filled = rows.find((r) => r.source === 'auto')?.n ?? 0;
-    return withPublishing(base, posting, { ...publishing, placedToday: placed, filledAutoToday: filled }, undefined, covered);
+    return withPublishing(base, posting, { ...publishing, placedToday: placed, filledAutoToday: filled }, filledDay, covered);
   };
 }
 

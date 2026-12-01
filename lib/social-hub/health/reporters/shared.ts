@@ -41,7 +41,9 @@ export function quotaFor(posting: PostingState, night: string, slotDay?: string)
   const slotsOn = (day: string) => posting.nights?.find((d) => d.nyDate === day) ?? posting.schedule?.find((d) => d.nyDate === day);
   const cap = posting.cap ?? Number.POSITIVE_INFINITY;
   // SS-1/SS-24: a Stories-format type is days-based like the others (PostingState.series is always null now).
-  const day = quotaDay(night, posting.type as Vertical);
+  // `slotDay`: the date the night's run actually filled, when it says (a Stories-format type fills the earliest empty
+  // date of night..night+lead, not always night+lead).
+  const day = slotDay ?? quotaDay(night, posting.type as Vertical);
   const slots = slotsOn(day);
   if (slots) {
     if (posting.type === 'last_few_days') return Math.min(slots.count > 0 ? 1 : 0, cap);

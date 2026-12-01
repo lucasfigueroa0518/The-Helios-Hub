@@ -370,3 +370,16 @@ test('legacy mode: no nights, the quota is posts_per_day as before', async () =>
     assert.equal(quotaFor(p, '2026-10-18'), p.perDay);
   });
 });
+
+test('stories: a catch-up set for today counts against today\'s slot, not "1 of 0" on night + lead (Real or AI? 12-01)', async () => {
+  const { pg, query } = await openHubTestDb();
+  // Tuesday's night rebuilt Tuesday's purged Real or AI? set; Thursday (night + 2) has no Real or AI? slot.
+  await pg.exec(`
+    INSERT INTO stories.sets (series, ny_date, trigger, style, status, spend_usd, created_at) VALUES
+      ('real_or_ai', '2026-10-13', 'auto', 'polished', 'approved', 0.2, '2026-10-13T08:00:00Z');
+  `);
+  const r = await makeStoriesReporter('real_or_ai')(query, { night: NIGHT, posting: posting({ type: 'real_or_ai', perDay: null, days: [2, 6] } as never), now: NOW });
+  assert.equal(r.made, 1);
+  assert.equal(r.target, 1, 'Tuesday is a Real or AI? day: 1 of 1');
+  assert.equal(typeVerdict(r, 'worked').checks.find((c) => c.id === 'made')!.note, '1 of 1 made');
+});
