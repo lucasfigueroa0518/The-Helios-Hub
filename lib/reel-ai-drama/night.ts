@@ -10,6 +10,7 @@ import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
 import { markPromoteUsed, readMoves, recordPromoteSkip, type MovesQuery } from '@/lib/social-hub/moves-store';
 import { ringQueue } from '@/lib/social-hub/ring';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
+import { canSupersede, itemGoneSql, madeIsGone, type MadeForDate } from '@/lib/social-hub/reopen';
 import { quotaFromSlots } from '@/lib/social-hub/slots';
 import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
 
@@ -107,14 +108,46 @@ type RunState = {
 };
 
 /** Fill one target date (once): its quota less every booking on it, under its own caps. */
+/**
+ * What earlier nights made or placed for `day`: the jobs those night rows requested or allocated, and the night jobs
+ * made for it (`night_date`). Each with its job status and whether its spine item is archived or deleted.
+ */
+async function dramaMadeFor(db: Queryable, day: string, nightIds: string[]): Promise<MadeForDate[]> {
+  const { rows } = await db.query<{ job_status: string | null; gone: boolean }>(
+    `SELECT (SELECT j.status FROM reel_ai_drama.jobs j WHERE j.id::text = m.ref) AS job_status,
+            ${itemGoneSql('reel_ai_drama', 'm.ref')} AS gone
+       FROM (SELECT jsonb_array_elements_text(n.requested) AS ref FROM reel_ai_drama.nights n WHERE n.id = ANY($2::uuid[])
+             UNION
+             SELECT a->>'jobId' FROM reel_ai_drama.nights n, jsonb_array_elements(n.allocated) a
+              WHERE n.id = ANY($2::uuid[]) AND a->>'jobId' IS NOT NULL
+             UNION
+             SELECT j.id::text FROM reel_ai_drama.jobs j WHERE j.trigger = 'auto' AND j.night_date = $1::date) m`,
+    [day, nightIds],
+  );
+  return rows.map((r) => ({ jobStatus: r.job_status, gone: r.gone === true }));
+}
+
 async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
   const { db, now, log, movesQ, settings } = st;
-  const { rows: ran } = await db.query<{ done: boolean; failed: number | string }>(
-    `SELECT bool_or(status IN ('running', 'ok')) AS done, count(*) FILTER (WHERE status = 'failed') AS failed
-       FROM reel_ai_drama.nights WHERE ny_date = $1::date`,
+  // A date whose made reel was archived or deleted (or failed) is made again (lib/social-hub/reopen.ts): the old night
+  // row is marked superseded and this run takes the date, under the same caps.
+  const supersede = await canSupersede(db, 'reel_ai_drama', 'nights');
+  const live = supersede ? ' AND superseded_at IS NULL' : '';
+  const { rows: ran } = await db.query<{ failed: number | string }>(
+    `SELECT count(*) FILTER (WHERE status = 'failed') AS failed FROM reel_ai_drama.nights WHERE ny_date = $1::date`,
     [day],
   );
-  if (ran[0]?.done || Number(ran[0]?.failed ?? 0) >= NIGHT_TRIES) return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
+  const prior = (await db.query<{ id: string; status: string }>(
+    `SELECT id::text AS id, status FROM reel_ai_drama.nights WHERE ny_date = $1::date AND status IN ('running', 'ok')${live}`,
+    [day],
+  )).rows;
+  if (prior.length) {
+    if (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await dramaMadeFor(db, day, prior.map((r) => r.id)))) {
+      return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
+    }
+    await db.query(`UPDATE reel_ai_drama.nights SET superseded_at = now() WHERE id = ANY($1::uuid[])`, [prior.map((r) => r.id)]);
+    log('date_reopened', { vertical: 'reel_ai_drama', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
+  } else if (Number(ran[0]?.failed ?? 0) >= NIGHT_TRIES) return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
 
   // A failed slot read throws (ruling P2); a failed read of placements fills the whole quota. Lead time: every booking
   // already on the date counts (the night's own from an earlier run too), not only a person's.

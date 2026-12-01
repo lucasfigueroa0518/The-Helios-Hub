@@ -74,9 +74,13 @@ CREATE TABLE IF NOT EXISTS explainers.idea_cycles (
     error                   text
 );
 
--- One cycle per Eastern-time day; a second attempt the same day is a no-op.
+-- A cycle whose made render was archived or deleted is superseded when a later night makes the date again
+-- (lib/social-hub/reopen.ts, 2026-11-30); it keeps its status, so the night it ran reads the same.
+ALTER TABLE explainers.idea_cycles ADD COLUMN IF NOT EXISTS superseded_at timestamptz;
+
+-- One live cycle per date it fills; a second attempt is a no-op (a superseded one no longer counts).
 CREATE UNIQUE INDEX IF NOT EXISTS idx_explainers_idea_cycles_day
-    ON explainers.idea_cycles (ny_date) WHERE status IN ('running', 'ok');
+    ON explainers.idea_cycles (ny_date) WHERE status IN ('running', 'ok') AND superseded_at IS NULL;
 
 DO $$
 BEGIN

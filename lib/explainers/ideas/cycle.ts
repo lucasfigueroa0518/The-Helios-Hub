@@ -29,6 +29,8 @@ import type { JevTransport } from '@/lib/reels/jev/runner';
 import { quotaFromSlots } from '@/lib/social-hub/slots';
 import { consoleFillLog, dailyFillOrQuota, reportFill, type DailyFill, type FillLog } from '@/lib/social-hub/fill';
 import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
+import { canSupersede, itemGoneSql, madeIsGone, type MadeForDate } from '@/lib/social-hub/reopen';
+import { jobDaySql } from '@/lib/explainers/lead';
 import { markPromoteUsed, readMoves, recordPromoteSkip, type MovesQuery } from '@/lib/social-hub/moves-store';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
 import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
@@ -481,14 +483,44 @@ export async function refillIdeaPoolNow(deps: IdeaCycleDeps): Promise<Omit<IdeaC
 }
 
 /** One date's cycle: fill `day` once (lead > 0: a date made ahead; 0: today, a person's forced run). */
+/**
+ * What earlier nights made or placed for `day`: the night renders for it (auto jobs whose target day it is) and every
+ * render booked on it (a placed render keeps its own target date). Each with its job status and whether its spine item
+ * is archived or deleted.
+ */
+async function explainersMadeFor(db: ExplainersDb, day: string): Promise<MadeForDate[]> {
+  const { rows } = await db.query<{ job_status: string | null; gone: boolean }>(
+    `SELECT (SELECT j.status FROM explainers.jobs j WHERE j.id::text = m.ref) AS job_status,
+            ${itemGoneSql('explainers', 'm.ref')} AS gone
+       FROM (SELECT j.id::text AS ref FROM explainers.jobs j WHERE j.trigger = 'auto' AND ${jobDaySql('j')} = $1::date
+             UNION
+             SELECT ci.native_ref FROM social_hub.schedule s JOIN social_hub.content_items ci ON ci.id = s.content_item_id
+              WHERE s.vertical = 'explainers' AND s.ny_date = $1::date) m`,
+    [day],
+  );
+  return rows.map((r) => ({ jobStatus: r.job_status, gone: r.gone === true }));
+}
+
 async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead: number): Promise<IdeaCycleDateResult> {
   const { db } = deps;
   const { movesQ, settings } = st;
   const fillLog = deps.log ?? consoleFillLog;
   // A date an earlier night already filled (or is filling) is passed over quietly: lead time revisits the run day and
   // day+1 every night, and a fill line for them would be noise. The insert below stays the real guard.
-  if ((await db.query(`SELECT 1 FROM explainers.idea_cycles WHERE ny_date = $1::date AND status IN ('running', 'ok') LIMIT 1`, [day])).rows.length) {
-    return { status: 'skipped', reason: 'already_ran_today' };
+  // A date whose made render was archived or deleted (or failed) is made again (lib/social-hub/reopen.ts): the old
+  // cycle row is marked superseded and this run takes the date, under the same caps.
+  const supersede = await canSupersede(db, 'explainers', 'idea_cycles');
+  const prior = (await db.query<{ id: string; status: string }>(
+    `SELECT id::text AS id, status FROM explainers.idea_cycles
+      WHERE ny_date = $1::date AND status IN ('running', 'ok')${supersede ? ' AND superseded_at IS NULL' : ''}`,
+    [day],
+  )).rows;
+  if (prior.length) {
+    if (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await explainersMadeFor(db, day))) {
+      return { status: 'skipped', reason: 'already_ran_today' };
+    }
+    await db.query(`UPDATE explainers.idea_cycles SET superseded_at = now() WHERE id = ANY($1::uuid[])`, [prior.map((r) => r.id)]);
+    (deps.event ?? consoleEvent)('date_reopened', { vertical: 'explainers', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
   }
   // A failed read of the placements never stops the night: it fills the whole quota, as before the rule.
   const fill = await dailyFillOrQuota(

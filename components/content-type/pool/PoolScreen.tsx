@@ -20,7 +20,7 @@ import { PostPanel } from '@/components/content-type/pool/PostPanel';
 import { TYPE_CONFIG } from '@/lib/content-type/config';
 import type { TypeBenchItem, TypeCard, TypeHubModel } from '@/lib/content-type/model';
 import { madeRowState, seedPoolFull, type PoolRowState } from '@/lib/content-type/pool-rules';
-import { poolBoard, poolMade, poolRowKey, poolRows, poolRunway, poolSlotsPerDay, poolWaiting, type PoolIdeaRow, type PoolRow } from '@/lib/content-type/pool-view';
+import { poolBoard, poolMade, poolRowKey, poolRows, poolRunway, poolSlotsPerDay, poolWaiting, type PoolIdeaRow, type PoolPostRow, type PoolRow } from '@/lib/content-type/pool-view';
 import type { GenerateIdea } from '@/lib/content-type/queue-client';
 import { refreshHubPage } from '@/lib/content-type/refresh-client';
 import { formatUsd } from '@/lib/social-hub/cost';
@@ -196,8 +196,13 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   // A made post's own row has no group (an AI Events week post holds every city), so it shows under every city.
   const inGroup = (r: PoolRow, name: string) => (r.idea ? r.idea.group === name : true);
   const groupTabs = model.groups.map((name) => ({ name, n: rows.filter((r) => r.idea?.group === name).length }));
-  const shown = group ? rows.filter((r) => inGroup(r, group)) : rows;
-  const shownServer = group ? serverRows.filter((r) => inGroup(r, group)) : serverRows;
+  // A made post waiting for your approval (its own row, no idea) sits in the Needs you band at the top, out of the
+  // ordered list: it fills no slot and never moves, so the pins keep the list's head (Tommy, 2026-11-30).
+  const awaiting = (r: PoolRow): r is PoolPostRow => r.idea == null && r.made.state === 'needs_you';
+  const inView = group ? rows.filter((r) => inGroup(r, group)) : rows;
+  const review = inView.filter(awaiting);
+  const shown = inView.filter((r): boolean => !awaiting(r));
+  const shownServer = (group ? serverRows.filter((r) => inGroup(r, group)) : serverRows).filter((r): boolean => !awaiting(r));
 
   // PoolQueue's rows follow the server's order only, so a drop is not reset by its own echo. A made post's own row
   // rides in the same list, fixed: it is not an idea, so it never moves and no move names it.
@@ -428,6 +433,18 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
         <div id="pl-list" role="tabpanel" aria-labelledby="pl-tab-settings">{settings}</div>
       ) : (
         <div className="pl-panel" id="pl-list" role="tabpanel" aria-labelledby={`pl-tab-${tab}`} aria-live="polite">
+          {review.length ? (
+            <>
+              <div className="pl-band pl-band--review">Needs you <span>{review.length === 1 ? 'A made post waits for your approval' : `${review.length} made posts wait for your approval`}</span></div>
+              <ul className="pl-list pl-list--review">
+                {review.map((r) => (
+                  <li key={poolRowKey(r)}>
+                    <PostRow row={r} card={allCards.get(r.post.id) ?? null} flash={flashes[r.post.id]} onOpen={() => openPost(r.post.id)} hidePos />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
           {shown.length === 0 ? (
             <div className="pl-empty">
               <h3>No {many} waiting{group ? ` in ${group}` : ''}</h3>

@@ -258,7 +258,10 @@ CREATE TABLE IF NOT EXISTS reel_ai_drama.nights (
     started_at   timestamptz NOT NULL DEFAULT now(),
     finished_at  timestamptz
 );
-CREATE UNIQUE INDEX IF NOT EXISTS ux_rad_nights_day ON reel_ai_drama.nights (ny_date) WHERE status IN ('running', 'ok');
+-- A night whose made reel was archived or deleted is superseded when a later night makes the date again
+-- (lib/social-hub/reopen.ts, 2026-11-30); it keeps its status, so the night it ran reads the same.
+ALTER TABLE reel_ai_drama.nights ADD COLUMN IF NOT EXISTS superseded_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_rad_nights_day ON reel_ai_drama.nights (ny_date) WHERE status IN ('running', 'ok') AND superseded_at IS NULL;
 
 -- Small worker bookkeeping (e.g. pool_tended: {"nyDate": "..."}).
 CREATE TABLE IF NOT EXISTS reel_ai_drama.worker_state (

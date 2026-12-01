@@ -39,7 +39,8 @@ export function MadeMark({ made, post, card, onOpen }: { made: PoolMade; post: H
  * (when it posts or posted, made N d ago, archives in N d) and the made mark. It opens the post panel; it has no
  * idea moves (no pin, drag, archive or Make it), and a primary Review button only when it needs you.
  */
-export function PostRow({ row, card, flash, onOpen }: { row: PoolPostRow; card: TypeCard | null; flash?: number; onOpen: () => void }) {
+/** `hidePos`: in the Needs you band the row's ring place means nothing, so the number is left out. */
+export function PostRow({ row, card, flash, onOpen, hidePos }: { row: PoolPostRow; card: TypeCard | null; flash?: number; onOpen: () => void; hidePos?: boolean }) {
   const title = displayName(row.post);
   return (
     <div
@@ -54,7 +55,7 @@ export function PostRow({ row, card, flash, onOpen }: { row: PoolPostRow; card: 
       }}
     >
       <span className="pl-row__grip" />
-      <span className="pl-row__pos">{row.position}</span>
+      <span className="pl-row__pos">{hidePos ? null : row.position}</span>
       <span className="pl-row__main">
         <span className="pl-row__title"><span>{title}</span></span>
         <span className="pl-row__meta">{row.meta.join(' · ')}</span>
