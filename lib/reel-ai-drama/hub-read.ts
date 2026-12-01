@@ -189,13 +189,13 @@ export const DRAMA_COST_COMPONENTS: readonly string[] = [
   'sound_design', 'facts_check', 'integrity_check', 'first_viewer', 'design_review_fast', 'design_review_judge', 'post_text',
 ];
 
-export type DramaProgressRow = { id: string; pitchId: string; label: string; state: 'queued' | 'running' | 'failed'; stage: string | null; error: string | null; requestedAt: string; startedAt: string | null };
+export type DramaProgressRow = { id: string; pitchId: string; label: string; state: 'queued' | 'running' | 'failed'; stage: string | null; error: string | null; requestedAt: string; startedAt: string | null; /** The date a night job is made for (night_date). */ forDate?: string | null };
 
 /** Live jobs, and ones that failed in the last 12 hours; plus how long a finished job typically takes (median of the last 10). */
 export async function readDramaProgress(q: DramaQuery): Promise<{ rows: DramaProgressRow[]; typicalSeconds: number | null }> {
   const [live, typical] = await Promise.all([
     q(
-      `SELECT j.id::text AS id, j.pitch_id::text AS pitch_id, p.title, j.status, j.stage, j.error, j.requested_at::text AS requested_at, j.started_at::text AS started_at
+      `SELECT j.id::text AS id, j.pitch_id::text AS pitch_id, p.title, j.status, j.stage, j.error, j.requested_at::text AS requested_at, j.started_at::text AS started_at, j.night_date::text AS for_date
          FROM reel_ai_drama.jobs j JOIN reel_ai_drama.pitches p ON p.id = j.pitch_id
         WHERE j.status IN ('queued', 'running') OR (j.status = 'failed' AND j.finished_at > now() - interval '12 hours')
         ORDER BY j.seq`,
@@ -210,7 +210,7 @@ export async function readDramaProgress(q: DramaQuery): Promise<{ rows: DramaPro
   return {
     rows: live.rows.map((r) => ({
       id: r.id, pitchId: r.pitch_id, label: r.title, state: r.status as DramaProgressRow['state'], stage: r.stage ?? null, error: r.error ?? null,
-      requestedAt: r.requested_at, startedAt: r.started_at ?? null,
+      requestedAt: r.requested_at, startedAt: r.started_at ?? null, forDate: r.for_date ?? null,
     })),
     typicalSeconds: median == null ? null : Math.round(Number(median)),
   };
