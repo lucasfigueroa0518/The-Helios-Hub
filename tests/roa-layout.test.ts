@@ -77,7 +77,7 @@ const reveal = (subject: SubjectRect): RoaRevealData => ({
   receipt: { head: 'Shot on', rows: ['Nikon D7200', '390 mm · f/8 · 1/640 s · ISO 100', 'April 2022 · Lake Nakuru, Kenya'] },
   proof: 'Kenya, 2022 · Jane Doe, CC BY-SA 4.0',
 });
-/** Subject low, high, and in the middle with a band either side too small for the whole reveal (the split case). */
+/** Subject low, high, and in the middle (2026-12-01: the reveal is the verdict and the proof, so it fits below whole). */
 const LOW = subjectAt(1000, 1500);
 const HIGH = subjectAt(300, 800);
 const MIDDLE = subjectAt(500, 1150);
@@ -86,13 +86,13 @@ const CASES: Array<{ data: RoaQuestionData | RoaRevealData; placed: AvoidResult[
   { data: question(HIGH), placed: 'bottom' },
   { data: reveal(LOW), placed: 'top' },
   { data: reveal(HIGH), placed: 'bottom' },
-  { data: reveal(MIDDLE), placed: 'split' },
+  { data: reveal(MIDDLE), placed: 'bottom' },
   { data: question({ top: 300, bottom: 1500, left: 960, right: 1080 }), placed: 'clear' },
 ];
 const frames: Frame[] = CASES.map((c) => ({ backdrop: 'black', photo: c.data.photo, data: c.data }) as unknown as Frame);
 
 test('render: every stack lands in the empty space, none on the subject, and the renderer reports no problem', { timeout: 180_000 }, async () => {
-  assert.ok(Math.max(MIDDLE.top - SUBJECT_PAD - TEXT_BAND.top, TEXT_BAND.bottom - MIDDLE.bottom - SUBJECT_PAD) < 500, 'the middle case cannot take the reveal whole');
+  assert.ok(Math.max(MIDDLE.top - SUBJECT_PAD - TEXT_BAND.top, TEXT_BAND.bottom - MIDDLE.bottom - SUBJECT_PAD) < 500, 'the middle case leaves under 500 px either side');
   const renderer = await openRenderer();
   try {
     await fsp.rm(OUT, { recursive: true, force: true });
