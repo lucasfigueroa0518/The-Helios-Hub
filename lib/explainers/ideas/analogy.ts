@@ -175,7 +175,19 @@ function pickedTry(note: AnalogyNote): AnalogyTry | null {
 export function topicAnalogy(topic: Pick<TopicRow, 'jev_notes'>): AnalogyCandidate | null {
   const note = (topic.jev_notes as { analogy?: AnalogyNote } | null)?.analogy;
   if (!note || note.version !== ANALOGY_WRITER_VERSION) return null;
-  return pickedTry(note)?.analogy ?? null;
+  const picked = pickedTry(note)?.analogy ?? null;
+  return picked && (picked as { kind?: string }).kind === 'scene' ? null : picked;
+}
+
+/** A real scene the front half picked (front/front-half.ts): it rides in the analogy slot with kind 'scene'. */
+export type ScenePick = { name: string; explanation: string; turn: string; kind: 'scene' };
+
+/** The topic's picked real scene, or null (no pick, an analogy pick, or an older writer's note). */
+export function topicScene(topic: Pick<TopicRow, 'jev_notes'>): ScenePick | null {
+  const note = (topic.jev_notes as { analogy?: AnalogyNote } | null)?.analogy;
+  if (!note || note.version !== ANALOGY_WRITER_VERSION) return null;
+  const picked = pickedTry(note)?.analogy as unknown as Partial<ScenePick> | undefined;
+  return picked?.kind === 'scene' && picked.name && picked.explanation ? { name: picked.name, explanation: picked.explanation, turn: picked.turn ?? '', kind: 'scene' } : null;
 }
 
 /**

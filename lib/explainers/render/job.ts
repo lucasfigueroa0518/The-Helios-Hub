@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { ExplainersDb } from '@/lib/explainers/db';
-import { analogyBelowBar, chooseAnalogy, leastBadAnalogy, NO_ANALOGY_REASON, topicAnalogy } from '@/lib/explainers/ideas/analogy';
+import { analogyBelowBar, chooseAnalogy, leastBadAnalogy, NO_ANALOGY_REASON, topicAnalogy, topicScene } from '@/lib/explainers/ideas/analogy';
 import { harvestNewProps, type HarvestResult } from '@/lib/explainers/render/bank';
 import type { IdeaModel } from '@/lib/explainers/ideas/generator';
 import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
@@ -1502,9 +1502,12 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
     // on with the least-bad candidate and an `analogy:no_pass` warning (supersedes EX3-125's failed
     // render); the topic keeps its below-bar note, so a later render writes again. Only a writer that
     // returned nothing usable at all fails the run.
-    let analogy = topicAnalogy(topic);
+    // The front half (2026-12-02) may have picked a real scene instead: it renders with no analogy. A topic with
+    // neither (an older pool topic, or a front half that picked nothing) gets the v20 analogy pass below.
+    const scene = topicScene(topic);
+    let analogy = scene ? null : topicAnalogy(topic);
     let noPass: { analogy: string; misses: string[] } | null = null;
-    if (!analogy) {
+    if (!analogy && !scene) {
       await stage('analogy');
       if (!deps.analogy) throw new RenderFailure('This topic has no picked analogy, and this worker has no analogy writer.');
       const jev = new RecordingExplainersJevRunner(deps.analogy.jevTransport, db, { mode: job.mode, jobId: job.id });
@@ -1528,6 +1531,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
       }
       if (!analogy) throw new RenderFailure(NO_ANALOGY_REASON);
     }
+    const anchorName = scene?.name ?? analogy?.name ?? '';
 
     // Explainers 4.3: the reel has no curiosity-gap beat. The gap writer's code stays (the idea
     // phase no longer runs it either), but nothing writes, picks or waits for a gap line here, and
@@ -1543,7 +1547,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
       ws = existing;
       log('resume', { jobId: job.id, from: point });
     } else {
-      ws = (deps.prepare ?? prepareWorkspace)({ jobsRoot: deps.jobsRoot, jobId: job.id, topic, sourceText, analogy, openerVoice: settings.opener_voice, openerOn: settings.opener_on });
+      ws = (deps.prepare ?? prepareWorkspace)({ jobsRoot: deps.jobsRoot, jobId: job.id, topic, sourceText, analogy, scene, openerVoice: settings.opener_voice, openerOn: settings.opener_on });
       await keepText('brief', read(path.join(ws.projectDir, 'BRIEF.md')));
     }
 
@@ -1613,7 +1617,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
         projectDir: ws.projectDir,
         jev: injectionJev,
         ledger: injection.ledgerNow,
-        state: { topic: topic.title ?? '', analogy: analogy.name, brief: (read(path.join(ws.projectDir, 'BRIEF.md')) ?? '').slice(0, 6000) },
+        state: { topic: topic.title ?? '', analogy: anchorName, brief: (read(path.join(ws.projectDir, 'BRIEF.md')) ?? '').slice(0, 6000) },
         topicId: topic.id,
       }).catch((err: unknown) => ({ trimmed: false, kept: 0, total: 0, reason: (err as Error).message }));
       log('catalog_trim', { jobId: job.id, ...trim });
@@ -1964,7 +1968,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
     const facts: CaptionFacts = {
       title: topic.title,
       scope: topic.scope,
-      analogy: analogy.name,
+      analogy: anchorName,
       storyboard: boardText,
       script: read(path.join(ws.projectDir, 'SCRIPT.md')) ?? script,
       source: topic.source_text,

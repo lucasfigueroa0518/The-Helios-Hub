@@ -16,13 +16,14 @@ import {
   syllabusEntry,
   syllabusRank,
 } from '@/lib/explainers/ideas/curriculum';
-import { SYLLABUS } from '@/lib/explainers/ideas/syllabus';
+import { weaveDealt } from '@/explainers/lab/order-v4';
+import { SYLLABUS_V4 as SYLLABUS } from '@/lib/explainers/ideas/front/syllabus-v4';
 import { explainerIdeas } from '@/lib/social-hub/adapters/explainers';
 import type { ExplainerTopicRow } from '@/lib/social-hub/queries/explainers';
 
 const fileOrder = SYLLABUS.flatMap((l) => l.units.flatMap((u) => u.topics.map((t) => t.term)));
 
-test('the curriculum is every syllabus topic in teaching order: prerequisites first, CS woven through, ranked from 0', () => {
+test('the curriculum is every syllabus v4 topic in posting order v4: prerequisites first, units mixed, ranked from 0', () => {
   assert.deepEqual([...CURRICULUM.map((t) => t.term)].sort(), [...fileOrder].sort());
   assert.deepEqual(CURRICULUM.map((t) => t.rank), fileOrder.map((_, i) => i));
   const seen = new Set<string>();
@@ -30,19 +31,11 @@ test('the curriculum is every syllabus topic in teaching order: prerequisites fi
     for (const r of t.requires) assert.ok(seen.has(r.toLowerCase()), `${t.term} comes before ${r}`);
     seen.add(t.term.toLowerCase());
   }
-  // CS comes evenly through the run (the file groups it), never a long stretch of either kind
-  let run = 0;
-  for (const t of CURRICULUM) {
-    run = t.kind === 'cs' ? run + 1 : 0;
-    assert.ok(run < 5, `five CS topics in a row, up to ${t.term}`);
-  }
-  const share = CURRICULUM.filter((t) => t.kind === 'cs').length / CURRICULUM.length;
-  for (let i = 0; i + 30 <= CURRICULUM.length; i += 10) {
-    const cs = CURRICULUM.slice(i, i + 30).filter((t) => t.kind === 'cs').length;
-    assert.ok(Math.abs(cs / 30 - share) <= 0.2, `topics ${i}..${i + 29}: ${cs} of 30 are CS`);
-  }
+  // Posting order v4 is the lab's dealt order exactly (explainers/lab/order-v4.ts weaveDealt, approved 2026-12-01).
+  const lab = weaveDealt(SYLLABUS.flatMap((l) => l.units.flatMap((u) => u.topics.map((t) => ({ ...t, level: l.level, levelName: l.name, unitId: `${l.level}:${u.id}`, unitName: u.name })))));
+  assert.deepEqual(CURRICULUM.map((t) => t.term), lab.map((t) => t.term));
   const first = CURRICULUM[0]!;
-  assert.deepEqual([first.level, first.levelName, first.unitName], [SYLLABUS[0]!.level, SYLLABUS[0]!.name, SYLLABUS[0]!.units[0]!.name]);
+  assert.deepEqual([first.level, first.levelName], [SYLLABUS[0]!.level, SYLLABUS[0]!.name]);
   assert.equal(CURRICULUM.at(-1)!.level, SYLLABUS.at(-1)!.level);
   assert.equal(levelOfRank(0), 1);
   assert.equal(levelOfRank(null), null);

@@ -31,6 +31,11 @@ export type EvaluateDeps = {
   ideaCycleId?: string | null;
   /** Topics a person archived: the machine must not bring them back, so they count as history (pool standard, 2026-10-21). */
   extraHistory?: readonly TopicRow[];
+  /**
+   * The front half's scene pick (front/front-half.ts, 2026-12-02) for a topic that makes the pool. When set it replaces
+   * the altitude and payload-length checks (a v5 Lesson has no altitude) and the v20 analogy pass.
+   */
+  front?: (topic: TopicRow) => Promise<void>;
 };
 
 export type TopicRef = { topic_title: string; topic_scope: string | null };
@@ -341,6 +346,12 @@ export async function evaluateTopic(deps: EvaluateDeps, topicId: string): Promis
   }
 
   if (!match) {
+    if (deps.front) {
+      // Picked before it enters the pool: a refill cap that stops the pick leaves it proposed, for the next refill.
+      await deps.front(candidate);
+      await setStatus(deps, topicId, 'pool');
+      return { outcome: 'entered_pool', score };
+    }
     await checkAltitude(deps, candidate);
     await checkPayloadLength(deps, candidate);
     await setStatus(deps, topicId, 'pool');
@@ -350,9 +361,12 @@ export async function evaluateTopic(deps: EvaluateDeps, topicId: string): Promis
 
   const scored = { ...candidate, ...scores, weighted_score: score };
   if (challengerWins(scored, match)) {
-    await checkAltitude(deps, candidate);
-    await checkPayloadLength(deps, candidate);
-    await pickAnalogyFor(deps, candidate);
+    if (deps.front) await deps.front(candidate);
+    else {
+      await checkAltitude(deps, candidate);
+      await checkPayloadLength(deps, candidate);
+      await pickAnalogyFor(deps, candidate);
+    }
     await setStatus(deps, match.id, 'displaced', {
       reason: 'Lost a duplicate head-to-head.',
       duplicateOf: topicId,

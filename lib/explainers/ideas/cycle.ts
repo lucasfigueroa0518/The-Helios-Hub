@@ -6,7 +6,8 @@ import { IDEAS_PER_CALL, ideaUsd, type IdeaModel, type IdeaResponse } from '@/li
 import { cycleRetryGate } from '@/lib/explainers/ideas/retry';
 import { readExplainersGate, type ExplainersGate } from '@/lib/explainers/ideas/gate';
 import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
-import { cappedJevTransport, isRefillCapped, RefillBudget } from '@/lib/reels/refill-budget';
+import { cappedJevTransport, isRefillCapped, RefillBudget, RefillCappedError } from '@/lib/reels/refill-budget';
+import { FRONT_MODEL, ideaSystemV5, pickScene, writeLesson, type StructuredCall } from '@/lib/explainers/ideas/front/front-half';
 import { beginRefill, settleRefill, type TotalQuery } from '@/lib/content-type/refill-total';
 import { dbQuery } from '@/lib/db';
 import {
@@ -26,6 +27,7 @@ import { spineOf } from '@/lib/explainers/publish/items';
 import { fillCandidates, postsPerDay, requireApproval, scheduleJob, type ScheduleOutcome } from '@/lib/explainers/publish/schedule';
 import { loadSettings, loadThemeBrief } from '@/lib/explainers/settings';
 import type { JevTransport } from '@/lib/reels/jev/runner';
+import type { TopicRow } from '@/lib/explainers/types';
 import { quotaFromSlots } from '@/lib/social-hub/slots';
 import { consoleFillLog, dailyFillOrQuota, reportFill, type DailyFill, type FillLog } from '@/lib/social-hub/fill';
 import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
@@ -328,6 +330,8 @@ async function refillPoolWithin(deps: IdeaCycleDeps, st: RunState, cycleId: stri
   if (next.skipped.length) {
     console.info(`[explainers] syllabus: passed over after repeated failed tries: ${next.skipped.map((t) => t.term).join(', ')}`);
   }
+  // The front half (2026-12-02, front/front-half.ts): a live idea model with the structured call runs it.
+  if (deps.ideaModel.structured) return refillWithFront(deps, st, cycleId, moves, archived, themeBrief, leftovers, next.topics, want, budget);
   let ideas: IdeaResponse['ideas'] = [];
   for (let at = 0; at < next.topics.length; at += IDEAS_PER_CALL) {
     // Each call is held to the refill cap: once it is reached, the rest of the shortfall waits for the next night.
@@ -403,6 +407,103 @@ async function refillPoolWithin(deps: IdeaCycleDeps, st: RunState, cycleId: stri
   }
   await trimPool(db, settings.pool_size, heldTopicIds(moves));
   return { added, evaluations };
+}
+
+/**
+ * The refill on the front half (promoted from the lab, 2026-12-02): per assigned topic, one at a time, the Lesson
+ * (idea writer v5, theme brief v7, lesson check) goes in as a topic; evaluateTopic dedupes and scores it as before,
+ * and one that makes the pool gets both writers, the checks and the best-of-9 pick (pickScene). Every Messages call is
+ * priced into cost_events under this cycle and held to the refill cap; every Jev call goes through the capped runner.
+ * One topic's failure is logged and the batch goes on; the cap ends the batch.
+ */
+async function refillWithFront(
+  deps: IdeaCycleDeps,
+  st: RunState,
+  cycleId: string,
+  moves: readonly IdeaAdjustment[],
+  archived: Awaited<ReturnType<typeof archivedTopics>>,
+  themeBrief: string,
+  leftovers: Awaited<ReturnType<typeof listUnscoredSyllabusIdeas>>,
+  assigned: ReturnType<typeof nextSyllabusTopics>['topics'],
+  want: number,
+  budget: RefillBudget,
+): Promise<RefillOutcome> {
+  const { db } = deps;
+  const { settings } = st;
+  const ideaSystem = ideaSystemV5(themeBrief);
+  const jev = new RecordingExplainersJevRunner(cappedJevTransport(deps.jevTransport, budget), db, { mode: settings.mode, ideaCycleId: cycleId });
+  const call: StructuredCall = async ({ system, user, schema, label, component }) => {
+    if (await budget.reached()) throw new RefillCappedError(budget.capUsd ?? 0);
+    const response = await deps.ideaModel.structured!({ model: FRONT_MODEL, system, user, schema, label });
+    const usage = response.usage;
+    await recordCost(db, {
+      ideaCycleId: cycleId,
+      mode: settings.mode,
+      vendor: 'anthropic',
+      component,
+      inputTokens: Number(usage.input_tokens ?? 0),
+      outputTokens: Number(usage.output_tokens ?? 0),
+      cacheReadTokens: Number(usage.cache_read_input_tokens ?? 0),
+      cacheWriteTokens: Number(usage.cache_creation_input_tokens ?? 0),
+      usd: ideaUsd(response),
+    });
+    return response.json;
+  };
+  const front = async (topic: TopicRow) => {
+    if (!topic.term || !topic.lesson_payload) return;
+    const { notes } = await pickScene({ call, jev }, { ...topic, term: topic.term, lesson_payload: topic.lesson_payload });
+    await mergeNotes(db, topic.id, notes);
+  };
+  const evalDeps = { db, jev, settings, themeBrief, now: deps.now, ideaModel: deps.ideaModel, ideaCycleId: cycleId, extraHistory: archived, front };
+  const added: TopicRow[] = [];
+  const evaluations: Evaluation[] = [];
+  const evaluate = async (topicId: string) => evaluations.push(await evaluateTopic(evalDeps, topicId));
+  const guard = async (what: string, work: () => Promise<unknown>): Promise<boolean> => {
+    try {
+      await work();
+      return true;
+    } catch (error) {
+      if (isRefillCapped(error)) return false;
+      console.error(`[explainers] front half: ${what} failed, the batch goes on: ${error instanceof Error ? error.message : String(error)}`);
+      return true;
+    }
+  };
+  let open = true;
+  for (const topic of leftovers) {
+    if (!open || (await budget.reached())) { open = false; break; }
+    open = await guard(`scoring ${JSON.stringify(topic.title)}`, () => evaluate(topic.id));
+  }
+  for (const topic of assigned) {
+    if (!open || (await budget.reached())) break;
+    open = await guard(`topic ${JSON.stringify(topic.term)}`, async () => {
+      const lesson = await writeLesson({ call, jev }, topic, ideaSystem);
+      const [row] = await addTopics(db, [{
+        title: lesson.topic_title,
+        scope: lesson.topic_scope,
+        term: topic.term,
+        origin: 'generated' as const,
+        bucket: lesson.bucket,
+        lessonPayload: lesson.payload,
+        lessonMap: lesson.map_position,
+      }]);
+      added.push(row);
+      await db.query('UPDATE explainers.topics SET idea_cycle_id = $1 WHERE id = $2', [cycleId, row.id]);
+      await mergeNotes(db, row.id, { lesson_v5: { lesson_check: lesson.lesson_check, ...(lesson.tried_payloads ? { tried_payloads: lesson.tried_payloads } : {}) } });
+      await evaluate(row.id);
+    });
+  }
+  if (assigned.length === 0) {
+    console.info(want === 0 ? '[explainers] pool: the target or more waiting; no new ideas tonight' : '[explainers] syllabus: every topic is taken; no ideas tonight');
+  }
+  await trimPool(db, settings.pool_size, heldTopicIds(moves));
+  return { added, evaluations };
+}
+
+async function mergeNotes(db: ExplainersDb, topicId: string, notes: Record<string, unknown>): Promise<void> {
+  await db.query(
+    `UPDATE explainers.topics SET jev_notes = COALESCE(jev_notes, '{}'::jsonb) || $2::jsonb, updated_at = now() WHERE id = $1`,
+    [topicId, JSON.stringify(notes)],
+  );
 }
 
 /** What one idea cycle has spent (its cost_events): the refill cap's ledger. */

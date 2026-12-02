@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { analogyMarkdown } from '@/lib/explainers/ideas/analogy';
+import { analogyMarkdown, type ScenePick } from '@/lib/explainers/ideas/analogy';
 import { gapMarkdown } from '@/lib/explainers/ideas/gap';
 import { topicAiFocus } from '@/lib/explainers/scoring';
 import type { AnalogyCandidate, GapNote, TopicRow } from '@/lib/explainers/types';
@@ -362,6 +362,31 @@ export function briefMarkdown(
   ].join('\n');
 }
 
+/**
+ * The front-half brief (promoted verbatim from explainers/lab/render-lab.ts brief(), 2026-12-02): production's brief
+ * with "What the reel covers:" for the learning objective, a "## Lesson frame" (Lesson, Best real example) before
+ * "## Term", and "## Analogy" replaced by "## Scene" holding the pick, a real scene or the analogy. `base` must be built
+ * without the older lesson frame (prepareWorkspace passes no altitude). A topic with no Lesson gets no frame.
+ */
+export function frontBrief(
+  base: string,
+  topic: Pick<TopicRow, 'title' | 'scope'> & { lesson_payload?: string | null; lesson_map?: string | null },
+  scene: ScenePick | null,
+): string {
+  const scope = topic.scope ?? topic.title;
+  let b = base.replace(`Learning objective: ${scope}`, `What the reel covers: ${scope}`);
+  const payload = topic.lesson_payload?.trim();
+  const map = topic.lesson_map?.trim();
+  if (payload) b = b.replace('## Term', `## Lesson frame\nLesson: ${payload}\n${map ? `Best real example: ${map}\n` : ''}\n## Term`);
+  const i = b.indexOf('## Analogy'); const j = b.indexOf('\n## ', i + 3);
+  if (i < 0) throw new Error('BRIEF.md has no ## Analogy section to replace');
+  const head = 'Stage the anchor scene from it; never swap in another.';
+  const section = scene
+    ? `## Scene\n\nKind: real scene (the picker chose it from both writers' candidates). ${head}\n\nName: ${scene.name}\n\n${scene.explanation}\n\nThe turn: ${scene.turn}\n`
+    : `## Scene\n\nKind: analogy (the picker chose it from both writers' candidates). ${head}\n\n${b.slice(i, j).split('\n').slice(3).join('\n').trim()}\n`;
+  return `${b.slice(0, i)}${section}${j < 0 ? '' : b.slice(j)}`;
+}
+
 export function visibleTextFor(topic: Pick<TopicRow, 'title' | 'scope'>, sourceText: string | null): string {
   return [
     `Topic: ${topic.title}`,
@@ -390,6 +415,8 @@ export function prepareWorkspace(input: {
   topic: TopicRow;
   sourceText: string | null;
   analogy?: AnalogyCandidate | null;
+  /** A real scene the front half picked (then analogy is null). */
+  scene?: ScenePick | null;
   gap?: GapNote | null;
   /** Frame 1's voice (settings opener_voice, EX6-14): 'silent' unless given. */
   openerVoice?: OpenerVoice;
@@ -463,7 +490,10 @@ export function prepareWorkspace(input: {
   fs.writeFileSync(path.join(ws.projectDir, 'music-avoid.json'), `${JSON.stringify(readMusicHistory(input.jobsRoot))}\n`);
 
   // Brief, source, and the synthetic capture package (faceless Step 1).
-  fs.writeFileSync(path.join(ws.projectDir, 'BRIEF.md'), briefMarkdown(input.topic, input.analogy ?? null, input.gap ?? null, { openerVoice: input.openerVoice ?? 'silent', openerOn: input.openerOn ?? true }));
+  // The front-half brief (2026-12-02) for every topic: the director files it was approved with read ## Scene.
+  const scene = input.scene ?? null;
+  const base = briefMarkdown({ ...input.topic, lesson_altitude: null }, scene ? null : input.analogy ?? null, input.gap ?? null, { openerVoice: input.openerVoice ?? 'silent', openerOn: input.openerOn ?? true });
+  fs.writeFileSync(path.join(ws.projectDir, 'BRIEF.md'), frontBrief(base, input.topic, scene));
   if (input.sourceText) fs.writeFileSync(path.join(ws.projectDir, 'source.txt'), input.sourceText);
   const extracted = path.join(ws.projectDir, 'capture', 'extracted');
   fs.mkdirSync(extracted, { recursive: true });
