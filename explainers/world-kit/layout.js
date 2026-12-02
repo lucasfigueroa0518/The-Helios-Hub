@@ -13,12 +13,18 @@
 // coordinates under the active crop shot, so what they place lands inside the safe area on screen:
 //   viewSafe()                         the safe area in the drawing's coordinates for this shot
 //   inSafe(box, { pad })               the box moved (never shrunk) inside it
-//   placeText({ w, h }, { near, avoid }) the nearest spot to `near` clear of the `avoid` boxes (the
-//                                      scene's objects) by MIN_GAP, inside the safe area
+//   placeText({ w, h }, { near, avoid, owner, maxDist })  the nearest spot to `near` clear of the
+//                                      `avoid` boxes (the scene's objects) by MIN_GAP, inside the
+//                                      safe area; with an `owner` (the thing it belongs to) never
+//                                      farther than maxDist from it, and tagged data-owner
+//   owned(owner, svg)                  a label, badge, mark or name plate drawn as its owner's
 //
 // Split screen (2026-11-29, render review 3 class 5): split() owns a two-pane picture's geometry:
 // the divider, each pane's rect and padded inner area, the clip, cameras and content fitted to the
-// pane. bounds.mjs flags anything cut by a pane's edge or crowding it.
+// pane. bounds.mjs flags anything cut by a pane's edge or crowding it. It splits top/bottom
+// (axis 'y') or left/right (axis 'x', 2026-12-01); beside({ left, right }) is the side-by-side
+// picture for a frame that compares two things: each side its own pane (and camera), so nothing is
+// ever laid over a camera picture.
 
 import { T, el, g, id, ref } from './draw.js';
 
@@ -61,16 +67,57 @@ export function inSafe(box, { pad = 0, safe = viewSafe() } = {}) {
 }
 
 /**
+ * An owner handle as { id, box }. Its id (its labels' data-owner) is a string as it is, else the
+ * handle's concept, key, id, who or name; its box is { x, y, w, h }, or null when it has none.
+ */
+export function ownerOf(owner) {
+  return { id: idOf(owner), box: boxOf(owner) };
+}
+function idOf(owner) {
+  if (owner == null) return null;
+  if (typeof owner === 'string' || typeof owner === 'number') return String(owner);
+  for (const k of ['owner', 'concept', 'key', 'id', 'who', 'name']) if (typeof owner[k] === 'string' && owner[k]) return owner[k];
+  return null;
+}
+function boxOf(owner) {
+  const b = owner && typeof owner === 'object' ? asBox(owner) : null;
+  return b && Number.isFinite(b.x) && Number.isFinite(b.y) && b.w >= 0 && b.h >= 0 ? b : null;
+}
+/** How far (px, edge to edge) a label may sit from its owner by default: 1.5× its height plus MIN_GAP. */
+const ownerReach = (h, gap = MIN_GAP) => 1.5 * h + gap;
+
+/**
+ * Wrap a label or mark as its owner's (data-owner). The checks hold it to its owner; an owner is
+ * required.
+ */
+export function owned(owner, svg) {
+  const oid = idOf(owner);
+  if (!oid) throw new Error('owned(owner, svg): owner is the id (or handle) of the thing this label, badge or mark belongs to');
+  const body = Array.isArray(svg) ? svg.join('') : String(svg ?? '');
+  return body ? g({ 'data-owner': oid }, body) : '';
+}
+
+/**
  * Where a free text, label, chip or small card of size { w, h } goes: nearest `near`, `gap` clear of
  * the `avoid` boxes, inside the safe area. `near` is its wished centre (default the safe area's
- * middle); `avoid` the objects on screen ([x0, y0, x1, y1], { x, y, w, h } or { box }); when no spot
- * is clear, the one crossing least. Returns { x, y, w, h, cx, cy, clear } (x, y its top-left).
+ * middle, or the owner's centre); `avoid` the objects on screen ([x0, y0, x1, y1], { x, y, w, h } or
+ * { box }); when no spot is clear, the one crossing least.
+ * A text that belongs to a thing names it as `owner` (an id with a box, a handle with a `box`, or
+ * { id, box }): its box is avoided too, and the spot is never farther than `maxDist` (edge to edge,
+ * default 1.5 × its height + gap) from it; when the owner is out of reach of the safe area, the nearest spot
+ * to it is taken and `far` is true. Returns { x, y, w, h, cx, cy, clear, owner, far, attrs } (x, y its
+ * top-left; attrs { 'data-owner' } to put on the text's group, or {}).
  */
-export function placeText(size, { near = null, avoid = [], gap = MIN_GAP, safe = viewSafe(), step = 12 } = {}) {
+export function placeText(size, { near = null, avoid = [], gap = MIN_GAP, safe = viewSafe(), step = 12, owner = null, maxDist = null } = {}) {
   const w = Math.max(0, Number(size?.w) || 0);
   const h = Math.max(0, Number(size?.h) || 0);
-  const boxes = (avoid ?? []).filter(Boolean).map(asBox).filter((b) => b && b.w > 0 && b.h > 0);
-  const [nx, ny] = near ?? [(safe.x0 + safe.x1) / 2, (safe.y0 + safe.y1) / 2];
+  const { id: oid, box: ob } = ownerOf(owner);
+  if (owner != null && !ob) throw new Error('placeText: an owner carries its box (a handle with `box`, { id, box } or a box) so the text stays by it');
+  const boxes = [...(avoid ?? []), ...(ob ? [ob] : [])].filter(Boolean).map(asBox).filter((b) => b && b.w > 0 && b.h > 0);
+  const [nx, ny] = near ?? (ob ? [ob.x + ob.w / 2, ob.y + ob.h / 2] : [(safe.x0 + safe.x1) / 2, (safe.y0 + safe.y1) / 2]);
+  const limit = ob ? Math.max(0, maxDist ?? ownerReach(h, gap)) : Infinity;
+  // the edge-to-edge distance from a spot to the owner's box
+  const reach = (x, y) => (ob ? Math.hypot(Math.max(0, ob.x - (x + w), x - (ob.x + ob.w)), Math.max(0, ob.y - (y + h), y - (ob.y + ob.h))) : 0);
   const span = (lo, hi, len) => (len > hi - lo ? [lo + (hi - lo - len) / 2, lo + (hi - lo - len) / 2] : [lo, hi - len]);
   const [xa, xb] = span(safe.x0, safe.x1, w);
   const [ya, yb] = span(safe.y0, safe.y1, h);
@@ -83,13 +130,26 @@ export function placeText(size, { near = null, avoid = [], gap = MIN_GAP, safe =
   const cands = [[clamp(nx - w / 2, xa, xb), clamp(ny - h / 2, ya, yb)]];
   for (let x = xa; x <= xb + 1e-6; x += step) for (let y = ya; y <= yb + 1e-6; y += step) cands.push([x, y]);
   cands.push([xb, ya], [xa, yb], [xb, yb]);
-  let best = null;
-  for (const [x, y] of cands) {
-    const c = cost(x, y);
-    const d = Math.hypot(x + w / 2 - nx, y + h / 2 - ny);
-    if (!best || c < best.c - 1e-6 || (Math.abs(c - best.c) <= 1e-6 && d < best.d)) best = { x, y, c, d };
+  // beside its owner: the four sides, centred on it, are candidates too
+  if (ob) cands.push(...[[ob.x + ob.w / 2 - w / 2, ob.y + ob.h + gap], [ob.x + ob.w / 2 - w / 2, ob.y - gap - h], [ob.x + ob.w + gap, ob.y + ob.h / 2 - h / 2], [ob.x - gap - w, ob.y + ob.h / 2 - h / 2]].map(([x, y]) => [clamp(x, xa, xb), clamp(y, ya, yb)]));
+  const pick = (list) => {
+    let best = null;
+    for (const [x, y] of list) {
+      const c = cost(x, y);
+      const d = Math.hypot(x + w / 2 - nx, y + h / 2 - ny);
+      if (!best || c < best.c - 1e-6 || (Math.abs(c - best.c) <= 1e-6 && d < best.d)) best = { x, y, c, d };
+    }
+    return best;
+  };
+  const inReach = cands.filter(([x, y]) => reach(x, y) <= limit + 1e-6);
+  let far = false;
+  let best = pick(inReach);
+  if (!best) {
+    // the owner is out of reach of the safe area: the spot nearest it
+    far = true;
+    best = cands.map(([x, y]) => ({ x, y, c: cost(x, y), d: reach(x, y) })).sort((a, b) => a.d - b.d || a.c - b.c)[0];
   }
-  return { x: best.x, y: best.y, w, h, cx: best.x + w / 2, cy: best.y + h / 2, clear: best.c === 0 };
+  return { x: best.x, y: best.y, w, h, cx: best.x + w / 2, cy: best.y + h / 2, clear: best.c === 0, owner: oid, far, attrs: oid ? { 'data-owner': oid, ...(Number.isFinite(limit) ? { 'data-owner-max': Math.round(limit) } : {}) } : {} };
 }
 
 /**
@@ -167,19 +227,24 @@ export const DIVIDER_W = 8;
 const FRAME_W = 1080;
 const FRAME_H = 1920;
 
+/** The pane names of each split axis. */
+const PANE_NAMES = Object.freeze({ y: Object.freeze(['top', 'bottom']), x: Object.freeze(['left', 'right']) });
+
 /**
- * A split screen: two panes stacked top and bottom, one divider between them. Code owns the
- * geometry; the frame states what goes in which pane. `at` is the divider's y (default: the middle
- * of the safe area). Returns:
- *   top, bottom        each pane: { name, rect, safe, cx, cy, w, h }. `rect` is the pane's whole
+ * A split screen: two panes, one divider between them. Code owns the geometry; the frame states
+ * what goes in which pane. `axis` 'y' (default) stacks them top and bottom, `at` the divider's y
+ * (default: the middle of the safe area); `axis` 'x' sets them left and right, `at` the divider's x
+ * (default: the middle of the safe area). Returns:
+ *   top, bottom        (axis 'y') or left, right (axis 'x'): each pane { name, rect, safe, cx, cy, w, h }. `rect` is the pane's whole
  *                      picture (it runs under the caption band; the gradient handles the words);
  *                      `safe` is where its content goes: inside the frame's safe area and PANE_PAD
  *                      clear of the divider and the frame's edges. cx, cy, w, h describe `safe`.
  *   clip(name, svg)    the pane's picture clipped to its rect (marked data-pane, so the fitting and
  *                      the bounds check know the pane). Draw each pane's picture through it.
- *   divider()          the divider line. frame({ top, bottom }) draws both panes and the divider.
- *   camera(name, cam)  a lens camera framed for the whole frame, moved so its picture centres in the
- *                      pane; scene-fit then fits each camera shot's subject inside the pane's `safe`.
+ *   divider()          the divider line. frame({ top, bottom }) (or { left, right }) draws both
+ *                      panes and the divider.
+ *   camera(name, cam)  a lens camera framed for the whole frame, moved (its lens centre, cy or cx)
+ *                      so its picture centres in the pane; scene-fit then fits each camera shot's subject inside the pane's `safe`.
  *   fit(name, box)     a 2D group's placement: the content box ([x0, y0, x1, y1] or { x, y, w, h })
  *                      centred in the pane's `safe`, scaled down when it is bigger (never up unless
  *                      `grow`): { scale, dx, dy, transform } (transform: apply to the group).
@@ -189,7 +254,11 @@ const FRAME_H = 1920;
  * Everything a pane shows (props, cards, labels, a mover's whole path) is placed through these, so
  * nothing is cut by a pane's edge or crowds it.
  */
-export function split({ at = (SAFE.y0 + SAFE.y1) / 2, gap = DIVIDER_W, pad = PANE_PAD } = {}) {
+export function split({ axis = 'y', at = null, gap = DIVIDER_W, pad = PANE_PAD } = {}) {
+  if (!PANE_NAMES[axis]) throw new Error(`split: axis is 'y' (top and bottom) or 'x' (left and right), got "${axis}"`);
+  const across = axis === 'x';
+  at = at ?? (across ? (SAFE.x0 + SAFE.x1) / 2 : (SAFE.y0 + SAFE.y1) / 2);
+  const [n0, n1] = PANE_NAMES[axis];
   const half = gap / 2;
   const pane = (name, rect) => {
     const safe = {
@@ -200,13 +269,12 @@ export function split({ at = (SAFE.y0 + SAFE.y1) / 2, gap = DIVIDER_W, pad = PAN
     };
     return Object.freeze({ name, rect: Object.freeze(rect), safe: Object.freeze(safe), cx: (safe.x0 + safe.x1) / 2, cy: (safe.y0 + safe.y1) / 2, w: safe.x1 - safe.x0, h: safe.y1 - safe.y0 });
   };
-  const panes = {
-    top: pane('top', { x0: 0, y0: 0, x1: FRAME_W, y1: at - half }),
-    bottom: pane('bottom', { x0: 0, y0: at + half, x1: FRAME_W, y1: FRAME_H }),
-  };
+  const panes = across
+    ? { left: pane('left', { x0: 0, y0: 0, x1: at - half, y1: FRAME_H }), right: pane('right', { x0: at + half, y0: 0, x1: FRAME_W, y1: FRAME_H }) }
+    : { top: pane('top', { x0: 0, y0: 0, x1: FRAME_W, y1: at - half }), bottom: pane('bottom', { x0: 0, y0: at + half, x1: FRAME_W, y1: FRAME_H }) };
   const P = (name) => {
     const p = panes[name];
-    if (!p) throw new Error(`split: no pane "${name}" (top or bottom)`);
+    if (!p) throw new Error(`split: no pane "${name}" (${n0} or ${n1})`);
     return p;
   };
   const clip = (name, svg) => {
@@ -215,9 +283,9 @@ export function split({ at = (SAFE.y0 + SAFE.y1) / 2, gap = DIVIDER_W, pad = PAN
     const r = p.rect;
     const s = p.safe;
     return el('clipPath', { id: cid }, el('rect', { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 }))
-      + g({ 'clip-path': ref(`pane-${name}-${Math.round(at)}`), 'data-pane': name, 'data-pane-safe': `${s.x0} ${s.y0} ${s.x1} ${s.y1}` }, Array.isArray(svg) ? svg.join('') : String(svg ?? ''));
+      + g({ 'clip-path': ref(`pane-${name}-${Math.round(at)}`), 'data-pane': name, 'data-pane-safe': `${s.x0} ${s.y0} ${s.x1} ${s.y1}`, 'data-pane-box': `${r.x0} ${r.y0} ${r.x1} ${r.y1}` }, Array.isArray(svg) ? svg.join('') : String(svg ?? ''));
   };
-  const divider = ({ color = T['paper-dark'] } = {}) => el('line', { x1: 0, y1: at, x2: FRAME_W, y2: at, stroke: color, 'stroke-width': gap, 'data-pane': 'divider' });
+  const divider = ({ color = T['paper-dark'] } = {}) => el('line', { ...(across ? { x1: at, y1: 0, x2: at, y2: FRAME_H } : { x1: 0, y1: at, x2: FRAME_W, y2: at }), stroke: color, 'stroke-width': gap, 'data-pane': 'divider' });
   const fit = (name, box, { grow = false } = {}) => {
     const p = P(name);
     const b = asBox(box);
@@ -229,17 +297,36 @@ export function split({ at = (SAFE.y0 + SAFE.y1) / 2, gap = DIVIDER_W, pad = PAN
   };
   return {
     at,
+    axis,
     ...panes,
     clip,
     divider,
-    frame: (parts = {}) => clip('top', parts.top ?? '') + clip('bottom', parts.bottom ?? '') + divider(),
-    camera: (name, cam) => ({ ...cam, cy: (cam?.cy ?? FRAME_H / 2) + (P(name).cy - (SAFE.y0 + SAFE.y1) / 2) }),
+    frame: (parts = {}) => clip(n0, parts[n0] ?? '') + clip(n1, parts[n1] ?? '') + divider(),
+    camera: (name, cam) => (across
+      ? { ...cam, cx: (cam?.cx ?? FRAME_W / 2) + (P(name).cx - (SAFE.x0 + SAFE.x1) / 2) }
+      : { ...cam, cy: (cam?.cy ?? FRAME_H / 2) + (P(name).cy - (SAFE.y0 + SAFE.y1) / 2) }),
     fit,
     place: (name, box, o = {}) => inSafe(box, { ...o, safe: P(name).safe }),
     placeText: (name, size, o = {}) => placeText(size, { ...o, safe: P(name).safe }),
     row: (name, items, o = {}) => row(items, { x: P(name).safe.x0, y: P(name).cy, width: P(name).w, align: 'center', ...o }),
     column: (name, items, o = {}) => column(items, { x: P(name).safe.x0, y: P(name).safe.y0, ...o }),
   };
+}
+
+/**
+ * Two pictures side by side, each clipped to its own pane. A left/right split()
+ * whose `left` and `right` are each that side's picture, an SVG string or a function
+ * of (pane, split) that draws it through the pane (split.camera(name, cam) for a lens camera,
+ * split.fit / place / placeText for flat content). Each side is its own pane, clipped to it, so
+ * nothing is laid over another picture. `o` as split() (at, gap, pad). Returns the SVG.
+ */
+export function beside({ left, right } = {}, o = {}) {
+  const S = split({ ...o, axis: 'x' });
+  const side = (name, v) => {
+    const body = typeof v === 'function' ? v(S[name], S) : v;
+    return Array.isArray(body) ? body.join('') : String(body ?? '');
+  };
+  return S.frame({ left: side('left', left), right: side('right', right) });
 }
 
 /**

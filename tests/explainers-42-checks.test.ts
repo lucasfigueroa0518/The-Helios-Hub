@@ -377,6 +377,11 @@ test('a cut between frames on the same subject is held to the same 2× rule; a n
   const cut = (r.out.problems ?? []).find((p) => p.check === 'jump_cut');
   assert.equal(cut?.frame, '05-why', r.out.errors.join('\n'));
   assert.match(cut?.message ?? '', /^cut: the cut from 04-analogy into it: jump cut: the same subject "jar"/);
+  // a builder's own try sees the cuts into and out of its frame (2026-12-02: a fix passed its self-check and broke the cut in)
+  const into = tryRun(root, 'frame 05-why');
+  assert.ok(into.out.errors.some((e) => /^cut: the cut from 04-analogy into it: jump cut/.test(e)), into.out.errors.join('\n'));
+  const outOf = tryRun(root, 'frame 04-analogy');
+  assert.ok(outOf.out.errors.some((e) => /^cut: the cut from it into 05-why: jump cut/.test(e)), outOf.out.errors.join('\n'));
 });
 
 test('a planned bridge is never a jump cut: a carry declared on the storyboard across a frame cut, a change of look, or a carry inside a frame', async () => {

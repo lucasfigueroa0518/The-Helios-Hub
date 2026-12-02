@@ -262,6 +262,7 @@ test("the picture check (the viewer's read): missing is a warning only in a 4.1+
     ['picture:line', 5, 'warning'],
     ['picture:jump_cut', 5, 'warning'],
     ['picture:who', 5, 'warning'],
+    ['picture:line', 4, 'warning'], // visual audit 2026-12-01: a "partly" is a failure, so what is left is flagged
     ['picture:floating', 4, 'warning'],
     ['picture:one_film', null, 'warning'],
     ['picture:changed_look', 6, 'warning'],
@@ -269,9 +270,10 @@ test("the picture check (the viewer's read): missing is a warning only in a 4.1+
   assert.equal(found[0].detail, '02-gap: a stranger could not follow how it works (they saw: a phone lights up)');
   assert.match(found[1].detail, /^05-why: the picture does not show what the line says \(the line says the store\)$/);
   assert.match(found[2].detail, /a cut felt like a jump between 1\.15s and 3\.15s \(same view, same size\)/);
-  assert.equal(found[4].detail, '04-analogy: floating (held by nothing, resting on nothing): a mug beside the critter, at 2.10s');
-  assert.equal(found[5].detail, 'The reel only partly feels like one film (frame 6 looks like another video).');
-  assert.equal(found[6].detail, 'the letter looks like a different thing in 04-analogy and 06-example.');
+  assert.equal(found[4].detail, '04-analogy: the picture only partly shows what the line says');
+  assert.equal(found[5].detail, '04-analogy: floating (held by nothing, resting on nothing): a mug beside the critter, at 2.10s');
+  assert.equal(found[6].detail, 'The reel only partly feels like one film (frame 6 looks like another video).');
+  assert.equal(found[7].detail, 'the letter looks like a different thing in 04-analogy and 06-example.');
   // A file from before 4.2 still reads: named_character and tech_moves.
   const legacy = pictureCheckViolations([{ frame: '06-example', named_character: 'cannot tell', tech_moves: 'only_labels', matches_line: 'yes' }], { required: true });
   assert.deepEqual(legacy.map((v) => v.rule), ['picture:who', 'picture:mechanism']);

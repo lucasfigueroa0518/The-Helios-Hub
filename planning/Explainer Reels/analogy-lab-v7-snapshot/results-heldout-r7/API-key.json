@@ -1,0 +1,232 @@
+{
+ "topic": {
+  "term": "API key",
+  "title": "What is an API key, and why does it matter?",
+  "scope": "Explain that an API key is a secret string a program sends with each request so the service can tell who is calling and bill or limit that account.",
+  "payload": "An API key is a secret code sent along with every request, so the service can recognize which account is calling, charge it, and cut it off, which is why anyone who gets your key can spend as you.",
+  "altitude": "embedded"
+ },
+ "candidates": [
+  {
+   "name": "Card number at online checkout",
+   "explanation": "When you buy something online, you type your card number with the order. The bank reads that number, knows whose account it is, and charges it, or freezes it. So whoever has your number can shop as you.",
+   "mapping": [
+    {
+     "analogy": "The bank reads the number and charges that account",
+     "concept": "The service reads the API key, finds the account behind it, and bills that account"
+    },
+    {
+     "analogy": "Card number typed with the order",
+     "concept": "API key sent along with each request"
+    },
+    {
+     "analogy": "The bank freezing the card",
+     "concept": "The service cutting off or limiting the account"
+    },
+    {
+     "analogy": "Someone else who has your number",
+     "concept": "Anyone who gets the API key and spends as the account owner"
+    }
+   ],
+   "breaks": "You type a card number once per purchase as a person, while a program sends its API key automatically with every single request, often thousands of times.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.26,
+    "loose_detail": 0.34,
+    "no_layer": 0.14,
+    "misread_word": 0.28,
+    "rows": [
+     0.15,
+     0.17,
+     0.21,
+     0.19
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Toll pass on the windshield",
+   "explanation": "A toll pass on your windshield gets read at every toll. The road system sees whose account it is and bills it. If someone takes your pass, their trips get billed to you.",
+   "mapping": [
+    {
+     "analogy": "The road system reading the pass and billing that account",
+     "concept": "The service reading the API key, recognizing the account, and charging it"
+    },
+    {
+     "analogy": "The pass read at every toll",
+     "concept": "The API key sent with every request"
+    },
+    {
+     "analogy": "Someone else driving with your pass",
+     "concept": "Anyone holding the API key spending as the owner"
+    }
+   ],
+   "breaks": "A toll pass is a thing you can hold and see stolen, while an API key is just a line of text that can be copied without you ever losing your own.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.03,
+    "real_names": 0.14,
+    "lost_opening": 0.22,
+    "loose_detail": 0.37,
+    "no_layer": 0.26,
+    "misread_word": 0.21,
+    "rows": [
+     0.18,
+     0.18,
+     0.14
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Charging meals to your hotel room",
+   "explanation": "At a hotel restaurant, you give your room number and name with every order. The hotel adds each one to that room's bill, and can stop the charges. Anyone who knows them can order on your bill.",
+   "mapping": [
+    {
+     "analogy": "The hotel adding each order to that room's bill",
+     "concept": "The service charging each request to the account the API key belongs to"
+    },
+    {
+     "analogy": "Room number and name given with every order",
+     "concept": "API key sent with every request"
+    },
+    {
+     "analogy": "The hotel stopping the charges",
+     "concept": "The service cutting off or limiting the account"
+    },
+    {
+     "analogy": "Someone else who knows your room number and name",
+     "concept": "Anyone who gets the API key and spends as the owner"
+    }
+   ],
+   "breaks": "A room number is not much of a secret and staff might know your face, while an API key is a long secret code and the service knows the caller only by that code.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.21,
+    "loose_detail": 0.36,
+    "no_layer": 0.15,
+    "misread_word": 0.2,
+    "rows": [
+     0.15,
+     0.2,
+     0.15,
+     0.13
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Gift card code online",
+   "explanation": "When you pay online with a gift card, you type the code. The store looks up that code, takes the money from that card, and refuses it once it's empty. Anyone who copies the code spends your balance.",
+   "mapping": [
+    {
+     "analogy": "The store looking up the code and taking money from that card",
+     "concept": "The service recognizing the account by its API key and charging it"
+    },
+    {
+     "analogy": "Typing the code to pay",
+     "concept": "Sending the API key with a request"
+    },
+    {
+     "analogy": "The store refusing the card once it is empty",
+     "concept": "The service limiting or cutting off the account"
+    },
+    {
+     "analogy": "Someone who copies the code",
+     "concept": "Anyone who gets the API key and spends as the owner"
+    }
+   ],
+   "breaks": "A gift card is paid for ahead and simply runs out, while an API key usually bills an account afterward and its limits are set by the service or the owner.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.22,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.22,
+    "loose_detail": 0.28,
+    "no_layer": 0.14,
+    "misread_word": 0.19,
+    "rows": [
+     0.2,
+     0.14,
+     0.24,
+     0.13
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Your phone's SIM card",
+   "explanation": "Every call your phone makes carries a hidden code from its SIM card. The phone company reads it, finds your plan, bills it, or shuts the line off. A copied code puts calls on your bill.",
+   "mapping": [
+    {
+     "analogy": "The phone company reading the code and billing your plan",
+     "concept": "The service reading the API key, recognizing the account, and charging it"
+    },
+    {
+     "analogy": "Hidden code sent with every call",
+     "concept": "API key sent with every request"
+    },
+    {
+     "analogy": "The phone company shutting the line off",
+     "concept": "The service cutting off the account"
+    },
+    {
+     "analogy": "A copied code putting calls on your bill",
+     "concept": "Anyone with the API key spending as the owner"
+    }
+   ],
+   "breaks": "A SIM code is locked inside a chip and hard to copy, while an API key is plain text a person pastes into a program, so it leaks far more easily.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.04,
+    "real_names": 0.16,
+    "lost_opening": 0.2,
+    "loose_detail": 0.27,
+    "no_layer": 0.42,
+    "misread_word": 0.24,
+    "rows": [
+     0.14,
+     0.23,
+     0.21,
+     0.15
+    ]
+   },
+   "truth_fails": []
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C2",
+    "C4",
+    "C5",
+    "C3"
+   ],
+   "why": [
+    "Typing your card number online is something this viewer has done. It is a copyable string sent with the request, so the bank can identify the account, charge it or freeze it, and anyone who has the number can shop as you, which is exactly the API key's lesson. The toll pass also maps well, but it is a physical object that has to be taken from you rather than text that can be copied, and fewer viewers have handled one.",
+    "E uses something nearly every viewer has done: typing a secret number that the bank reads to identify, charge or freeze an account, and that anyone who copies it can use to shop as you, which is exactly the lesson. C is also a lived, copyable code, but its prepaid balance that simply runs out gives the wrong picture of billing and cutoff."
+   ]
+  }
+ }
+}

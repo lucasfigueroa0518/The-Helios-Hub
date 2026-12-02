@@ -145,6 +145,9 @@ test('draw: isoBox, isoDisc, shadow and gloss are soft volumes with the same sig
   assert.doesNotMatch(box.svg, NO_HAND);
   assert.match(box.svg, /linearGradient/, 'faces are gradients');
   assert.match(box.svg, /clip-path/, 'rounded silhouette');
+  // every url(#id) the box paints with is defined in the box itself (the glossy glint once was not: blank faces)
+  const defined = new Set([...box.svg.matchAll(/\bid="([^"]+)"/g)].map((m: RegExpMatchArray) => m[1]));
+  for (const m of box.svg.matchAll(/(?:fill|stroke|clip-path)="url\(#([^)]+)\)"/g)) assert.ok(defined.has(m[1]), `url(#${m[1]}) resolves`);
   assert.doesNotMatch(box.svg, new RegExp(`stroke="${HX.TOKENS.ink}"`), 'no ink outline by default');
   assert.equal(D.isoBox(P, 0, 0, 0, 100, 80, 60, D.TONES.orange, { radius: 8, gloss: true }).svg, box.svg, 'deterministic');
   // the old option names are accepted; an outline is opt-in

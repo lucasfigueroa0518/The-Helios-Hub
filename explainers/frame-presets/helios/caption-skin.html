@@ -11,8 +11,9 @@
   Bold, top-left of the caption band (y 250–570), no plate. The engine's small groups are
   re-paged here into readable pages: up to 7 words on two lines, broken at sentence ends, never
   across a frame. Two lines is a hard clamp: each page is measured with the bundled font metrics
-  and a page that would need a third line is split into two pages. A page stays until the next one starts or 1.2s after its last word; pages
-  switch instantly. Typewriter (EX3-98, Lucas 2026-10-13): each word types in letter by letter
+  and a page that would need a third line is split into two pages. A page stays until the next one starts or 1.2s after its last word,
+  and never past its frame's cut (`var CUTS = [];`, filled by assets/kit/mount.mjs): a frame's last line
+  never rides onto the next frame or the close (2026-12-01); pages switch instantly. Typewriter (EX3-98, Lucas 2026-10-13): each word types in letter by letter
   across the time it is spoken (its voice start to its end), so the letters keep pace with the
   voice; no fade, no rise. Ink on
   paper and white grounds, paper-lit on night and forest. Two Helios holes that
@@ -20,9 +21,12 @@
   dark-ground windows) and `var QUIET = [];` (the opener frame and the close, where
   captions step aside). A third, `var SCRIM = [];`, is filled by assets/kit/caption-scrim.mjs: the
   caption pages with something drawn under or across their words (Lucas 2026-11-17, 2026-11-29). There
-  a white gradient fades in over the top of the picture and the words are set in ink, whatever the
-  ground; the ink turns with the gradient's fade, never on white. caption-scrim.mjs lays the pages out
-  with this skin's paging and metrics (MAX_WORDS, MAX_CHARS, HOLD_AFTER, ADV): change them together.
+  a gradient fades in over the top of the picture, its tone the measured brightness under the band (not
+  the declared ground; 2026-12-01): white with ink words over a light picture, `[start, end, "dark"]`
+  dark with paper words over a dark one. The ink turns with the gradient's fade, never on its own tone.
+  A fade never crosses a frame cut: a window that starts or ends on a cut switches on the cut.
+  caption-scrim.mjs lays the pages out with this skin's paging and metrics (MAX_WORDS, MAX_CHARS,
+  HOLD_AFTER, ADV, the CUTS clamp): change them together.
 -->
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
 
@@ -87,6 +91,13 @@
   .caption-stage.on-scrim .caption-line {
     color: #171717;
   }
+  /* Where the measured picture under the band is dark: a dark gradient, paper words on it. */
+  .caption-scrim.is-dark {
+    background: linear-gradient(to bottom, rgba(23, 23, 23, 0.8) 0%, rgba(23, 23, 23, 0.72) 62%, rgba(23, 23, 23, 0) 100%);
+  }
+  .caption-stage.on-scrim-dark .caption-line {
+    color: #fbfaf6;
+  }
   .caption-stage.is-quiet {
     visibility: hidden;
   }
@@ -112,6 +123,7 @@
   data-height="0"
 >
   <div class="caption-layer" aria-hidden="true">
+    <div id="caption-scrim-dark" class="caption-scrim is-dark"></div>
     <div id="caption-scrim" class="caption-scrim"></div>
     <div id="caption-stage" class="caption-stage"></div>
   </div>
@@ -125,8 +137,11 @@
   var DARK = [];
   // mount.mjs injects the quiet windows here (the opener frame, the close).
   var QUIET = [];
-  // caption-scrim.mjs injects the clashing windows here: [[start, end], …] in seconds.
+  // caption-scrim.mjs injects the clashing windows here: [[start, end], …] in seconds; a third
+  // entry "dark" marks a window over a dark picture (dark gradient, paper words).
   var SCRIM = [];
+  // mount.mjs injects the frame cuts here: [end of frame 1, end of frame 2, …] in seconds.
+  var CUTS = [];
 
   (function () {
     var MAX_WORDS = 7;
@@ -229,31 +244,52 @@
     window.__timelines = window.__timelines || {};
     var tl = gsap.timeline({ paused: true });
 
-    // The scrim fades in over SCRIM_RAMP before its window and out over SCRIM_RAMP after it. The ink
-    // follows the gradient, not the window (2026-11-29: white words sat on the white ramp for 0.25 s
-    // at each window edge): it turns ink halfway up the fade-in and back halfway down the fade-out,
-    // where the half-built gradient carries either ink at about 4:1.
+    // Frame cuts: nothing this layer shows crosses one (2026-12-01: a frame's last caption held over
+    // the close's logo; the scrim's fade swept over the next, dark frame).
+    var cuts = CUTS.map(Number).filter(function (c) { return isFinite(c) && c > 0; }).sort(function (a, b) { return a - b; });
+    // the first cut after t (the end of t's frame), else the reel's end
+    var cutAfter = function (t) { for (var i = 0; i < cuts.length; i++) if (cuts[i] > t + 0.001) return cuts[i]; return Infinity; };
+    // the last cut at or before t (the start of t's frame), else 0
+    var cutBefore = function (t) { var c = 0; for (var i = 0; i < cuts.length; i++) if (cuts[i] <= t + 0.001) c = cuts[i]; return c; };
+
+    // The scrim fades in over SCRIM_RAMP before its window and out over SCRIM_RAMP after it, inside the
+    // window's own frame: a window that starts (ends) on a cut switches on the cut. The ink follows the
+    // gradient, not the window (2026-11-29: white words sat on the white ramp for 0.25 s at each
+    // window edge): it turns halfway up the fade-in and back halfway down the fade-out, where the
+    // half-built gradient carries either ink at about 4:1.
     var SCRIM_RAMP = 0.25;
+    var scrimWins = SCRIM.map(function (win) {
+      var a = Number(win[0]);
+      var b = Number(win[1]);
+      var inFrom = Math.max(0, a - SCRIM_RAMP, Math.min(a, cutBefore(a)));
+      var outTo = Math.min(b + SCRIM_RAMP, Math.max(b, cutAfter(b - 0.002)));
+      return { a: a, b: b, inFrom: inFrom, outTo: outTo, dark: win[2] === "dark" };
+    });
     var SCRIM_INK = SCRIM.map(function (win) { return [Math.max(0, Number(win[0]) - SCRIM_RAMP / 2), Number(win[1]) + SCRIM_RAMP / 2]; });
+    // halfway up the fade as clamped into the frame (on a cut: on the cut), then split by tone
+    SCRIM_INK = SCRIM_INK.map(function (ink, i) { var w = scrimWins[i]; return [Math.max(ink[0], (w.inFrom + w.a) / 2), Math.min(ink[1], (w.b + w.outTo) / 2), w.dark]; });
+    var SCRIM_INK_DARK = SCRIM_INK.filter(function (ink) { return ink[2]; });
+    SCRIM_INK = SCRIM_INK.filter(function (ink) { return !ink[2]; });
 
     // Ground-aware color and quiet windows, by seek-safe class sets.
     var marks = [];
     DARK.forEach(function (win) { marks.push(Number(win[0]), Number(win[1])); });
     QUIET.forEach(function (win) { marks.push(Number(win[0]), Number(win[1])); });
     SCRIM_INK.forEach(function (win) { marks.push(Number(win[0]), Number(win[1])); });
+    SCRIM_INK_DARK.forEach(function (win) { marks.push(Number(win[0]), Number(win[1])); });
     marks = marks.filter(function (t, i, a) { return a.indexOf(t) === i; }).sort(function (a, b) { return a - b; });
     var inside = function (wins, t) { return wins.some(function (w) { return t >= Number(w[0]) && t < Number(w[1]); }); };
     [0].concat(marks).forEach(function (t) {
-      var cls = "caption-stage" + (inside(DARK, t) ? " on-dark" : "") + (inside(SCRIM_INK, t) ? " on-scrim" : "") + (inside(QUIET, t) ? " is-quiet" : "");
+      var cls = "caption-stage" + (inside(DARK, t) ? " on-dark" : "") + (inside(SCRIM_INK, t) ? " on-scrim" : "") + (inside(SCRIM_INK_DARK, t) ? " on-scrim-dark" : "") + (inside(QUIET, t) ? " is-quiet" : "");
       tl.set(stage, { className: cls }, Math.max(0, t));
     });
     // seek-safe: timeline tweens
-    var scrim = document.getElementById("caption-scrim");
-    SCRIM.forEach(function (win) {
-      var a = Number(win[0]);
-      var b = Number(win[1]);
-      tl.fromTo(scrim, { opacity: 0 }, { opacity: 1, duration: SCRIM_RAMP, ease: "none", immediateRender: false }, Math.max(0, a - SCRIM_RAMP));
-      tl.fromTo(scrim, { opacity: 1 }, { opacity: 0, duration: SCRIM_RAMP, ease: "none", immediateRender: false }, b);
+    scrimWins.forEach(function (w) {
+      var scrim = document.getElementById(w.dark ? "caption-scrim-dark" : "caption-scrim");
+      if (w.a - w.inFrom > 0.001) tl.fromTo(scrim, { opacity: 0 }, { opacity: 1, duration: w.a - w.inFrom, ease: "none", immediateRender: false }, w.inFrom);
+      else tl.set(scrim, { opacity: 1 }, w.a);
+      if (w.outTo - w.b > 0.001) tl.fromTo(scrim, { opacity: 1 }, { opacity: 0, duration: w.outTo - w.b, ease: "none", immediateRender: false }, w.b);
+      else tl.set(scrim, { opacity: 0 }, w.b);
     });
 
     pages.forEach(function (pg, p) {
@@ -261,7 +297,8 @@
       var next = pages[p + 1];
       var start = Math.max(0, pg.words[0].start);
       var lastEnd = pg.words[pg.words.length - 1].end;
-      var end = Math.min(next ? next.words[0].start : DURATION, lastEnd + HOLD_AFTER);
+      // never past the frame's cut (unless the voice itself runs past it)
+      var end = Math.min(next ? next.words[0].start : DURATION, lastEnd + HOLD_AFTER, Math.max(lastEnd, cutAfter(start)));
       if (end <= start) end = start + 0.01;
       tl.set(pageEl, { opacity: 1 }, start);
       tl.set(pageEl, { opacity: 0 }, end);

@@ -1,0 +1,580 @@
+{
+ "topic": {
+  "term": "RAG",
+  "title": "What is RAG, and why does it help AI answer better?",
+  "scope": "Explain that RAG (retrieval-augmented generation) means looking up relevant documents and placing them into the model's prompt before it answers, so it can respond using information it was never trained on.",
+  "payload": "A model only knows its training data plus whatever is in its prompt, so RAG searches your own documents first and pastes the relevant passages into the prompt, letting the model answer from current, private information it never learned.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Open-book test",
+   "explanation": "In an open-book test, the student still only knows what they studied. But before each answer, they flip to the right page and lay it beside the question, so they can answer with facts they never memorized.",
+   "mapping": [
+    {
+     "analogy": "Flipping to the right page and laying it beside the question",
+     "concept": "Searching the documents and adding the matching passages to the prompt before the model answers"
+    },
+    {
+     "analogy": "What the student studied",
+     "concept": "The model's training data"
+    },
+    {
+     "analogy": "The open page",
+     "concept": "The retrieved passages in the prompt"
+    }
+   ],
+   "breaks": "The student hunts for the page and remembers what they read, while in RAG a separate search step picks the passages and the model keeps nothing once the answer is done.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.14,
+    "loose_detail": 0.35,
+    "no_layer": 0.1,
+    "misread_word": 0.24,
+    "rows": [
+     0.13,
+     0.11,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N1"
+   ]
+  },
+  {
+   "name": "Doctor reading your chart",
+   "explanation": "A doctor learned medicine in school, but knows nothing about you. So before your visit, the nurse pulls your chart and sets it in front of them, and the doctor answers using your own history.",
+   "mapping": [
+    {
+     "analogy": "The nurse pulling your chart and setting it in front of the doctor",
+     "concept": "The search step finding relevant private documents and placing them in the prompt"
+    },
+    {
+     "analogy": "What the doctor learned in school",
+     "concept": "The model's training data"
+    },
+    {
+     "analogy": "The doctor answering from your history",
+     "concept": "The model generating its answer from the added passages"
+    }
+   ],
+   "breaks": "A chart is the whole file on one person, while RAG pulls only the few passages that match the question from many documents.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.1,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.22,
+    "loose_detail": 0.28,
+    "no_layer": 0.11,
+    "misread_word": 0.2,
+    "rows": [
+     0.18,
+     0.12,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2",
+    "N2"
+   ]
+  },
+  {
+   "name": "Phone help pulling your account",
+   "explanation": "When you call for help with your bill, the person answering never saw your account before. They type your name, your latest bill pops up on their screen, and they answer from it.",
+   "mapping": [
+    {
+     "analogy": "Your latest bill showing up on their screen",
+     "concept": "Relevant passages from private documents being placed in the prompt"
+    },
+    {
+     "analogy": "Never having seen your account",
+     "concept": "Private information missing from the model's training data"
+    },
+    {
+     "analogy": "Answering from what's on the screen",
+     "concept": "The model generating its answer from the added passages"
+    }
+   ],
+   "breaks": "The helper looks up one account by exact name, while RAG finds passages by how closely their meaning matches the question.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.25,
+    "is_the_system": 0.03,
+    "real_names": 0.12,
+    "lost_opening": 0.25,
+    "loose_detail": 0.44,
+    "no_layer": 0.15,
+    "misread_word": 0.19,
+    "rows": [
+     0.13,
+     0.18,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Shoe store checking stock",
+   "explanation": "A shoe store worker knows every shoe they sell, but not what's in the back room today. When you ask for your size, they check the stock list on their phone, then answer with what's there right now.",
+   "mapping": [
+    {
+     "analogy": "Checking the stock list before answering",
+     "concept": "Searching current documents and adding the results to the prompt"
+    },
+    {
+     "analogy": "Knowing every shoe they sell",
+     "concept": "What the model learned in training"
+    },
+    {
+     "analogy": "What's in the back room today",
+     "concept": "Current information the model was never trained on"
+    }
+   ],
+   "breaks": "The worker checks only when unsure, while RAG runs the search before every answer whether the model needs it or not.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.22,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.22,
+    "loose_detail": 0.55,
+    "no_layer": 0.15,
+    "misread_word": 0.2,
+    "rows": [
+     0.12,
+     0.17,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Cook with grandma's recipe card",
+   "explanation": "A good cook knows how to cook, but not your grandma's soup. Before starting, they pull her card from the recipe box and set it on the counter, so the soup comes out her way.",
+   "mapping": [
+    {
+     "analogy": "Pulling her card from the box and setting it on the counter",
+     "concept": "Finding the relevant private document and placing it in the prompt"
+    },
+    {
+     "analogy": "Knowing how to cook",
+     "concept": "The general skill the model got from training"
+    },
+    {
+     "analogy": "The soup coming out her way",
+     "concept": "The answer following the added information"
+    }
+   ],
+   "breaks": "A cook pulls one whole card, while RAG pulls short matching pieces, sometimes from many documents at once.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.11,
+    "is_the_system": 0.02,
+    "real_names": 0.11,
+    "lost_opening": 0.55,
+    "loose_detail": 0.42,
+    "no_layer": 0.14,
+    "misread_word": 0.24,
+    "rows": [
+     0.21,
+     0.13,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Phone helper pulls your account",
+   "explanation": "A phone helper has never met you, so they can't know your order. They type your name, your account pops up on their screen, and they answer using what it says about you.",
+   "mapping": [
+    {
+     "analogy": "Your account popping up on their screen",
+     "concept": "Relevant passages from your own documents placed into the prompt"
+    },
+    {
+     "analogy": "Never having met you",
+     "concept": "Private information the model was never trained on"
+    },
+    {
+     "analogy": "Answering using what it says",
+     "concept": "The model generating its answer from the retrieved passages"
+    }
+   ],
+   "breaks": "The helper may remember you next time, but the model learns nothing and forgets the passages once the answer is done.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.23,
+    "loose_detail": 0.48,
+    "no_layer": 0.17,
+    "misread_word": 0.26,
+    "rows": [
+     0.13,
+     0.21,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Texting a friend the menu",
+   "explanation": "You text a friend asking what to order at a new place they've never been. They can't guess the dishes, so you send a photo of the menu, and they pick from what's on it.",
+   "mapping": [
+    {
+     "analogy": "Sending the menu photo along with the question",
+     "concept": "Pasting retrieved passages into the prompt with the question"
+    },
+    {
+     "analogy": "A place they've never been",
+     "concept": "Information outside the model's training data"
+    },
+    {
+     "analogy": "Picking from what's on the menu",
+     "concept": "The model answering from the passages in its prompt"
+    }
+   ],
+   "breaks": "You pick what to send by hand, while RAG searches automatically and picks passages by how closely they match the question.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.29,
+    "loose_detail": 0.31,
+    "no_layer": 0.1,
+    "misread_word": 0.2,
+    "rows": [
+     0.16,
+     0.14,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Help line pulling up your order",
+   "explanation": "You call a help line about your package. The person knows how the company works, but not your order, so they type in your number, pull up your order on screen, and tell you exactly where it is.",
+   "mapping": [
+    {
+     "analogy": "Telling you exactly where your package is",
+     "concept": "The model answering from current information it never learned"
+    },
+    {
+     "analogy": "Pulling up your order on screen",
+     "concept": "Retrieving the relevant document and placing it in the prompt"
+    },
+    {
+     "analogy": "Knowing how the company works",
+     "concept": "The model's training data"
+    }
+   ],
+   "breaks": "Typing an order number finds one exact record, while RAG searches many documents for passages that seem related and passes along several of them.",
+   "id": "C8",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.32,
+    "loose_detail": 0.3,
+    "no_layer": 0.12,
+    "misread_word": 0.18,
+    "rows": [
+     0.15,
+     0.2,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "TV news host handed a page",
+   "explanation": "A TV news host knows how to talk about the news, but this story happened a minute ago. Someone hands them the new page, and they read it and explain what just happened in their own words.",
+   "mapping": [
+    {
+     "analogy": "Explaining the story in their own words",
+     "concept": "The model writing an answer from the passages in its prompt"
+    },
+    {
+     "analogy": "Being handed the new page",
+     "concept": "Pasting retrieved passages into the prompt"
+    },
+    {
+     "analogy": "A story from a minute ago",
+     "concept": "Current information that came after training"
+    },
+    {
+     "analogy": "Knowing how to talk about the news",
+     "concept": "What the model learned in training"
+    }
+   ],
+   "breaks": "The page is chosen by a person who knows what matters, while in RAG an automatic search picks passages based on how closely they match the question.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.18,
+    "loose_detail": 0.38,
+    "no_layer": 0.11,
+    "misread_word": 0.22,
+    "rows": [
+     0.12,
+     0.12,
+     0.16,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N4"
+   ]
+  },
+  {
+   "name": "Substitute teacher's notes",
+   "explanation": "A substitute teacher knows how to teach, but not what this class did yesterday. They find the teacher's notes on the desk, read the right page, and answer the kids' questions about yesterday's lesson.",
+   "mapping": [
+    {
+     "analogy": "Answering the kids' questions about yesterday",
+     "concept": "The model answering from information it never learned"
+    },
+    {
+     "analogy": "Finding the notes and reading the right page",
+     "concept": "Searching your documents and pulling the relevant passages into the prompt"
+    },
+    {
+     "analogy": "Knowing how to teach",
+     "concept": "The model's training data"
+    }
+   ],
+   "breaks": "The substitute remembers the notes after reading them, while the model forgets the pasted passages once the answer is done and needs them looked up again next time.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.11,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.2,
+    "loose_detail": 0.37,
+    "no_layer": 0.15,
+    "misread_word": 0.19,
+    "rows": [
+     0.16,
+     0.14,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Open-book test",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Doctor reading your chart",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Phone help pulling your account",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Shoe store checking stock",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Cook with grandma's recipe card",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Phone helper pulls your account",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Texting a friend the menu",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C1",
+   "name": "Open-book test",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C2",
+   "name": "Doctor reading your chart",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C8",
+   "name": "Help line pulling up your order",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C9",
+   "name": "TV news host handed a page",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C10",
+   "name": "Substitute teacher's notes",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C1",
+   "raw_pick": "P1"
+  },
+  "R6": {
+   "pick": "C1",
+   "raw_pick": "N1",
+   "ranking": [
+    "C1",
+    "C8",
+    "C2",
+    "C10",
+    "C9"
+   ],
+   "why": [
+    "Nearly every viewer has taken an open-book test: knowing what you studied, flipping to the right page for a chapter you never read, and answering straight from it directly mirrors 'training plus what's placed in the prompt.' The help-line call fits private, current data well, but viewers know it only from the caller's side, watching someone else do the lookup.",
+    "The open-book test is something nearly every viewer has done themselves: you know what you studied, find the relevant page, and answer from the page sitting next to the question. That maps directly onto search, paste into the prompt, then answer, and the 'chapter they never read' shows the never-trained-on part. The help-line call is also lived, but the viewer is the caller, not the one looking things up, and it shows an exact record lookup rather than finding relevant passages."
+   ]
+  },
+  "V6full": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C8",
+    "C3",
+    "C5",
+    "C6",
+    "C2",
+    "C10",
+    "C7",
+    "C4",
+    "C9"
+   ],
+   "why": [
+    "Almost everyone has taken an open-book test, and it shows the whole lesson in one move: the student knows only what they studied, so before each answer they find the right page and lay it beside the question. Grandma's recipe card captures private documents just as well, but it lacks the 'search first, before every answer' step that defines RAG.",
+    "The open-book test is something nearly every viewer has lived. Its logic matches the lesson exactly: you only know what you studied, but finding the right page and putting it beside the question lets you answer with facts you never memorized. The help-line candidate (H) captures private, current lookup well, but the viewer only watches someone else do it and it implies an exact record lookup, while J puts the viewer in the role of the one who searches and answers."
+   ]
+  },
+  "V7full": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C8",
+    "C5",
+    "C3",
+    "C6",
+    "C2",
+    "C7",
+    "C4",
+    "C10",
+    "C9"
+   ],
+   "why": [
+    "The open-book test is something nearly every viewer has done themselves. Its reason for working is RAG's reason: you know only what you studied, so you find the right page and set it beside the question to answer with facts you never memorized. Grandma's recipe card captures the private-document lookup, but fewer viewers have lived it, and pulling one whole card is a weaker picture of finding the relevant passages.",
+    "Most viewers have taken an open-book test themselves, and it captures the whole mechanism at once: knowing only what you studied, finding the right page, and answering beside it with facts you never memorized. The help-line call is just as easy to picture, but the viewer has only been the caller, never the one searching, and it centers on one exact record rather than looking up relevant material."
+   ]
+  }
+ }
+}

@@ -144,7 +144,7 @@ export const KIT_VERSION_FILE = 'VERSION';
  * (objects.js, CONTRACT-4.2 § Kit API C). D's exteriors, journeys, moods and carry-over live in
  * set.js, lens.js and light.js, so the same closure pins them.
  */
-export const KIT_ENTRIES = ['set.js', 'explain.js', 'snap.mjs', 'try.mjs', 'objects.js', 'kit-reference.mjs', 'caption-scrim.mjs'];
+export const KIT_ENTRIES = ['set.js', 'explain.js', 'snap.mjs', 'try.mjs', 'objects.js', 'kit-reference.mjs', 'kit-card.mjs', 'caption-scrim.mjs'];
 /** @deprecated The 4.1 name of KIT_ENTRIES. */
 export const KIT_41_ENTRIES = KIT_ENTRIES;
 

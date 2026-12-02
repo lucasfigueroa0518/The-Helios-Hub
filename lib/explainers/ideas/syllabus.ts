@@ -16,6 +16,13 @@
  * What we look for in a topic (guides for editorial judgment, not gates): a mechanism (a hidden cause with a visible
  * result), its own (no other topic teaches the same cause), and actable (an everyday thing truly does the same).
  *
+ * A topic whose only difference from its neighbours is its side effects (an identifier, a format, a release status, a
+ * trend) fails "its own": fold it into the topic its mechanism belongs to (v3, 2026-11-29: API key's reels kept turning
+ * into billing, since its how-it-works is the API topic's). v3 took 15 topics out on that test or as umbrella terms:
+ * API key, web server, IP address, Moore's law, data center, tokenizer, logits, KV cache, residual stream, test-time
+ * compute, agent loop, autocomplete, open-weight model, AI model, AI alignment (Lucas: "Keep JSON, get rid of the
+ * rest"). Their names are not kept as akas: an aka is a true synonym (captions read it as one).
+ *
  * Rules (tests/explainers-syllabus.test.ts checks the mechanical ones):
  * - term follows TERM_RULE (lib/explainers/ideas/generator.ts): the exact name of one concept as a viewer would search
  *   it, 1 to 4 words, lowercase unless an acronym or proper name.
@@ -78,7 +85,6 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
           ai('machine learning', [], ['ML']),
           ai('training data', ['machine learning']),
           ai('model training', ['training data'], ['training']),
-          ai('AI model', ['model training'], ['model']),
           ai('neural network', ['machine learning']),
           ai('model weights', ['neural network'], ['parameters', 'weights']),
           ai('loss function', ['model training']),
@@ -124,7 +130,6 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
           cs('API', [], ['application programming interface']),
           cs('JSON', ['API']),
           cs('HTTP request', ['API'], ['HTTP']),
-          cs('API key', ['API']),
           cs('rate limit', ['API'], ['rate limiting']),
           cs('webhook', ['API']),
           cs('database', []),
@@ -164,7 +169,6 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
         topics: [
           ai('LoRA', ['fine-tuning'], ['low-rank adaptation']),
           ai('quantization', ['model weights']),
-          ai('open-weight model', ['model weights'], ['open model']),
         ],
       },
     ],
@@ -180,7 +184,6 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
         topics: [
           ai('AI agent', ['large language model'], ['agent', 'agentic AI']),
           ai('tool use', ['AI agent', 'API'], ['function calling', 'tool calling']),
-          ai('agent loop', ['tool use'], ['agentic loop']),
           ai('MCP', ['tool use'], ['Model Context Protocol']),
           ai('computer use', ['tool use'], ['computer-use agent']),
           ai('agent memory', ['AI agent', 'chatbot memory'], ['long-term memory']),
@@ -211,8 +214,7 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
           ai('guardrails', ['AI agent']),
           ai('eval', ['AI agent'], ['evals', 'AI evaluation']),
           ai('LLM-as-a-judge', ['eval'], ['LLM judge']),
-          ai('agent tracing', ['agent loop'], ['observability']),
-          ai('test-time compute', ['reasoning model'], ['thinking budget']),
+          ai('agent tracing', ['AI agent'], ['observability']),
         ],
       },
     ],
@@ -232,7 +234,6 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
           cs('CPU', ['logic gate'], ['processor']),
           cs('GPU', ['CPU']),
           cs('RAM', ['CPU'], ['memory']),
-          cs("Moore's law", ['transistor']),
           cs('Unicode', ['binary'], ['character encoding']),
           cs('pixel', ['binary'], ['digital image']),
           cs('data compression', ['binary'], ['compression']),
@@ -246,7 +247,6 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
           cs('virtual machine', ['operating system'], ['VM']),
           cs('container', ['operating system'], ['Docker']),
           cs('cloud computing', ['virtual machine'], ['the cloud']),
-          cs('data center', ['cloud computing']),
           cs('serverless', ['cloud computing'], ['serverless computing']),
           cs('load balancer', ['cloud computing'], ['load balancing']),
         ],
@@ -255,10 +255,8 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
         id: 'the-internet',
         name: 'The internet',
         topics: [
-          cs('IP address', []),
-          cs('packet', ['IP address'], ['packet switching']),
-          cs('DNS', ['IP address'], ['domain name system']),
-          cs('web server', ['HTTP request'], ['server']),
+          cs('packet', [], ['packet switching']),
+          cs('DNS', ['packet'], ['domain name system']),
           cs('latency', ['packet']),
           cs('CDN', ['latency'], ['content delivery network']),
           cs('browser cookie', ['HTTP request'], ['cookies']),
@@ -302,7 +300,6 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
           ai('recommendation algorithm', ['machine learning'], ['recommender system']),
           ai('collaborative filtering', ['recommendation algorithm']),
           cs('PageRank', ['algorithm'], ['search ranking']),
-          ai('autocomplete', ['next-token prediction'], ['predictive text']),
           ai('spam filter', ['machine learning']),
           ai('anomaly detection', ['machine learning'], ['fraud detection']),
           ai('dynamic pricing', ['machine learning'], ['surge pricing']),
@@ -366,8 +363,7 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
         id: 'keeping-ai-honest',
         name: 'Keeping AI honest and private',
         topics: [
-          ai('AI alignment', ['RLHF'], ['alignment']),
-          ai('constitutional AI', ['AI alignment']),
+          ai('constitutional AI', ['RLHF']),
           ai('differential privacy', ['training data']),
           ai('federated learning', ['model training']),
         ],
@@ -402,10 +398,7 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
           ai('attention', ['transformer'], ['attention mechanism', 'self-attention']),
           ai('multi-head attention', ['attention']),
           ai('positional encoding', ['transformer']),
-          ai('tokenizer', ['token'], ['byte pair encoding']),
-          ai('residual stream', ['residual connection', 'transformer']),
-          ai('logits', ['next-token prediction']),
-          ai('softmax', ['logits']),
+          ai('softmax', ['next-token prediction']),
           ai('top-p sampling', ['temperature'], ['nucleus sampling']),
           ai('mixture of experts', ['transformer'], ['MoE']),
         ],
@@ -414,7 +407,6 @@ export const SYLLABUS: readonly SyllabusLevel[] = [
         id: 'fast-answers',
         name: 'Fast answers',
         topics: [
-          ai('KV cache', ['attention']),
           ai('quadratic attention cost', ['attention']),
           ai('speculative decoding', ['inference']),
         ],

@@ -33,11 +33,11 @@ function docRawBefore(src, i) {
   return before.slice(start + 3, -2).split('\n').map((l) => l.replace(/^\s*\*\s?/, '').trimEnd()).filter((l, k, a) => l || (k > 0 && k < a.length - 1)).join('\n').trim();
 }
 
-const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-const squash = (s) => s.replace(/\s+/g, ' ').trim();
+export const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+export const squash = (s) => s.replace(/\s+/g, ' ').trim();
 
 /** The doc comment right above position i (its text, stars stripped), or ''. */
-function docBefore(src, i) {
+export function docBefore(src, i) {
   const before = src.slice(0, i).replace(/\s+$/, '');
   if (!before.endsWith('*/')) return '';
   const start = before.lastIndexOf('/**');
@@ -45,7 +45,7 @@ function docBefore(src, i) {
   return squash(before.slice(start + 3, -2).replace(/^\s*\*\s?/gm, ' ').replace(/@(param|returns|typedef)\b[^\n]*/g, ''));
 }
 /** The doc's first sentence, and its Returns sentence when that is a different one. */
-function gist(doc) {
+export function gist(doc) {
   if (!doc) return '';
   // the first sentence (a colon runs on: what follows it is the content)
   const first = (doc.match(/^.*?\.(\s|$)/)?.[0] ?? doc).trim();
@@ -53,7 +53,7 @@ function gist(doc) {
   return clip(squash(ret && !first.includes(ret) ? `${first} ${ret}` : first), 150);
 }
 /** The balanced (...) starting at i: a function's parameter list. */
-function parens(src, i) {
+export function parens(src, i) {
   let d = 0;
   for (let k = i; k < src.length; k++) {
     if (src[k] === '(') d++;

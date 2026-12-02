@@ -1,0 +1,655 @@
+{
+ "topic": {
+  "term": "RLHF",
+  "title": "What is RLHF, and why do chatbots act so helpful?",
+  "scope": "Explain how reinforcement learning from human feedback uses human ratings of answers to tune a pretrained model into a helpful assistant.",
+  "payload": "After learning from raw text, a model is tuned using human ratings of its answers, rewarding the ones people prefer, which is why a chatbot behaves like a helpful assistant instead of just continuing whatever text it is given.",
+  "altitude": "embedded"
+ },
+ "candidates": [
+  {
+   "name": "New help desk worker",
+   "explanation": "A new help desk worker has read every manual, but at first just recites pages. After each call, customers rate the help, and he uses more of the replies people score highest, until he answers like a helper.",
+   "mapping": [
+    {
+     "analogy": "customers rating each call",
+     "concept": "human ratings of the model's answers"
+    },
+    {
+     "analogy": "using more of the top-scored replies",
+     "concept": "tuning the model toward answers people prefer"
+    },
+    {
+     "analogy": "reading every manual and reciting pages",
+     "concept": "learning from raw text and just continuing it"
+    }
+   ],
+   "breaks": "In real RLHF, people usually compare pairs of answers, and a separate scoring program learns their taste and does most of the rating, while a worker hears every customer directly.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.16,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.19,
+    "loose_detail": 0.33,
+    "no_layer": 0.13,
+    "misread_word": 0.25,
+    "rows": [
+     0.25,
+     0.2,
+     0.25
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1"
+   ]
+  },
+  {
+   "name": "Comedian at open mic",
+   "explanation": "A comedian knows thousands of jokes from years of listening. Night after night, the crowd laughs at some and groans at others, so she keeps telling the ones that work and drops the rest.",
+   "mapping": [
+    {
+     "analogy": "the crowd laughing or groaning",
+     "concept": "human ratings of the model's answers"
+    },
+    {
+     "analogy": "keeping the jokes that work",
+     "concept": "rewarding the answers people prefer"
+    },
+    {
+     "analogy": "jokes known from years of listening",
+     "concept": "what the model learned from raw text"
+    }
+   ],
+   "breaks": "A comedian chooses on purpose what to keep, while the model has no plan and is changed by math that makes preferred answers more likely.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.36,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.24,
+    "loose_detail": 0.27,
+    "no_layer": 0.13,
+    "misread_word": 0.23,
+    "rows": [
+     0.17,
+     0.17,
+     0.22
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2",
+    "N4"
+   ]
+  },
+  {
+   "name": "Puppy training with treats",
+   "explanation": "A puppy already does lots of things on its own: jumping, barking, sitting. Each time it sits when asked, it gets a treat, so soon it sits when asked instead of doing whatever it feels like.",
+   "mapping": [
+    {
+     "analogy": "the treat for sitting when asked",
+     "concept": "rewarding the answers people prefer"
+    },
+    {
+     "analogy": "sitting when asked instead of anything",
+     "concept": "acting like a helpful assistant instead of just continuing text"
+    },
+    {
+     "analogy": "things the puppy already does",
+     "concept": "what the model can already do after learning from raw text"
+    }
+   ],
+   "breaks": "A puppy wants the treat, but the model wants nothing, and its reward is a score from people's ratings that adjusts its settings.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.3,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.38,
+    "loose_detail": 0.33,
+    "no_layer": 0.1,
+    "misread_word": 0.27,
+    "rows": [
+     0.13,
+     0.16,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3",
+    "N3"
+   ]
+  },
+  {
+   "name": "Cook with star ratings",
+   "explanation": "A new cook already knows thousands of recipes from books. Diners give each plate a star rating, and she keeps making more of what gets high stars, until her food fits what people actually want.",
+   "mapping": [
+    {
+     "analogy": "diners giving star ratings",
+     "concept": "human ratings of the model's answers"
+    },
+    {
+     "analogy": "making more of what gets high stars",
+     "concept": "tuning the model toward answers people prefer"
+    },
+    {
+     "analogy": "recipes known from books",
+     "concept": "what the model learned from raw text"
+    }
+   ],
+   "breaks": "The cook can ask diners why, while RLHF only gets which answer people liked better, not their reasons.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.14,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.72,
+    "loose_detail": 0.3,
+    "no_layer": 0.12,
+    "misread_word": 0.23,
+    "rows": [
+     0.13,
+     0.17,
+     0.19
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Toddler learning to answer",
+   "explanation": "A toddler learns words by hearing everyone talk, and repeats anything. When she answers a question nicely and helpfully, her parents smile and praise her, so she starts answering that way more often than just babbling.",
+   "mapping": [
+    {
+     "analogy": "parents smiling and praising",
+     "concept": "human feedback rewarding preferred answers"
+    },
+    {
+     "analogy": "answering helpfully more often than babbling",
+     "concept": "acting like a helpful assistant instead of just continuing text"
+    },
+    {
+     "analogy": "learning words by hearing everyone talk",
+     "concept": "learning from raw text"
+    }
+   ],
+   "breaks": "A toddler understands what praise means, but the model understands nothing and is simply nudged by numbers toward the kinds of answers that got higher ratings.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.3,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.33,
+    "loose_detail": 0.28,
+    "no_layer": 0.12,
+    "misread_word": 0.25,
+    "rows": [
+     0.16,
+     0.18,
+     0.44
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Comedian testing jokes on crowds",
+   "explanation": "A comedian who has heard thousands of jokes tries some on a crowd. The ones that get big laughs stay in the act, the flat ones get dropped, so the show slowly becomes what the crowd wants.",
+   "mapping": [
+    {
+     "analogy": "Big laughs keep a joke in the act",
+     "concept": "Human ratings reward the answers people prefer"
+    },
+    {
+     "analogy": "Jokes tried on the crowd",
+     "concept": "The model's answers"
+    },
+    {
+     "analogy": "Having heard thousands of jokes",
+     "concept": "Pretraining on raw text"
+    },
+    {
+     "analogy": "The show becoming what the crowd wants",
+     "concept": "The model tuned into a helpful assistant"
+    }
+   ],
+   "breaks": "In RLHF the people's ratings train a separate scoring model that grades far more answers than people ever see, and the model's inner settings shift instead of a list of kept answers.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.4,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.39,
+    "loose_detail": 0.36,
+    "no_layer": 0.15,
+    "misread_word": 0.27,
+    "rows": [
+     0.23,
+     0.21,
+     0.28,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Diners picking the better plate",
+   "explanation": "A cook who has read every cookbook makes two versions of a dish. Diners taste both and point to the one they like more, and the cook keeps cooking more like the winners, until every meal suits them.",
+   "mapping": [
+    {
+     "analogy": "Diners pointing to the plate they like more",
+     "concept": "Humans choosing which of two answers they prefer"
+    },
+    {
+     "analogy": "Two versions of a dish",
+     "concept": "Different answers the model gives to the same question"
+    },
+    {
+     "analogy": "Having read every cookbook",
+     "concept": "Pretraining on raw text"
+    },
+    {
+     "analogy": "Cooking more like the winners",
+     "concept": "Tuning the model toward preferred answers"
+    }
+   ],
+   "breaks": "A cook can ask diners why they liked a plate, but the model only gets the choice itself, passed through a scoring model built from many such choices.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.45,
+    "loose_detail": 0.29,
+    "no_layer": 0.13,
+    "misread_word": 0.24,
+    "rows": [
+     0.12,
+     0.19,
+     0.44,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Help desk star ratings",
+   "explanation": "A new help desk worker knows tons from reading manuals but rambles. Customers give each reply stars, replies with lots of stars get praised, and the worker drifts toward short, clear answers that actually help people.",
+   "mapping": [
+    {
+     "analogy": "Replies with lots of stars get praised",
+     "concept": "Human ratings reward the answers people prefer"
+    },
+    {
+     "analogy": "Knowing tons from reading manuals",
+     "concept": "Pretraining on raw text"
+    },
+    {
+     "analogy": "Rambling",
+     "concept": "A pretrained model just continuing text"
+    },
+    {
+     "analogy": "Drifting toward clear, helpful answers",
+     "concept": "The model tuned into a helpful assistant"
+    }
+   ],
+   "breaks": "The worker understands what the stars mean, while the model just has its numbers nudged toward high scores without knowing why people liked those answers.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.28,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.33,
+    "loose_detail": 0.31,
+    "no_layer": 0.13,
+    "misread_word": 0.29,
+    "rows": [
+     0.11,
+     0.4,
+     0.34,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P8"
+   ]
+  },
+  {
+   "name": "Street musician earning tips",
+   "explanation": "A street musician knows hundreds of songs. People drop money for some songs and walk past others, so over the weeks the musician plays more of the songs that earn tips and fewer of the rest.",
+   "mapping": [
+    {
+     "analogy": "People dropping money for some songs",
+     "concept": "Human ratings reward the answers people prefer"
+    },
+    {
+     "analogy": "Knowing hundreds of songs",
+     "concept": "What the model learned from raw text"
+    },
+    {
+     "analogy": "Playing more of the songs that earn tips",
+     "concept": "Tuning the model toward preferred answers"
+    }
+   ],
+   "breaks": "The musician picks from songs already known, while RLHF changes how the model writes brand new answers, not just which old ones it repeats.",
+   "id": "C9",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.55,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.35,
+    "loose_detail": 0.37,
+    "no_layer": 0.15,
+    "misread_word": 0.25,
+    "rows": [
+     0.13,
+     0.17,
+     0.22
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P9",
+    "N2"
+   ]
+  },
+  {
+   "name": "Parrot learning to reply",
+   "explanation": "A parrot copies every word it hears, so it just repeats whatever was said near it. When its owner gives a treat each time it says the right reply, it starts saying those replies more and more.",
+   "mapping": [
+    {
+     "analogy": "Treat for the right reply makes the parrot say it more",
+     "concept": "Answers people prefer are rewarded, so the model gives answers like them more often"
+    },
+    {
+     "analogy": "Parrot copying every word it hears",
+     "concept": "Model after learning from raw text, which just continues whatever text it gets"
+    },
+    {
+     "analogy": "Owner deciding which reply earns a treat",
+     "concept": "Human ratings of the model's answers"
+    }
+   ],
+   "breaks": "A parrot gets a treat from one person in the moment, while a chatbot is scored by a separate scoring model built from many people's ratings, and it never understands its replies the way the owner does.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.16,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.3,
+    "loose_detail": 0.31,
+    "no_layer": 0.14,
+    "misread_word": 0.25,
+    "rows": [
+     0.19,
+     0.24,
+     0.23
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N1"
+   ]
+  },
+  {
+   "name": "Kid learning to answer kindly",
+   "explanation": "A little kid has heard tons of talk and will say just about anything. When she answers a question kindly and clearly, her parents smile and praise her, so over time she answers that way more often.",
+   "mapping": [
+    {
+     "analogy": "Answering kindly and clearly more often",
+     "concept": "The model leans toward helpful answers because they were rewarded"
+    },
+    {
+     "analogy": "Kid who has heard tons of talk and says anything",
+     "concept": "Model after learning from raw text, saying whatever fits the words"
+    },
+    {
+     "analogy": "Parents smiling and praising",
+     "concept": "Human ratings rewarding the preferred answers"
+    }
+   ],
+   "breaks": "A kid understands why her parents are pleased and can choose to be kind, while the model only has its numbers nudged toward rated answers with no grasp of why they are better.",
+   "id": "C11",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.12,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.36,
+    "loose_detail": 0.21,
+    "no_layer": 0.08,
+    "misread_word": 0.21,
+    "rows": [
+     0.15,
+     0.27,
+     0.18
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "New help desk worker",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Comedian at open mic",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Puppy training with treats",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Cook with star ratings",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Toddler learning to answer",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Comedian testing jokes on crowds",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Diners picking the better plate",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Help desk star ratings",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P9",
+   "src": "r4page",
+   "card": "C9",
+   "name": "Street musician earning tips",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C10",
+   "name": "Parrot learning to reply",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C9",
+   "name": "Street musician's tip jar",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C3",
+   "name": "Puppy getting treats",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C2",
+   "name": "Comedian at open mic",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C11",
+   "name": "Kid learning to answer kindly",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C8",
+   "raw_pick": "P8"
+  },
+  "R6": {
+   "pick": "C11",
+   "raw_pick": "N5",
+   "ranking": [
+    "C11",
+    "C3",
+    "C10",
+    "C2",
+    "C9"
+   ],
+   "why": [
+    "D is something nearly every viewer has lived: a kid who has absorbed lots of talk and will say anything, then gets praised for kind, clear answers to questions. That maps directly onto turning a text-continuer into a helpful answerer. The puppy in C is just as familiar and shows reward-shaping clearly, but sitting on command doesn't carry the 'answering helpfully instead of rambling' picture that is the point of the lesson.",
+    "D maps the whole lesson in a lived, plain moment: a kid who absorbed lots of talk and says anything is nudged by people's approval toward kind, clear answers, just as raw-text learning plus human ratings yields a helpful assistant. B nicely captures the shift from repeating text to replying, but few viewers have trained a parrot, and treats for a 'right reply' suggest rote mimicry rather than learning what people prefer."
+   ]
+  },
+  "V6full": {
+   "pick": "C5",
+   "ranking": [
+    "C5",
+    "C1",
+    "C11",
+    "C8",
+    "C10",
+    "C3",
+    "C7",
+    "C4",
+    "C6",
+    "C2",
+    "C9"
+   ],
+   "why": [
+    "A maps every part of the lesson onto something viewers know from rating support calls: a worker who knows every manual but just recites pages, like continuing text, shifts toward the replies customers score highest. F's toddler is just as quick to grasp and captures the babbling-to-answering shift, but it runs on parental praise rather than ratings of answers, and on a child who understands why she is praised, so it teaches the mechanism less precisely.",
+    "The toddler who learns words by hearing everyone talk and repeats anything, then answers helpfully more often because her parents praise it, matches both halves of the lesson: raw-text learning, and rewarded answers replacing mere continuation. Candidate B, the close runner-up, is the same picture but blurs the babbling-versus-helpful contrast that explains why chatbots act like assistants."
+   ]
+  },
+  "V7full": {
+   "pick": "C5",
+   "ranking": [
+    "C5",
+    "C1",
+    "C11",
+    "C8",
+    "C10",
+    "C4",
+    "C7",
+    "C3",
+    "C6",
+    "C9",
+    "C2"
+   ],
+   "why": [
+    "A turns the lesson's key contrast into one picture: a worker who has read every manual but just recites pages, then is shaped by the call ratings viewers have given themselves until he answers like a helper. That is raw-text continuation becoming an assistant. E has the same setup, but 'rambling' captures 'just continuing text' less exactly, and the added praise step blurs the rating mechanism.",
+    "F uses a moment nearly everyone has lived: a toddler who soaks up talk and repeats anything, then gets praised for helpful answers until she answers that way instead of babbling. That maps directly onto raw-text learning, rewarded preferences and a helpful assistant rather than a text-continuer. B tells the same story, but 'kindly' and 'says just about anything' point less sharply at helpfulness and at merely continuing text."
+   ]
+  }
+ }
+}

@@ -1,0 +1,224 @@
+{
+ "topic": {
+  "term": "logic gate",
+  "title": "What is a logic gate and how does it make decisions?",
+  "scope": "Explain that a logic gate is a tiny circuit that takes one or two binary inputs and outputs a single 0 or 1 according to a fixed rule, such as AND, OR, or NOT, and stop short of how gates are chained into adders or processors.",
+  "payload": "Viewers leave understanding that a logic gate is a switch-based circuit that applies a simple rule to 1s and 0s, and that computation is built out of enormous numbers of these tiny rule-followers.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Lamp with two switches",
+   "explanation": "A lamp wired through two switches in a row lights only when both switches are on. A logic gate is a tiny switch setup like this, turning two 1s or 0s into one answer by a fixed rule.",
+   "mapping": [
+    {
+     "analogy": "Lamp lights only when both switches are on",
+     "concept": "The gate outputs 1 only when its inputs meet its rule, here AND"
+    },
+    {
+     "analogy": "Each switch being on or off",
+     "concept": "Each input being 1 or 0"
+    },
+    {
+     "analogy": "The lamp being lit or dark",
+     "concept": "The gate's single output, 1 or 0"
+    },
+    {
+     "analogy": "Wiring the switches in a row",
+     "concept": "The fixed rule built into how the gate's switches are connected"
+    }
+   ],
+   "breaks": "A real gate's switches are microscopic and flipped by electricity from other gates rather than by hand, and a chip holds billions of them.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.2,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.13,
+    "loose_detail": 0.26,
+    "no_layer": 0.12,
+    "misread_word": 0.25,
+    "rows": [
+     0.14,
+     0.12,
+     0.08,
+     0.27
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Microwave door and start button",
+   "explanation": "A microwave heats only when the door is shut and the start button is pressed; either one missing means no heat. A logic gate follows one fixed rule like this, with 1s and 0s for yes and no.",
+   "mapping": [
+    {
+     "analogy": "Heating only when the door is shut and start is pressed",
+     "concept": "An AND gate outputs 1 only when both inputs are 1"
+    },
+    {
+     "analogy": "Door shut or open, button pressed or not",
+     "concept": "Two inputs, each 1 or 0"
+    },
+    {
+     "analogy": "Heating or not heating",
+     "concept": "The single output, 1 or 0"
+    }
+   ],
+   "breaks": "A microwave also runs a timer and remembers settings, while a logic gate only checks its inputs at this instant and keeps nothing.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.04,
+    "real_names": 0.2,
+    "lost_opening": 0.16,
+    "loose_detail": 0.32,
+    "no_layer": 0.15,
+    "misread_word": 0.2,
+    "rows": [
+     0.1,
+     0.2,
+     0.1
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Doorbell with two buttons",
+   "explanation": "A house with one doorbell and two buttons, front door and back door. Press either one, or both, and the bell rings. That is a logic gate's OR rule: any 1 coming in gives a 1 out.",
+   "mapping": [
+    {
+     "analogy": "The bell rings when either button or both are pressed",
+     "concept": "An OR gate outputs 1 when at least one input is 1"
+    },
+    {
+     "analogy": "Each button pressed or not",
+     "concept": "Each input being 1 or 0"
+    },
+    {
+     "analogy": "The bell ringing or silent",
+     "concept": "The single output, 1 or 0"
+    }
+   ],
+   "breaks": "A doorbell makes a sound for a person to hear, while a gate's output is just a 1 or 0 passed straight on to other gates.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.22,
+    "is_the_system": 0.03,
+    "real_names": 0.1,
+    "lost_opening": 0.17,
+    "loose_detail": 0.31,
+    "no_layer": 0.11,
+    "misread_word": 0.21,
+    "rows": [
+     0.06,
+     0.11,
+     0.11
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Fridge door light",
+   "explanation": "Open the fridge and a little button by the door pops out, so the light comes on. Close it, the button gets pressed, and the light goes off. A NOT gate flips 1 to 0 just like that.",
+   "mapping": [
+    {
+     "analogy": "Button pressed means light off, button out means light on",
+     "concept": "A NOT gate outputs the opposite of its single input"
+    },
+    {
+     "analogy": "The button pressed or popped out",
+     "concept": "The one input, 1 or 0"
+    },
+    {
+     "analogy": "The light on or off",
+     "concept": "The output, 1 or 0"
+    }
+   ],
+   "breaks": "The fridge has just one of these, while a computer chip packs billions of gates feeding answers into each other.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.39,
+    "is_the_system": 0.04,
+    "real_names": 0.14,
+    "lost_opening": 0.55,
+    "loose_detail": 0.32,
+    "no_layer": 0.12,
+    "misread_word": 0.31,
+    "rows": [
+     0.15,
+     0.32,
+     0.15
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Hallway light, switch each end",
+   "explanation": "A hallway light with a switch at each end turns on or off whenever either switch is flipped. Its wiring follows a fixed rule: light on when the two switches differ. Some logic gates follow that rule.",
+   "mapping": [
+    {
+     "analogy": "Light on when the two switches differ",
+     "concept": "An XOR gate outputs 1 when its two inputs are different"
+    },
+    {
+     "analogy": "Each switch up or down",
+     "concept": "Each input being 1 or 0"
+    },
+    {
+     "analogy": "Light on or off",
+     "concept": "The single output, 1 or 0"
+    },
+    {
+     "analogy": "The wiring between the switches",
+     "concept": "The fixed rule set by how the gate's switches are connected"
+    }
+   ],
+   "breaks": "Hallway wiring can be set so the light is on when the switches match instead, and real gates are tiny electric switches flipped by other gates, not by people walking past.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.52,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.09,
+    "loose_detail": 0.45,
+    "no_layer": 0.23,
+    "misread_word": 0.35,
+    "rows": [
+     0.16,
+     0.12,
+     0.11,
+     0.4
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ]
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5"
+   ],
+   "why": [
+    "B's lamp with two switches in a row is a gate itself: switches wired a certain way produce an AND rule, so it carries the lesson's reason (a switch-based circuit applying a fixed rule) and naturally scales to billions of tiny switches. A's microwave shows the AND rule but hides the switch mechanism and brings in timers and memory the gate lacks.",
+    "B's lamp lighting only when two switches in a row are both on works for the same reason a gate does: switches wired a certain way turn on/off inputs into one answer by a fixed rule. That directly teaches the 'switch-based rule-follower' lesson. The doorbell (E) is more lived-in but shows the OR rule as a household convenience without making the wiring the point, so it is a slightly weaker picture of what a gate is."
+   ]
+  }
+ }
+}

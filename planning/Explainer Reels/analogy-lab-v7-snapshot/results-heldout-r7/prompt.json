@@ -1,0 +1,239 @@
+{
+ "topic": {
+  "term": "prompt",
+  "title": "What is a prompt, really, and what does the model see?",
+  "scope": "Explain that a prompt is the full text a language model receives as input, including instructions, any examples, and your question, and that the model's reply is built only from that text.",
+  "payload": "Most people think a prompt is just the question they type, but the model sees one combined block of text, including hidden instructions, pasted data, examples and the conversation so far, and it can build its reply only from that block, so anything missing from it, like a fact you assumed it knew, simply does not exist for the model.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Kitchen order ticket",
+   "explanation": "A cook makes your meal only from the order ticket. The ticket holds the waiter's notes, your earlier orders and your new request. If your nut allergy isn't written there, the cook never knows.",
+   "mapping": [
+    {
+     "analogy": "Allergy never written on the ticket, so the cook never knows",
+     "concept": "Any fact missing from the prompt does not exist for the model"
+    },
+    {
+     "analogy": "The order ticket",
+     "concept": "The prompt: one combined block of text the model receives"
+    },
+    {
+     "analogy": "The waiter's notes and your earlier orders",
+     "concept": "Hidden instructions and the conversation so far, added to your message"
+    },
+    {
+     "analogy": "Your new request",
+     "concept": "The question the user types"
+    }
+   ],
+   "breaks": "The cook brings cooking skill learned long before, like the model's training, and could ask the waiter a question, while the model cannot step outside the text it was given.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.14,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.36,
+    "loose_detail": 0.32,
+    "no_layer": 0.16,
+    "misread_word": 0.3,
+    "rows": [
+     0.2,
+     0.12,
+     0.21,
+     0.27
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Substitute teacher's desk note",
+   "explanation": "A substitute teacher runs the class only from the note left on the desk: the teacher's rules, a sample worksheet, and what to cover today. If the note skips that one kid needs extra time, the sub can't know.",
+   "mapping": [
+    {
+     "analogy": "Note skips the kid's need, so the sub can't know",
+     "concept": "Anything left out of the prompt is unknown to the model"
+    },
+    {
+     "analogy": "The note on the desk",
+     "concept": "The prompt as the model's only input"
+    },
+    {
+     "analogy": "The teacher's rules",
+     "concept": "Instructions placed in the prompt"
+    },
+    {
+     "analogy": "A sample worksheet",
+     "concept": "Examples placed in the prompt"
+    }
+   ],
+   "breaks": "A sub can look around the room or ask the kids, but the model has nothing about your situation beyond the text in its prompt.",
+   "id": "C2",
+   "writer": "A",
+   "format": [
+    "its explanation is 39 words (30 to 38)"
+   ],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.4,
+    "loose_detail": 0.37,
+    "no_layer": 0.15,
+    "misread_word": 0.22,
+    "rows": [
+     0.13,
+     0.17,
+     0.15,
+     0.1
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Night nurse reading the chart",
+   "explanation": "When a night nurse takes over, everything she knows about the patient comes from the chart: the doctor's orders, past test results and notes from the day. A drug allergy never written down doesn't exist for her.",
+   "mapping": [
+    {
+     "analogy": "Unwritten allergy doesn't exist for her",
+     "concept": "A fact missing from the prompt does not exist for the model"
+    },
+    {
+     "analogy": "The chart",
+     "concept": "The prompt: everything the model receives, in one block"
+    },
+    {
+     "analogy": "The doctor's orders",
+     "concept": "Instructions included in the prompt"
+    },
+    {
+     "analogy": "Notes from the day",
+     "concept": "The conversation so far, included in the prompt"
+    }
+   ],
+   "breaks": "The nurse can talk to the patient and see them, while the model has no way to learn anything beyond the text it was handed.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.37,
+    "loose_detail": 0.41,
+    "no_layer": 0.22,
+    "misread_word": 0.26,
+    "rows": [
+     0.14,
+     0.17,
+     0.14,
+     0.14
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Chat screenshot sent to a friend",
+   "explanation": "You send a friend a screenshot of a chat and ask what to reply. They work only from what you sent, the earlier messages plus your question. If the fight from yesterday isn't shown, their advice ignores it.",
+   "mapping": [
+    {
+     "analogy": "Fight not shown, so their advice ignores it",
+     "concept": "The reply is built only from what is in the prompt"
+    },
+    {
+     "analogy": "Everything you sent",
+     "concept": "The prompt as one combined block of text"
+    },
+    {
+     "analogy": "The earlier messages in the screenshot",
+     "concept": "The conversation so far, sent along with the new question"
+    },
+    {
+     "analogy": "Your question",
+     "concept": "The part of the prompt the user types"
+    }
+   ],
+   "breaks": "Your friend knows you and your life from before, while the model knows nothing about you that is not in the prompt, and nothing gets added that you didn't choose to send unless the app adds hidden instructions.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.1,
+    "lost_opening": 0.23,
+    "loose_detail": 0.38,
+    "no_layer": 0.11,
+    "misread_word": 0.26,
+    "rows": [
+     0.14,
+     0.11,
+     0.16,
+     0.15
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Help line worker's screen",
+   "explanation": "A help line worker answers from what's in front of them: the company's script, your account notes, and what you've said on this call. If your earlier call isn't in the notes, it never happened for them.",
+   "mapping": [
+    {
+     "analogy": "Earlier call missing from the notes never happened for them",
+     "concept": "Anything absent from the prompt does not exist for the model"
+    },
+    {
+     "analogy": "Everything on the worker's screen",
+     "concept": "The prompt the model receives as one block"
+    },
+    {
+     "analogy": "The company's script",
+     "concept": "Hidden instructions the app adds before your message"
+    },
+    {
+     "analogy": "What you've said on this call",
+     "concept": "The conversation so far plus your newest question"
+    }
+   ],
+   "breaks": "A worker might remember you from another day, but the model keeps no memory between chats unless the app pastes it into the prompt.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.29,
+    "loose_detail": 0.27,
+    "no_layer": 0.22,
+    "misread_word": 0.26,
+    "rows": [
+     0.17,
+     0.13,
+     0.21,
+     0.17
+    ]
+   },
+   "truth_fails": []
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C4",
+   "ranking": [
+    "C4",
+    "C5",
+    "C2",
+    "C1",
+    "C3"
+   ],
+   "why": [
+    "A is something nearly every viewer has done: send a screenshot and ask a friend what to reply. That makes it obvious that the friend works only from what was sent, and that a fight left out of the picture doesn't exist for them. C covers hidden instructions through the company script, but it asks viewers to picture a worker's screen they have only experienced from the caller's side.",
+    "The help line call is something viewers have lived from the caller's side, the same side they sit on with a chatbot. It maps the lesson's whole block: a hidden script, account notes, the call so far, and the familiar 'it's not in my notes, so it never happened.' The screenshot to a friend is just as lived, but it has no hidden instructions, and a friend who already knows your life weakens the point that whatever is missing does not exist."
+   ]
+  }
+ }
+}

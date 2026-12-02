@@ -1,0 +1,214 @@
+{
+ "topic": {
+  "term": "algorithm",
+  "title": "What is an algorithm, really?",
+  "scope": "Explain that an algorithm is a fixed, step-by-step set of instructions that turns an input into an output, and stop short of how any specific AI or machine learning method works.",
+  "payload": "An algorithm is an exact, ordered list of steps a computer follows to turn an input into an output, which is why the same input always gets the same treatment and why every piece of software, AI included, is built from them.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Washing machine cycle",
+   "explanation": "You toss in dirty clothes and press start. The machine fills, washes, rinses, and spins, in that exact order, every single time. Same load and same setting always come out the same, because the steps never change.",
+   "mapping": [
+    {
+     "analogy": "The same load and setting always come out the same",
+     "concept": "The same input always gets the same treatment and output"
+    },
+    {
+     "analogy": "Fills, washes, rinses, spins in that exact order",
+     "concept": "The exact, ordered list of steps"
+    },
+    {
+     "analogy": "Dirty clothes and the chosen setting",
+     "concept": "The input"
+    }
+   ],
+   "breaks": "A washer's results can shift a little with water and dirt, while a computer following an algorithm gives exactly the same output for exactly the same input.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.24,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.47,
+    "loose_detail": 0.32,
+    "no_layer": 0.14,
+    "misread_word": 0.19,
+    "rows": [
+     0.26,
+     0.14,
+     0.15
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Automatic car wash tunnel",
+   "explanation": "Every car that rolls into the car wash gets the same thing: soap, then brushes, then rinse, then dryer. The tunnel never skips or swaps a step, so a muddy car always comes out clean.",
+   "mapping": [
+    {
+     "analogy": "Every car gets the same treatment and comes out clean",
+     "concept": "The same kind of input always gets the same treatment"
+    },
+    {
+     "analogy": "Soap, brushes, rinse, dryer, never skipped or swapped",
+     "concept": "The exact, ordered list of steps"
+    },
+    {
+     "analogy": "Muddy car in, clean car out",
+     "concept": "Input turned into output"
+    }
+   ],
+   "breaks": "The car wash does the same thing to every car, while most algorithms take different steps for different inputs, only repeating the same steps when the input is the same.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.31,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.21,
+    "loose_detail": 0.33,
+    "no_layer": 0.16,
+    "misread_word": 0.22,
+    "rows": [
+     0.2,
+     0.23,
+     0.13
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Vending machine button",
+   "explanation": "At a vending machine, you pay and press B4. Inside, it checks the money, spins the B4 spiral, and drops your chips. Press B4 again tomorrow and the exact same steps give you the exact same chips.",
+   "mapping": [
+    {
+     "analogy": "Pressing B4 again gives the exact same chips",
+     "concept": "The same input always gets the same output"
+    },
+    {
+     "analogy": "Checks the money, spins the spiral, drops the chips",
+     "concept": "The exact, ordered list of steps"
+    },
+    {
+     "analogy": "Paying and pressing B4",
+     "concept": "The input"
+    }
+   ],
+   "breaks": "A vending machine can only hand out a few things already loaded inside, while an algorithm can work out brand-new outputs from inputs it has never seen.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.26,
+    "is_the_system": 0.03,
+    "real_names": 0.15,
+    "lost_opening": 0.18,
+    "loose_detail": 0.41,
+    "no_layer": 0.17,
+    "misread_word": 0.19,
+    "rows": [
+     0.35,
+     0.13,
+     0.13
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "A cake recipe",
+   "explanation": "A cake recipe lists exact steps in order: mix, pour, bake 30 minutes at 350. Anyone who follows it exactly with the same ingredients gets the same cake, because the recipe decides every step.",
+   "mapping": [
+    {
+     "analogy": "Same ingredients, followed exactly, give the same cake",
+     "concept": "The same input always gets the same output"
+    },
+    {
+     "analogy": "Mix, pour, bake in that order",
+     "concept": "The exact, ordered list of steps"
+    },
+    {
+     "analogy": "Ingredients in, cake out",
+     "concept": "Input turned into output"
+    }
+   ],
+   "breaks": "Real cooks guess, round off, and use different ovens, while a computer follows every step of an algorithm perfectly the same way each time.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.24,
+    "loose_detail": 0.23,
+    "no_layer": 0.09,
+    "misread_word": 0.17,
+    "rows": [
+     0.26,
+     0.1,
+     0.09
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Coin sorting machine",
+   "explanation": "Pour a jar of coins into a coin sorting machine. Each coin rolls past holes from smallest to biggest and drops through the first one it fits, so every dime lands with the dimes, every time.",
+   "mapping": [
+    {
+     "analogy": "Every dime lands with the dimes, every time",
+     "concept": "The same input always gets the same treatment and output"
+    },
+    {
+     "analogy": "Rolls past holes smallest to biggest, drops in the first that fits",
+     "concept": "The exact, ordered list of steps"
+    },
+    {
+     "analogy": "Mixed coins in, sorted piles out",
+     "concept": "Input turned into output"
+    }
+   ],
+   "breaks": "The sorter's steps are built into its shape and can never change, while an algorithm is written instructions that people can rewrite to do something new.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.63,
+    "is_the_system": 0.05,
+    "real_names": 0.06,
+    "lost_opening": 0.35,
+    "loose_detail": 0.37,
+    "no_layer": 0.3,
+    "misread_word": 0.2,
+    "rows": [
+     0.23,
+     0.16,
+     0.1
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ]
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C4",
+   "ranking": [
+    "C4",
+    "C1",
+    "C3",
+    "C5",
+    "C2"
+   ],
+   "why": [
+    "The cake recipe is the canonical, lived-in picture of an algorithm: written, exact, ordered instructions turning ingredients into a cake, and the same inputs give the same result because the recipe fixes every step, which is exactly the lesson's reason. The washing machine also shows fixed ordered steps, but it presents them as a machine's built-in cycle rather than a written list of instructions, which is the 'list of steps' idea the concept rests on.",
+    "The recipe is something the viewer has personally followed: a written, ordered list of exact steps that turns ingredients into a cake. That is the concept's own nature, instructions someone writes and anyone can follow. The washing machine shows fixed ordered steps, but it puts them inside a machine's mechanics rather than in a written list, so it adds effort and hides the 'instructions' idea."
+   ]
+  }
+ }
+}

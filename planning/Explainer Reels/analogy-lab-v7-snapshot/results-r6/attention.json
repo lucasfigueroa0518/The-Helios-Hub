@@ -1,0 +1,776 @@
+{
+ "topic": {
+  "term": "attention",
+  "title": "What is attention inside an AI model?",
+  "scope": "Explain how attention lets each token in a model's input weigh every other token for relevance and pull in information from the most relevant ones.",
+  "payload": "Attention scores how relevant every other token is to the current one, then blends information from them in proportion to those scores, which is how a model uses surrounding words to work out what each word means in context.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Reading a two-meaning word",
+   "explanation": "Take the word bat. To know if it means the animal or the thing you swing, you check every other word. Cave and wings matter a lot, the and was barely, so their clues count most.",
+   "mapping": [
+    {
+     "analogy": "Cave and wings counting most toward what bat means",
+     "concept": "Blending information from other words in proportion to their scores"
+    },
+    {
+     "analogy": "Checking every other word for how much it helps",
+     "concept": "Scoring how relevant every other word is to the current word"
+    },
+    {
+     "analogy": "The word bat you are trying to read",
+     "concept": "The current word whose meaning in context is being worked out"
+    }
+   ],
+   "breaks": "You only do this for a confusing word now and then, while a model does it for every word at once, every time, using scoring it learned from huge amounts of text.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.04,
+    "real_names": 0.09,
+    "lost_opening": 0.29,
+    "loose_detail": 0.32,
+    "no_layer": 0.1,
+    "misread_word": 0.41,
+    "rows": [
+     0.14,
+     0.14,
+     0.19
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1"
+   ]
+  },
+  {
+   "name": "Working out who she is",
+   "explanation": "In a story, you hit the word she and wonder who it means. You check each word before it: Maria, who just spoke, fits best, the dog not at all, so she picks up mostly Maria's details.",
+   "mapping": [
+    {
+     "analogy": "She picking up mostly Maria's details",
+     "concept": "Blending information from other words in proportion to their scores"
+    },
+    {
+     "analogy": "Maria fitting best and the dog not at all",
+     "concept": "Relevance scores for every other word"
+    },
+    {
+     "analogy": "The word she",
+     "concept": "The current word"
+    }
+   ],
+   "breaks": "A model does this for every word, not just words like she, and it keeps a little from every word rather than settling on one person.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.04,
+    "real_names": 0.21,
+    "lost_opening": 0.51,
+    "loose_detail": 0.3,
+    "no_layer": 0.11,
+    "misread_word": 0.4,
+    "rows": [
+     0.12,
+     0.24,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Asking friends for advice",
+   "explanation": "You ask your friends which phone to buy. You weigh each answer by how much that friend knows about phones, so the friend who loves gadgets counts most, and your pick ends up a mix leaning toward them.",
+   "mapping": [
+    {
+     "analogy": "Your pick ending up a mix leaning toward the gadget friend",
+     "concept": "Blending information from other words in proportion to their scores"
+    },
+    {
+     "analogy": "Weighing each answer by how much that friend knows about phones",
+     "concept": "Scoring how relevant every other word is to the current word"
+    },
+    {
+     "analogy": "Your question about which phone to buy",
+     "concept": "What the current word is looking for"
+    }
+   ],
+   "breaks": "A friend's know-how stays the same whoever asks, but a word's score changes depending on which word is doing the asking, and every word asks at the same time.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.24,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.36,
+    "loose_detail": 0.27,
+    "no_layer": 0.12,
+    "misread_word": 0.23,
+    "rows": [
+     0.13,
+     0.26,
+     0.31
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Reading a friend's text",
+   "explanation": "Your friend texts I'm dead. You read it against everything around it: the laughing emoji and that video count most, hi and the time barely, so you take it as laughing hard, not hurt.",
+   "mapping": [
+    {
+     "analogy": "Taking it as laughing hard, not hurt",
+     "concept": "The current word's meaning after blending in information from the others"
+    },
+    {
+     "analogy": "The laughing emoji and video counting most, hi and the time barely",
+     "concept": "Relevance scores for every other word"
+    },
+    {
+     "analogy": "The words I'm dead",
+     "concept": "The current word"
+    }
+   ],
+   "breaks": "You do this only when a text is unclear, while a model scores every word against every other word for each word in the input, even when the meaning seems obvious.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.31,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.29,
+    "loose_detail": 0.48,
+    "no_layer": 0.12,
+    "misread_word": 0.8,
+    "rows": [
+     0.22,
+     0.2,
+     0.41
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Figuring out a new word",
+   "explanation": "Your teacher reads: the soup was scalding, so I blew on it and waited. You check the other words, and blew and waited count most, so scalding takes on their meaning: very hot.",
+   "mapping": [
+    {
+     "analogy": "Scalding taking on the meaning of blew and waited",
+     "concept": "Blending information from other words in proportion to their scores"
+    },
+    {
+     "analogy": "Blew and waited counting most",
+     "concept": "High relevance scores for the most useful words"
+    },
+    {
+     "analogy": "The new word scalding",
+     "concept": "The current word"
+    }
+   ],
+   "breaks": "You go hunting for clues only when a word is new to you, but a model blends in surrounding words for every word, even ones it has seen a million times.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.31,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.41,
+    "loose_detail": 0.37,
+    "no_layer": 0.09,
+    "misread_word": 0.23,
+    "rows": [
+     0.17,
+     0.2,
+     0.18
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Reading a group chat",
+   "explanation": "In a group chat, someone writes 'it's finally fixed!' You scan the earlier messages, give most weight to the one about the broken car, a little to the rest, and now 'it' means the car.",
+   "mapping": [
+    {
+     "analogy": "Most weight to the broken car message, a little to the rest",
+     "concept": "Attention scores for how relevant each other token is"
+    },
+    {
+     "analogy": "Now 'it' means the car",
+     "concept": "The current token's meaning updated by the blended information"
+    },
+    {
+     "analogy": "The earlier messages",
+     "concept": "The other tokens in the input"
+    }
+   ],
+   "breaks": "In a chat you read whole messages, but a model scores single tokens, and it does this for every token, not only a puzzling one.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.23,
+    "loose_detail": 0.34,
+    "no_layer": 0.12,
+    "misread_word": 0.29,
+    "rows": [
+     0.16,
+     0.21,
+     0.17
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Asking friends about a bike",
+   "explanation": "Your bike chain keeps slipping, so you ask a table of friends. You listen closely to the one who fixes bikes, half-listen to the rest, and your plan blends their advice, mostly from the bike fixer.",
+   "mapping": [
+    {
+     "analogy": "Listening closely to one, half-listening to the rest",
+     "concept": "Scoring how relevant each other token is to the current one"
+    },
+    {
+     "analogy": "Your plan blends their advice",
+     "concept": "Pulling in information in proportion to the scores"
+    },
+    {
+     "analogy": "You with your bike problem",
+     "concept": "The current token"
+    }
+   ],
+   "breaks": "A friend's know-how stays the same for every question, but in attention how relevant a token is depends on which token is asking, and every token asks at once.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.26,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.32,
+    "loose_detail": 0.48,
+    "no_layer": 0.1,
+    "misread_word": 0.25,
+    "rows": [
+     0.17,
+     0.13,
+     0.17
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Highlighting your notes",
+   "explanation": "Studying for one question, you go through your notes and shade each line darker the more it helps. Your answer then pulls mostly from the darkest lines and a little from the faint ones.",
+   "mapping": [
+    {
+     "analogy": "Shading each line darker the more it helps",
+     "concept": "Attention scores for every other token"
+    },
+    {
+     "analogy": "Answer pulling mostly from dark lines, a little from faint ones",
+     "concept": "Blending information in proportion to the scores"
+    },
+    {
+     "analogy": "The one question",
+     "concept": "The current token looking for relevant information"
+    }
+   ],
+   "breaks": "In attention every token does its own highlighting of all the others at once, and no token is ever left fully blank.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.16,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.28,
+    "loose_detail": 0.32,
+    "no_layer": 0.1,
+    "misread_word": 0.29,
+    "rows": [
+     0.18,
+     0.16,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P8"
+   ]
+  },
+  {
+   "name": "Hearing duck at a ballgame",
+   "explanation": "At a ballgame someone yells 'duck!' You take in everything around you, give most weight to the ball flying your way, and know it means get down, not the bird.",
+   "mapping": [
+    {
+     "analogy": "Most weight to the ball flying your way",
+     "concept": "A high attention score for the most relevant token"
+    },
+    {
+     "analogy": "Knowing it means get down",
+     "concept": "The current token's meaning worked out from context"
+    },
+    {
+     "analogy": "Everything around you",
+     "concept": "The other tokens in the input"
+    }
+   ],
+   "breaks": "Here the clues are things you see, but in a model the clues are only the other words in the input, each turned into numbers.",
+   "id": "C9",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.4,
+    "is_the_system": 0.02,
+    "real_names": 0.08,
+    "lost_opening": 0.24,
+    "loose_detail": 0.39,
+    "no_layer": 0.14,
+    "misread_word": 0.61,
+    "rows": [
+     0.14,
+     0.13,
+     0.17
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P9"
+   ]
+  },
+  {
+   "name": "Listening at a noisy party",
+   "explanation": "At a loud party, you hear every voice at once, but you turn up the ones that matter to what you're talking about. What you take in is mostly them, with a little of everyone else.",
+   "mapping": [
+    {
+     "analogy": "Turning up the voices that matter to your talk",
+     "concept": "Scoring how relevant each other token is to the current token"
+    },
+    {
+     "analogy": "What you take in, mostly them with a little of everyone else",
+     "concept": "Blending information from all tokens in proportion to their scores"
+    },
+    {
+     "analogy": "You, the listener",
+     "concept": "The current token"
+    },
+    {
+     "analogy": "Every voice at the party",
+     "concept": "Every other token in the input"
+    }
+   ],
+   "breaks": "At a party only you are listening and you mostly block others out, while in attention every token does this for every other token at the same time, using scores the model learned.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.32,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.18,
+    "loose_detail": 0.26,
+    "no_layer": 0.11,
+    "misread_word": 0.29,
+    "rows": [
+     0.14,
+     0.16,
+     0.17,
+     0.2
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N1"
+   ]
+  },
+  {
+   "name": "Placing a blue puzzle piece",
+   "explanation": "A plain blue puzzle piece could be sky or sea. You check it against the pieces around it, lean hardest on the ones that clearly match its edges, and their picture tells you which it is.",
+   "mapping": [
+    {
+     "analogy": "Leaning hardest on the pieces that clearly match",
+     "concept": "Giving the most weight to the most relevant tokens"
+    },
+    {
+     "analogy": "Their picture telling you sky or sea",
+     "concept": "Information pulled from relevant tokens settling what the current token means in context"
+    },
+    {
+     "analogy": "The plain blue piece",
+     "concept": "The current token, whose meaning depends on context"
+    },
+    {
+     "analogy": "Checking it against the pieces around it",
+     "concept": "Comparing the current token with the other tokens"
+    }
+   ],
+   "breaks": "A puzzle piece only connects to the pieces right next to it and ends up with one answer, while attention can draw on any token anywhere in the input and blends a little from all of them.",
+   "id": "C11",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.3,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.42,
+    "loose_detail": 0.41,
+    "no_layer": 0.14,
+    "misread_word": 0.38,
+    "rows": [
+     0.14,
+     0.19,
+     0.17,
+     0.2
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N2"
+   ]
+  },
+  {
+   "name": "Asking friends for a movie pick",
+   "explanation": "You ask all your friends what to watch. The ones whose taste is most like yours count the most, the rest count a little, and your choice ends up a mix leaning toward them.",
+   "mapping": [
+    {
+     "analogy": "Friends with taste most like yours counting the most",
+     "concept": "Higher relevance scores for tokens that best match the current token"
+    },
+    {
+     "analogy": "Your choice being a mix leaning toward them",
+     "concept": "Blending information in proportion to the scores"
+    },
+    {
+     "analogy": "Asking all your friends",
+     "concept": "The current token looking at every other token"
+    }
+   ],
+   "breaks": "In a model nobody makes a final pick; each token just updates its own meaning with the blend, and every token does this for every other token at once.",
+   "id": "C12",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.25,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.47,
+    "loose_detail": 0.28,
+    "no_layer": 0.11,
+    "misread_word": 0.25,
+    "rows": [
+     0.23,
+     0.12,
+     0.2
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "Reading the word bat",
+   "explanation": "Read the sentence: the bat flew out of the cave. To know which bat, you check every other word. Flew and cave count most, the barely counts, so bat means the animal, not the stick.",
+   "mapping": [
+    {
+     "analogy": "Flew and cave counting most, the barely counting",
+     "concept": "Relevance scores given to each other token"
+    },
+    {
+     "analogy": "Bat coming to mean the animal",
+     "concept": "The current token's meaning worked out from the blended information"
+    },
+    {
+     "analogy": "Checking every other word",
+     "concept": "The current token weighing every other token"
+    }
+   ],
+   "breaks": "You simply pick one meaning in your head, while a model blends number-based information from all the words by score, and it learned how to score them from lots of text.",
+   "id": "C13",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.42,
+    "is_the_system": 0.05,
+    "real_names": 0.06,
+    "lost_opening": 0.6,
+    "loose_detail": 0.31,
+    "no_layer": 0.1,
+    "misread_word": 0.52,
+    "rows": [
+     0.18,
+     0.22,
+     0.19
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N4"
+   ]
+  },
+  {
+   "name": "A mumbled word on a call",
+   "explanation": "On a bad phone call, one word comes through as mush. You fill it in from the words around it, leaning most on the ones that connect to it, so it suddenly sounds clear.",
+   "mapping": [
+    {
+     "analogy": "Leaning most on the words that connect to it",
+     "concept": "Weighting the most relevant tokens most heavily"
+    },
+    {
+     "analogy": "The word suddenly sounding clear",
+     "concept": "The current token's meaning worked out from context"
+    },
+    {
+     "analogy": "The mumbled word",
+     "concept": "The current token"
+    },
+    {
+     "analogy": "The words around it",
+     "concept": "The other tokens in the input"
+    }
+   ],
+   "breaks": "In a model no word is missing; every word is heard clearly and still gets its meaning shaped by the others, with all words doing this together.",
+   "id": "C14",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.52,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.22,
+    "loose_detail": 0.33,
+    "no_layer": 0.15,
+    "misread_word": 0.29,
+    "rows": [
+     0.13,
+     0.15,
+     0.33,
+     0.16
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Reading a two-meaning word",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Working out who she is",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Asking friends for advice",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Reading a friend's text",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Figuring out a new word",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Reading a group chat",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Asking friends about a bike",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Highlighting your notes",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P9",
+   "src": "r4page",
+   "card": "C9",
+   "name": "Hearing duck at a ballgame",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C10",
+   "name": "Listening at a noisy party",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C11",
+   "name": "Placing a blue puzzle piece",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C12",
+   "name": "Asking friends for a movie pick",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C13",
+   "name": "Reading the word bat",
+   "truth_fails": [],
+   "is_the_system": 0.05
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C14",
+   "name": "A mumbled word on a call",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C5",
+   "raw_pick": "P5"
+  },
+  "R6": {
+   "pick": "C13",
+   "raw_pick": "N4",
+   "ranking": [
+    "C13",
+    "C14",
+    "C10",
+    "C11",
+    "C12"
+   ],
+   "why": [
+    "D is the concept itself in miniature: the viewer resolves 'bat' by weighing every other word, with flew and cave counting most, which is exactly attention's reason for working and directly teaches meaning-from-context. C is a lived moment with the same contextual logic, but it frames the word as missing rather than ambiguous, and it doesn't make the scoring of every word as explicit.",
+    "D is the concept itself in miniature: the viewer actually works out what 'bat' means by weighing 'flew' and 'cave' over 'the', so understanding it is understanding how attention uses context to fix a word's meaning. E captures the weighted blending well, but a party is about filtering conversation, not about working out what a word means, so it misses the lesson's core reason."
+   ]
+  },
+  "V6full": {
+   "pick": "C13",
+   "ranking": [
+    "C13",
+    "C2",
+    "C4",
+    "C1",
+    "C6",
+    "C5",
+    "C10",
+    "C14",
+    "C8",
+    "C12",
+    "C11",
+    "C9",
+    "C7",
+    "C3"
+   ],
+   "why": [
+    "D makes the viewer do attention themselves on a plain sentence: every word gets checked, flew and cave count most, the barely counts, and that weighting settles what bat means. That is the lesson's own mechanism with almost no translation. H is just as lived, but its key clues are an emoji and a video rather than other words, which adds a small extra step back to tokens.",
+    "D gives a newcomer a concrete sentence they have actually read. They check every other word, weigh 'flew' and 'cave' heavily and 'the' barely, and 'bat' gets its meaning from context, which is the same reason attention works. N also maps the blending well, but pronoun resolution is a slightly more abstract act than the instantly familiar bat-in-a-cave moment."
+   ]
+  },
+  "V7full": {
+   "pick": "C13",
+   "ranking": [
+    "C13",
+    "C2",
+    "C1",
+    "C5",
+    "C4",
+    "C6",
+    "C14",
+    "C10",
+    "C8",
+    "C9",
+    "C11",
+    "C12",
+    "C7",
+    "C3"
+   ],
+   "why": [
+    "D is something every viewer has just done while hearing it: a concrete sentence where they check every other word, feel 'flew' and 'cave' count most and 'the' barely, and so get bat's meaning from context, which is almost exactly what attention does. N is nearly as direct and shows blending well, but it only looks at earlier words and tends to resolve to a single referent, so the picture is a little narrower.",
+    "D gives a real sentence the viewer reads on screen and shows the lesson's exact mechanism: every word is checked, 'flew' and 'cave' count most and 'the' barely counts, and that is how 'bat' gets its meaning in context. N also uses words, but pronoun resolution leans toward settling on one person, and it scores the dog at zero rather than showing graded blending."
+   ]
+  }
+ }
+}

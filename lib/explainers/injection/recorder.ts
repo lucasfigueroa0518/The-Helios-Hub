@@ -75,6 +75,47 @@ export function tryErrorsOfText(text: string): string[] | null {
   return Array.isArray(j.errors) ? j.errors.map(String) : [];
 }
 
+/** The export names a kit section lists (KIT-REFERENCE.md's `- \`name…` lines and its re-export lists). */
+export function kitSectionNames(text: string): string[] {
+  const out = new Set<string>();
+  for (const line of text.split('\n')) {
+    if (!line.startsWith('- ')) continue;
+    const re = line.startsWith('- re-exported') ? /`([A-Za-z_$][\w$]*)/g : /^- `([A-Za-z_$][\w$]*)/g;
+    for (const m of line.matchAll(re)) out.add(m[1]);
+  }
+  return [...out];
+}
+
+/** The files a window writes: a frame's module and its own props, or (no frame) the scene builder's world. */
+export function windowFiles(frame: string | null): string[] {
+  return frame ? [`assets/frames/${frame}.js`, `assets/frames/${frame}.props.js`] : ['assets/world/world.js', 'assets/world/identity.js', 'assets/world/new-props.js'];
+}
+
+/**
+ * The injected kit sections none of whose exports the window's files name (imported or used), as they
+ * stand when the window ends (render cost lever 2): the ledger's demotion by disuse. Only kit sections
+ * can be traced this way; a section listing no names is never called unused. Null when the window left
+ * none of its files (unknown).
+ */
+export function unusedKit(projectDir: string, frame: string | null, injected: readonly Section[]): string[] | null {
+  const texts = windowFiles(frame).flatMap((f) => {
+    try {
+      return [fs.readFileSync(path.join(projectDir, f), 'utf8')];
+    } catch {
+      return [];
+    }
+  });
+  if (!texts.length) return null;
+  const words = new Set(texts.join('\n').match(/[A-Za-z_$][\w$]*/g) ?? []);
+  return injected
+    .filter((s) => s.source === 'kit')
+    .filter((s) => {
+      const names = kitSectionNames(s.text);
+      return names.length > 0 && !names.some((n) => words.has(n));
+    })
+    .map((s) => s.id);
+}
+
 const textOfResult = (content: unknown): string =>
   typeof content === 'string'
     ? content
@@ -217,7 +258,15 @@ export class InjectionRun {
           /* fail open */
         }
       };
-      const end = () => this.append({ kind: 'context', ...ctx });
+      const end = () => {
+        try {
+          const unused = unusedKit(this.deps.projectDir, frame, chosen);
+          if (unused) ctx.unused = unused;
+        } catch {
+          /* fail open: unknown is never unused */
+        }
+        this.append({ kind: 'context', ...ctx });
+      };
       return { prompt: `${pickedBlock(chosen, pick.lessons)}${prompt}`, onMessage, end };
     } catch (err) {
       this.deps.log('injection_failed', { step: 'dispatch', label, error: (err as Error).message });
@@ -264,6 +313,7 @@ export class InjectionRun {
       firstTryRuns: tried.length,
       firstTryClean: tried.filter((c) => c.firstTry!.length === 0).length,
       lessonsInjected: this.contexts.reduce((x, c) => x + (c.lessons?.length ?? 0), 0),
+      unusedKit: this.contexts.reduce((x, c) => x + (c.unused?.length ?? 0), 0),
     };
     this.append({ kind: 'summary', ...summary });
     try {
@@ -285,6 +335,8 @@ export type FinishSummary = {
   firstTryRuns: number;
   firstTryClean: number;
   lessonsInjected: number;
+  /** Injected kit sections the windows' files never named (the ledger's disuse signal). */
+  unusedKit: number;
 };
 
 /** One render's first-try notes: each window, the lessons it got, what its first self-check said, and how each lesson has done so far. */

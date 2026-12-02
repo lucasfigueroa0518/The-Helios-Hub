@@ -16,7 +16,9 @@
 //   critterAt(P, x, y, z, opts, rig)         a critter billboard at its feet, true 72 cm, lit;
 //                                            its hands, handsWorld and held props (insertCamera)
 //   floorShadow(P, worldPoly) · contactShadow(P, footprint) · shadowsOf(P, footprint, h, rig)
-//   dofBlur(dist, focus) · render(P, { env, items, focus })   distance order and depth of field
+//   dofBlur(dist, focus) · render(P, { env, items, focus })   distance order and depth of field;
+//                                            a close, insert or reaction draws no other cast thing
+//                                            nearer the lens than its subject (foregroundOf)
 //
 // A thing on screen is a pure function of the camera and the world at time t.
 
@@ -829,7 +831,7 @@ export function critterRim(x, y, opts, { side, color = 'warm', level = 0.8, widt
  * projected feet, its scale from the lens so it is CRITTER_CM tall at that distance, lit by the
  * rig: veiled where little light reaches it, washed and rimmed by a point light that does (on the
  * side facing it), with its contact shadow and the shadow that light casts away from it.
- * Returns { svg, s, feet, box, at, dist, hands: { l, r } (screen), handsWorld: { l, r } (world cm,
+ * Returns { svg, s, feet, box, reach (box + hands + held), at, dist, hands: { l, r } (screen), handsWorld: { l, r } (world cm,
  * on the critter's plane), held: { l?, r?, both?: { box, at, kind, world, grip } } }. `opts.heldIds`
  * ({ r: 'carton' }) makes a held prop an entity of its own (data-frame-kind="entity"), so an insert
  * can take it as its subject and a label can sit on it.
@@ -916,8 +918,21 @@ export function critterAt(P, x, y, z = 0, opts = {}, R = null) {
     const pid = opts.heldIds?.[side];
     if (pid) tags.push(g({ 'data-frame-kind': 'entity', 'data-frame-who': pid, 'data-frame-box': hb.box.map((v) => n2(v)).join(' '), 'data-frame-depth': n2(dist - 1) }, ''));
   }
-  const svg = g({ 'data-frame-kind': 'critter', 'data-frame-who': opts.who ?? 'critter', 'data-frame-box': box.map((v) => n2(v)).join(' '), 'data-frame-depth': n2(dist), 'data-frame-view': view }, out) + tags.join('');
-  return { svg, s, feet, box, at: [x, y, z], dist, hands, handsWorld, held };
+  // its whole reach (2026-12-01, visual audit class 3): the body box with both hands and whatever
+  // they hold, so a check sees an arm or a held prop that the body box leaves out. The face math
+  // (faceBoxOf) keeps reading the body box
+  const reach = [...box];
+  const grow = (x0, y0, x1, y1) => {
+    reach[0] = Math.min(reach[0], x0);
+    reach[1] = Math.min(reach[1], y0);
+    reach[2] = Math.max(reach[2], x1);
+    reach[3] = Math.max(reach[3], y1);
+  };
+  const handR = 14 * s;
+  for (const h of [hs.l, hs.r]) if (Array.isArray(h) && h.every(Number.isFinite)) grow(h[0] - handR, h[1] - handR, h[0] + handR, h[1] + handR);
+  for (const hb of Object.values(held)) if (Array.isArray(hb?.box) && hb.box.every(Number.isFinite)) grow(...hb.box);
+  const svg = g({ 'data-frame-kind': 'critter', 'data-frame-who': opts.who ?? 'critter', 'data-frame-box': box.map((v) => n2(v)).join(' '), 'data-frame-reach': reach.map((v) => n2(v)).join(' '), 'data-frame-depth': n2(dist), 'data-frame-view': view }, out) + tags.join('');
+  return { svg, s, feet, box, reach, at: [x, y, z], dist, hands, handsWorld, held };
 }
 
 /**
@@ -1020,6 +1035,45 @@ export function shotFocus(shot) {
   return null;
 }
 
+/** The shot kinds whose camera stands clear of the rest of the cast (render() draws no other cast
+ *  thing nearer the lens than the subject). */
+const CLEAR_FOREGROUND = Object.freeze(['close', 'insert', 'reaction']);
+/** A thing at least this much nearer the lens than the subject (a share of the subject's distance)
+ *  stands between them. */
+const FORE_SHARE = 0.85;
+/**
+ * The items a close, insert or reaction shot leaves out (a Set): every cast thing other than the
+ * subject (and whoever holds it), nearer the lens than FORE_SHARE of the subject's distance, whose
+ * box would show in the picture or crosses the lens's near plane. Set dressing stays (the room).
+ */
+function foregroundOf(P, shot, items) {
+  const out = new Set();
+  if (!shot?.camera || !CLEAR_FOREGROUND.includes(shot.kind)) return out;
+  const subject = shot.subject ?? (Array.isArray(shot.cast) ? shot.cast[0] : null);
+  if (!subject) return out;
+  const list = (items ?? []).filter((it) => it && typeof it === 'object' && it.id != null);
+  const holds = (it) => typeof it.svg === 'string' && it.svg.includes(`data-frame-who="${subject}"`);
+  const own = list.find((it) => it.id === subject && it.at) ?? list.find((it) => holds(it) && it.at);
+  const aim = shot.subjectAt ?? P.target;
+  const far = own ? P.dist(...own.at) : aim ? P.dist(aim[0], aim[1], aim[2] ?? 0) : null;
+  if (!(far > 0)) return out;
+  for (const it of list) {
+    if (it.set === true || it.id === subject || holds(it) || !it.at) continue;
+    if (!(P.dist(...it.at) < far * FORE_SHARE)) continue;
+    const b = boundsOf(it, P);
+    const corners = b ? [0, 1].flatMap((i) => [0, 1].flatMap((j) => [0, 1].map((k) => [b[i][0], b[j][1], b[k][2]]))) : [it.at];
+    const q = corners.map((c) => P(...c));
+    if (q.some((v) => !(v[2] > (P.near ?? 5)))) {
+      out.add(it);
+      continue;
+    }
+    const xs = q.map((v) => v[0]);
+    const ys = q.map((v) => v[1]);
+    if (Math.max(...xs) > 0 && Math.min(...xs) < P.w && Math.max(...ys) > 0 && Math.min(...ys) < P.h) out.add(it);
+  }
+  return out;
+}
+
 /**
  * Draw a shot through the lens P: `env` first, in order (the room), then `items` in depth order
  * (paintOrder); an item may say `into: <id>` (it goes into that thing, behind its front) or
@@ -1054,9 +1108,15 @@ export function render(P, { env = [], items: given = [], focus: rawFocus = null,
     const q = P(...src.at);
     return q[2] > (P.near ?? 5) && q[0] >= 0 && q[0] <= P.w && q[1] >= 0 && q[1] <= P.h;
   };
-  const items = cast.filter((it) => !sliver(it) && (!emitted(it) || sourceOk(it))).flatMap(groupParts);
+  // 2026-12-01 (visual audit, class 2/4): a close, an insert or a reaction is a camera that stands
+  // clear of the rest of the cast. A thing nearer the lens than the subject that would show in the
+  // picture (an arm reaching across the lens, a body cut by the edge) is not drawn; whoever holds
+  // the subject stays (its held prop is the subject)
+  const fore = foregroundOf(P, shot, cast);
+  const items = cast.filter((it) => !sliver(it) && !fore.has(it) && (!emitted(it) || sourceOk(it))).flatMap(groupParts);
   // a culled sliver is still on the set, out of frame: leave its dressing mark (set-lock check)
-  const culled = cast.filter(sliver).map((it) => String(it.svg ?? '').match(/data-dressing="([^"]+)"/)?.[1]).filter(Boolean).map((d) => `<g data-dressing="${d}" data-culled="sliver"></g>`).join('');
+  const culled = cast.filter(sliver).map((it) => String(it.svg ?? '').match(/data-dressing="([^"]+)"/)?.[1]).filter(Boolean).map((d) => `<g data-dressing="${d}" data-culled="sliver"></g>`).join('')
+    + [...fore].map((it) => `<g data-culled="foreground" data-culled-who="${String(it.id).replace(/"/g, '')}"></g>`).join('');
   let focus = camShot ? null : rawFocus;
   let keep = null;
   const sf = camShot ? shotFocus(shot) : null;
@@ -1396,8 +1456,8 @@ export function entity(P, id, at, size, svg) {
 export const LABEL_REACH = 150;
 
 /**
- * A label that belongs to entity `id`: anchored in world space at its top (`at` its feet or base
- * [x, y, z], `height` cm above it), projected through the shot's lens P. Hidden ('') when the
+ * A label that belongs to entity `id`, anchored at its top in world space. `at` is its feet or base
+ * [x, y, z], `height` cm above it, projected through the shot's lens P. Hidden ('') when the
  * entity is out of the shot's cast or out of frame. It sits just above the anchor, slid along
  * its leader (never detached) to stay inside the safe area; a short leader joins it to the anchor
  * when it has slid. The label box is always clamped into `safe` (x 96–940, y 570–1600). `u` 0..1 pops it in. Carries data-label / -box / -anchor for labelProblems.
@@ -1435,7 +1495,7 @@ export function labelFor(id, text, { P, shot = null, at, height = CRITTER_CM, li
     el('rect', { x: n2(box[0]), y: n2(box[1]), width: w, height: h, rx: n2(h / 2), fill: color }),
     el('text', { x: n2(cx), y: n2(box[1] + h / 2 + size * 0.35), 'text-anchor': 'middle', 'font-family': 'Roboto, Helvetica, Arial, sans-serif', 'font-weight': 500, 'font-size': size, fill: ink }, str.replace(/&/g, '&amp;').replace(/</g, '&lt;')),
   ].join('');
-  return g({ 'data-layer-lift': 'label', 'data-label': id, 'data-label-text': str.replace(/"/g, ''), 'data-label-box': box.map(n2).join(' '), 'data-label-anchor': `${n2(ax)} ${n2(ay)}`, opacity: n2(Math.min(1, k * 2)), transform: k < 1 ? `translate(${n2(cx * (1 - s))} ${n2(bottom * (1 - s))}) scale(${n2(s)})` : undefined }, body);
+  return g({ 'data-layer-lift': 'label', 'data-label': id, 'data-owner': id, 'data-label-text': str.replace(/"/g, ''), 'data-label-box': box.map(n2).join(' '), 'data-label-anchor': `${n2(ax)} ${n2(ay)}`, opacity: n2(Math.min(1, k * 2)), transform: k < 1 ? `translate(${n2(cx * (1 - s))} ${n2(bottom * (1 - s))}) scale(${n2(s)})` : undefined }, body);
 }
 
 /** The labels a lens frame's SVG carries ([{ who, text, box, anchor }], final screen px). */
@@ -1456,9 +1516,9 @@ export function framedLabels(svg) {
   return out;
 }
 
-/** The boxes a lens frame's SVG carries ([{ kind, who, box, raw }]: `box` in final screen px,
- *  after the frame's own 2D framing; `raw` as the lens drew it, where a shot's `on` point lives),
- *  or null for a frame drawn without a lens. */
+/** The boxes a lens frame's SVG carries ([{ kind, who, box, raw, reach? }]), or null without a lens.
+ *  `box` in final screen px, after the frame's own 2D framing; `raw` as the lens drew it, where a
+ *  shot's `on` point lives; a critter's `reach` its body box grown by both hands and what they hold. */
 export function framedBoxes(svg) {
   const m = String(svg).match(/data-lens="([^"]+)"/);
   if (!m) return null;
@@ -1473,7 +1533,9 @@ export function framedBoxes(svg) {
     const b = map([raw[2], raw[3]]);
     const depth = Number(attr('depth'));
     const view = attr('view');
-    out.push({ kind: attr('kind'), who: attr('who'), box: [a[0], a[1], b[0], b[1]], raw, ...(Number.isFinite(depth) ? { depth } : {}), ...(view ? { view } : {}) });
+    const rr = (attr('reach') ?? '').split(' ').map(Number);
+    const reach = rr.length === 4 && rr.every(Number.isFinite) ? [...map([rr[0], rr[1]]), ...map([rr[2], rr[3]])] : null;
+    out.push({ kind: attr('kind'), who: attr('who'), box: [a[0], a[1], b[0], b[1]], raw, ...(reach ? { reach } : {}), ...(Number.isFinite(depth) ? { depth } : {}), ...(view ? { view } : {}) });
   }
   return out;
 }
@@ -1578,8 +1640,8 @@ export const MAX_EXTRA_HIDDEN = 0.5;
 /** Outside a close, insert or reaction shot, no critter's face fills more than this share of the
  *  frame's width. */
 export const MAX_FACE = 0.45;
-/** The shot kinds that may frame a critter big (principles §3: an insert framed from the side with
- *  the critter in the picture, a close for how they feel). */
+/** The shot kinds that may frame a critter big. Principles §3: an insert framed from the side with
+ *  the critter in the picture, a close for how they feel. */
 export const BIG_OK = ['close', 'insert', 'reaction'];
 /** The face zone of a critter's box (critterAt's box: feet ± 84 s, −160 s … +6 s; the face is the
  *  eye and mouth keep-out, x ±51, y −134 … −39 at s = 1): [x0, y0, x1, y1] on screen. */
