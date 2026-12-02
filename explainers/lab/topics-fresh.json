@@ -1,0 +1,37 @@
+[
+ {
+  "term": "context window",
+  "title": "Why does a chatbot forget what you said earlier?",
+  "scope": "Explain what a context window is: the fixed amount of text a model can take in at once when it writes each reply.",
+  "payload": "A model can only use the text placed in front of it on each turn, and that space has a fixed size, so anything that doesn't fit is invisible to it, which is why long chats seem to forget.",
+  "altitude": "embedded"
+ },
+ {
+  "term": "AI agent",
+  "title": "What actually makes an AI agent different from a chatbot?",
+  "scope": "Explain what an AI agent is: a model running in a loop where it picks a step, uses a tool, sees the result and decides what to do next.",
+  "payload": "An AI agent repeats a loop: the model picks the next step, a tool carries it out, and the result goes back to the model, so it can finish multi-step goals instead of only answering once.",
+  "altitude": "familiar"
+ },
+ {
+  "term": "neural network",
+  "title": "What is a neural network, really?",
+  "scope": "Explain what a neural network is: layers of simple adjustable numbers that turn an input into an output and learn from examples.",
+  "payload": "A neural network is layers of simple adjustable numbers called weights that turn an input into an output; training nudges them until outputs are right, so it learns patterns from examples instead of following written rules.",
+  "altitude": "familiar"
+ },
+ {
+  "term": "overfitting",
+  "title": "What is overfitting, and why does AI fail on new things?",
+  "scope": "Explain how a model that memorizes its training examples instead of learning the general pattern does well on data it has seen but poorly on new data.",
+  "payload": "A model trained too closely on its examples starts fitting their accidental quirks and noise instead of the real pattern, so it scores well on familiar data but fails on new inputs, which is why a model's test results matter more than its training results.",
+  "altitude": "unfamiliar"
+ },
+ {
+  "term": "prompt injection",
+  "title": "What is prompt injection, and how can text hijack an AI?",
+  "scope": "Explain how an AI model can mistake instructions hidden in the content it reads for instructions from its user, because it takes both in as one stream of text.",
+  "payload": "A model reads its developer's rules, your request and any outside content as one stream of text, with no firm line between instructions and data, so instructions planted in content it reads can be obeyed, putting any assistant that reads untrusted content at risk.",
+  "altitude": "unfamiliar"
+ }
+]

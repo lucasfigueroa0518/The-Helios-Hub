@@ -1,0 +1,37 @@
+[
+ {
+  "term": "gradient descent",
+  "title": "How does an AI model actually learn from its mistakes?",
+  "scope": "Explain how gradient descent adjusts a model's numbers in small steps, each one nudging the model toward a lower error on its training examples.",
+  "payload": "Gradient descent works by measuring which way each of the model's internal numbers would shrink its error, then nudging every number a small step that way, and repeating, which is how a model improves without anyone programming the answers.",
+  "altitude": "unfamiliar"
+ },
+ {
+  "term": "cache",
+  "title": "What is a cache, and why does it make things faster?",
+  "scope": "Explain how a cache keeps a copy of data that was already fetched or computed in a nearby, quicker place, so repeat requests skip the slow work.",
+  "payload": "A cache saves the result of slow work in a quicker place, so the next identical request is answered from the saved copy instead of repeating the work, which is why software can feel fast and cost less to run.",
+  "altitude": "familiar"
+ },
+ {
+  "term": "attention",
+  "title": "What is attention inside an AI model?",
+  "scope": "Explain how attention lets each token in a model's input weigh every other token for relevance and pull in information from the most relevant ones.",
+  "payload": "Attention scores how relevant every other token is to the current one, then blends information from them in proportion to those scores, which is how a model uses surrounding words to work out what each word means in context.",
+  "altitude": "unfamiliar"
+ },
+ {
+  "term": "deepfake",
+  "title": "What is a deepfake, and how does AI fake a face?",
+  "scope": "Explain that a deepfake is AI-generated or AI-altered video, image or audio of a real person, made by a model that learned that person's look or voice from many real examples.",
+  "payload": "A deepfake model studies many real photos, clips or recordings of a person until it can generate new ones that match their face or voice, which is why seeing or hearing someone is no longer proof they did it.",
+  "altitude": "familiar"
+ },
+ {
+  "term": "vector database",
+  "title": "What is a vector database and why do AI apps use one?",
+  "scope": "Explain that a vector database stores items as lists of numbers that capture meaning, so it can quickly find the stored items closest in meaning to a query, which lets an AI app look up relevant knowledge for a model.",
+  "payload": "A vector database stores each piece of text as numbers that capture its meaning and returns the nearest matches to a question's numbers, so an AI app can fetch relevant knowledge by meaning instead of exact words.",
+  "altitude": "unfamiliar"
+ }
+]
