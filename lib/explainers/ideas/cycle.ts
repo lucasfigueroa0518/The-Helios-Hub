@@ -2,12 +2,13 @@ import type { ExplainersDb } from '@/lib/explainers/db';
 import { matchAssigned, nextSyllabusTopics, refillCount } from '@/lib/explainers/ideas/curriculum';
 import { evaluateTopic, topicRef, trimPool, type Evaluation } from '@/lib/explainers/ideas/evaluate';
 import { getTopic } from '@/lib/explainers/repository';
-import { IDEAS_PER_CALL, ideaUsd, type IdeaModel, type IdeaResponse } from '@/lib/explainers/ideas/generator';
+import { ANALOGY_WRITER_VERSION, IDEAS_PER_CALL, ideaUsd, type IdeaModel, type IdeaResponse } from '@/lib/explainers/ideas/generator';
 import { cycleRetryGate } from '@/lib/explainers/ideas/retry';
 import { readExplainersGate, type ExplainersGate } from '@/lib/explainers/ideas/gate';
 import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
 import { cappedJevTransport, isRefillCapped, RefillBudget, RefillCappedError } from '@/lib/reels/refill-budget';
-import { FRONT_MODEL, ideaSystemV5, pickScene, writeLesson, type StructuredCall } from '@/lib/explainers/ideas/front/front-half';
+import { FRONT_VERSION, ideaSystemV5, pickScene, writeLesson } from '@/lib/explainers/ideas/front/front-half';
+import { frontForTopic, mergeNotes, pricedCall } from '@/lib/explainers/ideas/front/intake';
 import { beginRefill, settleRefill, type TotalQuery } from '@/lib/content-type/refill-total';
 import { dbQuery } from '@/lib/db';
 import {
@@ -432,23 +433,10 @@ async function refillWithFront(
   const { settings } = st;
   const ideaSystem = ideaSystemV5(themeBrief);
   const jev = new RecordingExplainersJevRunner(cappedJevTransport(deps.jevTransport, budget), db, { mode: settings.mode, ideaCycleId: cycleId });
-  const call: StructuredCall = async ({ system, user, schema, label, component }) => {
+  // Every Messages call is priced into cost_events under this cycle and held to the refill cap.
+  const call = pricedCall(db, deps.ideaModel, { mode: settings.mode, ideaCycleId: cycleId }, async () => {
     if (await budget.reached()) throw new RefillCappedError(budget.capUsd ?? 0);
-    const response = await deps.ideaModel.structured!({ model: FRONT_MODEL, system, user, schema, label });
-    const usage = response.usage;
-    await recordCost(db, {
-      ideaCycleId: cycleId,
-      mode: settings.mode,
-      vendor: 'anthropic',
-      component,
-      inputTokens: Number(usage.input_tokens ?? 0),
-      outputTokens: Number(usage.output_tokens ?? 0),
-      cacheReadTokens: Number(usage.cache_read_input_tokens ?? 0),
-      cacheWriteTokens: Number(usage.cache_creation_input_tokens ?? 0),
-      usd: ideaUsd(response),
-    });
-    return response.json;
-  };
+  });
   const front = async (topic: TopicRow) => {
     if (!topic.term || !topic.lesson_payload) return;
     const { notes } = await pickScene({ call, jev }, { ...topic, term: topic.term, lesson_payload: topic.lesson_payload });
@@ -497,13 +485,6 @@ async function refillWithFront(
   }
   await trimPool(db, settings.pool_size, heldTopicIds(moves));
   return { added, evaluations };
-}
-
-async function mergeNotes(db: ExplainersDb, topicId: string, notes: Record<string, unknown>): Promise<void> {
-  await db.query(
-    `UPDATE explainers.topics SET jev_notes = COALESCE(jev_notes, '{}'::jsonb) || $2::jsonb, updated_at = now() WHERE id = $1`,
-    [topicId, JSON.stringify(notes)],
-  );
 }
 
 /** What one idea cycle has spent (its cost_events): the refill cap's ledger. */
@@ -799,7 +780,8 @@ export async function addAndEvaluateTopics(
         ...topic,
         title: titles[i],
         scope: written.scopes[i],
-        term: written.terms[i],
+        // The person's own term when they gave one (2026-12-02); the scope writer's otherwise.
+        term: topic.term?.trim() || written.terms[i],
         bucket: frame?.bucket ?? null,
         lessonPayload: frame?.payload ?? null,
         lessonAltitude: frame?.altitude ?? null,
@@ -808,13 +790,32 @@ export async function addAndEvaluateTopics(
     }),
   );
   const jev = new RecordingExplainersJevRunner(deps.jevTransport, db, { mode: settings.mode });
+  // The front half (Lucas, 2026-12-02: hand-added ideas go through the new system too): a v5 Lesson on the person's
+  // term (its syllabus v4 entry, or an assignment built from what they entered), both writers, the checks and the
+  // best-of-9 pick, stored as the refill stores them. A failure is recorded on the topic, which stays in the pool.
+  const front = deps.ideaModel.structured ? handFront(db, deps.ideaModel, jev, settings.mode, themeBrief, deps.now) : undefined;
   const results: IntakeResult = [];
   for (const topic of added) {
-    const evaluation = await evaluateTopic({ db, jev, settings, themeBrief, now: deps.now, ideaModel: deps.ideaModel }, topic.id);
+    const evaluation = await evaluateTopic({ db, jev, settings, themeBrief, now: deps.now, ideaModel: deps.ideaModel, front }, topic.id);
     results.push({ topicId: topic.id, title: topic.title, scope: topic.scope!, evaluation });
   }
   await trimPool(db, settings.pool_size, heldTopicIds(await readPoolMoves(deps.moves ?? movesQuery(db))));
   return results;
+}
+
+/** The front half for a hand-added topic; a failure is stored where the old pass stored one (jev_notes.analogy.error). */
+function handFront(db: ExplainersDb, ideaModel: IdeaModel, jev: RecordingExplainersJevRunner, mode: Parameters<typeof pricedCall>[2]['mode'], themeBrief: string, now?: Date) {
+  const call = pricedCall(db, ideaModel, { mode });
+  return async (topic: TopicRow): Promise<void> => {
+    try {
+      const fresh = (await getTopic(db, topic.id)) ?? topic;
+      await frontForTopic({ db, call, jev, themeBrief }, fresh);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[explainers] front half: hand-added ${JSON.stringify(topic.title)} failed, the topic stays: ${message}`);
+      await mergeNotes(db, topic.id, { analogy: { version: ANALOGY_WRITER_VERSION, error: message, failed_at: (now ?? new Date()).toISOString(), front: FRONT_VERSION } });
+    }
+  };
 }
 
 /**

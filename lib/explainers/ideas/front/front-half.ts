@@ -153,10 +153,10 @@ export function frontRecord(cands: Candidate[], vote: Vote) {
 }
 
 /** Candidates, checks and the vote for a topic with a Lesson. Returns the jev_notes patch: `front` always, `analogy` when something was picked. */
-export async function pickScene(deps: FrontDeps, topic: AnalogyTopic & { term: string; lesson_payload: string }): Promise<{ notes: Record<string, unknown>; pick: Candidate | null }> {
+export async function pickScene(deps: FrontDeps, topic: AnalogyTopic & { term: string; lesson_payload: string }): Promise<{ notes: Record<string, unknown>; pick: Candidate | null; candidates: Candidate[] }> {
   const lines = topicLines({ term: topic.term, scope: topic.scope ?? topic.title, payload: topic.lesson_payload, title: topic.title });
   const cands = await writeCandidates(deps, topic, lines);
   const vote = await pickBestOf9(deps.call, topic.term, lines, cands.filter((c) => c.alive));
   const pick = cands.find((c) => c.id === vote.pick) ?? null;
-  return { notes: { front: frontRecord(cands, vote), ...(pick ? { analogy: pickedNote(pick) } : {}) }, pick };
+  return { notes: { front: frontRecord(cands, vote), ...(pick ? { analogy: pickedNote(pick) } : {}) }, pick, candidates: cands };
 }

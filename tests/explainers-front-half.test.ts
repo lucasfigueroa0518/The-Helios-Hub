@@ -11,14 +11,18 @@ import test from 'node:test';
 import type { EntryType, Questions, SystemOneResult } from '@typesafe-ai/sdk';
 
 import { CURRICULUM, LEVEL_COUNT, nextSyllabusTopics } from '@/lib/explainers/ideas/curriculum';
-import { refillIdeaPoolNow } from '@/lib/explainers/ideas/cycle';
+import { addAndEvaluateTopics, refillIdeaPoolNow } from '@/lib/explainers/ideas/cycle';
 import { topicAnalogy, topicScene } from '@/lib/explainers/ideas/analogy';
 import { ANALOGY_WRITER_VERSION, type IdeaModel, type StructuredRequest } from '@/lib/explainers/ideas/generator';
 import { FRONT_MODEL, ideaSystemV5, pickBestOf9, pickScene, writeLesson, type Candidate, type StructuredCall } from '@/lib/explainers/ideas/front/front-half';
 import { CUTS, GROWN, SYLLABUS_V4, findV4 } from '@/lib/explainers/ideas/front/syllabus-v4';
 import type { ExplainersJevRunner } from '@/lib/explainers/jev/runner';
 import { briefMarkdown, frontBrief } from '@/lib/explainers/render/workspace';
-import { saveSetting } from '@/lib/explainers/settings';
+import { loadSettings, saveSetting } from '@/lib/explainers/settings';
+import { evaluateTopic } from '@/lib/explainers/ideas/evaluate';
+import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
+import { addTopics, getTopic } from '@/lib/explainers/repository';
+import { failedGates } from '@/lib/explainers/scoring';
 import type { JevTransport } from '@/lib/reels/jev/runner';
 
 import { scratchExplainersDb } from './explainers-pglite';
@@ -299,4 +303,98 @@ test('the nightly refill runs the front half: Lesson, pick and checks stored per
   const costs = await db.query<{ component: string }>(`SELECT DISTINCT component FROM explainers.cost_events WHERE vendor = 'anthropic'`);
   const components = costs.rows.map((r) => r.component).sort();
   for (const c of ['idea_writer_v5', 'analogy_writer_v9', 'scene_writer_v2', 'scene_check_v2', 'scene_picker']) assert.ok(components.includes(c), `${c} is in cost_events`);
+});
+
+// ── Hand-added ideas on the front half (2026-12-02) ─────────────────────────
+
+const handModel = (failIdea = false) => {
+  const m = frontModel(failIdea ? '__all__' : undefined);
+  const base = m.structured!.bind(m);
+  m.structured = async (request) => {
+    if (failIdea && request.label.startsWith('idea v5')) { m.requests.push(request); throw new Error('the model fell over'); }
+    return base(request);
+  };
+  m.writeScopes = async (request) => ({
+    scopes: request.titles.map((t) => `Scope of ${t}.`),
+    terms: request.titles.map(() => 'scope writer term'),
+    frames: request.titles.map(() => ({ bucket: 'b', payload: 'Old frame.', altitude: 'familiar' as const, map_position: 'Old map.' })),
+    usage: { input_tokens: 10, output_tokens: 5 },
+    model: 'stub',
+  }) as never;
+  return m;
+};
+
+const handAdd = async (term: string, failIdea = false) => {
+  const { db } = await scratchExplainersDb();
+  const model = handModel(failIdea);
+  const [r] = await addAndEvaluateTopics({ db, jevTransport: jevTransport(), ideaModel: model }, [{ title: `My idea about ${term}`, term, origin: 'manual' }]);
+  const { rows } = await db.query<{ term: string; title: string; status: string; lesson_payload: string; jev_notes: any }>(`SELECT term, title, status, lesson_payload, jev_notes FROM explainers.topics WHERE id = $1`, [r!.topicId]);
+  const costs = await db.query<{ component: string }>(`SELECT DISTINCT component FROM explainers.cost_events`);
+  return { row: rows[0]!, model, components: costs.rows.map((c) => c.component) };
+};
+
+test('a hand-added syllabus term: its v4 entry, the person\'s term and title, the front half\'s Lesson and pick', async () => {
+  const term = CURRICULUM[0]!.term;
+  const { row, model, components } = await handAdd(term);
+  assert.equal(row.term, term);
+  assert.equal(row.title, `My idea about ${term}`);
+  assert.equal(row.status, 'pool');
+  assert.equal(row.lesson_payload, `Lesson of ${term}.`);
+  assert.equal(row.jev_notes.lesson_v5.in_syllabus, true);
+  assert.equal(row.jev_notes.analogy.pick, 0);
+  assert.ok(row.jev_notes.front.vote.pick);
+  const idea = model.requests.find((r) => r.label === 'idea v5')!;
+  assert.ok(idea.user.includes(`Unit: ${findV4(term)!.unitName}.`));
+  assert.ok(model.requests.every((r) => r.model === FRONT_MODEL));
+  for (const c of ['scope_writer', 'idea_writer_v5', 'analogy_writer_v9', 'scene_writer_v2', 'scene_picker']) assert.ok(components.includes(c), c);
+});
+
+test('a hand-added term off the syllabus: an assignment from what the person entered, the term kept', async () => {
+  const { row, model } = await handAdd('quantum toaster');
+  assert.equal(row.term, 'quantum toaster');
+  assert.equal(row.jev_notes.lesson_v5.in_syllabus, false);
+  const idea = model.requests.find((r) => r.label === 'idea v5')!;
+  assert.ok(idea.user.includes('term: "quantum toaster"'));
+  assert.ok(idea.user.includes('My idea about quantum toaster'));
+  assert.equal(row.jev_notes.analogy.pick, 0);
+});
+
+test('a hand-added idea whose front half fails: the entry stays in the pool with the error recorded', async () => {
+  const { row } = await handAdd('quantum toaster', true);
+  assert.equal(row.term, 'quantum toaster');
+  assert.equal(row.status, 'pool');
+  assert.match(row.jev_notes.analogy.error, /fell over/);
+  assert.equal(row.jev_notes.front, undefined);
+});
+
+// ── No score gate on front-half topics (2026-12-02); dedupe stays ───────────
+
+test('a low-scoring front-half topic still enters the pool; a duplicate of a recent render is still rejected', async () => {
+  const { db } = await scratchExplainersDb();
+  const settings = await loadSettings(db);
+  const low: JevTransport = {
+    async systemOne<const Q extends Questions>(state: EntryType, questions: Q) {
+      void state;
+      const answers: Record<string, unknown> = {};
+      for (const [key, q] of Object.entries(questions)) answers[key] = (q as { type?: string }).type === 'noul' ? { type: 'noul', noul: 0.1 } : { type: 'score', score: 1, confidence: 1 };
+      return { model: 'jev-stub', answers, usage: { input_tokens: 1, output_tokens: 0 } } as unknown as SystemOneResult<Q>;
+    },
+  };
+  const jev = new RecordingExplainersJevRunner(low, db, { mode: settings.mode });
+  const fronted: string[] = [];
+  const deps = { db, jev, settings, themeBrief: 'brief', front: async (t: { id: string }) => { fronted.push(t.id); } };
+  const [lowTopic, old, dup] = await addTopics(db, [
+    { title: 'Low one', scope: 'S.', term: 'low term', origin: 'generated', lessonPayload: 'P.' },
+    { title: 'Old one', scope: 'S.', term: 'dup term', origin: 'generated', lessonPayload: 'P.' },
+    { title: 'Dup one', scope: 'S.', term: 'dup term', origin: 'generated', lessonPayload: 'P.' },
+  ]);
+  const ev = await evaluateTopic(deps, lowTopic!.id);
+  assert.equal(ev.outcome, 'entered_pool');
+  assert.ok(failedGates((await getTopic(db, lowTopic!.id)) as never).length > 0, 'it would have failed the gate');
+  assert.deepEqual(fronted, [lowTopic!.id]);
+  await db.query(`UPDATE explainers.topics SET status = 'rendered', rendered_at = now() WHERE id = $1`, [old!.id]);
+  assert.equal((await evaluateTopic(deps, dup!.id)).outcome, 'rejected_history_duplicate');
+  // Without the front half the gate still applies.
+  const [plain] = await addTopics(db, [{ title: 'Plain', scope: 'S.', term: 'plain term', origin: 'generated', lessonPayload: 'P.' }]);
+  assert.equal((await evaluateTopic({ db, jev, settings, themeBrief: 'brief' }, plain!.id)).outcome, 'rejected_gates');
 });

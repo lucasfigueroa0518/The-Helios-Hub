@@ -339,8 +339,10 @@ export async function evaluateTopic(deps: EvaluateDeps, topicId: string): Promis
   const score = weightedScore(scores);
   await saveScores(deps, topicId, scores, score);
 
+  // Front-half topics have no score gate (Lucas, 2026-12-02): scores are stored, the dedupe above still rejects, but a
+  // score never rejects one. The pool trim already spares syllabus and hand-added topics.
   const gates = failedGates(scores);
-  if (gates.length > 0) {
+  if (gates.length > 0 && !deps.front) {
     await setStatus(deps, topicId, 'rejected', { reason: `Failed gate: ${gates.join(', ')}.` });
     return { outcome: 'rejected_gates', gates, score };
   }
@@ -409,8 +411,10 @@ async function evaluateSeed(
   const score = weightedScore(scores);
   await saveScores(deps, candidate.id, scores, score);
   if (failedGates(scores).length > 0) flags.push('below_gate');
-  await checkAltitude(deps, candidate);
-  await checkPayloadLength(deps, candidate);
+  if (!deps.front) {
+    await checkAltitude(deps, candidate);
+    await checkPayloadLength(deps, candidate);
+  }
   await deps.db.query(
     `UPDATE explainers.topics
         SET status = 'pool', reject_reason = NULL, duplicate_of = NULL,
@@ -421,7 +425,9 @@ async function evaluateSeed(
   if (displaced) {
     await setStatus(deps, displaced.id, 'displaced', { reason: 'A hand-added topic teaches the same thing.', duplicateOf: candidate.id });
   }
-  await pickAnalogyFor(deps, candidate);
+  // A seed always enters the pool; the front half (hand-added ideas, 2026-12-02) records its own failure on the topic.
+  if (deps.front) await deps.front(candidate);
+  else await pickAnalogyFor(deps, candidate);
   return { outcome: 'entered_pool', score, flags, ...(displaced ? { displacedId: displaced.id } : {}) };
 }
 

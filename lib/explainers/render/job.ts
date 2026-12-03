@@ -10,6 +10,7 @@ import { analogyBelowBar, chooseAnalogy, leastBadAnalogy, NO_ANALOGY_REASON, top
 import { harvestNewProps, type HarvestResult } from '@/lib/explainers/render/bank';
 import type { IdeaModel } from '@/lib/explainers/ideas/generator';
 import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
+import { frontForTopic, leastBadCandidate, pricedCall } from '@/lib/explainers/ideas/front/intake';
 import { InjectionRun } from '@/lib/explainers/injection/recorder';
 import { catalogMissWatcher, CATALOG_MISS, PLANNER_LOOK, PLANNER_ROLE, restoreCatalog, trimCatalog } from '@/lib/explainers/injection/catalog';
 import { defaultExec, frameNumberOf, repairBuild, runBuild, type BuildDeps, type BuildOutcome, type Exec } from '@/lib/explainers/render/build';
@@ -1504,9 +1505,38 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
     // returned nothing usable at all fails the run.
     // The front half (2026-12-02) may have picked a real scene instead: it renders with no analogy. A topic with
     // neither (an older pool topic, or a front half that picked nothing) gets the v20 analogy pass below.
-    const scene = topicScene(topic);
+    let scene = topicScene(topic);
     let analogy = scene ? null : topicAnalogy(topic);
     let noPass: { analogy: string; misses: string[] } | null = null;
+    if (!analogy && !scene && deps.analogy?.ideaModel.structured) {
+      // A live model runs the front half here too (2026-12-02): the Lesson when the topic has no v5 one, both writers,
+      // the checks and the pick, priced on this job. Fail open: with nothing alive, the least-bad candidate goes on
+      // with an `analogy:no_pass` warning and the topic keeps no pick, so a later render writes again.
+      await stage('analogy');
+      const jev = new RecordingExplainersJevRunner(deps.analogy.jevTransport, db, { mode: job.mode, jobId: job.id });
+      const call = pricedCall(db, deps.analogy.ideaModel, { mode: job.mode, jobId: job.id });
+      const themeBrief = await loadThemeBrief(db, settings.theme_brief_version);
+      const front = await frontForTopic({ db, call, jev, themeBrief }, topic).catch((error: unknown) => {
+        throw new RenderFailure(`Analogy: ${error instanceof Error ? error.message : String(error)}`);
+      });
+      topic = (await getTopic(db, job.topic_id)) as TopicRow;
+      scene = topicScene(topic);
+      analogy = scene ? null : topicAnalogy(topic);
+      if (!analogy && !scene) {
+        const least = leastBadCandidate(front.candidates);
+        if (!least) throw new RenderFailure(NO_ANALOGY_REASON);
+        if (least.kind === 'scene') scene = { name: least.name, explanation: least.explanation, turn: least.turn, kind: 'scene' };
+        else {
+          const { id: _id, kind: _kind, truth_fails: _tf, alive: _alive, gates: _g, drift: _d, ...rest } = least;
+          analogy = rest as never;
+          noPass = { analogy: least.name, misses: least.truth_fails };
+        }
+        log('analogy_no_pass', { jobId: job.id, analogy: least.name, misses: least.truth_fails });
+        await addLintViolations(db, job.id, [
+          { source: 'storyboard', rule: 'analogy:no_pass', frame: null, severity: 'warning', detail: `No candidate passed the front half's checks, so the reel uses the least-bad one, "${least.name}"${least.truth_fails.length ? `: ${least.truth_fails.join('; ')}` : ''}.` },
+        ]);
+      }
+    }
     if (!analogy && !scene) {
       await stage('analogy');
       if (!deps.analogy) throw new RenderFailure('This topic has no picked analogy, and this worker has no analogy writer.');
