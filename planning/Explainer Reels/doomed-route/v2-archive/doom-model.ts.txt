@@ -1,0 +1,246 @@
+import type Anthropic from '@anthropic-ai/sdk';
+
+import { cachedSystemText } from '@/lib/anthropic-cache';
+
+/**
+ * The doom check's three model calls (doomed-route PLAN.md, 2026-11-28; local, uncommitted). Each is a plain
+ * structured call on the reader model with a cached, stable system prompt and the per-topic material in the
+ * user message, so the prefix is a cache hit across topics (docs/prompt-caching.md).
+ *
+ * - readOpening: the six-second read (2026-11-28, Lucas: "The MAIN THING that matters for the understanding test
+ *   is the FIRST 6 SECONDS OF THE ANALOGY"). A newcomer hears only the story's opening words and says what they
+ *   picture and what they now want answered. It is its own call, so the rest of the story cannot colour it.
+ * - readAnalogy: the cold read. A newcomer sees only the analogy's story (no lesson, no mapping, no definition)
+ *   and writes what they now think the concept is and why it happens. Both reads feed the teaches score.
+ * - sketchReel: the reel this analogy would make, one plain line per beat the director writes.
+ * - scrollReel: a first-time viewer watches that sketch beat by beat and says where they lose the thread.
+ */
+
+type Usage = Anthropic.Messages.Usage;
+type DoomParams = Anthropic.MessageCreateParamsNonStreaming & {
+  output_config: { format: { type: 'json_schema'; schema: Record<string, unknown> } };
+};
+
+/** Thinking counts toward max_tokens; the replies are short. */
+const DOOM_MAX_TOKENS = 8000;
+
+export type ColdRead = { understood: string; told_not_shown: string[] };
+/** What a newcomer holds after the analogy's first six seconds. `waiting_for` is empty when nothing is at stake yet. */
+export type OpeningRead = { sees: string; waiting_for: string };
+export type SketchBeat = { beat: number; says: string; shows: string };
+export type ScrollBeat = { beat: number; believe: string; following: boolean };
+export type Scroll = { beats: ScrollBeat[]; lost_at: number | null; took_away: string };
+
+export type DoomCallResponse<T> = { result: T; usage: Usage; model: string };
+
+export type ColdReadRequest = { model: string; term: string; story: string };
+export type OpeningRequest = { model: string; term: string; opening: string };
+export type SketchRequest = { model: string; term: string; lesson: string; analogy: string };
+export type ScrollRequest = { model: string; term: string; sketch: readonly SketchBeat[] };
+
+/** Stubbed in tests; the live one is `anthropicDoomModel`. */
+export interface DoomModel {
+  readOpening(request: OpeningRequest): Promise<DoomCallResponse<OpeningRead>>;
+  readAnalogy(request: ColdReadRequest): Promise<DoomCallResponse<ColdRead>>;
+  sketchReel(request: SketchRequest): Promise<DoomCallResponse<SketchBeat[]>>;
+  scrollReel(request: ScrollRequest): Promise<DoomCallResponse<Scroll>>;
+}
+
+// ── Prompts (stable: cached) ─────────────────────────────────────────────────
+
+export const COLD_READ_SYSTEM = [
+  'You are a curious person scrolling short videos. You know everyday life well and you have never studied the topic of this video.',
+  'You are shown only the everyday story a video told to explain a new word, and the word itself. You are not told what the word means.',
+  'HARD CONSTRAINT: you hear the story once, at speaking pace, while scrolling, and you cannot pause or go back. Your understanding keeps only what one hearing would leave you with.',
+  'HARD CONSTRAINT: use only what the story itself shows. Bring in nothing you may know about the word or its field from anywhere else; where the story leaves something out, your understanding leaves it out too.',
+  'Write what you now think the word means and why it happens the way it does, as the story made you see it.',
+  'told_not_shown is for one kind of claim only: the story says the word works like the everyday thing, or names why something happens, but nothing that happens in the story itself shows it, so you have to take it on trust. A cause you can see happening in the story is shown, even when the story also says it in words, and so is anything everyone knows about the everyday thing itself. A line that only says which part of the story stands for the word is not a claim when the story’s own events already show how it works. Missing detail, the story covering only one case, and things the story never mentions are not claims, so they are never listed.',
+  'Return JSON matching the schema: understood (two or three sentences: what you think it is and why it happens) and told_not_shown (each claim the story made without showing it; empty when there is none). Nothing else.',
+].join('\n\n');
+
+export const OPENING_SYSTEM = [
+  'You are a curious person scrolling short videos. You know everyday life well and you have never studied the topic of this video.',
+  'A video is explaining a new word with an everyday story. You hear only its first six seconds, and then you decide whether to keep watching. You are not told what the word means or how the story goes on.',
+  'HARD CONSTRAINT: use only the words you heard. Bring in nothing you may know about the word or its field, and never guess where the story is going: you have only what these six seconds gave you.',
+  'sees: what you picture right now, in one plain sentence, as a scene from everyday life. Write "nothing clear" when the words gave you no scene you know from everyday life.',
+  'waiting_for: the tension, stake or open question these six seconds made you want answered, in one plain sentence. Leave it empty when nothing is at stake yet: you are following along with an activity or a setup and do not yet know why it matters.',
+  'Return JSON matching the schema: sees and waiting_for. Nothing else.',
+].join('\n\n');
+
+export const SKETCH_SYSTEM = [
+  'You draft a short explainer reel in outline, the way its writer would make it from the analogy you are given. The reel teaches one lesson about one concept to a first-time viewer.',
+  'The reel’s beats, in order:',
+  '- Beat 2, quick definition: one plain sentence saying what the concept is.',
+  '- Beat 4, the analogy plays: the everyday story, shown and told.',
+  '- Beat 5, definition payoff: the concept restated through the analogy, and why the analogy works.',
+  '- Beat 6, one tiny real example of the concept.',
+  '- Beat 7, tie-together: the analogy’s trait seen in the real example, and the takeaway.',
+  'HARD CONSTRAINT: build the reel on the analogy exactly as given. Do not repair it, replace it or add a second one, and lean on nothing the analogy says it stops matching or lists as cut. You are showing what this analogy will produce, not the best reel the topic could have.',
+  'Write each beat as what the viewer hears (says) and what they see (shows), each one plain sentence.',
+  'Return JSON matching the schema: beats, one per beat above, in order. Nothing else.',
+].join('\n\n');
+
+export const SCROLL_SYSTEM = [
+  'You are a first-time viewer scrolling short videos. You know everyday life well and you have never studied the topic of this video.',
+  'You watch an outline of a reel one beat at a time. At each beat you know only what the beats so far have shown and told you.',
+  'HARD CONSTRAINT: bring in nothing you may know about the topic from anywhere else. When a beat assumes something no earlier beat gave you, you do not have it.',
+  'Watch at scrolling speed: each beat plays once, for a few seconds, and you cannot pause or go back. You stop following at the first beat that asks you to hold several new pieces at once, to remember a setup that went by too fast, to work out for yourself which part stands for which, or to accept that two things are alike when nothing you were shown makes them alike.',
+  'After each beat, write what you now believe in one plain sentence, and whether you are still following. Once you have stopped following, a later beat that explains it does not undo that: you were already gone.',
+  'Name the first beat where you stopped following, or null when you followed to the end, and write in one sentence what you took away from the whole reel.',
+  'Return JSON matching the schema: beats, lost_at and took_away. Nothing else.',
+].join('\n\n');
+
+const COLD_READ_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    understood: { type: 'string' },
+    told_not_shown: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['understood', 'told_not_shown'],
+} as const;
+
+const OPENING_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { sees: { type: 'string' }, waiting_for: { type: 'string' } },
+  required: ['sees', 'waiting_for'],
+} as const;
+
+const SKETCH_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    beats: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { beat: { type: 'integer' }, says: { type: 'string' }, shows: { type: 'string' } },
+        required: ['beat', 'says', 'shows'],
+      },
+    },
+  },
+  required: ['beats'],
+} as const;
+
+const SCROLL_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    beats: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { beat: { type: 'integer' }, believe: { type: 'string' }, following: { type: 'boolean' } },
+        required: ['beat', 'believe', 'following'],
+      },
+    },
+    lost_at: { type: ['integer', 'null'] },
+    took_away: { type: 'string' },
+  },
+  required: ['beats', 'lost_at', 'took_away'],
+} as const;
+
+// ── Params ──────────────────────────────────────────────────────────────────
+
+const params = (model: string, system: string, user: string, schema: Record<string, unknown>): DoomParams => ({
+  model,
+  max_tokens: DOOM_MAX_TOKENS,
+  system: cachedSystemText(system),
+  messages: [{ role: 'user', content: user }],
+  output_config: { format: { type: 'json_schema', schema } },
+});
+
+export const coldReadParams = (r: ColdReadRequest) => params(r.model, COLD_READ_SYSTEM, `The word: ${r.term}\n\nThe story:\n${r.story}`, COLD_READ_SCHEMA);
+export const openingParams = (r: OpeningRequest) =>
+  params(r.model, OPENING_SYSTEM, `The word: ${r.term}\n\nThe first six seconds you heard:\n${r.opening}`, OPENING_SCHEMA);
+export const sketchParams = (r: SketchRequest) =>
+  params(r.model, SKETCH_SYSTEM, `Concept: ${r.term}\nLesson: ${r.lesson}\n\nThe analogy:\n${r.analogy}`, SKETCH_SCHEMA);
+export const scrollParams = (r: ScrollRequest) =>
+  params(r.model, SCROLL_SYSTEM, `The word the reel explains: ${r.term}\n\nThe reel, beat by beat:\n${sketchText(r.sketch)}`, SCROLL_SCHEMA);
+
+export function sketchText(sketch: readonly SketchBeat[]): string {
+  return sketch.map((b) => `Beat ${b.beat}. Says: ${b.says} Shows: ${b.shows}`).join('\n');
+}
+
+export function scrollText(scroll: Scroll): string {
+  return [
+    ...scroll.beats.map((b) => `Beat ${b.beat} (${b.following ? 'following' : 'lost'}): ${b.believe}`),
+    `Lost at: ${scroll.lost_at ?? 'never'}`,
+    `Took away: ${scroll.took_away}`,
+  ].join('\n');
+}
+
+// ── Parsing ─────────────────────────────────────────────────────────────────
+
+function replyJson(message: Pick<Anthropic.Message, 'content' | 'stop_reason'>, label: string): Record<string, unknown> {
+  if (message.stop_reason === 'refusal') throw new Error(`${label}: the model declined the request`);
+  if (message.stop_reason === 'max_tokens') throw new Error(`${label}: the reply hit max_tokens`);
+  const text = message.content
+    .filter((block): block is Anthropic.TextBlock => block.type === 'text')
+    .map((block) => block.text)
+    .join('');
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new Error(`${label}: the reply was not valid JSON`);
+  }
+}
+
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+
+export function parseColdRead(raw: Record<string, unknown>): ColdRead {
+  const understood = str(raw.understood);
+  if (!understood) throw new Error('cold read: no understanding written');
+  const told = Array.isArray(raw.told_not_shown) ? raw.told_not_shown.map(str).filter(Boolean) : [];
+  return { understood, told_not_shown: told };
+}
+
+export function parseOpening(raw: Record<string, unknown>): OpeningRead {
+  const sees = str(raw.sees);
+  if (!sees) throw new Error('opening read: nothing written');
+  return { sees, waiting_for: str(raw.waiting_for) };
+}
+
+export function parseSketch(raw: Record<string, unknown>): SketchBeat[] {
+  const beats = Array.isArray(raw.beats) ? raw.beats : [];
+  const out = beats.map((b) => {
+    const r = (b ?? {}) as Record<string, unknown>;
+    return { beat: Number(r.beat), says: str(r.says), shows: str(r.shows) };
+  }).filter((b) => Number.isFinite(b.beat) && (b.says || b.shows));
+  if (out.length < 3) throw new Error('reel sketch: fewer than three beats');
+  return out;
+}
+
+export function parseScroll(raw: Record<string, unknown>): Scroll {
+  const beats = (Array.isArray(raw.beats) ? raw.beats : []).map((b) => {
+    const r = (b ?? {}) as Record<string, unknown>;
+    return { beat: Number(r.beat), believe: str(r.believe), following: r.following !== false };
+  });
+  if (!beats.length) throw new Error('scroll: no beats read');
+  const lost = raw.lost_at == null ? null : Number(raw.lost_at);
+  return { beats, lost_at: Number.isFinite(lost) ? lost : null, took_away: str(raw.took_away) };
+}
+
+export function anthropicDoomModel(client: Anthropic): DoomModel {
+  return {
+    async readOpening(request) {
+      const message = await client.messages.create(openingParams(request));
+      return { result: parseOpening(replyJson(message, 'opening read')), usage: message.usage, model: message.model };
+    },
+    async readAnalogy(request) {
+      const message = await client.messages.create(coldReadParams(request));
+      return { result: parseColdRead(replyJson(message, 'cold read')), usage: message.usage, model: message.model };
+    },
+    async sketchReel(request) {
+      const message = await client.messages.create(sketchParams(request));
+      return { result: parseSketch(replyJson(message, 'reel sketch')), usage: message.usage, model: message.model };
+    },
+    async scrollReel(request) {
+      const message = await client.messages.create(scrollParams(request));
+      return { result: parseScroll(replyJson(message, 'scroll')), usage: message.usage, model: message.model };
+    },
+  };
+}

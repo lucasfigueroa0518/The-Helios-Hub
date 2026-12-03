@@ -269,11 +269,20 @@ export function checkBash(command: string, jobDir: string, cwd = jobDir): Policy
   return allow;
 }
 
+/** The commands SNAP_COMMAND and SELF_CHECK_COMMAND allow, in words: the deny reason and the builders' dispatch line say the same. */
+export const BUILDER_COMMANDS =
+  '`node assets/kit/snap.mjs <frame-id> <t1,t2,…>` (up to six times in seconds), `node assets/kit/snap.mjs world`, `node assets/kit/try.mjs frame <frame-id>` / `world` / `props`, or `node assets/kit/bounds.mjs <frame-id>`';
+
+/**
+ * The first line of every builder dispatch (render cost lever 3, 2026-12-01): builders tried `cat`,
+ * `ls`, `grep` and `sed` through Bash ~10 turns a reel, each refused here at the price of two turns.
+ * The one place this rule is stated to builders; their role files keep only their run budgets.
+ */
+export const BUILDER_COMMANDS_LINE = `Bash runs only ${BUILDER_COMMANDS}, exactly as written with nothing before or after it; every other Bash call is refused. Read, Glob and Grep read, list and search files; Write and Edit change them.`;
+
 /** The self-review command check for a builder (SNAP_COMMAND, SELF_CHECK_COMMAND). */
 export function checkSnapCommand(command: string): PolicyDecision {
-  return SNAP_COMMAND.test(command) || SELF_CHECK_COMMAND.test(command)
-    ? allow
-    : deny('only `node assets/kit/snap.mjs <frame-id> <t1,t2,…>` (up to 6 times), `node assets/kit/snap.mjs world`, `node assets/kit/try.mjs frame <frame-id>` / `world` / `props`, or `node assets/kit/bounds.mjs <frame-id>` may run, exactly, with nothing before or after it');
+  return SNAP_COMMAND.test(command) || SELF_CHECK_COMMAND.test(command) ? allow : deny(`only ${BUILDER_COMMANDS} may run, exactly, with nothing before or after it`);
 }
 
 /**

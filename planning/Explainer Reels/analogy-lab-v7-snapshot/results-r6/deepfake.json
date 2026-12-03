@@ -1,0 +1,644 @@
+{
+ "topic": {
+  "term": "deepfake",
+  "title": "What is a deepfake, and how does AI fake a face?",
+  "scope": "Explain that a deepfake is AI-generated or AI-altered video, image or audio of a real person, made by a model that learned that person's look or voice from many real examples.",
+  "payload": "A deepfake model studies many real photos, clips or recordings of a person until it can generate new ones that match their face or voice, which is why seeing or hearing someone is no longer proof they did it.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Comedian doing celebrity voices",
+   "explanation": "A comedian listens to hours of a famous singer until they know every pause and laugh. Then they say brand new lines in that voice, and people who hear it would be sure the singer said them.",
+   "mapping": [
+    {
+     "analogy": "Saying brand new lines in the singer's voice",
+     "concept": "The model generating new audio of the person saying things they never said"
+    },
+    {
+     "analogy": "Hours of listening to the singer",
+     "concept": "The many real recordings the model learns the person's voice from"
+    },
+    {
+     "analogy": "Listeners sure the singer said it",
+     "concept": "Hearing someone is no longer proof they said it"
+    }
+   ],
+   "breaks": "A comedian's voice usually gives itself away up close and they choose what to say, while a deepfake model can match a voice closely enough to fool almost anyone and has no idea who it is copying.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.41,
+    "is_the_system": 0.04,
+    "real_names": 0.08,
+    "lost_opening": 0.18,
+    "loose_detail": 0.26,
+    "no_layer": 0.15,
+    "misread_word": 0.21,
+    "rows": [
+     0.14,
+     0.15,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N1"
+   ]
+  },
+  {
+   "name": "Kid copying mom's handwriting",
+   "explanation": "After years of seeing her mom's notes and grocery lists, a kid can write a brand new note in her mom's exact handwriting. The teacher reads the sick note and is sure mom wrote it.",
+   "mapping": [
+    {
+     "analogy": "Writing a new note in mom's handwriting",
+     "concept": "The model generating new content that matches a real person"
+    },
+    {
+     "analogy": "Years of seeing mom's notes and lists",
+     "concept": "The many real examples the model learns from"
+    },
+    {
+     "analogy": "The teacher sure mom wrote it",
+     "concept": "A match to someone's look or voice is no longer proof it came from them"
+    }
+   ],
+   "breaks": "Handwriting is one small trait copied by a person, while a deepfake model learns a whole face or voice and can make endless new video, photos or audio fast.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.31,
+    "is_the_system": 0.02,
+    "real_names": 0.08,
+    "lost_opening": 0.32,
+    "loose_detail": 0.51,
+    "no_layer": 0.13,
+    "misread_word": 0.21,
+    "rows": [
+     0.1,
+     0.14,
+     0.18
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Artist drawing someone from photos",
+   "explanation": "An artist studies hundreds of photos of one person, from every angle, smiling and frowning. Now they can draw that person in a scene that never happened, and anyone who knows them sees their face.",
+   "mapping": [
+    {
+     "analogy": "Drawing the person in a scene that never happened",
+     "concept": "The model generating a new image of the person doing something they never did"
+    },
+    {
+     "analogy": "Hundreds of photos from every angle",
+     "concept": "The many real photos or clips the model learns the person's face from"
+    },
+    {
+     "analogy": "Anyone who knows them sees their face",
+     "concept": "The result matches the person's real look closely enough to pass as them"
+    }
+   ],
+   "breaks": "A drawing still looks like a drawing, while a deepfake can look like a real photo or video that a camera took.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.34,
+    "is_the_system": 0.04,
+    "real_names": 0.04,
+    "lost_opening": 0.38,
+    "loose_detail": 0.27,
+    "no_layer": 0.12,
+    "misread_word": 0.21,
+    "rows": [
+     0.13,
+     0.15,
+     0.19
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Friend who texts like you",
+   "explanation": "Your best friend has read years of your texts, so they know your words, your emoji, your typos. They could type a new message just like yours and everyone in the group chat would think you wrote it.",
+   "mapping": [
+    {
+     "analogy": "Typing a new message just like yours",
+     "concept": "The model generating new content in a real person's style"
+    },
+    {
+     "analogy": "Years of reading your texts",
+     "concept": "The many real examples the model learns from"
+    },
+    {
+     "analogy": "The group chat thinking you wrote it",
+     "concept": "Matching someone is no longer proof it came from them"
+    }
+   ],
+   "breaks": "Texts are words, while deepfakes copy how a person looks and sounds in video, photos and audio.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.27,
+    "is_the_system": 0.04,
+    "real_names": 0.07,
+    "lost_opening": 0.21,
+    "loose_detail": 0.27,
+    "no_layer": 0.15,
+    "misread_word": 0.24,
+    "rows": [
+     0.15,
+     0.12,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Makeup artist copying a famous face",
+   "explanation": "A makeup artist studies hundreds of photos of a famous actor's face, every line and freckle. Then they turn another actor into him, and a scene he never filmed looks like him doing it.",
+   "mapping": [
+    {
+     "analogy": "A scene he never filmed looking like him",
+     "concept": "AI-altered video showing a real person doing something they never did"
+    },
+    {
+     "analogy": "Hundreds of photos of every line and freckle",
+     "concept": "The many real photos or clips the model learns the face from"
+    },
+    {
+     "analogy": "Turning another actor into him",
+     "concept": "The model putting the learned face onto someone else's video"
+    }
+   ],
+   "breaks": "Makeup is a physical mask that falls apart up close and takes hours, while a deepfake model makes the face on the screen itself and can do it in minutes.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.45,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.29,
+    "loose_detail": 0.37,
+    "no_layer": 0.24,
+    "misread_word": 0.32,
+    "rows": [
+     0.13,
+     0.12,
+     0.23
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Copying someone's signature",
+   "explanation": "Someone who wants to copy your signature studies dozens of your real ones. Soon they can sign something new that looks just like yours, so your name on a page no longer proves you signed it.",
+   "mapping": [
+    {
+     "analogy": "Signing something new that looks like yours",
+     "concept": "The deepfake model making a new image, video or recording of the person"
+    },
+    {
+     "analogy": "Dozens of your real signatures",
+     "concept": "The many real examples of the person the model learns from"
+    },
+    {
+     "analogy": "Your name on a page no longer proving you signed",
+     "concept": "Seeing or hearing someone no longer proving they did it"
+    }
+   ],
+   "breaks": "A signature is one simple mark, while a deepfake has to match a whole moving face or a voice, which takes far more examples to learn.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.21,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.36,
+    "loose_detail": 0.21,
+    "no_layer": 0.13,
+    "misread_word": 0.24,
+    "rows": [
+     0.1,
+     0.16,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6",
+    "N2"
+   ]
+  },
+  {
+   "name": "Painter who studied your photos",
+   "explanation": "A painter studies hundreds of photos of your face from every side. Then they can paint you at a party you never went to, smiling a smile no photo ever caught, and it looks just like you.",
+   "mapping": [
+    {
+     "analogy": "Painting you at a party you never went to",
+     "concept": "The deepfake model making a new image of something the person never did"
+    },
+    {
+     "analogy": "Hundreds of photos of your face",
+     "concept": "The many real photos or clips the model learns the person's look from"
+    },
+    {
+     "analogy": "A smile no photo ever caught",
+     "concept": "The output being new, not a copy of any one real example"
+    }
+   ],
+   "breaks": "A painter works slowly by hand on one still picture, while a deepfake model makes images in seconds and can make moving video and sound too.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.44,
+    "loose_detail": 0.29,
+    "no_layer": 0.15,
+    "misread_word": 0.22,
+    "rows": [
+     0.14,
+     0.13,
+     0.16
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7",
+    "N3"
+   ]
+  },
+  {
+   "name": "Tribute band singer",
+   "explanation": "A tribute band singer listens to every song a star ever recorded until their voice matches. Then they can sing a song the star never sang, and with your eyes closed you'd think it was the star.",
+   "mapping": [
+    {
+     "analogy": "Singing a song the star never sang",
+     "concept": "The deepfake model making new audio of words the person never said"
+    },
+    {
+     "analogy": "Every song the star ever recorded",
+     "concept": "The many real recordings the model learns the person's voice from"
+    },
+    {
+     "analogy": "Thinking it was the star with your eyes closed",
+     "concept": "Hearing someone no longer proving it was them"
+    }
+   ],
+   "breaks": "The singer can only stretch their own voice, while a deepfake builds the sound itself and is not held back by a human throat.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.67,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.22,
+    "loose_detail": 0.33,
+    "no_layer": 0.23,
+    "misread_word": 0.21,
+    "rows": [
+     0.11,
+     0.14,
+     0.13
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P8"
+   ]
+  },
+  {
+   "name": "Faking a famous painting",
+   "explanation": "Someone who fakes famous paintings studies dozens of one artist's real paintings, every brushstroke. Then they paint a brand new one the artist never made, and even experts believe it is real.",
+   "mapping": [
+    {
+     "analogy": "Painting a brand new one the artist never made",
+     "concept": "The deepfake model making new content the real person never made"
+    },
+    {
+     "analogy": "Dozens of the artist's real paintings",
+     "concept": "The many real examples the model learns from"
+    },
+    {
+     "analogy": "Even experts believing it is real",
+     "concept": "The output matching so well that seeing it is no longer proof"
+    }
+   ],
+   "breaks": "The faker copies an artist's style of work, while a deepfake copies a real person's own face or voice.",
+   "id": "C9",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.41,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.35,
+    "loose_detail": 0.37,
+    "no_layer": 0.27,
+    "misread_word": 0.22,
+    "rows": [
+     0.09,
+     0.14,
+     0.22
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P9"
+   ]
+  },
+  {
+   "name": "Kid doing the teacher's voice",
+   "explanation": "After a whole year of hearing the teacher every day, one kid can do her voice perfectly. He says something she never said, and kids in the hall think the teacher is really talking.",
+   "mapping": [
+    {
+     "analogy": "Saying something the teacher never said",
+     "concept": "Generating new audio of the person that they never recorded"
+    },
+    {
+     "analogy": "A whole year of hearing the teacher",
+     "concept": "Many real recordings of the person used to train the model"
+    },
+    {
+     "analogy": "Kids in the hall believing it",
+     "concept": "Hearing someone no longer proving they said it"
+    }
+   ],
+   "breaks": "The kid can only copy so well and only in person, while a deepfake model can make voice or video recordings that spread anywhere online.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.39,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.24,
+    "loose_detail": 0.36,
+    "no_layer": 0.13,
+    "misread_word": 0.23,
+    "rows": [
+     0.13,
+     0.11,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N4"
+   ]
+  },
+  {
+   "name": "Wax figure of a star",
+   "explanation": "A wax figure maker studies hundreds of photos of a famous person, every angle of their face. The finished figure is so close that visitors walk up thinking the real person is standing there.",
+   "mapping": [
+    {
+     "analogy": "Visitors thinking the real person is there",
+     "concept": "Seeing someone no longer proving it was really them"
+    },
+    {
+     "analogy": "Hundreds of photos from every angle",
+     "concept": "Many real examples of the person used to train the model"
+    },
+    {
+     "analogy": "The finished figure",
+     "concept": "A new image generated to match the person's face"
+    }
+   ],
+   "breaks": "A wax figure stands still in one room, while a deepfake can show the person moving, talking and doing things they never did.",
+   "id": "C11",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.5,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.38,
+    "loose_detail": 0.39,
+    "no_layer": 0.19,
+    "misread_word": 0.21,
+    "rows": [
+     0.12,
+     0.16,
+     0.21
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Comedian doing celebrity voices",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Kid copying mom's handwriting",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Artist drawing someone from photos",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Friend who texts like you",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Makeup artist copying a famous face",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Copying someone's signature",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Painter who studied your photos",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Tribute band singer",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P9",
+   "src": "r4page",
+   "card": "C9",
+   "name": "Faking a famous painting",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C1",
+   "name": "Comedian doing a famous voice",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C6",
+   "name": "Someone copying your signature",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C7",
+   "name": "Painter who studied your photos",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C10",
+   "name": "Kid doing the teacher's voice",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C11",
+   "name": "Wax figure of a star",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C1",
+   "raw_pick": "P1"
+  },
+  "R6": {
+   "pick": "C10",
+   "raw_pick": "N4",
+   "ranking": [
+    "C10",
+    "C7",
+    "C1",
+    "C6",
+    "C11"
+   ],
+   "why": [
+    "The kid doing the teacher's voice is a moment most viewers have lived, and it carries the whole lesson: a year of hearing her yields new words she never said, and kids believe it, so hearing is no longer proof. The painter covers faces and a scene that never happened, but it is a role viewers have never held, so it takes more effort to land.",
+    "The kid copying the teacher's voice is something most viewers have done or heard in school. It shows the full chain in one plain moment: a year of hearing her, a new line she never said, and kids in the hall believing it, which is exactly why hearing someone is no longer proof. The comedian makes the same point, but viewers only know it from watching performers, not from living it."
+   ]
+  },
+  "V6full": {
+   "pick": "C10",
+   "ranking": [
+    "C10",
+    "C7",
+    "C1",
+    "C3",
+    "C8",
+    "C2",
+    "C6",
+    "C5",
+    "C4",
+    "C11",
+    "C9"
+   ],
+   "why": [
+    "Most viewers have done or heard a classmate's teacher impression: a year of listening lets the kid say new things she never said, and the hallway believes it, which is exactly the deepfake lesson. The painter (A) maps neatly to faking a face, but it is a role few viewers have held rather than a moment they have lived.",
+    "Candidate I is a plain school moment many viewers have lived: a kid soaks up a real person's voice over many examples, says something new she never said, and the hallway is fooled. That is the deepfake mechanism and its consequence in one picture. Candidate J has the same logic, but a comedian's impression is something viewers only watch others do, not something they have done or heard firsthand."
+   ]
+  },
+  "V7full": {
+   "pick": "C10",
+   "ranking": [
+    "C10",
+    "C7",
+    "C1",
+    "C8",
+    "C2",
+    "C6",
+    "C3",
+    "C11",
+    "C4",
+    "C5",
+    "C9"
+   ],
+   "why": [
+    "I is something most viewers have done or heard firsthand: a year of hearing a real person lets someone produce new words in her voice that she never said, and listeners believe it. That maps directly onto a deepfake learning a real person's voice. A also copies a real face and makes a new scene, but a painter studying hundreds of photos is a staged role the viewer has never held, and a hand-painted picture is less convincing as 'proof' than a heard voice.",
+    "I is something most viewers have done or watched up close: a kid soaks up a year of a real person's voice, then says new lines she never said and fools listeners. That is the lesson's own mechanism of learning from many real examples, generating new output and making hearing no longer proof. J has the same mechanism, but viewers know it only from watching comedians perform, not from their own lives."
+   ]
+  }
+ }
+}

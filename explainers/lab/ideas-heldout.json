@@ -1,0 +1,398 @@
+[
+ {
+  "idea": {
+   "topic_title": "How does an AI model actually learn from its mistakes?",
+   "topic_scope": "Explain how gradient descent adjusts a model's numbers in small steps, each one nudging the model toward a lower error on its training examples.",
+   "term": "gradient descent",
+   "bucket": "training-and-tuning",
+   "payload": "Gradient descent works by measuring which way each of the model's internal numbers would shrink its error, then nudging every number a small step that way, and repeating, which is how a model improves without anyone programming the answers.",
+   "altitude": "unfamiliar",
+   "map_position": "It is at work while a chatbot like ChatGPT is being trained: the model guesses the next word in huge amounts of text, is scored on how wrong it was, and has its numbers nudged before the next guess.",
+   "payload_before": "Gradient descent works by measuring which way each of the model's internal numbers would shrink its error, then nudging every number a small step that way, and repeating, which is how a model improves without anyone programming the answers.",
+   "payload_rewritten": false
+  },
+  "pick": "compared",
+  "used": {
+   "name": "Walking downhill in fog",
+   "explanation": "Lost on a hill in thick fog, you want to reach the bottom but can't see it. You feel which way the ground slopes under your feet, take a small step downward, then feel again and repeat.",
+   "mapping": [
+    {
+     "analogy": "Feeling the slope and taking a small step downward",
+     "concept": "Measuring which way each of the model's numbers would lower the error, then nudging every number a small step that way"
+    },
+    {
+     "analogy": "Where you stand on the hill",
+     "concept": "The current values of the model's numbers"
+    },
+    {
+     "analogy": "How high up you are",
+     "concept": "The model's error on its training examples"
+    },
+    {
+     "analogy": "Feeling again and repeating",
+     "concept": "Repeating the measure-and-nudge step many times"
+    }
+   ],
+   "breaks": "A real hill lets you step in only a few directions, while a model may have millions of numbers to nudge at once, and the lowest point it reaches may be a small dip rather than the true bottom."
+  },
+  "tries": [
+   {
+    "name": "Fixing the shower temperature",
+    "explanation": "In a shower with a hot and a cold knob, the water feels too cold, so you know which way each knob should go. You turn both a little, feel again, and repeat until it's just right.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.37,
+     "is_the_system": 0.03,
+     "real_names": 0.05,
+     "lost_opening": 0.2,
+     "loose_detail": 0.36,
+     "no_layer": 0.11,
+     "misread_word": 0.3,
+     "rows": [
+      0.14,
+      0.12,
+      0.14,
+      0.13
+     ]
+    }
+   },
+   {
+    "name": "Walking downhill in fog",
+    "explanation": "Lost on a hill in thick fog, you want to reach the bottom but can't see it. You feel which way the ground slopes under your feet, take a small step downward, then feel again and repeat.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.17,
+     "is_the_system": 0.03,
+     "real_names": 0.03,
+     "lost_opening": 0.31,
+     "loose_detail": 0.35,
+     "no_layer": 0.15,
+     "misread_word": 0.33,
+     "rows": [
+      0.17,
+      0.09,
+      0.13,
+      0.11
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "idea": {
+   "topic_title": "What is a cache, and why does it make things faster?",
+   "topic_scope": "Explain how a cache keeps a copy of data that was already fetched or computed in a nearby, quicker place, so repeat requests skip the slow work.",
+   "term": "cache",
+   "bucket": "how-software-is-built",
+   "payload": "A cache saves the result of slow work in a quicker place, so the next identical request is answered from the saved copy instead of repeating the work, which is why software can feel fast and cost less to run.",
+   "altitude": "familiar",
+   "map_position": "An AI chat app can store the answer to a question many users ask, such as a common help-desk question, so the next person gets it instantly without the model being called again.",
+   "payload_before": "A cache saves the result of slow work in a quicker place, so the next identical request is answered from the saved copy instead of repeating the work, which is why software can feel fast and cost less to run.",
+   "payload_rewritten": false
+  },
+  "pick": "compared",
+  "used": {
+   "name": "Waiter remembering today's soup",
+   "explanation": "The first table that asks about today's soup makes the waiter walk and ask the cook. Now the waiter remembers it, so every other table that asks gets the answer right away, with no trip to the kitchen.",
+   "mapping": [
+    {
+     "analogy": "Later tables getting the answer straight from the waiter",
+     "concept": "Repeat requests answered from the saved copy"
+    },
+    {
+     "analogy": "The waiter's memory",
+     "concept": "The cache, a nearby, quicker place holding the saved result"
+    },
+    {
+     "analogy": "Walking to the kitchen to ask the cook",
+     "concept": "The slow work of fetching or computing the data"
+    },
+    {
+     "analogy": "The first table's question",
+     "concept": "The first request, which must do the slow work"
+    }
+   ],
+   "breaks": "A real cache has limited room and set rules for when to throw out or refresh a saved copy, while a waiter just remembers until told the soup has changed."
+  },
+  "tries": [
+   {
+    "name": "Wi-Fi password on a sticky note",
+    "explanation": "The first time a guest asks for the Wi-Fi password, you crawl behind the couch to read it off the router. You copy it onto a fridge note, so later guests get it in seconds.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.1,
+     "is_the_system": 0.02,
+     "real_names": 0.22,
+     "lost_opening": 0.24,
+     "loose_detail": 0.43,
+     "no_layer": 0.1,
+     "misread_word": 0.22,
+     "rows": [
+      0.08,
+      0.08,
+      0.13,
+      0.11
+     ]
+    }
+   },
+   {
+    "name": "Waiter remembering today's soup",
+    "explanation": "The first table that asks about today's soup makes the waiter walk and ask the cook. Now the waiter remembers it, so every other table that asks gets the answer right away, with no trip to the kitchen.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.08,
+     "is_the_system": 0.02,
+     "real_names": 0.06,
+     "lost_opening": 0.28,
+     "loose_detail": 0.27,
+     "no_layer": 0.12,
+     "misread_word": 0.26,
+     "rows": [
+      0.09,
+      0.09,
+      0.11,
+      0.26
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "idea": {
+   "topic_title": "What is attention inside an AI model?",
+   "topic_scope": "Explain how attention lets each token in a model's input weigh every other token for relevance and pull in information from the most relevant ones.",
+   "term": "attention",
+   "bucket": "how-llms-work",
+   "payload": "Attention scores how relevant every other token is to the current one, then blends information from them in proportion to those scores, which is how a model uses surrounding words to work out what each word means in context.",
+   "altitude": "unfamiliar",
+   "map_position": "It is at work when you give a chatbot a sentence like 'The trophy didn't fit in the suitcase because it was too big': inside the transformer, the word 'it' draws on 'trophy' more than 'suitcase'.",
+   "payload_before": "Attention scores how relevant every other token is to the current one, then blends information from them in proportion to those scores, which is how a model uses surrounding words to work out what each word means in context.",
+   "payload_rewritten": false
+  },
+  "pick": "only_pass",
+  "used": {
+   "name": "Restaurant team meeting",
+   "explanation": "At a restaurant team meeting, everyone hears everyone else. The cook listens closely to the waiter's news about tonight's orders, barely to the cleaner's, and updates their own plan from that mix. Every person does this at once.",
+   "mapping": [
+    {
+     "analogy": "The cook updating their plan from a mix of what they heard, weighted by how much each person mattered",
+     "concept": "The current token's new meaning, built by blending information from other tokens in proportion to their relevance scores"
+    },
+    {
+     "analogy": "Listening closely to the waiter and barely to the cleaner",
+     "concept": "Relevance scores that weigh how much each other token matters to the current one"
+    },
+    {
+     "analogy": "Everyone hearing everyone else",
+     "concept": "Each token being able to look at every other token in the input"
+    },
+    {
+     "analogy": "Every person doing this at once",
+     "concept": "Every token in the input doing its own attention step at the same time"
+    }
+   ],
+   "breaks": "Real people choose who to listen to by thinking it through, while a model's relevance scores are number sums it learned in training, and what it blends is lists of numbers, not words or plans."
+  },
+  "tries": [
+   {
+    "name": "Working out a word from its sentence",
+    "explanation": "You read that the bat flew out of the cave. To know which bat, you check every other word, count flew and cave a lot and the hardly at all, then mix those clues into what bat means.",
+    "misses": [
+     "it holds a detail a viewer would ask about that it never uses",
+     "it relies on a word most people would take another way"
+    ],
+    "gates": {
+     "false_cause": 0.27,
+     "is_the_system": 0.04,
+     "real_names": 0.06,
+     "lost_opening": 0.42,
+     "loose_detail": 0.56,
+     "no_layer": 0.11,
+     "misread_word": 0.55,
+     "rows": [
+      0.15,
+      0.26,
+      0.2,
+      0.27
+     ]
+    }
+   },
+   {
+    "name": "Restaurant team meeting",
+    "explanation": "At a restaurant team meeting, everyone hears everyone else. The cook listens closely to the waiter's news about tonight's orders, barely to the cleaner's, and updates their own plan from that mix. Every person does this at once.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.37,
+     "is_the_system": 0.02,
+     "real_names": 0.04,
+     "lost_opening": 0.16,
+     "loose_detail": 0.34,
+     "no_layer": 0.17,
+     "misread_word": 0.28,
+     "rows": [
+      0.16,
+      0.15,
+      0.34,
+      0.32
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "idea": {
+   "topic_title": "What is a deepfake, and how does AI fake a face?",
+   "topic_scope": "Explain that a deepfake is AI-generated or AI-altered video, image or audio of a real person, made by a model that learned that person's look or voice from many real examples.",
+   "term": "deepfake",
+   "bucket": "how-llms-work",
+   "payload": "A deepfake model studies many real photos, clips or recordings of a person until it can generate new ones that match their face or voice, which is why seeing or hearing someone is no longer proof they did it.",
+   "altitude": "familiar",
+   "map_position": "A viewer scrolling a social feed meets a clip of a celebrity seeming to say something they never said, and the face and voice were generated by a model trained on that person's public footage.",
+   "payload_before": "A deepfake model studies many real photos, clips or recordings of a person until it can generate new ones that match their face or voice, which is why seeing or hearing someone is no longer proof they did it.",
+   "payload_rewritten": false
+  },
+  "pick": "compared",
+  "used": {
+   "name": "A voice impersonator",
+   "explanation": "A voice impersonator listens to hours of recordings of one famous person until they know every sound of that voice. Then they can say brand-new lines that person never said, and listeners can't tell the difference.",
+   "mapping": [
+    {
+     "analogy": "Saying brand-new lines that person never said",
+     "concept": "The model generating new video, images or audio of the real person"
+    },
+    {
+     "analogy": "Hours of recordings of one famous person",
+     "concept": "The many real photos, clips or recordings the model learns from"
+    },
+    {
+     "analogy": "The impersonator",
+     "concept": "The deepfake model"
+    },
+    {
+     "analogy": "Listeners can't tell the difference",
+     "concept": "The output matches the person's real face or voice, so it no longer proves they did it"
+    }
+   ],
+   "breaks": "A human impersonator is limited by their own throat and face and can only do the voice live, while a deepfake model learns patterns from data and can make a face, a voice or both, over and over, from a computer."
+  },
+  "tries": [
+   {
+    "name": "A voice impersonator",
+    "explanation": "A voice impersonator listens to hours of recordings of one famous person until they know every sound of that voice. Then they can say brand-new lines that person never said, and listeners can't tell the difference.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.35,
+     "is_the_system": 0.03,
+     "real_names": 0.08,
+     "lost_opening": 0.21,
+     "loose_detail": 0.24,
+     "no_layer": 0.15,
+     "misread_word": 0.22,
+     "rows": [
+      0.12,
+      0.14,
+      0.1,
+      0.23
+     ]
+    }
+   },
+   {
+    "name": "Copying someone's handwriting",
+    "explanation": "Someone studies stacks of a person's old notes until they know every curve of that handwriting. Then they write a brand-new note that person never wrote, and it looks so real nobody can tell it's fake.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.2,
+     "is_the_system": 0.02,
+     "real_names": 0.05,
+     "lost_opening": 0.47,
+     "loose_detail": 0.25,
+     "no_layer": 0.14,
+     "misread_word": 0.26,
+     "rows": [
+      0.1,
+      0.12,
+      0.23
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "idea": {
+   "topic_title": "What is a vector database and why do AI apps use one?",
+   "topic_scope": "Explain that a vector database stores items as lists of numbers that capture meaning, so it can quickly find the stored items closest in meaning to a query, which lets an AI app look up relevant knowledge for a model.",
+   "term": "vector database",
+   "bucket": "retrieval-and-memory",
+   "payload": "A vector database stores each piece of text as numbers that capture its meaning and returns the nearest matches to a question's numbers, so an AI app can fetch relevant knowledge by meaning instead of exact words.",
+   "altitude": "unfamiliar",
+   "map_position": "A company's support chatbot turns a customer's question into numbers, asks the vector database for the closest help-article passages, and hands those passages to the model so its answer draws on the company's own documents.",
+   "payload_before": "A vector database stores each piece of text as numbers that capture its meaning and returns the nearest matches to a question's numbers, so an AI app can fetch relevant knowledge by meaning instead of exact words.",
+   "payload_rewritten": false
+  },
+  "pick": "compared",
+  "used": {
+   "name": "Paint store color matching",
+   "explanation": "A paint store keeps each color as numbers for how much red, green and blue it holds. Bring in a sample, it gets measured, and the paints with the closest numbers come back, whatever their names.",
+   "mapping": [
+    {
+     "analogy": "The paints with the closest numbers come back",
+     "concept": "Returning the stored items whose numbers are nearest to the query's numbers"
+    },
+    {
+     "analogy": "Each color kept as numbers for red, green and blue",
+     "concept": "Each stored item kept as a list of numbers that captures its meaning"
+    },
+    {
+     "analogy": "The sample you bring in gets measured",
+     "concept": "The question turned into numbers the same way"
+    },
+    {
+     "analogy": "Whatever their names",
+     "concept": "Matching by meaning instead of exact words"
+    }
+   ],
+   "breaks": "A color needs only three numbers that people picked by hand, while a vector database uses hundreds of numbers made by an AI model, and no single number has a clear meaning like red."
+  },
+  "tries": [
+   {
+    "name": "A library shelved by topic",
+    "explanation": "In a library shelved by topic, books about similar things sit side by side. Ask about growing tomatoes, and you walk to that spot and take the nearest books, even ones whose titles never say tomato.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.27,
+     "is_the_system": 0.02,
+     "real_names": 0.06,
+     "lost_opening": 0.2,
+     "loose_detail": 0.29,
+     "no_layer": 0.15,
+     "misread_word": 0.31,
+     "rows": [
+      0.15,
+      0.12,
+      0.09
+     ]
+    }
+   },
+   {
+    "name": "Paint store color matching",
+    "explanation": "A paint store keeps each color as numbers for how much red, green and blue it holds. Bring in a sample, it gets measured, and the paints with the closest numbers come back, whatever their names.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.17,
+     "is_the_system": 0.03,
+     "real_names": 0.07,
+     "lost_opening": 0.15,
+     "loose_detail": 0.27,
+     "no_layer": 0.17,
+     "misread_word": 0.22,
+     "rows": [
+      0.1,
+      0.13,
+      0.21,
+      0.09
+     ]
+    }
+   }
+  ]
+ }
+]

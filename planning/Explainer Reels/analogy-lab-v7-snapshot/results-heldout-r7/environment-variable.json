@@ -1,0 +1,216 @@
+{
+ "topic": {
+  "term": "environment variable",
+  "title": "What is an environment variable and why do apps use them?",
+  "scope": "Explain that an environment variable is a named setting stored outside an application's code, so the same code can run with different values, such as a test database or a live one, without being edited.",
+  "payload": "Viewers leave understanding that an environment variable is a named value the app reads from the place it runs, letting one codebase use different settings and secrets on a laptop, in preview, and in production.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Phone language setting",
+   "explanation": "The app's makers never write which language you speak. When it opens, it checks the language setting on your phone, so the very same app shows Spanish on one phone and English on another.",
+   "mapping": [
+    {
+     "analogy": "The app checks the phone's language setting when it opens",
+     "concept": "The app reads an environment variable from the place it runs when it starts"
+    },
+    {
+     "analogy": "The language setting",
+     "concept": "The named value stored outside the app's code"
+    },
+    {
+     "analogy": "The very same app on two phones",
+     "concept": "One unchanged codebase running in different places"
+    }
+   ],
+   "breaks": "A language setting is picked by the phone's owner for comfort, while environment variables are set by the app's builders and often hold secrets like database passwords.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.1,
+    "real_names": 0.19,
+    "lost_opening": 0.2,
+    "loose_detail": 0.24,
+    "no_layer": 0.14,
+    "misread_word": 0.22,
+    "rows": [
+     0.2,
+     0.13,
+     0.12
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Phone clock across time zones",
+   "explanation": "Your phone's clock app doesn't have a city built in. It reads the time zone from wherever the phone is, so the same clock shows nine in the morning in New York and six in Los Angeles.",
+   "mapping": [
+    {
+     "analogy": "The clock reads the time zone from where the phone is",
+     "concept": "The app reads an environment variable from the place it runs"
+    },
+    {
+     "analogy": "The time zone",
+     "concept": "The named setting stored outside the app's code"
+    },
+    {
+     "analogy": "The same clock app in two cities",
+     "concept": "One unchanged codebase running on a laptop, in preview, and in production"
+    }
+   ],
+   "breaks": "The phone finds its time zone on its own, but environment variables must be set by a person for each place the app runs.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.58,
+    "is_the_system": 0.05,
+    "real_names": 0.31,
+    "lost_opening": 0.16,
+    "loose_detail": 0.29,
+    "no_layer": 0.19,
+    "misread_word": 0.23,
+    "rows": [
+     0.13,
+     0.15,
+     0.15
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ]
+  },
+  {
+   "name": "Soup of the Day board",
+   "explanation": "Every shop in a restaurant chain gets the same printed menu that just says soup of the day, see the board. Each shop writes its own soup on its board, so nobody reprints the menu.",
+   "mapping": [
+    {
+     "analogy": "Each shop writes its own soup on its board",
+     "concept": "Each place the app runs stores its own value for the environment variable"
+    },
+    {
+     "analogy": "The menu line pointing to the board",
+     "concept": "The app's code naming the setting instead of holding its value"
+    },
+    {
+     "analogy": "The same printed menu in every shop",
+     "concept": "One unchanged codebase used in every place it runs"
+    }
+   ],
+   "breaks": "A diner reads the board by eye, while an app reads its environment variables automatically when it starts, and they often hold secret values no one should see.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.19,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.27,
+    "loose_detail": 0.33,
+    "no_layer": 0.17,
+    "misread_word": 0.24,
+    "rows": [
+     0.17,
+     0.16,
+     0.19
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Coffee shop Wi-Fi sign",
+   "explanation": "A coffee shop's welcome card says the Wi-Fi password is on the sign by the register. Every shop hands out the same card, but each sign shows that shop's own password, kept off the printed card.",
+   "mapping": [
+    {
+     "analogy": "Each sign shows that shop's own password",
+     "concept": "Each place the app runs holds its own secret value"
+    },
+    {
+     "analogy": "The card pointing to the sign instead of printing the password",
+     "concept": "The code naming the setting, with the secret kept out of the code"
+    },
+    {
+     "analogy": "The same card in every shop",
+     "concept": "One unchanged codebase used in every place"
+    }
+   ],
+   "breaks": "The Wi-Fi sign is posted for every customer to read, while an environment variable's secret is meant to be read only by the app.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.31,
+    "is_the_system": 0.02,
+    "real_names": 0.11,
+    "lost_opening": 0.13,
+    "loose_detail": 0.41,
+    "no_layer": 0.16,
+    "misread_word": 0.23,
+    "rows": [
+     0.17,
+     0.19,
+     0.14
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Maps app Home button",
+   "explanation": "A maps app has one Home button for everyone. Tap it and the app reads the home address saved on that phone, so the same button leads one person to Ohio and another to Texas.",
+   "mapping": [
+    {
+     "analogy": "The app reads the home address saved on that phone",
+     "concept": "The app reads an environment variable's value from the place it runs"
+    },
+    {
+     "analogy": "The Home button",
+     "concept": "The setting's name written in the app's code"
+    },
+    {
+     "analogy": "The same button leading to different places",
+     "concept": "One unchanged codebase giving different results with different values"
+    }
+   ],
+   "breaks": "The home address is saved inside the app by each user, while an environment variable lives in the computer or server around the app and is set by the people who run it.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.54,
+    "is_the_system": 0.07,
+    "real_names": 0.26,
+    "lost_opening": 0.2,
+    "loose_detail": 0.29,
+    "no_layer": 0.18,
+    "misread_word": 0.22,
+    "rows": [
+     0.15,
+     0.31,
+     0.1
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ]
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C3",
+    "C4",
+    "C2",
+    "C5"
+   ],
+   "why": [
+    "E is something every viewer has lived: the same app reads a named setting from the phone it runs on and shows Spanish or English without being rewritten. That is exactly how an environment variable works, and the language is even stored as one. A gets the mechanism right too, but it is a restaurant-chain setup the viewer only sees as a diner, so it takes more effort to picture and map.",
+    "E is something viewers have handled themselves: the same unchanged app reads a named setting from the device it runs on and behaves differently, which is exactly how an app reads an environment variable from its surroundings. A captures the same idea of a menu pointing to a locally filled-in slot, but viewers only watch it as diners, and it is a more staged picture of the app reading from where it runs."
+   ]
+  }
+ }
+}

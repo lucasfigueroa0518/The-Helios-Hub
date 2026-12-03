@@ -1,0 +1,689 @@
+{
+ "topic": {
+  "term": "reasoning model",
+  "title": "What makes a reasoning model different from a regular chatbot?",
+  "scope": "Explain that a reasoning model is a language model trained to generate a long stretch of intermediate step-by-step thinking before it gives its final answer.",
+  "payload": "A reasoning model is trained to write out intermediate steps before answering, spending extra computation on the problem, because each generated step becomes context the next step builds on, which makes multi-step problems more reliable to solve.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Long division on paper",
+   "explanation": "Asked a hard division problem, you could blurt a guess, or write it out line by line. Each line you write is what you work from next, so the answer comes out right far more often.",
+   "mapping": [
+    {
+     "analogy": "Writing it out line by line",
+     "concept": "The model generating intermediate steps before its final answer"
+    },
+    {
+     "analogy": "Each line is what you work from next",
+     "concept": "Each generated step becoming context the next step builds on"
+    },
+    {
+     "analogy": "Blurting a guess",
+     "concept": "Answering right away without writing out steps"
+    },
+    {
+     "analogy": "The answer coming out right more often",
+     "concept": "More reliable answers on multi-step problems"
+    }
+   ],
+   "breaks": "A person learns long division in school, while a reasoning model was trained to write steps and may still write steps that look tidy but contain a wrong turn.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.34,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.46,
+    "loose_detail": 0.29,
+    "no_layer": 0.15,
+    "misread_word": 0.24,
+    "rows": [
+     0.12,
+     0.09,
+     0.41,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N1"
+   ]
+  },
+  {
+   "name": "Running total on a receipt",
+   "explanation": "Adding up a long grocery receipt, you jot the running total after each item. Each new number starts from the last one you wrote, so you never lose your place, and the final total comes out right.",
+   "mapping": [
+    {
+     "analogy": "Each new number starting from the last one written",
+     "concept": "Each generated step becoming context the next step builds on"
+    },
+    {
+     "analogy": "Jotting the running total after each item",
+     "concept": "The model writing out intermediate steps"
+    },
+    {
+     "analogy": "The final total",
+     "concept": "The final answer given after the steps"
+    }
+   ],
+   "breaks": "Adding a receipt is the same simple step over and over, while a reasoning model's steps can each be a different kind of thinking.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.52,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.36,
+    "loose_detail": 0.31,
+    "no_layer": 0.09,
+    "misread_word": 0.21,
+    "rows": [
+     0.11,
+     0.14,
+     0.09
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Scratch paper on a test",
+   "explanation": "On a math test, a student fills scratch paper before circling an answer. That takes longer, but every line on the page is something they can build the next line on, so tricky problems come out right.",
+   "mapping": [
+    {
+     "analogy": "Every line on the page being built on by the next",
+     "concept": "Each generated step becoming context the next step builds on"
+    },
+    {
+     "analogy": "Filling scratch paper",
+     "concept": "Writing a long stretch of intermediate thinking"
+    },
+    {
+     "analogy": "Taking longer",
+     "concept": "Spending extra computation on the problem"
+    },
+    {
+     "analogy": "Circling an answer",
+     "concept": "Giving the final answer"
+    }
+   ],
+   "breaks": "A student's scratch paper usually stays private and messy, while a reasoning model's steps are text it writes word by word, which some chatbots show and some hide.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.21,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.19,
+    "loose_detail": 0.37,
+    "no_layer": 0.08,
+    "misread_word": 0.26,
+    "rows": [
+     0.12,
+     0.12,
+     0.14,
+     0.09
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Splitting a dinner bill",
+   "explanation": "Splitting a dinner bill with tip, you write each step on a napkin: the total, the tip added, then each person's share. Each number comes from the one above it, so nobody pays the wrong amount.",
+   "mapping": [
+    {
+     "analogy": "Each number coming from the one above it",
+     "concept": "Each generated step becoming context the next step builds on"
+    },
+    {
+     "analogy": "Writing each step on a napkin",
+     "concept": "The model writing out intermediate steps"
+    },
+    {
+     "analogy": "Each person's share",
+     "concept": "The final answer"
+    }
+   ],
+   "breaks": "The bill always follows the same three steps you already know, while a reasoning model works out for itself which steps a new problem needs.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.28,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.21,
+    "loose_detail": 0.33,
+    "no_layer": 0.1,
+    "misread_word": 0.25,
+    "rows": [
+     0.13,
+     0.12,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Planning a road trip by day",
+   "explanation": "Planning a long road trip, you write where you'll sleep each night. Each day's drive starts from the town you wrote down for the night before, so the whole route actually fits together.",
+   "mapping": [
+    {
+     "analogy": "Each day's drive starting from the town written for the night before",
+     "concept": "Each generated step becoming context the next step builds on"
+    },
+    {
+     "analogy": "Writing where you'll sleep each night",
+     "concept": "The model writing out intermediate steps"
+    },
+    {
+     "analogy": "The whole route fitting together",
+     "concept": "A reliable final answer to a multi-step problem"
+    }
+   ],
+   "breaks": "A trip plan can be changed later by going back and fixing a night, while a reasoning model mostly keeps writing forward and can only correct itself in new steps.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.19,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.25,
+    "loose_detail": 0.34,
+    "no_layer": 0.15,
+    "misread_word": 0.23,
+    "rows": [
+     0.1,
+     0.11,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Running total on a shopping list",
+   "explanation": "Adding up a shopping list on paper, you write a running total after each price. Each new total starts from the one above, so you never lose track. A reasoning model writes its steps like that before answering.",
+   "mapping": [
+    {
+     "analogy": "each new total starting from the one above it",
+     "concept": "each new step of thinking is built on the steps already written"
+    },
+    {
+     "analogy": "the running totals written down the page",
+     "concept": "the in-between steps the model writes before its final answer"
+    },
+    {
+     "analogy": "never losing track",
+     "concept": "many-step problems coming out right more often"
+    }
+   ],
+   "breaks": "Adding prices always follows the same simple rule, while a model's steps can go in many directions and can still contain mistakes.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.37,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.31,
+    "loose_detail": 0.24,
+    "no_layer": 0.09,
+    "misread_word": 0.23,
+    "rows": [
+     0.11,
+     0.1,
+     0.18
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Math class: show your work",
+   "explanation": "A math teacher makes students show their work, not just the answer. Writing each line lets the next line start from it, so long problems come out right more often. A reasoning model is trained to do this.",
+   "mapping": [
+    {
+     "analogy": "the next line starting from the line written before it",
+     "concept": "each new step of thinking is built on the steps already written"
+    },
+    {
+     "analogy": "students being made to show their work",
+     "concept": "the model being trained to write out its steps before answering"
+    },
+    {
+     "analogy": "long problems coming out right more often",
+     "concept": "many-step problems being solved more reliably"
+    }
+   ],
+   "breaks": "The teacher wants the work so they can check it, but the model writes its steps mainly so it can build on them, and its steps are often hidden from the user.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.2,
+    "loose_detail": 0.34,
+    "no_layer": 0.11,
+    "misread_word": 0.22,
+    "rows": [
+     0.09,
+     0.14,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Filling in a sudoku",
+   "explanation": "In sudoku, each number you fill in becomes a clue for the next square. Nobody fills the whole grid in one guess. A reasoning model writes steps that become clues for its later steps.",
+   "mapping": [
+    {
+     "analogy": "each filled-in number becoming a clue for the next square",
+     "concept": "each written step becomes something the next step builds on"
+    },
+    {
+     "analogy": "filling the whole grid in one guess",
+     "concept": "a regular model jumping straight to an answer"
+    },
+    {
+     "analogy": "the numbers filled in square by square",
+     "concept": "the in-between steps the model writes before its final answer"
+    }
+   ],
+   "breaks": "A sudoku number is always right or wrong by fixed rules, while a model's written step can be wrong and still get built on.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.39,
+    "is_the_system": 0.03,
+    "real_names": 0.23,
+    "lost_opening": 0.26,
+    "loose_detail": 0.33,
+    "no_layer": 0.19,
+    "misread_word": 0.26,
+    "rows": [
+     0.1,
+     0.35,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P8"
+   ]
+  },
+  {
+   "name": "Tracing a maze with a pencil",
+   "explanation": "Solving a maze with your eyes, you lose your place. With a pencil, the line you've drawn shows where you are, and each new move starts from its tip. A reasoning model's written steps work like that line.",
+   "mapping": [
+    {
+     "analogy": "each new move starting from the tip of the drawn line",
+     "concept": "each new step of thinking is built on the steps already written"
+    },
+    {
+     "analogy": "the pencil line",
+     "concept": "the in-between steps the model writes before its final answer"
+    },
+    {
+     "analogy": "losing your place using only your eyes",
+     "concept": "a regular model going wrong when it answers a many-step problem straight away"
+    }
+   ],
+   "breaks": "In a maze you can erase and back up anywhere, but a model can only add new words after what it already wrote, so going back means writing a new step that says so.",
+   "id": "C9",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.26,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.31,
+    "loose_detail": 0.3,
+    "no_layer": 0.11,
+    "misread_word": 0.28,
+    "rows": [
+     0.12,
+     0.11,
+     0.24
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P9",
+    "N4"
+   ]
+  },
+  {
+   "name": "Showing your work in math",
+   "explanation": "A math teacher trains students to show their work. With practice, they write each step before the answer, and every step on the page is there to build the next one on, so long problems go right.",
+   "mapping": [
+    {
+     "analogy": "Every step on the page being there to build the next one on",
+     "concept": "Each generated step becoming context the next step builds on"
+    },
+    {
+     "analogy": "Teacher training students through practice",
+     "concept": "Training the model to produce step-by-step thinking"
+    },
+    {
+     "analogy": "Writing each step before the answer",
+     "concept": "Generating intermediate steps before the final answer"
+    }
+   ],
+   "breaks": "Students show work so a teacher can check it, while a reasoning model writes steps mainly because writing them helps it reach the answer.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.3,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.23,
+    "loose_detail": 0.32,
+    "no_layer": 0.12,
+    "misread_word": 0.21,
+    "rows": [
+     0.11,
+     0.18,
+     0.09
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N2"
+   ]
+  },
+  {
+   "name": "Adding a long receipt",
+   "explanation": "Adding up a long grocery receipt all at once, you guess. Writing a running total after each item, every total you write is where the next sum starts, so the final number comes out right.",
+   "mapping": [
+    {
+     "analogy": "Each written total being where the next sum starts",
+     "concept": "Each generated step becoming context the next step builds on"
+    },
+    {
+     "analogy": "Writing a running total after each item",
+     "concept": "Generating intermediate steps before the final answer"
+    },
+    {
+     "analogy": "Adding it all at once",
+     "concept": "Answering right away with no written-out steps"
+    }
+   ],
+   "breaks": "A receipt always has the same simple steps, while a reasoning model has to come up with what its next step should be.",
+   "id": "C11",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.46,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.48,
+    "loose_detail": 0.31,
+    "no_layer": 0.12,
+    "misread_word": 0.29,
+    "rows": [
+     0.13,
+     0.1,
+     0.32
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "Talking a problem through",
+   "explanation": "Asked a tricky question, a person might blurt a guess. Talking it through out loud first, each thing they say is now something they heard, so the next thought builds on it, and the answer improves.",
+   "mapping": [
+    {
+     "analogy": "Each thing said becoming something the next thought builds on",
+     "concept": "Each generated step becoming context the next step builds on"
+    },
+    {
+     "analogy": "Talking it through out loud first",
+     "concept": "Generating intermediate steps before the final answer"
+    },
+    {
+     "analogy": "Blurting a guess",
+     "concept": "Answering right away with no written-out steps"
+    }
+   ],
+   "breaks": "A person also thinks silently between words, while a language model's only thinking is the words it writes, so the written steps are all it has to build on.",
+   "id": "C12",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.2,
+    "is_the_system": 0.04,
+    "real_names": 0.04,
+    "lost_opening": 0.55,
+    "loose_detail": 0.23,
+    "no_layer": 0.09,
+    "misread_word": 0.33,
+    "rows": [
+     0.12,
+     0.15,
+     0.46
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Long division on paper",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Running total on a receipt",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Scratch paper on a test",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Splitting a dinner bill",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Planning a road trip by day",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Running total on a shopping list",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Math class: show your work",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Filling in a sudoku",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P9",
+   "src": "r4page",
+   "card": "C9",
+   "name": "Tracing a maze with a pencil",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C1",
+   "name": "Long division on paper",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C10",
+   "name": "Showing your work in math",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C11",
+   "name": "Adding a long receipt",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C9",
+   "name": "Tracing a maze with pencil",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C12",
+   "name": "Talking a problem through",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C1",
+   "raw_pick": "P1"
+  },
+  "R6": {
+   "pick": "C1",
+   "raw_pick": "N1",
+   "ranking": [
+    "C1",
+    "C10",
+    "C11",
+    "C9",
+    "C12"
+   ],
+   "why": [
+    "Long division is something nearly every viewer has done. The contrast between muddling it in your head and getting it right on paper, where each line hands the next its starting number, is exactly why written steps make multi-step answers reliable. 'Showing your work' is equally familiar but carries the baggage that the steps are for a teacher to check, which points at the wrong reason.",
+    "Long division on paper is something every viewer has done themselves: it can't be done in your head, and each written line literally supplies the number the next line starts from, which matches the lesson's mechanism of each written step becoming context and making multi-step problems reliable. Showing your work adds the training angle, but its everyday purpose is letting the teacher check, which muddies why the steps help."
+   ]
+  },
+  "V6full": {
+   "pick": "C3",
+   "ranking": [
+    "C3",
+    "C1",
+    "C7",
+    "C10",
+    "C11",
+    "C12",
+    "C9",
+    "C2",
+    "C6",
+    "C4",
+    "C8",
+    "C5"
+   ],
+   "why": [
+    "Scratch paper on a test is something nearly every viewer has filled in themselves. It captures the whole lesson: taking longer stands for extra computation, each line is built on by the next, and tricky problems come out right. Long division carries the same building-on-each-line mechanism but leaves out the extra-effort trade-off.",
+    "Scratch paper on a test is something nearly every viewer has filled themselves, and it covers all of the lesson's parts: writing out thinking first, taking longer (extra computation), each line becoming the base for the next, and tricky problems coming out right. Long division is just as familiar and has a good blurt-versus-write contrast, but it leaves out the extra-time cost and ties the idea to one narrow kind of problem."
+   ]
+  },
+  "V7full": {
+   "pick": "C3",
+   "ranking": [
+    "C3",
+    "C1",
+    "C7",
+    "C10",
+    "C11",
+    "C12",
+    "C9",
+    "C2",
+    "C6",
+    "C4",
+    "C8",
+    "C5"
+   ],
+   "why": [
+    "Scratch paper on a test is a moment nearly every viewer has lived. It carries the whole lesson: taking longer stands for spending extra computation, and each line becomes something to build the next one on, which makes tricky problems come out right. Long division shows the same build-on-each-line mechanism but leaves out the extra-time idea, and blurting a guess at a long division problem is a less natural picture.",
+    "Scratch paper on a test is something every viewer has done, and it captures every part of the lesson: open-ended thinking written out first, the extra time it costs, each line becoming the base for the next, and the answer circled at the end. Long division is equally lived, but it is narrower and more procedural, and it leaves out the extra-computation cost that L includes."
+   ]
+  }
+ }
+}

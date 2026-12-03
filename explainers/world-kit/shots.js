@@ -19,7 +19,13 @@
 //                                  (crop) or subject (camera) gets its wider shot pulled back to 2×;
 //                                  shotFrame applies it (the tighter shot is never pushed in)
 //   shot.picture                   a crop shot that draws its own composition names it (any
-//                                  string): a cut to another picture is a cut to a new subject
+//                                  string): a cut to another picture is a cut to a new subject,
+//                                  and always a hard cut (two pictures are never dissolved)
+//   (each shot's group)            the tags each shot's group carries: data-shot (1-based),
+//                                  data-picture (its picture, or a camera shot's place),
+//                                  data-subject; a lens shot's parts drawn outside its lens
+//                                  picture carry data-overlay (panel or glow)
+//   overlay(kind, svg)             mark a screen-space layer drawn over a scene (panel, glow, scrim)
 //
 // 4.1 camera shots (a shot carries its lens camera; see "Cut grammar" below):
 //   shotLensAt(shot, local, len)   its camera with its one eased move
@@ -41,8 +47,8 @@ import { frame, E, MIN_RAMP, rampIn } from './motion.js';
 import { T, el, g, id, ref, groundName } from './draw.js';
 import { GROUNDS } from './core.js';
 import { lens, cameraAt, worldAt, framedBoxes, framedLabels, SAFE } from './lens.js';
-import { placeCast, setPlaceKeep, staysInPlace, shotCameraOverride, probing, identitiesOf, swapIdentities, visibleWeight, withFlights, asGhost } from './continuity.js';
-import { setView } from './layout.js';
+import { placeCast, setPlaceKeep, staysInPlace, shotCameraOverride, probing, identitiesOf, swapIdentities, visibleWeight, asGhost } from './continuity.js';
+import { setView, split } from './layout.js';
 
 /** Shot kinds (EX3-90): cameras on the one scene. */
 export const SHOT_KINDS = {
@@ -113,18 +119,18 @@ export function shotCamera(shot, local = 0, length = 3, pivot = [540, 960]) {
 const LAYERS = ['bg', 'mid', 'fg'];
 
 /**
- * A same-camera shot change is a recompose, not a cut. Nothing both shots draw may pop (2026-11-29). Over RECOMPOSE.fade s the outgoing picture's differences fade out
+ * A same-camera shot change inside one picture is a recompose, not a cut. A change of `picture` is
+ * always a hard cut (2026-12-01). Nothing both shots draw may pop (2026-11-29). Over RECOMPOSE.fade s the outgoing picture's differences fade out
  * and the incoming ones fade in (what both draw the same stays solid); a thing both draw with the
  * same identity (an object's key, a critter, a lens entity, a label, a carried element) that moved
  * or changed size glides from its old spot to its new one over RECOMPOSE.glide s, and a label still
- * popping in on the incoming shot is kept whole. At a real cut (the camera changes, or nothing
- * carries) the outgoing shot runs on, up to CUT_SLIP s, while a travelling thing in it is still in
- * flight or while the incoming shot shows nothing yet; the incoming one starts up to CUT_SLIP s
- * early while the outgoing one is already empty.
+ * popping in on the incoming shot is kept whole. A real cut (the camera changes, or nothing carries)
+ * lands exactly on its cue (2026-12-02). Cuts used to slip up to 0.3 s while something was in flight
+ * or a side was blank; those tests change with time, so the picture flipped back to a shot it had
+ * left (a flash, reasoning model frame 7). Cutting on action is fine; an incoming shot that is empty
+ * at its cue is a build error (try: no near-empty shot), never something the cut hides.
  */
 export const RECOMPOSE = { fade: 1.5 * MIN_RAMP, glide: 0.35 };
-/** How far a cut may slip off its cue (s). It slips to land on a still moment and a non-blank picture. */
-export const CUT_SLIP = 0.3;
 
 /**
  * Mark an element as one thing across a frame's shots. `id` names it and `box` ([x0, y0, x1, y1]
@@ -133,6 +139,18 @@ export const CUT_SLIP = 0.3;
  * Objects, critters, lens entities and labels carry their own identity already.
  */
 export const carried = (id, svg, box) => g({ 'data-carry': String(id), 'data-carry-box': box.map((v) => Math.round(v * 10) / 10).join(' ') }, svg);
+
+let FORCE = null;
+/** For the checks: fn() with shotFrame drawing only snapped shot k. */
+export function drawingShot(k, fn) {
+  const prev = FORCE;
+  FORCE = k;
+  try {
+    return fn();
+  } finally {
+    FORCE = prev;
+  }
+}
 
 let PLAIN = false;
 /** Run fn() with every shot change a plain cut on its cue; returns fn's result. For the cut checks. */
@@ -160,7 +178,9 @@ function drawShot(snapped, shots, k, t, draw, o) {
   // 2026-11-17: a camera shot fitted by scene-fit.js (subject clear of blockers, whole in the safe
   // area at its kind's size) is drawn with its fitted camera
   const fitted = isCameraShot(listed) ? shotCameraOverride(shots, k) : null;
-  const shot = fitted ? { ...listed, camera: fitted } : listed;
+  const base = fitted ? { ...listed, camera: fitted } : listed;
+  // besideShots: a lens camera moved into its pane (o.lensCamera), the fitted or tried one included
+  const shot = o.lensCamera && isCameraShot(base) ? { ...base, camera: o.lensCamera(base.camera) } : base;
   // a camera shot (4.1) is framed by its lens alone: draw(shot, local, i, { P, cam, inShot })
   // draws through P, and no 2D crop is stacked on it
   const lensShot = isCameraShot(shot);
@@ -178,9 +198,8 @@ function drawShot(snapped, shots, k, t, draw, o) {
   const paint = Array.isArray(log) ? [] : undefined;
   globalThis.__hxPaintLog = paint;
   let parts;
-  let flights = 0;
   try {
-    [parts, flights] = withFlights(() => draw(shot, local, k, lensShot ? { P, cam, inShot: (id) => inShot(shot, id) } : undefined));
+    parts = draw(shot, local, k, lensShot ? { P, cam, inShot: (id) => inShot(shot, id) } : undefined);
   } finally {
     setView(prev);
     setPlaceKeep(prevKeep);
@@ -198,12 +217,17 @@ function drawShot(snapped, shots, k, t, draw, o) {
   // the drawing into the band, washes above WASH_ZOOM unless it says wash: false
   const tight = lensShot ? 0 : camera.zoom;
   const wash = shot?.wash === true || (shot?.wash !== false && tight > WASH_ZOOM) ? bandWash() : '';
-  return { k, shot, cam, lensShot, parts, flights, paint, opts: { ...o, camera, ...(lensShot ? { lens: P } : {}) }, wash, length };
+  return { k, shot, cam, lensShot, parts, paint, opts: { ...o, camera, ...(lensShot ? { lens: P } : {}) }, wash, length };
 }
 
-/** True when shots a and b of the snapped list are framed by one camera at the change between them. */
+/** The picture a shot draws: its `picture` name (a crop shot that draws its own composition), else null. */
+const pictureOf = (shot) => (shot && typeof shot.picture === 'string' && shot.picture ? shot.picture : null);
+
+/** True when shots a and b of the snapped list are framed by one camera at the change between them.
+ *  Two shots that draw different pictures never are: a change of picture is a hard cut. */
 function sameCamera(A, B) {
   const [a, b] = [A.shot, B.shot];
+  if (pictureOf(a) !== pictureOf(b)) return false;
   if (!A.lensShot && !B.lensShot) return sameFraming(a, b, A.length, B.length);
   if (!A.lensShot || !B.lensShot || (a.place ?? 'main') !== (b.place ?? 'main')) return false;
   const ca = shotLensAt(a, A.length, A.length);
@@ -255,11 +279,73 @@ function recompose(partsA, partsB, tau) {
   return { svg: base + glides.join('') };
 }
 
+/** The tags a shot's group carries for the checks (BUILD-CONTRACT, shared tags): its number
+ *  (1-based, as the checks name shots), its picture (or its place), and its subject. */
+function shotTags(shot, k) {
+  const subject = shot?.subject ?? (Array.isArray(shot?.cast) ? shot.cast[0] : null);
+  return {
+    'data-shot': String(k + 1),
+    'data-picture': pictureOf(shot) ?? (isCameraShot(shot) ? String(shot.place ?? 'main') : undefined),
+    'data-subject': subject ? String(subject) : undefined,
+  };
+}
+
+/** The screen-space layer kinds a lens shot may lay over its picture (BUILD-CONTRACT data-overlay). */
+const OVERLAY_KINDS = Object.freeze(['panel', 'glow', 'scrim']);
+/** Mark `svg` as a layer drawn over a scene (`kind` panel, glow or scrim). The checks measure how
+ *  much of the shot's subject and of any face it covers. */
+export function overlay(kind, svg) {
+  if (!OVERLAY_KINDS.includes(kind)) throw new Error(`overlay: kind is one of ${OVERLAY_KINDS.join(', ')} (got "${kind}")`);
+  const body = Array.isArray(svg) ? svg.join('') : String(svg ?? '');
+  return body ? g({ 'data-overlay': kind }, body) : '';
+}
+const OVERLAID = /^\s*<g\b[^>]*\bdata-overlay="/;
+const LENSED = /data-lensed="/;
+/** Parts that are not a layer over the picture: definitions, a label (labelFor), a carried element. */
+// a part bound to its target (a markOn ring, a tag chip, words: data-owner / data-target, maybe under wrapper groups)
+// belongs to what it marks, never a screen overlay
+const KEPT = /^\s*(<(defs|clipPath|linearGradient|radialGradient|filter|mask)\b|(?:<g\b[^>]*>\s*)*<g\b[^>]*\b(data-layer-lift|data-label|data-carry|data-owner|data-target)=")/;
+const overlayKind = (svg) => (/^\s*<g\b[^>]*\bdata-light="glow"/.test(svg) ? 'glow' : 'panel');
+/**
+ * A lens shot's parts with every part drawn outside the lens picture (a panel, a card, a glow laid
+ * in screen space over the scene) marked as an overlay (data-overlay), so nothing laid over a
+ * camera picture is invisible to the checks. Parts that are the picture, or already marked, pass.
+ */
+function markOverlays(parts) {
+  const mark = (p) => {
+    const svg = Array.isArray(p) ? p.join('') : String(p ?? '');
+    if (!svg.trim() || LENSED.test(svg) || OVERLAID.test(svg) || KEPT.test(svg)) return svg;
+    return g({ 'data-overlay': overlayKind(svg) }, svg);
+  };
+  if (Array.isArray(parts)) return parts.map(mark);
+  if (typeof parts === 'string') return parts;
+  if (parts && typeof parts === 'object') return Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Array.isArray(v) ? v.map(mark) : v]));
+  return parts;
+}
+
+/**
+ * A camera picture beside flat content, in panes: the lens picture left, framed by code; the concept right.
+ * (2026-12-02, `look: blend`) Each shot's lens camera is moved into the left pane (split.camera).
+ * Code owns the panes and the divider, so nothing is ever laid over the camera picture and nothing
+ * crosses between the sides. The shot list is the module's own `shots` (scene-fit fits it, and finds
+ * the left pane from the drawing, so each subject is held whole inside that pane). `left(shot, local,
+ * i, ctx)` returns the lens picture as shotFrame's draw would (render(ctx.P, …)); `right(shot, local,
+ * i, { pane, split })` returns the concept's parts, placed with split.fit / place / placeText / row /
+ * column on 'right'. Cuts, carries and continuity are shotFrame's. `o`: split()'s at, gap and pad;
+ * `o.frame` passes through to shotFrame.
+ */
+export function besideShots(t, shots, { left, right }, o = {}) {
+  const S = split({ axis: 'x', ...(o.at != null ? { at: o.at } : {}), ...(o.gap != null ? { gap: o.gap } : {}), ...(o.pad != null ? { pad: o.pad } : {}) });
+  const flat = (v) => (Array.isArray(v) ? v.join('') : v && typeof v === 'object' ? [v.bg, v.mid, v.fg].flat().filter(Boolean).join('') : String(v ?? ''));
+  const draw = (shot, local, i, ctx) => [S.frame({ left: flat(left(shot, local, i, ctx)), right: flat(right(shot, local, i, { pane: S.right, split: S })) })];
+  return shotFrame(t, shots, draw, { ...(o.frame ?? {}), lensCamera: (cam) => S.camera('left', cam) });
+}
+
 /**
  * The frame at time t under its shot list. `draw(shot, local, i)` returns the scene's parts (an SVG
  * string, a list, or, in a lens.js perspective shot, its stack { bg, mid, fg }): the same scene in
  * every shot (EX3-90), framed by the active shot's camera. A shot never adds a layer or hides
- * what is in view. Around each change of shot the continuity rules above (RECOMPOSE, CUT_SLIP) hold
+ * what is in view. Around each change of shot the continuity rules above hold
  * on their own. `o` passes through to frame() (pivot, lens); `seam` as frame().
  */
 export function shotFrame(t, shots, draw, o = {}, seam = null) {
@@ -270,31 +356,25 @@ export function shotFrame(t, shots, draw, o = {}, seam = null) {
   const plain = PLAIN || probing();
   const shown = (d, parts = d.parts) => {
     if (Array.isArray(globalThis.__hxPaintLog) && d.paint) globalThis.__hxPaintLog.push(...d.paint);
-    return frame(t, d.opts, parts, seam) + d.wash;
+    return g(shotTags(d.shot, d.k), frame(t, d.opts, d.lensShot ? markOverlays(parts) : parts, seam)) + d.wash;
   };
   const at = (k) => drawShot(snapped, shots, k, t, draw, o);
+  if (FORCE !== null && FORCE >= 0 && FORCE < snapped.length) return shown(at(FORCE));
   // just after a change of shot
   const after = i >= 1 && !plain ? t - snapped[i].at : Infinity;
-  if (after < Math.max(CUT_SLIP, RECOMPOSE.glide)) {
+  if (after < RECOMPOSE.glide) {
     const B = at(i);
     const A = at(i - 1);
     const flat = (p) => typeof p === 'string' || Array.isArray(p);
-    if (after < RECOMPOSE.glide && flat(A.parts) && flat(B.parts) && sameCamera(A, B)) {
+    // a change of picture is a hard cut: two pictures are never dissolved into each other
+    if (flat(A.parts) && flat(B.parts) && sameCamera(A, B)) {
       const mixed = recompose(A.parts, B.parts, after);
-      // a change that carries something is no cut: it never slips
       if (mixed) return shown(B, mixed.svg ?? B.parts);
     }
-    if (after < CUT_SLIP && (A.flights > 0 || isBlank(B.parts)) && !isBlank(A.parts)) return shown(A);
     return shown(B);
   }
-  // just before a change of shot: an outgoing shot already empty hands over early
-  const before = i + 1 < snapped.length ? snapped[i + 1].at - t : Infinity;
-  const A = at(i);
-  if (!plain && before <= CUT_SLIP && isBlank(A.parts)) {
-    const B = at(i + 1);
-    if (!isBlank(B.parts)) return shown(B);
-  }
-  return shown(A);
+  // a cut lands on its cue, always (2026-12-02): which shot is on screen depends on t alone
+  return shown(at(i));
 }
 
 /**

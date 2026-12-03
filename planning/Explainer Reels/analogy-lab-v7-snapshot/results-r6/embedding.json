@@ -1,0 +1,559 @@
+{
+ "topic": {
+  "term": "embedding",
+  "title": "How do computers turn meaning into numbers?",
+  "scope": "Explain how an embedding represents a piece of text as a list of numbers so that similar meanings end up close together.",
+  "payload": "An embedding converts text into a list of numbers arranged so that similar meanings sit close together, which lets software judge how related two pieces of text are by measuring distance instead of matching exact words.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Library shelf numbers",
+   "explanation": "In a library every book gets a shelf number based on its topic, so books on one topic sit side by side. A book called Easy Dinners sits next to Quick Recipes, yet their titles share no words.",
+   "mapping": [
+    {
+     "analogy": "Two books with different titles shelved next to each other",
+     "concept": "Two pieces of text with different words but similar meaning ending up close together"
+    },
+    {
+     "analogy": "A book's shelf number",
+     "concept": "The list of numbers an embedding gives a piece of text"
+    },
+    {
+     "analogy": "Numbering by topic instead of by title",
+     "concept": "Numbers arranged by meaning instead of by exact words"
+    }
+   ],
+   "breaks": "A shelf number is one number picked by a person from a fixed topic list, while an embedding is hundreds of numbers learned from huge amounts of text, with no clear label for what each one means.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.84,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.19,
+    "loose_detail": 0.32,
+    "no_layer": 0.17,
+    "misread_word": 0.33,
+    "rows": [
+     0.09,
+     0.13,
+     0.1
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P1"
+   ]
+  },
+  {
+   "name": "Phone color picker numbers",
+   "explanation": "On a phone's color picker, every color is three numbers for how much red, green and blue it has. Navy and midnight are different names, but their numbers are close, and they look nearly the same.",
+   "mapping": [
+    {
+     "analogy": "Navy and midnight getting close numbers despite different names",
+     "concept": "Texts with similar meaning getting nearby number lists despite different words"
+    },
+    {
+     "analogy": "The three numbers for a color",
+     "concept": "The list of numbers an embedding gives a piece of text"
+    },
+    {
+     "analogy": "Telling two colors are alike by how close their numbers are",
+     "concept": "Judging how related two texts are by measuring distance between their numbers"
+    }
+   ],
+   "breaks": "Each color number has a clear meaning anyone can name, while an embedding uses hundreds of numbers learned from text that mostly don't stand for any single idea a person could name.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.76,
+    "is_the_system": 0.03,
+    "real_names": 0.23,
+    "lost_opening": 0.26,
+    "loose_detail": 0.34,
+    "no_layer": 0.14,
+    "misread_word": 0.22,
+    "rows": [
+     0.11,
+     0.19,
+     0.12
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Grocery store aisle numbers",
+   "explanation": "In a grocery store, every item has an aisle and shelf number picked by what it is. Ketchup and mustard have different names but sit on the same shelf, so finding one puts you near the other.",
+   "mapping": [
+    {
+     "analogy": "Ketchup and mustard sitting on the same shelf",
+     "concept": "Texts with similar meaning sitting close together"
+    },
+    {
+     "analogy": "An item's aisle and shelf number",
+     "concept": "The list of numbers an embedding gives a piece of text"
+    },
+    {
+     "analogy": "Finding one item puts you near the other",
+     "concept": "Software finding related text by nearness instead of matching words"
+    }
+   ],
+   "breaks": "A store has only a couple of numbers set by a person, while an embedding has hundreds of numbers learned from text, so things can be close in many different ways at once.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.78,
+    "is_the_system": 0.03,
+    "real_names": 0.47,
+    "lost_opening": 0.25,
+    "loose_detail": 0.31,
+    "no_layer": 0.15,
+    "misread_word": 0.27,
+    "rows": [
+     0.1,
+     0.13,
+     0.14
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P3",
+    "N2"
+   ]
+  },
+  {
+   "name": "Food taste scores",
+   "explanation": "A food rated from zero to ten on sweet, salty, sour and spicy becomes a list of four numbers. Chips and pretzels get nearly the same numbers, so the scores show they're alike, though the names differ.",
+   "mapping": [
+    {
+     "analogy": "Chips and pretzels getting nearly the same scores",
+     "concept": "Texts with similar meaning getting nearby number lists"
+    },
+    {
+     "analogy": "The four taste scores for one food",
+     "concept": "The list of numbers an embedding gives a piece of text"
+    },
+    {
+     "analogy": "Seeing they're alike from the scores, not the names",
+     "concept": "Judging relatedness by distance between numbers instead of matching words"
+    }
+   ],
+   "breaks": "Taste scores are a few numbers a person chooses with clear meanings, while an embedding's hundreds of numbers are learned from text and don't each stand for one named quality.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.7,
+    "is_the_system": 0.03,
+    "real_names": 0.12,
+    "lost_opening": 0.35,
+    "loose_detail": 0.34,
+    "no_layer": 0.15,
+    "misread_word": 0.21,
+    "rows": [
+     0.1,
+     0.12,
+     0.09
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Song mood scores",
+   "explanation": "A song scored from zero to ten on how fast, happy and loud it is becomes three numbers. A rock song and a pop song can get nearly the same numbers, so an app knows they feel alike.",
+   "mapping": [
+    {
+     "analogy": "A rock song and a pop song getting nearly the same numbers",
+     "concept": "Texts that look different but mean similar things getting nearby number lists"
+    },
+    {
+     "analogy": "The three mood scores for a song",
+     "concept": "The list of numbers an embedding gives a piece of text"
+    },
+    {
+     "analogy": "The app knowing they feel alike from close numbers",
+     "concept": "Software judging relatedness by measuring distance between number lists"
+    }
+   ],
+   "breaks": "Mood scores are a few numbers with clear meanings chosen by people, while an embedding is hundreds of numbers learned from text whose single numbers usually mean nothing a person could name.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.84,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.27,
+    "loose_detail": 0.27,
+    "no_layer": 0.17,
+    "misread_word": 0.24,
+    "rows": [
+     0.17,
+     0.13,
+     0.1
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Sentences as map pins",
+   "explanation": "Picture a map where every sentence is a pin with two numbers telling where it goes. I'm starving lands right beside I need food, so the short gap between the pins shows they mean almost the same thing.",
+   "mapping": [
+    {
+     "analogy": "I'm starving landing right beside I need food",
+     "concept": "Texts with similar meanings sitting close together"
+    },
+    {
+     "analogy": "The two numbers telling where each pin goes",
+     "concept": "The list of numbers an embedding gives each piece of text"
+    },
+    {
+     "analogy": "The short gap between pins",
+     "concept": "The distance software measures to judge how related two texts are"
+    }
+   ],
+   "breaks": "A real embedding uses hundreds of numbers instead of two, so it is a space no one can draw on a flat map.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.27,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.27,
+    "loose_detail": 0.3,
+    "no_layer": 0.13,
+    "misread_word": 0.32,
+    "rows": [
+     0.1,
+     0.25,
+     0.16
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6",
+    "N4"
+   ]
+  },
+  {
+   "name": "Color picker in a photo app",
+   "explanation": "In a photo app's color picker, every color is a list of three numbers for red, green and blue. Navy and dark blue are different words, but their numbers sit close, so the app sees they're nearly alike.",
+   "mapping": [
+    {
+     "analogy": "Navy and dark blue landing on close numbers",
+     "concept": "Texts with similar meanings getting number lists that sit close together"
+    },
+    {
+     "analogy": "Each color as three numbers",
+     "concept": "A piece of text turned into a list of numbers"
+    },
+    {
+     "analogy": "The app seeing the colors are alike from their numbers, not their names",
+     "concept": "Software judging how related texts are by distance instead of exact words"
+    }
+   ],
+   "breaks": "Each color number has one clear job anyone can name, while an embedding has hundreds of numbers learned by the computer, and no single one has a plain meaning.",
+   "id": "C7",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.67,
+    "is_the_system": 0.03,
+    "real_names": 0.14,
+    "lost_opening": 0.22,
+    "loose_detail": 0.29,
+    "no_layer": 0.15,
+    "misread_word": 0.25,
+    "rows": [
+     0.11,
+     0.12,
+     0.12
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "N1"
+   ]
+  },
+  {
+   "name": "Library shelves by subject",
+   "explanation": "In a library, each book gets a shelf number based on what it's about, so books on the same subject sit side by side. A book called Puppy Care lands right next to Training Your Dog.",
+   "mapping": [
+    {
+     "analogy": "Puppy Care landing next to Training Your Dog",
+     "concept": "Texts with similar meanings ending up close together even with different words"
+    },
+    {
+     "analogy": "A shelf number based on what the book is about",
+     "concept": "Numbers chosen from the text's meaning, not its spelling"
+    },
+    {
+     "analogy": "Books on the same subject sitting side by side",
+     "concept": "Closeness standing for how related two texts are"
+    }
+   ],
+   "breaks": "A shelf number is one spot in a single line, while an embedding is a long list of numbers that can place a text near many different kinds of related texts at once.",
+   "id": "C8",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.59,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.16,
+    "loose_detail": 0.31,
+    "no_layer": 0.14,
+    "misread_word": 0.37,
+    "rows": [
+     0.09,
+     0.18,
+     0.08
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "Hot days on a thermometer",
+   "explanation": "Hot and scorching are different words, but on a thermometer both days read close numbers, while a chilly day reads far lower. The gap between the numbers shows how alike the days really are.",
+   "mapping": [
+    {
+     "analogy": "Hot and scorching reading close numbers",
+     "concept": "Different words with similar meanings ending up close together"
+    },
+    {
+     "analogy": "The gap between the numbers",
+     "concept": "Distance used to judge how related two texts are"
+    },
+    {
+     "analogy": "A chilly day reading far lower",
+     "concept": "Unrelated meanings ending up far apart"
+    }
+   ],
+   "breaks": "A thermometer gives one number for one thing, heat, while an embedding is a long list of numbers that captures many sides of a text's meaning at once.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.71,
+    "is_the_system": 0.03,
+    "real_names": 0.1,
+    "lost_opening": 0.36,
+    "loose_detail": 0.27,
+    "no_layer": 0.17,
+    "misread_word": 0.23,
+    "rows": [
+     0.09,
+     0.13,
+     0.15
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Library shelf numbers",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Phone color picker numbers",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Grocery store aisle numbers",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Food taste scores",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Song mood scores",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Sentences as map pins",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C7",
+   "name": "Color picker in a photo app",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C3",
+   "name": "Grocery store aisles",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C8",
+   "name": "Library shelves by subject",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C6",
+   "name": "Pins on a phone map",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C9",
+   "name": "Hot days on a thermometer",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C4",
+   "raw_pick": "P4"
+  },
+  "R6": {
+   "pick": "C7",
+   "raw_pick": "N1",
+   "ranking": [
+    "C7",
+    "C6",
+    "C3",
+    "C8",
+    "C9"
+   ],
+   "why": [
+    "The color picker shows the full mechanism in one lived moment: something with a name becomes a list of numbers, and two different names (navy, dark blue) land close because their numbers reflect what the colors really are. The phone map nails lists of numbers and distance, but its closeness is physical location rather than similar meaning, so the lesson's reason is less directly carried.",
+    "The color picker shows the whole mechanism in one familiar tool: a thing becomes a short list of numbers, and two differently named colors (navy, dark blue) count as alike because their numbers sit close together, not because their names match. The grocery aisle is more widely lived, but its shelf numbers are hand-placed labels rather than a numeric description of the item, so it doesn't show how meaning itself becomes numbers."
+   ]
+  },
+  "V6full": {
+   "pick": "C7",
+   "ranking": [
+    "C7",
+    "C6",
+    "C2",
+    "C4",
+    "C3",
+    "C5",
+    "C8",
+    "C9",
+    "C1"
+   ],
+   "why": [
+    "B places actual sentences as pins on a familiar map, so 'I'm starving' sitting beside 'I need food' shows text becoming coordinates and closeness meaning similar meaning, with almost no translation step. The color-picker analogy (I) is something viewers have handled and gets numbers-instead-of-names right, but the viewer still has to carry the idea over from colors to text.",
+    "I uses a color picker many viewers have actually handled: different names (navy, dark blue) get close lists of numbers, and the app judges them alike from the numbers rather than the names, which is exactly how an embedding works. F is nearly identical but frames the match as the colors looking alike, not as software measuring closeness, so it carries the distance-instead-of-words lesson slightly less directly."
+   ]
+  },
+  "V7full": {
+   "pick": "C7",
+   "ranking": [
+    "C7",
+    "C2",
+    "C6",
+    "C4",
+    "C3",
+    "C8",
+    "C9",
+    "C1",
+    "C5"
+   ],
+   "why": [
+    "B places actual sentences as pins on a familiar map. Its reason for working, number coordinates where a short gap means close meaning, is the embedding's own reason, so the viewer needs almost no translation. The color picker in I also works for the right reason, but the viewer must first know how RGB numbers work and then carry the idea over from colors to text.",
+    "F uses something the viewer has handled, a color picker, where a color is a list of numbers and nearness of numbers is similarity, so it works for the same reason an embedding does. Navy and midnight share no words yet sit close, which shows matching by meaning rather than wording; I's 'dark blue' shares the word 'blue' with its pair, which blurs that point."
+   ]
+  }
+ }
+}

@@ -9,7 +9,10 @@
 //   glassCard(x, y, w, h, { title, … })    a frosted card with a tile, a title, a line, a state
 //   glossTile(x, y, size, { icon, … })     a glossy icon tile centred on (x, y)
 //   pill(text, x, y, { dot, … })           a glass label chip centred on (x, y)
-//   route(points, { progress, … })         a hairline track and its lit part, through points
+//   route(points, { progress, … })         a hairline track and its lit part, through points;
+//                                          `avoid` boxes it bends around, `target` it points at
+//   words(text, x, y, o)                   words whose legibility code decides: real text when they
+//                                          read on screen, bars when they cannot; `named` always text
 //   packet(points, u, { color })           a glossy capsule riding the same route at u (0..1)
 //   uiIcon(name, x, y, size, { color })    a Lucide icon centred on (x, y)
 //   stepTracker(steps, current, x, y, o)   frame 6's numbered rail of the anchor steps
@@ -27,6 +30,7 @@
 // coloured glows from the palette. Colours are read defensively (the hx-4 ramps may not be loaded).
 
 import { T, el, g, id, isDark, W, H } from './draw.js';
+import { viewSafe, SAFE } from './layout.js';
 import { textWidth } from './cards.js';
 import * as CORE from './core.js';
 
@@ -872,16 +876,82 @@ export function routePath(points, { bend = 'smooth', pull = 0.5 } = {}) {
   return fullD(segments(points, bend, pull));
 }
 
+/** The least clearance (px) a route keeps from a box it bends around. */
+const ROUTE_CLEAR = 18;
+const asRect = (b) => (Array.isArray(b) ? { x0: b[0], y0: b[1], x1: b[2], y1: b[3] } : b?.box ? asRect(b.box) : b && Number.isFinite(b.w) ? { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h } : null);
+const insideRect = (p, r) => p[0] >= r.x0 && p[0] <= r.x1 && p[1] >= r.y0 && p[1] <= r.y1;
+/** True when the segment a → b passes through rect r (Liang–Barsky). */
+function segHits(a, b, r) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  for (const [p, q] of [[-dx, a[0] - r.x0], [dx, r.x1 - a[0]], [-dy, a[1] - r.y0], [dy, r.y1 - a[1]]]) {
+    if (Math.abs(p) < 1e-9) {
+      if (q < 0) return false;
+      continue;
+    }
+    const u = q / p;
+    if (p < 0) t0 = Math.max(t0, u);
+    else t1 = Math.min(t1, u);
+    if (t0 > t1) return false;
+  }
+  return t1 - t0 > 1e-6;
+}
+/**
+ * `points` with waypoints added so no straight leg crosses a box of `avoid` ([x0, y0, x1, y1],
+ * { x, y, w, h } or { box }) grown by `clear`: a leg that would cross one goes round it by its
+ * shorter side. A box holding an end of the route (the thing it starts from or arrives at) is not
+ * avoided. Pure; at most a few passes.
+ */
+function routeAround(points, avoid = [], { clear = ROUTE_CLEAR } = {}) {
+  const rects = (avoid ?? []).map(asRect).filter((r) => r && r.x1 > r.x0 && r.y1 > r.y0).map((r) => ({ x0: r.x0 - clear, y0: r.y0 - clear, x1: r.x1 + clear, y1: r.y1 + clear }));
+  if (!rects.length || !Array.isArray(points) || points.length < 2) return points;
+  const ends = [points[0], points[points.length - 1]];
+  const live = rects.filter((r) => !ends.some((p) => insideRect(p, r)));
+  let pts = points.map((p) => [p[0], p[1]]);
+  const len = (list) => list.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - list[i][0], p[1] - list[i][1]), 0);
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = out[out.length - 1];
+      const b = pts[i];
+      const r = live.find((q) => segHits(a, b, q) && !insideRect(a, q) && !insideRect(b, q));
+      if (!r) {
+        out.push(b);
+        continue;
+      }
+      const fwdX = b[0] >= a[0];
+      const fwdY = b[1] >= a[1];
+      const xs = fwdX ? [r.x0, r.x1] : [r.x1, r.x0];
+      const ys = fwdY ? [r.y0, r.y1] : [r.y1, r.y0];
+      const ways = [
+        [[xs[0], r.y0], [xs[1], r.y0]],
+        [[xs[0], r.y1], [xs[1], r.y1]],
+        [[r.x0, ys[0]], [r.x0, ys[1]]],
+        [[r.x1, ys[0]], [r.x1, ys[1]]],
+      ].filter((w) => !live.some((q) => q !== r && (segHits(a, w[0], q) || segHits(w[1], b, q))));
+      const best = (ways.length ? ways : [[[xs[0], r.y0], [xs[1], r.y0]]]).map((w) => ({ w, d: len([a, ...w, b]) })).sort((p, q) => p.d - q.d)[0].w;
+      out.push(...best, b);
+      changed = true;
+    }
+    pts = out;
+    if (!changed) break;
+  }
+  return pts;
+}
+
 /**
  * A route through `points` ([[x, y], …]): a quiet hairline track, and the lit part from the start to
  * `progress` (0..1) in `color` with a soft glow, ending in a node dot once it arrives. `dashed` draws
  * the unchosen route instead: a dotted hairline ending in a hollow ring. `trail` (a fraction) lights
  * only that much behind the head, fading out. bend: 'smooth' | 'h' | 'v' | 'line'.
- * @param {number[][]} points
- * @param {{ color?: string, progress?: number, glow?: boolean, dashed?: boolean, width?: number,
- *           bend?: string, pull?: number, track?: boolean, ends?: boolean, trail?: number | null }} [o]
+ * `avoid`: boxes it bends round (what it does not join); `target`: the id it points at (data-target).
  */
-export function route(points, { color = 'teal', progress = 1, glow = true, dashed = false, width = 4, bend = 'smooth', pull = 0.5, track = true, ends = true, trail = null } = {}) {
+export function route(points0, { color = 'teal', progress = 1, glow = true, dashed = false, width = 4, bend = 'smooth', pull = 0.5, track = true, ends = true, trail = null, avoid = null, target = null } = {}) {
+  const points = avoid ? routeAround(points0, avoid) : points0;
+  const tagged = target != null && target !== '' ? { 'data-target': String(target) } : {};
   const S = sampled(points, bend, pull);
   const d = fullD(S.segs);
   const R = ramp(color);
@@ -893,7 +963,7 @@ export function route(points, { color = 'teal', progress = 1, glow = true, dashe
     const dd = p >= 1 ? d : p > 0 ? partD(S, 0, p) : '';
     if (dd) out.push(el('path', { d: dd, fill: 'none', stroke: hair, 'stroke-opacity': isDark() ? 0.32 : 0.28, 'stroke-width': 1.8, 'stroke-dasharray': '2 9', 'stroke-linecap': 'round' }));
     if (ends && p >= 1) out.push(el('circle', { cx: f(end.x), cy: f(end.y), r: 5, fill: 'none', stroke: hair, 'stroke-opacity': 0.3, 'stroke-width': 1.6 }));
-    return g({ 'data-ui': 'route' }, out);
+    return g({ 'data-ui': 'route', ...tagged }, out);
   }
   if (track) out.push(el('path', { d, fill: 'none', stroke: hair, 'stroke-opacity': isDark() ? 0.2 : 0.16, 'stroke-width': 1.6 }));
   if (p > 0) {
@@ -919,7 +989,50 @@ export function route(points, { color = 'teal', progress = 1, glow = true, dashe
       out.push(el('circle', { cx: f(end.x), cy: f(end.y), r: f(width * 3.25), fill: 'none', stroke: R.base, 'stroke-opacity': 0.35, 'stroke-width': 2 }));
     }
   }
-  return g({ 'data-ui': 'route' }, out);
+  return g({ 'data-ui': 'route', ...tagged }, out);
+}
+
+/**
+ * Words as real text or bars by their size on screen (`o.named`: always text).
+ * A builder never chooses placeholder bars (2026-12-01). `o`: size (34), face, color, anchor, named,
+ * scale, maxW, maxLines (3), lineGap (1.25). `size` is the text's size in the drawing; `scale` the screen px per drawing px (default: the active
+ * crop shot's zoom; for words on a lens solid, P.scaleAt(…) × the art's own
+ * scale). Words that read on screen (size × scale ≥ MIN_TEXT) are real text; words that cannot are
+ * placeholder bars of the same measure (data-words="bars"). `named: true` marks words the voice names
+ * or the shot is about: always real text, drawn at the size that reads on screen (wrapped into `maxW`
+ * when given) and tagged data-words="named". Returns { svg, box, text, size }.
+ */
+export function words(str, x, y, o = {}) {
+  const { size = 34, face = 'roboto-500', color = null, anchor = 'start', named = false, scale = null, maxW = null, maxLines = 3, lineGap = 1.25 } = o;
+  // the active crop's zoom: the screen's safe width over the view's
+  const vs = viewSafe();
+  const k = Number(scale ?? (SAFE.x1 - SAFE.x0) / (vs.x1 - vs.x0)) || 1;
+  const txt = String(str ?? '').trim();
+  const ink = color ?? INK();
+  const need = MIN_TEXT / k;
+  const real = named || size * k >= MIN_TEXT - 1e-6;
+  const sz = named ? Math.max(size, need) : size;
+  // real text never goes under what reads on screen; bars take the rows the words would
+  const fit = maxW && txt ? (real ? wrapFit(txt, sz, maxW, face, maxLines, Math.min(sz, need)) : { size: sz, rows: wrapWords(txt.split(/\s+/), maxW, sz, face).map((r) => r.join(' ')) }) : null;
+  const rows = fit?.rows?.length ? fit.rows : [txt];
+  const fsz = fit?.size ?? sz;
+  const widths = rows.map((r) => measure(r, fsz, face));
+  const w = Math.max(0, ...widths);
+  const x0 = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
+  const box = { x: x0, y: y - fsz * 0.8, w, h: fsz * (0.8 + 0.25) + (rows.length - 1) * fsz * lineGap };
+  let svg;
+  if (!txt) svg = '';
+  else if (real) svg = g({ 'data-words': named ? 'named' : 'text' }, rows.map((r, i) => label(r, x, y + i * fsz * lineGap, fsz, { face, color: ink, anchor })));
+  else {
+    // bars: one rounded bar per row, the row's measure, a text line's height
+    const bh = Math.max(2, fsz * 0.42);
+    svg = g({ 'data-words': 'bars' }, rows.map((r, i) => {
+      const rw = widths[i];
+      const rx = anchor === 'middle' ? x - rw / 2 : anchor === 'end' ? x - rw : x;
+      return el('rect', { x: f(rx), y: f(y + i * fsz * lineGap - fsz * 0.5), width: f(rw), height: f(bh), rx: f(bh / 2), fill: ink, opacity: 0.22 });
+    }));
+  }
+  return { svg, box, text: real, size: fsz, toString: () => svg };
 }
 
 /**

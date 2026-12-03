@@ -1,0 +1,65 @@
+import { noul } from '@typesafe-ai/sdk';
+
+import { defineQuestionSet } from '@/lib/reels/jev/question-set';
+
+/**
+ * The doom check (doomed-route PLAN.md, 2026-11-28; local, uncommitted). Two scores decide together whether a
+ * topic's analogy would make a doomed reel; code applies the thresholds (lib/explainers/ideas/doom.ts).
+ *
+ * Teaches: one call per candidate, over a newcomer's read of the analogy's first six seconds and their cold read of
+ * the analogy's story alone (v2, 2026-11-28: "The MAIN THING that matters for the understanding test is the FIRST 6
+ * SECONDS OF THE ANALOGY").
+ * Doomed: one call on the pick, over a sketch of the reel it would make and a first-time viewer's scroll through
+ * that sketch, and the read of the analogy's first six seconds. Each question names one class of failure; one over the
+ * threshold is fatal (2026-11-28: "yes"). v2 replaced lost_early, which counted actors and steps, with opening_lost.
+ */
+
+export const ANALOGY_TEACHES = defineQuestionSet({
+  id: 'explainers-analogy-teaches',
+  version: 'explainers-analogy-teaches-v2',
+  questions: {
+    teaches_cause: noul({
+      question: "Did this newcomer's reading of the analogy come away with why the lesson's result happens?",
+      judge:
+        "story is the analogy's everyday story as the viewer hears it, once. opening is its first six seconds, and opening_read is what a newcomer wrote after hearing only those: sees is what they picture, and waiting_for is the tension, stake or open question they now want answered, empty when nothing is at stake yet. read is what a newcomer wrote after seeing only the whole story and the word, never the lesson: understood is what they now think the concept is and why it happens, and told_not_shown lists claims the story made without showing them. lesson says what the reel teaches, in wording that may be loose. The first six seconds decide whether a viewer stays: answer no when opening_read's sees holds no concrete scene from everyday life, or its waiting_for is empty, since that viewer has scrolled away before the cause arrives, however well read followed the whole story. Otherwise answer yes when understood holds the cause lesson gives for its result, in any words, as something the story itself showed the reader, so they could explain why it happens. Answer no when the cause is missing or wrong, when understood holds only what the concept is and not why, or when the cause the reader holds is one listed in told_not_shown: a cause the story only asserted was not taught.",
+    }),
+  },
+});
+
+export const ANALOGY_TEACHES_FIELDS = ['term', 'lesson', 'story', 'opening', 'opening_read', 'read'] as const;
+
+export const REEL_DOOM = defineQuestionSet({
+  id: 'explainers-reel-doom',
+  version: 'explainers-reel-doom-v2',
+  questions: {
+    opening_lost: noul({
+      question: "After the analogy's first six seconds, is a newcomer left without an everyday picture or anything at stake to watch for?",
+      judge:
+        "opening is the analogy's first six seconds as the viewer hears them, and opening_read is what a newcomer wrote after hearing only those: sees is what they picture, and waiting_for is the tension, stake or open question they now want answered, empty when nothing is at stake yet. A viewer scrolling short videos decides in these six seconds whether to stay. Answer yes when sees holds no concrete scene from everyday life, or when waiting_for is empty or names nothing the rest of the story could answer, so the viewer is following an activity or a setup without knowing why it matters. Answer no when the newcomer already pictures an everyday scene and wants something in it answered, even when the payoff arrives after the six seconds.",
+    }),
+    wrong_layer: noul({
+      question: 'Does this analogy carry a different part of the lesson than the part the lesson is about?',
+      judge:
+        "Read the analogy's own story against lesson. A lesson says what a concept is or does and, usually, how or why: the part its result depends on. Answer yes when the analogy's story shows only what the concept is or does, while the how or why that the lesson's result depends on has no part in the story's own events and is left to a label, a passing line or a later beat. Answer no when the story's own events carry the how or why the lesson is about, or when the lesson asks for no how or why.",
+    }),
+    needs_lesson: noul({
+      question: 'Does following this analogy require already knowing what the lesson teaches?',
+      judge:
+        "Read the analogy as a first-time viewer who knows the everyday thing but not the concept or the lesson, and use scroll to see what such a viewer took from the analogy beat itself, before any later beat explained the concept; a later beat that teaches the concept outright does not make the analogy followable. Answer yes when seeing why the everyday thing stands for the concept depends on something the lesson teaches, such as how the concept works or that the everyday thing works the same way, so the analogy states the likeness instead of showing it. Answer no when the analogy's own story shows the likeness, so the viewer can follow it before the lesson is said.",
+    }),
+    too_thin: noul({
+      question: "With its untrue parts cut, is too little of this analogy left to carry the lesson's cause?",
+      judge:
+        "analogy is what the reel may use: its untrue rows are already cut and listed as cut, and it names where it stops matching, which the reel may never lean on. Answer yes when what is left, used truthfully, can no longer show the cause the lesson gives, so the reel has to state the cause instead of showing it. Answer no when what is left still shows the cause.",
+    }),
+    never_meet: noul({
+      question: "Do this reel's analogy and its real example fail to meet?",
+      judge:
+        "Read the sketch's analogy beat, its real example and its tie-together. Find what the analogy's story makes a viewer notice first, and what lesson says matters in the real case. Answer yes when they are different things, so the tie-together joins the analogy and the real example only by saying they are alike or by a surface resemblance, such as a shared word or look. Answer no when the thing the analogy makes the viewer notice is the very thing that matters in the real example, and can be seen happening there.",
+    }),
+  },
+});
+
+export const REEL_DOOM_FIELDS = ['term', 'lesson', 'analogy', 'opening', 'opening_read', 'sketch', 'scroll'] as const;
+export const DOOM_KEYS = ['opening_lost', 'wrong_layer', 'needs_lesson', 'too_thin', 'never_meet'] as const;
+export type DoomKey = (typeof DOOM_KEYS)[number];

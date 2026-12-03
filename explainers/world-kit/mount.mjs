@@ -9,7 +9,8 @@
 //
 // It also fills the caption skin's dark-ground windows (`var DARK = [];` in
 // .hyperframes/caption-skin.html) from the storyboard's grounds and durations, so captions turn
-// light on the stage (hx-4's one dark ground; `night` and `forest` are its old names), and its quiet windows (`var QUIET = [];`): the opener
+// light on the stage (hx-4's one dark ground; `night` and `forest` are its old names), its frame cuts
+// (`var CUTS = [];`: every frame's end, so no caption page or scrim fade crosses a cut), and its quiet windows (`var QUIET = [];`): the opener
 // (all of frame 1) and the close, where captions step aside (EX3-44, EX3-45). A frame whose block has
 // `definition:` is quiet too, for the dictionary card, which no reel uses since 2026-11-28. Run it after pace.mjs and before `captions.mjs build`. The close
 // (frame 8) is the kit's close.js with the job's call to action: this writes its module and sound
@@ -87,7 +88,8 @@ export function frameHtml(id, duration, ground = 'paper', { fit = false, world =
       // Every id this composition draws belongs to it alone. Frame 1 draws frame 2's scene and frame 3
       // glimpses frame 4, each under that frame's own ids, so one id lived in two compositions and
       // url(#…) resolved to the hidden copy first in the page: a clipped body vanished, a fill was lost.
-      const ns = (s) => s.replace(/(\\sid=")([^"]+)"/g, '$1${key}-$2"').replace(/url\\(#([^)]+)\\)/g, 'url(#${key}-$1)').replace(/(href=")#([^"]+)"/g, '$1#${key}-$2"');
+      // a doubled url(url(#…)) (ref() wrapped again by hand) is repaired first: browsers ignore it
+      const ns = (s) => s.replace(/url\\(\\s*url\\(\\s*(#[^)\\s]+)\\s*\\)\\s*\\)/g, 'url($1)').replace(/(\\sid=")([^"]+)"/g, '$1${key}-$2"').replace(/url\\(#([^)]+)\\)/g, 'url(#${key}-$1)').replace(/(href=")#([^"]+)"/g, '$1#${key}-$2"');
       const draw = (t) => { world.innerHTML = svg(ns(scene.draw(t))); };
       const clock = { t: 0 };
       const tl = gsap.timeline({ paused: true });
@@ -184,7 +186,20 @@ export function quietWindows(frames) {
   return out;
 }
 
-/** Fill `var DARK = …;` and `var QUIET = …;` in the project's caption skin. Returns the dark windows, or null with no skin. */
+/** The reel's frame cuts in seconds: every frame's end (the last one is the reel's end), in order. */
+export function frameCuts(frames) {
+  const out = [];
+  let at = 0;
+  for (const f of frames) {
+    const dur = f.duration > 0 ? f.duration : 0;
+    if (!dur) continue;
+    at += dur;
+    out.push(round(at));
+  }
+  return out;
+}
+
+/** Fill `var DARK = …;`, `var QUIET = …;` and `var CUTS = …;` in the project's caption skin. Returns the dark windows, or null with no skin. */
 export function fillCaptionGrounds(root) {
   const skin = join(root, '.hyperframes', 'caption-skin.html');
   if (!existsSync(skin)) return null;
@@ -193,7 +208,8 @@ export function fillCaptionGrounds(root) {
   const html = readFileSync(skin, 'utf8');
   const next = html
     .replace(/^([ \t]*)var DARK = \[[\s\S]*?\];/m, (_, indent) => `${indent}var DARK = ${JSON.stringify(windows)};`)
-    .replace(/^([ \t]*)var QUIET = \[[\s\S]*?\];/m, (_, indent) => `${indent}var QUIET = ${JSON.stringify(quietWindows(frames))};`);
+    .replace(/^([ \t]*)var QUIET = \[[\s\S]*?\];/m, (_, indent) => `${indent}var QUIET = ${JSON.stringify(quietWindows(frames))};`)
+    .replace(/^([ \t]*)var CUTS = \[[\s\S]*?\];/m, (_, indent) => `${indent}var CUTS = ${JSON.stringify(frameCuts(frames))};`);
   if (next !== html) writeFileSync(skin, next);
   return windows;
 }

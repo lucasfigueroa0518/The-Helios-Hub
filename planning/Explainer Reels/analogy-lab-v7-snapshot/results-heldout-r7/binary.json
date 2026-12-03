@@ -1,0 +1,214 @@
+{
+ "topic": {
+  "term": "binary",
+  "title": "What is binary, and why do computers use only 1s and 0s?",
+  "scope": "Explain that binary is a way of writing any number or piece of information using only two symbols, 0 and 1, which map onto the on and off states of a computer's electrical switches, and stop short of how those switches combine to compute.",
+  "payload": "Viewers leave knowing that binary is just counting with two digits, and that computers use it because a tiny switch can reliably be either off or on, so every number, letter, and image becomes a pattern of those switches.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "A row of light switches",
+   "explanation": "Picture eight light switches in a row, each simply up or down. Up means 1, down means 0. Flip them into different patterns and you can count far past ten, because each pattern stands for a different number.",
+   "mapping": [
+    {
+     "analogy": "Flipping the row into a new up and down pattern",
+     "concept": "Writing a different number as a different string of 0s and 1s"
+    },
+    {
+     "analogy": "One switch that is up or down",
+     "concept": "One electrical switch in a computer that is on or off, read as 1 or 0"
+    },
+    {
+     "analogy": "The whole row of switches",
+     "concept": "A group of bits that together stand for one value"
+    }
+   ],
+   "breaks": "A computer's switches are billions of tiny parts flipped by electricity rather than hands, and each spot in the row is worth a set amount, a rule the wall of switches never shows.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.25,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.27,
+    "loose_detail": 0.46,
+    "no_layer": 0.13,
+    "misread_word": 0.22,
+    "rows": [
+     0.11,
+     0.23,
+     0.16
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Light switch versus dimmer",
+   "explanation": "A dimmer can sit anywhere, so it's hard to say exactly how bright it is. A plain light switch is only on or off, so anyone can tell which, every time. Computers store everything that way.",
+   "mapping": [
+    {
+     "analogy": "Telling at a glance whether the plain switch is on or off",
+     "concept": "A computer reliably reading each switch as exactly 1 or 0"
+    },
+    {
+     "analogy": "The dimmer that can sit at any level",
+     "concept": "Storing information with many in-between levels, which is easy to misread"
+    },
+    {
+     "analogy": "The plain on or off switch",
+     "concept": "A two-state electrical switch inside a computer"
+    }
+   ],
+   "breaks": "A computer's switches are read by circuits, not eyes, and a single switch holds just one 0 or 1, so real information needs many of them working as a pattern.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.3,
+    "is_the_system": 0.04,
+    "real_names": 0.07,
+    "lost_opening": 0.25,
+    "loose_detail": 0.24,
+    "no_layer": 0.08,
+    "misread_word": 0.19,
+    "rows": [
+     0.17,
+     0.65,
+     0.15
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Stadium scoreboard of bulbs",
+   "explanation": "A stadium scoreboard is a big grid of light bulbs, each on or off. Light the right ones and it shows a score, a team name, or a picture, all from bulbs that do just two things.",
+   "mapping": [
+    {
+     "analogy": "Lighting the right bulbs to show a score, name or picture",
+     "concept": "Turning numbers, letters and images into patterns of on and off switches"
+    },
+    {
+     "analogy": "One bulb that is on or off",
+     "concept": "One switch holding a 1 or a 0"
+    },
+    {
+     "analogy": "The full grid of bulbs",
+     "concept": "The many switches a computer uses together to hold information"
+    }
+   ],
+   "breaks": "The bulbs form the shape you see, while in a computer a pattern of 0s and 1s is a code that stands for a letter or color without looking like it.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.41,
+    "is_the_system": 0.05,
+    "real_names": 0.06,
+    "lost_opening": 0.12,
+    "loose_detail": 0.37,
+    "no_layer": 0.19,
+    "misread_word": 0.22,
+    "rows": [
+     0.15,
+     0.12,
+     0.14
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Flashlight message at night",
+   "explanation": "At night, someone blinks a flashlight at a friend across a field. With only short and long blinks, they can spell any word, since each letter is its own pattern of the two.",
+   "mapping": [
+    {
+     "analogy": "Spelling a word as patterns of short and long blinks",
+     "concept": "Writing any letter or piece of information as a pattern of 0s and 1s"
+    },
+    {
+     "analogy": "The two kinds of blink",
+     "concept": "The two symbols, 0 and 1"
+    },
+    {
+     "analogy": "Each letter having its own pattern",
+     "concept": "Each character having its own agreed string of bits"
+    }
+   ],
+   "breaks": "Flashlight code also needs pauses between letters, a kind of third signal, and its letters have different lengths, while computers use fixed groups of only 0s and 1s.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.42,
+    "is_the_system": 0.03,
+    "real_names": 0.1,
+    "lost_opening": 0.23,
+    "loose_detail": 0.55,
+    "no_layer": 0.15,
+    "misread_word": 0.22,
+    "rows": [
+     0.14,
+     0.11,
+     0.16
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "A car's mileage counter",
+   "explanation": "A car's mileage counter turns each wheel from 0 up to 9, then flips it back to 0 and bumps the next wheel up one. Binary counts the same way, only each wheel rolls over after 1.",
+   "mapping": [
+    {
+     "analogy": "A wheel flipping back to 0 and bumping the next wheel",
+     "concept": "Carrying to the next place when a digit runs out of symbols"
+    },
+    {
+     "analogy": "A wheel that only goes 0, 1 before rolling over",
+     "concept": "A binary digit that has only two possible values"
+    },
+    {
+     "analogy": "The row of wheels read together",
+     "concept": "A number written as a row of binary digits"
+    }
+   ],
+   "breaks": "The mileage counter shows how two-digit counting works but not why computers choose it, which comes from their tiny switches being reliably either on or off.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.51,
+    "is_the_system": 0.04,
+    "real_names": 0.09,
+    "lost_opening": 0.18,
+    "loose_detail": 0.33,
+    "no_layer": 0.18,
+    "misread_word": 0.27,
+    "rows": [
+     0.1,
+     0.11,
+     0.1
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ]
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C2",
+    "C5",
+    "C4",
+    "C3"
+   ],
+   "why": [
+    "B's row of light switches is something every viewer has flipped, and it is literally the concept: each two-state switch is a 0 or 1, and patterns of them stand for different values, so it carries both the two-symbol idea and the computer-switch link in one plain picture. D nails why on/off is reliable but never shows that patterns of switches write numbers and letters, which is the core of the lesson.",
+    "B uses light switches the viewer has flipped themselves and joins both halves of the lesson: each switch is reliably up or down, and patterns of them stand for numbers. D explains only why two states are reliable, and never shows that patterns of switches write numbers and information."
+   ]
+  }
+ }
+}

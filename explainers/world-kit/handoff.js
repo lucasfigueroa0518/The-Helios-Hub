@@ -217,6 +217,12 @@ const tremble = (t, beats, amp = 5) => {
  *  pulled up off the frame, its bottom edge sweeping the next frame's picture into view. One
  *  picture at a time: never the card and the room half-transparent over each other. */
 const SHEET_SHADOW = 70;
+/** The caption band's lower edge on screen (caption-skin.html .caption-stage: top 292, height 250;
+ *  caption-scrim.mjs BAND). What rides on the leaving sheet is masked out above it, with a soft
+ *  CAPTION_SOFT px edge, so the card's lettering never passes under a caption (2026-12-01: "terms."
+ *  printed over "today's" for 3 frames as the sheet rose). */
+export const CAPTION_FLOOR = 542;
+export const CAPTION_SOFT = 50;
 
 /**
  * Frame 3's scene module for hand-off template `key`. `world` is assets/world/world.js's module;
@@ -294,8 +300,10 @@ export function handoffFrame(key, { world = null, next = null, duration = 3.2, t
   const beatsAt = (h) => h.beats.map((u) => u * HIT);
   // the exit every template shares: the next picture stands whole under the card's sheet, and the
   // sheet (the frame's own ground, or `bare` for a frost layer, with what was on it) is pulled up
-  // off the frame, accelerating
-  const sheetExit = (t, top, { under = null, bare = false } = {}) => {
+  // off the frame, accelerating. What rides on it (`top`: the card, its glow, the parts) is masked
+  // out above CAPTION_FLOOR on screen, so it never crosses the caption band; `free` rides unmasked
+  // (a plain layer with no edges or words: the frost).
+  const sheetExit = (t, top, { under = null, bare = false, free = '' } = {}) => {
     const u = seg(t, HIT, endAt());
     const scene = under ?? sceneSvg();
     if (u >= 0.999) return scene;
@@ -306,7 +314,14 @@ export function handoffFrame(key, { world = null, next = null, duration = 3.2, t
     // the sheet is leaving: what rides on it is a backdrop to the checks, critters included (each
     // thing is drawn once, by the world under the sheet)
     const leaving = asBackdrop(top).replace(/\sdata-who=/g, ' data-ghost-who=');
-    return scene + g({ 'data-role': 'handoff-sheet', transform: `translate(0 ${f1(y)})` }, (u > 0 ? shade : '') + paperSheet + leaving);
+    // the band mask, in the sheet's own coordinates (screen y = sheet y + its offset)
+    const mid = id('hband');
+    const fid = id('hbandfade');
+    const band = el('defs', {},
+      el('linearGradient', { id: fid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: f1(CAPTION_FLOOR - y), x2: 0, y2: f1(CAPTION_FLOOR + CAPTION_SOFT - y) }, el('stop', { offset: 0, 'stop-color': '#000' }) + el('stop', { offset: 1, 'stop-color': '#fff' }))
+      + el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: -200, y: -4000, width: 1480, height: 8000 }, el('rect', { x: -200, y: -4000, width: 1480, height: 8000, fill: ref('hbandfade') })));
+    const riding = free + (u > 0 ? band + g({ 'data-role': 'handoff-below-band', mask: ref('hband') }, leaving) : leaving);
+    return scene + g({ 'data-role': 'handoff-sheet', transform: `translate(0 ${f1(y)})` }, (u > 0 ? shade : '') + paperSheet + riding);
   };
   const dissolve = (t, before) => sheetExit(t, before);
   // The gather templates' exit (EX3-90: each critter drawn once): the gathered parts leave on the
@@ -326,7 +341,7 @@ export function handoffFrame(key, { world = null, next = null, duration = 3.2, t
     },
     'glimpse-frosted'(t, h) {
       const warm = glow(0.18 * seg(t, h.beats[0] * HIT, h.beats[0] * HIT + 0.8 * HIT * 0.3));
-      if (t >= HIT) return sheetExit(t, warm + fade(el('rect', { x: -50, y: -50, width: 1180, height: 2020, fill: T['paper-lit'] }), 0.35) + g({ opacity: 0.93 }, card(t)), { under: blurred('hblur', 18 * (1 - eo(seg(t, HIT, endAt()))), sceneSvg()), bare: true });
+      if (t >= HIT) return sheetExit(t, warm + g({ opacity: 0.93 }, card(t)), { under: blurred('hblur', 18 * (1 - eo(seg(t, HIT, endAt()))), sceneSvg()), bare: true, free: fade(el('rect', { x: -50, y: -50, width: 1180, height: 2020, fill: T['paper-lit'] }), 0.35) });
       return blurred('hblur', 18, sceneSvg()) + warm + fade(el('rect', { x: -50, y: -50, width: 1180, height: 2020, fill: T['paper-lit'] }), 0.35) + g({ opacity: 0.93 }, card(t));
     },
     'sound-pair'(t, h) {
@@ -340,7 +355,8 @@ export function handoffFrame(key, { world = null, next = null, duration = 3.2, t
     'peek-critter'(t, h) {
       const [up, blink] = beatsAt(h);
       const u = eo(seg(t, up, up + 0.2 * HIT));
-      const c = u > 0 ? critter(box.cx + 230, lerp(Y0 + 260, Y0 + 62, u), { ...heroLook, who: hero.id, s: 1.5, mood: 'curious', look: [-0.5, 0.7], lid: t > blink && t < blink + 0.1 ? 1 : 0 }) : '';
+      // always from the front: a back-view hero peeking reads as a faceless blob (2026-12-01)
+      const c = u > 0 ? critter(box.cx + 230, lerp(Y0 + 260, Y0 + 62, u), { ...heroLook, view: 'front', side: null, who: hero.id, s: 1.5, mood: 'curious', look: [-0.5, 0.7], lid: t > blink && t < blink + 0.1 ? 1 : 0 }) : '';
       const still = c + card(t);
       return t >= HIT ? dissolve(t, still) : still;
     },
@@ -349,7 +365,9 @@ export function handoffFrame(key, { world = null, next = null, duration = 3.2, t
       const ps = kp.map(([, p]) => p);
       const spots = [
         { from: [X0 - 260, Y0 + box.h + 230], to: [X0 + 110, Y0 + box.h + 230], r: [-20, -6] },
-        { from: [1300, Y0 - 60], to: [X0 + box.w - 50, Y0 + 10], r: [40, 12] },
+        // under the card, between the other two: outside the card, inside the frame and below the
+        // caption band (it sat behind the card's corner, past the right edge, 2026-12-01)
+        { from: [box.cx, 2150], to: [box.cx, Y0 + box.h + 230], r: [-30, 4] },
         { from: [1300, Y0 + box.h + 230], to: [X0 + box.w - 120, Y0 + box.h + 230], r: [80, -12] },
       ];
       const items = ps.map((p, i) => {

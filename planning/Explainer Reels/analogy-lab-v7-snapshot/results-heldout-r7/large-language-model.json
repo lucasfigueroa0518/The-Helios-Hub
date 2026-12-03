@@ -1,0 +1,207 @@
+{
+ "topic": {
+  "term": "large language model",
+  "title": "What is a large language model?",
+  "scope": "Explain that a large language model is a program trained on huge amounts of text to predict the next piece of text, and how that single skill produces chatbot answers.",
+  "payload": "The viewer leaves understanding that a chatbot's reply is built by repeatedly predicting what text should come next, using patterns learned from enormous amounts of writing, rather than looking up stored answers.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Phone keyboard word suggestions",
+   "explanation": "Your phone keyboard guesses your next word from patterns in lots of past typing. Keep tapping the middle guess and it builds a whole sentence. The sentence was never stored; each word is just a guess.",
+   "mapping": [
+    {
+     "analogy": "Tapping the middle guess again and again to build a sentence",
+     "concept": "The model producing a reply by predicting one next piece of text at a time, over and over"
+    },
+    {
+     "analogy": "Guesses based on patterns in lots of past typing",
+     "concept": "Predictions based on patterns learned from huge amounts of training text"
+    },
+    {
+     "analogy": "The sentence was never stored anywhere",
+     "concept": "Replies are generated fresh, not looked up from saved answers"
+    }
+   ],
+   "breaks": "A phone keyboard looks at only the last few words and learned from far less text, while a large language model weighs the whole conversation and predicts word pieces rather than whole words.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.12,
+    "is_the_system": 0.06,
+    "real_names": 0.16,
+    "lost_opening": 0.23,
+    "loose_detail": 0.58,
+    "no_layer": 0.15,
+    "misread_word": 0.28,
+    "rows": [
+     0.17,
+     0.09,
+     0.2
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Once upon a time",
+   "explanation": "Hear someone say once upon a, and your brain jumps to time. You never memorized that as an answer; you just heard it in so many stories that it's what usually comes next.",
+   "mapping": [
+    {
+     "analogy": "Your brain jumping to time",
+     "concept": "The model predicting the most likely next piece of text"
+    },
+    {
+     "analogy": "Having heard it in so many stories",
+     "concept": "Patterns learned from enormous amounts of writing during training"
+    },
+    {
+     "analogy": "Never memorized as an answer",
+     "concept": "The prediction comes from learned patterns, not a stored lookup"
+    }
+   ],
+   "breaks": "This shows only one guess, while a chatbot keeps predicting piece after piece, adding each guess to the text before making the next.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.11,
+    "is_the_system": 0.05,
+    "real_names": 0.09,
+    "lost_opening": 0.46,
+    "loose_detail": 0.25,
+    "no_layer": 0.1,
+    "misread_word": 0.24,
+    "rows": [
+     0.2,
+     0.12,
+     0.28
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Made-up bedtime story",
+   "explanation": "A parent who has heard hundreds of fairy tales makes up a new one at bedtime, no book open. Each next word just comes from knowing how stories usually go, so the tale builds word by word.",
+   "mapping": [
+    {
+     "analogy": "The tale building word by word",
+     "concept": "The reply being built by repeatedly predicting the next piece of text"
+    },
+    {
+     "analogy": "Having heard hundreds of fairy tales",
+     "concept": "Training on huge amounts of text"
+    },
+    {
+     "analogy": "No book open",
+     "concept": "No stored answer is being looked up"
+    }
+   ],
+   "breaks": "A parent knows what the story means and plans where it goes, while the model only predicts likely next text from patterns, with no plan beyond that.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.22,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.22,
+    "loose_detail": 0.25,
+    "no_layer": 0.14,
+    "misread_word": 0.22,
+    "rows": [
+     0.14,
+     0.14,
+     0.19
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Finishing a friend's sentence",
+   "explanation": "Your best friend starts, I can't believe you ate the, and you say last slice. You've heard so much of how they talk that you can guess what comes next.",
+   "mapping": [
+    {
+     "analogy": "Saying last slice before your friend does",
+     "concept": "Predicting the next piece of text"
+    },
+    {
+     "analogy": "Having heard so much of how they talk",
+     "concept": "Patterns learned from large amounts of text"
+    }
+   ],
+   "breaks": "You learned from one person's talk and also know the real situation, while the model learned from writing by countless people and only predicts from the text in front of it.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.2,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.29,
+    "loose_detail": 0.33,
+    "no_layer": 0.08,
+    "misread_word": 0.2,
+    "rows": [
+     0.15,
+     0.14
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Sports announcer calling live",
+   "explanation": "A sports announcer talks nonstop with no script, each sentence coming from years of hearing how games get described. Every word is picked from what usually follows the words before, so the call builds as it goes.",
+   "mapping": [
+    {
+     "analogy": "Every word picked from what usually follows the words before",
+     "concept": "Predicting each next piece of text from the text so far"
+    },
+    {
+     "analogy": "Years of hearing how games get described",
+     "concept": "Patterns learned from huge amounts of writing"
+    },
+    {
+     "analogy": "No script",
+     "concept": "No stored answers being read out"
+    }
+   ],
+   "breaks": "An announcer watches a real game and describes what happens, while the model sees no world at all and works only from the text it has been given.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.04,
+    "real_names": 0.07,
+    "lost_opening": 0.2,
+    "loose_detail": 0.29,
+    "no_layer": 0.17,
+    "misread_word": 0.22,
+    "rows": [
+     0.19,
+     0.14,
+     0.21
+    ]
+   },
+   "truth_fails": []
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C2",
+    "C4",
+    "C3",
+    "C5"
+   ],
+   "why": [
+    "D is something the viewer has literally done: tapping the middle suggestion repeatedly shows next-word prediction from learned patterns building a whole reply, with nothing stored, which is exactly the lesson's mechanism. B captures the single prediction from patterns vividly, but it shows only one guess and misses the repeated word-by-word building that produces a chatbot answer.",
+    "The phone keyboard is something the viewer has handled, and it works for the lesson's own reason: it predicts the next word from patterns in past text. Tapping the suggestion repeatedly shows a reply being built one guess at a time with nothing stored. 'Once upon a' is just as instant and lived, but it shows only a single guess, so it misses the repeated building of a whole reply."
+   ]
+  }
+ }
+}

@@ -102,14 +102,14 @@ test('shots: on the same camera, a carried thing glides and nothing pops at the 
   for (const t of series((t) => t, 1.9, 2 + S.RECOMPOSE.glide + 0.1)) assert.ok(x(t) >= 1, `drawn at ${t.toFixed(3)}`);
   const plain = S.plainCuts(() => String(S.shotFrame(2.05, shots, draw)));
   assert.notEqual(String(S.shotFrame(2.05, shots, draw)), plain, 'continuity changes the picture just after the cut');
-  assert.ok(S.CUT_SLIP > 0 && S.CUT_SLIP <= 0.35);
+  assert.equal(S.CUT_SLIP, undefined, 'a cut lands on its cue (2026-12-02)');
 });
 
-test('shots: an incoming shot that is still blank does not show; the outgoing picture holds', async () => {
+test('shots: a cut lands on its cue even when the incoming shot is still blank (2026-12-02: no slip, no flash)', async () => {
   const { S } = await kit();
   const shots = [{ at: 0, kind: 'wide', on: [540, 960] }, { at: 2, kind: 'close', on: [540, 960] }];
   const draw = (_s: any, local: number, i: number) => [i === 0 ? '<rect data-t="A" width="9" height="9"/>' : local > 0.2 ? '<rect data-t="B" width="9" height="9"/>' : ''];
-  assert.match(String(S.shotFrame(2.1, shots, draw)), /data-t="A"/);
+  assert.doesNotMatch(String(S.shotFrame(2.1, shots, draw)), /data-t="A"/);
   assert.match(String(S.shotFrame(2.25, shots, draw)), /data-t="B"/);
 });
 

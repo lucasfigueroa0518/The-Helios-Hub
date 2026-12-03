@@ -15,6 +15,11 @@ import { lessonIdOf, lessonText, loadLessonRules, normalizeError } from '@/lib/e
  * - demote: a section injected in each of the last DEMOTE_WINDOW renders of that role and look,
  *   never missed, never governing an error, and always picked on a borderline score, needs
  *   DEMOTED_MIN from Jev from then on;
+ * - demote by disuse (render cost lever 2, 2026-12-01): a kit section injected but unused (no export of
+ *   it named in the files the window wrote) in each of the last UNUSED_WINDOW renders of that role and
+ *   look that injected it and logged its use, and missed in none of the last PROMOTE_WINDOW renders, is
+ *   left out of the dispatch (on demand: one Read away, and that Read is a miss, so PROMOTE_MISSES misses
+ *   bring it back);
  * - lessons: a first-try error of the same lesson id (lessons.ts: a written rule, or the normalized
  *   error for a kind with no rule yet) in PROMOTE_MISSES or more of the last PROMOTE_WINDOW renders
  *   puts that lesson's rule in that role and look's dispatch message (never another reel's text; a
@@ -32,6 +37,8 @@ export const DEMOTED_MIN = 0.6;
 /** "Borderline": every pick of a demotion candidate scored under this. */
 export const BORDERLINE = 0.6;
 export const MAX_LESSONS = 8;
+/** Renders running in which a kit section was injected and unused before it goes on demand. */
+export const UNUSED_WINDOW = 5;
 const KEEP_RENDERS = 20;
 
 /** One context window of one render (a builder dispatch). */
@@ -47,6 +54,11 @@ export type ContextLog = {
   firstTry: string[] | null;
   /** The lesson ids injected into this window (so the ledger can tell whether a lesson worked). */
   lessons?: string[];
+  /**
+   * The injected kit sections none of whose exports the window's files name (recorder.ts unusedKit);
+   * absent when unknown (no file written, an older log, or an error): unknown never counts as unused.
+   */
+  unused?: string[];
 };
 export type RenderLog = { jobId: string; at: string; contexts: ContextLog[] };
 export type Ledger = {
@@ -123,7 +135,15 @@ export function missedIn(c: ContextLog): Set<string> {
   return out;
 }
 
-export type Guidance = { always: string[]; never: string[]; demoted: string[]; lessons: string[]; lessonIds: string[] };
+export type Guidance = {
+  always: string[];
+  never: string[];
+  demoted: string[];
+  /** Demoted by disuse: left out of the dispatch, whatever Jev says (always wins over it). */
+  disused: string[];
+  lessons: string[];
+  lessonIds: string[];
+};
 
 /** What the ledger says for one role and look. */
 export function guidance(ledger: Ledger, role: string, look: string): Guidance {
@@ -158,6 +178,8 @@ export function guidance(ledger: Ledger, role: string, look: string): Guidance {
     }
   }
 
+  const disused = disusedSections(ledger, key, recent).filter((id) => !always.includes(id));
+
   const picked = [...lessonCount]
     .filter(([, n]) => n >= PROMOTE_MISSES)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -165,7 +187,31 @@ export function guidance(ledger: Ledger, role: string, look: string): Guidance {
     .filter((x): x is { id: string; text: string } => Boolean(x.text))
     .slice(0, MAX_LESSONS);
 
-  return { always, never, demoted, lessons: picked.map((x) => x.text), lessonIds: picked.map((x) => x.id) };
+  return { always, never, demoted, disused, lessons: picked.map((x) => x.text), lessonIds: picked.map((x) => x.id) };
+}
+
+/**
+ * The sections demoted by disuse for one role and look: injected and unused in each of the last
+ * UNUSED_WINDOW renders that injected them and logged their use (KEEP_RENDERS of history), and missed
+ * in none of `recent` (the last PROMOTE_WINDOW renders). A render counts a section as used when any of
+ * its windows of that role and look used it.
+ */
+function disusedSections(ledger: Ledger, key: string, recent: ContextLog[][]): string[] {
+  const missed = new Set<string>();
+  for (const cs of recent) for (const c of cs) missedIn(c).forEach((id) => missed.add(id));
+  const uses = new Map<string, boolean[]>();
+  for (const cs of recentFor(ledger, key, KEEP_RENDERS)) {
+    const used = new Map<string, boolean>();
+    for (const c of cs) {
+      if (!Array.isArray(c.unused)) continue;
+      for (const id of c.injected) used.set(id, (used.get(id) ?? false) || !c.unused.includes(id));
+    }
+    for (const [id, u] of used) uses.set(id, [...(uses.get(id) ?? []), u]);
+  }
+  return [...uses]
+    .filter(([id, u]) => u.length >= UNUSED_WINDOW && u.slice(-UNUSED_WINDOW).every((x) => !x) && !missed.has(id))
+    .map(([id]) => id)
+    .sort();
 }
 
 /** Apply guidance to Jev's scores: the ids to inject. */
@@ -173,6 +219,7 @@ export function applyGuidance(candidates: readonly string[], scores: Record<stri
   return candidates.filter((id) => {
     if (g.never.includes(id)) return false;
     if (g.always.includes(id)) return true;
+    if (g.disused.includes(id)) return false;
     const bar = g.demoted.includes(id) ? Math.max(min, DEMOTED_MIN) : min;
     return (scores[id] ?? 1) >= bar;
   });

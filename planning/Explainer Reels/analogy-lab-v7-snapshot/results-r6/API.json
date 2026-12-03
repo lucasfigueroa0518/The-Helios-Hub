@@ -1,0 +1,631 @@
+{
+ "topic": {
+  "term": "API",
+  "title": "What actually happens when an app calls an API?",
+  "scope": "Explain that an API is a published set of requests one program can send to another, and how the second program's reply lets apps borrow abilities they do not have, such as an AI model's answers.",
+  "payload": "An API is a fixed menu of requests a program is allowed to send, each with a predictable reply, so one piece of software can use another's abilities without knowing how it works inside.",
+  "altitude": "embedded"
+ },
+ "candidates": [
+  {
+   "name": "Ordering from a restaurant menu",
+   "explanation": "At a restaurant, you pick a dish from the menu and the kitchen sends out exactly that dish. You get the cook's skills without ever seeing the kitchen or knowing the recipe.",
+   "mapping": [
+    {
+     "analogy": "the kitchen sending out exactly the dish you picked",
+     "concept": "the predictable reply the second program sends back"
+    },
+    {
+     "analogy": "picking a dish from the menu",
+     "concept": "sending one of the allowed requests from the published list"
+    },
+    {
+     "analogy": "getting the cook's skills without seeing the kitchen",
+     "concept": "using another program's abilities without knowing how it works inside"
+    }
+   ],
+   "breaks": "A restaurant dish can come out a little different each time and a waiter can bend the rules, while an API reply follows a strict, exact format and off-list requests are simply refused.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.34,
+    "loose_detail": 0.27,
+    "no_layer": 0.14,
+    "misread_word": 0.23,
+    "rows": [
+     0.21,
+     0.14,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N1"
+   ]
+  },
+  {
+   "name": "Vending machine buttons",
+   "explanation": "A vending machine has a fixed set of buttons. Press B four and the same snack drops out every time, though you never see the gears and coils inside that pick it and push it out.",
+   "mapping": [
+    {
+     "analogy": "the same snack dropping out every time",
+     "concept": "the predictable reply to a given request"
+    },
+    {
+     "analogy": "the fixed set of buttons",
+     "concept": "the fixed list of requests a program is allowed to send"
+    },
+    {
+     "analogy": "the hidden gears and coils",
+     "concept": "the inner workings of the other program, which the caller never needs to know"
+    }
+   ],
+   "breaks": "A vending machine only hands back things already stocked inside, while an API often works out a fresh reply, like a new AI answer, for each request.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.6,
+    "is_the_system": 0.03,
+    "real_names": 0.12,
+    "lost_opening": 0.28,
+    "loose_detail": 0.33,
+    "no_layer": 0.18,
+    "misread_word": 0.23,
+    "rows": [
+     0.3,
+     0.25,
+     0.13
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P2",
+    "N2"
+   ]
+  },
+  {
+   "name": "Bank phone line menu",
+   "explanation": "When you call your bank's phone line, you can only press one of the listed numbers. Press two for your balance, and a voice reads your balance back, pulled from bank computers you never see.",
+   "mapping": [
+    {
+     "analogy": "the voice reading your balance back",
+     "concept": "the predictable reply the second program returns"
+    },
+    {
+     "analogy": "pressing one of the listed numbers",
+     "concept": "sending one of the allowed requests"
+    },
+    {
+     "analogy": "bank computers you never see",
+     "concept": "the other program's insides, hidden from the caller"
+    }
+   ],
+   "breaks": "A person on the phone listens and waits, while with an API one program sends the request and reads the reply on its own, with no person involved.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.22,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.33,
+    "loose_detail": 0.3,
+    "no_layer": 0.22,
+    "misread_word": 0.29,
+    "rows": [
+     0.17,
+     0.15,
+     0.19
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Post office counter",
+   "explanation": "At the post office counter, you can only ask for the services on the sign, like mailing a package. Hand it over and get a tracking slip, and the package reaches another city without you knowing how.",
+   "mapping": [
+    {
+     "analogy": "getting a tracking slip and the package arriving",
+     "concept": "the predictable reply and the job the other program does"
+    },
+    {
+     "analogy": "the services listed on the sign",
+     "concept": "the published list of requests"
+    },
+    {
+     "analogy": "not knowing how the package travels",
+     "concept": "using another program's abilities without knowing how it works inside"
+    }
+   ],
+   "breaks": "The post office's work takes days and a clerk can help with odd requests, while an API replies in moments and only to requests exactly in the expected form.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.22,
+    "loose_detail": 0.33,
+    "no_layer": 0.17,
+    "misread_word": 0.2,
+    "rows": [
+     0.2,
+     0.17,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Plugging into a wall outlet",
+   "explanation": "Every wall outlet has the same slot shape. Plug in any lamp or phone charger that fits, and power flows out, so the lamp borrows a power plant's work without knowing anything about how that power gets made.",
+   "mapping": [
+    {
+     "analogy": "power flowing out to whatever fits",
+     "concept": "the reply that lets an app borrow an ability it does not have"
+    },
+    {
+     "analogy": "the same slot shape on every outlet",
+     "concept": "the fixed, published form a request must take"
+    },
+    {
+     "analogy": "not knowing how the power gets made",
+     "concept": "the other program's inner workings staying hidden"
+    }
+   ],
+   "breaks": "An outlet offers just one thing, while an API usually offers a whole list of different requests, each with its own kind of reply.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.36,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.34,
+    "loose_detail": 0.29,
+    "no_layer": 0.18,
+    "misread_word": 0.23,
+    "rows": [
+     0.31,
+     0.23,
+     0.17
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Pressing a TV remote",
+   "explanation": "A TV remote has a fixed set of buttons. Press volume up and the TV gets louder every time, even though the remote knows nothing about how the screen or speakers work inside.",
+   "mapping": [
+    {
+     "analogy": "The TV getting louder every time volume up is pressed",
+     "concept": "The same request always getting the same kind of result"
+    },
+    {
+     "analogy": "The fixed set of buttons",
+     "concept": "The fixed list of requests the API allows"
+    },
+    {
+     "analogy": "The remote knowing nothing about the screen or speakers",
+     "concept": "The program asking not needing to know how the other program works inside"
+    }
+   ],
+   "breaks": "A remote usually gets nothing back, while an API always sends a reply the asking program can use.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.29,
+    "is_the_system": 0.03,
+    "real_names": 0.12,
+    "lost_opening": 0.4,
+    "loose_detail": 0.29,
+    "no_layer": 0.15,
+    "misread_word": 0.23,
+    "rows": [
+     0.36,
+     0.25,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Using an ATM screen",
+   "explanation": "At an ATM, the screen offers a few choices, like check balance or take out cash. Pick one, and you get a clear answer back, without seeing anything of how the bank keeps track of money.",
+   "mapping": [
+    {
+     "analogy": "Getting a clear answer back after picking a choice",
+     "concept": "The predictable reply to a request"
+    },
+    {
+     "analogy": "The few choices on the screen",
+     "concept": "The fixed list of requests the API allows"
+    },
+    {
+     "analogy": "Not seeing how the bank keeps track of money",
+     "concept": "The other program's inner workings staying hidden"
+    }
+   ],
+   "breaks": "A person taps an ATM by hand, while with an API one program sends requests to another with no person pressing anything.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.05,
+    "real_names": 0.27,
+    "lost_opening": 0.29,
+    "loose_detail": 0.28,
+    "no_layer": 0.19,
+    "misread_word": 0.19,
+    "rows": [
+     0.21,
+     0.25,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Calling a phone menu",
+   "explanation": "When you call a big company, a voice says press one for hours, press two for your bill. Press two and you hear your balance, read from computers you never see.",
+   "mapping": [
+    {
+     "analogy": "Hearing your balance after pressing two",
+     "concept": "The other program's reply to a request"
+    },
+    {
+     "analogy": "Press one for hours, press two for your bill",
+     "concept": "The fixed list of requests the API allows"
+    },
+    {
+     "analogy": "Computers you never see",
+     "concept": "The other program's inner workings, hidden from the program asking"
+    }
+   ],
+   "breaks": "Phone menus are made for people to listen to, while API replies come in a set format another program can read and use.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.21,
+    "is_the_system": 0.04,
+    "real_names": 0.05,
+    "lost_opening": 0.39,
+    "loose_detail": 0.32,
+    "no_layer": 0.17,
+    "misread_word": 0.31,
+    "rows": [
+     0.11,
+     0.24,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P8"
+   ]
+  },
+  {
+   "name": "Cash machine screen",
+   "explanation": "At a cash machine, the screen offers a few choices, like checking your balance or taking out cash. Tap one and you get a fitting reply, while the bank's own records stay hidden behind the screen.",
+   "mapping": [
+    {
+     "analogy": "Tapping a choice and getting a fitting reply",
+     "concept": "Sending a request and receiving the matching reply"
+    },
+    {
+     "analogy": "The few choices on the screen",
+     "concept": "The fixed set of requests the API allows"
+    },
+    {
+     "analogy": "The bank's records hidden behind the screen",
+     "concept": "The other program's insides, which the caller can use but not see"
+    }
+   ],
+   "breaks": "A person stands at a cash machine and reads the screen, but with an API one program talks to another with no screen and no person in between.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.03,
+    "real_names": 0.14,
+    "lost_opening": 0.21,
+    "loose_detail": 0.32,
+    "no_layer": 0.2,
+    "misread_word": 0.24,
+    "rows": [
+     0.13,
+     0.27,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "TV remote buttons",
+   "explanation": "A TV remote has a set of buttons, each sending one signal the TV understands. Press volume up and the TV gets louder, though the remote knows nothing about how the TV makes sound.",
+   "mapping": [
+    {
+     "analogy": "Pressing volume up and the TV getting louder",
+     "concept": "Sending a request and the other program carrying it out"
+    },
+    {
+     "analogy": "The set of buttons, each a signal the TV understands",
+     "concept": "The fixed list of requests the other program accepts"
+    },
+    {
+     "analogy": "The remote knowing nothing about how the TV makes sound",
+     "concept": "The calling program using an ability without knowing how it works inside"
+    }
+   ],
+   "breaks": "The TV doesn't send an answer back to the remote, while an API always sends a reply back to the program that asked.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.12,
+    "lost_opening": 0.22,
+    "loose_detail": 0.28,
+    "no_layer": 0.14,
+    "misread_word": 0.19,
+    "rows": [
+     0.17,
+     0.21,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N4"
+   ]
+  },
+  {
+   "name": "Elevator floor buttons",
+   "explanation": "An elevator has a panel of buttons, one for each floor it can reach. Press five and it carries you to the fifth floor every time, without you knowing anything about the cables and motor.",
+   "mapping": [
+    {
+     "analogy": "Pressing five and reaching the fifth floor every time",
+     "concept": "Sending a request and getting the same predictable result"
+    },
+    {
+     "analogy": "The panel with one button per floor",
+     "concept": "The fixed set of requests the program allows"
+    },
+    {
+     "analogy": "The cables and motor you never think about",
+     "concept": "The other program's inner workings, hidden from the caller"
+    }
+   ],
+   "breaks": "An elevator moves you instead of handing back an answer, while an API returns a reply, like data or an AI's words, to the program that asked.",
+   "id": "C11",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.36,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.29,
+    "loose_detail": 0.28,
+    "no_layer": 0.17,
+    "misread_word": 0.21,
+    "rows": [
+     0.32,
+     0.28,
+     0.16
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Ordering from a restaurant menu",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Vending machine buttons",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Bank phone line menu",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Post office counter",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Plugging into a wall outlet",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Pressing a TV remote",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Using an ATM screen",
+   "truth_fails": [],
+   "is_the_system": 0.05
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Calling a phone menu",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C1",
+   "name": "Ordering from a restaurant menu",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C2",
+   "name": "Vending machine buttons",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C9",
+   "name": "Cash machine screen",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C10",
+   "name": "TV remote buttons",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C11",
+   "name": "Elevator floor buttons",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C1",
+   "raw_pick": "P1"
+  },
+  "R6": {
+   "pick": "C1",
+   "raw_pick": "N1",
+   "ranking": [
+    "C1",
+    "C2",
+    "C9",
+    "C10",
+    "C11"
+   ],
+   "why": [
+    "The restaurant menu is something nearly every viewer has done themselves. It captures every part of the lesson in one picture: a fixed list of allowed requests, a predictable reply, and a hidden kitchen that does fresh work for each order, which fits an AI generating a new answer. The vending machine also has fixed buttons and hidden insides, but it only hands over stock that is already inside, so it misses the idea of borrowing a capability.",
+    "The restaurant menu matches the lesson most directly: a fixed menu of allowed requests, a kitchen that cooks fresh for each order using skills you lack, and a hidden recipe, so the analogy works for the same reason an API does. The vending machine also has fixed buttons and a predictable reply, but it only drops out stored items, so it misses the idea of borrowing another program's ability to do fresh work, like an AI writing an answer."
+   ]
+  },
+  "V6full": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C7",
+    "C9",
+    "C2",
+    "C3",
+    "C8",
+    "C4",
+    "C11",
+    "C5",
+    "C10",
+    "C6"
+   ],
+   "why": [
+    "The restaurant menu is something every viewer has lived. Its logic matches the lesson: you pick from a fixed menu, get exactly that dish, and borrow the cook's skill without seeing the kitchen, which covers both the predictable reply and the borrowed ability (like an AI model's answers). The ATM screen captures the menu of requests and the hidden insides well, but it shows your own data more than it lends you an ability you lack.",
+    "Ordering from a restaurant menu is something every viewer has done. It works for the same reason an API does: you pick from a fixed list, and a hidden kitchen uses skills you don't have to make your order fresh, much like an AI answer. The ATM also gives a clear request and reply, but it suggests looking up stored data more than borrowing another system's ability."
+   ]
+  },
+  "V7full": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C7",
+    "C2",
+    "C9",
+    "C3",
+    "C8",
+    "C4",
+    "C11",
+    "C6",
+    "C5",
+    "C10"
+   ],
+   "why": [
+    "Ordering from a restaurant menu is something every viewer has done. It maps directly onto the lesson's 'fixed menu of requests': you pick from a published list, get a predictable result back, and borrow the cook's skills without seeing the kitchen. The ATM shows a fixed menu and a reply just as well, but it lacks the sense of borrowing an ability you don't have yourself.",
+    "The restaurant menu is lived by everyone and works for the lesson's own reason: you pick from a fixed published list and borrow the kitchen's skill to get something freshly made that you couldn't make yourself, just as an app borrows an AI model's answers. The vending machine also captures fixed buttons and hidden insides, but it only drops pre-stocked items, so it misses the borrowed ability that produces a new reply each time."
+   ]
+  }
+ }
+}

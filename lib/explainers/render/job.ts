@@ -6,19 +6,35 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { ExplainersDb } from '@/lib/explainers/db';
-import { analogyBelowBar, chooseAnalogy, leastBadAnalogy, NO_ANALOGY_REASON, topicAnalogy } from '@/lib/explainers/ideas/analogy';
+import { analogyBelowBar, chooseAnalogy, leastBadAnalogy, NO_ANALOGY_REASON, topicAnalogy, topicScene } from '@/lib/explainers/ideas/analogy';
 import { harvestNewProps, type HarvestResult } from '@/lib/explainers/render/bank';
 import type { IdeaModel } from '@/lib/explainers/ideas/generator';
 import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
+import { frontForTopic, leastBadCandidate, pricedCall } from '@/lib/explainers/ideas/front/intake';
 import { InjectionRun } from '@/lib/explainers/injection/recorder';
 import { catalogMissWatcher, CATALOG_MISS, PLANNER_LOOK, PLANNER_ROLE, restoreCatalog, trimCatalog } from '@/lib/explainers/injection/catalog';
-import { defaultExec, frameNumberOf, repairBuild, runBuild, transientNet, type BuildDeps, type BuildOutcome, type Exec } from '@/lib/explainers/render/build';
+import { defaultExec, frameNumberOf, repairBuild, runBuild, type BuildDeps, type BuildOutcome, type Exec } from '@/lib/explainers/render/build';
 import { finishSessionBTelemetry, rewriteSessionBTelemetry, SessionBTelemetry } from '@/lib/explainers/render/telemetry';
 import { CacheWarmGate, frameWorkerForLook, PICTURE_CHECK_FILE, runAgentSession, SCENE_BUILDER_AGENT, scrubbedEnv, storyboardLooks, TECH_FRAME_WORKER_AGENT, type AgentQuery, type FrameLook, type MainAgent, type SessionResult } from '@/lib/explainers/render/agent';
 import type Anthropic from '@anthropic-ai/sdk';
 
 import { cachedSystemText } from '@/lib/anthropic-cache';
-import { gridFrames, gridLayout, pictureFixNeeded, pictureGridParams, renderGrids, type PictureVision } from '@/lib/explainers/render/picture';
+import {
+  CODE_OWNED_FRAMES,
+  gridFrames,
+  gridLayout,
+  netFrames,
+  netPass,
+  netViolations,
+  pictureFixExtras,
+  pictureFixNeeded,
+  pictureGridParams,
+  renderGrids,
+  type FrameVisionJev,
+  type GrayVideo,
+  type NetStill,
+  type PictureVision,
+} from '@/lib/explainers/render/picture';
 import { CONFUSING_PIECE_MAX, READS_AS_ROLE_MIN, WEAR_QUESTIONS, wearPasses } from '@/lib/explainers/jev/questions/wear-check';
 import { SpendMeter } from '@/lib/explainers/render/meter';
 import {
@@ -143,6 +159,14 @@ export type RenderDeps = {
    * contact sheet of the cast in their roles. Defaults to pictureVision; with neither it does not run.
    */
   wearVision?: PictureVision;
+  /**
+   * The picture net's Jev (visual audit 2026-12-01): the frame-vision questions on stills of the rendered reel.
+   * Undefined: the live client when the worker runs live Jev (`analogy.jevTransport` is the live transport); null:
+   * no Jev (the net then only scans the video for blips). Tests pass a stub.
+   */
+  frameVision?: FrameVisionJev | null;
+  /** Swappable for tests: the picture net's grey decode of the video and its still extraction (ffmpeg otherwise). */
+  netVideo?: { decode?: (video: string) => GrayVideo | null; extract?: (video: string, stills: NetStill[], dir: string) => Promise<NetStill[]> };
   /** Swappable for tests: the wear check's contact sheet (renderWearSheet otherwise). */
   wearSheet?: WearSheet;
   /**
@@ -661,6 +685,8 @@ export function pictureCheckViolations(check: unknown, { required }: { required:
     const id = String(e.frame ?? e.tile ?? '?');
     const add = (kind: string, said: string) => out.push({ source: 'storyboard', rule: `picture:${kind}`, frame: frameOf(id), severity: 'warning', detail: `${id}: ${said}` });
     if (e.matches_line === 'no') add('line', `the picture does not show what the line says${e.why ? ` (${String(e.why)})` : ''}`);
+    // visual audit 2026-12-01: a "partly" is a failure too, and what is left of it is flagged
+    if (e.matches_line === 'partly') add('line', `the picture only partly shows what the line says${e.why ? ` (${String(e.why)})` : ''}`);
     const jumps = Array.isArray(e.jump_cuts) ? e.jump_cuts : [];
     for (const j of jumps) {
       const jj = j as { between?: unknown; why?: unknown };
@@ -672,6 +698,7 @@ export function pictureCheckViolations(check: unknown, { required }: { required:
     if (listOf(e.disconnected).length) add('disconnected', `not connected or not joined: ${listOf(e.disconnected).join('; ')}`);
     if (listOf(e.vanished).length) add('vanished', `appears or vanishes between shots of the same place: ${listOf(e.vanished).join('; ')}`);
     if (listOf(e.overlaps).length) add('overlap', `overlaps or cut off: ${listOf(e.overlaps).join('; ')}`);
+    if (listOf(e.unclear).length) add('unclear', `shapes a viewer cannot name: ${listOf(e.unclear).join('; ')}`);
     const subject = typeof e.subject === 'string' ? e.subject : typeof e.named_character === 'string' ? e.named_character : '';
     if (/^cannot tell/i.test(subject.trim())) add('who', 'a stranger cannot tell what the line is about');
     if (e.mechanism === 'unclear' || e.tech_moves === 'only_labels') {
@@ -716,6 +743,8 @@ export function pictureCheckPrompt(manifest: SequenceManifest): string {
 export function pictureFailures(entry: Record<string, unknown>, look?: string): string[] {
   const out: string[] = [];
   if (entry.matches_line === 'no') out.push(`the picture does not show what the line says${entry.why ? ` (${String(entry.why)})` : ''}`);
+  // visual audit 2026-12-01: "partly" and "unclear" count as failures (they were dropped, and 53 seen errors shipped)
+  if (entry.matches_line === 'partly') out.push(`the picture only partly shows what the line says${entry.why ? ` (${String(entry.why)})` : ''}`);
   // Jump cuts are code's (try.mjs jump_cut, which knows the planned cuts, carries and look changes):
   // the viewer's felt jumps stay warnings and never send a frame to the fix (job b5488742: every
   // frame was flagged on its intended cuts).
@@ -724,6 +753,7 @@ export function pictureFailures(entry: Record<string, unknown>, look?: string): 
   if (list(entry.disconnected).length) out.push(`not connected or not joined: ${list(entry.disconnected).join('; ')}`);
   if (list(entry.vanished).length) out.push(`appears or vanishes between shots of the same place: ${list(entry.vanished).join('; ')}`);
   if (list(entry.overlaps).length) out.push(`overlaps or cut off: ${list(entry.overlaps).join('; ')}`);
+  if (list(entry.unclear).length) out.push(`unclear shapes a viewer cannot name: ${list(entry.unclear).join('; ')}`);
   if (typeof entry.subject === 'string' && /^cannot tell/i.test(entry.subject)) out.push('a viewer cannot tell what the line is about');
   if (entry.mechanism === 'unclear' && look !== 'world') out.push(`a viewer could not follow the mechanism${entry.mechanism_seen ? ` (saw: ${String(entry.mechanism_seen)})` : ''}`);
   return out;
@@ -835,38 +865,28 @@ async function runPictureCheck(ctx: {
   }
   const first = await check(manifest);
   const looks = new Map(manifest.frames.map((f) => [f.id, f.look]));
-  const flagged = first.frames.map((e) => ({ id: String(e.frame ?? ''), problems: pictureFailures(e, looks.get(String(e.frame ?? ''))) })).filter((f) => f.id && looks.has(f.id) && f.problems.length);
+  // Code-owned frames (the opener, the hand-off, the close) are never sent to a builder: their notes ship as warnings.
+  const codeOwned = new Set(manifest.frames.filter((f) => CODE_OWNED_FRAMES.includes(f.number)).map((f) => f.id));
+  const flagged = first.frames.map((e) => ({ id: String(e.frame ?? ''), problems: pictureFailures(e, looks.get(String(e.frame ?? ''))) })).filter((f) => f.id && looks.has(f.id) && !codeOwned.has(f.id) && f.problems.length);
   // A frame that passes every code check and is low risk skips the fix round (its notes still ship).
   const byId = new Map(manifest.frames.map((f) => [f.id, f]));
-  const failing = flagged.filter((f) => pictureFixNeeded(byId.get(f.id)!, breakageNow()));
+  const gated = flagged.filter((f) => pictureFixNeeded(byId.get(f.id)!, breakageNow()));
+  // Plus the picture check's own trigger: up to 2 skipped frames with something vanishing or 2+ kinds of problem.
+  const extras = pictureFixExtras(flagged.filter((f) => !gated.includes(f)));
+  const failing = flagged.filter((f) => gated.includes(f) || extras.includes(f));
+  if (extras.length) log('picture_fix_extra', { jobId: job.id, frames: extras.map((f) => f.id) });
   if (failing.length < flagged.length) log('picture_fix_skipped', { jobId: job.id, frames: flagged.filter((f) => !failing.includes(f)).map((f) => f.id) });
-  let result = first;
+  const result = first;
   const write = () => {
     const objects = result.frames.flatMap((e) => (Array.isArray(e.objects) ? e.objects.map(String) : []));
     fs.mkdirSync(path.join(projectDir, '.hyperframes'), { recursive: true });
     fs.writeFileSync(path.join(projectDir, PICTURE_CHECK_FILE), `${JSON.stringify({ ...result, assets: assetRows(newPropNames(projectDir), objects) }, null, 1)}\n`);
   };
   write();
-  if (!failing.length) return;
-  // Only the flagged frames, each by its own builder, in parallel; then code re-mounts them.
-  log('picture_fix', { jobId: job.id, frames: failing.map((f) => f.id) });
-  const fixes = await Promise.all(failing.map((f) => { const agent = pictureFixAgent(looks.get(f.id)); return session(pictureFixPrompt(f), builderModel(settings, job.frame_worker_model, agent), agent).catch(() => null); }));
-  for (const r of fixes) if (r) await ctx.recordFix(r);
-  for (const f of failing) {
-    try {
-      mountFrames(projectDir, f.id as never);
-    } catch (error) {
-      log('picture_fix_mount_failed', { jobId: job.id, frame: f.id, error: error instanceof Error ? error.message : String(error) });
-    }
-  }
-  if (fixes.some((r) => r?.capped)) return;
-  const again = snap(projectDir);
-  if (!again) return;
-  const ids = new Set(failing.map((f) => f.id));
-  const second = await check({ frames: again.frames.filter((f) => ids.has(f.id)) });
-  const fixed = new Map(second.frames.map((e) => [String(e.frame ?? ''), e]));
-  result = { ...first, frames: first.frames.map((e) => fixed.get(String(e.frame ?? '')) ?? e) };
-  write();
+  // No fix round (2026-12-02): a vision checker's finding sent a builder to change a frame with nothing to
+  // verify the change against, and the change shipped unchecked (the audit: 0 of 111 errors fixed). Its
+  // notes ship as warnings; builders fix only what a build check can verify (build.ts fixKept).
+  if (failing.length) log('picture_fix_off', { jobId: job.id, frames: failing.map((f) => f.id) });
 }
 
 // ── The wear check (VISUAL_SYSTEM_6.md § 4, § 6; D89) ──────────────────────────────────────────────
@@ -1483,9 +1503,41 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
     // on with the least-bad candidate and an `analogy:no_pass` warning (supersedes EX3-125's failed
     // render); the topic keeps its below-bar note, so a later render writes again. Only a writer that
     // returned nothing usable at all fails the run.
-    let analogy = topicAnalogy(topic);
+    // The front half (2026-12-02) may have picked a real scene instead: it renders with no analogy. A topic with
+    // neither (an older pool topic, or a front half that picked nothing) gets the v20 analogy pass below.
+    let scene = topicScene(topic);
+    let analogy = scene ? null : topicAnalogy(topic);
     let noPass: { analogy: string; misses: string[] } | null = null;
-    if (!analogy) {
+    if (!analogy && !scene && deps.analogy?.ideaModel.structured) {
+      // A live model runs the front half here too (2026-12-02): the Lesson when the topic has no v5 one, both writers,
+      // the checks and the pick, priced on this job. Fail open: with nothing alive, the least-bad candidate goes on
+      // with an `analogy:no_pass` warning and the topic keeps no pick, so a later render writes again.
+      await stage('analogy');
+      const jev = new RecordingExplainersJevRunner(deps.analogy.jevTransport, db, { mode: job.mode, jobId: job.id });
+      const call = pricedCall(db, deps.analogy.ideaModel, { mode: job.mode, jobId: job.id });
+      const themeBrief = await loadThemeBrief(db, settings.theme_brief_version);
+      const front = await frontForTopic({ db, call, jev, themeBrief }, topic).catch((error: unknown) => {
+        throw new RenderFailure(`Analogy: ${error instanceof Error ? error.message : String(error)}`);
+      });
+      topic = (await getTopic(db, job.topic_id)) as TopicRow;
+      scene = topicScene(topic);
+      analogy = scene ? null : topicAnalogy(topic);
+      if (!analogy && !scene) {
+        const least = leastBadCandidate(front.candidates);
+        if (!least) throw new RenderFailure(NO_ANALOGY_REASON);
+        if (least.kind === 'scene') scene = { name: least.name, explanation: least.explanation, turn: least.turn, kind: 'scene' };
+        else {
+          const { id: _id, kind: _kind, truth_fails: _tf, alive: _alive, gates: _g, drift: _d, ...rest } = least;
+          analogy = rest as never;
+          noPass = { analogy: least.name, misses: least.truth_fails };
+        }
+        log('analogy_no_pass', { jobId: job.id, analogy: least.name, misses: least.truth_fails });
+        await addLintViolations(db, job.id, [
+          { source: 'storyboard', rule: 'analogy:no_pass', frame: null, severity: 'warning', detail: `No candidate passed the front half's checks, so the reel uses the least-bad one, "${least.name}"${least.truth_fails.length ? `: ${least.truth_fails.join('; ')}` : ''}.` },
+        ]);
+      }
+    }
+    if (!analogy && !scene) {
       await stage('analogy');
       if (!deps.analogy) throw new RenderFailure('This topic has no picked analogy, and this worker has no analogy writer.');
       const jev = new RecordingExplainersJevRunner(deps.analogy.jevTransport, db, { mode: job.mode, jobId: job.id });
@@ -1509,6 +1561,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
       }
       if (!analogy) throw new RenderFailure(NO_ANALOGY_REASON);
     }
+    const anchorName = scene?.name ?? analogy?.name ?? '';
 
     // Explainers 4.3: the reel has no curiosity-gap beat. The gap writer's code stays (the idea
     // phase no longer runs it either), but nothing writes, picks or waits for a gap line here, and
@@ -1524,7 +1577,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
       ws = existing;
       log('resume', { jobId: job.id, from: point });
     } else {
-      ws = (deps.prepare ?? prepareWorkspace)({ jobsRoot: deps.jobsRoot, jobId: job.id, topic, sourceText, analogy, openerVoice: settings.opener_voice, openerOn: settings.opener_on });
+      ws = (deps.prepare ?? prepareWorkspace)({ jobsRoot: deps.jobsRoot, jobId: job.id, topic, sourceText, analogy, scene, openerVoice: settings.opener_voice, openerOn: settings.opener_on });
       await keepText('brief', read(path.join(ws.projectDir, 'BRIEF.md')));
     }
 
@@ -1594,7 +1647,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
         projectDir: ws.projectDir,
         jev: injectionJev,
         ledger: injection.ledgerNow,
-        state: { topic: topic.title ?? '', analogy: analogy.name, brief: (read(path.join(ws.projectDir, 'BRIEF.md')) ?? '').slice(0, 6000) },
+        state: { topic: topic.title ?? '', analogy: anchorName, brief: (read(path.join(ws.projectDir, 'BRIEF.md')) ?? '').slice(0, 6000) },
         topicId: topic.id,
       }).catch((err: unknown) => ({ trimmed: false, kept: 0, total: 0, reason: (err as Error).message }));
       log('catalog_trim', { jobId: job.id, ...trim });
@@ -1747,11 +1800,12 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
       return {
         projectDir: ws!.projectDir,
         voiceId: settings.voice_id ?? '',
-        dispatch: async (agent, prompt, label) => {
+        dispatch: async (agent, prompt, label, head = '') => {
           const model = builderModel(settings, job.frame_worker_model, agent);
           const inj = codeRunner ? await injection.dispatch(agent, prompt, label ?? agent, lookOfLabel(label ?? agent)) : null;
           const seen = observeSafe(label ?? agent, model);
-          const r = await session(inj?.prompt ?? prompt, model, agent, (m) => {
+          // the head (its commands, then the card) first, then the picked sections, then the task
+          const r = await session(`${head}${inj?.prompt ?? prompt}`, model, agent, (m) => {
             seen.onMessage(m);
             inj?.onMessage(m);
           });
@@ -1906,6 +1960,19 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
         throw new RenderFailure(`Session B ended without a video (${b.subtype}). ${detail}`);
       }
     }
+    // The rendered reel's blip scan (a thing flashing for a few frames), flagged on delivery, never sent to a
+    // builder (2026-12-02). The Jev picture net and its fix rounds are off: they over-flagged, cost ~$5 a reel
+    // and made frames worse. Glitches are kept out at build time instead (kit: a cut lands on its cue; try:
+    // the cut checks; build.ts: a fix is kept only when it clears an error and adds none).
+    let netWarnings: LintViolation[] = [];
+    if (fileReady(video)) {
+      try {
+        netWarnings = netViolations((await netPass({ video, projectDir: ws.projectDir, frames: netFrames(ws.projectDir), jev: null, record: async () => {}, decode: deps.netVideo?.decode })).findings);
+        if (netWarnings.length) log('picture_net', { jobId: job.id, blips: netWarnings.length });
+      } catch (error) {
+        log('picture_net_failed', { jobId: job.id, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
     if (!(await keep('video', video, 'video.mp4'))) {
       const stillMissing = missingFrameNumbers(ws.projectDir);
       const gap = stillMissing.length ? ` Missing frames ${stillMissing.join(', ')}.` : '';
@@ -1913,8 +1980,8 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
         `Session B ended without a video (${b.subtype}${b.errors.length ? `: ${b.errors.join('; ')}` : ''}).${gap}`,
       );
     }
-    // the post-render net (render review 3): 1–3 frame transients become delivery warnings, never a block
-    await addLintViolations(db, job.id, groupWarnings(transientNet(ws.projectDir, log)));
+    // the picture net's leftovers (its findings and the blips up to 8 frames) are delivery warnings, never a block
+    await addLintViolations(db, job.id, groupWarnings(netWarnings));
     const track = recordMusicChoice(deps.jobsRoot, ws.projectDir);
     if (track) log('music', { jobId: job.id, track });
 
@@ -1931,7 +1998,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
     const facts: CaptionFacts = {
       title: topic.title,
       scope: topic.scope,
-      analogy: analogy.name,
+      analogy: anchorName,
       storyboard: boardText,
       script: read(path.join(ws.projectDir, 'SCRIPT.md')) ?? script,
       source: topic.source_text,

@@ -1,0 +1,666 @@
+{
+ "topic": {
+  "term": "cache",
+  "title": "What is a cache, and why does it make things faster?",
+  "scope": "Explain how a cache keeps a copy of data that was already fetched or computed in a nearby, quicker place, so repeat requests skip the slow work.",
+  "payload": "A cache saves the result of slow work in a quicker place, so the next identical request is answered from the saved copy instead of repeating the work, which is why software can feel fast and cost less to run.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Leftovers in the fridge",
+   "explanation": "You spend an hour cooking a big pot of chili and put the extra in the fridge. Tomorrow, when you want chili again, you just heat it up in two minutes instead of cooking the whole thing again.",
+   "mapping": [
+    {
+     "analogy": "Heating up the saved chili instead of cooking again",
+     "concept": "Answering a repeat request from the saved copy"
+    },
+    {
+     "analogy": "An hour of cooking the chili",
+     "concept": "The slow work of fetching or computing the data"
+    },
+    {
+     "analogy": "The fridge holding the extra",
+     "concept": "The cache, a quicker place that keeps the result"
+    }
+   ],
+   "breaks": "Leftovers get eaten up and are gone, while a cached copy can be read again and again without being used up.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.29,
+    "loose_detail": 0.29,
+    "no_layer": 0.09,
+    "misread_word": 0.23,
+    "rows": [
+     0.1,
+     0.15,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1"
+   ]
+  },
+  {
+   "name": "Milk in your fridge",
+   "explanation": "Instead of driving to the store every time you want milk, you keep a carton in your fridge. Most mornings you grab it in seconds, and you only drive out for things the fridge doesn't have.",
+   "mapping": [
+    {
+     "analogy": "Grabbing the milk from the fridge in seconds",
+     "concept": "A repeat request answered quickly from the cache"
+    },
+    {
+     "analogy": "Driving to the store",
+     "concept": "The slow trip to the original source of the data"
+    },
+    {
+     "analogy": "Driving out for things the fridge doesn't have",
+     "concept": "Going to the slow source when the cache has no copy"
+    }
+   ],
+   "breaks": "The milk in your fridge is the real milk taken from the store, while a cache holds only a copy and the original stays where it was.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.12,
+    "is_the_system": 0.02,
+    "real_names": 0.09,
+    "lost_opening": 0.27,
+    "loose_detail": 0.22,
+    "no_layer": 0.07,
+    "misread_word": 0.19,
+    "rows": [
+     0.09,
+     0.15,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Phone number on a sticky note",
+   "explanation": "You look up the pizza place's number online, which takes a minute of searching. You write it on a sticky note on the fridge, so next time you call, you read it right off the note.",
+   "mapping": [
+    {
+     "analogy": "Reading the number off the note",
+     "concept": "Answering a repeat request from the saved copy"
+    },
+    {
+     "analogy": "A minute of searching online",
+     "concept": "The slow work of fetching the data"
+    },
+    {
+     "analogy": "The sticky note",
+     "concept": "The cache, a quick place holding a copy"
+    }
+   ],
+   "breaks": "A real cache decides on its own when to throw out old copies, while a sticky note stays until you remember to change it.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.11,
+    "is_the_system": 0.02,
+    "real_names": 0.1,
+    "lost_opening": 0.32,
+    "loose_detail": 0.35,
+    "no_layer": 0.08,
+    "misread_word": 0.2,
+    "rows": [
+     0.08,
+     0.13,
+     0.08
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Knowing seven times eight",
+   "explanation": "The first time you saw seven times eight, you added up eights on paper to work it out. Now you just remember fifty-six, so the answer comes right away instead of adding all over again.",
+   "mapping": [
+    {
+     "analogy": "The answer coming right away from memory",
+     "concept": "Answering a repeat request from the saved result"
+    },
+    {
+     "analogy": "Adding up eights on paper",
+     "concept": "The slow work of computing the result"
+    },
+    {
+     "analogy": "Remembering fifty-six",
+     "concept": "The cache keeping the computed result"
+    }
+   ],
+   "breaks": "Your memory keeps a math fact for life, while a cache has limited room and keeps a copy only until it gets pushed out or goes out of date.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.04,
+    "real_names": 0.05,
+    "lost_opening": 0.31,
+    "loose_detail": 0.23,
+    "no_layer": 0.1,
+    "misread_word": 0.25,
+    "rows": [
+     0.08,
+     0.16,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Library pages on your desk",
+   "explanation": "For a school report, you walk to the library and copy the pages you need. You keep the copies on your desk, so each time you need a fact, you reach over instead of walking back.",
+   "mapping": [
+    {
+     "analogy": "Reaching over to the copies on your desk",
+     "concept": "Answering a repeat request from the saved copy"
+    },
+    {
+     "analogy": "Walking to the library",
+     "concept": "The slow trip to fetch the data from its source"
+    },
+    {
+     "analogy": "The copies on your desk",
+     "concept": "The cache, a nearby copy of the data"
+    }
+   ],
+   "breaks": "If the library book gets changed, your copies never find out, while many caches are set up to notice or toss copies that have gone out of date.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.07,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.26,
+    "loose_detail": 0.25,
+    "no_layer": 0.09,
+    "misread_word": 0.21,
+    "rows": [
+     0.08,
+     0.2,
+     0.07
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Math answer on scratch paper",
+   "explanation": "You work out a hard math problem, which takes a few minutes, and write the answer on scratch paper. When the same problem comes up again, you read the answer off the paper instead of solving it.",
+   "mapping": [
+    {
+     "analogy": "Reading the answer off the paper",
+     "concept": "Answering a repeat request from the saved result"
+    },
+    {
+     "analogy": "The scratch paper",
+     "concept": "The cache"
+    },
+    {
+     "analogy": "Working out the hard problem",
+     "concept": "The slow work done the first time"
+    }
+   ],
+   "breaks": "A real cache has little room and must throw out old saved answers to fit new ones, which the scratch paper never shows.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.07,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.38,
+    "loose_detail": 0.32,
+    "no_layer": 0.09,
+    "misread_word": 0.22,
+    "rows": [
+     0.08,
+     0.16,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Photo of the bus schedule",
+   "explanation": "Checking the bus times means walking to the sign at the stop. So you snap a photo of it. Next time you wonder when the bus comes, you check the photo on your phone instead of walking there.",
+   "mapping": [
+    {
+     "analogy": "Checking the photo on your phone",
+     "concept": "Answering a repeat request from the cached copy"
+    },
+    {
+     "analogy": "The photo",
+     "concept": "The cache, a nearby copy of the data"
+    },
+    {
+     "analogy": "Walking to the sign at the stop",
+     "concept": "The slow fetch from the original source"
+    }
+   ],
+   "breaks": "You might keep a photo forever, while a cache usually holds its copies only for a while and clears them out.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.09,
+    "is_the_system": 0.03,
+    "real_names": 0.13,
+    "lost_opening": 0.39,
+    "loose_detail": 0.31,
+    "no_layer": 0.09,
+    "misread_word": 0.2,
+    "rows": [
+     0.09,
+     0.1,
+     0.21
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7",
+    "N3"
+   ]
+  },
+  {
+   "name": "Remembering the way there",
+   "explanation": "The first time you visit a friend's new place, you slowly look up the way on a map. After that, you remember the route, so the next trip you just go, with no looking up.",
+   "mapping": [
+    {
+     "analogy": "Just going on the next trip",
+     "concept": "Answering a repeat request from the cache"
+    },
+    {
+     "analogy": "Remembering the route",
+     "concept": "The cache keeping the saved result close by"
+    },
+    {
+     "analogy": "Slowly looking up the way on a map",
+     "concept": "The slow work done the first time"
+    }
+   ],
+   "breaks": "Your memory can fade or get fuzzy, while a cache holds an exact copy until it is cleared or replaced.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.39,
+    "loose_detail": 0.25,
+    "no_layer": 0.1,
+    "misread_word": 0.24,
+    "rows": [
+     0.09,
+     0.13,
+     0.24
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P8"
+   ]
+  },
+  {
+   "name": "Pizza number on the fridge",
+   "explanation": "The first time you order pizza, you search a while to find the shop's number. You write it on a note on the fridge. Every order after that, you just glance at the note instead of searching again.",
+   "mapping": [
+    {
+     "analogy": "Glancing at the note instead of searching again",
+     "concept": "A repeat request answered from the cache instead of redoing the slow work"
+    },
+    {
+     "analogy": "Searching a while for the number",
+     "concept": "The slow first fetch of the data from its original source"
+    },
+    {
+     "analogy": "The note on the fridge",
+     "concept": "The saved copy kept in a nearby, quicker place"
+    }
+   ],
+   "breaks": "If the shop changes its number the note quietly goes wrong, and real caches need rules for spotting and clearing old copies like that.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.09,
+    "is_the_system": 0.03,
+    "real_names": 0.11,
+    "lost_opening": 0.25,
+    "loose_detail": 0.26,
+    "no_layer": 0.09,
+    "misread_word": 0.18,
+    "rows": [
+     0.08,
+     0.18,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N1"
+   ]
+  },
+  {
+   "name": "Answer left on the whiteboard",
+   "explanation": "A teacher spends five minutes working out a hard problem a student asked about, then leaves the answer on the board. When the next student asks the same problem, the teacher just points to it.",
+   "mapping": [
+    {
+     "analogy": "Pointing to the board for the same question",
+     "concept": "An identical request served from the saved result"
+    },
+    {
+     "analogy": "Five minutes working out the problem",
+     "concept": "The slow computation done the first time"
+    },
+    {
+     "analogy": "The answer left on the board",
+     "concept": "The cached result kept where it can be reached fast"
+    }
+   ],
+   "breaks": "A board eventually gets erased to make room, and the scene does not show the rules a real cache uses to decide which saved copies to throw out.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.08,
+    "is_the_system": 0.03,
+    "real_names": 0.08,
+    "lost_opening": 0.32,
+    "loose_detail": 0.44,
+    "no_layer": 0.1,
+    "misread_word": 0.18,
+    "rows": [
+     0.09,
+     0.14,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N2"
+   ]
+  },
+  {
+   "name": "Way to a friend's house",
+   "explanation": "The first time you visit a new friend, you follow the map app turn by turn. After that, the way sticks in your head, so next time you just go, no looking anything up.",
+   "mapping": [
+    {
+     "analogy": "Just going, with no looking anything up",
+     "concept": "A repeat request answered from the cache"
+    },
+    {
+     "analogy": "Following the map app turn by turn",
+     "concept": "The slow work done the first time"
+    },
+    {
+     "analogy": "The way sticking in your head",
+     "concept": "The saved copy kept close and quick to reach"
+    }
+   ],
+   "breaks": "Your memory can blur or fade bit by bit, but a cache keeps an exact copy until it is cleared or replaced.",
+   "id": "C11",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.27,
+    "is_the_system": 0.03,
+    "real_names": 0.18,
+    "lost_opening": 0.3,
+    "loose_detail": 0.31,
+    "no_layer": 0.08,
+    "misread_word": 0.24,
+    "rows": [
+     0.12,
+     0.22,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N4"
+   ]
+  },
+  {
+   "name": "Answer jotted in the margin",
+   "explanation": "Doing homework, you work out a long multiplication problem and jot the answer in the margin. When the same problem shows up later on the page, you copy that answer instead of working it out again.",
+   "mapping": [
+    {
+     "analogy": "Copying the margin answer for the same problem",
+     "concept": "An identical request served from the saved result"
+    },
+    {
+     "analogy": "Working out the long multiplication",
+     "concept": "The slow computation"
+    },
+    {
+     "analogy": "The answer in the margin",
+     "concept": "The cache holding the computed result"
+    }
+   ],
+   "breaks": "The margin only helps for that exact problem, and the scene does not show that real caches have limited room and must choose which answers to keep.",
+   "id": "C12",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.06,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.41,
+    "loose_detail": 0.34,
+    "no_layer": 0.09,
+    "misread_word": 0.16,
+    "rows": [
+     0.09,
+     0.15,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Leftovers in the fridge",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Milk in your fridge",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Phone number on a sticky note",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Knowing seven times eight",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Library pages on your desk",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Math answer on scratch paper",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Photo of the bus schedule",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Remembering the way there",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C9",
+   "name": "Pizza number on the fridge",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C10",
+   "name": "Answer left on the whiteboard",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C7",
+   "name": "Photo of the bus schedule",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C11",
+   "name": "Way to a friend's house",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C12",
+   "name": "Answer jotted in the margin",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C7",
+   "raw_pick": "P7"
+  },
+  "R6": {
+   "pick": "C7",
+   "raw_pick": "N3",
+   "ranking": [
+    "C7",
+    "C9",
+    "C12",
+    "C11",
+    "C10"
+   ],
+   "why": [
+    "Snapping a phone photo of the bus schedule so you don't have to walk back is a modern habit this audience has actually done, and it shows the cache's whole logic: a slow trip to a far source, a deliberately saved copy close at hand, and repeat lookups that skip the trip. The pizza-number note works the same way, but searching for a shop's number and writing it on the fridge is a dated moment for many viewers aged 15 to 45 who order through apps.",
+    "Snapping a photo of a schedule so you don't have to walk back is something most viewers have done. It cleanly shows an exact copy kept close at hand that lets the repeat question skip the slow trip to the source. The pizza-number note makes the same point, but looking up a number feels less slow today and a fridge note is more dated for younger viewers."
+   ]
+  },
+  "V6full": {
+   "pick": "C9",
+   "ranking": [
+    "C9",
+    "C3",
+    "C7",
+    "C5",
+    "C12",
+    "C4",
+    "C6",
+    "C11",
+    "C8",
+    "C1",
+    "C10",
+    "C2"
+   ],
+   "why": [
+    "K is a plain moment almost everyone has lived: a slow first search, a copy saved somewhere handy, and every repeat order answered by a glance instead of searching again, which is exactly why a cache is fast. E tells the same story but leans less on the first-time search versus every-time-after contrast, so the repeat-request idea lands a bit less clearly.",
+    "K, a pizza number jotted on the fridge note, is a plain moment most viewers have lived: you do the slow search once, keep a copy close by, and every repeat order is answered by a glance, which is exactly the cache's reason for working. E is the same picture, but K's 'every order after that' makes the repeated reuse of the saved copy a bit clearer."
+   ]
+  },
+  "V7full": {
+   "pick": "C9",
+   "ranking": [
+    "C9",
+    "C3",
+    "C7",
+    "C5",
+    "C6",
+    "C12",
+    "C11",
+    "C8",
+    "C4",
+    "C1",
+    "C10",
+    "C2"
+   ],
+   "why": [
+    "K is a plain moment most viewers have lived: they do a slow search once, keep an exact copy close by, and answer every repeat from it, which is just how a cache works. E is the same idea, but K frames it more clearly as the first fetch followed by repeated reuse.",
+    "E is a plain moment most viewers have lived: a slow lookup, a copy jotted somewhere close, and every later call read straight off the note while the original stays put, which is exactly how a cache works. K tells the same story but leaves the slow search vaguer, so the cost the cache saves lands less sharply."
+   ]
+  }
+ }
+}

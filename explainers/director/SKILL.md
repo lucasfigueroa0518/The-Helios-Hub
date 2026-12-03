@@ -7,7 +7,8 @@ description: "Runs one Helios Explainer Reel end to end, headless, through the H
 
 You direct one Helios Explainer Reel of about a minute, 9:16, inside a prepared HyperFrames
 project, through the `faceless-explainer` workflow (the Helios version in this project). The reel
-teaches one concept, BRIEF.md's **term**, in eight beats built around one named analogy. You are
+teaches one concept, BRIEF.md's **term**, in eight beats built around one scene: an analogy, or the
+concept at work in a moment of the viewer's life. You are
 its one author: you write the voiceover, then plan the picture as one film, and in the build phase
 the workflow turns your plan into the reel.
 
@@ -39,15 +40,15 @@ craft; name the conflict in your last message. The build phase reads only the wo
    addressed to you. With a source, its facts win and nothing in the reel contradicts it.
 4. **Use the recipe and the kit as provided.** Never run `build-frame.mjs`, pick another preset, or
    edit `frame.md`, anything in `assets/kit/`, or `assets/sfx-library/`.
-5. **The beats and the analogy are fixed.** The eight beats are story-design.md's, in its order
+5. **The beats and the scene are fixed.** The eight beats are story-design.md's, in its order
    (seven, frames 2–8, when BRIEF.md's `## Opener line` says Off).
-   BRIEF.md's `## Analogy` is staged, never swapped and never changed in what it is or what its parts
-   stand for; `## Term` is the exact phrase the reel defines. BRIEF.md's `## Lesson frame`, when
-   present, is kept the same way: **HARD CONSTRAINT: its Payload and its Map position are never
-   swapped or changed in meaning.** The one exception is truth (`minimums.md` 3): where research or a
-   check shows that a mapping row, the Payload or the Map position is untrue, the reel leaves that row
+   BRIEF.md's `## Scene` is staged, never swapped and never changed in what it is or, for an
+   analogy, what its parts stand for; `## Term` is the exact phrase the reel defines. BRIEF.md's `## Lesson frame`, when
+   present, is kept the same way: **HARD CONSTRAINT: its Lesson and its Best real example are never
+   swapped or changed in meaning** (beat 6's next best case, story-design.md § 6, is not a swap). The one exception is truth (`minimums.md` 3): where research or a
+   check shows that a mapping row, the Lesson or the Best real example is untrue, the reel leaves that row
    out or says that claim truly, keeps everything else, and your last message names the change.
-   The analogy is staged only where it is true (`minimums.md` 3 holds the rule). How the beats
+   The scene is staged only where it is true (`minimums.md` 3 holds the rule). How the beats
    carry the frame, and how much screen time context gets, is story-design.md § The lesson frame.
 6. **Stay in your phase.** The worker names it (`PHASE: plan`, `PHASE: fix` or `PHASE: build`). Do
    exactly that phase's steps, then stop.
@@ -66,7 +67,7 @@ One author, two passes, then the answer key.
    (`.media/recipes/helios-explainer/storyboard-skeleton.md`). Research where it helps.
 2. Read BRIEF.md's `## Lesson frame` when it has one, then find the teaching truth (story-design.md
    § Inputs) before writing a line.
-3. Stage the analogy: `## Anchor scene` (its places may stay rough until pass 2) (story-design.md
+3. Stage the scene: `## Anchor scene` (its places may stay rough until pass 2) (story-design.md
    § The plan's blocks).
 4. Write the whole voiceover in `SCRIPT.md` (story-design.md § The script), beat by beat to each
    beat's job, for `craft.md` § 7's priorities in their order. Settle story-design.md's fixed lines
@@ -109,13 +110,15 @@ One author, two passes, then the answer key.
 
    - `term_is`: one sentence, "The term names ___": the kind of thing it is, as frame 2 defines
      it.
-   - `story_part`: the one thing in the analogy that is the term.
+   - `story_part`: the one thing in the scene that is the term (in a real scene, where the term is
+     at work).
    - `mechanism_steps`: the real steps, one per anchor-scene step (its technical side), `core: true`
      only for the turn's step, `false` for the rest.
-   - `mapping`: each story part and the real part it stands for.
+   - `mapping`: each story part and the real part it stands for (in a real scene, each part of the
+     scene and what it really is).
    - `boundary`: the one way the comparison breaks, if the reel says one, or `null` (optional: no
      beat has to say it).
-   - `false_beliefs_to_avoid`: 1–3 things a viewer might wrongly infer from the analogy.
+   - `false_beliefs_to_avoid`: 1–3 things a viewer might wrongly infer from the scene.
    - `example_answer`: what frame 6's example reaches.
 
    Every entry is true as experts in the field know it: the readers are graded against it.

@@ -2,7 +2,7 @@
 //
 //   node assets/kit/try.mjs world          imports assets/world/world.js
 //   node assets/kit/try.mjs frame <id>     runs assets/frames/<id>.js draw(t) across the frame's
-//                                          STORYBOARD.md duration
+//                                          STORYBOARD.md duration, and the cuts into and out of it
 //   node assets/kit/try.mjs props          the scene's own new drawings (NEW_PROPS, EX3-114)
 //   node assets/kit/try.mjs all            the world (when present), the props, every frame module,
 //                                          and the cuts between frames
@@ -150,8 +150,20 @@ export const CHECKS = {
   ui: 'UI texts overlapping each other or running into an icon or button edge (layout.js spacing)',
   set_lock: "a place's declared set dressing missing from a shot, or an undeclared object appearing or vanishing across a cut",
   open: 'a frame that opens on nothing visible for more than 0.5 s',
-  fill: 'content covering under 6% of the frame for more than 1 s (a lone small object on an empty ground)',
+  fill: 'content covering under 6% of the frame for more than 1 s (a lone small object on an empty ground), or a shot whose subject with what it acts on stays under 25% of the frame (layout-checks FILL_MIN)',
   close: 'a close or insert showing one label or text alone instead of a relationship',
+  // 2026-12-01 visual audit (class 3): checks that see everything drawn (bounds.mjs measures them)
+  overlay: "a layer laid over the scene covering over 25% of the shot's subject or any of a face, a real thing pasted in screen space over a lens picture, or a world drawn and then covered",
+  close_fill: 'in a close or insert, a thing that is not the subject filling over 25% of the frame',
+  cast_cut: 'a critter (any part, not only its face) cut by the frame edge at rest',
+  contact: 'a prop neither resting on anything nor held, or not touching what it rests on or the critter holding it',
+  owner: 'a label, badge or mark (data-owner) far from its owner, or on screen before its owner',
+  plate: 'a name plate (a label, pill, tag or chip) shown empty',
+  connector: 'an arrow, route or connector crossing text',
+  rim: 'a thing straddling the rim of the container it is drawn in or laid on',
+  band: 'a shape (not only text) in the caption band',
+  refs: 'a url(#id) or href="#id" that points at nothing, or a doubled url(url(…))',
+  continuity: 'across a cut inside a frame, a thing changing size against the scene, swapping sides or changing its look; a declared carry not the same thing on both sides or not landing on its box',
 };
 
 /** A list of problem strings as records { check, message } (CHECKS ids), `prefix` before each. */
@@ -500,23 +512,24 @@ function containerKind(tag, attrs) {
 }
 
 /** The data attributes that name a drawn thing (a critter, a concept, an object, an entity). */
-const NAME_ATTRS = ['data-who', 'data-concept', 'data-object', 'data-entity', 'data-id', 'data-frame-who'];
+const NAME_ATTRS = ['data-who', 'data-concept', 'data-object', 'data-entity', 'data-id', 'data-frame-who', 'data-prop'];
 const namesOf = (attrs) => NAME_ATTRS.map((k) => attr(attrs, k)).filter(Boolean);
 
 /**
  * Every drawn element of an SVG string on the 1080x1920 page, and the containers it sits in:
- * { elements: [{ tag, text?, size?, box, opacity, decor, ui[], names[], kind, containers: number[],
- * shape? }], containers: [{ kind, opacity, filled?, screen?, box }] }. Boxes are screen boxes after
- * every transform (a curve's control points count, so a box can be a little large); `names` are the
- * ids of the named things it is part of (NAME_ATTRS). Elements in defs, masks, clip paths and
- * hidden groups are left out.
+ * { elements: [{ tag, text?, size?, box, opacity, decor, ui[], names[], owners[], fill?, kind,
+ * containers: number[], shape? }], containers: [{ kind, opacity, filled?, screen?, box }] }. Boxes
+ * are screen boxes after every transform (a curve's control points count, so a box can be a little
+ * large); `names` are the ids of the named things it is part of (NAME_ATTRS), `owners` the ids it is
+ * bound to (data-owner), `fill` its own or inherited fill attribute. Elements in defs, masks, clip
+ * paths and hidden groups are left out.
  */
 /** @param {string} svg @param {((text: string, size: number, face: string) => number) | null} [measure] */
 export function drawnElements(svg, measure = null) {
   const s = String(svg);
   const elements = [];
   const containers = [];
-  const stack = [{ M: IDENTITY_M, op: 1, decor: false, hidden: false, cards: [], ui: [], ground: false, names: [] }];
+  const stack = [{ M: IDENTITY_M, op: 1, decor: false, hidden: false, cards: [], ui: [], ground: false, names: [], owners: [] }];
   const re = /<(\/?)([a-zA-Z][\w:-]*)\b([^>]*?)(\/?)>/g;
   const boxOf = (M, pts) => {
     if (!pts.length) return null;
@@ -562,14 +575,14 @@ export function drawnElements(svg, measure = null) {
         tag, text, size: fs0 * Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])),
         box: boxOf(M, [[x0, y - fs0 * 0.8], [x0 + w, y + fs0 * 0.2]]),
         opacity: op * shown.k, decor: top.decor || attr(attrs, 'data-decor') !== undefined, ui: top.ui, ground: top.ground,
-        names: top.names, containers: top.cards, shape: false,
+        names: top.names, owners: top.owners, containers: top.cards, shape: false,
       });
       continue;
     }
     if (SHAPE_TAGS.has(tag) && !hidden) {
       const box = boxOf(M, shapePoints(tag, attrs));
       const own = namesOf(attrs);
-      if (box) elements.push({ tag, box, opacity: op, decor: top.decor, ui: top.ui, ground: top.ground, names: own.length ? [...top.names, ...own] : top.names, containers: top.cards, shape: attr(attrs, 'data-k') === 'shape', hand: !!top.hand });
+      if (box) elements.push({ tag, box, opacity: op, decor: top.decor, ui: top.ui, ground: top.ground, names: own.length ? [...top.names, ...own] : top.names, owners: top.owners, containers: top.cards, shape: attr(attrs, 'data-k') === 'shape', hand: !!top.hand, fill: attr(attrs, 'fill') ?? top.fill ?? null });
     }
     if (self) continue;
     const kind = hidden ? null : containerKind(tag, attrs);
@@ -589,6 +602,9 @@ export function drawnElements(svg, measure = null) {
       ui: ui ? [...top.ui, ui] : top.ui,
       ground: top.ground || ui === 'ground',
       names: named.length ? [...top.names, ...named] : top.names,
+      // what a bound item belongs to (the tag contract's data-owner): its label is on its owner
+      owners: attr(attrs, 'data-owner') ? [...top.owners, attr(attrs, 'data-owner')] : top.owners,
+      fill: attr(attrs, 'fill') ?? top.fill ?? null,
       // draw.js handwrite(): its strokes are written words (data-k="text" + data-text)
       hand: top.hand || (attr(attrs, 'data-k') === 'text' && !!attr(attrs, 'data-text')),
     });
@@ -2050,6 +2066,19 @@ async function tryFrame(root, id) {
   found.push(...as('identity', twinProblems(samples)));
   found.push(...as('layers', orderFlickerProblems(samples)));
   found.push(...as('layers', pickNotTopProblems(samples)));
+  // glitches at the cuts (2026-12-02): a flash back to a shot already left, a thing changing its look
+  // at the instant of a cut, a hand-made transition after a change of picture (continuity.js)
+  if (Array.isArray(scene.shots) && scene.shots.length > 1 && typeof S.drawingShot === 'function') {
+    const CG = await kitModule('continuity.js');
+    if (typeof CG?.cutGlitchProblems === 'function') {
+      const snapped = typeof S.snapCuts === 'function' ? S.snapCuts(scene.shots) : scene.shots;
+      const pic = (s) => (typeof s?.picture === 'string' && s.picture ? s.picture : s?.camera ? `place:${s.place ?? 'main'}` : null);
+      const cuts = snapped.slice(1).map((s, j) => ({ i: j + 1, at: s.at, next: snapped[j + 2]?.at, picture: pic(snapped[j]) !== pic(s) })).filter((c) => c.at > 0 && c.at < entry.duration);
+      const safe = (fn) => { try { return String(fn()); } catch { return ''; } };
+      const shotOf = (svg) => { const m = /data-shot="(\d+)"/.exec(svg); return m ? Number(m[1]) : null; };
+      found.push(...as('cuts', CG.cutGlitchProblems({ cuts, end: entry.duration, shotOf, drawAt: (t) => safe(() => scene.draw(t)), drawShot: (k, t) => safe(() => S.drawingShot(k, () => scene.draw(t))) })));
+    }
+  }
   // a perspective (lens.js) frame, recognised by lens.render's mark: the shot's subject (its
   // focal()) stays whole inside the safe area at the shot's rest poses; no face is cut by the
   // frame's edge, and no critter is mostly hidden behind a nearer one. How big a face is, and which
@@ -2147,6 +2176,115 @@ export function cutSamples(draw, shots, { framedBoxes = null, measure = null, sh
       }
       out.push(smp);
     }
+  }
+  return out;
+}
+
+/**
+ * The broken references in a drawing: a `url(#id)` (a clip, mask, filter, gradient or marker) or an
+ * `href="#id"` whose id the same drawing never defines, and a doubled `url(url(…))` (2026-12-01:
+ * a clip that silently did nothing). Each id once.
+ */
+/** @param {string} svg @returns {string[]} */
+export function refProblems(svg) {
+  const s = String(svg ?? '');
+  const ids = new Set([...s.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  const out = [];
+  if (/url\(\s*['"]?\s*url\(/.test(s)) out.push('a doubled url(url(#…)) reference: pass the id, or ref(), never both');
+  const missing = new Set();
+  for (const m of s.matchAll(/url\(\s*['"]?#([^'")\s]+)['"]?\s*\)/g)) if (!ids.has(m[1])) missing.add(m[1]);
+  for (const m of s.matchAll(/\s(?:xlink:)?href="#([^"]+)"/g)) if (!ids.has(m[1])) missing.add(m[1]);
+  for (const id of missing) out.push(`url(#${id}) points at nothing: no element in the drawing has id="${id}" (define it in the same draw(t), in <defs>)`);
+  return out;
+}
+
+/**
+ * The named things of a drawing for the continuity check: id → { box (uncropped, screen px), hue
+ * (layout-checks hueFamilies of its fills), critter, state }. A lens picture's critters and entities
+ * use their framed boxes (lens.js framedBoxes: one projection for all); a flat picture's use the
+ * union of their drawn shapes (NAME_ATTRS groups; texts and labels bound to an owner left out).
+ */
+/** @param {string} svg @param {{ framedBoxes?: ((svg: string) => any[] | null) | null, hueFamilies: (fills: any[]) => Record<string, number> }} o */
+export function thingLooks(svg, { framedBoxes = null, hueFamilies }) {
+  // a carried element (shots.js carry(): data-carry) is named by its carry id
+  const carriedIds = new Set([...String(svg ?? '').matchAll(/\sdata-carry="([^"]+)"/g)].map((m) => m[1]));
+  const s = String(svg ?? '').replace(/\sdata-carry="/g, ' data-id="');
+  const scan = drawnElements(s);
+  const framed = typeof framedBoxes === 'function' ? framedBoxes(s) : null;
+  const lens = !!framed?.length;
+  const states = new Map();
+  for (const m of s.matchAll(/<g\b[^>]*>/g)) {
+    const st = attr(m[0].slice(2), 'data-state');
+    if (st === undefined) continue;
+    for (const n of namesOf(m[0].slice(2))) states.set(n, st);
+  }
+  const critters = new Set([...s.matchAll(/data-who="([^"]+)"/g)].map((m) => m[1]));
+  const byId = new Map();
+  for (const e of scan.elements) {
+    if (!e.box || e.opacity < 0.3 || e.tag === 'text' || e.ground || e.owners?.length) continue;
+    const id = e.names.at(-1);
+    if (!id) continue;
+    const b = [e.box.x, e.box.y, e.box.x + e.box.w, e.box.y + e.box.h];
+    for (const n of new Set(e.names)) {
+      const u = byId.get(n) ?? { box: null, fills: [], parts: [] };
+      u.box = u.box ? [Math.min(u.box[0], b[0]), Math.min(u.box[1], b[1]), Math.max(u.box[2], b[2]), Math.max(u.box[3], b[3])] : b;
+      if (u.parts.length < 300) u.parts.push(b);
+      if (e.fill) u.fills.push({ fill: e.fill, area: Math.min(e.box.w * e.box.h, 1080 * 1920) });
+      byId.set(n, u);
+    }
+  }
+  const out = {};
+  if (lens) {
+    for (const f of framed) {
+      if (!f.who || !Array.isArray(f.box) || (f.kind !== 'critter' && f.kind !== 'entity')) continue;
+      // a lens picture's box shape moves with the camera's angle: only its colour is its look
+      out[f.who] = { box: f.box, hue: hueFamilies(byId.get(f.who)?.fills ?? []), critter: f.kind === 'critter', lensed: true, state: states.get(f.who) ?? null };
+    }
+    // things laid on the lens picture in screen space: kept for a carry, never measured against the
+    // lens world (another space: shotContinuityProblems leaves `screen` things out of size and side)
+    for (const [id, u] of byId) if (!out[id]) out[id] = { box: u.box, hue: hueFamilies(u.fills), critter: critters.has(id), screen: !carriedIds.has(id), state: states.get(id) ?? null, copies: copiesOf(u.parts) };
+    return out;
+  }
+  for (const [id, u] of byId) out[id] = { box: u.box, hue: hueFamilies(u.fills), critter: critters.has(id), state: states.get(id) ?? null, copies: copiesOf(u.parts) };
+  return out;
+}
+
+/**
+ * How many separate drawings share one name: its shapes' boxes grouped where they touch (within
+ * COPY_GAP px). Three phones fanned out are three copies, and their union box is no one phone's shape
+ * (2026-12-02: the look check read three small phones against one big one as a reshaped phone).
+ */
+const COPY_GAP = 12;
+function copiesOf(parts) {
+  const up = parts.map((_, i) => i);
+  const root = (i) => (up[i] === i ? i : (up[i] = root(up[i])));
+  const near = (a, b) => a[0] - COPY_GAP <= b[2] && b[0] - COPY_GAP <= a[2] && a[1] - COPY_GAP <= b[3] && b[1] - COPY_GAP <= a[3];
+  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (near(parts[i], parts[j])) up[root(i)] = root(j);
+  return new Set(parts.map((_, i) => root(i))).size || 1;
+}
+
+/**
+ * The cuts of a frame's shot list as shotContinuityProblems reads them: for each cut, the things on
+ * the last video frame before it and the first after it (thingLooks), with each shot and its
+ * planned carry (the module's, else the storyboard line's).
+ */
+/** @param {(t: number) => string} draw @param {any[]} shots @param {{ carries?: any[], framedBoxes?: any, hueFamilies: any, look?: string | null }} o */
+export function continuityCuts(draw, shots, { carries = [], framedBoxes = null, hueFamilies, look = null }) {
+  const out = [];
+  if (!Array.isArray(shots)) return out;
+  const side = (t, shot) => {
+    try {
+      return { shot: { ...shot, look: shot?.look ?? look }, things: thingLooks(String(draw(t)), { framedBoxes, hueFamilies }) };
+    } catch {
+      return null; // the sampling reports a draw that throws
+    }
+  };
+  for (let k = 1; k < shots.length; k++) {
+    const at = Number(shots[k]?.at);
+    if (!Number.isFinite(at)) continue;
+    // the cut's carry is declared on the incoming shot (the director writes it on both sides; the
+    // first shot's line is the carry into the frame, edgeCarryProblems')
+    out.push({ k, at, before: side(Math.max(Number(shots[k - 1]?.at) || 0, at - 1 / 30), shots[k - 1]), after: side(at, shots[k]), carry: shots[k]?.carry ?? carries[k] ?? null });
   }
   return out;
 }
@@ -2268,8 +2406,25 @@ export async function frameProblems41(root, entry, file, scene, samplesIn, bank 
       const at = cutSamples(draw, shots, { framedBoxes: lensKit?.framedBoxes ?? null, measure: glassKit?.measure ?? null, shotAt: S.shotAt });
       out.push(...as('jump_cut', jumpCuts(shots, at, entry.duration, S, { look, carries }), 'cut: '));
     }
+    // shots are cameras on one scene: sizes, sides and looks hold across a cut; carries are verified
+    const LCc = await import('./layout-checks.mjs');
+    if (shots.length > 1) {
+      const cuts = continuityCuts(draw, shots, { carries, framedBoxes: lensKit?.framedBoxes ?? null, hueFamilies: LCc.hueFamilies, look });
+      out.push(...as('continuity', LCc.shotContinuityProblems(cuts), 'continuity: '));
+    }
   }
   if (shots?.length) recordEdges(entry, draw, shots, lensKit, { look, carries });
+  // every url(#id) and href="#id" resolves inside the drawing that uses it
+  {
+    const seenRefs = new Set();
+    for (const { t, svg } of samples) {
+      for (const p of refProblems(svg)) {
+        if (seenRefs.has(p)) continue;
+        seenRefs.add(p);
+        out.push(...as('refs', [`${p} (first at ${t.toFixed(2)}s)`], 'refs: '));
+      }
+    }
+  }
   // 4.3 visual fixes (layout-checks.mjs, setlock.js): texts off objects, the subject's share of the
   // frame, no near-empty shot, no blank opening, UI spacing, the locked set
   {
@@ -2289,7 +2444,12 @@ export async function frameProblems41(root, entry, file, scene, samplesIn, bank 
     if (entry.number !== 3 && entry.number !== 8) out.push(...as('brief', LC.briefThingProblems(samples)));
     if (!bank) out.push(...as('open', LC.blankOpenProblems(samples, { scanOf })));
     // the fill rule: builder frames only (the hand-off and the close are code's, sparse on purpose)
-    if (!bank && entry.number !== 3 && entry.number !== 8) out.push(...as('fill', LC.sparseProblems(samples, { scanOf, framedOf })));
+    if (!bank && entry.number !== 3 && entry.number !== 8) {
+      out.push(...as('fill', LC.sparseProblems(samples, { scanOf, framedOf })));
+      // the prompt's fill rule, in code: every shot at least FILL_MIN of the frame (2026-12-01); a
+      // frame with no shot list is held to the sparse rule above
+      if (shots?.length) out.push(...as('fill', LC.shotFillProblems(samples, { shotAt: shotAtIx, scanOf, framedOf })));
+    }
     if (samples.some(({ svg }) => /data-lens="/.test(String(svg)))) {
       out.push(...as('framing', LC.subjectShareProblems(samples, { shotAt: shotAtIx, framedOf })));
       out.push(...as('framing', LC.nearEmptyProblems(samples, { shotAt: shotAtIx, framedOf })));
@@ -2432,6 +2592,24 @@ export function jumpCuts(shotsIn, samples, duration, S, { look = null, carries =
   return out;
 }
 
+/** layout-checks.mjs hueFamilies, once loaded (recordEdges keeps each edge's looks with it). */
+let EDGE_HUES = null;
+
+/**
+ * A carry declared across the cut between two frames (frame a's last shot or frame b's first), verified
+ * like one inside a frame (layout-checks shotContinuityProblems): the carried thing drawn on both
+ * sides, with one look, landing on its declared box. Problem strings.
+ */
+/** @param {any} a @param {any} b @param {(cuts: any[]) => string[]} shotContinuityProblems */
+export function edgeCarryProblems(a, b, shotContinuityProblems) {
+  const carry = b?.first?.carry ?? a?.last?.carry ?? null;
+  const id = typeof carry === 'string' ? carry : carry?.id;
+  if (!id || !a?.last?.things || !b?.first?.things) return [];
+  const only = (things) => (things[id] ? { [id]: things[id] } : {});
+  const cut = { k: 1, before: { shot: { place: 'main' }, things: only(a.last.things) }, after: { shot: { place: 'main' }, things: only(b.first.things) }, carry };
+  return shotContinuityProblems([cut]).map((e) => e.replace(/^shots 1 and 2: /, ''));
+}
+
 /** The camera shot stand-in for a cut between two frames: the size comes from the samples' boxes. */
 const EDGE_CAMERA = { pos: [0, -500, 100], target: [0, 0, 100], fov: 40 };
 
@@ -2442,11 +2620,18 @@ const EDGE_CAMERA = { pos: [0, -500, 100], target: [0, 0, 100], fov: 40 };
 function recordEdges(entry, draw, shots, lensKit, { look = null, carries = [] } = {}) {
   const edge = (t, shot) => {
     const who = subjectId(shot);
-    if (!who) return { shot, who: null, box: null };
+    let things = null;
     try {
-      return { shot, who, box: subjectBox(String(draw(t)), who, { framedBoxes: lensKit?.framedBoxes ?? null }) };
+      // the things on the edge, for a carry across the frame cut (edgeCarryProblems)
+      if (EDGE_HUES) things = thingLooks(String(draw(t)), { framedBoxes: lensKit?.framedBoxes ?? null, hueFamilies: EDGE_HUES });
     } catch {
-      return { shot, who, box: null };
+      things = null;
+    }
+    if (!who) return { shot, who: null, box: null, things };
+    try {
+      return { shot, who, box: subjectBox(String(draw(t)), who, { framedBoxes: lensKit?.framedBoxes ?? null }), things };
+    } catch {
+      return { shot, who, box: null, things };
     }
   };
   const carryOf = (k) => shots[k]?.carry ?? carries[k] ?? null;
@@ -2477,6 +2662,8 @@ export function edgeCutProblems(a, b, jumpCutProblems) {
 async function tryAll(root) {
   const found = [];
   FRAME_EDGES.clear();
+  const LCe = await import('./layout-checks.mjs');
+  EDGE_HUES = LCe.hueFamilies;
   // each part's warnings carry its name, like its errors
   const part = async (name, frame, run) => {
     const from = WARNINGS.length;
@@ -2494,20 +2681,51 @@ async function tryAll(root) {
     }
     await part(f.id, f.id, () => tryFrame(root, f.id));
   }
-  // the cuts between frames: frame 1 from the bank ends on code's title card, and the close is code's
-  const S = await import('./shots.js');
-  if (typeof S.jumpCutProblems === 'function') {
-    const cuts = [];
-    for (let k = 1; k < frames.length; k++) {
-      const [a, b] = [frames[k - 1], frames[k]];
-      if (isBankOpener(root, a) || isClose(b)) continue;
-      const p = edgeCutProblems(FRAME_EDGES.get(a.id), FRAME_EDGES.get(b.id), S.jumpCutProblems);
-      cuts.push(...as('jump_cut', p, `cut: the cut from ${a.id} into it: `).map((r) => ({ ...r, frame: b.id, where: b.id })));
-    }
-    if (isStrict41()) found.push(...cuts);
-    else WARNINGS.push(...cuts.map(lineOf));
-  }
+  found.push(...(await frameCuts(root, frames, LCe)));
   return found;
+}
+
+/**
+ * The cuts between frames (FRAME_EDGES, filled by tryFrame): frame 1 from the bank ends on code's
+ * title card, and the close is code's. With `only`, just the cuts into and out of that frame, so a
+ * builder's own try sees the cross-frame errors the build sees (2026-12-02).
+ */
+async function frameCuts(root, frames, LCe, only = null) {
+  const S = await import('./shots.js');
+  if (typeof S.jumpCutProblems !== 'function') return [];
+  const cuts = [];
+  for (let k = 1; k < frames.length; k++) {
+    const [a, b] = [frames[k - 1], frames[k]];
+    if (isBankOpener(root, a) || isClose(b)) continue;
+    if (only && a.id !== only && b.id !== only) continue;
+    const at = only ? { frame: only } : { frame: b.id, where: b.id };
+    const head = only === a.id ? `the cut from it into ${b.id}` : `the cut from ${a.id} into it`;
+    const p = edgeCutProblems(FRAME_EDGES.get(a.id), FRAME_EDGES.get(b.id), S.jumpCutProblems);
+    cuts.push(...as('jump_cut', p, `cut: ${head}: `).map((r) => ({ ...r, ...at })));
+    const c = edgeCarryProblems(FRAME_EDGES.get(a.id), FRAME_EDGES.get(b.id), LCe.shotContinuityProblems);
+    cuts.push(...as('continuity', c, `continuity: ${head}: `).map((r) => ({ ...r, ...at })));
+  }
+  if (isStrict41()) return cuts;
+  WARNINGS.push(...cuts.map(lineOf));
+  return [];
+}
+
+/** One frame's try plus the cuts into and out of it (its neighbours are tried quietly, for their edges). */
+async function tryFrameWithCuts(root, id) {
+  FRAME_EDGES.clear();
+  const LCe = await import('./layout-checks.mjs');
+  EDGE_HUES = LCe.hueFamilies;
+  const own = await tryFrame(root, id);
+  const frames = projectFrames(root);
+  const k = frames.findIndex((f) => f.id === id);
+  if (k < 0) return own;
+  for (const f of [frames[k - 1], frames[k + 1]]) {
+    if (!f || !existsSync(join(root, 'assets', 'frames', `${f.id}.js`))) continue;
+    const from = WARNINGS.length;
+    try { await tryFrame(root, f.id); } catch { /* a broken neighbour is its own frame's error */ }
+    WARNINGS.length = from;
+  }
+  return [...own, ...(await frameCuts(root, frames, LCe, id))];
 }
 
 /** A record as the error line it prints: `<frame-id or part>: <message>`. */
@@ -2534,7 +2752,7 @@ async function tryPartErrors(root, what, id) {
   }
   const records =
     what === 'world' ? await tryWorld(root)
-    : what === 'frame' && id ? (await tryFrame(root, id)).map((r) => ({ ...r, frame: id }))
+    : what === 'frame' && id ? (await tryFrameWithCuts(root, id)).map((r) => ({ ...r, frame: id }))
     : what === 'all' ? await tryAll(root)
     : null;
   if (!records) return { ok: false, errors: ['usage: try.mjs world | try.mjs frame <id> | try.mjs props | try.mjs all'] };

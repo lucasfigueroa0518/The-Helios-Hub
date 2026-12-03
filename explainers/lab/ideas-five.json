@@ -1,0 +1,82 @@
+[
+ {
+  "idea": {
+   "topic_title": "What is a token, and why does AI count them?",
+   "topic_scope": "Explain that a token is a small chunk of text, often a word or part of a word, which is the unit a language model actually reads and writes, and how that unit shapes length limits and cost.",
+   "term": "token",
+   "bucket": "how-llms-work",
+   "payload": "A language model can only work with text split into chunks from a fixed list, and each chunk costs computing effort to read or write, so the length limits and prices you meet are counted in tokens, not words.",
+   "altitude": "familiar",
+   "map_position": "In a chatbot like ChatGPT, your message is split into tokens before the model sees it, and the reply comes back one token at a time, which is why the answer appears to stream onto the screen in small pieces.",
+   "payload_before": "A language model never sees letters or whole sentences, only a sequence of token chunks drawn from a fixed vocabulary, so everything it reads, writes, is limited by and billed for is counted in tokens, not words.",
+   "payload_rewritten": false
+  },
+  "pick": "skipped",
+  "used": null,
+  "tries": []
+ },
+ {
+  "idea": {
+   "topic_title": "What is RAG, and why does it help AI answer better?",
+   "topic_scope": "Explain that RAG (retrieval-augmented generation) means looking up relevant documents and placing them into the model's prompt before it answers, so it can respond using information it was never trained on.",
+   "term": "RAG",
+   "bucket": "retrieval-and-memory",
+   "payload": "A model only knows its training data plus whatever is in its prompt, so RAG searches your own documents first and pastes the relevant passages into the prompt, letting the model answer from current, private information it never learned.",
+   "altitude": "unfamiliar",
+   "map_position": "A company support chatbot that answers questions about that company's return policy works this way: it finds the matching help-center article first, then hands that article to the model along with the customer's question.",
+   "payload_before": "A model only knows its training data plus whatever is in its prompt, so RAG searches your own documents first and pastes the relevant passages into the prompt, letting the model answer from current, private information it never learned.",
+   "payload_rewritten": false
+  },
+  "pick": "skipped",
+  "used": null,
+  "tries": []
+ },
+ {
+  "idea": {
+   "topic_title": "What is a rate limit, and why do APIs have one?",
+   "topic_scope": "Explain that a rate limit is a cap on how many requests a client may send to a service in a set span of time, and how the service enforces it.",
+   "term": "rate limit",
+   "bucket": "web-and-apis",
+   "payload": "A service has finite capacity shared by many users, so it counts each client's requests over a time window and refuses the extras, which protects it from overload and keeps access fair, and is why apps must slow down or retry.",
+   "altitude": "embedded",
+   "map_position": "When an app calls an AI provider's API, such as OpenAI's, too many requests in a minute return a 'too many requests' error (HTTP 429), and the app has to wait before trying again.",
+   "payload_before": "A service has finite capacity shared by many users, so it counts each client's requests over a time window and refuses the extras, which protects it from overload and keeps access fair, and is why apps must slow down or retry.",
+   "payload_rewritten": false
+  },
+  "pick": "skipped",
+  "used": null,
+  "tries": []
+ },
+ {
+  "idea": {
+   "topic_title": "What does temperature do inside an AI chatbot?",
+   "topic_scope": "Explain that temperature is a setting that controls how much randomness a language model uses when picking each next word from its ranked options, trading predictability for variety in the answers you get.",
+   "term": "temperature",
+   "bucket": "how-llms-work",
+   "payload": "Temperature is a dial for how much chance a model gives its less likely next words: low makes it nearly always take the top choice, high spreads the odds out, so you can trade reliability for variety.",
+   "altitude": "familiar",
+   "map_position": "When you click regenerate on a chatbot and get a differently worded answer to the same question, temperature is part of why; the model draws from its word odds again instead of repeating one fixed reply.",
+   "payload_before": "A model scores every possible next word, and temperature reshapes those odds before one is picked: low values favor the top choice so answers stay steady, high values give unlikely words a real chance so answers vary.",
+   "payload_rewritten": false
+  },
+  "pick": "skipped",
+  "used": null,
+  "tries": []
+ },
+ {
+  "idea": {
+   "topic_title": "What is fine-tuning, and how does it change an AI model?",
+   "topic_scope": "Explain that fine-tuning is continuing to train an already-trained model on a smaller set of specific examples so its behavior shifts toward a particular style, format or task.",
+   "term": "fine-tuning",
+   "bucket": "training-and-tuning",
+   "payload": "Fine-tuning keeps training a finished model on a small set of targeted examples, which nudges its internal numbers so the new behavior becomes its default without needing to rebuild everything or repeat instructions each time.",
+   "altitude": "unfamiliar",
+   "map_position": "A general-purpose chatbot becomes a support assistant that answers in a company's tone after being trained further on thousands of that company's past support conversations, instead of being prompted each time.",
+   "payload_before": "Fine-tuning keeps training a finished model on a small set of targeted examples, which nudges its internal numbers so the new behavior becomes its default without needing to rebuild everything or repeat instructions each time.",
+   "payload_rewritten": false
+  },
+  "pick": "skipped",
+  "used": null,
+  "tries": []
+ }
+]

@@ -1,0 +1,498 @@
+diff --git a/lib/explainers/ideas/analogy.ts b/lib/explainers/ideas/analogy.ts
+index 42796550..86a37da8 100644
+--- a/lib/explainers/ideas/analogy.ts
++++ b/lib/explainers/ideas/analogy.ts
+@@ -14,6 +14,7 @@ import {
+ import type { ExplainersJevRunner } from '@/lib/explainers/jev/runner';
+ import { ANALOGY_COMPARE, ANALOGY_GATES, ANALOGY_ROW_GATE, GOLDEN_MATCH } from '@/lib/explainers/jev/questions/analogy-check';
+ import { recordCost } from '@/lib/explainers/repository';
++import { DOOM_VERSION, doomCheck, TEACH_DOOM_BAR, teachScore, type DoomDeps } from '@/lib/explainers/ideas/doom';
+ import {
+   ANALOGY_GATE_KEYS,
+   ANALOGY_TRUTH_KEYS,
+@@ -24,6 +25,7 @@ import {
+   type AnalogyNote,
+   type AnalogyPickReason,
+   type AnalogyTry,
++  type DoomNote,
+   type Mode,
+   type TopicRow,
+ } from '@/lib/explainers/types';
+@@ -187,6 +189,8 @@ export function leastBadAnalogy(note: AnalogyNote): { analogy: AnalogyCandidate;
+       0,
+       (g.rows?.[0] ?? 0) >= ANALOGY_GATE_MAX ? 1 : 0,
+       ANALOGY_TRUTH_KEYS.filter((k) => (g[k] ?? 0) >= ANALOGY_GATE_MAX).length,
++      // Teaching ranks the cut versions (doomed-route PLAN.md: "a topic with the right cuts can still be used").
++      -(t.teach?.p ?? 0),
+       t.analogy?.cut?.length ?? 0,
+       t.misses.length,
+       ANALOGY_GATE_KEYS.reduce((sum, k) => sum + (g[k] ?? 0), 0),
+@@ -236,6 +240,8 @@ export type AnalogyDeps = {
+   /** The render it belongs to, when a Generate click runs it (EX3-31). */
+   jobId?: string | null;
+   now?: Date;
++  /** The doom check's reader model (`reader_model`); doom-model.ts. */
++  readerModel?: string;
+ };
+ 
+ export type AnalogyTopic = Pick<TopicRow, 'id' | 'title' | 'scope' | 'term'> & { lesson_payload?: string | null; lesson_altitude?: string | null; lesson_map?: string | null; jev_notes?: TopicRow['jev_notes'] };
+@@ -389,39 +395,139 @@ async function compare(deps: AnalogyDeps, topic: AnalogyTopic, first: AnalogyCan
+   return { first_over_second: firstOverSecond, second_over_first: secondOverFirst, first_score: compareScore(firstOverSecond, secondOverFirst) };
+ }
+ 
++/** Teaching scores within this of each other are a tie, and Jev's comparison decides. */
++export const TEACH_TIE = 0.05;
++
++const doomDeps = (deps: AnalogyDeps): DoomDeps | null =>
++  deps.ideaModel.doom
++    ? { db: deps.db, jev: deps.jev, doomModel: deps.ideaModel.doom, readerModel: deps.readerModel, mode: deps.mode, ideaCycleId: deps.ideaCycleId, jobId: deps.jobId, now: deps.now }
++    : null;
++
++/** The teaches score on every gated try, in place (doomed-route PLAN.md). A failed read leaves the try unscored. */
++async function scoreTeaching(dd: DoomDeps | null, topic: AnalogyTopic, tries: AnalogyTry[]): Promise<void> {
++  if (!dd) return;
++  await Promise.all(
++    tries.map(async (t) => {
++      if (!t.analogy || !t.gates) return;
++      try {
++        t.teach = await teachScore(dd, topic, t.analogy);
++      } catch {
++        // fail open: an unscored try ranks as teaching nothing, and the topic is never doomed on a missing read
++      }
++    }),
++  );
++}
++
++const teachP = (t: AnalogyTry | undefined) => t?.teach?.p ?? 0;
++
++/** The tries a third call is told about: each failed one with why, and each weak teacher with what a newcomer took from it. */
++function rejectedFor(tries: readonly AnalogyTry[]): AnalogyRejected[] {
++  return tries.flatMap((c) => {
++    if (!c.analogy) return [];
++    const misses = [...c.misses, ...(c.analogy.cut ?? []).map(cutRowMiss)];
++    if (c.teach && c.teach.p < TEACH_DOOM_BAR) {
++      misses.push(`a newcomer who saw only its story came away with: "${c.teach.understood}"`);
++      for (const told of c.teach.told_not_shown) misses.push(`it told the viewer, without showing it: ${told}`);
++    }
++    return misses.length ? [{ name: c.analogy.name, misses }] : [];
++  });
++}
++
+ /**
+- * Hide, write twice, check, gate and pick; a third call when neither passes. Everything is stored on
+- * the topic as `jev_notes.analogy`. Nothing passes: `below_bar`, and the caller keeps the topic.
++ * Hide, write twice, check, gate, score the teaching and pick; a third call when neither passes or the best
++ * passing one teaches too little. Teaching decides between passing candidates (Jev's comparison breaks a tie).
++ * Then the doom check runs on the analogy the reel would use. Everything is stored on the topic as
++ * `jev_notes.analogy`. Nothing passes: `below_bar`, and the render uses the least-bad one, unless it is doomed.
+  */
+ export async function chooseAnalogy(deps: AnalogyDeps, topic: AnalogyTopic): Promise<AnalogyNote> {
+   const now = () => (deps.now ?? new Date()).toISOString();
++  const dd = doomDeps(deps);
+   const hidden = await hiddenGolden(deps, topic);
+   const candidates = await Promise.all(Array.from({ length: ANALOGY_CALLS }, () => writeOne(deps, topic, hidden)));
++  await scoreTeaching(dd, topic, candidates);
+   const passed = candidates.flatMap((c, i) => (c.misses.length === 0 && c.analogy ? [i as 0 | 1] : []));
+   const base = { version: ANALOGY_WRITER_VERSION, golden_hidden: hidden, candidates };
+ 
+-  let note: AnalogyNote;
++  let note: AnalogyNote | null = null;
+   if (passed.length === 2) {
+     const [a, b] = [candidates[0].analogy!, candidates[1].analogy!];
++    const [ta, tb] = [teachP(candidates[0]), teachP(candidates[1])];
+     if (sameAnalogy(a, b)) {
+-      note = { ...base, pick: 0, pick_reason: 'same', picked_at: now() };
++      note = { ...base, pick: ta >= tb ? 0 : 1, pick_reason: 'same', picked_at: now() };
++    } else if (dd && Math.abs(ta - tb) >= TEACH_TIE) {
++      note = { ...base, pick: ta > tb ? 0 : 1, pick_reason: 'teaches', picked_at: now() };
+     } else {
+       const comparison = await compare(deps, topic, a, b);
+       note = { ...base, comparison, pick: comparison.first_score >= 0.5 ? 0 : 1, pick_reason: 'compared', picked_at: now() };
+     }
+   } else if (passed.length === 1) {
+     note = { ...base, pick: passed[0], pick_reason: 'only_pass' as AnalogyPickReason, picked_at: now() };
+-  } else {
+-    // The third call is told what failed and why (EX4-192), so it writes past those faults.
+-    const rejected = candidates.flatMap((c) => (c.analogy ? [{ name: c.analogy.name, misses: [...c.misses, ...(c.analogy.cut ?? []).map(cutRowMiss)] }] : []));
+-    const third = await writeOne(deps, topic, hidden, rejected);
+-    note =
+-      third.misses.length === 0 && third.analogy
+-        ? { ...base, third, pick: 2, pick_reason: 'third', picked_at: now() }
+-        : { ...base, third, below_bar: true, checked_at: now() };
+   }
+-  await saveNote(deps.db, topic.id, note);
+-  return note;
++
++  // The third call: nothing passed, or the best pass teaches too little (a second chance before a topic is doomed).
++  const weak = note && 'pick' in note && dd && teachP(candidates[note.pick as 0 | 1]) < TEACH_DOOM_BAR;
++  if (!note || weak) {
++    // The third call is told what failed and why (EX4-192), and what a newcomer took from each weak teacher.
++    const third = await writeOne(deps, topic, hidden, rejectedFor(candidates));
++    await scoreTeaching(dd, topic, [third]);
++    const thirdPassed = third.misses.length === 0 && Boolean(third.analogy);
++    if (!note) {
++      note = thirdPassed ? { ...base, third, pick: 2, pick_reason: 'third', picked_at: now() } : { ...base, third, below_bar: true, checked_at: now() };
++    } else if ('pick' in note) {
++      const current = candidates[note.pick as 0 | 1];
++      note = thirdPassed && teachP(third) > teachP(current) ? { ...note, third, pick: 2, pick_reason: 'teaches', picked_at: now() } : { ...note, third };
++    }
++  }
++  const finished = await withDoom(deps, topic, note);
++  await saveNote(deps.db, topic.id, finished);
++  return finished;
++}
++
++/** The analogy the reel would use and its try: the pick, or the least-bad one when nothing passed. */
++function usedTry(note: AnalogyNote): AnalogyTry | null {
++  if (!('candidates' in note)) return null;
++  const picked = pickedTry(note);
++  if (picked) return picked;
++  const least = leastBadAnalogy(note);
++  if (!least) return null;
++  return [...note.candidates, ...(note.third ? [note.third] : [])].find((t) => t.analogy === least.analogy) ?? null;
++}
++
++/** The note with the doom check on the analogy the reel would use. A failed check never dooms (fail open). */
++async function withDoom(deps: AnalogyDeps, topic: AnalogyTopic, note: AnalogyNote): Promise<AnalogyNote> {
++  const dd = doomDeps(deps);
++  const used = usedTry(note);
++  if (!dd || !used?.analogy || !('candidates' in note)) return note;
++  try {
++    if (!used.teach?.opening) await scoreTeaching(dd, topic, [used]);
++    if (!used.teach?.opening) return note;
++    const doom = await doomCheck(dd, topic, used.analogy, used.teach);
++    return { ...note, doom };
++  } catch {
++    return note;
++  }
++}
++
++/** The topic's doom check, when its current analogy note has one. */
++export function topicDoom(topic: Pick<TopicRow, 'jev_notes'>): DoomNote | null {
++  const note = (topic.jev_notes as { analogy?: AnalogyNote } | null)?.analogy;
++  if (!note || note.version !== ANALOGY_WRITER_VERSION || !('candidates' in note)) return null;
++  return note.doom?.version === DOOM_VERSION ? note.doom : null;
++}
++
++/**
++ * The render's doom check for a topic whose current note was made before the doom check (doomed-route PLAN.md):
++ * the analogy stays as picked; only the teaches and doom scores are added and saved. Returns the doom note, or null
++ * when there is nothing to check or no doom model.
++ */
++export async function ensureDoom(deps: AnalogyDeps, topic: AnalogyTopic): Promise<DoomNote | null> {
++  const note = (topic.jev_notes as { analogy?: AnalogyNote } | null)?.analogy;
++  if (!note || note.version !== ANALOGY_WRITER_VERSION || !('candidates' in note)) return null;
++  if (note.doom?.version === DOOM_VERSION) return note.doom;
++  const finished = await withDoom(deps, topic, note);
++  if (!('candidates' in finished) || !finished.doom) return null;
++  await saveNote(deps.db, topic.id, finished);
++  return finished.doom;
+ }
+ 
+ /**
+diff --git a/lib/explainers/ideas/evaluate.ts b/lib/explainers/ideas/evaluate.ts
+index acfce68a..3a0b1ed5 100644
+--- a/lib/explainers/ideas/evaluate.ts
++++ b/lib/explainers/ideas/evaluate.ts
+@@ -240,6 +240,8 @@ export type Evaluation =
+   | { outcome: 'not_proposed' }
+   | { outcome: 'rejected_history_duplicate'; /** The earlier reel a seed repeats, when one is known. */ earlierTitle?: string }
+   | { outcome: 'rejected_gates'; gates: ScoreKey[]; score: number }
++  /** The doom check (doomed-route PLAN.md): its analogy would make a doomed reel, so the topic is skipped and the refill admits the next idea. */
++  | { outcome: 'rejected_doomed'; score: number; reason: string }
+   | { outcome: 'entered_pool'; score: number; flags?: SeedFlag[]; /** A seed that auto-won against this pool topic. */ displacedId?: string }
+   | { outcome: 'won_head_to_head'; score: number; displacedId: string }
+   | { outcome: 'lost_head_to_head'; score: number; winnerId: string };
+@@ -343,14 +345,23 @@ export async function evaluateTopic(deps: EvaluateDeps, topicId: string): Promis
+   if (!match) {
+     await checkAltitude(deps, candidate);
+     await setStatus(deps, topicId, 'pool');
+-    await pickAnalogyFor(deps, candidate);
++    const doomed = await pickAnalogyFor(deps, candidate);
++    if (doomed) {
++      await setStatus(deps, topicId, 'rejected', { reason: doomed });
++      return { outcome: 'rejected_doomed', score, reason: doomed };
++    }
+     return { outcome: 'entered_pool', score };
+   }
+ 
+   const scored = { ...candidate, ...scores, weighted_score: score };
+   if (challengerWins(scored, match)) {
+     await checkAltitude(deps, candidate);
+-    await pickAnalogyFor(deps, candidate);
++    // A doomed challenger never displaces the topic it matched.
++    const doomed = await pickAnalogyFor(deps, candidate);
++    if (doomed) {
++      await setStatus(deps, topicId, 'rejected', { reason: doomed });
++      return { outcome: 'rejected_doomed', score, reason: doomed };
++    }
+     await setStatus(deps, match.id, 'displaced', {
+       reason: 'Lost a duplicate head-to-head.',
+       duplicateOf: topicId,
+@@ -404,7 +415,11 @@ async function evaluateSeed(
+   if (displaced) {
+     await setStatus(deps, displaced.id, 'displaced', { reason: 'A hand-added topic teaches the same thing.', duplicateOf: candidate.id });
+   }
+-  await pickAnalogyFor(deps, candidate);
++  const doomed = await pickAnalogyFor(deps, candidate);
++  if (doomed) {
++    await setStatus(deps, candidate.id, 'rejected', { reason: doomed });
++    return { outcome: 'rejected_doomed', score, reason: doomed };
++  }
+   return { outcome: 'entered_pool', score, flags, ...(displaced ? { displacedId: displaced.id } : {}) };
+ }
+ 
+@@ -493,10 +508,12 @@ export async function checkAltitude(deps: EvaluateDeps, topic: TopicRow): Promis
+  * (lib/explainers/ideas/gap.ts, EX3-120) is no longer run here: the 4.3 reel has no gap beat, so it
+  * neither feeds nor blocks a reel. Its code stays.
+  */
+-async function pickAnalogyFor(deps: EvaluateDeps, topic: TopicRow): Promise<void> {
+-  if (!deps.ideaModel) return;
+-  const shared = { db: deps.db, jev: deps.jev, ideaModel: deps.ideaModel, mode: deps.settings.mode, ideaCycleId: deps.ideaCycleId ?? null, now: deps.now };
+-  await chooseAnalogySafely({ ...shared, model: deps.settings.analogy_model }, topic);
++async function pickAnalogyFor(deps: EvaluateDeps, topic: TopicRow): Promise<string | null> {
++  if (!deps.ideaModel) return null;
++  const shared = { db: deps.db, jev: deps.jev, ideaModel: deps.ideaModel, mode: deps.settings.mode, ideaCycleId: deps.ideaCycleId ?? null, now: deps.now, readerModel: deps.settings.reader_model };
++  const note = await chooseAnalogySafely({ ...shared, model: deps.settings.analogy_model }, topic);
++  // Doomed (doomed-route PLAN.md): fail closed; the caller takes the topic out and the refill admits the next idea.
++  return 'candidates' in note && note.doom?.doomed ? (note.doom.reason ?? 'Doomed.') : null;
+ }
+ 
+ /**
+diff --git a/lib/explainers/ideas/generator.ts b/lib/explainers/ideas/generator.ts
+index 88f8e021..da13627f 100644
+--- a/lib/explainers/ideas/generator.ts
++++ b/lib/explainers/ideas/generator.ts
+@@ -1,6 +1,7 @@
+ import type Anthropic from '@anthropic-ai/sdk';
+ 
+ import { cachedSystemText } from '@/lib/anthropic-cache';
++import { anthropicDoomModel, type DoomModel } from '@/lib/explainers/ideas/doom-model';
+ import { priceAnthropicUsage, usageBucketsFromMessage, type MessageUsageLike } from '@/lib/anthropic-pricing';
+ import type { TopicRef } from '@/lib/explainers/ideas/evaluate';
+ import { BUCKET_IDS } from '@/lib/explainers/ideas/coverage';
+@@ -315,7 +316,7 @@ export function payloadRewriterUserMessage(request: Omit<PayloadRequest, 'model'
+ // the writer names where its everyday thing stops matching (`breaks`); the first row is the defining trait (the core a
+ // cut never removes); a third call is told why the first two failed.
+ 
+-export const ANALOGY_WRITER_VERSION = 'analogy-writer-v15';
++export const ANALOGY_WRITER_VERSION = 'analogy-writer-v16';
+ /** Two calls in parallel; a third only when neither passes (EX3-123). */
+ export const ANALOGY_CALLS = 2;
+ export const MIN_ANALOGY_SENTENCES = 2;
+@@ -348,12 +349,13 @@ export function goldenExample(g: GoldenAnalogy): string {
+   return `${g.concept}: **${g.name}**\n${g.text}`;
+ }
+ 
+-/** The writer's system prompt (analogy-writer-v13: true words, the Lesson within the defining trait, 2026-11-25; v14, 2026-11-27, EX4-190: the title, altitude and Map as context, below the analogy's strength). `{EXAMPLES}` is the golden set minus what Jev hid. */
++/** The writer's system prompt (v16, 2026-11-28: the first six seconds hold a picture and a stake; analogy-writer-v13: true words, the Lesson within the defining trait, 2026-11-25; v14, 2026-11-27, EX4-190: the title, altitude and Map as context, below the analogy's strength). `{EXAMPLES}` is the golden set minus what Jev hid. */
+ export const ANALOGY_WRITER_INSTRUCTIONS = `You write the analogy at the heart of a one-minute "AI 101" reel, a simple cartoon/paper animation that teaches one AI or software concept to business owners and curious professionals. Your goal is the highest-retention analogy for the concept: one a viewer gets at once, remembers a week later, and repeats to a friend.
+ 
+ What the best analogies have in common:
+ - Its name is the whole picture. Two to five words a viewer could repeat, naming something they can see in their head.
+ - It is one idea, not a scene. Two or three sentences carry it; there are no steps to follow or cast to keep track of.
++- HARD CONSTRAINT: the explanation's first six seconds decide whether the viewer stays: about its first 100 characters, the words the voice says first. By their end the viewer already pictures the everyday scene and feels what is at stake in it, a tension, a stake or an open question the rest of the explanation answers. Never spend them on instructions to follow or on setup whose reason comes later. The payoff may land after them.
+ - It is built on something everyone already knows how it works, from daily life, home, food and cooking, shopping and money, travel, school, work or popular culture, even if they have never done it themselves. It comes from a world nearly every adult shares, wherever they live, never one that only fans, hobbyists, specialists or one country know well.
+ - That thing's single defining trait is the concept's defining trait. The first thing anyone would say about it is exactly the thing the concept does, so the viewer never has to work out which meaning counts.
+ - HARD CONSTRAINT: it is true where it maps and honest where it breaks, judged against the Lesson (the learning objective when there is no Lesson). Every part it uses to carry the Lesson behaves the way the real part it stands for behaves, as experts in the field know it: the same cause makes it happen, and no step the Lesson depends on is skipped. Every everyday thing stops matching its concept somewhere; the analogy never leans on that place, and you name it in breaks.
+@@ -748,10 +750,13 @@ export interface IdeaModel {
+   writeGaps(request: GapRequest): Promise<GapResponse>;
+   /** One call: the payload for a corrected altitude (ideas coverage). */
+   rewritePayload(request: PayloadRequest): Promise<PayloadResponse>;
++  /** The doom check's calls (doomed-route PLAN.md); absent in stubs, and then the check is skipped. */
++  doom?: DoomModel;
+ }
+ 
+ export function anthropicIdeaModel(client: Anthropic): IdeaModel {
+   return {
++    doom: anthropicDoomModel(client),
+     async propose(request) {
+       const message = await client.messages.create(ideaGeneratorParams(request));
+       const ideas = parseIdeas(structuredJson(message, 'idea generator'), request.topics.length);
+diff --git a/lib/explainers/render/job.ts b/lib/explainers/render/job.ts
+index e089a707..4f20c4d5 100644
+--- a/lib/explainers/render/job.ts
++++ b/lib/explainers/render/job.ts
+@@ -6,7 +6,7 @@ import fs from 'node:fs';
+ import path from 'node:path';
+ 
+ import type { ExplainersDb } from '@/lib/explainers/db';
+-import { analogyBelowBar, chooseAnalogy, leastBadAnalogy, NO_ANALOGY_REASON, topicAnalogy } from '@/lib/explainers/ideas/analogy';
++import { analogyBelowBar, chooseAnalogy, ensureDoom, leastBadAnalogy, NO_ANALOGY_REASON, topicAnalogy } from '@/lib/explainers/ideas/analogy';
+ import { harvestNewProps, type HarvestResult } from '@/lib/explainers/render/bank';
+ import type { IdeaModel } from '@/lib/explainers/ideas/generator';
+ import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
+@@ -64,6 +64,7 @@ import {
+   setJobHandoff,
+   setJobOpener,
+   setJobStage,
++  skipDoomedTopic,
+   loadFirstTryLog,
+   saveFirstTryLog,
+ } from '@/lib/explainers/repository';
+@@ -1455,7 +1456,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
+       if (!deps.analogy) throw new RenderFailure('This topic has no picked analogy, and this worker has no analogy writer.');
+       const jev = new RecordingExplainersJevRunner(deps.analogy.jevTransport, db, { mode: job.mode, jobId: job.id });
+       const note = await chooseAnalogy(
+-        { db, jev, ideaModel: deps.analogy.ideaModel, model: settings.analogy_model, mode: job.mode, jobId: job.id },
++        { db, jev, ideaModel: deps.analogy.ideaModel, model: settings.analogy_model, mode: job.mode, jobId: job.id, readerModel: settings.reader_model },
+         topic,
+       ).catch((error: unknown) => {
+         throw new RenderFailure(`Analogy: ${error instanceof Error ? error.message : String(error)}`);
+@@ -1475,6 +1476,27 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
+       if (!analogy) throw new RenderFailure(NO_ANALOGY_REASON);
+     }
+ 
++    // The doom check (doomed-route PLAN.md, 2026-11-28): a topic whose analogy would make a doomed reel fails closed,
++    // and the next reel is made. A note made before the check gets it here, on the analogy it already picked.
++    if (deps.analogy) {
++      const jev = new RecordingExplainersJevRunner(deps.analogy.jevTransport, db, { mode: job.mode, jobId: job.id });
++      const doom = await ensureDoom(
++        { db, jev, ideaModel: deps.analogy.ideaModel, model: settings.analogy_model, mode: job.mode, jobId: job.id, readerModel: settings.reader_model },
++        topic,
++      ).catch(() => null);
++      if (doom?.doomed) {
++        const reason = doom.reason ?? 'Doomed.';
++        const next = await skipDoomedTopic(db, job, reason, settings);
++        log('doomed_skip', { jobId: job.id, reason, next: next?.topic.id ?? null, requested: next?.request.ok ?? false });
++        const after = !next
++          ? 'The pool has no other topic to make next.'
++          : next.request.ok
++            ? `The next reel, "${next.topic.title}", is requested.`
++            : `The next reel, "${next.topic.title}", could not be requested (${next.request.reason.replace(/_/g, ' ')}).`;
++        throw new RenderFailure(`Skipped: ${reason} ${after}`);
++      }
++    }
++
+     // Explainers 4.3: the reel has no curiosity-gap beat. The gap writer's code stays (the idea
+     // phase no longer runs it either), but nothing writes, picks or waits for a gap line here, and
+     // BRIEF.md carries none.
+@@ -1489,7 +1511,7 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
+       ws = existing;
+       log('resume', { jobId: job.id, from: point });
+     } else {
+-      ws = (deps.prepare ?? prepareWorkspace)({ jobsRoot: deps.jobsRoot, jobId: job.id, topic, sourceText, analogy, openerVoice: settings.opener_voice });
++      ws = (deps.prepare ?? prepareWorkspace)({ jobsRoot: deps.jobsRoot, jobId: job.id, topic, sourceText, analogy, openerVoice: settings.opener_voice, openerOn: settings.opener_on });
+       await keepText('brief', read(path.join(ws.projectDir, 'BRIEF.md')));
+     }
+ 
+@@ -1603,7 +1625,9 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
+     }
+ 
+     // Frame 1's opener, drawn from the bank once the plan names the hero (EX3-102, EX3-128).
+-    const opener = await assignOpener(db, job.id, ws.projectDir, { resuming, random: deps.random, hero: storyboardHero(storyboard), voice: openerVoiceOf(ws.projectDir, settings.opener_voice) });
++    // The opener off (BRIEF.md says Off, settings opener_on, 2026-11-28): no frame 1, so no opener is drawn.
++    const openerVoice = openerVoiceOf(ws.projectDir, settings.opener_voice);
++    const opener = (openerVoice as string) === 'off' ? null : await assignOpener(db, job.id, ws.projectDir, { resuming, random: deps.random, hero: storyboardHero(storyboard), voice: openerVoice });
+     log('opener', { jobId: job.id, opener });
+ 
+     // Frame 3's hand-off (4.3): a template from the bank that fits the plan (its hero, the mapped
+diff --git a/lib/explainers/repository.ts b/lib/explainers/repository.ts
+index 344b67ef..a3ba137c 100644
+--- a/lib/explainers/repository.ts
++++ b/lib/explainers/repository.ts
+@@ -460,6 +460,8 @@ export async function requestRender(
+     overrideCaps?: boolean;
+     /** The night's render: the date it is made FOR (Bald-Eagle D4), stamped on the job; the caps are that date's. Absent: today. */
+     targetDate?: string | null;
++    /** It replaces a render skipped as doomed (doomed-route PLAN.md): the skipped one made no reel, so the render cap does not count it. The spend cap still applies. */
++    replacesDoomed?: boolean;
+   },
+ ): Promise<RenderRequest> {
+   const { topicId, trigger, settings } = input;
+@@ -479,7 +481,7 @@ export async function requestRender(
+     // the night never does.
+     if (!(trigger === 'click' && input.overrideCaps)) {
+       const day = input.targetDate ?? nyDate(input.now);
+-      if (settings.mode === 'production' && (await productionRendersForDay(tx, day)) >= settings.daily_render_cap) {
++      if (settings.mode === 'production' && (await productionRendersForDay(tx, day)) - (input.replacesDoomed ? 1 : 0) >= settings.daily_render_cap) {
+         return { ok: false, reason: 'daily_render_cap' } as const;
+       }
+       // The daily spend cap applies in every mode.
+@@ -873,3 +875,26 @@ export async function requestRerender(
+   }
+   return result;
+ }
++
++/**
++ * A render whose topic the doom check found doomed (doomed-route PLAN.md, 2026-11-28): the topic leaves the pool as
++ * rejected with the reason, and the next reel is made (Lucas: "whenever a reel fails closed because of this, the next
++ * reel MUST be made"): the first pool topic in queue order is requested with the same trigger and target date. A night
++ * render's replacement is promoted first, as the night's own are. Returns the request, or null when the pool is empty.
++ */
++export async function skipDoomedTopic(
++  db: ExplainersDb,
++  job: Pick<JobRow, 'id' | 'topic_id' | 'trigger'>,
++  reason: string,
++  settings: ExplainersSettings,
++  now?: Date,
++): Promise<{ topic: TopicRow; request: RenderRequest } | null> {
++  await db.query(`UPDATE explainers.topics SET status = 'rejected', reject_reason = $2, updated_at = now() WHERE id = $1`, [job.topic_id, reason]);
++  const { rows } = await db.query<{ target: string | null }>(`SELECT to_jsonb(j)->>'target_date' AS target FROM explainers.jobs j WHERE id = $1`, [job.id]);
++  const targetDate = rows[0]?.target ?? null;
++  const next = (await listPool(db)).find((t) => t.id !== job.topic_id);
++  if (!next) return null;
++  if (job.trigger === 'auto') await db.query(`UPDATE explainers.topics SET status = 'promoted', updated_at = now() WHERE id = $1`, [next.id]);
++  const request = await requestRender(db, { topicId: next.id, trigger: job.trigger, settings, now, targetDate, replacesDoomed: true });
++  return { topic: next, request };
++}
+diff --git a/lib/explainers/types.ts b/lib/explainers/types.ts
+index d81caf97..578ce3cf 100644
+--- a/lib/explainers/types.ts
++++ b/lib/explainers/types.ts
+@@ -168,6 +168,34 @@ export type AnalogyTry = {
+   gates: AnalogyGates | null;
+   /** Why it cannot be picked; empty when it passed. */
+   misses: string[];
++  /** The teaches score (doomed-route PLAN.md): a newcomer's cold read of the story, and Jev's p(it holds the lesson's cause). */
++  teach?: AnalogyTeach;
++};
++
++export type AnalogyTeach = {
++  p: number;
++  understood: string;
++  told_not_shown: string[];
++  /** The read of the analogy's first six seconds (doom-v2): its words, what a newcomer pictures, what they want answered. */
++  opening?: { words: string; sees: string; waiting_for: string };
++};
++
++/**
++ * The doom check on the analogy the reel would use (doomed-route PLAN.md, 2026-11-28). `doomed` only when both
++ * scores say so: a doom question at DOOM_MAX or more, and the best teaches score under TEACH_DOOM_BAR.
++ */
++export type DoomNote = {
++  version: string;
++  analogy_name: string;
++  teaches: number;
++  scores: Record<string, number>;
++  doom: number;
++  sketch: { beat: number; says: string; shows: string }[];
++  scroll: { beats: { beat: number; believe: string; following: boolean }[]; lost_at: number | null; took_away: string };
++  doomed: boolean;
++  /** Plain reason, set when doomed. */
++  reason?: string;
++  checked_at: string;
+ };
+ 
+ /** Jev's comparison of two passing candidates, asked twice with the order swapped (EX3-124). */
+@@ -181,7 +209,7 @@ export type AnalogyComparison = {
+ };
+ 
+ /** How the pick was made. */
+-export type AnalogyPickReason = 'same' | 'compared' | 'only_pass' | 'third';
++export type AnalogyPickReason = 'same' | 'compared' | 'only_pass' | 'third' | 'teaches';
+ 
+ export type AnalogyNote =
+   /**
+@@ -198,9 +226,10 @@ export type AnalogyNote =
+       pick: 0 | 1 | 2;
+       pick_reason: AnalogyPickReason;
+       picked_at: string;
++      doom?: DoomNote;
+     }
+   /** No candidate passed in three calls: the render fails and the topic stays (EX3-125). */
+-  | { version: string; golden_hidden: string[]; candidates: AnalogyTry[]; third?: AnalogyTry; below_bar: true; checked_at: string }
++  | { version: string; golden_hidden: string[]; candidates: AnalogyTry[]; third?: AnalogyTry; below_bar: true; checked_at: string; doom?: DoomNote }
+   | { version: string; error: string; failed_at: string };
+ 
+ /**

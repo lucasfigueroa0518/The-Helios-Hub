@@ -177,7 +177,7 @@ const STACK_NOTE =
   'craft.md, house-style.md, minimums.md, frame.md and the kit reference are above in your instructions (in full, or their core sections with the sections picked for your work in your dispatch message): never Read those files.';
 const FRAME_WORKER_CORE = [
   'Your dispatch message gives your role file (.hyperframes/frame-packets/_role.md) and your frame packet.',
-  `${STACK_NOTE} Your role file and your packet come in your dispatch message, inline or by path (Read them only when given by path); Read your timing file. Start from the kit reference; Read or Grep kit source (assets/kit) when the reference does not explain what you need. Follow them.`,
+  `${STACK_NOTE} Your role file and your packet come in your dispatch message, inline or by path (Read them only when given by path). Start from the kit reference; Read or Grep kit source (assets/kit) when the reference does not explain what you need. Follow them.`,
   'Write only your assigned assets/frames/<frame_id>.js, its .events.json, and, when the frame draws an object of its own, its .props.js (NEW_PROPS, EX3-114). Never write compositions, never edit STORYBOARD.md or anything in assets/world/, never ask questions.',
 ];
 const SCENE_FRAME_WORKER_PROMPT = [
@@ -200,7 +200,7 @@ const TECH_FRAME_WORKER_PROMPT = [
 export const SCENE_BUILDER_AGENT = 'scene-builder';
 const SCENE_BUILDER_PROMPT = [
   "You are the scene builder for one Helios Explainer Reel (Explainers 4.2): you build the reel's world once, as STORYBOARD.md's ## Anchor scene and ## Visual arc plan it: its places (interiors and exteriors, and the journeys between them), its cast or hero object, its colour script, and the reel's concept identity map.",
-  `${STACK_NOTE} Read .claude/skills/helios-explainer-director/scene-builder.md and STORYBOARD.md. Start from the kit reference; Read or Grep kit source (assets/kit) when the reference does not explain what you need. Follow them.`,
+  `${STACK_NOTE} Your role file (.claude/skills/helios-explainer-director/scene-builder.md) comes in your dispatch message, inline or by path (Read it only when given by path); Read STORYBOARD.md. Start from the kit reference; Read or Grep kit source (assets/kit) when the reference does not explain what you need. Follow them.`,
   'Write the world in two or three whole-file writes (world.js, identity.js, new-props.js), never a run of small edits. Write only assets/world/world.js, assets/world/identity.js (explain.js identity()) and assets/world/new-props.js (every object drawn new, NEW_PROPS with full tags, EX3-114). Never edit STORYBOARD.md, never write frames, never ask questions.',
   'Your commands: `node assets/kit/snap.mjs world` (stills of your places through world.js VIEWS, or two eye-level views), and the self-check below.',
   WORLD_SELF_REVIEW,

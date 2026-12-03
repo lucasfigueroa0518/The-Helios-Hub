@@ -280,5 +280,217 @@ export function withFlights(fn) {
 }
 
 /** A drawing as a ghost of itself (the outgoing shot fading during a same-camera change): its
- *  identity and check markers renamed, so no check reads its things as drawn twice. */
-export const asGhost = (svg) => String(svg ?? '').replace(/\sdata-(who|look|frame-who|frame-kind|frame-box|object|key|label|label-box|carry|carry-box|concept|k|shell|filled|courier)=/g, ' data-ghost-$1=');
+ *  identity and check markers renamed, so no check reads its things as drawn twice. The tag
+ *  contract's markers (BUILD-CONTRACT 2026-12-01: data-prop, data-owner, data-target, data-overlay,
+ *  data-subject, data-held-by, data-rests-on, data-words, data-shot, data-picture) go with them. */
+export const asGhost = (svg) => String(svg ?? '').replace(/\sdata-(who|look|frame-who|frame-kind|frame-box|object|key|label|label-box|carry|carry-box|concept|k|shell|filled|courier|prop|owner|owner-max|target|overlay|subject|held-by|rests-on|words|shot|picture)=/g, ' data-ghost-$1=');
+
+// ── Glitches at a cut (2026-12-02) ─────────────────────────────────────────────────────────────
+// Three things a viewer reads as the picture glitching, checked on the frame's own drawing:
+// the picture flips back to a shot it already left; a thing changes its look at the instant of a
+// cut (the same identity drawn with other shapes, colours or words in the incoming shot); and, after
+// a change of picture, a thing from the outgoing picture is flown, shrunk or faded by hand inside the
+// incoming one (a hand-made transition). A change of picture is a hard cut (shots.js); a camera move
+// inside one picture is the only bridge.
+
+/** [a b c d e f] for one transform attribute (translate, scale, matrix; rotate and skew read as none). */
+function matrixOf(tf) {
+  let m = [1, 0, 0, 1, 0, 0];
+  const mul = (p, q) => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
+  for (const f of String(tf ?? '').matchAll(/(translate|scale|matrix)\s*\(([^)]*)\)/g)) {
+    const a = f[2].trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    if (f[1] === 'translate') m = mul(m, [1, 0, 0, 1, a[0] ?? 0, a[1] ?? 0]);
+    else if (f[1] === 'scale') m = mul(m, [a[0] ?? 1, 0, 0, a.length > 1 ? a[1] : a[0] ?? 1, 0, 0]);
+    else if (a.length === 6) m = mul(m, a);
+  }
+  return m;
+}
+const mulM = (p, q) => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
+
+/** A thing's look, whatever its place and size: its drawn shapes (tag and paint) and words, counted. */
+export function lookOf(svg) {
+  const s = String(svg ?? '');
+  const n = new Map();
+  const add = (k) => n.set(k, (n.get(k) ?? 0) + 1);
+  let hide = 0;
+  const stack = [];
+  for (const m of s.matchAll(TAG)) {
+    const [, close, name, attrs, self] = m;
+    if (close) {
+      hide = stack.pop() ?? 0;
+      continue;
+    }
+    const gone = hide || UNDRAWN.has(name) || Number(attrOf(attrs, 'opacity') ?? 1) < 0.05 ? 1 : 0;
+    if (!gone && SHAPES.has(name)) {
+      const paint = (attrOf(attrs, 'fill') ?? '').replace(/url\(#[^)]*\)/, 'url');
+      add(`${name}:${paint}`);
+      if (name === 'text') {
+        const words = s.slice(m.index + m[0].length, closeOf(s, 'text', m.index + m[0].length)).replace(/<[^>]*>/g, '').trim();
+        if (words) add(`"${words}"`);
+      }
+    }
+    if (!self) {
+      stack.push(hide);
+      hide = gone;
+    }
+  }
+  return n;
+}
+
+/** The identities of a drawing where they land on the page: Map(id → { look, x, y, h, op }), the
+ *  anchor carried through every enclosing group's transform and opacity. */
+function placedIdentities(svg) {
+  const s = String(svg ?? '');
+  const found = identitiesOf(s);
+  const out = new Map();
+  if (!found.size) return out;
+  const starts = new Map([...found.entries()].map(([id, it]) => [it.start, id]));
+  const stack = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  let op = 1;
+  for (const t of s.matchAll(TAG)) {
+    const [, close, name, attrs, self] = t;
+    const id = !close && name === 'g' ? starts.get(t.index) : undefined;
+    if (id !== undefined) {
+      const it = found.get(id);
+      const a = it.anchor;
+      const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+      const own = attrOf(attrs, 'opacity');
+      out.set(id, { look: lookOf(it.svg), x: a ? m[0] * a.x + m[2] * a.y + m[4] : null, y: a ? m[1] * a.x + m[3] * a.y + m[5] : null, h: a ? a.h * k : null, op: op * (own !== undefined ? Number(own) : 1) });
+    }
+    if (close) {
+      [m, op] = stack.pop() ?? [m, op];
+      continue;
+    }
+    if (self) continue;
+    stack.push([m, op]);
+    const tf = attrOf(attrs, 'transform');
+    if (tf) m = mulM(m, matrixOf(tf));
+    const o = attrOf(attrs, 'opacity');
+    if (o !== undefined) op *= Number(o);
+  }
+  return out;
+}
+
+/** The kit draws more detail on a bigger thing (words for placeholder bars, rims): across a cut, the
+ *  side drawn at least LOD_RATIO times bigger may gain detail, never lose it. At about one size, a
+ *  few shapes (LOD_SLACK of them) may differ and every word must match. */
+const LOD_RATIO = 1.25;
+const LOD_SLACK = 0.1;
+const wordsOf = (n) => [...n.keys()].filter((k) => k.startsWith('"'));
+
+/** What differs between two looks, in words ('' when they match). `grow`: how many times bigger the
+ *  thing is drawn on b's side. */
+export function lookChange(a, b, grow = 1) {
+  if (!(grow < LOD_RATIO && grow > 1 / LOD_RATIO)) {
+    const [small, big] = grow >= LOD_RATIO ? [a, b] : [b, a];
+    const lost = wordsOf(small).filter((w) => !big.has(w));
+    return lost.length ? `the bigger shot drops the words ${lost.slice(0, 3).join(', ')}` : '';
+  }
+  const gone = wordsOf(a).filter((w) => !b.has(w));
+  const added = wordsOf(b).filter((w) => !a.has(w));
+  const shapes = (n) => [...n].filter(([k]) => !k.startsWith('"')).reduce((s, [, v]) => s + v, 0);
+  const keys = new Set([...a.keys(), ...b.keys()].filter((k) => !k.startsWith('"')));
+  let moved = 0;
+  for (const k of keys) moved += Math.abs((a.get(k) ?? 0) - (b.get(k) ?? 0));
+  const out = [];
+  if (gone.length) out.push(`loses the words ${gone.slice(0, 3).join(', ')}`);
+  if (added.length) out.push(`gains the words ${added.slice(0, 3).join(', ')}`);
+  if (moved > Math.max(1, LOD_SLACK * Math.max(shapes(a), shapes(b)))) out.push(`${moved} of its ${Math.max(shapes(a), shapes(b))} shapes change (${shapes(a)} → ${shapes(b)})`);
+  return out.join('; ');
+}
+
+/** The words a drawing shows where they land on the page: [{ w, x, y, op }] for each <text>, through
+ *  every enclosing group's transform and opacity. Words name a thing even when no identity does. */
+function placedWords(svg) {
+  const s = String(svg ?? '');
+  const out = [];
+  const stack = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  let op = 1;
+  let hide = 0;
+  for (const t of s.matchAll(TAG)) {
+    const [, close, name, attrs, self] = t;
+    if (close) {
+      [m, op, hide] = stack.pop() ?? [m, op, hide];
+      continue;
+    }
+    const own = attrOf(attrs, 'opacity');
+    const tf = attrOf(attrs, 'transform');
+    const mm = tf ? mulM(m, matrixOf(tf)) : m;
+    const oo = op * (own !== undefined ? Number(own) : 1);
+    const gone = hide || UNDRAWN.has(name) ? 1 : 0;
+    if (name === 'text' && !gone) {
+      const w = s.slice(t.index + t[0].length, closeOf(s, 'text', t.index + t[0].length)).replace(/<[^>]*>/g, '').trim();
+      const x = Number(attrOf(attrs, 'x') ?? 0);
+      const y = Number(attrOf(attrs, 'y') ?? 0);
+      if (w && Number.isFinite(x) && Number.isFinite(y)) out.push({ w, x: mm[0] * x + mm[2] * y + mm[4], y: mm[1] * x + mm[3] * y + mm[5], op: oo });
+    }
+    if (!self) {
+      stack.push([m, op, hide]);
+      [m, op, hide] = [mm, oo, gone];
+    }
+  }
+  return out;
+}
+
+/** How far a cut-side check looks after the cut (s): a hand-made transition runs inside it. */
+const HAND_BRIDGE = 0.5;
+
+/**
+ * The glitches at a frame's cuts. `cuts`: [{ i, at, picture: boolean }] (snapped shot i starts at
+ * `at`; picture: the two shots draw different pictures). `drawShot(k, t)`: the frame drawn as shot k
+ * alone at frame time t. `drawAt(t)`: the frame as it plays. `shotOf(svg)`: the shot number a
+ * drawing shows. Problem strings.
+ */
+export function cutGlitchProblems({ cuts, drawShot, drawAt, shotOf, end }) {
+  const out = [];
+  const f = (v) => v.toFixed(2);
+  for (const c of cuts) {
+    // 1. the picture never goes back to a shot it left
+    let seen = -1;
+    for (let k = -12; k <= 18; k++) {
+      const t = c.at + k / 30;
+      if (t < 0 || t >= end) continue;
+      const n = shotOf(drawAt(t));
+      if (n == null) continue;
+      if (n < seen) {
+        out.push(`at ${f(t)}s the picture flips back to shot ${n} after shot ${seen} was on screen (a flash): a cut lands once`);
+        break;
+      }
+      seen = Math.max(seen, n);
+    }
+    // 2. one thing, one look, at the instant of the cut
+    const t0 = c.at + 1 / 120;
+    const A = placedIdentities(drawShot(c.i - 1, t0));
+    const B0 = placedIdentities(drawShot(c.i, t0));
+    for (const [id, b] of B0) {
+      const a = A.get(id);
+      if (!a || id.startsWith('data-carry:') || a.op < 0.5 || b.op < 0.5) continue;
+      const change = lookChange(a.look, b.look, a.h && b.h ? b.h / a.h : 1);
+      if (change) out.push(`shots ${c.i} and ${c.i + 1} at ${f(c.at)}s: ${id.replace(/^data-[a-z-]+:/, '')} changes its look across the cut (${change}). A cut changes the camera, never the thing: draw it with the same art in both shots`);
+    }
+    // 3. after a change of picture, nothing from the outgoing picture is moved by hand
+    if (!c.picture) continue;
+    const t1 = Math.min(c.at + HAND_BRIDGE, (c.next ?? end) - 1 / 30);
+    if (t1 <= t0) continue;
+    const B1 = placedIdentities(drawShot(c.i, t1));
+    for (const [id, b] of B0) {
+      const a = A.get(id);
+      if (!a || id.startsWith('data-carry:') || a.op < 0.5 || b.op < 0.5 || b.x == null) continue;
+      const later = B1.get(id);
+      const scale = Math.max(1, b.h ?? 1);
+      const what = !later || later.op < 0.3 ? 'fades out' : later.x != null && Math.hypot(later.x - b.x, later.y - b.y) > Math.max(24, 0.15 * scale) ? 'flies off' : later.h != null && Math.abs(later.h / scale - 1) > 0.15 ? 'shrinks or grows' : '';
+      if (what) out.push(`shot ${c.i + 1} at ${f(c.at)}s: ${id.replace(/^data-[a-z-]+:/, '')} from the outgoing picture ${what} in the first ${HAND_BRIDGE}s of the new one (a hand-made transition). A change of picture is a hard cut: draw each picture whole, or keep one picture and move the camera`);
+    }
+    // the same for words drawn outside any identity: the outgoing picture's words, still up at the
+    // same place in the new one, that fade or fly off inside HAND_BRIDGE
+    const near = (p, list, d, minOp) => list.some((q) => q.w === p.w && q.op >= minOp && Math.hypot(q.x - p.x, q.y - p.y) <= d);
+    const wa = placedWords(drawShot(c.i - 1, t0)).filter((p) => p.op >= 0.5);
+    const w0 = placedWords(drawShot(c.i, t0)).filter((p) => p.op >= 0.5 && near(p, wa, 12, 0.5));
+    const w1 = placedWords(drawShot(c.i, t1));
+    const left = [...new Set(w0.filter((p) => !near(p, w1, 24, 0.3)).map((p) => p.w))];
+    if (left.length) out.push(`shot ${c.i + 1} at ${f(c.at)}s: the outgoing picture's words ${left.slice(0, 3).map((w) => `"${w}"`).join(', ')} stay up into the new picture, then fade or fly off in its first ${HAND_BRIDGE}s (a hand-made transition, read as a double exposure). A change of picture is a hard cut: draw each picture whole, or keep one picture and move the camera`);
+  }
+  return out;
+}
