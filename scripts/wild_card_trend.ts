@@ -15,7 +15,7 @@
  * and every call is refused once the tally reaches it. CLAUDE.md Rule 1: a live model run needs
  * Lucas's go-ahead at the quoted price. Automated tests never run this script live.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -86,8 +86,21 @@ const { values: args } = parseArgs({
   },
 });
 
-const env = loadEnvConfig(process.cwd(), true, { info: () => {}, error: console.error });
-const fileEnv = env.parsedEnv ?? {};
+loadEnvConfig(process.cwd(), true, { info: () => {}, error: console.error });
+
+/**
+ * A value straight from .env.local. @next/env skips any variable the shell already has, and a
+ * Claude Code shell has its own ANTHROPIC_* variables, so the project key must be read from the file.
+ */
+function fromEnvFile(name: string): string | undefined {
+  const file = path.resolve('.env.local');
+  if (!existsSync(file)) return undefined;
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*(.*)\\s*$`));
+    if (m) return m[1].replace(/^(['"])(.*)\1$/, '$2').trim() || undefined;
+  }
+  return undefined;
+}
 
 const stub = args.stub;
 const runId = args.run ?? `${stub ? 'stub-' : ''}${new Date().toISOString().slice(0, 16).replace(/[:]/g, '')}`;
@@ -184,9 +197,9 @@ function meta() {
 
 function liveCreate(): MessagesCreate {
   // The project key from .env.local, never Claude Code's own session variables.
-  const apiKey = fileEnv.ANTHROPIC_API_KEY;
+  const apiKey = fromEnvFile('ANTHROPIC_API_KEY');
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY is missing from .env.local');
-  const client = new Anthropic({ apiKey, authToken: null, baseURL: fileEnv.ANTHROPIC_BASE_URL || 'https://api.anthropic.com' });
+  const client = new Anthropic({ apiKey, authToken: null, baseURL: fromEnvFile('ANTHROPIC_BASE_URL') ?? 'https://api.anthropic.com' });
   return (params) => client.messages.stream(params).finalMessage();
 }
 
