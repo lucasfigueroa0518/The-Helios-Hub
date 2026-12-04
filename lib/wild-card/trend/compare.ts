@@ -67,9 +67,29 @@ const SUMMARY_KEYS = ['content_fits', 'pop_moment', 'format_travels', 'taste_our
 
 function verdict(r: Ranked | undefined): string {
   if (!r) return 'not ranked';
-  if (r.failedGate) return `out at the gate: ${labelFor(r.failedGate)} (${gateWords(r.gates[r.failedGate]!)})`;
-  if (r.lane === 'ask-us') return `"Ask us" lane, #${r.rank}`;
-  return r.picked ? `picked, #${r.rank}` : `not picked, #${r.rank}`;
+  if (r.failedGate) return `Cuts it: ${labelFor(r.failedGate).toLowerCase()} (${gateWords(r.gates[r.failedGate]!)})`;
+  if (r.lane === 'ask-us') return `Sends it to "Ask us" (#${r.rank})`;
+  return r.picked ? `Picks it (#${r.rank} of the 15)` : `Passes on it (ranked #${r.rank}, outside the 15)`;
+}
+
+const CARRIED_WORDS: Record<string, string> = {
+  carried_content: 'what it says',
+  carried_format: 'how it is arranged',
+  carried_taste: 'how well it is made',
+  carried_circumstance: 'who posted it, or luck',
+};
+const BUCKET_WORDS: Record<string, string> = { content: 'its story or angle', format: 'its format', taste: 'its look and craft' };
+
+/** One sentence of what the judge thinks, from its answers: why it worked, audience fit, what to borrow. */
+export function plainRead(j: Judgement, r: Ranked | undefined): string {
+  const num = (k: string) => (typeof j.answers[k] === 'number' ? (j.answers[k] as number) : 0);
+  const carried = Object.keys(CARRIED_WORDS).sort((a, b) => num(b) - num(a))[0]!;
+  const fit = num('content_fits');
+  const fitWords = fit >= 0.65 ? 'fits our audience' : fit >= 0.35 ? 'might fit our audience' : "doesn't fit our audience";
+  const buckets = r ? (Object.entries(r.buckets) as [string, number][]).sort((a, b) => b[1] - a[1]) : [];
+  const best = buckets[0];
+  const borrow = best && best[1] >= 0.1 ? `best thing to borrow: ${BUCKET_WORDS[best[0]]}` : 'little we could borrow';
+  return `Worked mostly because of ${CARRIED_WORDS[carried]}; ${fitWords}; ${borrow}.`;
 }
 
 function judgeColumn(name: string, j: Judgement | undefined, r: Ranked | undefined, hot: Set<string>): string {
@@ -79,7 +99,10 @@ function judgeColumn(name: string, j: Judgement | undefined, r: Ranked | undefin
   const gates = failing.length ? failing.map(([k, g]) => `${esc(labelFor(k))}: ${esc(gateWords(g))}`).join('<br>') : 'all gates pass';
   return `<div class="col">
 <h3>${name}</h3>
-<p><b>${esc(verdict(r))}</b><br><span class="muted">usefulness ${r ? pct(r.usefulness) : '–'} · overall ${esc(answerWords('overall_useful', j.answers.overall_useful))}</span></p>
+<p><b>${esc(verdict(r))}</b></p>
+<p>${esc(plainRead(j, r))} <span class="muted">(${r ? pct(r.usefulness) : '–'} useful)</span></p>
+<details><summary>${name}'s numbers</summary>
+<p class="muted">usefulness ${r ? pct(r.usefulness) : '–'} · overall ${esc(answerWords('overall_useful', j.answers.overall_useful))}</p>
 <p class="muted">Buckets: content ${r ? r.buckets.content.toFixed(2) : '–'} · format ${r ? r.buckets.format.toFixed(2) : '–'} · taste ${r ? r.buckets.taste.toFixed(2) : '–'}</p>
 <table>
 <tr><th colspan="2">What carried it</th></tr>
@@ -88,6 +111,7 @@ ${['carried_content', 'carried_format', 'carried_taste', 'carried_circumstance']
 ${SUMMARY_KEYS.map(line).join('')}
 </table>
 <p class="muted" style="margin-top:8px">Gates: ${gates}</p>
+</details>
 </div>`;
 }
 
@@ -229,8 +253,8 @@ export function renderComparePage(input: CompareInput): string {
 ${judgeColumn('Jev', jj, jev.r.get(id), hot)}
 ${judgeColumn('Haiku', hj, haiku.r.get(id), hot)}
 </div>
-${disagreeHtml}
-<details><summary>All answers side by side</summary><table><tr><th>Question</th><th>Jev</th><th>Haiku</th></tr>${allRows}</table></details>
+<details><summary>Where they disagree, and every answer side by side</summary>${disagreeHtml}<table><tr><th>Question</th><th>Jev</th><th>Haiku</th></tr>${allRows}</table></details>
+<p style="margin:10px 0 0"><b>Who read this post better?</b></p>
 ${buttons(id, POST_OPTIONS)}
 </section>`;
     })
@@ -238,7 +262,13 @@ ${buttons(id, POST_OPTIONS)}
 
   const body = `
 <h1>Jev or Haiku?</h1>
-<p class="lede">Run ${esc(input.runId)}. Both judges answered the same questions about the same ${facts.length} posts. For each post, pick who did the better job; then pick the better list of 15. There are no labels to match: go with your own read.</p>
+<p class="lede">Run ${esc(input.runId)}. Two AI judges, Jev and Haiku, each looked at the same ${facts.length} posts and decided which ones are worth borrowing from for our page. You decide which judge reads posts better. There are no right answers to match: go with your gut.</p>
+<div class="card"><b>How to use this page</b><ol style="margin:6px 0 0 18px;padding:0">
+<li>Look at a post's images (click the handle to open it on Instagram).</li>
+<li>Read each judge's verdict and its one-line reason, side by side.</li>
+<li>Click who read it better: Jev, Haiku, Same, or Both wrong. Posts they split on come first; 10 to 15 posts are enough.</li>
+<li>Skim the two lists of 15 below and pick the better list overall. Then press Export picks.</li>
+</ol><p class="muted" style="margin:6px 0 0">The scores behind each verdict are folded under "numbers" if you want them.</p></div>
 <p>Jev cost <b>${usd(cost(input.jev))}</b> for ${input.jev.judgements.length} posts · Haiku cost <b>${usd(cost(input.haiku))}</b> for ${input.haiku.judgements.length} posts.</p>
 <div class="toolbar"><span id="progress" class="muted"></span><button type="button" id="export">Export picks</button></div>
 
