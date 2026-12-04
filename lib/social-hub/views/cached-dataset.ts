@@ -12,6 +12,7 @@ import { VERTICAL_IDS } from '@/lib/social-hub/verticals';
 import { HUB_COST_TAG, HUB_DATA_TAG, hubDataChangedAt, hubDataTag } from '@/lib/social-hub/views/cache-tags';
 import { logHubDatasetRebuild, logHubDatasetServe } from '@/lib/observability/hub-dataset-telemetry';
 import { finishDatasetLoad } from '@/lib/social-hub/views/stale-dataset';
+import { oldestRead, tooOldToServe } from '@/lib/social-hub/views/dataset-age';
 
 export { HUB_COST_TAG, HUB_DATA_TAG, hubDataTag };
 
@@ -91,27 +92,43 @@ function unpack<T>(packed: string): T {
 
 const deployment = process.env.VERCEL_DEPLOYMENT_ID ?? 'local';
 
+/** A cached read with the time it was taken, so a stale-while-revalidate hit can tell how old it is (dataset-age.ts). */
+type Stamped<T> = { at: number; value: T };
+
 /** One type's read. Tagged with the global tag too, so a full clear drops every slice. */
 function verticalCache(vertical: Vertical) {
   return unstable_cache(
-    async () => pack(await readOne(liveHubQuery, vertical)),
-    ['social-hub-vertical', vertical, deployment, 'v1'],
+    async () => pack({ at: Date.now(), value: await readOne(liveHubQuery, vertical) } satisfies Stamped<unknown>),
+    ['social-hub-vertical', vertical, deployment, 'v2'],
     { revalidate: 60, tags: [HUB_DATA_TAG, hubDataTag(vertical)] },
   );
 }
 
 const verticalCaches = Object.fromEntries(VERTICAL_IDS.map((vertical) => [vertical, verticalCache(vertical)])) as Record<Vertical, () => Promise<string>>;
 
-/** Cache hits stay packed. A miss throws, so a failed read is never stored. */
-async function cachedReads(): Promise<VerticalReads> {
+/**
+ * Cache hits stay packed. A miss throws, so a failed read is never stored. A slice too old to serve (its type was
+ * not read in the last few minutes: the worker made posts overnight and nobody visited) is read again here, so the
+ * rebuild never packs last night's state under a fresh time. `at`: when the oldest slice used was read.
+ */
+async function cachedReads(): Promise<{ reads: VerticalReads; at: number }> {
+  const times: number[] = [];
   const entries = await Promise.all(VERTICAL_IDS.map(async (vertical) => {
     try {
-      return [vertical, unpack(await verticalCaches[vertical]())] as const;
+      const hit = unpack<Stamped<unknown>>(await verticalCaches[vertical]());
+      if (!tooOldToServe(hit.at)) {
+        times.push(hit.at);
+        return [vertical, hit.value] as const;
+      }
+      const at = Date.now();
+      const value = await readOne(liveHubQuery, vertical);
+      times.push(at);
+      return [vertical, value] as const;
     } catch (error) {
       return [vertical, error instanceof Error ? error : new Error(String(error))] as const;
     }
   }));
-  return Object.fromEntries(entries) as VerticalReads;
+  return { reads: Object.fromEntries(entries) as VerticalReads, at: oldestRead(times) ?? Date.now() };
 }
 
 /**
@@ -131,25 +148,43 @@ const shared = unstable_cache(
     const promise: Promise<string> = (async () => {
       logHubDatasetRebuild();
       // The spine is read once for whichever types miss. Types still in cache are not read again.
-      const dataset = await withSharedSpine(liveHubQuery, async () => loadDataset(liveHubQuery, new Date(), cachedCostPart(), await cachedReads()));
+      const { dataset, at } = await withSharedSpine(liveHubQuery, async () => {
+        const { reads, at: readAt } = await cachedReads();
+        return { dataset: await loadDataset(liveHubQuery, new Date(), cachedCostPart(), reads), at: readAt };
+      });
       if (dataset.errors.length > 0) throw new PartialRead(dataset);
-      return pack(slim(dataset));
+      return pack({ at, value: slim(dataset) } satisfies Stamped<HubDataset>);
     })().finally(() => {
       if (rebuilding?.promise === promise) rebuilding = null;
     });
     rebuilding = { startedAt: Date.now(), promise };
     return promise;
   },
-  ['social-hub-dataset', deployment, 'v5-parts'],
+  ['social-hub-dataset', deployment, 'v6-stamped'],
   { revalidate: 60, tags: [HUB_DATA_TAG, ...VERTICAL_IDS.map(hubDataTag)] },
 );
+
+/**
+ * Every type read now, past every cache: what a visit gets when the shared copy is too old to show. The shared
+ * entry rebuilds itself behind this (it is past its minute too), so the visits after it hit the cache again.
+ */
+async function freshDataset(): Promise<HubDataset> {
+  return slim(await withSharedSpine(liveHubQuery, () => loadDataset(liveHubQuery, new Date(), cachedCostPart())));
+}
 
 /** Once per request (layout, page and drawer share it). */
 export const loadHubDataset = cache(async (): Promise<HubDataset> => {
   const started = performance.now();
   try {
-    const dataset = finishDatasetLoad(unpack<HubDataset>(await shared()));
-    logHubDatasetServe(dataset, { durationMs: Math.round(performance.now() - started), source: 'shared_cache' });
+    const hit = unpack<Stamped<HubDataset>>(await shared());
+    if (tooOldToServe(hit.at)) {
+      // A quiet stretch (overnight): the cached copy predates the worker's runs, so read again rather than show it.
+      const dataset = finishDatasetLoad(await freshDataset());
+      logHubDatasetServe(dataset, { durationMs: Math.round(performance.now() - started), source: 'fresh_read', servedAgeMs: Date.now() - hit.at });
+      return dataset;
+    }
+    const dataset = finishDatasetLoad(hit.value);
+    logHubDatasetServe(dataset, { durationMs: Math.round(performance.now() - started), source: 'shared_cache', servedAgeMs: Date.now() - hit.at });
     return dataset;
   } catch (error) {
     if (error instanceof PartialRead) {

@@ -15,7 +15,8 @@ export function logHubDatasetRebuild(detail: Record<string, unknown> = {}): void
 
 export function logHubDatasetServe(
   dataset: HubDataset,
-  detail: { durationMs: number; source: 'shared_cache' | 'partial_read' | 'error_path' },
+  /** `fresh_read`: the shared copy was too old to show (views/dataset-age.ts), so every type was read again. `servedAgeMs`: the shared copy's age. */
+  detail: { durationMs: number; source: 'shared_cache' | 'fresh_read' | 'partial_read' | 'error_path'; servedAgeMs?: number },
 ): void {
   logInfo({
     component: 'social-hub-cache',
@@ -23,6 +24,7 @@ export function logHubDatasetServe(
     source: detail.source,
     cacheMiss: rebuildPending,
     durationMs: detail.durationMs,
+    ...(detail.servedAgeMs != null ? { servedAgeMs: detail.servedAgeMs } : {}),
     posts: dataset.posts.length,
     ideas: dataset.ideas.length,
     errorVerticals: dataset.errors.length,
