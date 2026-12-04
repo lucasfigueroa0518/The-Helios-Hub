@@ -49,7 +49,9 @@ pe-relationships-sf/
 outreach brain/
 eng.traineddata
 .agents/
-.claude/
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
 .cursor/
 __MACOSX/
 skills-lock.json
