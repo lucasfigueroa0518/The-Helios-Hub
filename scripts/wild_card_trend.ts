@@ -439,6 +439,18 @@ async function main(): Promise<void> {
   }
   const decided = ranks[decider]!;
   log(`rank (${decider}): ${decided.ranked.filter((r) => r.rank !== null).length} passed the gates, ${decided.ranked.filter((r) => r.picked).length} picked, ${decided.ranked.filter((r) => r.lane === 'ask-us' && !r.failedGate).length} for Ask us`);
+  if (judged.jev && judged.haiku) {
+    const compare = await writeComparePage({
+      runId,
+      runDir,
+      posts: t.posts,
+      facts: t.facts,
+      images: t.images,
+      jev: { judgements: judged.jev.judgements, ranked: ranks.jev!.ranked },
+      haiku: { judgements: judged.haiku.judgements, ranked: ranks.haiku!.ranked },
+    });
+    log(`compare: ${path.relative(process.cwd(), compare)}`);
+  }
   if (until === 'rank') return;
 
   let interp: InterpretOut;
@@ -484,18 +496,6 @@ async function main(): Promise<void> {
   });
   log(`report: ${path.relative(process.cwd(), report)}`);
 
-  if (judged.jev && judged.haiku) {
-    const compare = await writeComparePage({
-      runId,
-      runDir,
-      posts: t.posts,
-      facts: t.facts,
-      images: t.images,
-      jev: { judgements: judged.jev.judgements, ranked: ranks.jev!.ranked },
-      haiku: { judgements: judged.haiku.judgements, ranked: ranks.haiku!.ranked },
-    });
-    log(`compare: ${path.relative(process.cwd(), compare)}`);
-  }
   log(
     `cost: ${cost.scrapeCreatorsCredits} SC credits · Jev $${cost.jevUsd.toFixed(4)} · Haiku $${cost.haikuUsd.toFixed(4)} · interpret $${cost.interpretUsd.toFixed(4)} · total $${(cost.jevUsd + cost.haikuUsd + cost.interpretUsd).toFixed(4)}`,
   );
