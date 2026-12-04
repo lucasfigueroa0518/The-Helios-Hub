@@ -188,8 +188,8 @@ svg.i { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stro
 
 .view { max-width:1320px; margin:0 auto; padding:24px 24px 120px; }
 .post { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 6fr); gap:32px; align-items:start; }
-.stage { margin:0; height:clamp(320px, calc(100vh - 300px), 660px); display:grid; place-items:center; overflow:hidden; background:var(--sunken); border:1px solid var(--line); border-radius:12px; cursor:pointer; }
-.stage img { display:block; max-width:100%; max-height:100%; object-fit:contain; }
+.stage { position:relative; margin:0; height:clamp(320px, calc(100vh - 300px), 660px); display:grid; place-items:center; overflow:hidden; background:var(--sunken); border:1px solid var(--line); border-radius:12px; cursor:pointer; }
+.stage img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; }
 .stage .empty { color:var(--subtle); font-size:12px; }
 .film { display:flex; gap:6px; margin-top:8px; overflow-x:auto; padding:3px; }
 .frame { flex:none; width:44px; height:55px; padding:0; overflow:hidden; border:1px solid var(--line); border-radius:6px; background:var(--sunken); cursor:pointer; opacity:.6; transition:opacity .15s var(--ease); }
