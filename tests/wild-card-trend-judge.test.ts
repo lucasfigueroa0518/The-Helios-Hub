@@ -281,11 +281,17 @@ test('rank: every gate, and the 0.35–0.65 band fails closed', () => {
 
   const photo = { format: 'photo' as const, ageDays: 3 };
   assert.equal(evaluateGates(judgement('x'), photo).failedGate, null, 'off_5 and truth_claims are flags, not gates');
-  for (const key of ['off_1', 'off_2', 'off_3', 'off_4', 'off_6', 'off_7', 'rights_repost']) {
+  for (const key of ['off_1', 'off_2', 'off_3', 'off_6', 'off_7']) {
     assert.equal(evaluateGates(judgement('x', { [key]: 0.9 }), photo).failedGate, key);
     const unsure = evaluateGates(judgement('x', { [key]: 0.5 }), photo);
     assert.equal(unsure.failedGate, key);
     assert.equal(unsure.gates[key], 'unsure');
+  }
+  // The private-person and reposting gates are weak bars: only a near-certain yes cuts.
+  for (const key of ['off_4', 'rights_repost']) {
+    assert.equal(evaluateGates(judgement('x', { [key]: 0.95 }), photo).failedGate, key);
+    assert.equal(evaluateGates(judgement('x', { [key]: 0.9 }), photo).failedGate, null);
+    assert.equal(evaluateGates(judgement('x', { [key]: 0.5 }), photo).gates[key], 'pass');
   }
   // speaking gates reels only
   assert.equal(evaluateGates(judgement('x', { speaking: 0.9 }), photo).failedGate, null);

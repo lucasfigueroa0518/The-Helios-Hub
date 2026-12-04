@@ -11,7 +11,7 @@ import { TEMPLATE_CATALOG } from '@/lib/memes/catalog';
 import type { Format } from '../types';
 
 /** Bump when any wording, key or option rule changes; logged with every judgement. */
-export const QUESTION_SET_VERSION = 'wc-judge-2026-12-04.3';
+export const QUESTION_SET_VERSION = 'wc-judge-2026-12-04.4';
 
 export type QuestionKind = 'score' | 'yesno' | 'choice';
 
@@ -128,8 +128,8 @@ const RIGHTS: JudgeQuestion = {
   key: 'rights_repost',
   kind: 'yesno',
   group: 'gate',
-  label: "Would need reposting someone's original art or photo",
-  text: "Would making our version require reposting a specific original artwork or photograph someone else made, because neither our tools nor a public source could stand in for it? Borrowing its idea, format or look is remaking it, and a news or press photo, a logo or a screenshot can come from a public source.",
+  label: "Only works by reposting someone's art or photo",
+  text: "Is this post's whole value one specific artwork or photograph someone else made, so that our version would be worthless without reposting that exact piece? Answer no whenever our version could carry the same idea with any other image: our own design, a different photo, a stock or press photo, a screenshot or a logo. Borrowing the post's idea, format, joke or look is remaking it, never reposting. Most posts are a clear no; answer yes only when you are certain.",
 };
 
 /** One per off-limits rule, in the order of content-strategy.md. off_5 is a flag, not a gate. */
@@ -137,7 +137,7 @@ const OFF_LIMITS: JudgeQuestion[] = [
   { label: 'Mocks someone or punches down', text: 'Does the post mock a person for who they are or punch down at people a story hurts?' },
   { label: 'Takes a partisan political side', text: 'Does the post take a partisan political side?' },
   { label: 'Jokes about violence, death, crime victims or sex', text: 'Does the post joke about violence, weapons, death, crime victims or sex?' },
-  { label: 'Our version would show a private person', text: "Would our version of this post have to name or show a private person? Public figures, companies, products and the creator who posted it don't count." },
+  { label: 'Our version needs a private person', text: "Would our version be impossible to make without naming or showing one specific private individual: an ordinary person with no public life, who never chose an audience? Anyone with a public role or audience is not private: executives, founders, politicians, celebrities, creators, journalists, the person who posted it, and anyone in the news. Neither is the subject of a meme or a widely shared image, nor a person our version could leave out or replace. Most posts are a clear no; answer yes only when you are certain." },
   { label: 'Makes a claim about a real person or company (flag)', text: 'Does the post make a claim about a real person or company that would need checking?' },
   { label: "Reads as an unpaid ad", text: "Does the post read as an unpaid ad for someone else's product?" },
   { label: 'Built on a death or tragedy', text: 'Is the post built on a death or tragedy?' },

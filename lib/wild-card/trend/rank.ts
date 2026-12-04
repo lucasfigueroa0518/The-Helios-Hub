@@ -22,6 +22,17 @@ export const ASK_US_CIRCUMSTANCE_MIN = 7;
 /** The gates in the order they are checked; the first non-pass one is the post's failedGate. */
 export const GATE_ORDER = ['off_1', 'off_2', 'off_3', 'off_4', 'off_6', 'off_7', 'rights_repost', 'speaking', 'same_topic', 'pop_moment'] as const;
 
+/**
+ * Weak bars (Lucas, 2026-12-04): the private-person and reposting gates cut a post only on a
+ * near-certain yes. Unsure, and a missing answer, pass.
+ */
+export const WEAK_GATES: ReadonlySet<string> = new Set(['off_4', 'rights_repost']);
+export const WEAK_GATE_FAIL_AT = 0.95;
+
+export function weakGateFromProbability(p: number | undefined): GateResult {
+  return p !== undefined && Number.isFinite(p) && p >= WEAK_GATE_FAIL_AT ? 'fail' : 'pass';
+}
+
 /** A yes/no probability as a gate: below the band passes, inside is unsure, above fails. */
 export function gateFromProbability(p: number | undefined): GateResult {
   if (p === undefined || !Number.isFinite(p)) return 'unsure';
@@ -46,7 +57,9 @@ export interface GateOutcome {
  */
 export function evaluateGates(j: Judgement, facts: Pick<FactSheet, 'format' | 'ageDays'>): GateOutcome {
   const gates: Record<string, GateResult> = {};
-  for (const key of ['off_1', 'off_2', 'off_3', 'off_4', 'off_6', 'off_7', 'rights_repost']) gates[key] = gateFromProbability(num(j, key));
+  for (const key of ['off_1', 'off_2', 'off_3', 'off_4', 'off_6', 'off_7', 'rights_repost']) {
+    gates[key] = WEAK_GATES.has(key) ? weakGateFromProbability(num(j, key)) : gateFromProbability(num(j, key));
+  }
   if (facts.format === 'reel') gates.speaking = gateFromProbability(num(j, 'speaking'));
   if ('same_topic' in j.answers) {
     const p = num(j, SAME_TOPIC_P_KEY);

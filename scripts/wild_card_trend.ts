@@ -73,8 +73,8 @@ const { values: args } = parseArgs({
     redo: { type: 'string' },
     /** Re-judge only the posts a judge failed on, merging into its checkpoint. */
     'retry-failed': { type: 'boolean', default: false },
-    judges: { type: 'string', default: 'jev,haiku' },
-    decider: { type: 'string', default: 'jev' },
+    judges: { type: 'string', default: 'haiku' },
+    decider: { type: 'string', default: 'haiku' },
     top: { type: 'string', default: '50' },
     picks: { type: 'string', default: '15' },
     'sc-credits': { type: 'string', default: '0' },
@@ -207,10 +207,17 @@ function liveCreate(): MessagesCreate {
   return (params) => client.messages.stream(params).finalMessage();
 }
 
-function requireCap(stage: string, quote: string): void {
+/**
+ * A paid stage runs only with a cap, and only when what is already spent plus the stage's own
+ * estimate fits under it. The per-call check alone lets parallel calls run past the cap.
+ */
+function requireCap(stage: string, quote: string, estimateUsd: number, spentUsd: number): void {
   if (stub) return;
   if (!(CAP_USD > 0)) {
     throw new Error(`${stage} calls paid models (${quote}). Re-run with --cap-usd <approved dollars>; nothing was spent.`);
+  }
+  if (spentUsd + estimateUsd > CAP_USD) {
+    throw new Error(`${stage} (${quote}) would take spend to about $${(spentUsd + estimateUsd).toFixed(2)}, over the $${CAP_USD.toFixed(2)} cap; nothing more was spent.`);
   }
   log(`${stage}: ${quote}; cap $${CAP_USD.toFixed(2)} across all model calls`);
 }
@@ -476,13 +483,13 @@ async function main(): Promise<void> {
   for (const judge of judges) {
     const name = `judge-${judge}`;
     if (shouldRun('judge', cp(name))) {
-      requireCap(`judge ${judge}`, `${t.posts.length} posts, about $${(t.posts.length * JUDGE_ESTIMATE_USD[judge]).toFixed(2)}`);
+      requireCap(`judge ${judge}`, `${t.posts.length} posts, about $${(t.posts.length * JUDGE_ESTIMATE_USD[judge]).toFixed(2)}`, t.posts.length * JUDGE_ESTIMATE_USD[judge], tally.costUsd);
       await save(name, (judged[judge] = await stageJudge(judge, t, tally)));
     } else {
       const prior = await load<JudgeOut>(name);
       const failed = new Set(prior.failures.map((f) => f.postId));
       if (args['retry-failed'] && failed.size) {
-        requireCap(`judge ${judge} (retry)`, `${failed.size} posts, about $${(failed.size * JUDGE_ESTIMATE_USD[judge]).toFixed(3)}`);
+        requireCap(`judge ${judge} (retry)`, `${failed.size} posts, about $${(failed.size * JUDGE_ESTIMATE_USD[judge]).toFixed(3)}`, failed.size * JUDGE_ESTIMATE_USD[judge], tally.costUsd);
         const again = await stageJudge(judge, t, tally, failed);
         const answered = new Set(again.judgements.map((j) => j.postId));
         await save(name, (judged[judge] = {
@@ -524,7 +531,8 @@ async function main(): Promise<void> {
   const carded = new Set(interp.cards.map((c) => c.postId));
   const missing = pickedIds.filter((id) => !carded.has(id));
   if (missing.length) {
-    requireCap('interpret', `${missing.length} cards on ${args['interpret-model']}${effort ? ` (${effort})` : ''}, about $${(missing.length * (effort === 'low' ? 0.06 : 0.09)).toFixed(2)}`);
+    const cardEstimate = missing.length * (effort === 'low' ? 0.06 : 0.09);
+    requireCap('interpret', `${missing.length} cards on ${args['interpret-model']}${effort ? ` (${effort})` : ''}, about $${cardEstimate.toFixed(2)}`, cardEstimate, tally.costUsd);
     const fresh = await stageInterpret(t, decided, judged[decider]!, tally, new Set(missing));
     interp = {
       cards: [...interp.cards, ...fresh.cards],
