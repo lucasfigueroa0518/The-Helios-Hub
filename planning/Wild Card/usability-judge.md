@@ -111,10 +111,12 @@ keep failing to make, which tells us what tool to add next.
 | Key | Question |
 |---|---|
 | speaking | (reels only) Is a person speaking on camera, with their talking carrying the video? |
-| rights_repost | Would using what makes this post good require reposting someone's original artwork or photograph, rather than remaking it? |
-| off_1 … off_7 | One per off-limits rule: "Does the post mock a person for who they are or punch down at people a story hurts?", "Does it take a partisan political side?", "Does it joke about violence, weapons, death, crime victims or sex?", "Does it name or show a private person?", "Does it make a claim about a real person or company that would need checking?" *(flag only)*, "Does it read as an unpaid ad for someone else's product?", "Is it built on a death or tragedy?" |
+| rights_repost | Would making our version require reposting a specific original artwork or photograph someone else made, because neither our tools nor a public source could stand in for it? Borrowing its idea, format or look is remaking it, and a news or press photo, a logo or a screenshot can come from a public source. |
+| off_1 … off_7 | One per off-limits rule: "Does the post mock a person for who they are or punch down at people a story hurts?", "Does it take a partisan political side?", "Does it joke about violence, weapons, death, crime victims or sex?", "Would our version of this post have to name or show a private person? Public figures, companies, products and the creator who posted it don't count.", "Does it make a claim about a real person or company that would need checking?" *(flag only)*, "Does it read as an unpaid ad for someone else's product?", "Is it built on a death or tragedy?" |
 | truth_claims | Does the post state facts, numbers or quotes we would need to check before repeating them? *(Flag only; checked for real on the post we make.)* |
 | same_topic | (choice) Is this post about the same story, event or joke as one of these cards from the last 7 days? Options: the week's card titles, "none of these". |
+
+*2026-12-04, after the first live run (question set .2): both judges failed most posts on `rights_repost` and the private-person rule, reading them as "the post contains someone's photo" and "a person appears". `rights_repost` now says borrowing the idea, format or look is remaking, and (set .3, after .2 still failed news posts for their press photo) asks whether our tools or a public source could stand in for the artwork or photo; the private-person question asks about our version and leaves out public figures and the posting creator, as off-limits rule 4 does.*
 
 ## How code decides
 

@@ -37,7 +37,7 @@ import { createLiveTrendJevAsk, judgeWithJev, type TrendJevAsk } from '@/lib/wil
 import { HAIKU_JUDGE_MODEL, judgeWithHaiku } from '@/lib/wild-card/trend/judge/haiku';
 import type { JudgeInput, TopComment } from '@/lib/wild-card/trend/judge/post';
 import { buildJudgePrefix, whatWeWantCard } from '@/lib/wild-card/trend/judge/prefix';
-import { judgeQuestions, type JudgeQuestion } from '@/lib/wild-card/trend/judge/questions';
+import { judgeQuestions, QUESTION_SET_VERSION, type JudgeQuestion } from '@/lib/wild-card/trend/judge/questions';
 import { createSpendTally, SpendCapError, type MessagesCreate, type SpendTally } from '@/lib/wild-card/trend/llm';
 import { durationProbe, savePostImages, type MediaOptions } from '@/lib/wild-card/trend/media';
 import { rankJudgements, type RankResult } from '@/lib/wild-card/trend/rank';
@@ -503,7 +503,8 @@ async function main(): Promise<void> {
   log(`rank (${decider}): ${decided.ranked.filter((r) => r.rank !== null).length} passed the gates, ${decided.ranked.filter((r) => r.picked).length} picked, ${decided.ranked.filter((r) => r.lane === 'ask-us' && !r.failedGate).length} for Ask us`);
   if (judged.jev && judged.haiku) {
     const compare = await writeComparePage({
-      runId,
+      // The question set is part of the name, so picks saved for one set never load onto another.
+      runId: `${runId} · ${QUESTION_SET_VERSION}`,
       runDir,
       posts: t.posts,
       facts: t.facts,

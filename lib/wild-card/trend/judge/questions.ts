@@ -11,7 +11,7 @@ import { TEMPLATE_CATALOG } from '@/lib/memes/catalog';
 import type { Format } from '../types';
 
 /** Bump when any wording, key or option rule changes; logged with every judgement. */
-export const QUESTION_SET_VERSION = 'wc-judge-2026-12-04.1';
+export const QUESTION_SET_VERSION = 'wc-judge-2026-12-04.3';
 
 export type QuestionKind = 'score' | 'yesno' | 'choice';
 
@@ -129,7 +129,7 @@ const RIGHTS: JudgeQuestion = {
   kind: 'yesno',
   group: 'gate',
   label: "Would need reposting someone's original art or photo",
-  text: "Would using what makes this post good require reposting someone's original artwork or photograph, rather than remaking it?",
+  text: "Would making our version require reposting a specific original artwork or photograph someone else made, because neither our tools nor a public source could stand in for it? Borrowing its idea, format or look is remaking it, and a news or press photo, a logo or a screenshot can come from a public source.",
 };
 
 /** One per off-limits rule, in the order of content-strategy.md. off_5 is a flag, not a gate. */
@@ -137,7 +137,7 @@ const OFF_LIMITS: JudgeQuestion[] = [
   { label: 'Mocks someone or punches down', text: 'Does the post mock a person for who they are or punch down at people a story hurts?' },
   { label: 'Takes a partisan political side', text: 'Does the post take a partisan political side?' },
   { label: 'Jokes about violence, death, crime victims or sex', text: 'Does the post joke about violence, weapons, death, crime victims or sex?' },
-  { label: 'Names or shows a private person', text: 'Does the post name or show a private person?' },
+  { label: 'Our version would show a private person', text: "Would our version of this post have to name or show a private person? Public figures, companies, products and the creator who posted it don't count." },
   { label: 'Makes a claim about a real person or company (flag)', text: 'Does the post make a claim about a real person or company that would need checking?' },
   { label: "Reads as an unpaid ad", text: "Does the post read as an unpaid ad for someone else's product?" },
   { label: 'Built on a death or tragedy', text: 'Is the post built on a death or tragedy?' },
