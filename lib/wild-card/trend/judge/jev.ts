@@ -33,20 +33,26 @@ export type TrendJevAsk = (request: SystemOneRequest<Questions>, meta: JevMeta) 
  * Live Jev for a runner. The client is built on the first call, so importing this module never
  * needs TYPESAFE_API_KEY and tests never reach the API.
  */
+/** TypeSafe's opt-in for images (SDK README, Images). */
+export const JEV_IMAGE_HEADERS = { 'TypeSafe-Danger-Zone-Images': 'true' } as const;
+
 export function createLiveTrendJevAsk(config: ConstructorParameters<typeof TypeSafeClient>[0] = {}): TrendJevAsk {
   let client: TypeSafeClient | null = null;
   return async (request) => {
-    client ??= new TypeSafeClient(config);
+    // Images are an opt-in API feature: without this header every request with images is a 400.
+    client ??= new TypeSafeClient({ ...config, defaultHeaders: { ...JEV_IMAGE_HEADERS, ...config.defaultHeaders } });
     const res = await client.systemOne(request);
     return res as unknown as JevRawResult;
   };
 }
 
 /** Score rubric: Jev scores index from 0, so index 0 is "1" and index 9 is "10". */
-function scoreCriteria(q: JudgeQuestion): [string, string, ...(string | null)[]] {
+function scoreCriteria(q: JudgeQuestion): [string, string, ...string[]] {
   const scale = q.scale ?? { low: 'Lowest', high: 'Highest' };
-  const middle: null[] = Array.from({ length: 8 }, () => null);
-  return [`1: ${scale.low}`, ...middle, `10: ${scale.high}`] as unknown as [string, string, ...(string | null)[]];
+  // The SDK types allow null for an undescribed point, but the live API answers 422: every point
+  // needs a string, so the middle points are their numbers.
+  const middle = Array.from({ length: 8 }, (_, i) => String(i + 2));
+  return [`1: ${scale.low}`, `2`, ...middle.slice(1), `10: ${scale.high}`];
 }
 
 /** The question set as System One questions, keyed like the Haiku schema. */
