@@ -227,6 +227,8 @@ async function stageCollect(): Promise<CollectOut> {
 
 async function stageTop(c: CollectOut): Promise<TopOut> {
   const now = new Date(c.nowIso);
+  const metaBefore = metaClient?.calls() ?? 0;
+  const scBefore = scClient?.spent() ?? 0;
   const rejections: Rejection[] = [];
   const store: TrendStore = await loadStore(storePath);
   const counts: StageCount[] = [
@@ -303,8 +305,8 @@ async function stageTop(c: CollectOut): Promise<TopOut> {
     comments,
     rejections,
     stageCounts: counts,
-    scCredits: c.stats.scCredits + (client ? client.spent() : 0),
-    metaCalls: c.stats.metaCalls + (metaClient ? metaClient.calls() : 0),
+    scCredits: c.stats.scCredits + (client ? client.spent() - scBefore : 0),
+    metaCalls: c.stats.metaCalls + (metaClient ? metaClient.calls() - metaBefore : 0),
   };
 }
 
