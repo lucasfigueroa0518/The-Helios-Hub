@@ -71,6 +71,8 @@ const { values: args } = parseArgs({
     stub: { type: 'boolean', default: false },
     until: { type: 'string', default: 'report' },
     redo: { type: 'string' },
+    /** Re-judge only the posts a judge failed on, merging into its checkpoint. */
+    'retry-failed': { type: 'boolean', default: false },
     judges: { type: 'string', default: 'jev,haiku' },
     decider: { type: 'string', default: 'jev' },
     top: { type: 'string', default: '50' },
@@ -362,7 +364,14 @@ function inputs(t: TopOut): JudgeInput[] {
   return t.posts.map((post, i) => ({ post, facts: t.facts[i], images: t.images[i], comments: t.comments[post.id] ?? [] }));
 }
 
-async function stageJudge(judge: JudgeName, t: TopOut, tally: SpendTally): Promise<JudgeOut> {
+/**
+ * Jev's input limit: a post with 8–10 full-size slides runs past it (400 max_tokens_exceeded). Five
+ * images is what a reel sends (its frames) and always fits, so a long carousel shows Jev its first
+ * five slides. Haiku still sees every slide.
+ */
+const JEV_MAX_IMAGES = 5;
+
+async function stageJudge(judge: JudgeName, t: TopOut, tally: SpendTally, only?: ReadonlySet<string>): Promise<JudgeOut> {
   const prefix = buildJudgePrefix();
   const failures: Failure[] = [];
   const judgements: Judgement[] = [];
@@ -376,7 +385,7 @@ async function stageJudge(judge: JudgeName, t: TopOut, tally: SpendTally): Promi
     try {
       const j =
         judge === 'jev'
-          ? await judgeWithJev(input, { ask: liveAsk ?? stubJevAsk(questions, input.post.id), prefix, questions, tally, capUsd: CAP_USD, baseDir: runDir })
+          ? await judgeWithJev({ ...input, images: { ...input.images, files: input.images.files.slice(0, JEV_MAX_IMAGES) } }, { ask: liveAsk ?? stubJevAsk(questions, input.post.id), prefix, questions, tally, capUsd: CAP_USD, baseDir: runDir })
           : await judgeWithHaiku(input, { create: create!, prefix, questions, tally, capUsd: CAP_USD, baseDir: runDir });
       judgements.push(j);
     } catch (e) {
@@ -385,7 +394,7 @@ async function stageJudge(judge: JudgeName, t: TopOut, tally: SpendTally): Promi
     }
   };
 
-  const all = inputs(t);
+  const all = inputs(t).filter((i) => !only || only.has(i.post.id));
   // The first call runs alone: for Haiku it writes the cached prefix; for both it shows the real
   // per-post price before the rest go out. Far above the estimate (e.g. Jev billing per question)
   // stops the stage here.
@@ -403,8 +412,10 @@ async function stageJudge(judge: JudgeName, t: TopOut, tally: SpendTally): Promi
   return { judgements, failures };
 }
 
-async function stageInterpret(t: TopOut, decided: RankResult, judged: JudgeOut, tally: SpendTally): Promise<InterpretOut> {
-  const picked = decided.ranked.filter((r) => r.picked).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
+async function stageInterpret(t: TopOut, decided: RankResult, judged: JudgeOut, tally: SpendTally, only?: ReadonlySet<string>): Promise<InterpretOut> {
+  const picked = decided.ranked
+    .filter((r) => r.picked && (!only || only.has(r.postId)))
+    .sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
   const system = buildInterpretSystem(parseCardRules(loadInterpretSpec()), whatWeWantCard());
   const create = stub ? stubCreate() : liveCreate();
   const byPost = new Map(inputs(t).map((i) => [i.post.id, i]));
@@ -467,7 +478,19 @@ async function main(): Promise<void> {
     if (shouldRun('judge', cp(name))) {
       requireCap(`judge ${judge}`, `${t.posts.length} posts, about $${(t.posts.length * JUDGE_ESTIMATE_USD[judge]).toFixed(2)}`);
       await save(name, (judged[judge] = await stageJudge(judge, t, tally)));
-    } else judged[judge] = await load<JudgeOut>(name);
+    } else {
+      const prior = await load<JudgeOut>(name);
+      const failed = new Set(prior.failures.map((f) => f.postId));
+      if (args['retry-failed'] && failed.size) {
+        requireCap(`judge ${judge} (retry)`, `${failed.size} posts, about $${(failed.size * JUDGE_ESTIMATE_USD[judge]).toFixed(3)}`);
+        const again = await stageJudge(judge, t, tally, failed);
+        const answered = new Set(again.judgements.map((j) => j.postId));
+        await save(name, (judged[judge] = {
+          judgements: [...prior.judgements.filter((j) => !answered.has(j.postId)), ...again.judgements],
+          failures: again.failures,
+        }));
+      } else judged[judge] = prior;
+    }
   }
   if (until === 'judge') return;
 
@@ -492,12 +515,25 @@ async function main(): Promise<void> {
   }
   if (until === 'rank') return;
 
-  let interp: InterpretOut;
-  if (shouldRun('interpret', cp('cards'))) {
-    const n = decided.ranked.filter((r) => r.picked).length;
-    requireCap('interpret', `${n} cards on ${args['interpret-model']}${effort ? ` (${effort})` : ''}, about $${(n * (effort === 'low' ? 0.06 : 0.09)).toFixed(2)}`);
-    await save('cards', (interp = await stageInterpret(t, decided, judged[decider]!, tally)));
-  } else interp = await load<InterpretOut>('cards');
+  // Cards are kept per post: a re-rank writes cards only for picks that have none yet.
+  let interp: InterpretOut = shouldRun('interpret', cp('cards'))
+    ? { cards: [], failures: [], costUsd: 0 }
+    : await load<InterpretOut>('cards');
+  const pickedIds = decided.ranked.filter((r) => r.picked).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9)).map((r) => r.postId);
+  const carded = new Set(interp.cards.map((c) => c.postId));
+  const missing = pickedIds.filter((id) => !carded.has(id));
+  if (missing.length) {
+    requireCap('interpret', `${missing.length} cards on ${args['interpret-model']}${effort ? ` (${effort})` : ''}, about $${(missing.length * (effort === 'low' ? 0.06 : 0.09)).toFixed(2)}`);
+    const fresh = await stageInterpret(t, decided, judged[decider]!, tally, new Set(missing));
+    interp = {
+      cards: [...interp.cards, ...fresh.cards],
+      failures: [...interp.failures.filter((f) => !missing.includes(f.postId)), ...fresh.failures],
+      costUsd: interp.costUsd + fresh.costUsd,
+    };
+  }
+  await save('cards', interp);
+  const pickOrder = new Map(pickedIds.map((id, i) => [id, i]));
+  const shownCards = interp.cards.filter((c) => pickOrder.has(c.postId)).sort((a, b) => pickOrder.get(a.postId)! - pickOrder.get(b.postId)!);
   if (until === 'interpret') return;
 
   const sum = (js: Judgement[] | undefined) => (js ?? []).reduce((s, j) => s + j.costUsd, 0);
@@ -515,7 +551,7 @@ async function main(): Promise<void> {
     { stage: `judged (${decider})`, count: judgedCount },
     { stage: 'passed the gates', count: decided.ranked.filter((r) => r.rank !== null).length },
     { stage: 'picked', count: decided.ranked.filter((r) => r.picked).length },
-    { stage: 'cards', count: interp.cards.length },
+    { stage: 'cards', count: shownCards.length },
   ];
   const failures = [...Object.values(judged).flatMap((j) => j!.failures), ...interp.failures];
 
@@ -529,7 +565,7 @@ async function main(): Promise<void> {
     images: t.images,
     judgements: Object.values(judged).flatMap((j) => j!.judgements),
     ranked: decided.ranked,
-    cards: interp.cards,
+    cards: shownCards,
     cost,
     failures,
   });
