@@ -294,3 +294,13 @@ doesn't.
   can carry v1. Discovery can be added later when the ideas start to feel repetitive.
 - **Cheapest discovery path:** Meta's free hashtag `top_media` for photos and carousels,
   plus ScrapeCreators hashtag search as a paid extra at about $0.002 per search.
+
+## Access check (2026-12-04, at build)
+
+- **Business Discovery works** on our app (tested on @duolingo): followers, per-post likes,
+  comments, type and timestamp come back. Watchlist pulls are free.
+- **Hashtag search is blocked:** Meta answers "(#10) To use 'Instagram Public Content Access',
+  your use of this endpoint must be reviewed and approved by Facebook." Until the app passes that
+  review, the 20 niche hashtags run through ScrapeCreators' hashtag search instead (~20 credits
+  a night).
+- **ScrapeCreators:** 16 credits left; a full night needs ~150. The 25k pack is still to buy.

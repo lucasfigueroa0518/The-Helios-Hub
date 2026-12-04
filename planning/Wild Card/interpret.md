@@ -49,10 +49,12 @@ rejects a card with an empty field.
   buried in a month of material.
 - Thumbs also feed the scoring check after ~2 weeks (`scoring.md` §Tuning).
 
-## Open (Lucas's call)
+## Decided (2026-12-04)
 
-1. Pull the top ~20 comments for each interpreted post (~$0.03 a night)? *Rec: yes.*
-2. What a thumb does. *Rec:* thumbs up keeps the card as a lasting reference and the ideator
-   leans on it; thumbs down removes it and saves it as a "don't copy this" example the
-   ideator also reads.
-3. How long cards stay. *Rec:* rolling 30 days; thumbs-up cards stay until you remove them.
+Lucas said to go ahead on the build (steps 1–4) with these recommendations standing; any of them
+can change after the first run.
+
+1. **Comments:** yes, the top ~20 per post (also read by Jev at 50→15, `usability-judge.md`).
+2. **Thumbs:** thumbs up keeps the card as a lasting reference the ideator leans on; thumbs down
+   removes it and saves it as a "don't copy this" example the ideator also reads.
+3. **Retention:** rolling 30 days; thumbs-up cards stay until removed.

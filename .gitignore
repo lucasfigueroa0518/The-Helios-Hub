@@ -105,3 +105,6 @@ explainers/design/sfx/inbox/*
 explainers/design/sfx/dropins
 explainers/design/sfx/.ingest-cache.json
 explainers/design/sfx/tools/*/
+
+# Wild Card trend node: local run folders (media, judge answers, reports)
+.wild-card/
