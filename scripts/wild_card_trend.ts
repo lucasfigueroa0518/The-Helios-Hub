@@ -23,7 +23,7 @@ import { parseArgs } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
 import { loadEnvConfig } from '@next/env';
 
-import { collect, completeCarousel } from '@/lib/wild-card/trend/collect';
+import { collect, completeCarousel, dedupePosts } from '@/lib/wild-card/trend/collect';
 import { writeComparePage } from '@/lib/wild-card/trend/compare';
 import { buildFactSheet } from '@/lib/wild-card/trend/facts';
 import {
@@ -83,6 +83,8 @@ const { values: args } = parseArgs({
     effort: { type: 'string' },
     concurrency: { type: 'string', default: '4' },
     store: { type: 'string' },
+    /** Reuse the watchlist posts another run already pulled (when Meta's hourly limit is spent). */
+    'watchlist-from': { type: 'string' },
   },
 });
 
@@ -226,6 +228,30 @@ async function stageCollect(): Promise<CollectOut> {
       stats: { fetched: candidates.length, unique: candidates.length, scCredits: 0, metaCalls: 0 },
     };
   }
+  const from = args['watchlist-from'];
+  if (from) {
+    // Watchlist from an earlier pull (same night), search lanes fresh. Meta is not called at all,
+    // so search owners get no follower lookups and score against their lane on raw engagement.
+    const prev = JSON.parse(readFileSync(path.resolve('.wild-card', 'runs', from, 'collect.json'), 'utf8')) as CollectOut;
+    const watch = prev.candidates.filter((p) => p.source === 'watchlist');
+    const res = await collect({ storePath, now, meta: null, sc: sc(), log });
+    const candidates = dedupePosts([...watch, ...res.candidates]);
+    log(`collect: ${watch.length} watchlist posts from ${from} + ${res.stats.fetched} from search (${res.stats.scCredits} credits) → ${candidates.length} candidates`);
+    return {
+      nowIso: now.toISOString(),
+      night: res.night,
+      candidates,
+      baselines: { ...prev.baselines, ...res.baselines },
+      failures: [...prev.failures, ...res.failures],
+      stats: {
+        fetched: prev.stats.fetched + res.stats.fetched,
+        unique: candidates.length,
+        scCredits: res.stats.scCredits,
+        metaCalls: prev.stats.metaCalls,
+        byLane: { ...prev.stats.byLane, ...res.stats.byLane },
+      },
+    };
+  }
   const res = await collect({ storePath, now, meta: meta(), sc: sc(), log });
   log(`collect: ${res.stats.fetched} fetched, ${res.candidates.length} new candidates, ${res.stats.scCredits} credits, ${res.stats.metaCalls} Meta calls`);
   return {
@@ -277,7 +303,7 @@ async function stageTop(c: CollectOut): Promise<TopOut> {
   for (const candidate of walk.passed) {
     if (posts.length >= TOP) break;
     try {
-      const full = stub ? candidate : await completeCarousel(candidate, { meta: meta(), sc: sc(), allowScPostInfo: true, log });
+      const full = stub ? candidate : await completeCarousel(candidate, { meta: args['watchlist-from'] ? null : meta(), sc: sc(), allowScPostInfo: true, log });
       const saved = await savePostImages(full, mediaOpts);
       if (!saved.images.files.length) {
         rejections.push({ postId: candidate.id, stage: 'media', reason: 'no-images', detail: saved.errors.join('; ') });
