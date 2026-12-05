@@ -50,9 +50,12 @@ post type to a look.
 - **Guidance never outweighs the output.** A long rulebook on a 20-word line confuses the model
   and makes the line worse.
 - **Short on-image copy** (a few words, a sentence or two): the writer gets a short checklist
-  distilled from humanizer, only the tells that can happen at that length.
-- **Prose** (captions, carousel body text, narration): written first, then a separate humanizer
-  pass as its own call with the full rules. Never stacked into the writing prompt.
+  distilled from humanizer, only the tells that can happen at that length. Its one home:
+  `lib/wild-card/copy/short-copy.ts`. The hook arrives final in the brief (ideator.md decision 19);
+  the generator uses it as written.
+- **Prose:** the writing node writes with the taste of our own posts' writing. A separate
+  humanizer pass (its own call, full rules, never stacked into the writing prompt) runs only
+  rarely, on longer, more complete prose (Lucas, 2026-12-05; generator.md G6).
 - **Captions** use the page's shared caption voice (`lib/social/captions`,
   `planning/Caption Voice/PLAN.md`); Wild Card doesn't get its own.
 - **Borrowed taste:** when a voice is borrowed on purpose from the inspiring post, the pass leaves
@@ -63,4 +66,5 @@ post type to a look.
 When the inspiring post's look is what carried it and a pillar look also applies, **borrow the
 trick**: take the device that carried it (the structure, the format, the visual trick) and render
 it with our identity marks (durable assets, palette, type). When the look itself is the trick (a
-fake app screen, a well-known template), the trick stays faithful and our marks stay light.
+fake app screen, a well-known template), the post leans into that look while still using our
+colors and type, and our marks stay light (Lucas, 2026-12-05; generator.md G18).
