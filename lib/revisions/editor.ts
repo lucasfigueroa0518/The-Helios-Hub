@@ -92,7 +92,8 @@ function systemPrompt(d: ContentTypeDescription): string {
 
 function userMessage(input: EditorInput): string {
   const lines = input.snapshot.parts.map((p) => {
-    const bits = [`[${p.ref.kind} ${p.ref.key}]`];
+    // The exact part object to copy into a change, so the key is never mistaken for "kind key".
+    const bits = [`part ${JSON.stringify({ kind: p.ref.kind, key: p.ref.key })}`];
     if (p.text !== undefined) bits.push(`text: ${JSON.stringify(p.text)}`);
     if (p.photoUrl) bits.push(`photo: ${p.photoUrl}${p.photoCredit ? ` (credit: ${p.photoCredit})` : ''}`);
     if (p.color) bits.push(`color: ${p.color}`);
@@ -129,6 +130,14 @@ function parseJson(text: string): unknown {
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const isCategory = (v: unknown): v is ErrorCategory => typeof v === 'string' && (ERROR_CATEGORIES as readonly string[]).includes(v);
 
+/** The post's part, also when the model wrote the key with its kind in front ("story 5" for story 5). */
+function findPart(snap: PostSnapshot, kind: string, key: string): PostSnapshot['parts'][number] | undefined {
+  const k = kind.trim();
+  let bare = key.trim();
+  if (bare.toLowerCase().startsWith(`${k.toLowerCase()} `)) bare = bare.slice(k.length + 1).trim();
+  return snap.parts.find((p) => p.ref.kind === k && (p.ref.key === key || p.ref.key === bare));
+}
+
 type Validated = { changes: PlannedChange[]; skipped: Skipped[] } | { question: string };
 
 /** Keeps every valid change; an invalid one becomes a skipped item with a plain reason, never a question. */
@@ -150,7 +159,7 @@ export function validatePlan(raw: unknown, d: ContentTypeDescription, snap: Post
     if (!c || typeof c !== 'object') continue;
     const what = isStr(c.instruction) ? c.instruction.trim() : 'a change';
     const part = c.part as Record<string, unknown> | undefined;
-    const found = part && isStr(part.kind) && isStr(part.key) ? snap.parts.find((p) => p.ref.kind === part.kind && p.ref.key === part.key) : undefined;
+    const found = part && isStr(part.kind) && isStr(part.key) ? findPart(snap, part.kind, part.key) : undefined;
     if (!found) {
       skipped.push({ what, why: 'That part isn’t in this post.' });
       continue;

@@ -30,6 +30,13 @@ const change = (key: string, o: Record<string, unknown> = {}) => ({
   ...o,
 });
 
+test('a key written with its kind in front ("slide 3") still finds the part', () => {
+  const v = validatePlan({ status: 'ok', changes: [change('slide 3'), change('Slide 4', { fixKind: 'photo' })] }, desc, snap);
+  assert.ok('changes' in v);
+  assert.deepEqual(v.changes.map((c) => c.interpretation.part.key), ['3', '4']);
+  assert.deepEqual(v.skipped, []);
+});
+
 test('every valid change is kept, in order, with its error labels', () => {
   const v = validatePlan({ status: 'ok', changes: [change('2'), change('4', { fixKind: 'photo', stageTag: 'photo', errorCategory: 'photo_missing', args: { hint: 'Nvidia servers' } })] }, desc, snap);
   assert.ok('changes' in v);
@@ -92,7 +99,7 @@ test('planEdits: Sonnet, the static system block cached, the post and conversati
     assert.match(sys.map((b) => b.text).join(''), /Make EVERY change the person asked for/);
     assert.match(sys.map((b) => b.text).join(''), /photo: args\.hint names the subject\./);
     const user = String(calls[0].messages[0].content);
-    assert.match(user, /\[slide 2\] \| text: "headline 2"/);
+    assert.match(user, /part \{"kind":"slide","key":"2"\} \| text: "headline 2"/);
     assert.match(user, /- "old ask" \(changed\)/);
     assert.match(user, /Person: "typo on 2"/);
   } finally {
