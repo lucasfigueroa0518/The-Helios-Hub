@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { resetCapsForTest, setCapsForTest } from '@/lib/revisions/caps';
-import type { Complete } from '@/lib/revisions/interpret';
+import type { Complete } from '@/lib/revisions/editor';
 import { clearRegistryForTest, registerDescription, restoreRegistryForTest } from '@/lib/revisions/registry';
 import { createRequest, listForItem } from '@/lib/revisions/store';
 import type { ContentTypeDescription, PartState, PostSnapshot } from '@/lib/revisions/types';
@@ -16,7 +16,13 @@ import { setupRevisionsDb } from './fixtures/revisions/pglite';
 const part = { kind: 'slide', key: '3' };
 const refs = { postId: 'p1' };
 const usage = { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
-const OK_JSON = JSON.stringify({ status: 'ok', part, fixKind: 'wording', stageTag: 'copy_write', instruction: 'Shorten the slide 3 headline.' });
+const OK_JSON = JSON.stringify({
+  status: 'ok',
+  changes: [{ part, fixKind: 'wording', stageTag: 'copy_write', instruction: 'Shorten the slide 3 headline.', errorCategory: 'too_long', errorDetail: 'The slide 3 headline is too long.' }],
+  skipped: [],
+});
+/** The change rows planned from messages, oldest first. */
+const changeRows = async (q: Query, itemId: string) => (await listForItem(q, itemId)).filter((r) => r.kind === 'change');
 const ASK_JSON = JSON.stringify({ status: 'ask', question: 'Which slide do you mean?' });
 
 function fakeType(o: { status?: PostSnapshot['status']; missing?: boolean } = {}) {
@@ -76,7 +82,7 @@ async function withWorker(
 }
 
 const submit = (q: Query, itemId: string, instruction = 'fix the headline', parentId?: string) =>
-  createRequest(q, { vertical: 'carousels', refs, itemId, by: 'lucas', instruction, parentId });
+  createRequest(q, { vertical: 'carousels', refs, itemId, by: 'lucas', instruction, parentId, kind: 'message' });
 
 test('claimAndRunRevisions asks back on an ambiguous sentence without calling revise', async () => {
   const fake = fakeType();
@@ -88,48 +94,101 @@ test('claimAndRunRevisions asks back on an ambiguous sentence without calling re
     assert.equal(row.id, r.id);
     assert.equal(row.status, 'asking');
     assert.equal(row.question, 'Which slide do you mean?');
-    assert.ok(row.spendUsd > 0, 'the Haiku call is logged on the row');
+    assert.ok(row.spendUsd > 0, 'the editor call is logged on the row');
     assert.equal(fake.calls.revise, 0);
     assert.equal(s.calls.length, 1);
     assert.equal(await claimAndRunRevisions(deps), 0, 'nothing left to claim');
   });
 });
 
-test('an ok interpretation is stored and the engine applies it', async () => {
+test('an ok plan queues a logged change row and the engine applies it', async () => {
   const fake = fakeType();
   const s = stub(OK_JSON);
   await withWorker(fake, s.complete, async ({ q, itemId, deps }) => {
-    await submit(q, itemId);
-    assert.equal(await claimAndRunRevisions(deps), 1);
-    const row = (await listForItem(q, itemId))[0];
+    const msg = await submit(q, itemId);
+    assert.equal(await claimAndRunRevisions(deps), 2, 'the message, then its one change, in the same tick');
+    const rows = await listForItem(q, itemId);
+    const message = rows.find((r) => r.id === msg.id)!;
+    assert.equal(message.status, 'planned');
+    assert.ok(message.spendUsd > 0, 'the editor call is logged on the message');
+    assert.ok(message.plan, 'the raw plan is kept');
+    const [row] = await changeRows(q, itemId);
     assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal(row.messageId, msg.id);
     assert.deepEqual(row.part, part);
     assert.equal(row.fixKind, 'wording');
     assert.equal(row.stageTag, 'copy_write');
+    assert.equal(row.errorCategory, 'too_long');
+    assert.equal(row.errorDetail, 'The slide 3 headline is too long.');
     assert.equal(row.capUsd, 0.2);
     assert.equal(row.ceilingUsd, 0.5);
     assert.equal(row.interpretation?.instruction, 'Shorten the slide 3 headline.');
-    assert.ok(row.spendUsd > 0.02, 'interpreter cost plus the revision spend');
     assert.equal(fake.calls.revise, 1);
     assert.equal(fake.post.slide3.copy, 'Shorten the slide 3 headline.');
   });
 });
 
-test('a reply with parentId sends the earlier sentence and question as prior', async () => {
+test('one message with several changes queues one change row each, all run in order', async () => {
+  const fake = fakeType();
+  fake.desc.load = async () => ({
+    vertical: 'carousels',
+    refs,
+    status: 'review',
+    parts: [{ ref: part, text: 'h3' }, { ref: { kind: 'slide', key: '4' }, text: 'h4' }],
+  });
+  const seen: string[] = [];
+  fake.desc.revise = async ({ interpretation }) => {
+    seen.push(`${interpretation.part.key}:${interpretation.instruction}`);
+    return { ok: true, before: { copy: 'a', files: [] }, after: { copy: 'b', files: [] } };
+  };
+  const plan = JSON.stringify({
+    status: 'ok',
+    changes: [
+      { part, fixKind: 'wording', stageTag: 'copy_write', instruction: 'Fix the typo.', errorCategory: 'typo', errorDetail: 'Typo on slide 3.' },
+      { part: { kind: 'slide', key: '4' }, fixKind: 'wording', stageTag: 'copy_write', instruction: 'Name Nvidia.', errorCategory: 'factual_error', errorDetail: 'Wrong company on slide 4.' },
+      { part: { kind: 'slide', key: '9' }, fixKind: 'wording', stageTag: 'copy_write', instruction: 'Nope.', errorCategory: 'other', errorDetail: 'x' },
+    ],
+    skipped: [{ what: 'a new song', why: 'Carousels have no music.' }],
+  });
+  await withWorker(fake, stub(plan).complete, async ({ q, itemId, deps }) => {
+    const msg = await submit(q, itemId, 'fix the typo on 3, slide 4 should say Nvidia, slide 9 too, and add a song');
+    assert.equal(await claimAndRunRevisions(deps), 3);
+    const changes = await changeRows(q, itemId);
+    assert.deepEqual(changes.map((c) => [c.part?.key, c.status, c.errorCategory]), [['3', 'applied', 'typo'], ['4', 'applied', 'factual_error']]);
+    assert.deepEqual(seen, ['3:Fix the typo.', '4:Name Nvidia.']);
+    const message = (await listForItem(q, itemId)).find((r) => r.id === msg.id)!;
+    assert.equal(message.status, 'planned');
+    assert.match(message.note ?? '', /Not changed: a new song \(Carousels have no music\); Nope\. \(That part isn’t in this post\)\./);
+  });
+});
+
+test('a reply with parentId sends the whole conversation to the editor', async () => {
   const fake = fakeType();
   const s = stub(ASK_JSON, OK_JSON);
   await withWorker(fake, s.complete, async ({ q, itemId, deps }) => {
     const first = await submit(q, itemId, 'make it better');
     await claimAndRunRevisions(deps);
     const reply = await submit(q, itemId, 'the slide 3 headline, shorter', first.id);
-    assert.equal(await claimAndRunRevisions(deps), 1);
+    assert.equal(await claimAndRunRevisions(deps), 2);
     const user = String(s.calls[1].messages[0].content);
-    assert.match(user, /Earlier the person said: "make it better"/);
-    assert.match(user, /You asked: "Which slide do you mean\?"/);
-    assert.match(user, /"the slide 3 headline, shorter"/);
+    assert.match(user, /Person: "make it better"\nYou asked: "Which slide do you mean\?"\nPerson: "the slide 3 headline, shorter"/);
     const row = (await listForItem(q, itemId)).find((r) => r.id === reply.id)!;
     assert.equal(row.parentId, first.id);
-    assert.equal(row.status, 'applied');
+    assert.equal(row.status, 'planned');
+    assert.equal((await changeRows(q, itemId))[0]?.status, 'applied');
+  });
+});
+
+test('earlier messages on the post reach the editor, so "my previous request" can be read', async () => {
+  const fake = fakeType();
+  const s = stub(ASK_JSON, ASK_JSON);
+  await withWorker(fake, s.complete, async ({ q, itemId, deps }) => {
+    await submit(q, itemId, 'the google photo is a white square');
+    await claimAndRunRevisions(deps);
+    await submit(q, itemId, 'look at my previous requests');
+    await claimAndRunRevisions(deps);
+    const user = String(s.calls[1].messages[0].content);
+    assert.match(user, /Earlier revision requests on this post[^\n]*\n- "the google photo is a white square" \(asked a question\)/);
   });
 });
 
@@ -197,9 +256,10 @@ for (const c of [
       fake,
       s.complete,
       async ({ q, itemId, deps }) => {
-        const r = await submit(q, itemId);
-        assert.equal(await claimAndRunRevisions(deps), 1);
-        let row = (await listForItem(q, itemId))[0];
+        await submit(q, itemId);
+        assert.equal(await claimAndRunRevisions(deps), 2);
+        let row = (await changeRows(q, itemId))[0];
+        const r = row;
         assert.equal(row.status, c.paused, row.note ?? '');
         assert.equal(fake.calls.revise, c.revisesBefore);
         const spentBefore = row.spendUsd;
@@ -209,7 +269,7 @@ for (const c of [
         assert.equal(await claimAndRunRevisions(deps), 1);
 
         assert.equal(s.calls.length, 1, 'complete is not called for a continued row');
-        row = (await listForItem(q, itemId))[0];
+        row = (await changeRows(q, itemId))[0];
         assert.equal(row.status, 'applied', row.note ?? '');
         assert.deepEqual(row.part, part);
         assert.equal(row.fixKind, 'wording');
@@ -239,7 +299,7 @@ test('no approved cap for the type: the row fails with the plain note before any
       assert.equal(row.spendUsd, 0);
     });
   }
-  assert.equal(s.calls.length, 0, 'Haiku is never called');
+  assert.equal(s.calls.length, 0, 'the editor is never called');
   assert.equal(fake.calls.revise, 0);
 });
 
@@ -320,5 +380,42 @@ test('each tick also fails this worker\'s rows running longer than 2 hours, befo
     assert.equal((await getRequest(q, recent.id))!.status, 'running');
     assert.equal((await getRequest(q, otherOld.id))!.status, 'running', 'another worker\'s row');
     assert.ok(logs.includes('revisions_stale_swept'));
+  });
+});
+
+/* ── One-box revisions: Undo all for a message ── */
+
+test('undoMessage takes back every change a message made, newest first, and leaves a part a later message changed', async () => {
+  const fake = fakeType();
+  const s4 = { kind: 'slide', key: '4' };
+  const content: Record<string, string> = { '3': 'v0', '4': 'v0' };
+  fake.desc.load = async () => ({ vertical: 'carousels', refs, status: 'review', parts: [{ ref: part, text: content['3'] }, { ref: s4, text: content['4'] }] });
+  fake.desc.revise = async ({ interpretation: it }) => {
+    const before = { copy: content[it.part.key], files: [] };
+    content[it.part.key] = it.instruction;
+    return { ok: true, before, after: { copy: it.instruction, files: [] } };
+  };
+  fake.desc.restore = async ({ part: p, state }) => {
+    content[p.key] = String(state.copy);
+  };
+  const plan = (keys: string[], tag: string) =>
+    JSON.stringify({ status: 'ok', changes: keys.map((k) => ({ part: { kind: 'slide', key: k }, fixKind: 'wording', stageTag: 'copy_write', instruction: `${tag}${k}`, errorCategory: 'typo', errorDetail: 'x' })) });
+  await withWorker(fake, stub(plan(['3', '4'], 'a'), plan(['4'], 'b')).complete, async ({ q, itemId, deps }) => {
+    const first = await submit(q, itemId, 'fix 3 and 4');
+    await claimAndRunRevisions(deps);
+    await submit(q, itemId, 'and 4 again');
+    await claimAndRunRevisions(deps);
+    assert.deepEqual(content, { '3': 'a3', '4': 'b4' });
+
+    const { undoMessage } = await import('@/lib/revisions/engine');
+    const out = await undoMessage(deps, itemId, first.id, 'tommy');
+    assert.equal(out.ok, true, out.note);
+    assert.match(out.note, /Undid 1 change\. Left slide 4 as is: a later revision changed it again\./);
+    assert.deepEqual(content, { '3': 'v0', '4': 'b4' });
+
+    const again = await undoMessage(deps, itemId, first.id, 'tommy');
+    assert.equal(again.ok, false);
+    const other = await undoMessage(deps, itemId, (await changeRows(q, itemId))[0].id, 'tommy');
+    assert.equal(other.ok, false, 'a change row is not a message');
   });
 });

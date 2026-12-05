@@ -12,7 +12,7 @@ import type { Query } from '@/lib/social/store/pg';
 
 import { CeilingReached, capFor, createCostMeter, noCapNote } from './caps';
 import { VERTICAL_LABELS, descriptionFor } from './registry';
-import { latestApplied, listForItem, markApplied, markEnded, markRunning, markUndone, requeueWithOverride, unmarkUndone } from './store';
+import { changesOf, getRequest, latestApplied, listForItem, markApplied, markEnded, markRunning, markUndone, requeueWithOverride, unmarkUndone } from './store';
 import { RevisionFailure, type ContentTypeDescription, type CostMeter, type PartRef, type PartState, type PostSnapshot, type RevisionResult, type RevisionRow } from './types';
 
 export type EngineDeps = { q: Query; notify: (msg: string) => Promise<void>; now: () => Date };
@@ -263,6 +263,38 @@ export async function undoRevision(deps: EngineDeps, itemId: string, part: PartR
   }
   const failed = await reviewThenRestore(q, guard, latest, part, latest.before, [latest.id]);
   return failed ?? { ok: true, note: `Undid the last revision of ${partName(part)}.` };
+}
+
+/**
+ * Undoes every change one box message made that is still in place, newest first (each through
+ * undoRevision, so review and restore rules are the same as a part's Undo). A part changed again
+ * by a later message is left alone: undoing under that later change would drop it too. Stops at
+ * the first failure and says how far it got.
+ */
+export async function undoMessage(deps: EngineDeps, itemId: string, messageId: string, by: string): Promise<EngineOutcome> {
+  const message = await getRequest(deps.q, messageId);
+  if (!message || message.itemId !== itemId || message.kind !== 'message') return { ok: false, note: 'That revision is not on this post.' };
+  const applied = newestAppliedFirst((await changesOf(deps.q, messageId)).filter((r) => r.status === 'applied' && r.part));
+  if (!applied.length) return { ok: false, note: 'Nothing from that revision is still in place.' };
+
+  let undone = 0;
+  const kept: string[] = [];
+  for (const r of applied) {
+    const latest = await latestApplied(deps.q, itemId, r.part!);
+    if (latest?.id !== r.id) {
+      kept.push(partName(r.part!));
+      continue;
+    }
+    const out = await undoRevision(deps, itemId, r.part!, by);
+    if (!out.ok) {
+      const done = undone ? `Undid ${undone} of ${applied.length} changes, then stopped: ` : '';
+      return { ok: false, note: `${done}${out.note}` };
+    }
+    undone += 1;
+  }
+  const keptNote = kept.length ? ` Left ${kept.join(', ')} as is: a later revision changed ${kept.length === 1 ? 'it' : 'them'} again.` : '';
+  if (!undone) return { ok: false, note: `Nothing was undone.${keptNote}` };
+  return { ok: true, note: `Undid ${undone === 1 ? '1 change' : `${undone} changes`}.${keptNote}` };
 }
 
 /** A description's refusal that holds until another fix is undone (whole-item types' `made` check), not a transient failure. */

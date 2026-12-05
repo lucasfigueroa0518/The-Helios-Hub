@@ -16,7 +16,7 @@ import type { Vertical } from '@/lib/social-hub/types';
 
 import { REVISION_REF_KEY } from './box-state';
 import { hasAnyCap, noCapNote } from './caps';
-import { continueAfterCeiling, restoreOriginal, undoRevision, type EngineDeps } from './engine';
+import { continueAfterCeiling, restoreOriginal, undoMessage, undoRevision, type EngineDeps } from './engine';
 import { VERTICAL_LABELS, descriptionFor } from './registry';
 import { createRequest, getRequest, recentForItem } from './store';
 import { INSTRUCTION_MAX_CHARS, type PartRef } from './types';
@@ -80,11 +80,18 @@ export function reviseVerbs(deps: ReviseDeps): Pick<ContentActions, 'revise' | '
         const { rows } = await q(`SELECT 1 FROM revisions.requests WHERE parent_id = $1 LIMIT 1`, [parent.id]);
         if (rows.length) return { ok: false, note: 'That question was already answered.', status: 409 };
       }
-      await createRequest(q, { vertical: deps.vertical, refs: t, itemId, by, instruction, parentId: input?.parentId ?? null });
+      await createRequest(q, { vertical: deps.vertical, refs: t, itemId, by, instruction, parentId: input?.parentId ?? null, kind: 'message' });
       return { ok: true, note: 'Revising…' };
     },
 
     async undoRevision(t, by, input) {
+      if (input?.messageId !== undefined) {
+        if (!UUID.test(input.messageId)) return bad('Say which revision to undo.');
+        const q = await deps.query();
+        const itemId = await deps.itemOf(q, t);
+        if (!itemId) return GONE;
+        return conflict(await undoMessage(engine(q), itemId, input.messageId, by));
+      }
       const part = input?.part;
       if (!validPart(part)) return bad('Say which part to undo.');
       const q = await deps.query();

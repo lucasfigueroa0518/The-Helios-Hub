@@ -32,6 +32,8 @@ function row(over: Partial<BoxRow> = {}): BoxRow {
     finishedAt: null,
     parentId: null,
     undoneAt: null,
+    kind: null,
+    messageId: null,
     ...over,
   };
 }
@@ -214,7 +216,8 @@ test('reels parts and labels say "text on screen", never "reels"', () => {
 test('toBoxRow keeps only the fields the box needs', () => {
   const full: RevisionRow = {
     id: 'r1', vertical: 'carousels', itemId: 'item-secret', refs: { postId: 'p' }, requestedBy: 'tommy@helios.test',
-    instruction: 'Shorter', parentId: null, status: 'applied', question: null,
+    instruction: 'Shorter', parentId: null, kind: 'change', messageId: 'm1', errorCategory: 'too_long', errorDetail: 'Too long.', plan: null,
+    status: 'applied', question: null,
     interpretation: { vertical: 'carousels', part: slide3, fixKind: 'wording', stageTag: 'copy_write', instruction: 'Shorter' },
     stageTag: 'copy_write', fixKind: 'wording', part: slide3, capUsd: 0.5, ceilingUsd: 1.5, overrideUsd: null, spendUsd: 0.01,
     before: { copy: 'old', files: ['a.png'] }, after: { copy: 'new', files: ['b.png'] }, note: null,
@@ -222,7 +225,7 @@ test('toBoxRow keeps only the fields the box needs', () => {
   };
   const out = toBoxRow(full);
   assert.deepEqual(Object.keys(out).sort(), [
-    'capUsd', 'ceilingUsd', 'createdAt', 'finishedAt', 'fixKind', 'id', 'instruction', 'note', 'overrideUsd', 'parentId', 'part',
+    'capUsd', 'ceilingUsd', 'createdAt', 'finishedAt', 'fixKind', 'id', 'instruction', 'kind', 'messageId', 'note', 'overrideUsd', 'parentId', 'part',
     'question', 'spendUsd', 'stageTag', 'startedAt', 'status', 'undoneAt',
   ]);
   assert.equal(JSON.stringify(out).includes('item-secret'), false);
@@ -363,4 +366,63 @@ test('after an answer, the running panel quotes the original sentence, not the o
   const s = box([ask, reply]);
   assert.equal(s.current?.kind, 'revising');
   assert.equal(s.current!.kind === 'revising' ? s.current.instruction : '', 'make it better');
+});
+
+/* ── One-box revisions: a message and its change rows ── */
+
+test('a message being read shows "Reading your request" and polls', () => {
+  const m = row({ kind: 'message', status: 'running', startedAt: NOW.toISOString() });
+  const s = revisionBoxState([m], { vertical: 'carousels', lock: null, now: NOW });
+  assert.equal(s.current?.kind, 'revising');
+  assert.match(s.current?.kind === 'revising' ? s.current.hint : '', /Reading your request/);
+  assert.equal(s.polling, true);
+});
+
+test('a planned message with changes still running shows progress, not the change rows on their own', () => {
+  const m = row({ kind: 'message', status: 'planned', instruction: 'fix 3 and 4' });
+  const a = row({ kind: 'change', messageId: m.id, status: 'applied', part: slide3, instruction: 'Fix the typo.' });
+  const b = row({ kind: 'change', messageId: m.id, status: 'running', part: { kind: 'slide', key: '4' }, instruction: 'Name Nvidia.' });
+  const s = revisionBoxState([m, a, b], { vertical: 'carousels', lock: null, now: NOW });
+  assert.equal(s.current?.kind, 'revising');
+  assert.equal(s.current?.kind === 'revising' ? s.current.instruction : '', 'fix 3 and 4');
+  assert.match(s.current?.kind === 'revising' ? s.current.hint : '', /Making 2 changes, 1 done so far/);
+  assert.equal(s.canSubmit, false);
+});
+
+test('a finished message lists each change, what was left out, and offers Undo all', () => {
+  const m = row({ kind: 'message', status: 'planned', instruction: 'fix 3, 4 and 5', note: 'Not changed: a song (Carousels have no music).' });
+  const a = row({ kind: 'change', messageId: m.id, status: 'applied', part: slide3, instruction: 'Fix the typo.' });
+  const b = row({ kind: 'change', messageId: m.id, status: 'applied', part: { kind: 'slide', key: '4' }, instruction: 'Name Nvidia.' });
+  const c = row({ kind: 'change', messageId: m.id, status: 'failed', part: { kind: 'slide', key: '5' }, instruction: 'New photo.', note: 'No photo passed the checks.' });
+  const s = revisionBoxState([m, a, b, c], { vertical: 'carousels', lock: null, now: NOW });
+  assert.equal(s.current?.kind, 'applied');
+  if (s.current?.kind !== 'applied') return;
+  assert.equal(s.current.summary, 'Made 2 of 3 changes for “fix 3, 4 and 5”.');
+  assert.deepEqual(s.current.changes?.map((l) => [l.label, l.state]), [['slide 3', 'done'], ['slide 4', 'done'], ['slide 5', 'not_made']]);
+  assert.equal(s.current.changes?.[2].note, 'No photo passed the checks.');
+  assert.equal(s.current.skipped, 'Not changed: a song (Carousels have no music).');
+  assert.equal(s.current.undoMessageId, m.id);
+  assert.deepEqual(s.parts.map((p) => p.label).sort(), ['slide 3', 'slide 4'], 'each changed part keeps its own Undo');
+  assert.equal(s.canSubmit, true);
+});
+
+test('a message whose every change failed reads as failed; one paused change shows its allowance control', () => {
+  const m = row({ kind: 'message', status: 'planned' });
+  const a = row({ kind: 'change', messageId: m.id, status: 'failed', part: slide3, note: 'The words did not pass the checks.' });
+  let s = revisionBoxState([m, a], { vertical: 'carousels', lock: null, now: NOW });
+  assert.equal(s.current?.kind, 'failed');
+  assert.match(s.current?.kind === 'failed' ? s.current.note : '', /slide 3: The words did not pass the checks\./);
+
+  const m2 = row({ kind: 'message', status: 'planned' });
+  const p = row({ kind: 'change', messageId: m2.id, status: 'paused_at_cap', part: slide3, capUsd: 0.2, note: 'This photo fix is estimated at $0.40, above the $0.20 cap.' });
+  s = revisionBoxState([m, a, m2, p], { vertical: 'carousels', lock: null, now: NOW });
+  assert.equal(s.current?.kind, 'paused');
+  assert.equal(s.current?.kind === 'paused' ? s.current.revisionId : '', p.id);
+});
+
+test('one change in place: no Undo all (the part’s own Undo does it)', () => {
+  const m = row({ kind: 'message', status: 'planned' });
+  const a = row({ kind: 'change', messageId: m.id, status: 'applied', part: slide3 });
+  const s = revisionBoxState([m, a], { vertical: 'carousels', lock: null, now: NOW });
+  assert.equal(s.current?.kind === 'applied' ? s.current.undoMessageId : 'x', null);
 });
