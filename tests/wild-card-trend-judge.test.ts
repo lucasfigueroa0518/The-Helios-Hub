@@ -11,7 +11,7 @@ import test from 'node:test';
 import type Anthropic from '@anthropic-ai/sdk';
 
 import { answerDistance, renderComparePage, writeComparePage } from '@/lib/wild-card/trend/compare';
-import { buildInterpretSystem, interpretPost, isGenericOnly, loadInterpretSpec, parseCardRules, validateInterpretCard } from '@/lib/wild-card/trend/interpret';
+import { buildInterpretSystem, interpretPost, isGenericOnly, loadInterpretSpec, parseCardRules, unmarked, validateInterpretCard } from '@/lib/wild-card/trend/interpret';
 import { buildHaikuRequest, haikuOutputSchema, judgeWithHaiku, parseHaikuAnswers } from '@/lib/wild-card/trend/judge/haiku';
 import { judgeWithJev, mapJevAnswers, renderJevQuestions, type JevRawResult, type TrendJevAsk } from '@/lib/wild-card/trend/judge/jev';
 import type { JudgeInput } from '@/lib/wild-card/trend/judge/post';
@@ -501,4 +501,10 @@ test('compare: renders both judges side by side with pick buttons and export', a
   assert.equal(answerDistance('overall_useful', 10, 1), 1);
   assert.equal(answerDistance('content_fits', 0.9, 0.4), 0.5);
   assert.equal(answerDistance('meme_template', 'none', 'Two Buttons'), 1);
+});
+
+test('interpret: a fact keeps one "check before use" mark, never the writer\'s own as well', () => {
+  assert.equal(unmarked('Russia is 16,376,870 km² (check before use)'), 'Russia is 16,376,870 km²');
+  assert.equal(unmarked('Antarctica is 1,400,000 km² (a commenter says 14 million; check before use).'), 'Antarctica is 1,400,000 km² (a commenter says 14 million)');
+  assert.equal(unmarked('ChatGPT has 800 million weekly users.'), 'ChatGPT has 800 million weekly users');
 });

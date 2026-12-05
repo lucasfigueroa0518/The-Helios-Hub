@@ -168,6 +168,15 @@ const ASSET_TYPES: { key: string; label: string; text: string }[] = [
   },
 ];
 
+/**
+ * The rules an idea for our own post keeps: the off-limits gates (off_5 is a flag, owned by the
+ * ideator's fact check) and the rights gate, worded exactly as the judge reads them. The ideator's
+ * brainstorm and critic read these, so the lenient bars Lucas set live in this one place.
+ */
+export function ideaRuleQuestions(): JudgeQuestion[] {
+  return [...OFF_LIMITS.filter((q) => q.group === 'gate'), RIGHTS];
+}
+
 export interface QuestionContext {
   format: Format;
   /** Titles of this week's interpret cards. Empty (the first night): same_topic is skipped. */

@@ -35,6 +35,8 @@ export interface RunReportInput {
   cost: RunCost;
   /** Per-post failures (a judge or writer error), shown so nothing disappears silently. */
   failures?: { postId: string; stage: string; error: string }[];
+  /** Ready-made HTML sections (the ideator's pool and night), rendered after the picked cards. */
+  extraSections?: string[];
 }
 
 const GROUP_TITLES: [QuestionGroup, string][] = [
@@ -197,6 +199,7 @@ ${renderAnswersTable(judgementsFor(f.postId))}
 
 <h2>The ${picked.length} picked</h2>
 ${pickedHtml}
+${(input.extraSections ?? []).join('\n')}
 
 <h2>Ask us</h2>
 <p class="muted">Posts that work mainly because of the creator personally. Candidates for a post about the people behind the page.</p>

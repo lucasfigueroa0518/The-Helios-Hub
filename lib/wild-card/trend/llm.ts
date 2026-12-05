@@ -30,7 +30,11 @@ export interface ClaudePrice {
 export const CLAUDE_PRICES: Record<string, ClaudePrice> = {
   'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01 },
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },
 };
+
+/** USD per web search: $10 per 1,000 searches (platform pricing page, 2026-12-04), billed via usage.server_tool_use. */
+export const WEB_SEARCH_USD = 0.01;
 
 export const CACHE_WRITE_MULTIPLIER: Record<PromptCacheTtl, number> = { '5m': 1.25, '1h': 2 };
 
@@ -46,6 +50,7 @@ export type UsageLike = {
   cache_read_input_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
   cache_creation?: { ephemeral_5m_input_tokens?: number | null; ephemeral_1h_input_tokens?: number | null } | null;
+  server_tool_use?: { web_search_requests?: number | null } | null;
 };
 
 export function priceFor(model: string, prices: Record<string, ClaudePrice> = CLAUDE_PRICES): ClaudePrice {
@@ -62,7 +67,7 @@ export function totalInputTokens(usage: UsageLike): number {
 /**
  * Cost of one call from its usage. `input_tokens` is only the suffix after the last breakpoint;
  * cache reads and writes are separate buckets. Writes use the TTL split when the API gives it,
- * else `fallbackTtl`.
+ * else `fallbackTtl`. Web searches the call ran are added at WEB_SEARCH_USD each.
  */
 export function claudeCostUsd(
   model: string,
@@ -80,7 +85,7 @@ export function claudeCostUsd(
     w5 * p.input * CACHE_WRITE_MULTIPLIER['5m'] +
     w1 * p.input * CACHE_WRITE_MULTIPLIER['1h'] +
     (usage.output_tokens ?? 0) * p.output;
-  return usd / 1_000_000;
+  return usd / 1_000_000 + (usage.server_tool_use?.web_search_requests ?? 0) * WEB_SEARCH_USD;
 }
 
 /** Running tally of one judge's (or the writer's) calls across a run. */

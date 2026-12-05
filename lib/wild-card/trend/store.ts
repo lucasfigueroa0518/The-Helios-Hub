@@ -6,9 +6,13 @@
  * - seen: posts already scored, by the night they were scored, so none is scored twice.
  * - followers: Business Discovery follower lookups for search owners (refreshed after 7 days).
  * - waiting: posts under 24 h old, carried to the next night in case the search doesn't return them.
+ * - cardPool: the ideator's best cards (lib/wild-card/ideator/pool.ts; leavers go to card-archive.jsonl).
+ * - briefLog: Wild Card's own recent briefs (30 days), for the critic's overlap list.
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+
+import type { BriefLogEntry, PoolCard } from '@/lib/wild-card/ideator/types';
 
 import type { Post } from './types';
 
@@ -41,6 +45,10 @@ export interface TrendStore {
   seen: Record<string, string>;
   followers: Record<string, FollowerCacheEntry>;
   waiting: Record<string, WaitingEntry>;
+  /** The ideator's card pool, kept by pool.ts (upkeep, admission, thumbs). Old files load with []. */
+  cardPool: PoolCard[];
+  /** Wild Card's own briefs from the last BRIEF_LOG_DAYS. Old files load with []. */
+  briefLog: BriefLogEntry[];
 }
 
 const DAY = 86_400_000;
@@ -50,7 +58,7 @@ export const FOLLOWERS_TTL_DAYS = 7;
 export const WAITING_MAX_DAYS = 3;
 
 export function emptyStore(): TrendStore {
-  return { version: 1, pools: {}, seen: {}, followers: {}, waiting: {} };
+  return { version: 1, pools: {}, seen: {}, followers: {}, waiting: {}, cardPool: [], briefLog: [] };
 }
 
 /** A missing file is an empty store; a corrupt one throws (never silently reset the pools). */
@@ -63,6 +71,7 @@ export async function loadStore(file: string): Promise<TrendStore> {
     throw e;
   }
   const parsed = JSON.parse(text) as Partial<TrendStore>;
+  // Files written before the card pool lack cardPool and briefLog; emptyStore() fills them with [].
   return { ...emptyStore(), ...parsed, version: 1 };
 }
 

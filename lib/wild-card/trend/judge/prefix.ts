@@ -111,8 +111,17 @@ export function parseContentStrategy(markdown: string): WhatWeWant {
   };
 }
 
-export function renderWhatWeWantCard(w: WhatWeWant): string {
-  return [
+export interface WhatWeWantOptions {
+  /**
+   * Include the strategy's off-limits list (default). The ideator's prompts leave it out and read
+   * the rules as worded in judge/questions.ts instead (ideaRuleQuestions), so the lenient bars
+   * live in one place.
+   */
+  offLimits?: boolean;
+}
+
+export function renderWhatWeWantCard(w: WhatWeWant, opts: WhatWeWantOptions = {}): string {
+  const head = [
     '# What we want',
     '',
     `Our audience: ${w.audience}`,
@@ -120,6 +129,10 @@ export function renderWhatWeWantCard(w: WhatWeWant): string {
     `Wild Card's job: ${w.job}`,
     `Our lens: ${w.lens}`,
     `Our voice and look: ${w.voiceAndLook.replace(/\.$/, '')}. Voice: ${w.voice.replace(/\.$/, '')}.`,
+  ];
+  if (opts.offLimits === false) return head.join('\n');
+  return [
+    ...head,
     '',
     '## The off-limits rules',
     '',
@@ -134,8 +147,8 @@ export function loadContentStrategy(file: string = CONTENT_STRATEGY_PATH): strin
 }
 
 /** The "what we want" card, assembled fresh from content-strategy.md. */
-export function whatWeWantCard(strategyMarkdown: string = loadContentStrategy()): string {
-  return renderWhatWeWantCard(parseContentStrategy(strategyMarkdown));
+export function whatWeWantCard(strategyMarkdown: string = loadContentStrategy(), opts: WhatWeWantOptions = {}): string {
+  return renderWhatWeWantCard(parseContentStrategy(strategyMarkdown), opts);
 }
 
 export interface JudgePrefixSources {

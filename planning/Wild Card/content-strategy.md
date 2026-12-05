@@ -25,10 +25,10 @@ Must match the rest of the Social Hub and the reasons the page exists.*
 | 1. Why the page exists | What counts as winning, in order | **First: grow an audience that loves the page** (Lucas, 2026-12-04). That audience should then turn into **money, people and learning, all equally important**. Proof (a hands-off AI page as a case study) was not chosen. **No quotas or forced mixes:** each night Wild Card makes the best post it can; personal posts, new experiments and the goal mix happen naturally. A post can serve Helios's business audience too when it's genuinely good for both. |
 | 2. Who it's for | One audience for the whole page? | **Same as the page:** curious 15–45s getting better at AI, non-technical but technically curious. Wild Card reaches further through moments and formats, not other targets. |
 | 3. The promise | Why someone follows us, in one sentence | **"The most fun, trustworthy way to keep up with AI and get better at it."** |
-| 4. Wild Card's job | What Wild Card does that the pillars don't | **The page's playful, timely side:** rides cultural moments and proven formats, and shows the people behind the page. |
+| 4. Wild Card's job | What Wild Card does that the pillars don't | **The page's playful, timely side:** rides cultural moments and proven formats, and shows the people behind the page. **We take a post's trick, subject, format or structure, never the post itself: ours stands on its own.** *(Lucas, 2026-12-05.)* |
 | 5. Our lens | Must every post connect to AI? | **Yes, lightly:** every post passes through AI and the world it's changing ("Your ChatGPT Wrapped", not plain Wrapped). |
 | 6. Off limits | What we never post | **Seven rules, below** |
-| 7. Voice and look | How we sound and look | Shared voice + Helios design system (settled elsewhere) |
+| 7. Voice and look | How we sound and look | Shared voice + Helios design system (settled elsewhere). **We're optimistic about AI and what it lets people do. Whatever a post borrows, everything we design uses our colors and type.** *(Lucas, 2026-12-05.)* |
 
 ## Live part (read fresh every night)
 

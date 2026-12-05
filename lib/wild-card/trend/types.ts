@@ -177,4 +177,6 @@ export interface RunCost {
   jevUsd: number;
   haikuUsd: number;
   interpretUsd: number;
+  /** The ideator's night (brainstorm, critic, brief, any pool re-judge). */
+  ideatorUsd?: number;
 }

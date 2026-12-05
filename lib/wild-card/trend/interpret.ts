@@ -51,6 +51,14 @@ export const HOOK_TYPES = [
 
 export const CHECK_BEFORE_USE = 'check before use';
 
+/** A fact as the writer gave it, without its own "check before use" (code adds the one mark). */
+export function unmarked(fact: string): string {
+  return fact
+    .replace(/\s*[;,·–-]?\s*check before use/gi, '')
+    .replace(/\s*\(\s*\)/g, '')
+    .replace(/[\s.]+$/, '');
+}
+
 /**
  * The card rules from interpret.md §The card: its opening rule and each field's "what it holds".
  * The made-up example column is dropped (examples pull the writer toward themselves), and so is
@@ -156,7 +164,7 @@ export function interpretOutputSchema(): Record<string, unknown> {
       tone: { type: 'string', description: '1 to 3 words' },
       why_it_worked: { type: 'array', items: text, description: '1 to 3 reasons, each tied to evidence' },
       borrow_how: text,
-      borrow_what_angle: { type: 'string', description: 'The story, news or angle we could borrow, or why there is none' },
+      borrow_what_angle: { type: 'string', description: 'The story, news or angle the post is about that we could borrow, or why there is none' },
       borrow_what_facts: { type: 'array', items: text, description: 'Each fact, number or quote the post states that we might reuse' },
       audience_fit: text,
     },
@@ -253,7 +261,7 @@ export function validateInterpretCard(raw: unknown): CardCheck {
   });
   const facts = Array.isArray(r.borrow_what_facts) ? r.borrow_what_facts.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()) : [];
   if (errors.length) return { ok: false, errors };
-  const borrowWhat = [angle, ...facts.map((f) => `Fact: ${f.replace(/[\s.]+$/, '')} · ${CHECK_BEFORE_USE}`)].join('\n');
+  const borrowWhat = [angle, ...facts.map((f) => `Fact: ${unmarked(f)} · ${CHECK_BEFORE_USE}`)].join('\n');
   return {
     ok: true,
     card: { hook: { words: hookWords, type: hookType }, skeleton, look, tone, whyItWorked: why, borrowHow, borrowWhat, audienceFit },

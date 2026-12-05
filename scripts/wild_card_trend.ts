@@ -2,8 +2,9 @@
  * Wild Card · Trend & Strategy node: one full run, stage by stage, with a checkpoint per stage in
  * `.wild-card/runs/<runId>/` so a run resumes where it stopped and every pick can be traced.
  *
- *   collect → rules → score → durations → media + comments → judge (Jev, Haiku) → rank → interpret
- *   → report.html (+ compare.html when both judges ran)
+ *   collect → rules → score → durations → media + comments → judge (Jev, Haiku) → rank
+ *   → pool (upkeep, admission) + interpret (cards for admitted posts only) → ideate → report.html
+ *   (+ compare.html when both judges ran)
  *
  * Usage (from the repo root):
  *   npx tsx scripts/wild_card_trend.ts --stub                      offline: fake posts, canned models
@@ -12,7 +13,8 @@
  *
  * Spend guards: ScrapeCreators spends only up to --sc-credits (0 = watchlist only, no comments).
  * Model stages refuse to start without --cap-usd; the cap covers Jev + Haiku + interpret together
- * and every call is refused once the tally reaches it. CLAUDE.md Rule 1: a live model run needs
+ * and every call is refused once the tally reaches it. The ideator (planning/Wild Card/ideator.md)
+ * runs on the card pool in `--store`; a stub run keeps its own store in its run folder. CLAUDE.md Rule 1: a live model run needs
  * Lucas's go-ahead at the quoted price. Automated tests never run this script live.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -20,8 +22,15 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import Anthropic from '@anthropic-ai/sdk';
 import { loadEnvConfig } from '@next/env';
+
+import { liveIdeatorSources } from '@/lib/wild-card/ideator/hub-live';
+import { ideate, IDEATOR_ESTIMATE_USD, ideateSkipReason, rejudgeCards, REJUDGE_ESTIMATE_USD, upkeepPool } from '@/lib/wild-card/ideator/night';
+import { admitCards, appendArchive, archivePath, newPoolCard, planAdmission, readArchive } from '@/lib/wild-card/ideator/pool';
+import { renderIdeatorSection, renderPoolSection } from '@/lib/wild-card/ideator/report';
+import { stubIdeatorCreate, stubIdeatorSources } from '@/lib/wild-card/ideator/stub';
+import { BRIEF_MODEL_DEFAULT, IDEATOR_MODEL_DEFAULT, WEB_SEARCHES_PER_NIGHT, type AdmissionPlan, type ArchivedCard, type IdeatorNight } from '@/lib/wild-card/ideator/types';
+import { liveCreate } from '@/lib/wild-card/live-client';
 
 import { collect, completeCarousel, dedupePosts } from '@/lib/wild-card/trend/collect';
 import { writeComparePage } from '@/lib/wild-card/trend/compare';
@@ -62,7 +71,7 @@ import type {
 } from '@/lib/wild-card/trend/types';
 import { LOVE_PAGES } from '@/lib/wild-card/trend/watchlist';
 
-const STAGES = ['collect', 'top', 'judge', 'rank', 'interpret', 'report'] as const;
+const STAGES = ['collect', 'top', 'judge', 'rank', 'interpret', 'ideate', 'report'] as const;
 type Stage = (typeof STAGES)[number];
 
 const { values: args } = parseArgs({
@@ -87,24 +96,14 @@ const { values: args } = parseArgs({
     store: { type: 'string' },
     /** Reuse the watchlist posts another run already pulled (when Meta's hourly limit is spent). */
     'watchlist-from': { type: 'string' },
+    /** The ideator's web search budget for the night. */
+    searches: { type: 'string', default: String(WEB_SEARCHES_PER_NIGHT) },
+    'ideator-model': { type: 'string', default: IDEATOR_MODEL_DEFAULT },
+    'brief-model': { type: 'string', default: BRIEF_MODEL_DEFAULT },
   },
 });
 
 loadEnvConfig(process.cwd(), true, { info: () => {}, error: console.error });
-
-/**
- * A value straight from .env.local. @next/env skips any variable the shell already has, and a
- * Claude Code shell has its own ANTHROPIC_* variables, so the project key must be read from the file.
- */
-function fromEnvFile(name: string): string | undefined {
-  const file = path.resolve('.env.local');
-  if (!existsSync(file)) return undefined;
-  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const m = line.match(new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*(.*)\\s*$`));
-    if (m) return m[1].replace(/^(['"])(.*)\1$/, '$2').trim() || undefined;
-  }
-  return undefined;
-}
 
 const stub = args.stub;
 const runId = args.run ?? `${stub ? 'stub-' : ''}${new Date().toISOString().slice(0, 16).replace(/[:]/g, '')}`;
@@ -122,6 +121,12 @@ const CAP_USD = stub ? 1e9 : Number(args['cap-usd']);
 const CONCURRENCY = Number(args.concurrency);
 const effort = args.effort as 'low' | 'medium' | 'high' | undefined;
 const storePath = args.store ?? (stub ? path.join(runDir, 'pools.json') : path.resolve('.wild-card', 'pools.json'));
+// A stub run writes canned cards: it never touches the real store.
+if (stub && path.resolve(storePath) === path.resolve('.wild-card', 'pools.json')) {
+  throw new Error('a stub run never writes the real store (.wild-card/pools.json); leave --store out or point it at a stub run');
+}
+const SEARCHES = Number(args.searches);
+if (!Number.isInteger(SEARCHES) || SEARCHES < 0) throw new Error('--searches must be a whole number, 0 or more');
 
 const log = (msg: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${msg}`);
 
@@ -184,6 +189,17 @@ interface InterpretOut {
   failures: Failure[];
   costUsd: number;
 }
+/** Tonight's pool changes, kept so a resumed run reports them without re-admitting. */
+interface PoolNightOut {
+  plan: AdmissionPlan;
+  admitted: string[];
+  left: ArchivedCard[];
+  stale: string[];
+}
+interface IdeatorOut {
+  night: IdeatorNight;
+  used: ArchivedCard | null;
+}
 
 // ---------- live clients (built only when a live stage runs) ----------
 
@@ -197,14 +213,6 @@ let metaClient: ReturnType<typeof createMetaClient> | undefined;
 function meta() {
   metaClient ??= createMetaClient({ maxCalls: Number(args['meta-calls']), log });
   return metaClient;
-}
-
-function liveCreate(): MessagesCreate {
-  // The project key from .env.local, never Claude Code's own session variables.
-  const apiKey = fromEnvFile('ANTHROPIC_API_KEY');
-  if (!apiKey) throw new Error('ANTHROPIC_API_KEY is missing from .env.local');
-  const client = new Anthropic({ apiKey, authToken: null, baseURL: fromEnvFile('ANTHROPIC_BASE_URL') ?? 'https://api.anthropic.com' });
-  return (params) => client.messages.stream(params).finalMessage();
 }
 
 /**
@@ -419,10 +427,9 @@ async function stageJudge(judge: JudgeName, t: TopOut, tally: SpendTally, only?:
   return { judgements, failures };
 }
 
-async function stageInterpret(t: TopOut, decided: RankResult, judged: JudgeOut, tally: SpendTally, only?: ReadonlySet<string>): Promise<InterpretOut> {
-  const picked = decided.ranked
-    .filter((r) => r.picked && (!only || only.has(r.postId)))
-    .sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
+/** Cards for the given posts (tonight's pool admissions), in that order. */
+async function stageInterpret(t: TopOut, postIds: readonly string[], judged: JudgeOut, tally: SpendTally): Promise<InterpretOut> {
+  const picked = postIds.map((postId) => ({ postId }));
   const system = buildInterpretSystem(parseCardRules(loadInterpretSpec()), whatWeWantCard());
   const create = stub ? stubCreate() : liveCreate();
   const byPost = new Map(inputs(t).map((i) => [i.post.id, i]));
@@ -465,6 +472,10 @@ async function stageInterpret(t: TopOut, decided: RankResult, judged: JudgeOut, 
 
 async function main(): Promise<void> {
   await mkdir(runDir, { recursive: true });
+  // A stub run's folder holds canned posts and cards; resuming it live would pay to judge them.
+  const stubMarker = path.join(runDir, '.stub');
+  if (stub) await writeFile(stubMarker, '');
+  else if (runId.startsWith('stub-') || existsSync(stubMarker)) throw new Error(`run ${runId} is a stub run; resume it with --stub`);
   log(`run ${runId}${stub ? ' (stub: no network, canned models)' : ''} → ${path.relative(process.cwd(), runDir)}`);
   const tally = createSpendTally();
 
@@ -523,27 +534,103 @@ async function main(): Promise<void> {
   }
   if (until === 'rank') return;
 
-  // Cards are kept per post: a re-rank writes cards only for picks that have none yet.
-  let interp: InterpretOut = shouldRun('interpret', cp('cards'))
-    ? { cards: [], failures: [], costUsd: 0 }
-    : await load<InterpretOut>('cards');
-  const pickedIds = decided.ranked.filter((r) => r.picked).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9)).map((r) => r.postId);
-  const carded = new Set(interp.cards.map((c) => c.postId));
-  const missing = pickedIds.filter((id) => !carded.has(id));
-  if (missing.length) {
-    const cardEstimate = missing.length * (effort === 'low' ? 0.06 : 0.09);
-    requireCap('interpret', `${missing.length} cards on ${args['interpret-model']}${effort ? ` (${effort})` : ''}, about $${cardEstimate.toFixed(2)}`, cardEstimate, tally.costUsd);
-    const fresh = await stageInterpret(t, decided, judged[decider]!, tally, new Set(missing));
-    interp = {
-      cards: [...interp.cards, ...fresh.cards],
-      failures: [...interp.failures.filter((f) => !missing.includes(f.postId)), ...fresh.failures],
-      costUsd: interp.costUsd + fresh.costUsd,
-    };
-  }
-  await save('cards', interp);
-  const pickOrder = new Map(pickedIds.map((id, i) => [id, i]));
-  const shownCards = interp.cards.filter((c) => pickOrder.has(c.postId)).sort((a, b) => pickOrder.get(a.postId)! - pickOrder.get(b.postId)!);
+  // ---------- the card pool (planning/Wild Card/ideator.md §The card pool) ----------
+  // Upkeep re-scores every card at today's age (free); a post gets a card only if it passes the
+  // gates and beats the weakest card it would replace. Cards are kept per post in cards.json, so a
+  // resumed run never pays for a card twice.
+  const now = new Date(c.nowIso);
+  const store = await loadStore(storePath);
+  let interp: InterpretOut = shouldRun('interpret', cp('cards')) ? { cards: [], failures: [], costUsd: 0 } : await load<InterpretOut>('cards');
+  let poolNight: PoolNightOut;
+  if (shouldRun('interpret', cp('pool-night'))) {
+    const kept = await upkeepPool(store, storePath, now, QUESTION_SET_VERSION);
+    if (kept.stale.length && decider === 'haiku') {
+      const quote = `${kept.stale.length} stale pool cards on Haiku, about $${(kept.stale.length * REJUDGE_ESTIMATE_USD).toFixed(3)}`;
+      requireCap('re-judge pool', quote, kept.stale.length * REJUDGE_ESTIMATE_USD, tally.costUsd);
+      const r = await rejudgeCards(store, kept.stale, { create: stub ? stubCreate() : liveCreate(), now, rootDir: process.cwd(), tally, capUsd: CAP_USD });
+      const again = await upkeepPool(store, storePath, now, QUESTION_SET_VERSION);
+      kept.left.push(...again.left);
+      kept.stale = again.stale;
+      log(`re-judge pool: ${r.done.length} done, ${r.failed.length} failed`);
+    }
+    // Saved now: upkeep already archived the cards that left, so a crash here must not archive them twice.
+    await saveStore(storePath, store);
+    const archive = await readArchive(archivePath(storePath));
+    const pageOf = new Map(t.posts.map((p) => [p.id, p.username.toLowerCase()]));
+    const candidates = decided.ranked
+      .filter((r) => r.rank !== null && r.lane === 'main')
+      .map((r) => ({ postId: r.postId, page: pageOf.get(r.postId) ?? '', usefulness: r.usefulness }));
+    const plan = planAdmission(store.cardPool, candidates, new Set(archive.map((a) => a.postId)));
+
+    const carded = new Set(interp.cards.map((x) => x.postId));
+    const missing = plan.admit.filter((id) => !carded.has(id));
+    if (missing.length) {
+      const cardEstimate = missing.length * (effort === 'low' ? 0.06 : 0.09);
+      requireCap('interpret', `${missing.length} cards on ${args['interpret-model']}${effort ? ` (${effort})` : ''}, about $${cardEstimate.toFixed(2)}`, cardEstimate, tally.costUsd);
+      const fresh = await stageInterpret(t, missing, judged[decider]!, tally);
+      interp = {
+        cards: [...interp.cards, ...fresh.cards],
+        failures: [...interp.failures.filter((f) => !missing.includes(f.postId)), ...fresh.failures],
+        costUsd: interp.costUsd + fresh.costUsd,
+      };
+    }
+    await save('cards', interp);
+
+    const inputOf = new Map(inputs(t).map((i) => [i.post.id, i]));
+    const judgementOf = new Map(judged[decider]!.judgements.map((j) => [j.postId, j]));
+    const cardOf = new Map(interp.cards.map((x) => [x.postId, x]));
+    const entries = plan.admit
+      .filter((id) => cardOf.has(id) && inputOf.has(id) && judgementOf.has(id))
+      .map((id) =>
+        newPoolCard({
+          input: inputOf.get(id)!,
+          runDir: path.relative(process.cwd(), runDir),
+          judgement: judgementOf.get(id)!,
+          questionSet: QUESTION_SET_VERSION,
+          card: cardOf.get(id)!,
+          now,
+        }),
+      );
+    const adm = admitCards(store.cardPool, entries, now);
+    store.cardPool = adm.pool;
+    if (adm.left.length) await appendArchive(archivePath(storePath), adm.left);
+    await saveStore(storePath, store);
+    const admitted = entries.map((e) => e.postId).filter((id) => !adm.skipped.includes(id));
+    poolNight = { plan, admitted, left: [...kept.left, ...adm.left], stale: kept.stale };
+    await save('pool-night', poolNight);
+  } else poolNight = await load<PoolNightOut>('pool-night');
+  log(`pool: ${store.cardPool.length} cards; ${poolNight.admitted.length} new tonight; ${poolNight.left.length} left; ${poolNight.stale.length} stale`);
+  const admitOrder = new Map(poolNight.admitted.map((id, i) => [id, i]));
+  const shownCards = interp.cards.filter((x) => admitOrder.has(x.postId)).sort((a, b) => admitOrder.get(a.postId)! - admitOrder.get(b.postId)!);
   if (until === 'interpret') return;
+
+  // ---------- the ideator: brainstorm → critic → fact check + brief ----------
+  let ideatorOut: IdeatorOut;
+  if (shouldRun('ideate', cp('ideator'))) {
+    const skip = ideateSkipReason(store.cardPool, null);
+    if (!skip) requireCap('ideate', `brainstorm + critic on ${args['ideator-model']}, brief on ${args['brief-model']}, about $${IDEATOR_ESTIMATE_USD.toFixed(2)}`, IDEATOR_ESTIMATE_USD, tally.costUsd);
+    const r = await ideate({
+      store,
+      storePath,
+      create: stub ? stubIdeatorCreate() : liveCreate(),
+      sources: stub ? stubIdeatorSources() : liveIdeatorSources(),
+      night: c.night,
+      now,
+      seed: null,
+      searches: SEARCHES,
+      model: args['ideator-model'],
+      briefModel: args['brief-model'],
+      tally,
+      capUsd: CAP_USD,
+      rootDir: process.cwd(),
+    });
+    await saveStore(storePath, store);
+    await save('ideator', (ideatorOut = { night: r.night, used: r.used }));
+    log(`ideate: ${r.night.brainstorm?.ideas.length ?? 0} ideas; winner ${r.night.critic?.winner ?? 'none'}; brief ${r.night.brief ? `"${r.night.brief.title}"` : 'none'}; $${r.night.costUsd.toFixed(4)}, ${r.night.searches} searches`);
+    for (const f of r.night.failures) log(`ideate failure (${f.step}): ${f.error}`);
+    for (const w of r.night.warnings) log(`ideate warning: ${w}`);
+  } else ideatorOut = await load<IdeatorOut>('ideator');
+  if (until === 'ideate') return;
 
   const sum = (js: Judgement[] | undefined) => (js ?? []).reduce((s, j) => s + j.costUsd, 0);
   const cost: RunCost = {
@@ -551,6 +638,7 @@ async function main(): Promise<void> {
     jevUsd: sum(judged.jev?.judgements),
     haikuUsd: sum(judged.haiku?.judgements),
     interpretUsd: interp.costUsd,
+    ideatorUsd: ideatorOut.night.costUsd,
   };
   await save('cost', cost);
 
@@ -560,7 +648,8 @@ async function main(): Promise<void> {
     { stage: `judged (${decider})`, count: judgedCount },
     { stage: 'passed the gates', count: decided.ranked.filter((r) => r.rank !== null).length },
     { stage: 'picked', count: decided.ranked.filter((r) => r.picked).length },
-    { stage: 'cards', count: shownCards.length },
+    { stage: 'new pool cards', count: shownCards.length },
+    { stage: 'cards in the pool', count: store.cardPool.length },
   ];
   const failures = [...Object.values(judged).flatMap((j) => j!.failures), ...interp.failures];
 
@@ -575,13 +664,25 @@ async function main(): Promise<void> {
     judgements: Object.values(judged).flatMap((j) => j!.judgements),
     ranked: decided.ranked,
     cards: shownCards,
+    extraSections: [
+      renderIdeatorSection(ideatorOut.night, store.cardPool.concat(ideatorOut.used ? [ideatorOut.used] : []), runDir, process.cwd()),
+      renderPoolSection({
+        pool: store.cardPool,
+        admitted: poolNight.admitted,
+        left: [...poolNight.left, ...(ideatorOut.used ? [ideatorOut.used] : [])],
+        stale: poolNight.stale,
+        plan: poolNight.plan,
+        reportDir: runDir,
+        rootDir: process.cwd(),
+      }),
+    ],
     cost,
     failures,
   });
   log(`report: ${path.relative(process.cwd(), report)}`);
 
   log(
-    `cost: ${cost.scrapeCreatorsCredits} SC credits · Jev $${cost.jevUsd.toFixed(4)} · Haiku $${cost.haikuUsd.toFixed(4)} · interpret $${cost.interpretUsd.toFixed(4)} · total $${(cost.jevUsd + cost.haikuUsd + cost.interpretUsd).toFixed(4)}`,
+    `cost: ${cost.scrapeCreatorsCredits} SC credits · Jev $${cost.jevUsd.toFixed(4)} · Haiku $${cost.haikuUsd.toFixed(4)} · interpret $${cost.interpretUsd.toFixed(4)} · ideator $${(cost.ideatorUsd ?? 0).toFixed(4)} · total $${(cost.jevUsd + cost.haikuUsd + cost.interpretUsd + (cost.ideatorUsd ?? 0)).toFixed(4)}`,
   );
 }
 
