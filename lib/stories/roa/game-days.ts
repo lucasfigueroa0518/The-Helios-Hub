@@ -4,7 +4,9 @@
  *
  *   launch   stories.settings 'roa_game_launch' { date }: Day 1's New York date. Nothing is built before it is set.
  *   build    tomorrow's day from 3:30 (after the 3:00 candidate run), today's while it is the launch day or a day
- *            under way still short. Five slots, each drawn real or AI 50/50 on its own (drawTruth, §4.4: never balanced);
+ *            under way still short. Five slots, each drawn real or AI on its own (§4.4: a day is never balanced), the
+ *            odds leaning toward the truth the last ROA_BALANCE_DAYS days were short of, within 20–80% (drawGameTruths;
+ *            2026-12-06, Tommy: the game is 50/50 real and AI over time, and a slot is never a sure thing);
  *            each slot takes the hardest open pool row of its truth, a new subject while one is left, never both
  *            halves of a twin pair (§4.2). A row is never taken when it is in a posted or waiting Story, the used-photo
  *            ledger (published or held), another game day, or was pulled from one; nor when its reveal would fail the
@@ -24,7 +26,7 @@
  * reads are this series' pool, its sets, the game's own rows and the ledger.
  */
 import { exportAuthorized } from '@/lib/stories/trivia/export-auth';
-import { drawTruth, revealCopy } from '@/lib/stories/build/real-or-ai';
+import { revealCopy } from '@/lib/stories/build/real-or-ai';
 import type { Queryable, StoriesDb } from '@/lib/stories/db';
 import { openPool } from '@/lib/stories/pool';
 import { nyDate } from '@/lib/stories/repository';
@@ -54,6 +56,30 @@ export const ROA_SHORT_RETRY_MS = 60 * 60_000;
 export const ROA_SUPPLY_DAYS = 14;
 /** Under this many a day, the pool runs down: raise ROA_POOLED_TARGET. */
 export const ROA_SUPPLY_LOW = 6;
+/** Game days the real/AI draw looks back on to stay 50/50 (2026-12-06). */
+export const ROA_BALANCE_DAYS = 7;
+/** The draw's real odds never leave this band, so no slot is a sure thing. */
+export const ROA_ODDS_MIN = 0.2;
+export const ROA_ODDS_MAX = 0.8;
+
+/**
+ * The real odds for the next slot, from what the game showed before it: 50% when it is even, leaning toward the truth it
+ * is short of by 10 points per image, within ROA_ODDS_MIN..ROA_ODDS_MAX.
+ */
+export function realOdds(seen: Record<Truth, number>): number {
+  const short = (seen.real + seen.ai) / 2 - seen.real;
+  return Math.min(ROA_ODDS_MAX, Math.max(ROA_ODDS_MIN, 0.5 + short / 10));
+}
+
+/** Draw the open slots' truths one by one, each counted toward the next slot's odds. */
+export function drawGameTruths(n: number, seen: Record<Truth, number>, rand: () => number): Truth[] {
+  const count = { ...seen };
+  return Array.from({ length: n }, () => {
+    const t: Truth = rand() < realOdds(count) ? 'real' : 'ai';
+    count[t]++;
+    return t;
+  });
+}
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -161,6 +187,18 @@ async function release(db: Queryable, keys: string[]): Promise<void> {
 }
 
 /** Image keys every other game day holds (any status), plus every key pulled from any day: never offered again. */
+/** The truths the game showed on the ROA_BALANCE_DAYS days before `date` (built days, as they stand). */
+async function recentTruths(db: Queryable, date: string): Promise<Record<Truth, number>> {
+  const { rows } = await db.query<{ truth: string; n: string | number }>(
+    `SELECT im->>'truth' AS truth, count(*) AS n FROM stories.roa_game_days d, jsonb_array_elements(d.images) im
+      WHERE d.ny_date < $1::date AND d.ny_date >= $1::date - $2::int GROUP BY 1`,
+    [date, ROA_BALANCE_DAYS],
+  );
+  const seen: Record<Truth, number> = { real: 0, ai: 0 };
+  for (const r of rows) if (r.truth === 'real' || r.truth === 'ai') seen[r.truth] += Number(r.n);
+  return seen;
+}
+
 async function gameKeys(db: Queryable, except: string): Promise<Set<string>> {
   const { rows } = await db.query<{ key: string | null }>(
     `SELECT im->>'key' AS key FROM stories.roa_game_days d, jsonb_array_elements(d.images) im WHERE d.ny_date <> $1::date
@@ -196,7 +234,7 @@ export type KeptImage = { imageKey: string; subject: string; twinOf: string | nu
 export type GameChoice = { picks: RoaPoolPayload[]; truths: Truth[]; skipped: Array<{ key: string; why: string }>; log: string[] };
 
 /**
- * Choose one pool row per slot. `truths` are the slots' draws (drawTruth each, made by the caller). Each slot takes the
+ * Choose one pool row per slot. `truths` are the slots' draws (drawGameTruths, made by the caller). Each slot takes the
  * hardest row of its truth that `problemOf` passes, on a subject the day does not have yet while one is left, never
  * the twin of an image the day holds. A truth the pool cannot fill takes the other one (logged); a slot neither can
  * fill ends the choice short. Rows `problemOf` fails come back as skipped and are not asked again.
@@ -340,11 +378,14 @@ export async function buildRoaGameDay(deps: RoaGameBuildDeps, date: string, laun
     return rp.length ? `reveal: ${rp.join('; ')}` : null;
   };
 
-  // The open slots, each drawn real or AI on its own (never balanced, §4.4).
+  // The open slots, each drawn real or AI on its own (never balanced within a day, §4.4), the odds leaning toward the
+  // truth the last week (and this day's kept images) were short of.
   const taken = new Set(kept.map((k) => k.position));
   const slots = Array.from({ length: ROA_GAME_SIZE }, (_, i) => i + 1).filter((n) => !taken.has(n));
   const rand = deps.rand ?? Math.random;
-  const truths = slots.map(() => drawTruth(rand));
+  const seen = await recentTruths(db, date);
+  for (const k of kept) if (k.truth === 'real' || k.truth === 'ai') seen[k.truth]++;
+  const truths = drawGameTruths(slots.length, seen, rand);
   const keptShape: KeptImage[] = kept.map((k) => ({ imageKey: bareImageKey(k.key), subject: k.subject, twinOf: k.twinOf }));
 
   let download = deps.download;

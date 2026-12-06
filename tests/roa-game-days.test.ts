@@ -16,7 +16,7 @@ import type { StoriesDb } from '@/lib/stories/db';
 import { openPool } from '@/lib/stories/pool';
 import { roaDayProblems, type HubRoaExport } from '@/lib/stories/roa/game-contract';
 import {
-  buildRoaGameDay, chooseGameImages, exportRoaDay, exportRoaDays, goLiveRoaDays, lockRoaDay, lockRoaDue, pullRoaImage, readRoaDay, readRoaLaunch,
+  addDays, buildRoaGameDay, chooseGameImages, drawGameTruths, realOdds, exportRoaDay, exportRoaDays, goLiveRoaDays, lockRoaDay, lockRoaDue, pullRoaImage, readRoaDay, readRoaLaunch,
   reframeRoaDay, revealOf, roaDayToBuild, roaExportResponse, roaSupply, ROA_GAME_LAUNCH_KEY, saveRoaLaunch, type RoaGameBuildDeps, type RoaGameImage,
 } from '@/lib/stories/roa/game-days';
 import type { RoaGameStore } from '@/lib/stories/roa/game-image';
@@ -290,6 +290,26 @@ test('chooseGameImages: draws are kept per slot (0 to 5 real), the other truth o
   const none = chooseGameImages(pool, ['ai', 'ai', 'real', 'real', 'real'], () => null);
   assert.deepEqual(none.truths, ['ai', 'real', 'real', 'real', 'real']);
   assert.match(none.log.join(), /slot 2: no ai image left, took real/);
+});
+
+test('50/50 draw: the odds lean toward the truth the game is short of, never past 20–80%', () => {
+  assert.equal(realOdds({ real: 0, ai: 0 }), 0.5);
+  assert.equal(realOdds({ real: 5, ai: 5 }), 0.5);
+  assert.equal(realOdds({ real: 2, ai: 4 }), 0.6);
+  assert.equal(realOdds({ real: 11, ai: 24 }), 0.8, 'last week, 11 real of 35: capped at 80%');
+  assert.equal(realOdds({ real: 24, ai: 11 }), 0.2);
+  // Each slot's draw counts toward the next one's odds.
+  assert.deepEqual(drawGameTruths(5, { real: 0, ai: 0 }, () => 0.6), ['ai', 'ai', 'ai', 'real', 'ai']);
+  assert.deepEqual(drawGameTruths(3, { real: 0, ai: 10 }, () => 0.75), ['real', 'real', 'real']);
+});
+
+test('50/50 builder: a day after an all-AI day leans real', async () => {
+  const { db } = await seeded();
+  await buildRoaGameDay(deps(db, { rand: () => 0.9 }), LAUNCH, LAUNCH);
+  assert.deepEqual((await readRoaDay(db, LAUNCH))!.images.map((i) => i.truth), ['ai', 'ai', 'ai', 'ai', 'ai']);
+  const next = addDays(LAUNCH, 1);
+  await buildRoaGameDay(deps(db, { rand: () => 0.6 }), next, LAUNCH);
+  assert.deepEqual((await readRoaDay(db, next))!.images.map((i) => i.truth), ['real', 'real', 'real', 'ai', 'real']);
 });
 
 test('short pool: no day is built, nothing is reserved, it is logged and retried after an hour', async () => {

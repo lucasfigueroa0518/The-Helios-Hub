@@ -185,6 +185,12 @@ export const ROA_MAX_ROUNDS = 3;
 
 /** What a pool day aims to keep, from the unused images when it starts. */
 export const roaPooledTarget = (unused: number) => (unused < ROA_POOL_FLOOR ? ROA_POOLED_TARGET_LOW : ROA_POOLED_TARGET);
+/**
+ * What a pool day aims to keep of each truth (2026-12-06, Tommy: the pool and the game must be 50/50 real and AI). Real
+ * photos fail on the way in far more often than AI images (too small, no match, a timeout), so a day that only counted
+ * its total kept mostly AI and the game ran out of real ones. The day keeps half its target of each.
+ */
+export const roaTruthTarget = (target: number) => Math.ceil(target / 2);
 /** Rounds per set (RA-9). */
 export const ROA_ROUNDS = 2;
 /** The swipe lab: the engine passes a batch when Lucas scores at or below this (RA-7). */

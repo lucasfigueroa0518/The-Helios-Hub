@@ -34,7 +34,7 @@ export const ROA_WRITE = {
   id: 'roa-write@3',
   system: `You plan the images for "Real or AI?", an Instagram Story series from Helios Group, an AI consultancy. Each round shows one image full-screen on a phone for a few seconds with the question "Real or AI?". The viewer guesses, taps, and the next slide reveals the answer. A round works when most viewers guess wrong.
 
-Your task: plan ${ROA_PER_DAY} images for today, each in one cell of the content map. A real image is found by searching photo archives with your search words; an AI image is generated from your prompt.
+Your task: plan today's images, as many real and as many AI images as the material's plan asks for (normally ${half} of each), each in one cell of the content map. A real image is found by searching photo archives with your search words; an AI image is generated from your prompt.
 
 Content map. A cell is a subject crossed with a trap; the trap decides whether the image is real or AI.
 Subjects:
@@ -43,7 +43,7 @@ Traps:
 ${trapList}
 
 These rules are required; a spec that breaks one is dropped:
-1. Balance: exactly ${half} real images and ${half} AI images. A twin counts as one real and one AI image.
+1. Balance: exactly the plan's number of real images and of AI images. A twin counts as one real and one AI image, so plan no twin when the plan asks for no AI images.
 2. Every spec uses a different subject.
 3. Fields by trap: a real trap fills search_words and leaves ai_prompt empty; an AI trap fills ai_prompt and leaves search_words empty; a twin fills both, and both describe the same scene.
 4. search_words: ${SEARCH_WORDS.min} to ${SEARCH_WORDS.max} plain words naming the scene, the way a photo archive's caption would describe it.
@@ -90,6 +90,11 @@ export type RoaWriteMaterial = {
   pool: Record<Subject, Record<Truth, number>>;
   /** Recent search words and prompts (pool and archive), to vary from. */
   recent: string[];
+  /**
+   * How many real and AI images this call plans (rule 1). Half and half on a pool day's first round; a later round plans
+   * only what the day is still short of (2026-12-06: the pool and the game stay 50/50).
+   */
+  plan: Record<Truth, number>;
 };
 
 /* ── roa-seed@1: a person's one-box seed (one-box seeding v2): roa-write@3's rules plus one subject rule ── */

@@ -11,11 +11,12 @@ import sharp from 'sharp';
 
 import type { HeldOfferInput } from '@/lib/media-library/held';
 import { openLocalStoriesDb } from '@/lib/stories/local-db';
-import { runRoaDaily } from '@/lib/stories/roa/daily';
+import { roaRoundPlan, runRoaDaily } from '@/lib/stories/roa/daily';
 import { NASA_API } from '@/lib/stories/roa/real';
 import { runRoaImport } from '@/lib/stories/roa/intake';
 import { lightOf, screenImage, tooDark, type RoaVisionTransport } from '@/lib/stories/roa/screen';
-import { roaPooledTarget, ROA_POOLED_TARGET, ROA_POOLED_TARGET_LOW } from '@/lib/stories/roa/types';
+import { roaPooledTarget, roaTruthTarget, ROA_POOLED_TARGET, ROA_POOLED_TARGET_LOW } from '@/lib/stories/roa/types';
+import { validateSpecs } from '@/lib/stories/roa/validate';
 import { DEFAULT_SETTINGS } from '@/lib/stories/settings';
 
 import { stubWriter } from './stories-harness';
@@ -364,7 +365,8 @@ test('rounds: a low pool writes more rounds until it keeps 10 (three rounds of 4
   assert.equal(res.rounds, 3);
   assert.equal(res.pooled.length, 12);
   assert.equal(specCalls(write).length, 3);
-  assert.ok(res.notes.some((n) => /^round 2: 4 of 10 kept/.test(n)));
+  assert.ok(res.notes.some((n) => /^round 2: 2 real and 2 AI of 5 each kept .* writing 5 real and 5 AI$/.test(n)));
+  assert.deepEqual(countTruths(res.pooled), { real: 6, ai: 6 }, 'kept half real, half AI');
   const round2 = JSON.stringify(specCalls(write)[1]!.messages);
   assert.ok(round2.includes('mirror lake mountains dawn'), "round 2's recent carries round 1's search words");
 
@@ -376,6 +378,49 @@ test('rounds: a low pool writes more rounds until it keeps 10 (three rounds of 4
   assert.equal(next.target, 7);
   assert.equal(next.rounds, 2);
   assert.equal(next.pooled.length, 8);
+  assert.deepEqual(countTruths(next.pooled), { real: 4, ai: 4 }, '7 → 4 of each');
+});
+
+/* ── 50/50 (2026-12-06, Tommy): a day keeps half its target of each truth ── */
+
+const countTruths = (pooled: Array<{ truth: string }>) => ({ real: pooled.filter((p) => p.truth === 'real').length, ai: pooled.filter((p) => p.truth === 'ai').length });
+
+test('50/50: each truth aims for half the target; a later round plans only the short truths', () => {
+  assert.equal(roaTruthTarget(10), 5);
+  assert.equal(roaTruthTarget(7), 4);
+  assert.deepEqual(roaRoundPlan({ real: 0, ai: 0 }), { real: 0, ai: 0 });
+  assert.deepEqual(roaRoundPlan({ real: 3, ai: 0 }), { real: 10, ai: 0 }, 'short only of real: a round of real photos');
+  assert.deepEqual(roaRoundPlan({ real: 0, ai: 2 }), { real: 0, ai: 8 }, 'AI is held to the 8 subjects it may use');
+  assert.deepEqual(roaRoundPlan({ real: 3, ai: 2 }), { real: 6, ai: 4 });
+  assert.deepEqual(roaRoundPlan({ real: 5, ai: 1 }), { real: 8, ai: 2 });
+  assert.deepEqual(roaRoundPlan({ real: 1, ai: 9 }), { real: 1, ai: 8 }, 'at least one try for each short truth');
+});
+
+test('50/50: the validator holds a per-truth plan; a real-only round drops AI specs and twins', () => {
+  const { specs, rejected } = validateSpecs([...SPECS, { subject: 'travel_spots', trap: 'twin', search_words: 'harbor boats sunny', ai_prompt: 'Hobbyist photo of a sunny harbor with boats' }], { real: 2, ai: 0 });
+  assert.deepEqual(specs.map((s) => s.trap), ['too_perfect', 'impossible']);
+  assert.equal(rejected.length, 3);
+  assert.ok(rejected.every((r) => r.problems.includes('over the balance of 2 real and 0 AI')));
+});
+
+test('50/50: a day short of real photos writes its next round toward real ones, and the writer is told the plan', async () => {
+  const { db } = await openLocalStoriesDb();
+  // Round 1's real searches all come back empty: only the 2 AI images pool.
+  const write = stubWriter({
+    submit_specs: (_p, n) => {
+      const w = ROUND_WORDS[(n - 1) % ROUND_WORDS.length]!;
+      const specs = n === 1 ? SPECS.filter((s) => s.ai_prompt) : SPECS;
+      return { specs: specs.map((s) => ({ ...s, search_words: s.search_words ? `${s.search_words} ${w}` : '', ai_prompt: s.ai_prompt ? `${s.ai_prompt}, ${w} light` : '' })) };
+    },
+    submit_reveal: () => ({ effort: 'large', line: EFFORT }),
+  });
+  const res = await runRoaDaily({ db, write, settings: DEFAULT_SETTINGS, now: NOW, vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: storage(), photoBank: null });
+  assert.equal(res.ran, true);
+  if (!res.ran) return;
+  assert.ok(res.notes.some((n) => /^round 2: 0 real and 2 AI of 5 each kept .* writing 6 real and 4 AI$/.test(n)), res.notes.join('\n'));
+  assert.ok(JSON.stringify(specCalls(write)[0]!.messages).includes('plan'), 'round 1 tells the writer its plan');
+  const round2 = JSON.stringify(specCalls(write)[1]!.messages);
+  assert.ok(/real\D{0,6}6/.test(round2) && /ai\D{0,6}4/.test(round2), 'round 2 tells the writer 6 real and 4 AI');
 });
 
 test('rounds: a later writer failure stops with what was kept; the refill cap stops the next round', async () => {
