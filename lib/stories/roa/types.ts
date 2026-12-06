@@ -169,8 +169,22 @@ export const roaPoolKey = (imageKey: string) => `${ROA_KEY_PREFIX}${imageKey}`;
 export const roaStoragePath = (imageKey: string) => `roa/candidates/${imageKey}.jpg`;
 /** The pool holds at most this many open candidates. */
 export const ROA_POOL_CAP = 40;
-/** Candidates made per pool day (RA-16). */
+/** Candidates the writer plans per round (RA-16); a pool day runs rounds until ROA_POOLED_TARGET reach the pool. */
 export const ROA_PER_DAY = 10;
+/**
+ * Images a pool day keeps (pooled after screening), not tries (2026-12-05, Tommy: the idea pools should always be
+ * stocked). One round of ROA_PER_DAY tries kept about 3.5 a night while the web game takes 5 a day plus the Story sets,
+ * so the pool ran down to 1. The run writes another round while it has kept fewer than this, held to the refill cap.
+ */
+export const ROA_POOLED_TARGET = 7;
+/** Under this many unused images at the run's start, the day aims for ROA_POOLED_TARGET_LOW instead, to climb back. */
+export const ROA_POOL_FLOOR = 10;
+export const ROA_POOLED_TARGET_LOW = 10;
+/** At most this many writer rounds a pool day (the refill cap usually stops it first). */
+export const ROA_MAX_ROUNDS = 3;
+
+/** What a pool day aims to keep, from the unused images when it starts. */
+export const roaPooledTarget = (unused: number) => (unused < ROA_POOL_FLOOR ? ROA_POOLED_TARGET_LOW : ROA_POOLED_TARGET);
 /** Rounds per set (RA-9). */
 export const ROA_ROUNDS = 2;
 /** The swipe lab: the engine passes a batch when Lucas scores at or below this (RA-7). */

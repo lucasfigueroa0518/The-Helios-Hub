@@ -18,6 +18,12 @@
  * Real or AI?'s pool refill (settings standard D16): it runs in every state, held to the type's refill cap (`refill`,
  * D14): the writer call and each spec's images start only while the cap has room, and the record says `capped`.
  *
+ * Rounds (2026-12-05): a day keeps images, not tries. Round 1 is the batch above; while fewer than
+ * roaPooledTarget(unused at the start) have pooled (7, or 10 under ROA_POOL_FLOOR unused), the run writes another
+ * round from the fresh pool mix, with this run's specs added to `recent` so it doesn't repeat them, up to
+ * ROA_MAX_ROUNDS. Each round finishes whole so the real/AI balance holds. A later round's writer failure ends the
+ * rounds with a note; only round 1's throws.
+ *
  * Runs once per pool day (the record in stories.settings 'roa_daily', written in
  * a `finally` so a broken day is not retried and paid for on every worker
  * pass); a second call the same day does nothing unless forced. Nothing in the
@@ -41,7 +47,7 @@ import { readPoolMix, thinSubjects } from './map';
 import { ROA_WRITE, type RoaWriteMaterial, type RoaWriteOut } from './prompts';
 import { findRealPhotos } from './real';
 import { liveRoaVisionTransport, screenImage, type RoaVisionTransport, type ScreenResult } from './screen';
-import { ROA_PER_DAY, TRAP_TRUTH } from './types';
+import { ROA_MAX_ROUNDS, ROA_PER_DAY, roaPooledTarget, TRAP_TRUTH } from './types';
 import { validateSpecs, type RoaSpec } from './validate';
 
 export const RECORD_KEY = 'roa_daily';
@@ -78,6 +84,8 @@ export type RoaDailyDeps = {
   photoBank?: (Pick<FullPhotoBank, 'offerHeld'> & { drain?: (ms: number) => Promise<void> }) | null;
   /** The refill cap (D14): asked before the writer call and before each spec's images. Absent: no refill cap. */
   refill?: RefillBudget;
+  /** Most writer rounds (default ROA_MAX_ROUNDS; tests pin 1 for a single batch). */
+  maxRounds?: number;
 };
 
 /** How long the run waits at its end for the photo bank's stores. */
@@ -95,6 +103,9 @@ export type RoaDailyRecord = {
   notes: string[];
   /** The refill cap stopped the day before every spec was made (D14). */
   capped?: boolean;
+  /** What the day aimed to keep (roaPooledTarget of the unused images at its start), and the rounds it wrote. */
+  target?: number;
+  rounds?: number;
   error?: string;
 };
 
@@ -280,28 +291,51 @@ export async function runRoaDaily(deps: RoaDailyDeps): Promise<RoaDailyResult> {
     // 1. What is known: the pool's mix, every image and URL seen, what has posted; the shared finder, ledger and bank.
     const [mix, { ctx, known, photoBank }] = await Promise.all([readPoolMix(db), openRoaRun(deps, rec, day)]);
 
-    // 2. One writer call; code keeps the balance. Nothing starts once the refill cap is spent.
-    if (deps.refill && !(await deps.refill.canSpend())) {
-      rec.capped = true;
-      return { ran: true, ...rec };
-    }
-    const mat: RoaWriteMaterial = { today: day, thin_subjects: thinSubjects(mix), pool: mix, recent: known.recent };
-    const out = (await writeStructured<RoaWriteOut>({
-      create: deps.write, db, setId: null, component: 'roa-write', model: deps.settings.models.copy,
-      system: ROA_WRITE.system, tool: ROA_WRITE.tool, user: material(mat),
-    })).value;
-    const { specs, rejected } = validateSpecs(out?.specs, ROA_PER_DAY / 2);
-    rec.rejected.push(...rejected);
-    rec.specs = specs.map((s) => ({ subject: s.subject, trap: s.trap, words: s.searchWords, prompt: s.aiPrompt }));
-
-    // 3. Images, then intake one by one (runRoaSpec); a failing spec never stops the others.
-    for (const s of specs) {
+    // 2-3. Rounds: one writer call (code keeps the balance), then images and intake one by one (runRoaSpec; a failing
+    // spec never stops the others). Another round while fewer than the target have pooled. Nothing starts once the
+    // refill cap is spent.
+    const unused = Object.values(mix).reduce((n, t) => n + t.real + t.ai, 0);
+    rec.target = roaPooledTarget(unused);
+    const maxRounds = Math.max(1, deps.maxRounds ?? ROA_MAX_ROUNDS);
+    for (let round = 1; round <= maxRounds; round++) {
+      if (round > 1 && rec.pooled.length >= rec.target) break;
       if (deps.refill && !(await deps.refill.canSpend())) {
         rec.capped = true;
-        rec.notes.push(`refill cap $${deps.refill.capUsd} reached before ${s.subject}.${s.trap}`);
+        if (round === 1) return { ran: true, ...rec };
+        rec.notes.push(`refill cap $${deps.refill.capUsd} reached before round ${round} (${rec.pooled.length} of ${rec.target} kept)`);
         break;
       }
-      await runRoaSpec(ctx, s);
+      if (round > 1) rec.notes.push(`round ${round}: ${rec.pooled.length} of ${rec.target} kept (${unused} unused at the start), writing more`);
+      const roundMix = round === 1 ? mix : await readPoolMix(db);
+      const mine = rec.specs.flatMap((s) => [s.words, s.prompt]).filter(Boolean);
+      const mat: RoaWriteMaterial = { today: day, thin_subjects: thinSubjects(roundMix), pool: roundMix, recent: [...new Set([...mine, ...known.recent])] };
+      let out: RoaWriteOut | null | undefined;
+      try {
+        out = (await writeStructured<RoaWriteOut>({
+          create: deps.write, db, setId: null, component: 'roa-write', model: deps.settings.models.copy,
+          system: ROA_WRITE.system, tool: ROA_WRITE.tool, user: material(mat),
+        })).value;
+      } catch (err) {
+        if (round === 1) throw err;
+        rec.notes.push(`round ${round}: writer failed (${msg(err)}), stopping with ${rec.pooled.length} kept`);
+        break;
+      }
+      const { specs, rejected } = validateSpecs(out?.specs, ROA_PER_DAY / 2);
+      rec.rejected.push(...rejected);
+      rec.specs.push(...specs.map((s) => ({ subject: s.subject, trap: s.trap, words: s.searchWords, prompt: s.aiPrompt })));
+      rec.rounds = round;
+
+      let stopped = false;
+      for (const s of specs) {
+        if (deps.refill && !(await deps.refill.canSpend())) {
+          rec.capped = true;
+          rec.notes.push(`refill cap $${deps.refill.capUsd} reached before ${s.subject}.${s.trap}`);
+          stopped = true;
+          break;
+        }
+        await runRoaSpec(ctx, s);
+      }
+      if (stopped) break;
     }
 
     // 4. The cap: the ROA_POOL_CAP hardest stay.
