@@ -6,6 +6,7 @@
 //
 //   critter(x, y, o)       draw one (x, y = the feet); options below
 //   handAt(x, y, o)        where its hands are on screen, so it can hold a prop (pen, card, key…)
+//   inHand(who, svg)       a prop drawn at a hand outside critter(), marked data-held-by
 //   heldScale(cm, px, cheat) the scale for a held prop of that real size (CRITTER_CM)
 //   walk(t, o)             a walk cycle: { legs, bob, arms } to pass back into critter()
 //   MOODS, ARM_POSES       main's names; D (critter D's tile, moods, poses, wear translation)
@@ -796,7 +797,7 @@ export function critter(x, y, opts = {}) {
     if (W.hand) over.push(handProp);
   }
   if (hold) over.push(holdsOf((sd) => !hidden(sd)));
-  const rims = bodyRims(C, o.light?.rims ?? [], { s, tilt, L, sq, squash });
+  const rims = bodyRims(C, o.light?.rims ?? [], { s, tilt, L, sq, squash, bodyTilt: dTilt });
 
   const qx = squash?.sx ?? 1;
   const qy = squash?.sy ?? 1;
@@ -833,23 +834,31 @@ export function critter(x, y, opts = {}) {
 }
 
 /**
- * Light rims on the body: bands just inside its outline on the side
- * each light comes from, drawn right after the body so the face and the arms are painted over them.
+ * Light rims on the body, just inside its outline on each light's side. Drawn right after the body so the face and the arms are painted over them.
  * `rims` [{ side: [x, y] (screen direction toward the light), color (hex), level 0..1, width (screen
- * px) }]. Returns '' when there are none.
+ * px) }]. `bodyTilt` is the body's own lean (the D tilt critter() turns the body tile by): the rims
+ * lean with it, so the band follows the outline it lights (2026-12-01: a leaning critter showed a
+ * second outline beside its body). Returns '' when there are none.
  */
-export function bodyRims(C, rims, { s = 1, tilt = 0, L = 1, sq = 0, squash = null } = {}) {
+export function bodyRims(C, rims, { s = 1, tilt = 0, L = 1, sq = 0, squash = null, bodyTilt = 0 } = {}) {
   const list = (rims ?? []).filter((r) => r && r.level > 0.005 && r.side);
   if (!list.length) return '';
   const sx = s * (1 + sq) * (squash?.sx ?? 1) * L;
   const sy = s * (1 - sq) * (squash?.sy ?? 1);
   const a = (-tilt * Math.PI) / 180;
-  return g({ 'data-k': 'light', 'data-light': 'rim', 'data-part': 'body-light' }, list.map((r) => {
+  const bt = Number(bodyTilt) || 0;
+  const b = (-bt * Math.PI) / 180;
+  const [px, py] = tl([100, 110]);
+  const lean = bt ? { transform: `rotate(${r2(bt)} ${r2(px)} ${r2(py)})` } : {};
+  return g({ 'data-k': 'light', 'data-light': 'rim', 'data-part': 'body-light', ...lean }, list.map((r) => {
     const l = Math.hypot(r.side[0], r.side[1]) || 1;
     const rx = (r.side[0] / l) * Math.cos(a) - (r.side[1] / l) * Math.sin(a);
     const ry = (r.side[0] / l) * Math.sin(a) + (r.side[1] / l) * Math.cos(a);
-    const dx = rx * Math.sign(sx);
-    const dy = ry * Math.sign(sy);
+    // in the leaning body's own frame: turned back by its lean
+    const dx0 = rx * Math.sign(sx);
+    const dy0 = ry * Math.sign(sy);
+    const dx = dx0 * Math.cos(b) - dy0 * Math.sin(b);
+    const dy = dx0 * Math.sin(b) + dy0 * Math.cos(b);
     const c = [0, -78];
     const col = r.color ?? K('yellow-lit');
     const lv = Math.max(0, Math.min(1, r.level));
@@ -864,6 +873,17 @@ export function bodyRims(C, rims, { s = 1, tilt = 0, L = 1, sq = 0, squash = nul
   }));
 }
 
+
+/**
+ * A prop in `who`'s hand drawn outside critter() (data-held-by).
+ * Draw it at handAt / gripAt; the checks then know it is in a hand and not floating. A prop the critter lets go of
+ * is drawn resting on something instead (object(…, { on }) / propFrom(…, { on })).
+ */
+export function inHand(who, svg) {
+  if (!(typeof who === 'string' && who)) throw new Error('inHand(who, svg): who is the id of the critter holding it');
+  const body = Array.isArray(svg) ? svg.join('') : String(svg ?? '');
+  return body ? g({ 'data-held-by': who }, body) : '';
+}
 
 /**
  * Where a critter's hands are on screen, for the same (x, y, options) as critter(): draw a held

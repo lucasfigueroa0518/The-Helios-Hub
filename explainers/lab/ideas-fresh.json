@@ -1,0 +1,386 @@
+[
+ {
+  "idea": {
+   "topic_title": "Why does a chatbot forget what you said earlier?",
+   "topic_scope": "Explain what a context window is: the fixed amount of text a model can take in at once when it writes each reply.",
+   "term": "context window",
+   "bucket": "how-llms-work",
+   "payload": "A model can only use the text placed in front of it on each turn, and that space has a fixed size, so anything that doesn't fit is invisible to it, which is why long chats seem to forget.",
+   "altitude": "embedded",
+   "map_position": "In a long ChatGPT or Claude conversation, each reply is written from the conversation so far, which the app sends to the model every turn. Once the chat outgrows the limit, the earliest messages get cut off.",
+   "payload_before": "A model can only use the text placed in front of it on each turn, and that space has a fixed size, so anything that doesn't fit is invisible to it, which is why long chats seem to forget.",
+   "payload_rewritten": false
+  },
+  "pick": "compared",
+  "used": {
+   "name": "A full whiteboard",
+   "explanation": "A chatbot's context window is a whiteboard with fixed space. It reads only what's on the board to write each reply. When the board fills, the oldest lines get wiped for new ones, so it can't see them.",
+   "mapping": [
+    {
+     "analogy": "Oldest lines wiped off to make room for new ones",
+     "concept": "Earlier text dropped once the conversation is longer than the window can hold"
+    },
+    {
+     "analogy": "The whiteboard's fixed space",
+     "concept": "The context window's fixed size limit"
+    },
+    {
+     "analogy": "Reading only what's on the board to write each reply",
+     "concept": "The model using only the text placed in its window each time it writes a reply"
+    }
+   ],
+   "breaks": "A real whiteboard is wiped once and stays that way, but a chatbot's full chat is often still saved in the app; the older part just isn't put in front of the model, and the space is counted in small pieces of words rather than lines."
+  },
+  "tries": [
+   {
+    "name": "A full whiteboard",
+    "explanation": "A chatbot's context window is a whiteboard with fixed space. It reads only what's on the board to write each reply. When the board fills, the oldest lines get wiped for new ones, so it can't see them.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.27,
+     "is_the_system": 0.03,
+     "real_names": 0.09,
+     "lost_opening": 0.3,
+     "loose_detail": 0.43,
+     "no_layer": 0.14,
+     "misread_word": 0.26,
+     "rows": [
+      0.37,
+      0.16,
+      0.14
+     ]
+    }
+   },
+   {
+    "name": "A desk that never grows",
+    "explanation": "A context window is like a desk that never grows. Before each reply, the chatbot can only read the pages on the desk. When a long chat won't fit, the oldest pages slide off, out of sight.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.18,
+     "is_the_system": 0.02,
+     "real_names": 0.04,
+     "lost_opening": 0.28,
+     "loose_detail": 0.45,
+     "no_layer": 0.15,
+     "misread_word": 0.26,
+     "rows": [
+      0.2,
+      0.21,
+      0.16
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "idea": {
+   "topic_title": "What actually makes an AI agent different from a chatbot?",
+   "topic_scope": "Explain what an AI agent is: a model running in a loop where it picks a step, uses a tool, sees the result and decides what to do next.",
+   "term": "AI agent",
+   "bucket": "agents-and-tools",
+   "payload": "An AI agent repeats a loop: the model picks the next step, a tool carries it out, and the result goes back to the model, so it can finish multi-step goals instead of only answering once.",
+   "altitude": "familiar",
+   "map_position": "An AI coding assistant asked to fix a bug opens the relevant files, runs the tests, reads the failure, edits the code and runs the tests again until they pass.",
+   "payload_before": "An AI agent repeats a loop: the model picks the next step, a tool carries it out, and the result goes back to the model, so it can finish multi-step goals instead of only answering once.",
+   "payload_rewritten": false
+  },
+  "pick": "compared",
+  "used": {
+   "name": "Cook tasting as they go",
+   "explanation": "A cook making soup picks the next step, adds salt, tastes, then decides again: more salt, more water, or done. Because each taste guides the next choice, the cook finishes the whole dish, not just one suggestion.",
+   "mapping": [
+    {
+     "analogy": "Tasting, then deciding again",
+     "concept": "The tool's result goes back to the model, which picks the next step"
+    },
+    {
+     "analogy": "The cook picking what to do next",
+     "concept": "The model choosing the next step"
+    },
+    {
+     "analogy": "Adding salt or water",
+     "concept": "A tool carrying out the chosen step"
+    },
+    {
+     "analogy": "Finishing the whole dish",
+     "concept": "Completing a multi-step goal instead of answering once"
+    }
+   ],
+   "breaks": "A cook does the work and tastes it with their own hands and mouth, while in an agent the model only decides, separate tools do the work, and the model learns what happened only from the result sent back to it."
+  },
+  "tries": [
+   {
+    "name": "Cook tasting as they go",
+    "explanation": "A cook making soup picks the next step, adds salt, tastes, then decides again: more salt, more water, or done. Because each taste guides the next choice, the cook finishes the whole dish, not just one suggestion.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.14,
+     "is_the_system": 0.03,
+     "real_names": 0.04,
+     "lost_opening": 0.31,
+     "loose_detail": 0.31,
+     "no_layer": 0.11,
+     "misread_word": 0.22,
+     "rows": [
+      0.09,
+      0.08,
+      0.11,
+      0.08
+     ]
+    }
+   },
+   {
+    "name": "Helper booking a dinner",
+    "explanation": "A helper booking dinner picks a step, phones a restaurant, hears the answer, then decides again: try another place, book the table, or text the guests. Because each answer guides the next call, the whole plan gets done.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.15,
+     "is_the_system": 0.03,
+     "real_names": 0.06,
+     "lost_opening": 0.26,
+     "loose_detail": 0.36,
+     "no_layer": 0.11,
+     "misread_word": 0.28,
+     "rows": [
+      0.09,
+      0.16,
+      0.15,
+      0.08
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "idea": {
+   "topic_title": "What is a neural network, really?",
+   "topic_scope": "Explain what a neural network is: layers of simple adjustable numbers that turn an input into an output and learn from examples.",
+   "term": "neural network",
+   "bucket": "how-llms-work",
+   "payload": "A neural network is layers of simple adjustable numbers called weights that turn an input into an output; training nudges them until outputs are right, so it learns patterns from examples instead of following written rules.",
+   "altitude": "familiar",
+   "map_position": "When your phone's photo app finds every picture of your dog, the image's pixels pass through layers of weights, and the last layer outputs how likely it is that a dog is in the picture.",
+   "payload_before": "A neural network is layers of simple adjustable numbers called weights that turn an input into an output; training nudges them until outputs are right, so it learns patterns from examples instead of following written rules.",
+   "payload_rewritten": false
+  },
+  "pick": "compared",
+  "used": {
+   "name": "Concert sound board",
+   "explanation": "At a concert's sound board, music goes in, passes rows of knobs, and comes out the speakers. With no written rules, the sound person plays test songs, hears what's off, and nudges knobs until it sounds right.",
+   "mapping": [
+    {
+     "analogy": "Playing test songs and nudging knobs until it sounds right",
+     "concept": "Training: adjusting the weights a little at a time until the outputs match the examples"
+    },
+    {
+     "analogy": "The knobs",
+     "concept": "Weights, the simple adjustable numbers"
+    },
+    {
+     "analogy": "Rows of knobs",
+     "concept": "Layers"
+    },
+    {
+     "analogy": "Music going in and sound coming out the speakers",
+     "concept": "The input turned into an output"
+    }
+   ],
+   "breaks": "A real network has millions of knobs that math nudges automatically, and each layer mixes many signals together and passes them on, rather than a person fine-tuning one sound by ear."
+  },
+  "tries": [
+   {
+    "name": "Concert sound board",
+    "explanation": "At a concert's sound board, music goes in, passes rows of knobs, and comes out the speakers. With no written rules, the sound person plays test songs, hears what's off, and nudges knobs until it sounds right.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.37,
+     "is_the_system": 0.03,
+     "real_names": 0.07,
+     "lost_opening": 0.14,
+     "loose_detail": 0.34,
+     "no_layer": 0.3,
+     "misread_word": 0.35,
+     "rows": [
+      0.15,
+      0.16,
+      0.12,
+      0.1
+     ]
+    }
+   },
+   {
+    "name": "Tuning a recipe by taste",
+    "explanation": "A cook makes a dish by guessing amounts, mixing them first into a sauce, then into the whole dish. After each batch, tasters say what's off, and the cook nudges each amount a little until it tastes right.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.36,
+     "is_the_system": 0.03,
+     "real_names": 0.04,
+     "lost_opening": 0.34,
+     "loose_detail": 0.41,
+     "no_layer": 0.17,
+     "misread_word": 0.33,
+     "rows": [
+      0.14,
+      0.11,
+      0.14,
+      0.1
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "idea": {
+   "topic_title": "What is overfitting, and why does AI fail on new things?",
+   "topic_scope": "Explain how a model that memorizes its training examples instead of learning the general pattern does well on data it has seen but poorly on new data.",
+   "term": "overfitting",
+   "bucket": "training-and-tuning",
+   "payload": "A model trained too closely on its examples starts fitting their accidental quirks and noise instead of the real pattern, so it scores well on familiar data but fails on new inputs, which is why a model's test results matter more than its training results.",
+   "altitude": "unfamiliar",
+   "map_position": "A spam filter trained on a small batch of emails might learn that one odd phrase means spam, then flag a normal message containing it and miss new spam that words things differently.",
+   "payload_before": "A model trained too closely on its examples starts fitting their accidental quirks and noise instead of the real pattern, so it scores well on familiar data but fails on new inputs, which is why a model's test results matter more than its training results.",
+   "payload_rewritten": false
+  },
+  "pick": "compared",
+  "used": {
+   "name": "Memorizing the practice test",
+   "explanation": "A student goes over one practice test so many times they memorize every answer, even chance things like the order of the letters. They score perfectly on it, then fail the real exam, because its questions are new.",
+   "mapping": [
+    {
+     "analogy": "Failing the real exam with new questions",
+     "concept": "The model scoring poorly on new data it never saw during training"
+    },
+    {
+     "analogy": "Memorizing every answer and the order of the letters",
+     "concept": "The model fitting its training examples' chance quirks and noise instead of the general pattern"
+    },
+    {
+     "analogy": "A perfect score on the practice test",
+     "concept": "High scores on the training data"
+    }
+   ],
+   "breaks": "A student chooses to memorize and could choose to study the method instead, while a model has no choice or intent and overfits gradually as it is trained too long or made too complex for how few examples it has."
+  },
+  "tries": [
+   {
+    "name": "Memorizing the practice test",
+    "explanation": "A student goes over one practice test so many times they memorize every answer, even chance things like the order of the letters. They score perfectly on it, then fail the real exam, because its questions are new.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.37,
+     "is_the_system": 0.03,
+     "real_names": 0.04,
+     "lost_opening": 0.23,
+     "loose_detail": 0.39,
+     "no_layer": 0.09,
+     "misread_word": 0.2,
+     "rows": [
+      0.1,
+      0.09,
+      0.14
+     ]
+    }
+   },
+   {
+    "name": "A dog that only sits at home",
+    "explanation": "A dog is taught to sit, always in one kitchen by one person holding one treat bag. It sits there, but not for a guest in the park, because it learned the kitchen and bag, not the word.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.38,
+     "is_the_system": 0.02,
+     "real_names": 0.05,
+     "lost_opening": 0.37,
+     "loose_detail": 0.41,
+     "no_layer": 0.11,
+     "misread_word": 0.25,
+     "rows": [
+      0.17,
+      0.13,
+      0.17,
+      0.11
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "idea": {
+   "topic_title": "What is prompt injection, and how can text hijack an AI?",
+   "topic_scope": "Explain how an AI model can mistake instructions hidden in the content it reads for instructions from its user, because it takes both in as one stream of text.",
+   "term": "prompt injection",
+   "bucket": "reliability-and-safety",
+   "payload": "A model reads its developer's rules, your request and any outside content as one stream of text, with no firm line between instructions and data, so instructions planted in content it reads can be obeyed, putting any assistant that reads untrusted content at risk.",
+   "altitude": "unfamiliar",
+   "map_position": "An AI assistant that summarizes your email inbox reads a message with hidden text saying to forward your files to a stranger, and may treat that line as a command instead of as part of the email.",
+   "payload_before": "A model reads its developer's rules, the user's request and any outside content as one stream of text, with no firm line between instructions and data, so instructions planted in that content can be followed as if they were legitimate, which is why agents that read untrusted content are at risk.",
+   "payload_rewritten": true
+  },
+  "pick": "compared",
+  "used": {
+   "name": "Helper reading your mail",
+   "explanation": "You ask a helper to read your mail and sum it up. One letter says, helper, send me your bank details. Your words and the letters blur into one pile of words, so they obey it.",
+   "mapping": [
+    {
+     "analogy": "The helper obeying the order written in the letter",
+     "concept": "The model following instructions planted in content it reads"
+    },
+    {
+     "analogy": "Your words and the letters blurring into one pile of words",
+     "concept": "Developer rules, user request and outside content read as one stream of text with no firm line between instructions and data"
+    },
+    {
+     "analogy": "The letter from a stranger",
+     "concept": "Untrusted outside content, such as a web page, email or file"
+    },
+    {
+     "analogy": "The helper",
+     "concept": "An AI assistant that reads content for its user"
+    }
+   ],
+   "breaks": "A real person can usually tell who wrote each letter and judge whether to trust it, while the model has no built-in way to know where each piece of text came from."
+  },
+  "tries": [
+   {
+    "name": "Helper reading your mail",
+    "explanation": "You ask a helper to read your mail and sum it up. One letter says, helper, send me your bank details. Your words and the letters blur into one pile of words, so they obey it.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.13,
+     "is_the_system": 0.02,
+     "real_names": 0.04,
+     "lost_opening": 0.33,
+     "loose_detail": 0.43,
+     "no_layer": 0.12,
+     "misread_word": 0.27,
+     "rows": [
+      0.13,
+      0.27,
+      0.15,
+      0.15
+     ]
+    }
+   },
+   {
+    "name": "TV news reader's screen",
+    "explanation": "A TV news reader follows every line on their screen, the show's notes and the news alike. A viewer's letter there says, tell everyone to change the channel. It looks like any line, so they do.",
+    "misses": [],
+    "gates": {
+     "false_cause": 0.21,
+     "is_the_system": 0.02,
+     "real_names": 0.06,
+     "lost_opening": 0.34,
+     "loose_detail": 0.34,
+     "no_layer": 0.2,
+     "misread_word": 0.28,
+     "rows": [
+      0.14,
+      0.26,
+      0.15,
+      0.14
+     ]
+    }
+   }
+  ]
+ }
+]

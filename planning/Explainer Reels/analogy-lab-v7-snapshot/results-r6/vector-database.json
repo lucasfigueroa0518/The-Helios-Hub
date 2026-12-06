@@ -1,0 +1,553 @@
+{
+ "topic": {
+  "term": "vector database",
+  "title": "What is a vector database and why do AI apps use one?",
+  "scope": "Explain that a vector database stores items as lists of numbers that capture meaning, so it can quickly find the stored items closest in meaning to a query, which lets an AI app look up relevant knowledge for a model.",
+  "payload": "A vector database stores each piece of text as numbers that capture its meaning and returns the nearest matches to a question's numbers, so an AI app can fetch relevant knowledge by meaning instead of exact words.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Library shelves by topic",
+   "explanation": "A library gives every book a number by its topic, so books about the same thing sit side by side. Look up your topic's number, walk to that shelf, and you find helpful books even with different titles.",
+   "mapping": [
+    {
+     "analogy": "Finding helpful books on that shelf even with different titles",
+     "concept": "Returning the stored items nearest in meaning to the question, not matching exact words"
+    },
+    {
+     "analogy": "Each book's topic number",
+     "concept": "The numbers that capture a stored text's meaning"
+    },
+    {
+     "analogy": "Your topic's number",
+     "concept": "The question turned into numbers"
+    }
+   ],
+   "breaks": "A library number is one rough topic label picked by people, while a vector database gives each text hundreds of numbers worked out by an AI model.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.43,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.19,
+    "loose_detail": 0.31,
+    "no_layer": 0.23,
+    "misread_word": 0.43,
+    "rows": [
+     0.09,
+     0.12,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N3"
+   ]
+  },
+  {
+   "name": "Paint store color matching",
+   "explanation": "At a paint store, you hand over a chip of your wall color. The machine reads it as numbers for how red, green and blue it is, then finds the stored paints with the closest numbers.",
+   "mapping": [
+    {
+     "analogy": "Finding the paints with the closest numbers",
+     "concept": "Returning the stored items whose numbers are nearest to the question's numbers"
+    },
+    {
+     "analogy": "Your chip read as numbers",
+     "concept": "The question turned into numbers"
+    },
+    {
+     "analogy": "The stored paints, each with its numbers",
+     "concept": "Stored texts, each saved as numbers that capture its meaning"
+    }
+   ],
+   "breaks": "Paint uses three numbers about color, while a vector database uses hundreds of numbers about meaning and hands back knowledge for an AI model to read.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.23,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.2,
+    "loose_detail": 0.27,
+    "no_layer": 0.18,
+    "misread_word": 0.24,
+    "rows": [
+     0.12,
+     0.19,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2",
+    "N2"
+   ]
+  },
+  {
+   "name": "Grocery store layout",
+   "explanation": "In a grocery store, things that go together are shelved near each other. Ask where the pasta is, walk to that spot, and the sauce and cheese you also need are right there, though you never named them.",
+   "mapping": [
+    {
+     "analogy": "Finding sauce and cheese near the pasta without naming them",
+     "concept": "Returning nearby stored items by meaning instead of exact words"
+    },
+    {
+     "analogy": "Each item's spot in the store",
+     "concept": "The numbers that capture a stored text's meaning"
+    },
+    {
+     "analogy": "The pasta spot you walk to",
+     "concept": "The question's numbers"
+    }
+   ],
+   "breaks": "A store is laid out by people along a few aisles, while a vector database places each text using many numbers worked out by an AI model.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.59,
+    "is_the_system": 0.02,
+    "real_names": 0.08,
+    "lost_opening": 0.18,
+    "loose_detail": 0.38,
+    "no_layer": 0.18,
+    "misread_word": 0.33,
+    "rows": [
+     0.17,
+     0.13,
+     0.17
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P3",
+    "N4"
+   ]
+  },
+  {
+   "name": "Map app nearby search",
+   "explanation": "Every place on a map app is saved as two numbers for where it sits. Search for coffee near you, and the app compares your numbers to theirs and shows the closest shops first.",
+   "mapping": [
+    {
+     "analogy": "Showing the closest shops first",
+     "concept": "Returning the stored items whose numbers are nearest to the question's"
+    },
+    {
+     "analogy": "Each place saved as two numbers",
+     "concept": "Each stored text saved as a list of numbers"
+    },
+    {
+     "analogy": "Your own numbers",
+     "concept": "The question turned into numbers"
+    }
+   ],
+   "breaks": "Map numbers describe where a place is, while a vector database's numbers describe what a text means, so close there means similar in meaning, not nearby.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.37,
+    "is_the_system": 0.03,
+    "real_names": 0.23,
+    "lost_opening": 0.22,
+    "loose_detail": 0.31,
+    "no_layer": 0.14,
+    "misread_word": 0.49,
+    "rows": [
+     0.13,
+     0.12,
+     0.18
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4",
+    "N1"
+   ]
+  },
+  {
+   "name": "Music app more like this",
+   "explanation": "A music app saves each song as numbers, like how fast, how happy, how loud. Hit play on more like this, and it finds songs whose numbers sit closest to that song's, even by artists you never searched.",
+   "mapping": [
+    {
+     "analogy": "Finding songs whose numbers sit closest, even by artists you never searched",
+     "concept": "Returning the nearest stored items by meaning instead of exact words"
+    },
+    {
+     "analogy": "Each song saved as numbers for fast, happy, loud",
+     "concept": "Each stored text saved as numbers that capture its meaning"
+    },
+    {
+     "analogy": "That song's numbers",
+     "concept": "The question's numbers"
+    }
+   ],
+   "breaks": "A song's numbers describe its sound and the app picks music for you to enjoy, while a vector database's numbers describe meaning and it fetches knowledge for an AI model.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.16,
+    "is_the_system": 0.03,
+    "real_names": 0.13,
+    "lost_opening": 0.35,
+    "loose_detail": 0.57,
+    "no_layer": 0.21,
+    "misread_word": 0.38,
+    "rows": [
+     0.14,
+     0.17,
+     0.17
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Library books shelved by topic",
+   "explanation": "In a library, each book gets a number that stands for its topic, so books about the same thing sit side by side. Look up one book, and other books on that subject are right beside it.",
+   "mapping": [
+    {
+     "analogy": "Other books on that subject sitting right beside the one you looked up",
+     "concept": "Returning the stored items nearest in meaning to the question"
+    },
+    {
+     "analogy": "A number that stands for a book's topic",
+     "concept": "Numbers that capture what a piece of text means"
+    },
+    {
+     "analogy": "Books about the same thing sitting side by side",
+     "concept": "Texts with similar meaning getting nearby numbers"
+    }
+   ],
+   "breaks": "A shelf number puts a book on one line with just a few neighbors chosen by people, while a vector database places text by hundreds of numbers made by an AI model, so it is close to many things in many ways.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.62,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.16,
+    "loose_detail": 0.39,
+    "no_layer": 0.22,
+    "misread_word": 0.59,
+    "rows": [
+     0.1,
+     0.13,
+     0.16
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Finding similar homes for sale",
+   "explanation": "When pricing a house, an agent writes it down as numbers: size, bedrooms, age, yard. Then she pulls the sold homes whose numbers come closest, so she finds similar houses without matching any street name.",
+   "mapping": [
+    {
+     "analogy": "Pulling the sold homes whose numbers come closest",
+     "concept": "Returning the stored items whose numbers are nearest to the question's numbers"
+    },
+    {
+     "analogy": "Writing the house down as numbers",
+     "concept": "Turning text into numbers that capture its meaning"
+    },
+    {
+     "analogy": "Similar houses without matching a street name",
+     "concept": "Finding by meaning instead of exact words"
+    }
+   ],
+   "breaks": "An agent picks a few clear numbers by hand, while an AI model makes hundreds of numbers for meaning that no single person could read one by one.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.26,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.28,
+    "loose_detail": 0.38,
+    "no_layer": 0.17,
+    "misread_word": 0.25,
+    "rows": [
+     0.09,
+     0.2,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Roommate matching quiz",
+   "explanation": "A roommate quiz turns your answers into numbers, like how late you sleep and how neat you are. It pairs you with the student whose numbers are closest, so you match on how you live.",
+   "mapping": [
+    {
+     "analogy": "Pairing you with the student whose numbers are closest",
+     "concept": "Returning the stored item nearest to the question's numbers"
+    },
+    {
+     "analogy": "Turning answers into numbers",
+     "concept": "Storing each piece of text as numbers that capture its meaning"
+    },
+    {
+     "analogy": "Matching on how you live",
+     "concept": "Matching by meaning instead of exact words"
+    }
+   ],
+   "breaks": "A quiz uses a few numbers people chose on purpose, while a vector database uses hundreds of numbers made by an AI model and hands back several close matches, not one partner.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.24,
+    "loose_detail": 0.33,
+    "no_layer": 0.19,
+    "misread_word": 0.26,
+    "rows": [
+     0.12,
+     0.14,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P8"
+   ]
+  },
+  {
+   "name": "Shoe store fitting",
+   "explanation": "A shoe store saves each pair as numbers for length and width. Measure your foot, and the worker pulls the pairs whose numbers sit closest to yours, even if no box shows your exact size.",
+   "mapping": [
+    {
+     "analogy": "Pulling the pairs whose numbers sit closest to yours",
+     "concept": "Returning the stored items nearest to the question's numbers"
+    },
+    {
+     "analogy": "Each pair saved as numbers for length and width",
+     "concept": "Each stored piece of text saved as numbers that capture its meaning"
+    },
+    {
+     "analogy": "Measuring your foot into the same numbers",
+     "concept": "Turning the question into numbers the same way"
+    }
+   ],
+   "breaks": "Shoe numbers measure size, not meaning, so the picture shows how closest-numbers matching works but not how an AI model turns words into numbers.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.38,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.16,
+    "loose_detail": 0.37,
+    "no_layer": 0.14,
+    "misread_word": 0.2,
+    "rows": [
+     0.09,
+     0.17,
+     0.23
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Library shelves by topic",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Paint store color matching",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Grocery store layout",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Map app nearby search",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Music app more like this",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Library books shelved by topic",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Finding similar homes for sale",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Roommate matching quiz",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C4",
+   "name": "Map app nearby search",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C2",
+   "name": "Paint store color match",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C1",
+   "name": "Library shelves by topic",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C3",
+   "name": "Grocery store aisles",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C9",
+   "name": "Shoe store fitting",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C2",
+   "raw_pick": "P2"
+  },
+  "R6": {
+   "pick": "C1",
+   "raw_pick": "N3",
+   "ranking": [
+    "C1",
+    "C4",
+    "C3",
+    "C2",
+    "C9"
+   ],
+   "why": [
+    "The library analogy is the only one where a number stands for what something is about. Nearby books share meaning, and you find helpful ones whose titles never use your word, which is exactly the lesson's 'by meaning instead of exact words.' The map app shows closest-numbers search vividly and is familiar, but its numbers encode location, not meaning.",
+    "The map app's 'near me' search is something nearly every viewer does daily, and it shows the core mechanism directly: items stored as numbers for position, the query turned into the same kind of numbers, and the nearest ones returned, which is the right picture of meaning as a location. The library captures 'meaning, not exact words' but relies on a topic-number system most people have never used, and a single label a person picks gives a weaker picture of nearness."
+   ]
+  },
+  "V6full": {
+   "pick": "C5",
+   "ranking": [
+    "C5",
+    "C1",
+    "C4",
+    "C6",
+    "C3",
+    "C2",
+    "C8",
+    "C9",
+    "C7"
+   ],
+   "why": [
+    "Most viewers have tapped a music app's \"more like this.\" That habit already teaches the lesson's logic: each item is saved as numbers describing what it is like, and the app returns the closest ones even when nothing you typed matches, like an artist you never searched. The library topic-number picture also captures finding by meaning, but it rests on a single rough label that people assign, and fewer viewers have actually used it.",
+    "The music app's 'more like this' is something this audience taps daily: each song is stored as numbers for what it is like, and it returns the closest ones even from artists you never searched, which is matching by meaning rather than by name. The library-by-topic analogy also captures meaning over exact titles, but it rests on a single shelf number from a system fewer viewers actually use, so the picture of 'nearest in many numbers' comes through less clearly."
+   ]
+  },
+  "V7full": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C5",
+    "C6",
+    "C3",
+    "C4",
+    "C2",
+    "C8",
+    "C7",
+    "C9"
+   ],
+   "why": [
+    "The library analogy works for the lesson's own reason: books, which are text, are numbered by what they're about, so going to your topic's number finds helpful books with different titles. That is retrieval by meaning instead of exact words, in a place viewers have walked through. The music app also captures closest-numbers matching, but its numbers describe sound rather than meaning, and viewers must accept how the app works rather than recognize it.",
+    "I uses a library visit most viewers have made, where a number stands for meaning, similar books sit together, and you turn your own question into a number and find helpful books whose titles never matched your words. That maps straight onto query-to-numbers retrieval by meaning. A uses the same picture but starts from a book you already found rather than from your question, so it drops the query step and the 'not exact words' payoff."
+   ]
+  }
+ }
+}

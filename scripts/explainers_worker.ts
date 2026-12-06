@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     // The picture check: one vision call over contact grids (falls back to the agent session on error).
     const pictureVision = anthropicPictureVision(anthropic);
     const outcome = await runRenderJob(
-      { db, query, store, jobsRoot, secrets, analogy, understanding, pictureVision, resume: process.env.HX_RESUME !== '0', log: (event, fields) => log(event, fields) },
+      { db, query, store, jobsRoot, secrets, analogy, understanding, pictureVision, resume: process.env.HX_RESUME !== '0', ...(process.env.HX_STOP_AT === 'session_b' ? { stopAt: 'session_b' as const } : {}), log: (event, fields) => log(event, fields) },
       job,
     );
     log('job_finished', { jobId: job.id, ...outcome });
@@ -161,8 +161,8 @@ async function main(): Promise<void> {
   if (!shared) log('revisions_off', { reason: 'Explainers keep their own database, so explainer revisions are refused.' });
   const { newAnthropic } = await import('@/lib/anthropic-client');
   let revisionsClient: ReturnType<typeof newAnthropic> | null = null;
-  /** The interpreter's Haiku call; its system block arrives already cached (lib/revisions/interpret.ts). */
-  const reviseComplete: import('@/lib/revisions/interpret').Complete = async (req) => {
+  /** The revisions editor's call; its system block arrives already cached (lib/revisions/editor.ts). */
+  const reviseComplete: import('@/lib/revisions/editor').Complete = async (req) => {
     revisionsClient ??= newAnthropic();
     const res = await revisionsClient.messages.create({ model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages });
     return { text: res.content.map((b) => (b.type === 'text' ? b.text : '')).join(''), usage: res.usage };

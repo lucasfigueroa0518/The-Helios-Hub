@@ -197,11 +197,11 @@ async function main(): Promise<void> {
   const carouselReaped = await runs.reapRunsAtStartup(query).catch((error) => (log('carousel_startup_reap_failed', { error: errorText(error) }), 0));
   if (carouselReaped) log('carousel_startup_reaped', { runs: carouselReaped });
   /**
-   * Targeted Revisions: the live Haiku call behind the interpreter. Its system block arrives
-   * already cached (lib/revisions/interpret.ts, cachedSystemText); the client is made on first use.
+   * Targeted Revisions: the live Sonnet call behind the revisions editor. Its system block arrives
+   * already cached (lib/revisions/editor.ts, cachedSystemText); the client is made on first use.
    */
   let revisionsClient: ReturnType<typeof newAnthropic> | null = null;
-  const reviseComplete: import('@/lib/revisions/interpret').Complete = async (req) => {
+  const reviseComplete: import('@/lib/revisions/editor').Complete = async (req) => {
     revisionsClient ??= newAnthropic();
     const res = await revisionsClient.messages.create({ model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages });
     const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');

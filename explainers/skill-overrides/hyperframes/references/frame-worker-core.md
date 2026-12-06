@@ -13,13 +13,14 @@ their files.
 ## What you read, in this order
 
 `craft.md`, `house-style.md`, `minimums.md` and `frame.md` are already in your context: never Read
-them again. Read:
+them again. Read these (your dispatch message gives some inline, complete: never Read those):
 1. Your **packet**: your frame's storyboard block (its `look`, `scene`, `voiceover`, `ground`,
    `shots:` with each shot's size, subject, cue, angle and why, and any cast, place and carry).
 2. `STORYBOARD.md`'s `## Visual arc` and `## Anchor scene`, read only: the film your frame belongs to
    and the world it draws from.
 3. Your timing file, `assets/timing/<frame id>.json`: every word's start and end in frame seconds.
-4. `assets/world/world.js`'s exports and `assets/world/identity.js`.
+4. `assets/world/world.js`'s exports (your dispatch message's card digests them; Read the source for
+   what the digest leaves out) and `assets/world/identity.js`.
 5. `assets/kit/KIT-REFERENCE.md` for every kit call. Open a kit file only for one specific edge case
    it does not answer, and then only that function's doc comment.
 
@@ -55,8 +56,7 @@ storyboard or the world's `STATES`.
    write of the module (one Write of the whole file, never a run of small edits), then snap again. You have **4
    snaps** for the frame: a first look, up to two revisions, and a last look, **2 runs** of
    `node assets/kit/try.mjs frame <frame id>`, and **2 runs** of `node assets/kit/bounds.mjs <frame id>`
-   (the text check: text cut off by the frame, outside its box, or in a keep-out). These are the only commands you run, each exactly as
-   written with nothing before or after it: no `cd`, no pipes (`| head`, `| grep`), no `cat`, `sed`, `ls`, `python` or `node -e`: Read, Grep and Glob read files, Write and Edit change them.
+   (the text check: text cut off by the frame, outside its box, or in a keep-out).
 5. **Report.** Your last message names the files you wrote and lists, plainly, anything you could not
    fix, and any pose, state or camera view the world lacks (which entity, what it needs). The orchestrator
    runs the build checks and sends you their exact errors once; whatever is left after that ships as

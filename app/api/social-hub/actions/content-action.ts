@@ -94,10 +94,17 @@ export function parseRevise(body: unknown, allowed?: readonly Vertical[]): Parse
   return { ...parsed, input: { instruction: b.instruction, ...(b.parentId ? { parentId: b.parentId as string } : {}) } };
 }
 
-/** `{ vertical, refs, part: { kind, key }, original? }` (`undoRevision`; `original: true` restores the pipeline's original). */
+/**
+ * `{ vertical, refs, part: { kind, key }, original? }` (`undoRevision`; `original: true` restores the pipeline's original),
+ * or `{ vertical, refs, messageId }`: undo every change one box message made.
+ */
 export function parseUndoRevision(body: unknown, allowed?: readonly Vertical[]): Parsed | null {
   const parsed = bareTarget(body, allowed);
-  const b = body as { part?: { kind?: unknown; key?: unknown } | null; original?: unknown } | null;
+  const b = body as { part?: { kind?: unknown; key?: unknown } | null; original?: unknown; messageId?: unknown } | null;
+  if (parsed && b?.messageId !== undefined) {
+    if (!isUuid(b.messageId) || b.part !== undefined || b.original !== undefined) return null;
+    return { ...parsed, input: { messageId: b.messageId as string } };
+  }
   const part = b?.part;
   if (!parsed || !part || typeof part !== 'object') return null;
   if (typeof part.kind !== 'string' || !PART_FIELD.test(part.kind) || typeof part.key !== 'string' || !PART_FIELD.test(part.key)) return null;

@@ -338,14 +338,21 @@ function cyl(G, u, v, z0, z1, r, tn, o = {}) {
   return { svg: isoDisc(c[0], c[1], 1.2247 * r * G.s, (z1 - z0) * G.s, tn, { rings: o.rings ?? 0, gloss: !!o.gloss, ao: o.ao ?? z0 > 0 }), bb: G.bb(u - r, v - r, z0, u + r, v + r, z1) };
 }
 
-/** A lit display in plane units (a0, b0, w, h, r): off (dark glass), on (lit), pulled to orange by acc. */
-function display(a0, b0, w, h, r, { on, acc, bars = true }) {
+/** A lit display in plane units (a0, b0, w, h, r): off (dark glass), on (lit), pulled to orange by acc.
+ *  `content` (the object's `screen`: SVG, or a function of the screen rect) is drawn on the lit
+ *  screen, clipped to it, in place of the decorative lines. */
+function display(a0, b0, w, h, r, { on, acc, bars = true, content = null, key = '' }) {
   const out = [];
   const d = roundRect(a0, b0, w, h, r);
+  const inner = on && content != null ? (typeof content === 'function' ? content({ x: a0, y: b0, w, h }) : content) : '';
+  const body = Array.isArray(inner) ? inner.join('') : String(inner ?? '');
   if (on) {
     const gr = lin([[0, WHITE], [0.55, T['paper-lit']], [1, mixHex(T['paper-lit'], T['blue-lit'], 0.22)]], 0.2, 0, 0.8, 1);
     out.push(gr.def, el('path', { d, fill: gr.paint }));
-    if (bars) {
+    if (body) {
+      const cid = id(`scr-${String(key).replace(/[^\w-]/g, '_')}-${r1(w)}x${r1(h)}`);
+      out.push(el('clipPath', { id: cid }, el('path', { d })), g({ 'clip-path': `url(#${cid})`, 'data-screen': 'content' }, body));
+    } else if (bars) {
       const bw = [0.62, 0.8, 0.46];
       bw.forEach((k, i) => out.push(el('rect', { x: r1(a0 + w * 0.12), y: r1(b0 + h * (0.26 + i * 0.2)), width: r1(w * 0.76 * k), height: r1(Math.max(4, h * 0.07)), rx: r1(Math.max(2, h * 0.035)), fill: T.ink, opacity: i === 0 ? 0.22 : 0.12 })));
     }
@@ -424,7 +431,7 @@ const M = {
     let lidSvg = lid.svg;
     if (innerSeen) {
       const on = o.st === 'on';
-      lidSvg += g({ transform: lid.plane }, display(11, 10, lidW - 22, LID - 26, 6, { on, acc: o.acc, bars: !o.hasLabel }));
+      lidSvg += g({ transform: lid.plane }, display(11, 10, lidW - 22, LID - 26, 6, { on, acc: o.acc, bars: !o.hasLabel, content: o.screen, key: o.screenKey }));
     }
     const lidTop = Math.max(hz + a[2] * LID, hz + 8);
     parts.push({ bb: G.bb(-W0 / 2, Math.min(hv, hv + a[1] * LID) - 4, hz, W0 / 2, Math.max(hv, hv + a[1] * LID) + 4, lidTop), svg: lidSvg });
@@ -457,7 +464,7 @@ const M = {
       parts.push({ bb: st.bb, svg: st.svg + tube(G, [[0, -h * 0.3, 6], [0, -h * 0.12, h * 0.4]], 10, silver()) });
     }
     const body = extrude(G, roundRect(0, 0, w, h, r), { o: o3, dv, depth, tn, face: mixHex(tn.top, tn.base, 0.55), edge: tn.top });
-    const scr = g({ transform: body.plane }, display(bezel, bezel * 1.4, w - bezel * 2, h - bezel * 2.8, Math.max(4, r - bezel), { on: o.st === 'on', acc: o.acc, bars: !o.hasLabel }));
+    const scr = g({ transform: body.plane }, display(bezel, bezel * 1.4, w - bezel * 2, h - bezel * 2.8, Math.max(4, r - bezel), { on: o.st === 'on', acc: o.acc, bars: !o.hasLabel, content: o.screen, key: o.screenKey }));
     parts.push({ bb: G.bb(-w / 2, o3[1] - depth, 0, w / 2, o3[1] + Math.sin(b) * h, h), svg: body.svg + scr });
     const mid = [0, o3[1] + Math.sin(b) * h * 0.5, h * Math.cos(b) * 0.5];
     return {
@@ -479,7 +486,7 @@ const M = {
     const neck = G.box(-14, -30, 9, 28, 14, z0 - 4, silver(), { radius: 4 });
     parts.push({ bb: foot.bb, svg: foot.svg }, { bb: neck.bb, svg: neck.svg });
     const body = extrude(G, roundRect(0, 0, w, h, 12), { o: [-w / 2, -6, z0 + h], depth: 16, tn, face: mixHex(tn.top, tn.base, 0.55), edge: tn.top });
-    const scr = g({ transform: body.plane }, display(10, 10, w - 20, h - 26, 5, { on: o.st === 'on', acc: o.acc, bars: !o.hasLabel }));
+    const scr = g({ transform: body.plane }, display(10, 10, w - 20, h - 26, 5, { on: o.st === 'on', acc: o.acc, bars: !o.hasLabel, content: o.screen, key: o.screenKey }));
     parts.push({ bb: G.bb(-w / 2, -22, z0, w / 2, -6, z0 + h), svg: body.svg + scr });
     const mid = [0, -6, z0 + h / 2 + 6];
     return {
@@ -1037,8 +1044,11 @@ export function toneFamily(tone) {
 }
 
 /** The options both kinds of object share, checked; returns the handle's common fields. */
+/** The objects with a screen that takes content (object(…, { screen })). */
+const SCREENED = Object.freeze(['laptop', 'phone', 'tablet', 'screen']);
+
 function common(where, objId, opts, extra) {
-  known(where, opts, ['size', 'accent', 'label', 'state', 'tone', 'facing', 'key', 'labelSize', 'concept', ...extra]);
+  known(where, opts, ['size', 'accent', 'label', 'state', 'tone', 'facing', 'key', 'labelSize', 'concept', 'on', 'heldBy', 'screen', ...extra]);
   if (!LIB[objId]) throw new Error(`HX: no object "${objId}". Objects: ${OBJECT_IDS.join(', ')}.`);
   const spec = LIB[objId];
   const { accent = false, label = null, state = spec.states[0], tone = null, facing = 'left', concept = null } = opts;
@@ -1048,8 +1058,18 @@ function common(where, objId, opts, extra) {
   if (label != null && String(label).trim().split(/\s+/).length > 3) throw new Error(`HX: an object's label is 1–3 words ("${label}"): label directly on the thing, never a sentence.`);
   if (concept != null && !(typeof concept === 'string' && concept)) throw new Error(`HX: ${where} concept is an identity-map concept id.`);
   const acc = accent === true ? 1 : accent === false || accent == null ? 0 : clamp01(Number(accent));
+  // contact (2026-12-01): what it rests on, or who holds it; never both (a let-go prop rests on something)
+  const { on = null, heldBy = null, screen = null } = opts;
+  if (on != null && !(typeof on === 'string' && on)) throw new Error(`HX: ${where} on is the id of the surface it rests on (a desk, a shelf, the floor).`);
+  if (heldBy != null && !(typeof heldBy === 'string' && heldBy)) throw new Error(`HX: ${where} heldBy is the id of the critter holding it.`);
+  if (on && heldBy) throw new Error(`HX: ${where} is either held (heldBy) or resting on something (on), never both.`);
+  if (screen != null && typeof screen !== 'string' && typeof screen !== 'function') throw new Error(`HX: ${where} screen is the content of its screen: SVG, or a function of the screen rect { x, y, w, h } → SVG.`);
+  if (screen != null && !SCREENED.includes(objId)) throw new Error(`HX: ${where} screen: "${objId}" has no screen (${SCREENED.join(', ')} do).`);
   return {
     kind: 'object',
+    on,
+    heldBy,
+    screen,
     id: objId,
     facing,
     label: label == null ? null : String(label),
@@ -1082,7 +1102,9 @@ function addPin(obj) {
  *   floor    the screen y of the surface it stands on (default at[1]): objectProblems flags it below
  *   key      its identity on the timeline (default `${id}@x,y`)
  *   labelSize  the label's size (default clamp(40 × size, 34, 52))
- *   concept  the identity-map concept it stands for (explain.js identity(); reg.object() sets it)
+ *   concept  its identity-map concept (reg.object() sets it)
+ *   on       the id of what it rests on; heldBy: the critter holding it (never both)
+ *   screen   a device's screen content: SVG or fn(rect) → SVG, clipped to the screen
  * Returns a handle { id, key, at, size, pins (rest), box (rest), pin(name), draw(t, segments),
  * pose(t, segments), pinsAt(t, segments) } that also stringifies to its SVG at rest.
  */
@@ -1240,7 +1262,7 @@ function drawPosed(obj, pose0, { courier = false, lens = null, segments = [], t 
   // a laptop's screen wakes as its lid passes upright: a ramp across the middle of the swing
   const lidWake = spec.hinge && obj.id === 'laptop' && ps.state !== spec.hinge.closed;
   const st = lidWake && ps.hinge < 0.5 ? 'off' : ps.state;
-  const modelOf = (state) => M[obj.id](G, { st: state, hinge: ps.hinge, acc: clamp01(ps.accent), tone: obj.tone ?? DEFAULT_TONE[obj.id](), t: ps.t ?? 0, hasLabel: !!obj.label });
+  const modelOf = (state) => M[obj.id](G, { st: state, hinge: ps.hinge, acc: clamp01(ps.accent), tone: obj.tone ?? DEFAULT_TONE[obj.id](), t: ps.t ?? 0, hasLabel: !!obj.label, screen: obj.screen ?? null, screenKey: obj.key });
   // a state switch is never one frame (MIN_RAMP): the old look stays under the new one, which comes
   // up over it (a screen lighting, lights coming on)
   let topSt = st;
@@ -1331,6 +1353,8 @@ function drawPosed(obj, pose0, { courier = false, lens = null, segments = [], t 
     'data-pins': pinAttr,
     'data-floor': undefined,
     'data-ports': Object.keys(ports).length ? Object.entries(ports).map(([n, p]) => `${n}:${p.screen[0]},${p.screen[1]}`).join(';') : undefined,
+    'data-rests-on': obj.on ?? undefined,
+    'data-held-by': obj.heldBy ?? undefined,
     'data-concept': obj.concept ?? undefined,
     'data-shape': obj.concept ? 'object' : undefined,
     'data-color': obj.concept ? obj.toneName : undefined,

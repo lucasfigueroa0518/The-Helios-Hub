@@ -213,6 +213,10 @@
 .sh-revise .sh-spin { animation: sh-spin 900ms linear infinite; }
 .sh-revise__changes { display: flex; flex-direction: column; gap: 4px; }
 .sh-revise__sub { margin: 0; font-size: var(--sh-fs-body); font-weight: var(--font-weight-semibold); }
+.sh-revise__made { margin: 8px 0 4px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.sh-revise__made-item { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
+.sh-revise__made-item .sh-revise__tick { flex: none; margin-top: 3px; }
+.sh-revise__made-item[data-state="undone"], .sh-revise__made-item[data-state="not_made"] { color: var(--color-text-muted); }
 .sh-revise__parts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .sh-revise__part { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--sh-hairline); }
 .sh-revise__part-name { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }

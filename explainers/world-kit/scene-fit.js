@@ -20,9 +20,13 @@
 //   dressing    the place's DRESSING is drawn in every camera shot (lens.js render, setlock.js)
 //
 // Each fix is computed once per shot from probe draws (pure: the same frame in, the same frame out,
-// whatever order times are drawn in). Opt-outs on a shot: `fit: false` (no orbit, no resizing: the
-// builder's angle and size, but a subject over the safe area's edge is still backed off or slid
-// whole inside it), `fit: { orbit: false }` or `fit: { frame: false }` (that containment only),
+// whatever order times are drawn in). Opt-outs on a shot: `fit: false` (no orbit and no re-aim: the
+// builder's angle, but the subject is still dollied to its kind's share along its line and backed
+// off or slid whole inside the safe area, 2026-12-01), `fit: { orbit: false }` or `fit: { frame:
+// false }` (the angle kept the same way),
+//   cast        every other cast thing (a critter's whole reach, the shot's cast entities) ends
+//               wholly in or wholly out of the frame: the picture slides, or backs off a little,
+//               to the nearest framing where none is cut (whatever the opt-out)
 // `fit: { heroes: false }`, `popIn: false`; `undress: [ids]` for a piece of dressing. Plumbing
 // only: builders follow frame.md, not this file.
 
@@ -60,6 +64,28 @@ export function subjectBox(boxes, id) {
   const mine = (boxes ?? []).filter((b) => b.who === id);
   if (!mine.length) return null;
   return [Math.min(...mine.map((b) => b.box[0])), Math.min(...mine.map((b) => b.box[1])), Math.max(...mine.map((b) => b.box[2])), Math.max(...mine.map((b) => b.box[3]))];
+}
+
+/** A box partly in the frame and partly out of it (a sliver or a cut), by its visible share. */
+const partlyIn = (b) => {
+  const a = area(b);
+  if (!(a > 0)) return false;
+  const v = area(clip(b)) / a;
+  return v > 0.02 && v < 0.98;
+};
+/**
+ * How many cast things other than the subject the probes show cut by the frame's edge: critters by
+ * their whole reach (body, arms, what they hold), and the entities the shot casts.
+ */
+export function castCut(rows, subject, cast = new Set()) {
+  let n = 0;
+  for (const r of rows ?? []) {
+    for (const x of r ?? []) {
+      if (!x.who || x.who === subject) continue;
+      if (x.kind === 'critter' || (x.kind === 'entity' && cast.has(x.who))) if (partlyIn(x.reach ?? x.box)) n++;
+    }
+  }
+  return n;
 }
 
 /** How many probes show a critter's face cut by the frame's edge (lens.js faceEdgeCut, the check's own measure). */
@@ -157,7 +183,9 @@ export function framePlan(boxes, kind, { centre = [W / 2, H / 2], safe = SAFE, m
   const Y1 = safe.y1 - margin;
   const min = SHARE_MIN[kind] ?? SHARE_MIN.medium;
   const over = Math.max(...bs.map((b) => Math.max((b[2] - b[0]) / (X1 - X0), (b[3] - b[1]) / (Y1 - Y0))));
-  const share = area(bs[0]) / AREA;
+  // a pane is its own picture (layout-checks.mjs pictureRect): the share is of the pane, scaled by its safe area
+  const picture = AREA * ((safe.x1 - safe.x0) * (safe.y1 - safe.y0)) / ((SAFE.x1 - SAFE.x0) * (SAFE.y1 - SAFE.y0));
+  const share = area(bs[0]) / picture;
   const outside = bs.some((b) => b[0] < safe.x0 - slack || b[2] > safe.x1 + slack || b[1] < safe.y0 - slack || b[3] > safe.y1 + slack);
   // `contain` (a shot that opted out of the fit): only a subject over the safe area's edge is moved
   const small = !contain && share < min;
@@ -291,8 +319,13 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
     // an opt-out keeps the builder's angle and size, never a cut subject (2026-11-24, jobs 87/88: three
     // `fit: false` inserts left the calculator and the cheat sheet cut by the frame edge): `fit: false`
     // and `fit: { frame: false }` still back off or slide so the subject is whole in the safe area
+    // 2026-12-01 (visual audit): an opt-out keeps the builder's angle, never the size or the cast's
+    // containment: `fit: false` / `fit: { frame: false }` no longer re-aim, but the subject still
+    // reaches its kind's share (dollied along its line, the angle kept) and the cast still ends
+    // wholly in or wholly out of the frame (the cast pass below)
     const fit = shot.fit === false ? { orbit: false, frame: false } : typeof shot.fit === 'object' && shot.fit ? shot.fit : {};
     const opts = { ...fit, contain: fit.frame === false };
+    const castSet = new Set(Array.isArray(shot.cast) ? shot.cast : []);
     const times = probeTimes(shot.at ?? 0, endOf(list, i));
     // where the subject must sit: the shot's pane (shot.pane, else the split pane it is drawn in), else the safe area
     const given = shot.pane?.safe ?? (Number.isFinite(shot.pane?.y0) ? shot.pane : null);
@@ -306,6 +339,8 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
     let cam = shot.camera;
     let rows = look(cam);
     const has = rows.map((b) => !!(b && subjectBox(b, id)));
+    // a tried framing keeps the subject in view wherever it was (framePlan reads a lost subject as nothing to fix)
+    const keeps = (r) => has.every((h, j) => !h || !!(r[j] && subjectBox(r[j], id)));
     if (!has.some(Boolean)) return;
     // the subject's world point, from its box and depth as camera `c` sees it (else c's target)
     const pivotOf = (c, rs) => {
@@ -334,7 +369,7 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
     };
     const frame = (passes, aim) => {
       for (let pass = 0; pass < passes; pass++) {
-        const plan = framePlan(rows.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [cam.cx ?? W / 2, cam.cy ?? H / 2], contain: opts.contain, safe });
+        const plan = framePlan(rows.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [cam.cx ?? W / 2, cam.cy ?? H / 2], safe });
         if (!plan) return;
         const resize = Math.abs(plan.zoom - 1) >= 0.01;
         if (aim && pass === 0 && (resize || Math.abs(plan.dx) >= MAX_SHIFT || Math.abs(plan.dy) >= MAX_SHIFT)) {
@@ -359,7 +394,7 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
     if (cam !== shot.camera && cutCritters(rows) > cutCritters(look(shot.camera))) {
       const tries = [];
       for (const k of [1, 1.15, 1.3]) for (let s = 60; s <= MAX_SHIFT + 60; s += 60) tries.push([k, s], [k, -s]);
-      const fine = (c, r) => !cutCritters(r) && !framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true, safe });
+      const fine = (c, r) => keeps(r) && !cutCritters(r) && !framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true, safe });
       let found = false;
       for (const [k, s] of tries) {
         const c = shiftCamera(k === 1 ? cam : dollyCamera(cam, 1 / k), s, 0);
@@ -394,10 +429,30 @@ export function prepareScene(scene, { world = null, duration = null } = {}) {
         const c = shiftCamera(cam, 0, slid);
         const r = look(c);
         const intrude = (rs) => Math.max(0, ...rs.map((b) => heroIntrusion(b, id, shot, safe)));
-        if (intrude(r) < intrude(rows) && cutCritters(r) <= cutCritters(rows) && !framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true, safe })) {
+        if (keeps(r) && intrude(r) < intrude(rows) && cutCritters(r) <= cutCritters(rows) && !framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], contain: true, safe })) {
           ({ cam, rows } = { cam: c, rows: r });
         }
       }
+    }
+    // the cast pass: every other cast thing (a critter with its arms and what it holds, a cast
+    // entity) ends wholly in the frame or wholly out of it, never a sliver at the edge: the picture
+    // slides (or the camera backs off a little) to the nearest framing where none is cut, the
+    // subject still whole at its kind's share and no face cut
+    if (castCut(rows, id, castSet) > 0) {
+      const ok = (c, r) => keeps(r) && cutCritters(r) <= cutCritters(rows) && !framePlan(r.map((b) => (b ? subjectBox(b, id) : null)), shot.kind, { centre: [c.cx ?? W / 2, c.cy ?? H / 2], safe });
+      let best = { cam, rows, n: castCut(rows, id, castSet) };
+      search: for (const k of [1, 1.15, 1.3]) {
+        for (let sh = 60; sh <= MAX_SHIFT; sh += 60) {
+          for (const dx of [sh, -sh]) {
+            const c = shiftCamera(k === 1 ? cam : dollyCamera(cam, k), dx, 0);
+            const r = look(c);
+            const n = castCut(r, id, castSet);
+            if (n < best.n && ok(c, r)) best = { cam: c, rows: r, n };
+            if (best.n === 0) break search;
+          }
+        }
+      }
+      ({ cam, rows } = best);
     }
     if (cam !== shot.camera) {
       setShotCamera(shots, i, cam);

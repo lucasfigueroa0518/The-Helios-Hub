@@ -1,0 +1,574 @@
+{
+ "topic": {
+  "term": "gradient descent",
+  "title": "How does an AI model actually learn from its mistakes?",
+  "scope": "Explain how gradient descent adjusts a model's numbers in small steps, each one nudging the model toward a lower error on its training examples.",
+  "payload": "Gradient descent works by measuring which way each of the model's internal numbers would shrink its error, then nudging every number a small step that way, and repeating, which is how a model improves without anyone programming the answers.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Walking down a foggy hill",
+   "explanation": "In fog you can't see the bottom of the hill, but you can feel which way the ground slopes under your feet. You take a small step downhill, feel again, and step again until you reach low ground.",
+   "mapping": [
+    {
+     "analogy": "Taking a small step downhill",
+     "concept": "Nudging every model number a small step in the direction that lowers error"
+    },
+    {
+     "analogy": "Feeling the slope under your feet",
+     "concept": "Measuring which way each number would shrink the error"
+    },
+    {
+     "analogy": "How high you are on the hill",
+     "concept": "The model's error on its training examples"
+    },
+    {
+     "analogy": "Feeling again and stepping again",
+     "concept": "Repeating the measure-and-nudge cycle"
+    }
+   ],
+   "breaks": "A hill only lets you move in two directions, while a model nudges millions of numbers at once, and the low ground it reaches may be a small dip rather than the lowest point.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.14,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.26,
+    "loose_detail": 0.29,
+    "no_layer": 0.17,
+    "misread_word": 0.31,
+    "rows": [
+     0.17,
+     0.2,
+     0.13,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N2"
+   ]
+  },
+  {
+   "name": "Adjusting two shower knobs",
+   "explanation": "The water is too hot, so you turn the hot knob down a little and the cold knob up a little. You feel the water again and turn both a bit more, until it feels just right.",
+   "mapping": [
+    {
+     "analogy": "Turning each knob a little the way that helps",
+     "concept": "Nudging each model number a small step in the direction that lowers error"
+    },
+    {
+     "analogy": "Feeling the water",
+     "concept": "Measuring the model's error on its training examples"
+    },
+    {
+     "analogy": "The two knobs",
+     "concept": "The model's internal numbers"
+    },
+    {
+     "analogy": "Feeling again and turning a bit more",
+     "concept": "Repeating the measure-and-nudge cycle"
+    }
+   ],
+   "breaks": "You know which way to turn from experience, while the model works out each number's direction with math, and it has millions of knobs instead of two.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.43,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.41,
+    "loose_detail": 0.34,
+    "no_layer": 0.12,
+    "misread_word": 0.25,
+    "rows": [
+     0.13,
+     0.2,
+     0.12,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2",
+    "N1"
+   ]
+  },
+  {
+   "name": "Seasoning soup by tasting",
+   "explanation": "You taste the soup and it's bland and a bit sour. You add a pinch of salt and a pinch of sugar, stir, taste again, and keep adding small pinches until it tastes right.",
+   "mapping": [
+    {
+     "analogy": "Adding a small pinch of each seasoning",
+     "concept": "Nudging every model number a small step toward lower error"
+    },
+    {
+     "analogy": "Tasting the soup",
+     "concept": "Measuring the model's error on its training examples"
+    },
+    {
+     "analogy": "Knowing salt and sugar would each help",
+     "concept": "Finding which way each number would shrink the error"
+    },
+    {
+     "analogy": "Tasting again and adding more",
+     "concept": "Repeating the measure-and-nudge cycle"
+    }
+   ],
+   "breaks": "You can only add seasoning, never take it out, while gradient descent can push each number up or down.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.46,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.3,
+    "loose_detail": 0.52,
+    "no_layer": 0.11,
+    "misread_word": 0.22,
+    "rows": [
+     0.2,
+     0.18,
+     0.22,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Straightening a picture frame",
+   "explanation": "To hang a picture straight, you rest a bubble level on top. The bubble floats toward the high side, so you lower that side a little, check the bubble again, and nudge until it sits centered.",
+   "mapping": [
+    {
+     "analogy": "Lowering the high side a little",
+     "concept": "Nudging a model number a small step in the direction that lowers error"
+    },
+    {
+     "analogy": "The bubble showing which side is high",
+     "concept": "Measuring which way a number would shrink the error"
+    },
+    {
+     "analogy": "How tilted the picture is",
+     "concept": "The model's error on its training examples"
+    },
+    {
+     "analogy": "Checking the bubble again and nudging",
+     "concept": "Repeating the measure-and-nudge cycle"
+    }
+   ],
+   "breaks": "A picture has just one tilt to fix, while a model has millions of numbers that all get nudged at the same time.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.35,
+    "is_the_system": 0.03,
+    "real_names": 0.1,
+    "lost_opening": 0.2,
+    "loose_detail": 0.35,
+    "no_layer": 0.13,
+    "misread_word": 0.27,
+    "rows": [
+     0.14,
+     0.21,
+     0.13,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Marble rolling in a bowl",
+   "explanation": "Set a marble on the side of a bowl and let go. At every spot it moves the way the side slopes down the most, so it ends up resting at the bottom, the lowest point.",
+   "mapping": [
+    {
+     "analogy": "Moving the way the side slopes down the most",
+     "concept": "Nudging the numbers in the direction that shrinks error fastest"
+    },
+    {
+     "analogy": "How high the marble sits",
+     "concept": "The model's error on its training examples"
+    },
+    {
+     "analogy": "Resting at the bottom",
+     "concept": "Reaching numbers with low error"
+    }
+   ],
+   "breaks": "The marble rolls smoothly on its own, while a model takes separate measured steps, and its error rarely has one clean bottom like a bowl.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.41,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.55,
+    "loose_detail": 0.32,
+    "no_layer": 0.11,
+    "misread_word": 0.28,
+    "rows": [
+     0.24,
+     0.12,
+     0.21
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Mixing paint to match",
+   "explanation": "Matching paint to a wall sample, you see your mix is a little too dark and not red enough. You add a drop more white and a drop more red, stir, compare again, and repeat until it matches.",
+   "mapping": [
+    {
+     "analogy": "Adding a drop more white and a drop more red",
+     "concept": "Nudging every number a small step in the direction that lowers the error"
+    },
+    {
+     "analogy": "Seeing the mix is too dark and not red enough",
+     "concept": "Measuring which way each number would shrink the error"
+    },
+    {
+     "analogy": "How far the mix looks from the wall sample",
+     "concept": "The model's error on its training examples"
+    },
+    {
+     "analogy": "Comparing again and repeating",
+     "concept": "Repeating the measure-and-nudge cycle"
+    }
+   ],
+   "breaks": "Paint can only be added, not removed, while a model's numbers can be nudged up or down, and it matches many examples at once rather than one sample.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.32,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.2,
+    "loose_detail": 0.42,
+    "no_layer": 0.13,
+    "misread_word": 0.26,
+    "rows": [
+     0.22,
+     0.23,
+     0.16,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Tuning a guitar by ear",
+   "explanation": "Tuning a guitar, you pluck each string and hear if it's too low or too high. You turn each peg a tiny bit the right way, pluck again, and keep going until every string sounds right.",
+   "mapping": [
+    {
+     "analogy": "Turning each peg a tiny bit the right way",
+     "concept": "Nudging every number a small step in the direction that lowers the error"
+    },
+    {
+     "analogy": "Hearing if a string is too low or too high",
+     "concept": "Measuring which way each number would shrink the error"
+    },
+    {
+     "analogy": "The pegs",
+     "concept": "The model's internal numbers"
+    },
+    {
+     "analogy": "Plucking again and turning again",
+     "concept": "Repeating the measure-and-nudge cycle"
+    }
+   ],
+   "breaks": "Each guitar string has a known right note and can be fixed on its own, while a model's numbers all affect each other and nobody knows their right values ahead of time.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.28,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.23,
+    "loose_detail": 0.31,
+    "no_layer": 0.19,
+    "misread_word": 0.23,
+    "rows": [
+     0.15,
+     0.26,
+     0.11,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7",
+    "N4"
+   ]
+  },
+  {
+   "name": "Leveling a wobbly table",
+   "explanation": "A café table wobbles, so you twist each of its adjustable feet a tiny bit, whichever way makes the rocking smaller. Then you test it again, and twist again, until it sits still.",
+   "mapping": [
+    {
+     "analogy": "Twisting each foot a tiny bit the way that cuts the rocking",
+     "concept": "Nudging every number a small step in the direction that shrinks the error"
+    },
+    {
+     "analogy": "The adjustable feet",
+     "concept": "The model's internal numbers"
+    },
+    {
+     "analogy": "How much the table rocks",
+     "concept": "The model's error on its training examples"
+    },
+    {
+     "analogy": "Testing and twisting again",
+     "concept": "Repeating the measure-and-nudge step"
+    }
+   ],
+   "breaks": "You find each foot's direction by trying it, while a model works out the direction for all its numbers at once with math.",
+   "id": "C8",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.38,
+    "is_the_system": 0.03,
+    "real_names": 0.07,
+    "lost_opening": 0.19,
+    "loose_detail": 0.31,
+    "no_layer": 0.15,
+    "misread_word": 0.24,
+    "rows": [
+     0.14,
+     0.12,
+     0.12,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "Shooting basketball free throws",
+   "explanation": "Your shot hits the front of the rim and a bit left. Next throw you push a little harder and aim a little right, then shoot again, letting each miss tell you which way to fix.",
+   "mapping": [
+    {
+     "analogy": "Pushing a little harder and aiming a little right",
+     "concept": "Nudging each number a small step in the direction that lowers error"
+    },
+    {
+     "analogy": "Where the miss landed",
+     "concept": "Measuring which way each number would shrink the error"
+    },
+    {
+     "analogy": "How hard you push and where you aim",
+     "concept": "The model's internal numbers"
+    },
+    {
+     "analogy": "Shooting again after each miss",
+     "concept": "Repeating the measure-and-nudge step"
+    }
+   ],
+   "breaks": "A player can see a miss and feel what to change, while a model works out with math how much each of its millions of numbers added to the error.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.3,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.26,
+    "loose_detail": 0.42,
+    "no_layer": 0.15,
+    "misread_word": 0.33,
+    "rows": [
+     0.15,
+     0.25,
+     0.38,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Walking down a foggy hill",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Adjusting two shower knobs",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Seasoning soup by tasting",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Straightening a picture frame",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Marble rolling in a bowl",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Mixing paint to match",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Tuning a guitar by ear",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C2",
+   "name": "Fixing the shower temperature",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C1",
+   "name": "Walking down a foggy hill",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C8",
+   "name": "Leveling a wobbly table",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C7",
+   "name": "Tuning a guitar with an app",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C9",
+   "name": "Shooting basketball free throws",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C2",
+   "raw_pick": "P2"
+  },
+  "R6": {
+   "pick": "C2",
+   "raw_pick": "N1",
+   "ranking": [
+    "C2",
+    "C1",
+    "C8",
+    "C9",
+    "C7"
+   ],
+   "why": [
+    "The shower is something nearly every viewer does daily. Feeling the water, nudging both handles a little toward comfortable, and feeling again maps directly onto measuring the error, nudging several interacting numbers a small step, and repeating. The foggy hill captures the slope idea most precisely, but it is a staged scenario few viewers have actually lived, so it takes more effort to picture.",
+    "The foggy hill works for the same reason gradient descent does: you sense only the local slope, take a small step downhill, and repeat, so the viewer gets the picture of 'descent' on error itself. The shower is more familiar and has interacting knobs, but it shows matching a target by feel rather than following a slope, so it gives a weaker picture of how direction is measured."
+   ]
+  },
+  "V6full": {
+   "pick": "C2",
+   "ranking": [
+    "C2",
+    "C1",
+    "C9",
+    "C8",
+    "C6",
+    "C3",
+    "C4",
+    "C7",
+    "C5"
+   ],
+   "why": [
+    "Nearly everyone has adjusted two shower knobs. You feel how far off the water is, nudge both knobs a little in the helping direction and feel again. That maps straight onto measuring the error, nudging every number a small step and repeating. The foggy hill is the textbook picture, but few viewers have walked one, and a single slope hides the idea that many separate numbers each get their own nudge.",
+    "The foggy hill works for the same reason gradient descent does. You can't see the answer, but you can feel the local slope and keep taking small steps downhill, which maps directly onto measuring the direction that lowers error and nudging that way. The shower knobs are more familiar, but there you already know which way to turn from experience, so it skips the crucial 'measure the direction' step."
+   ]
+  },
+  "V7full": {
+   "pick": "C2",
+   "ranking": [
+    "C2",
+    "C1",
+    "C6",
+    "C8",
+    "C9",
+    "C7",
+    "C4",
+    "C3",
+    "C5"
+   ],
+   "why": [
+    "The shower knobs are a plain moment nearly every viewer has lived. The water's error tells you which way to turn each knob, and you nudge both a little and recheck, which maps straight onto measuring each number's direction, stepping every number, and repeating. The foggy hill captures the slope idea well, but it is a staged scene few have experienced, and it makes the viewer translate position on a hill into the model's numbers.",
+    "The foggy hill works for the same reason gradient descent does. You sense the local slope, step a little downhill and feel again, so error-as-height and gradient-as-slope come across directly. The shower knobs are more familiar, but there you know which way to turn from experience rather than by measuring the slope, so the analogy misses the core mechanism."
+   ]
+  }
+ }
+}

@@ -793,7 +793,15 @@ export interface IdeaModel {
   writeGaps(request: GapRequest): Promise<GapResponse>;
   /** One call: the payload for a corrected altitude (ideas coverage). */
   rewritePayload(request: PayloadRequest): Promise<PayloadResponse>;
+  /**
+   * One structured call for the front half (front/front-half.ts): the system prompt as a cached prefix, the user
+   * message, and a json_schema output. Optional so older stubs still type; the cycle uses the front half only when set.
+   */
+  structured?(request: StructuredRequest): Promise<StructuredResponse>;
 }
+
+export type StructuredRequest = { model: string; system: string; user: string; schema: object; label: string };
+export type StructuredResponse = { json: unknown; usage: MessageUsageLike['usage']; model: string };
 
 export function anthropicIdeaModel(client: Anthropic): IdeaModel {
   return {
@@ -818,6 +826,16 @@ export function anthropicIdeaModel(client: Anthropic): IdeaModel {
     async rewritePayload(request) {
       const message = await client.messages.create(payloadRewriterParams(request));
       return { payload: parsePayload(structuredJson(message, 'payload rewriter')), usage: message.usage, model: message.model };
+    },
+    async structured(request) {
+      const message = await client.messages.create({
+        model: request.model,
+        max_tokens: MAX_TOKENS,
+        system: cachedSystemText(request.system),
+        messages: [{ role: 'user', content: request.user }],
+        output_config: { format: { type: 'json_schema', schema: request.schema } },
+      } as StructuredParams);
+      return { json: structuredJson(message, request.label), usage: message.usage, model: message.model };
     },
   };
 }

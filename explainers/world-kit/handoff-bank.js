@@ -39,7 +39,7 @@ export const HANDOFFS = [
   { key: 'sound-pair', name: 'Sound from the other side', needs: ['sounds'], beats: [0.37, 0.7], concept: 'the card is still; behind it the world is heard twice and the card trembles slightly on each; the world comes forward at the end' },
   { key: 'sound-steps', name: 'Steps behind the card', needs: ['sounds'], beats: [0.3, 0.42, 0.53, 0.65, 0.8], concept: 'the card is still; soft steps cross behind it, then one sound of the world; the card shivers on each' },
   { key: 'peek-critter', name: 'The hero peeks', needs: ['critter'], beats: [0.4, 0.8], concept: "the hero's head rises over the card's top edge, looks down at the term, blinks and stays" },
-  { key: 'gather-slide', name: 'Mapped parts slide in', needs: ['parts'], beats: [0.33, 0.53, 0.73], concept: "the analogy's mapped parts slide in one at a time and settle at the card's corners" },
+  { key: 'gather-slide', name: 'Mapped parts slide in', needs: ['parts'], beats: [0.33, 0.53, 0.73], concept: "the analogy's mapped parts slide in one at a time and settle in a row under the card" },
   { key: 'gather-drop', name: 'Mapped parts drop in', needs: ['parts'], beats: [0.3, 0.5, 0.7], concept: "the analogy's mapped parts drop in one at a time and land softly along the card's bottom edge" },
   { key: 'shine-once', name: 'One soft glint', needs: [], beats: [0.58], concept: 'one slow soft glint crosses the card over a faint warm glow; a gentle dissolve into the world' },
   { key: 'shine-warm', name: 'Warm light', needs: [], beats: [0.67], concept: 'warm window light falls across the card and a glint drifts slowly; the light carries into the world' },

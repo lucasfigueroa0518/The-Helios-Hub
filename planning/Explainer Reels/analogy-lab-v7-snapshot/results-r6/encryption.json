@@ -1,0 +1,625 @@
+{
+ "topic": {
+  "term": "encryption",
+  "title": "What is encryption, and how does it protect your messages?",
+  "scope": "Explain that encryption uses a secret key to scramble readable data into unreadable code that only someone with the right key can turn back, which is how private data stays private as it travels or sits stored.",
+  "payload": "Encryption runs data through a mathematical scrambling process controlled by a key, so anyone who intercepts or steals the result sees only noise unless they hold the right key, which is why private data can safely cross public networks.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Secret code note in class",
+   "explanation": "You pass a note written in a code where each letter moves three letters ahead. When the teacher grabs it, she sees nonsense. Your friend, who knows the number three, shifts the letters back and reads it.",
+   "mapping": [
+    {
+     "analogy": "The teacher grabs the note and sees nonsense",
+     "concept": "Anyone who intercepts encrypted data sees only unreadable scrambled code"
+    },
+    {
+     "analogy": "Moving each letter three ahead",
+     "concept": "The scrambling process that turns readable data into code"
+    },
+    {
+     "analogy": "The number three",
+     "concept": "The secret key that controls the scrambling"
+    },
+    {
+     "analogy": "Your friend shifts the letters back",
+     "concept": "Someone with the right key turning the code back into readable data"
+    }
+   ],
+   "breaks": "A three-letter shift is easy to guess, while real encryption uses math with so many possible keys that trying them all would take longer than anyone could wait.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.24,
+    "loose_detail": 0.4,
+    "no_layer": 0.11,
+    "misread_word": 0.19,
+    "rows": [
+     0.12,
+     0.12,
+     0.11,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N1"
+   ]
+  },
+  {
+   "name": "Coded postcard through the mail",
+   "explanation": "A postcard passes through many hands, and anyone can read it. Write it in a code that only you and your friend have the key to, and every mail worker sees jumbled letters while your friend reads it.",
+   "mapping": [
+    {
+     "analogy": "Mail workers see only jumbled letters",
+     "concept": "Anyone along the way who catches encrypted data sees only noise"
+    },
+    {
+     "analogy": "The postcard passing through many hands",
+     "concept": "Data crossing a public network where others can see it"
+    },
+    {
+     "analogy": "The key only you and your friend have",
+     "concept": "The secret key needed to scramble and unscramble the data"
+    }
+   ],
+   "breaks": "Real messages are scrambled by a computer in an instant with far stronger math than a hand code, and the two sides often need a clever way to agree on a key before they ever meet.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.23,
+    "loose_detail": 0.33,
+    "no_layer": 0.17,
+    "misread_word": 0.26,
+    "rows": [
+     0.13,
+     0.13,
+     0.29
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Cereal box decoder ring",
+   "explanation": "The cereal box decoder ring lines up each letter with a different one. A message scrambled with the ring set to one spot looks like gibberish, until someone turns their ring to that same spot and reads it.",
+   "mapping": [
+    {
+     "analogy": "The message looks like gibberish",
+     "concept": "Encrypted data is unreadable to anyone without the key"
+    },
+    {
+     "analogy": "The ring lining up each letter with another",
+     "concept": "The scrambling process that turns data into code"
+    },
+    {
+     "analogy": "The spot the ring is set to",
+     "concept": "The secret key that decides how the data gets scrambled"
+    },
+    {
+     "analogy": "Turning a ring to the same spot and reading it",
+     "concept": "Using the right key to turn the code back into readable data"
+    }
+   ],
+   "breaks": "A decoder ring has only a few settings anyone could try one by one, while real encryption has so many possible keys that guessing is hopeless.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.03,
+    "real_names": 0.16,
+    "lost_opening": 0.28,
+    "loose_detail": 0.4,
+    "no_layer": 0.22,
+    "misread_word": 0.22,
+    "rows": [
+     0.15,
+     0.19,
+     0.13,
+     0.18
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Diary in secret code",
+   "explanation": "Your little brother finds your diary, but every page is written in your own letter swap code. He can hold it and stare all day, yet without the key to the swap he only sees scrambled letters.",
+   "mapping": [
+    {
+     "analogy": "He only sees scrambled letters",
+     "concept": "Stolen encrypted data stays unreadable without the key"
+    },
+    {
+     "analogy": "Your brother finding the diary",
+     "concept": "Someone getting hold of stored data"
+    },
+    {
+     "analogy": "The key to the swap",
+     "concept": "The secret key that unscrambles the data"
+    }
+   ],
+   "breaks": "A hand-made letter swap can be cracked by spotting which letters show up most, a trick strong encryption math is built to stop.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.26,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.21,
+    "loose_detail": 0.36,
+    "no_layer": 0.14,
+    "misread_word": 0.22,
+    "rows": [
+     0.12,
+     0.32,
+     0.19
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4",
+    "N5"
+   ]
+  },
+  {
+   "name": "Locked box in the mail",
+   "explanation": "You mail a gift in a box with a padlock. Truck drivers and sorters handle it the whole way, but none can open it. Only your friend, who holds the matching key, unlocks it and sees inside.",
+   "mapping": [
+    {
+     "analogy": "Drivers and sorters handle it but cannot open it",
+     "concept": "Others on a public network can carry encrypted data but cannot read it"
+    },
+    {
+     "analogy": "The matching key your friend holds",
+     "concept": "The secret key needed to turn the data back"
+    },
+    {
+     "analogy": "Your friend unlocks it and sees inside",
+     "concept": "The right key holder turning the code back into readable data"
+    }
+   ],
+   "breaks": "The gift inside a locked box stays whole and could be reached by breaking the box, while encryption turns the data itself into noise with nothing readable left to break into.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.55,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.23,
+    "loose_detail": 0.32,
+    "no_layer": 0.12,
+    "misread_word": 0.19,
+    "rows": [
+     0.14,
+     0.18,
+     0.15
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P5",
+    "N2"
+   ]
+  },
+  {
+   "name": "Passing a coded note in class",
+   "explanation": "You write a note by moving every letter three places in the alphabet, a number only your friend knows. The note passes through many hands, but each kid sees nonsense. Your friend moves the letters back and reads it.",
+   "mapping": [
+    {
+     "analogy": "Kids passing the note see only nonsense",
+     "concept": "Anyone who intercepts the data as it crosses a public network sees only noise"
+    },
+    {
+     "analogy": "The secret number only your friend knows",
+     "concept": "The key"
+    },
+    {
+     "analogy": "Moving every letter along the alphabet",
+     "concept": "The scrambling process the key controls"
+    },
+    {
+     "analogy": "Your friend moving the letters back",
+     "concept": "Unscrambling the data with the right key"
+    }
+   ],
+   "breaks": "A three-letter shift can be guessed in minutes, while real encryption uses math and keys so large that guessing would take longer than anyone could ever wait.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [
+    "its explanation is 39 words (30 to 38)"
+   ],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.28,
+    "loose_detail": 0.35,
+    "no_layer": 0.11,
+    "misread_word": 0.21,
+    "rows": [
+     0.12,
+     0.18,
+     0.16,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Two matching secret decoder wheels",
+   "explanation": "You and a friend each have a paper letter wheel, both set to the same secret letter. Run your message through it and it becomes nonsense. Only a wheel set that same way turns it back.",
+   "mapping": [
+    {
+     "analogy": "Your message coming out as nonsense",
+     "concept": "Readable data scrambled into unreadable code"
+    },
+    {
+     "analogy": "The secret letter both wheels are set to",
+     "concept": "The key"
+    },
+    {
+     "analogy": "The paper letter wheel",
+     "concept": "The scrambling process, which can be known to everyone while the key stays secret"
+    },
+    {
+     "analogy": "Only a wheel set the same way turns it back",
+     "concept": "Only the right key can unscramble the data"
+    }
+   ],
+   "breaks": "Anyone with a wheel could try all 26 settings, while real keys have so many possible choices that trying them all is impossible.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.12,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.32,
+    "loose_detail": 0.46,
+    "no_layer": 0.29,
+    "misread_word": 0.32,
+    "rows": [
+     0.1,
+     0.15,
+     0.18,
+     0.21
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Hotel room safe",
+   "explanation": "In a hotel room safe, you lock your passport behind a code you picked yourself. Cleaners come in every day and see the safe, but can't get inside. Only your code opens it again.",
+   "mapping": [
+    {
+     "analogy": "Cleaners see the safe but cannot get inside",
+     "concept": "Others can reach stored data but cannot read it"
+    },
+    {
+     "analogy": "The code you picked yourself",
+     "concept": "The key"
+    },
+    {
+     "analogy": "Only your code opening it again",
+     "concept": "Only the right key turning the data back into readable form"
+    }
+   ],
+   "breaks": "A safe keeps the passport whole behind a door, and hotels often have a master way in, while encrypted data is itself turned into noise and has no back door around the key.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.64,
+    "is_the_system": 0.03,
+    "real_names": 0.09,
+    "lost_opening": 0.16,
+    "loose_detail": 0.45,
+    "no_layer": 0.19,
+    "misread_word": 0.2,
+    "rows": [
+     0.27,
+     0.3,
+     0.16
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P8"
+   ]
+  },
+  {
+   "name": "Matching books code",
+   "explanation": "You and a friend own the same book. You write each word as its page and spot on the page, so the note is only numbers. A stranger sees nothing useful; your friend flips there and reads.",
+   "mapping": [
+    {
+     "analogy": "Stranger sees only numbers",
+     "concept": "Encrypted data looks like noise to anyone without the key"
+    },
+    {
+     "analogy": "The shared book",
+     "concept": "The secret key both sides hold"
+    },
+    {
+     "analogy": "Turning words into page numbers",
+     "concept": "Encryption scrambling readable data into code"
+    },
+    {
+     "analogy": "Friend flipping to each spot",
+     "concept": "Decryption with the right key"
+    }
+   ],
+   "breaks": "Real encryption mixes data with math so even repeated words come out looking different, while a book code can leak patterns a patient stranger might spot.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.42,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.3,
+    "loose_detail": 0.42,
+    "no_layer": 0.23,
+    "misread_word": 0.31,
+    "rows": [
+     0.15,
+     0.33,
+     0.15,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "Shuffled letter cards",
+   "explanation": "You spell a message with letter cards, then mix them up following a secret list of moves. Anyone who peeks sees a jumble, but your friend with the same list undoes the moves and the message returns.",
+   "mapping": [
+    {
+     "analogy": "Peeker sees a jumble",
+     "concept": "Intercepted encrypted data is noise without the key"
+    },
+    {
+     "analogy": "The secret list of moves",
+     "concept": "The key that controls the scrambling"
+    },
+    {
+     "analogy": "Undoing the moves",
+     "concept": "Decryption with the right key returning the original data"
+    }
+   ],
+   "breaks": "A jumble of the same letters can sometimes be guessed back into words, while real encryption changes the letters themselves so nothing of the original shows.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.6,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.48,
+    "loose_detail": 0.46,
+    "no_layer": 0.19,
+    "misread_word": 0.24,
+    "rows": [
+     0.14,
+     0.11,
+     0.13
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "N4"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Secret code note in class",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Coded postcard through the mail",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Cereal box decoder ring",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Diary in secret code",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Locked box in the mail",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Passing a coded note in class",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Two matching secret decoder wheels",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Hotel room safe",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C1",
+   "name": "Secret-code note in class",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C5",
+   "name": "Locked box in the mail",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C9",
+   "name": "Matching books code",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C10",
+   "name": "Shuffled letter cards",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C4",
+   "name": "Diary in secret code",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C6",
+   "raw_pick": "P6"
+  },
+  "R6": {
+   "pick": "C1",
+   "raw_pick": "N1",
+   "ranking": [
+    "C1",
+    "C4",
+    "C10",
+    "C9",
+    "C5"
+   ],
+   "why": [
+    "B is something many viewers actually did as kids, passing a coded note: an agreed rule (the key) scrambles the text, an interceptor sees gibberish, and only the friend who knows the rule reverses it. That covers both scrambling and safe passage through public hands. A's diary covers only data sitting in storage and leaves out the in-transit point the lesson stresses.",
+    "The class secret-code note is something most viewers have actually done: a shared shift rule (the key) scrambles the letters themselves, an interceptor sees gibberish, and the friend reverses it, which matches both the travel-across-a-public-space point and the key-controlled transformation. The diary code captures the same mechanism but covers only stored data and a key kept by one person, so it misses the message-sharing and network-transit heart of the lesson."
+   ]
+  },
+  "V6full": {
+   "pick": "C6",
+   "ranking": [
+    "C6",
+    "C1",
+    "C2",
+    "C7",
+    "C3",
+    "C4",
+    "C9",
+    "C10",
+    "C5",
+    "C8"
+   ],
+   "why": [
+    "C is a lived school moment where the letter shift is the scrambling, the secret number is the key, and the many kids handling the note mirror data crossing a public network while seeing only nonsense. E has the same clear mechanism, but its single teacher grab captures interception less well than the many hands along the way, which is the lesson's point about travel.",
+    "C shows the data itself turning into nonsense under a secret key while it passes through many hands, which mirrors data crossing a public network, and passing coded notes is something viewers have actually done. E uses the same mechanism but with a single teacher grabbing the note, so it loses the picture of data travelling past many interceptors."
+   ]
+  },
+  "V7full": {
+   "pick": "C6",
+   "ranking": [
+    "C6",
+    "C1",
+    "C2",
+    "C7",
+    "C4",
+    "C3",
+    "C9",
+    "C10",
+    "C5",
+    "C8"
+   ],
+   "why": [
+    "C is a moment most viewers have lived: the message itself becomes nonsense through a shift set by a secret number, and it passes through many hands on its way. That maps directly onto key-controlled scrambling across a public network. E has the same mechanism, but a teacher grabbing one note is a single interception and loses the many-hands, public-route picture.",
+    "C's coded note is a plain classroom moment many viewers have lived: the letters themselves are scrambled by a secret number, and it passes through many hands, the lesson's public-network picture. E has the same mechanism but only one interceptor grabbing the note, so it misses the 'travels through many hands' idea."
+   ]
+  }
+ }
+}

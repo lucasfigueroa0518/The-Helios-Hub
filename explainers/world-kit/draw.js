@@ -63,7 +63,10 @@ export function scope(prefix, ground = 'paper') {
   GROUND_NAME = gr.name;
 }
 export const id = (name) => PFX + name;
+/** `url(#<scoped name>)`: the whole attribute value, never inside another url(…) (el/g repair that). */
 export const ref = (name) => `url(#${PFX}${name})`;
+// a ref() wrapped again, url(url(#x)), back to url(#x): browsers drop the doubled form silently
+const unwrapUrl = (v) => (typeof v === 'string' && /url\(\s*url\(/.test(v) ? v.replace(/url\(\s*url\(\s*(#[^)\s]+)\s*\)\s*\)/g, 'url($1)') : v);
 export const isDark = () => DARK;
 /** The ground of the shot being drawn (the last scope() call), aliases resolved. */
 export const groundName = () => GROUND_NAME;
@@ -74,7 +77,7 @@ export const line = () => (DARK ? T['paper-lit'] : T.ink);
 const attrs = (o) =>
   Object.entries(o)
     .filter(([, v]) => v !== undefined && v !== null && v !== false)
-    .map(([k, v]) => `${k}="${v}"`)
+    .map(([k, v]) => `${k}="${unwrapUrl(v)}"`)
     .join(' ');
 export const el = (tag, o = {}, inner = '') => `<${tag} ${attrs(o)}>${inner}</${tag}>`;
 export const g = (o, inner) => el('g', o, Array.isArray(inner) ? inner.join('') : inner);
@@ -594,7 +597,11 @@ export function isoBox(P, x, y, z, w, d, h, tones = TONES.paper, { radius = 6, g
   inner.push(el('polygon', { points: poly(top), fill: topG.paint }));
   if (glossy) {
     inner.push(gloss(`M ${poly(top).replace(/ /g, ' L ').replace(/,/g, ' ')} Z`, { strength: 1 }));
-    if (h > 0) inner.push(el('polygon', { points: poly(right), fill: lin([[0, T.canvas, 0], [0.62, T.canvas, 0], [0.74, T.canvas, 0.22], [0.86, T.canvas, 0]], 0, 0, 1, 0).paint }));
+    if (h > 0) {
+      const glint = lin([[0, T.canvas, 0], [0.62, T.canvas, 0], [0.74, T.canvas, 0.22], [0.86, T.canvas, 0]], 0, 0, 1, 0);
+      inner.push(el('polygon', { points: poly(right), fill: glint.paint }));
+      extra.push(glint);
+    }
   }
   // the rounded edges catch the light: the top's front rim, and the vertical edge between sides
   if (h > 0) {

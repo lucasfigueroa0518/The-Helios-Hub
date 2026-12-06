@@ -7,13 +7,13 @@ one carries its number (`minimum:<n>`).
 
 ## The eight minimums
 
-1. **HARD CONSTRAINT: the analogy plays out in full at least once:** its turn, with every part the
-   reel maps.
+1. **HARD CONSTRAINT: the scene plays out in full at least once:** its turn, with every part the
+   reel names.
 2. **HARD CONSTRAINT: the real mechanism is shown working at least once.**
 3. **HARD CONSTRAINT: the definition (beat 2's line) is true, as experts in the field know it, and
-   clear, and the definition, the analogy and the takeaway never contradict each other.** If a true
-   definition and the analogy ever seem to disagree, one of them is wrong: fix the definition, or, if
-   the analogy is the wrong one, flag it (a warning). The analogy never changes in the reel, except
+   clear, and the definition, the scene and the takeaway never contradict each other.** If a true
+   definition and the scene ever seem to disagree, one of them is wrong: fix the definition, or, if
+   the scene is the wrong one, flag it (a warning). The scene never changes in the reel, except
    that a mapping row found untrue is left out or said truly. **It is staged only where it is
    true:** no line, beat or staged detail leans on BRIEF.md's `Where it stops matching`, its `Cut as
    untrue` rows are never staged or said, and every detail added to stage it (what a part does, what

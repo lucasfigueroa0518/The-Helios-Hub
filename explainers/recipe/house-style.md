@@ -157,8 +157,9 @@ standards hold wherever a critter appears.
 
 ## The analogy frame
 
-Frames that stage the analogy (the anchor scene's `look: world` frames) take this look; every other
-frame keeps § The look.
+Frames that stage the anchor scene, an analogy or a real scene (its `look: world` frames), take this
+look; every other frame keeps § The look. In a real scene the real technology is drawn as the thing
+the viewer knows, and critters play the people.
 
 - **The room is seen front-on:** the vanishing point centred, a back wall with wainscot and
   skirting, a perspective floor, and the cast on the floor in front of the wall.

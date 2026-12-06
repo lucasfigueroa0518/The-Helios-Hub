@@ -5,8 +5,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { catalogMissWatcher, CATALOG_REL, FULL_REL, restoreCatalog, splitCatalog, trimCatalog } from '@/lib/explainers/injection/catalog';
-import { applyGuidance, emptyLedger, errorKind, foldRender, governingSections, guidance, type ContextLog } from '@/lib/explainers/injection/ledger';
-import { frameOfLabel, InjectionRun, missOf, tryErrorsOfText } from '@/lib/explainers/injection/recorder';
+import { applyGuidance, emptyLedger, errorKind, foldRender, governingSections, guidance, UNUSED_WINDOW, type ContextLog } from '@/lib/explainers/injection/ledger';
+import { frameOfLabel, InjectionRun, kitSectionNames, missOf, tryErrorsOfText, unusedKit } from '@/lib/explainers/injection/recorder';
 import { coreStack, loadIndex, prepareSections, splitSections } from '@/lib/explainers/injection/sections';
 import { jevPick, pickerSet } from '@/lib/explainers/jev/questions/section-picker';
 import type { ExplainersJevRunner } from '@/lib/explainers/jev/runner';
@@ -193,4 +193,54 @@ test('the planner catalog is trimmed to Jev picks and restored after session A',
   const l = emptyLedger();
   l.overrides.always['planner|catalog'] = ['catalog:full'];
   assert.equal((await trimCatalog({ projectDir: dir, jev: stubJev(() => 0.1), ledger: l, state: {} })).trimmed, false);
+});
+
+// Render cost lever 2 (2026-12-01): injected kit sections the window's files never name feed the demotion.
+
+test('a kit section injected and unused in the last 5 renders that logged it goes on demand; a miss or an override keeps it', () => {
+  let l = emptyLedger();
+  const used = (i: number) => ctx({ injected: ['kit:space-js', 'kit:lens-js', 'craft:2-lighting'], unused: ['kit:space-js'], label: `frame:build:0${i}-x` });
+  // an older log with no use recorded never counts as unused
+  l = foldRender(l, { jobId: 'old', at: '0', contexts: [ctx({ injected: ['kit:space-js'] })] });
+  for (let i = 1; i < UNUSED_WINDOW; i++) l = foldRender(l, { jobId: `j${i}`, at: String(i), contexts: [used(i)] });
+  assert.deepEqual(guidance(l, 'frame-worker-tech', 'mechanism').disused, [], 'one render short');
+  l = foldRender(l, { jobId: 'j5', at: '5', contexts: [used(5)] });
+  const g = guidance(l, 'frame-worker-tech', 'mechanism');
+  assert.deepEqual(g.disused, ['kit:space-js']);
+  assert.deepEqual(applyGuidance(['kit:space-js', 'kit:lens-js'], { 'kit:space-js': 0.95, 'kit:lens-js': 0.9 }, g, 0.6), ['kit:lens-js']);
+  // another look is untouched; a window of the same render that used it keeps it
+  assert.deepEqual(guidance(l, 'frame-worker-scene', 'world').disused, []);
+  const mixed = foldRender(l, { jobId: 'j6', at: '6', contexts: [used(6), ctx({ injected: ['kit:space-js'], unused: [], label: 'frame:build:07-y' })] });
+  assert.deepEqual(guidance(mixed, 'frame-worker-tech', 'mechanism').disused, []);
+  // once on demand, a Read of it is a miss: one keeps it from demotion, two promote it back
+  const missed = foldRender(l, { jobId: 'm1', at: '7', contexts: [ctx({ injected: [], misses: ['kit:space-js'] })] });
+  assert.deepEqual(guidance(missed, 'frame-worker-tech', 'mechanism').disused, []);
+  // Lucas's overrides win
+  l.overrides.always['frame-worker-tech|mechanism'] = ['kit:space-js'];
+  assert.deepEqual(guidance(l, 'frame-worker-tech', 'mechanism').disused, []);
+});
+
+test('the recorder logs which injected kit sections the window\'s files never name', async () => {
+  const kitRef = fs.readFileSync('explainers/world-kit/KIT-REFERENCE.md', 'utf8');
+  const lens = splitSections('kit', kitRef).find((x) => x.id === 'kit:lens-js')!;
+  assert.ok(kitSectionNames(lens.text).includes('critterAt'));
+  const dir = project();
+  fs.mkdirSync(path.join(dir, '.hyperframes', 'frame-packets'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.hyperframes', 'frame-packets', '05-x.md'), 'Show the GPU screen in glass.');
+  const run = new InjectionRun({ projectDir: dir, jobId: 'job2', telemetryDir: path.join(dir, 'telemetry'), ledgerFile: path.join(dir, 'ledger.json'), jev: null, log: () => {} });
+  assert.ok(run.prepare());
+  const sections = prepareSections(dir)!;
+  const kit = sections.filter((x) => x.source === 'kit' && x.tier === 'pick');
+  // nothing written yet: unknown, never unused
+  assert.equal(unusedKit(dir, '05-x', kit), null);
+  const d = await run.dispatch('frame-worker-tech', 'TASK', 'frame:build:05-x', 'mechanism');
+  fs.mkdirSync(path.join(dir, 'assets', 'frames'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'assets', 'frames', '05-x.js'), "import { critterAt } from '../kit/lens.js';\nexport default {};\n");
+  d.end();
+  const s = await run.finish();
+  const ledger = JSON.parse(fs.readFileSync(path.join(dir, 'ledger.json'), 'utf8'));
+  const unused: string[] = ledger.renders[0].contexts[0].unused;
+  assert.ok(!unused.includes('kit:lens-js'), 'imported, so used');
+  assert.ok(unused.includes('kit:glass-js') && unused.every((id) => id.startsWith('kit:')), 'only kit sections are traced');
+  assert.equal(s?.unusedKit, unused.length);
 });

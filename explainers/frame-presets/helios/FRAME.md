@@ -213,7 +213,8 @@ beat is the dusk room, § The analogy room). Blend, mechanism and real-example f
 ## The frame module
 
 A frame is `assets/frames/<frame id>.js` (the frame id is the basename of its storyboard `src`):
-an ES module that imports only from `../kit/*.js`, `../world/world.js` and `../world/identity.js` and
+an ES module that imports only from `../kit/*.js`, `../world/world.js`, `../world/identity.js`,
+`../world/new-props.js` and its own `./<frame id>.props.js`, and
 default-exports `{ ground, shots, draw(t) }`, with `shots` also a named export (a one-shot frame may
 omit it). `draw(t)` is a pure function of frame time: no unseeded randomness, no clocks, no state
 between calls, no DOM, no file reads. It calls `scope('f<NN>-', ground)` first (NN = the frame
@@ -255,7 +256,10 @@ export default {
 - **New objects:** through the camera, a function in the module returning `{ id, at, svg }` from lens
   solids, joined to `render()`'s items; on the isometric camera or in a flat frame, `NEW_PROPS` in
   `assets/frames/<frame id>.props.js` (each with its tags: `is`, `setting`, `material`, `parts`,
-  `not`), drawn with `propFrom(NEW_PROPS, name, x, y, { s, state, focal, flip })` (`props.js`).
+  `not`), drawn with `propFrom(NEW_PROPS, name, x, y, { s, state, focal, flip, on, heldBy })` (`props.js`). An object
+  the world already draws (a lens solid in `world.js`, or `NEW_PROPS` in `assets/world/new-props.js`) is taken
+  from there, never drawn again: a frame draws only objects the world does not. A concept the world
+  draws flat is drawn with `reg.prop(id, x, y, { state })` (§ Mechanism primitives).
 - **Events:** `assets/frames/<frame id>.events.json`, § Sound events.
 
 ### The opener (frame 1)
@@ -303,6 +307,8 @@ into constants.
   `render(P, { env, items, focus, shot, local })` draws the environment, then the items far to near.
   `insertCamera(target, { size, fill, dist, deg, elev, fov, at })` frames one small thing: `size` is its
   extent in cm (a number or `[w, d, h]`), and the camera fits and centres that box inside the safe area.
+  A close, an insert or a reaction is a camera that stands clear of the rest of the cast: `render()`
+  leaves out any other cast thing nearer the lens than the subject (whoever holds the subject stays).
 - **A camera shot** (`shots.js`): `{ at, kind, camera: { pos, target, fov }, subject, cast, place?,
   move?, focus? }`. `SHOT_KINDS`: `wide`, `medium`, `close`, `insert` (and `reaction`).
   `move` is one of `SHOT_MOVES` (`push` and `pull` by cm, `pan` by degrees, `follow` and `track` by
@@ -317,15 +323,17 @@ into constants.
   the subject and dollies), turns it around the subject (15–45°, or higher) when a nearer thing
   hides it, and moves a thing that would appear within 0.3 s after a cut to the cut itself. Aim the
   camera roughly; do not hand-tune offsets. `fit: false` (or `fit: { orbit: false }`, `fit: {
-  frame: false }`) keeps your angle and size, but a subject over the safe area's edge is still
-  backed off or slid whole inside it, without cutting a face; a cut opts out with `popIn: false`.
+  frame: false }`) keeps your angle only: the subject still reaches its kind's size and stays whole
+  inside the safe area, and every cast thing stays whole in the picture or out of it; a cut opts out
+  with `popIn: false`.
   A close or an insert focuses on its subject unless it says `focus` (`focus: false` keeps it all
   sharp): what lies behind goes soft, so a sign on the wall never fights the captions.
 - **HARD CONSTRAINT — a critter stays in its place:** a critter a shot of a place casts is in the
   cast of every later shot of that place until a shot lists it in `away: [<id>]` (it left on
   screen); `shotFrame` keeps it drawn whatever a cast says (an object an earlier shot cast too), so
-  the camera, not the cast, decides what shows. In an insert or a close it reads one way: whole, or as a glimpse of its body at the
-  frame's edge with the set hiding its legs and its head out of frame; never cut through the face.
+  the camera, not the cast, decides what shows. In every shot each cast thing (a critter with its
+  arms and what it holds, an object) is whole in the picture or out of it, never cut by the frame's
+  edge: the kit frames it so.
 - **HARD CONSTRAINT — the locked set** (`setlock.js`): every camera shot of a place draws that
   place's whole `DRESSING`: `render()` adds any piece you did not pass, at its declared spot and state.
   Call `dressedItems(world, place, P, R, { t, states, poses })` only to change a piece's state or pose;
@@ -341,15 +349,18 @@ into constants.
   shows its first form for 1.2 s before the change. Show it long enough to read, or leave it out (`brief`).
 - **A crop shot** (flat frames): `{ at, kind, on: [x, y], zoom?, push?, picture? }`, `on` the
   subject's point in the drawing at zoom 1, placed at `SUBJECT_AT` (x 518, y 1085); `push` ≤ 1.2.
-  A shot that draws its own composition (each shot laid out for its own frame) names it with
-  `picture: '<name>'`: a cut to another picture is a cut to a new subject. Shots that reframe one
-  drawing share a `picture` (or none).
+- **HARD CONSTRAINT — shots are cameras on one scene:** inside a frame every thing is drawn once, at
+  one size, on one side and in one look, and each shot only frames it: a closer shot is a higher
+  `zoom`, never a bigger drawing. A thing changes only through its `STATES`. `picture: '<name>'`
+  names a shot that shows another place or composition; a change of picture is always a hard cut
+  (the kit never dissolves two pictures), and a thing two pictures share keeps its size, side and
+  look in both. Shots that reframe one drawing share a `picture` (or none).
 - **The cut rule is the kit's** (`snapCuts`, applied by `shotFrame`): on the same picture or subject
   a cut goes in to at least 2× or out to at most ½. Declare each shot's kind and the size it is
   composed for; when a cut is short of 2×, the kit pulls the wider shot of the two back (a crop's zoom,
   never below 1; a camera along its line to the subject, the angle kept), and the tighter shot keeps
-  your size. A cut it cannot fix that way (two zooms near 1) is reported: name each composition with
-  `picture`, or compose the close for a real close (at least 2× the shot before it).
+  your size. A cut it cannot fix that way (two zooms near 1) is reported: give the closer shot its
+  kind's zoom (at least 2× the shot before it).
 - **The isometric camera** (`space.js`): `scene({ ppcm, origin, P })`, `plane(at, origin, u, v)`,
   `depthSort(items)`; no parallax and no focus (`frame()` throws on them).
 - **Seams** (`seams.js`): `zoomThrough(t, dur, { at, to })` on an outgoing frame's last moments and
@@ -554,10 +565,12 @@ the world through the camera. Objects never get a face: every call throws on a f
   screen, server, rack, chip, database, router, cloud, document, folder, envelope, box, key, lock,
   card, speaker. `OBJECT_CM`: each one's true size in cm.
 - **On screen:** `object(id, at, { size, accent, label, state, tone, facing, floor, key, labelSize,
-  concept })`: the thing standing with its base centre at screen `at` (`[x, y]`). `size` is a scale
+  concept, on, heldBy, screen })`: the thing standing with its base centre at screen `at` (`[x, y]`). `size` is a scale
   (1 ≈ 240–340 px wide); `accent` (true or 0..1) turns its accent part orange; `label` is a short
   label on the thing; `state` is one of its `states`; `tone` its body colour (never orange); `facing`
-  `'left'` or `'right'`; `floor` the screen y it stands on; `concept` its identity-map concept. It
+  `'left'` or `'right'`; `floor` the screen y it stands on; `concept` its identity-map concept; `on`
+  the id of what it rests on, `heldBy` the critter holding it; `screen` (a laptop, phone, tablet or
+  screen) the content of its screen, SVG or a function of the screen rect `{ x, y, w, h }`. It
   returns a handle `{ id, key, at, size, pins, box, pin(name), draw(t, segments), pose(t, segments),
   pinsAt(t, segments) }`; its pins are `PIN_NAMES` (`base`, `center`, `top`, `front`, and `hinge` on
   things that open).
@@ -590,6 +603,13 @@ the world through the camera. Objects never get a face: every call throws on a f
   `poseAt(obj, t, segments)` gives an object's pose at `t`, `pinsAt(obj, t, segments)` a screen
   object's pins; `soundEvents(segments)` gives the segments' sound events for the events file.
 - `objectProblems(samples)`: pins out of frame, an object below its floor, a face on an object.
+- **HARD CONSTRAINT — contact:** every prop is held or rests on something, never in mid-air: held
+  through the rig's `hold`, or drawn at a hand with `inHand(who, svg)` (`cast.js`) or `heldBy`; resting
+  with `on: '<surface id>'`, its base on that surface. A prop a critter lets go of is set down on a
+  surface (`handPlace`).
+- **HARD CONSTRAINT — a device's words are on its screen:** what a phone, laptop or screen shows is
+  drawn on it, clipped to the screen: `object(…, { screen })`, or `phone(x, y, { children })` (`glass.js`);
+  never a card or a column beside the device standing for its screen.
 - **Ports and cables** (`connect.js`): every device has named ports (`OBJECT_PORTS`: a laptop's `usb`,
   `usb2`, `usb_l`, `power`; a router's `eth`, …); `lensObject(…).ports.<name>` and
   `portsAt(obj, t).<name>` give them. **HARD CONSTRAINT:** a cable is always
@@ -613,7 +633,7 @@ other frame.
 - **In a flat frame:** `draw(local, { world, mechanism })` puts it on the box (each a `(box) => svg`);
   `lensOnto(box, size)` gives a lens `{ P, cam }` that draws a world look on the box.
 - `morph` is `'world→mechanism'`, `'mechanism→world'` or `null`, over `dur` seconds from `at` into the
-  incoming shot; `mix(local)` gives the two looks' shares. `tag(svg)` marks a drawn element so
+  incoming shot; `mix(local)` gives the two looks' shares. the handle's `c.tag(svg)` marks a drawn element so
   `carriedBoxes(svg)` finds it.
 - Inside one frame, `from` may instead be `{ P, at, size }` (a lens shot) or `{ svg, who }` (a drawn
   frame).
@@ -633,12 +653,20 @@ other frame.
 - **Labels:** `labelFor(id, text, { P, shot, at, height, lift, size, u })` anchors a label in world
   space to its entity, hides it when the entity leaves the shot, and keeps it inside the safe area.
 - **HARD CONSTRAINT — placed text** (`layout.js`): a word that belongs to a thing is drawn inside
-  that thing's group (its page, magnet, screen or chip). Every other text, label, chip, bubble or
-  small card is placed by code, never at hand-picked coordinates: `placeText({ w, h }, { near,
-  avoid })` gives the spot nearest `near` that keeps `MIN_GAP` off every `avoid` box (the boxes of
-  the objects on screen) inside the safe area; `inSafe(box)` moves a box you laid out into it. Inside
-  `shotFrame`'s draw both work in the drawing's coordinates under the shot's crop (`viewSafe()` is
-  the safe area there), so what they place stays in the safe area at that shot's zoom.
+  that thing's group (its page, magnet, screen or chip). A label, badge, mark or name plate is drawn
+  through the thing it belongs to: `labelFor` through the camera, `tag(owner, text)` for a label chip
+  or name plate, `markOn(target, kind)` for a cross, check, ring or badge (`explain.js`); any other
+  text that names a thing takes `placeText({ w, h }, { owner, avoid })`, which keeps it within
+  `maxDist` of its owner, and is drawn inside `owned(owner, svg)`. A plate always has its words. Every
+  other text, chip, bubble or small card is placed by code, never at hand-picked coordinates:
+  `placeText({ w, h }, { near, avoid })` gives the spot nearest `near` that keeps `MIN_GAP` off every
+  `avoid` box (the boxes of the objects on screen) inside the safe area; `inSafe(box)` moves a box you
+  laid out into it. Inside `shotFrame`'s draw both work in the drawing's coordinates under the shot's
+  crop (`viewSafe()` is the safe area there), so what they place stays in the safe area at that shot's zoom.
+- **HARD CONSTRAINT — code decides legibility:** words are drawn with `words(text, x, y, { size,
+  named, maxW })` (`glass.js`): real text when they read on screen at the shot's zoom (pass `scale`
+  for words on a lens solid), placeholder bars when they cannot; a frame or a prop never chooses bars
+  itself. Words the voice names or the shot is about are `named: true`: always real text, sized to read.
 - **Space** (`space.js`): `container({ clip, back, contents, front })` on the isometric camera;
   `magnifier({ from, at, r, zoom, draw })` enlarges one small thing.
 - **Drawing** (`draw.js`): `scope`, `el`, `g`, `handwrite`, `shock(x, y, u)`.
@@ -648,14 +676,19 @@ other frame.
 `explain.js` on `glass.js`. Every primitive is a pure function of its arguments and a progress (or a
 time) and returns `{ svg, box }`; the primitives refuse to draw an empty container.
 
-- **The registry:** `reg = identity(map)` (`identity.js` exports it). A concept's real thing:
-  `reg.object(id, at, { label, …object() options })` on screen, `reg.worldObject(id, [x, y, z], o)` in
-  the world (the tone is the map's). Its marker: `reg.node(id, x, y, { size, emph, dim, appear, name })`,
+- **The registry:** `reg = identity(map, { props })` (`identity.js` exports it). A concept's real thing:
+  `reg.object(id, at, { label, …object() options })` on screen, `reg.prop(id, x, y, { state, … })` when
+  the world draws it flat (its entry's `prop`), `reg.worldObject(id, [x, y, z], o)` in the world (the
+  tone is the map's). On screen it is drawn at its entry's `size` in every shot and frame (`depth`
+  0..1 draws a far row smaller); a closer view is the shot's zoom. Its marker: `reg.node(id, x, y, { size, emph, dim, appear, name })`,
   `reg.chip(id, x, y, { text })`, `reg.icon(id, x, y, size)`; `emph` and `dim` highlight and step back.
   Each form throws on a concept that does not declare it.
 - **Flow:** `connector(reg, cid, a, b, opts)`, `travel(reg, cid, points, u, opts)`, `queue(reg, items,
   x, y, opts)`, `fan(reg, cid, paths, u, opts)`, `merge(reg, items, paths, u, opts)`,
-  `copyOut(reg, cid, points, u, opts)`.
+  `copyOut(reg, cid, points, u, opts)`. A connector or a route ends on the thing it joins and bends
+  round every text and card it does not join (`avoid: [boxes]`); it names what it points at (`target`).
+- **Labels and marks:** `tag(owner, text, { size, color, solid, near, avoid })`,
+  `markOn(target, kind, { where, size, color, text })` (§ Solids, labels and drawing).
 - **Measure:** `versus({ left, right }, opts)`, `meter(x, y, w, opts)`, `counter(x, y, value, opts)`,
   `stopwatch(cx, cy, r, opts)`, `unitGrid(x, y, count, opts)`, `sizeBars(x, y, w, items, opts)`.
 - **Change:** `tokenize(pieces, x, y, w, opts)`, `vectorize(x, y, values, opts)`, `morph(a, b, u,
@@ -672,6 +705,19 @@ time) and returns `{ svg, box }`; the primitives refuse to draw an empty contain
   `uiIcon(name, x, y, size, { color })`, `glassCard(x, y, w, h, opts)`,
   `stepTracker(steps, current, x, y, { axis, gap, size, maxW, lit, appear })` (drawn in screen space
   after `shotFrame(...)`).
+- **HARD CONSTRAINT — nothing is laid over a camera picture:** a panel, a card, a pasted object or a
+  glow is never drawn in screen space over a camera picture, and a drawn world is never covered to hide
+  it; what a lens shot returns beyond its lens picture is marked as an overlay and checked against its
+  subject and every face. How a frame sets two things together (a world picture and a mechanism, a
+  before and an after, a person and a screen) is yours to choose within what the beat's job asks: the
+  real thing inside the world as an entity, one becoming the other, or two pictures side by side.
+- **The fallback when something lands over a camera picture:** move it into the world as an entity, or
+  set the two side by side. A camera picture beside flat content is then `besideShots(t, shots, { left,
+  right })` (`shots.js`), in place of `shotFrame`: `left(shot, local, i, { P })` returns the lens
+  picture, which code frames inside the left pane shot by shot, and `right(shot, local, i, { pane,
+  split })` returns the flat side, placed with `split.fit`, `place`, `placeText`, `row` or `column` on
+  `'right'`. Two flat sides use `beside({ left, right })` or `split({ axis })` (`layout.js`;
+  `split.camera(name, cam)` for a lens camera in a pane of your own).
 - **HARD CONSTRAINT — UI spacing** (`layout.js`): icons, numbers and buttons placed side by side or
   stacked by hand are laid out with `row(items, { x, y, width, align })` or `column(items, { x, y })`,
   which keep at least `MIN_GAP` px between neighbours; a row that does not fit (`fits: false`) is

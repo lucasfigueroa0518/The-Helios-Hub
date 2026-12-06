@@ -61,7 +61,7 @@ _The Explainers world kit, drawing (hx-4, visual system 4.0: Soft 3D, still 08):
 - `H` = 1920
 - `scope(prefix, ground = 'paper')` — Call first in every shot draw: scopes SVG ids to the shot (several shots share one document) and sets the ground (`paper`, `stage`, `white`; `night` …
 - `id(name)`
-- `ref(name)`
+- `ref(name)` — `url(#<scoped name>)`: the whole attribute value, never inside another url(…) (el/g repair that).
 - `isDark()`
 - `groundName()` — The ground of the shot being drawn (the last scope() call), aliases resolved.
 - `line()` — The color for the few line marks that remain (icons, handwriting, ticks): ink on paper, paper-lit on the stage (V-3).
@@ -168,7 +168,7 @@ _The Explainers world kit, lens (hx-4.1; approved still 13 "depth & camera"): a 
     projected feet, its scale from the lens so it is CRITTER_CM tall at that distance, lit by the
     rig: veiled where little light reaches it, washed and rimmed by a point light that does (on the
     side facing it), with its contact shadow and the shadow that light casts away from it.
-    Returns { svg, s, feet, box, at, dist, hands: { l, r } (screen), handsWorld: { l, r } (world cm,
+    Returns { svg, s, feet, box, reach (box + hands + held), at, dist, hands: { l, r } (screen), handsWorld: { l, r } (world cm,
     on the critter's plane), held: { l?, r?, both?: { box, at, kind, world, grip } } }. `opts.heldIds`
     ({ r: 'carton' }) makes a held prop an entity of its own (data-frame-kind="entity"), so an insert
     can take it as its subject and a label can sit on it.
@@ -197,15 +197,15 @@ _The Explainers world kit, lens (hx-4.1; approved still 13 "depth & camera"): a 
 - `focal(P, at, size, svg, { name = 'focal' } = {})` — Mark the beat's focal thing (the subject the eye and the focus go to): its drawing wrapped with its screen box, so framingProblems keeps it in the sa…
 - `entity(P, id, at, size, svg)` — Mark a non-critter entity (a router box, a fridge) by id with its screen box, so a shot's subject, its labels and its cast checks can find it.
 - `LABEL_REACH` = 150 — How far a label may slide sideways off its anchor (or half its width, so the anchor stays under it).
-- `labelFor(id, text, { P, shot = null, at, height = CRITTER_CM, lift = 14, size = 34, color = T.green, ink = T.canvas, u = 1, safe = SAFE } = {})` — A label that belongs to entity `id`: anchored in world space at its top (`at` its feet or base [x, y, z], `height` cm above it), projected through th…
+- `labelFor(id, text, { P, shot = null, at, height = CRITTER_CM, lift = 14, size = 34, color = T.green, ink = T.canvas, u = 1, safe = SAFE } = {})` — A label that belongs to entity `id`, anchored at its top in world space.
 - `framedLabels(svg)` — The labels a lens frame's SVG carries ([{ who, text, box, anchor }], final screen px).
-- `framedBoxes(svg)` — The boxes a lens frame's SVG carries ([{ kind, who, box, raw }]: `box` in final screen px, after the frame's own 2D framing; `raw` as the lens drew i…
+- `framedBoxes(svg)` — The boxes a lens frame's SVG carries ([{ kind, who, box, raw, reach? }]), or null without a lens.
 - `framingProblems(samples, { safe = SAFE, w = 1080, h = 1920, slack = 2, shots = null } = {})` — The framing check for a lens frame's samples ([{ t, svg }] or [{ t, boxes }]), in time order: the SUBJECT of each shot (the focal marked with focal()…
 - `MAX_HIDDEN` = 0.4 — A critter hidden behind a nearer one past this share is lost to the viewer.
 - `MAX_HIDDEN_SHOT` = 0.15 — In a 4.1 camera shot (shot.camera) the bar is this: never overlap to fit (principles §3).
 - `MAX_EXTRA_HIDDEN` = 0.5 — The most of a cast thing a nearer critter may cover before it reads as stacked on it.
 - `MAX_FACE` = 0.45 — Outside a close, insert or reaction shot, no critter's face fills more than this share of the frame's width.
-- `BIG_OK` = [close, insert, reaction] — The shot kinds that may frame a critter big (principles §3: an insert framed from the side with the critter in the picture, a close for how they feel…
+- `BIG_OK` = [close, insert, reaction] — The shot kinds that may frame a critter big.
 - `faceBoxOf(box)` — The face zone of a critter's box (critterAt's box: feet ± 84 s, −160 s … +6 s; the face is the eye and mouth keep-out, x ±51, y −134 … −39 at s = 1):…
 - `faceEdgeCut(b, w, h)` — Which frame edge cuts a critter's face ('left', 'top'…), or null when the face is whole on screen or wholly off it.
 - `occlusionProblems(samples, { shots = null, w = 1080, h = 1920 } = {})` — The occlusion check for a lens frame's samples (in time order), at each shot's rest poses: a critter more than MAX_HIDDEN covered by a nearer critter…
@@ -338,15 +338,17 @@ _The Explainers world kit, shots (Explainers 3.2, EX3-83; a camera only in 3.3, 
 - `SUBJECT_AT` = [518, 1085] — Where a shot puts its subject: the middle of the safe area.
 - `shotAt(t, shots)` — The shot on screen at frame time t.
 - `shotCamera(shot, local = 0, length = 3, pivot = [540, 960])` — The camera that frames `shot` at `local` seconds into it (cameraTransform semantics), for a frame whose camera pivots on `pivot` (frame()'s pivot; th…
-- `RECOMPOSE` = { fade, glide } — A same-camera shot change is a recompose, not a cut.
-- `CUT_SLIP` = 0.3 — How far a cut may slip off its cue (s).
+- `RECOMPOSE` = { fade, glide } — A same-camera shot change inside one picture is a recompose, not a cut.
 - `carried(id, svg, box)` — Mark an element as one thing across a frame's shots.
+- `drawingShot(k, fn)` — For the checks: fn() with shotFrame drawing only snapped shot k.
 - `plainCuts(fn)` — Run fn() with every shot change a plain cut on its cue; returns fn's result.
+- `overlay(kind, svg)` — Mark `svg` as a layer drawn over a scene (`kind` panel, glow or scrim).
+- `besideShots(t, shots, { left, right }, o = {})` — A camera picture beside flat content, in panes: the lens picture left, framed by code; the concept right. returns the lens picture as shotFrame's dra…
 - `shotFrame(t, shots, draw, o = {}, seam = null)`
     The frame at time t under its shot list. `draw(shot, local, i)` returns the scene's parts (an SVG
     string, a list, or, in a lens.js perspective shot, its stack { bg, mid, fg }): the same scene in
     every shot (EX3-90), framed by the active shot's camera. A shot never adds a layer or hides
-    what is in view. Around each change of shot the continuity rules above (RECOMPOSE, CUT_SLIP) hold
+    what is in view. Around each change of shot the continuity rules above hold
     on their own. `o` passes through to frame() (pivot, lens); `seam` as frame().
 - `validateShots(shots, duration)` — The shot list's shape (EX3-83, EX3-90; 4.2 breakage only) as error strings, [] when good: known kinds, shots in order from 0, a crop push within MAX_…
 - `SAME_VIEW_PX` = 40 — Two crop shots whose `on` points are this close frame the same subject.
@@ -438,7 +440,8 @@ _The Explainers world kit, cast (hx-6, VISUAL_SYSTEM_6 §3): critter D behind ma
     @param {number} x
     @param {number} y
     @param {Record<string, any>} [opts]
-- `bodyRims(C, rims, { s = 1, tilt = 0, L = 1, sq = 0, squash = null } = {})` — Light rims on the body: bands just inside its outline on the side each light comes from, drawn right after the body so the face and the arms are pain…
+- `bodyRims(C, rims, { s = 1, tilt = 0, L = 1, sq = 0, squash = null, bodyTilt = 0 } = {})` — Light rims on the body, just inside its outline on each light's side. Returns '' when there are none.
+- `inHand(who, svg)` — A prop in `who`'s hand drawn outside critter() (data-held-by).
 - `handAt(x, y, opts = {})` — Where a critter's hands are on screen, for the same (x, y, options) as critter(): draw a held prop at a hand after the critter (in front) or before i…
 - `walk(t, { pace = 2.4, stride = 26, until = Infinity } = {})` — A walk cycle at time t: legs swing, the body bobs, arms counter-swing.
 - `above(x, y, d, tilt)` — Where a point `d` above the feet ends up when the body is tilted (SVG degrees): for things that ride on a critter's head (a tag, a thought).
@@ -607,9 +610,11 @@ _The Explainers world kit, objects and motion (4.2, PLAN turns 11–15): the rea
       floor    the screen y of the surface it stands on (default at[1]): objectProblems flags it below
       key      its identity on the timeline (default `${id}@x,y`)
       labelSize  the label's size (default clamp(40 × size, 34, 52))
-      concept  the identity-map concept it stands for (explain.js identity(); reg.object() sets it)
+      concept  its identity-map concept (reg.object() sets it)
+      on       the id of what it rests on; heldBy: the critter holding it (never both)
+      screen   a device's screen content: SVG or fn(rect) → SVG, clipped to the screen
     Returns a handle { id, key, at, size, pins (rest), box (rest), pin(name), draw(t, segments),
-    pose(t, segments), pinsAt(t, segments) } that also stringifies to its SVG at rest.
+    pose(t, segments), pinsAt(t, segments) } that also stringifies to its SVG at r…
 - `worldObject(objId, at, opts = {})`
     The same thing standing in a perspective world (lens.js, cm, z up) at `at` ([x, y] or [x, y, z],
     its base centre on the floor or on a surface at height z): for world frames, an object hero in a
@@ -689,14 +694,13 @@ _The Explainers world kit, glass and gloss (hx-4, approved still 10, EX3-134…1
 - `messageField(x, y, w, h, { text = '', typed = 1, sent = 0 } = {}, k = 1)` — A message field at (x, y), w × h: a rounded field and its send button, both inside the field's width.
 - `routeAt(points, u, { bend = 'smooth', pull = 0.5 } = {})` — { x, y, angle } at arc-length fraction u of the route through `points` (route's bend).
 - `routePath(points, { bend = 'smooth', pull = 0.5 } = {})` — The SVG path data of the route through `points`.
-- `route(points, { color = 'teal', progress = 1, glow = true, dashed = false, width = 4, bend = 'smooth', pull = 0.5, track = true, ends = true, trail = null } = {})`
+- `route(points0, { color = 'teal', progress = 1, glow = true, dashed = false, width = 4, bend = 'smooth', pull = 0.5, track = true, ends = true, trail = null, avoid = null, target = null } = {})`
     A route through `points` ([[x, y], …]): a quiet hairline track, and the lit part from the start to
     `progress` (0..1) in `color` with a soft glow, ending in a node dot once it arrives. `dashed` draws
     the unchosen route instead: a dotted hairline ending in a hollow ring. `trail` (a fraction) lights
     only that much behind the head, fading out. bend: 'smooth' | 'h' | 'v' | 'line'.
-    @param {number[][]} points
-    @param {{ color?: string, progress?: number, glow?: boolean, dashed?: boolean, width?: number,
-              bend?: string, pull?: number, track?: boolean, ends?: boolean, trail?: number | null }} [o]
+    `avoid`: boxes it bends round (what it does not join); `target`: the id it points at (data-target).
+- `words(str, x, y, o = {})` — Words as real text or bars by their size on screen (`o.named`: always text). Returns { svg, box, text, size }.
 - `packet(points, u, { color = 'orange', bend = 'smooth', pull = 0.5, size = 1, trail = 0.45, glow = true } = {})` — A packet: the glossy capsule (52 × 26 at size 1) riding the route through `points` at u (0..1 of its length), turned along it, glowing, with a fading…
 - `stepTracker(steps, current, x, y, { axis = 'v', gap = null, size = 34, maxW = 440, lit = 1, appear = 1 } = {})` — Frame 6's step tracker: a numbered rail along one edge of the safe area, its stops the anchor steps' technical names (`steps`: strings, 4 words or fe…
 - `UI_ICONS` = [cpu, microchip, split, router, network, database, hard-drive, server, cloud, search, scan-search, file, file-text, folder, globe, lock, key, key-round, shield, shield-check, mail, send, message-circle, message-square, zap, check, x, circle-check, circle-x, clock, timer, hourglass, user, users, bot, brain, code, braces, terminal, link, image, layers, sparkles, arrow-right, arrow-left, arrow-up, arrow-down, settings, sliders-horizontal, credit-card, shopping-cart, store, bell, calendar, dollar-sign, coins, wallet, receipt, package, box, truck, smartphone, laptop, monitor, wifi, webhook, plug, git-branch, workflow, route, repeat, refresh-cw, filter, list, table, book-open, lightbulb, gauge, activity, trending-up, chart-bar, eye, mic, camera, thumbs-up, triangle-alert, star, heart, house, map-pin, upload, download, copy, pencil, trash, plus, minus, play, pause, target, rocket, puzzle, scale, languages, type, hash, at-sign, memory-stick, chip, model, bolt, message, chat, doc, document, db, storage, tool, agent, ai, home, warning, error, ok, card, cart, branch, api, web, time, money, phon…] — Every icon name uiIcon accepts (aliases included).
@@ -714,13 +718,16 @@ _UI spacing: neighbours never closer than MIN_GAP (4.3 visual fixes, 2026-10-28)
 - `setView(view)` — Set by shotFrame (the crop it draws under), not by frames. Returns the previous.
 - `viewSafe(safe = SAFE)` — The safe area in drawing coordinates under the active crop shot (the screen's outside shotFrame).
 - `inSafe(box, { pad = 0, safe = viewSafe() } = {})` — `box` moved inside the safe area, never shrunk. Returns { x, y, w, h, dx, dy }.
-- `placeText(size, { near = null, avoid = [], gap = MIN_GAP, safe = viewSafe(), step = 12 } = {})` — Where a free text, label, chip or small card of size { w, h } goes: nearest `near`, `gap` clear of the `avoid` boxes, inside the safe area. Returns {…
+- `ownerOf(owner)` — An owner handle as { id, box }.
+- `owned(owner, svg)` — Wrap a label or mark as its owner's (data-owner).
+- `placeText(size, { near = null, avoid = [], gap = MIN_GAP, safe = viewSafe(), step = 12, owner = null, maxDist = null } = {})` — Where a free text, label, chip or small card of size { w, h } goes: nearest `near`, `gap` clear of the `avoid` boxes, inside the safe area. Returns {…
 - `row(items, o = {})` — Items [{ w, h? }] in a row, at least MIN_GAP apart. Returns { at: [{ x, y, w, h }], width, fits } (fits: false when the row is wider than `width`).
 - `column(items, { x = 0, y = 0, gap = MIN_GAP } = {})` — Items [{ h, w? }] in a column, at least MIN_GAP apart. Returns { at, height }.
 - `clearZone(boxes, h, o = {})` — The y where a card of height h is clear of the things on screen. Returns the y.
 - `PANE_PAD` = 36 — Inner padding of a split pane (px).
 - `DIVIDER_W` = 8 — The divider's stroke between two panes (px).
-- `split({ at = (SAFE.y0 + SAFE.y1) / 2, gap = DIVIDER_W, pad = PANE_PAD } = {})` — A split screen: two panes stacked top and bottom, one divider between them. Returns: top, bottom each pane: { name, rect, safe, cx, cy, w, h }.
+- `split({ axis = 'y', at = null, gap = DIVIDER_W, pad = PANE_PAD } = {})` — A split screen: two panes, one divider between them. Returns: top, bottom (axis 'y') or left, right (axis 'x'): each pane { name, rect, safe, cx, cy,…
+- `beside({ left, right } = {}, o = {})` — Two pictures side by side, each clipped to its own pane. Returns the SVG.
 - `paneSafeOf(svg, who)` — The safe area { x0, y0, x1, y1 } of the pane thing `who` is drawn in, or null.
 
 ## explain.js
@@ -734,7 +741,7 @@ _The Explainers world kit, visual explanation (Explainers 4.1; 4.2 craft.md § 1
 - `safeProblems(boxes, safe = SAFE)` — The boxes ({ name?, x, y, w, h }) that leave the safe area, as readable problems.
 - `SHAPES` = [tile, disc, doc, chip] — The shapes a concept can take: a glossy tile, a disc, a document, a chip (capsule), a pill.
 - `CONCEPT_COLORS` = [teal, blue, yellow, lilac, green, ink] — The colours a concept may wear: the glass colours but orange.
-- `identity(map)` — The reel's identity map: one look per concept, learned once and kept in every frame and world (minimum 6). Returns a registry: { ids, defs, get(id), …
+- `identity(map, { props = null } = {})` — The reel's identity map: one look per concept, learned once and kept in every frame and world (minimum 6). Returns a registry: { ids, defs, get(id), …
 - `conceptNode(d, x, y, { size = 120, emph = 0, dim = 0, appear = 1, name = false, nameSize = READ_MIN, text: nameText = null } = {})`
     A concept drawn as its node, centred on (x, y), `size` px. `emph` (0..1) lights it: glow, a ring
     and up to 8% scale. `dim` (0..1) sits it back under a paper wash. `appear` pops it in. `name`
@@ -743,13 +750,14 @@ _The Explainers world kit, visual explanation (Explainers 4.1; 4.2 craft.md § 1
 - `conceptChip(d, x, y, { text: str = '', h = 64, tone = 'solid', dim = 0, emph = 0, appear = 1, showIcon = true } = {})` — A concept as a capsule chip centred on (x, y): its colour, its icon and optional `text` (≥ READ_MIN). Returns { svg, box }.
 - `identityProblems(usage)` — The identity problems in a reel: one concept drawn with two icons, two colours or two shapes (the node shape and its travelling chip count as one), a…
 - `emptyShellProblems(samples)` — Containers drawn with nothing inside them, in one SVG or a frame's samples ([svg] or [{ t, svg }]).
-- `connector(reg, cid, a, b, { progress = 1, bend = 'h', dashed = false, color = null, via = [], width = 4, ends = false } = {})` — A connector from a to b in a concept's colour (or `color`): a route, lit to `progress`.
+- `connector(reg, cid, a, b, { progress = 1, bend = 'h', dashed = false, color = null, via = [], width = 4, ends = false, avoid = null, target = null } = {})` — A connector from a to b in a concept's colour (or `color`): a route, lit to `progress`.
 - `travel(reg, cid, points, u, { text: str = '', h = 64, bend = 'h', trail = 0.35, hideAfter = false, tone = 'solid', emph = 0 } = {})` — A concept travelling a path ([[x, y], …]) at u (0..1): its chip (with `text`) rides the route upright with a lit trail behind it. Returns { svg, box,…
 - `queue(reg, items, x, y, { axis = 'h', gap = 18, h = 64, arrived = items.length, served = 0, from = null } = {})` — Items waiting in line: chips stacked from (x, y) along `axis`, the first in front.
 - `fan(reg, cid, paths, u, { stagger = 0.12, text: str = '', items = null, h = 60, bend = 'v', lit = true } = {})` — One item splitting into copies that travel to several targets: from `a` along each path in `paths` ([[x, y], …] each, starting at a).
 - `merge(reg, items, paths, u, { stagger = 0.15, h = 60, bend = 'h', stackAt = null, stackGap = 12 } = {})` — Several items travelling in to one target and landing there in a stack (the reverse of fan).
 - `copyOut(reg, cid, points, u, { text: str = '', h = 64, bend = 'h', tag = 'copy' } = {})` — A copy peeling off and travelling while the original stays put (a cache saving a copy, a file duplicated): the original stays at the path's start, a …
-- `tag(str, x, y, o = {})` — A label chip (≥ READ_MIN) centred on (x, y), outlined in `color` or `solid`.
+- `tag(owner, str, o = {})` — A label drawn beside its `owner` (a handle or { id, box }). Returns { svg, box, owner }.
+- `markOn(target, kind = 'ring', o = {})` — A mark drawn on its `target` (a handle or { id, box }). Returns { svg, box }.
 - `versus({ left, right }, { x = SAFE.x0, y = SAFE.y0, w = SAFE.x1 - SAFE.x0, h = SAFE.y1 - SAFE.y0, gap = 40, appear = 1 } = {})` — Two side-by-side lanes for a before/after or an A-vs-B: a header tag on each (≥ READ_MIN) and a hairline between. → svg }.
 - `meter(x, y, w, { value = 0, color = 'teal', name = '', readout = '', h = 26, size = READ_MIN } = {})` — A measured meter: a glass track and a fill to `value` (0..1) in a colour, with a `name` above at left and a `readout` (string) above at right, both ≥…
 - `counter(x, y, value, { unit = '', size = 96, decimals = 0, color = null, anchor = 'start', prefix = '' } = {})`
@@ -797,14 +805,15 @@ _The Explainers world kit, props (Explainers 3.2, EX3-78; 3.6, EX3-112 to EX3-11
 - `PROPS` = { chair, jar, light switch, laptop, lamp, door, table, shelf, bed, box, bucket, cup, bottle, clock, bell, house, plant, tree, ladder, book, notebook, pencil, pen, eraser, paper sheet, sticky note, envelope, mailbox, stamp, map, pin, coin, piggy bank, phone, key, padlock, magnifier, sign, flag, ball, car, bicycle, truck, flashlight, backpack, monitor, keyboard, plate, bowl, toaster, cutting board, cooking pot, microwave, stove, apple, loaf of bread, egg, drinking glass, recipe card, filing cabinet… } (150 keys) — Every asset with its tags: the library (tags from props/tags.js), then the bank (tags in its files).
 - `propNames()`
 - `prop(name, x, y, o = {})` — Draw a library prop standing with its base center at screen (x, y).
-- `propFrom(defs, name, x, y, { s = 1, state, focal = false, flip = false } = {})`
+- `propFrom(defs, name, x, y, { s = 1, state, focal = false, flip = false, on = null, heldBy = null, concept = null } = {})`
     Draw an asset from `defs` (the bank's PROPS, or a scene's own NEW_PROPS, EX3-114) standing with its
     base center at screen (x, y): the same placement, scale, states and soft style as the bank's.
     @param {Record<string, { states: string[], draw: (o: { state: string, focal: boolean }) => string[] }>} defs
     @param {string} name
     @param {number} x
     @param {number} y
-    @param {{ s?: number, state?: string, focal?: boolean, flip?: boolean }} [o]
+    `on`: what it rests on; `heldBy`: the critter holding it. One or the other, never both.
+    @param {{ s?: number, state?: string, focal?: boolean, flip?: boolean, on?: string, heldBy?: string, concept?: string }} [o]
 - re-exported from ./props/kit.js: `P0()`, `RX()`, `T`, `TONES`, `accent()`, `accentFill()`, `box()`, `cbox()`, `cyl()`, `el()`, `face()`, `freehand()`, `g()`, `isoBox()`, `isoDisc()`, `line()`, `mark()`, `ref()`, `shade()`, `shadow()`, `shape()`, `soften()`, `stippleShade()`, `top()`
 
 ## seams.js
