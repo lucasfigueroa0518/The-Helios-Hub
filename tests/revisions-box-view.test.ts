@@ -26,7 +26,7 @@ function row(over: Partial<BoxRow>): BoxRow {
   return {
     id: `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`, status: 'requested', instruction: 'Make the headline shorter', question: null, note: null,
     part: null, fixKind: null, stageTag: null, spendUsd: 0, capUsd: null, ceilingUsd: null, overrideUsd: null,
-    createdAt: new Date(NOW.getTime() - (100 - seq) * 1000).toISOString(), startedAt: null, finishedAt: null, parentId: null, undoneAt: null, ...over,
+    createdAt: new Date(NOW.getTime() - (100 - seq) * 1000).toISOString(), startedAt: null, finishedAt: null, parentId: null, undoneAt: null, kind: null, messageId: null, ...over,
   };
 }
 
@@ -34,7 +34,7 @@ function view(rows: BoxRow[], extra: Partial<RevisionBoxViewProps> = {}, vertica
   const props: RevisionBoxViewProps = {
     state: revisionBoxState(rows, { vertical, lock, now: NOW }),
     busy: null, note: null, text: '', reply: '', amount: '', armed: null,
-    onText: noop, onArm: noop, onReply: noop, onAmount: noop, onSubmit: noop, onAnswer: noop, onContinue: noop, onUndo: noop,
+    onText: noop, onArm: noop, onReply: noop, onAmount: noop, onSubmit: noop, onAnswer: noop, onContinue: noop, onUndo: noop, onUndoAll: noop,
     ...extra,
   };
   return renderToStaticMarkup(createElement(RevisionBoxView, props));
@@ -44,7 +44,7 @@ const slide3 = { kind: 'slide', key: '3' };
 
 test('empty: a labelled text area, a counter, Revise, and a polite live region', () => {
   const html = view([]);
-  assert.match(html, /<label class="sh-revise__label" for="[^"]+">Describe what’s off in this carousels post, in your words\.<\/label>/);
+  assert.match(html, /<label class="sh-revise__label" for="[^"]+">Describe everything that’s off in this carousels post, in your words\. List as many changes as you like\.<\/label>/);
   assert.match(html, /<textarea[^>]*maxLength="1000"/);
   assert.match(html, /0\/1000/);
   assert.match(html, /<button type="submit"[^>]*disabled=""[^>]*>Revise<\/button>/, 'nothing to send yet');

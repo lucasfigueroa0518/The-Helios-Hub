@@ -47,6 +47,8 @@ export type ActionInput = {
   parentId?: string;
   part?: PartRef;
   original?: boolean;
+  /** `undoRevision`: undo every change one box message made, instead of one part. */
+  messageId?: string;
   revisionId?: string;
   overrideUsd?: number;
 };

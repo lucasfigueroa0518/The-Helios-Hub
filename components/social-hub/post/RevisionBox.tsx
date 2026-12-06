@@ -18,7 +18,7 @@ const READ = '/api/social-hub/actions/revisions';
 const POLL_MS = 4000;
 
 type Note = { ok: boolean; text: string };
-type Busy = null | 'submit' | 'reply' | 'continue' | `undo:${string}` | `restore:${string}`;
+type Busy = null | 'submit' | 'reply' | 'continue' | 'undo-all' | `undo:${string}` | `restore:${string}`;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
@@ -39,6 +39,8 @@ export type RevisionBoxViewProps = {
   onAnswer: () => void;
   onContinue: () => void;
   onUndo: (p: PartControl, original: boolean) => void;
+  /** Undo every change one box message made. */
+  onUndoAll: (messageId: string) => void;
 };
 
 /**
@@ -174,6 +176,15 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null }: { vert
     }
   }
 
+  async function undoAll(messageId: string) {
+    if (busy) return;
+    setArmed(null);
+    if (await post(UNDO, { messageId }, 'undo-all')) {
+      await load(true);
+      refresh();
+    }
+  }
+
   if (!loaded && !lock) {
     return (
       <section className="sh-revise" aria-label="Revise this post">
@@ -203,6 +214,7 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null }: { vert
       onAnswer={() => void answer()}
       onContinue={() => void keepGoing()}
       onUndo={(p, original) => void undo(p, original)}
+      onUndoAll={(messageId) => void undoAll(messageId)}
     />
   );
 }
@@ -268,9 +280,31 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
       </div>
     );
   } else if (cur?.kind === 'applied') {
+    const undoAllId = cur.undoMessageId ?? null;
     status = (
       <div className="sh-revise__status sh-revise__status--done" data-state="applied">
         <p className="sh-revise__line"><CircleCheck size={16} aria-hidden="true" className="sh-revise__icon" /><span>{cur.summary}</span></p>
+        {cur.changes?.length ? (
+          <ul className="sh-revise__made" aria-label="What changed">
+            {cur.changes.map((c) => (
+              <li key={c.id} className="sh-revise__made-item" data-state={c.state}>
+                {c.state === 'done' ? <CircleCheck size={14} aria-hidden="true" className="sh-revise__tick" /> : c.state === 'undone' ? <Undo2 size={14} aria-hidden="true" className="sh-revise__tick" /> : <CircleAlert size={14} aria-hidden="true" className="sh-revise__tick" />}
+                <span>
+                  <strong>{c.label[0]!.toUpperCase() + c.label.slice(1)}</strong>: {c.instruction}
+                  {c.state === 'undone' ? ' (undone)' : null}
+                  {c.note ? <span className="sh-revise__hint"> {c.note}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {cur.skipped ? <p className="sh-revise__hint">{cur.skipped}</p> : null}
+        {undoAllId ? (
+          <button type="button" className="sh-btn sh-btn--quiet" onClick={() => p.onUndoAll(undoAllId)} disabled={busy != null} data-busy={busy === 'undo-all' ? '' : undefined}>
+            {busy === 'undo-all' ? <Loader size={14} aria-hidden="true" /> : <Undo2 size={14} aria-hidden="true" />}
+            Undo all of these
+          </button>
+        ) : null}
       </div>
     );
   } else if (cur?.kind === 'blocked' || cur?.kind === 'failed') {

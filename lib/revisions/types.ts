@@ -16,6 +16,8 @@ export type RevisionStatus =
   | 'requested'
   | 'asking'
   | 'running'
+  /** A box message the editor has read and split into its change rows (kind 'change', message_id). */
+  | 'planned'
   | 'applied'
   | 'blocked'
   | 'failed'
@@ -23,7 +25,28 @@ export type RevisionStatus =
   | 'paused_at_ceiling'
   | 'undone';
 
-/** What the interpreter decided the instruction means. Shape is owned by the engine. */
+/**
+ * What kind of error a change fixed (the error log; db/revisions_schema.sql pins the same list).
+ * The editor picks one per change, so recurring errors can be counted (revisions.error_trends).
+ */
+export const ERROR_CATEGORIES = [
+  'photo_wrong',
+  'photo_missing',
+  'factual_error',
+  'typo',
+  'wording_style',
+  'too_long',
+  'layout',
+  'color',
+  'motion',
+  'other',
+] as const;
+export type ErrorCategory = (typeof ERROR_CATEGORIES)[number];
+
+/** A row's role: what a person typed ('message'), one change planned from it ('change'), or null (a request from before one-box revisions). */
+export type RequestKind = 'message' | 'change';
+
+/** What the editor decided one change is. Shape is owned by the engine. */
 export type Interpretation = {
   vertical: Vertical;
   part: PartRef;
@@ -44,6 +67,13 @@ export type RevisionRow = {
   requestedBy: string | null;
   instruction: string;
   parentId: string | null;
+  kind: RequestKind | null;
+  /** A change row's box message. */
+  messageId: string | null;
+  errorCategory: ErrorCategory | null;
+  errorDetail: string | null;
+  /** A message row's raw editor output (changes, skipped items, labels). */
+  plan: unknown;
   status: RevisionStatus;
   question: string | null;
   interpretation: Interpretation | null;

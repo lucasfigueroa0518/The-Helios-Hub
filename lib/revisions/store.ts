@@ -1,6 +1,6 @@
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
-import type { Interpretation, PartRef, PartState, RevisionRow, Vertical } from '@/lib/revisions/types';
+import type { ErrorCategory, Interpretation, PartRef, PartState, RequestKind, RevisionRow, Vertical } from '@/lib/revisions/types';
 
 const iso = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
 const num = (v: unknown) => (v == null ? null : Number(v));
@@ -15,6 +15,11 @@ function toRow(r: any): RevisionRow {
     requestedBy: r.requested_by ?? null,
     instruction: r.instruction,
     parentId: r.parent_id ?? null,
+    kind: r.kind ?? null,
+    messageId: r.message_id ?? null,
+    errorCategory: r.error_category ?? null,
+    errorDetail: r.error_detail ?? null,
+    plan: r.plan ?? null,
     status: r.status,
     question: r.question ?? null,
     interpretation: r.interpretation ?? null,
@@ -38,14 +43,57 @@ function toRow(r: any): RevisionRow {
 
 export async function createRequest(
   q: Query,
-  a: { vertical: Vertical; refs: ActionTarget; itemId: string; by: string | null; instruction: string; parentId?: string | null },
+  a: { vertical: Vertical; refs: ActionTarget; itemId: string; by: string | null; instruction: string; parentId?: string | null; kind?: RequestKind | null },
 ): Promise<RevisionRow> {
   const { rows } = await q(
-    `INSERT INTO revisions.requests (vertical, item_id, refs, requested_by, instruction, parent_id)
-     VALUES ($1, $2, $3::jsonb, $4, $5, $6) RETURNING *`,
-    [a.vertical, a.itemId, JSON.stringify(a.refs), a.by, a.instruction, a.parentId ?? null],
+    `INSERT INTO revisions.requests (vertical, item_id, refs, requested_by, instruction, parent_id, kind)
+     VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7) RETURNING *`,
+    [a.vertical, a.itemId, JSON.stringify(a.refs), a.by, a.instruction, a.parentId ?? null, a.kind ?? null],
   );
   return toRow(rows[0]);
+}
+
+/**
+ * One change the editor planned from a box message: queued `requested` with its interpretation and its
+ * error labels already set, so the worker hands it straight to the engine (no second editor call).
+ */
+export async function createChange(
+  q: Query,
+  message: RevisionRow,
+  c: { interpretation: Interpretation; errorCategory: ErrorCategory; errorDetail: string },
+): Promise<RevisionRow> {
+  const it = c.interpretation;
+  const { rows } = await q(
+    `INSERT INTO revisions.requests
+       (vertical, item_id, refs, requested_by, instruction, kind, message_id, interpretation, part, fix_kind, stage_tag, error_category, error_detail)
+     VALUES ($1, $2, $3::jsonb, $4, $5, 'change', $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12) RETURNING *`,
+    [
+      message.vertical,
+      message.itemId,
+      JSON.stringify(message.refs),
+      message.requestedBy,
+      it.instruction,
+      message.id,
+      JSON.stringify(it),
+      JSON.stringify(it.part),
+      it.fixKind,
+      it.stageTag,
+      c.errorCategory,
+      c.errorDetail,
+    ],
+  );
+  return toRow(rows[0]);
+}
+
+/** A box message the editor has split into its changes: `planned`, with the editor's raw output and a note for anything it left out. */
+export async function markPlanned(q: Query, id: string, plan: unknown, note: string | null): Promise<void> {
+  await q(`UPDATE revisions.requests SET status = 'planned', plan = $2::jsonb, note = $3, finished_at = now() WHERE id = $1`, [id, JSON.stringify(plan), note]);
+}
+
+/** The change rows planned from a message, oldest first. */
+export async function changesOf(q: Query, messageId: string): Promise<RevisionRow[]> {
+  const { rows } = await q(`SELECT * FROM revisions.requests WHERE message_id = $1 ORDER BY created_at, id`, [messageId]);
+  return rows.map(toRow);
 }
 
 /**

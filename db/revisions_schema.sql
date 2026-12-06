@@ -51,3 +51,45 @@ CREATE INDEX IF NOT EXISTS idx_revisions_requests_queue
 ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_vertical_check;
 ALTER TABLE revisions.requests ADD CONSTRAINT requests_vertical_check
     CHECK (vertical IN ('carousels', 'explainers', 'reels', 'stories', 'last_few_days', 'ai_events', 'reel_ai_drama', 'ai_trivia', 'real_or_ai'));
+
+-- One-box revisions (2026-12-05): one box message can make many changes, and every change is logged
+-- with what kind of error it fixed, so recurring errors can be counted over time. Rows are never deleted.
+--   kind 'message': exactly what a person typed into the box (a reply to a question too, via parent_id).
+--   kind 'change':  one change the editor planned from a message (message_id), run by the engine as before.
+--   kind NULL:      a request from before one-box revisions (one row was both the message and the change).
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS kind text;
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS message_id uuid REFERENCES revisions.requests (id);
+-- The editor's full output for a message (changes, skipped items, labels), kept raw.
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS plan jsonb;
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS error_category text;
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS error_detail text;
+
+ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_kind_check;
+ALTER TABLE revisions.requests ADD CONSTRAINT requests_kind_check
+    CHECK (kind IS NULL OR kind IN ('message', 'change'));
+ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_error_category_check;
+ALTER TABLE revisions.requests ADD CONSTRAINT requests_error_category_check
+    CHECK (error_category IS NULL OR error_category IN ('photo_wrong', 'photo_missing', 'factual_error', 'typo',
+                                                         'wording_style', 'too_long', 'layout', 'color', 'motion', 'other'));
+ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_status_check;
+ALTER TABLE revisions.requests ADD CONSTRAINT requests_status_check
+    CHECK (status IN ('requested', 'asking', 'running', 'planned', 'applied', 'blocked',
+                      'failed', 'paused_at_cap', 'paused_at_ceiling', 'undone'));
+
+CREATE INDEX IF NOT EXISTS idx_revisions_requests_message
+    ON revisions.requests (message_id) WHERE message_id IS NOT NULL;
+
+-- Which errors keep coming back: changes per week, content type, pipeline stage and error category.
+-- An undone change still counts (the error was real); `undone` says how many were taken back.
+CREATE OR REPLACE VIEW revisions.error_trends AS
+SELECT date_trunc('week', created_at) AS week,
+       vertical,
+       stage_tag,
+       COALESCE(error_category, 'unlabeled') AS error_category,
+       count(*)                                     AS changes,
+       count(*) FILTER (WHERE status = 'applied')   AS applied,
+       count(*) FILTER (WHERE status = 'undone')    AS undone,
+       count(*) FILTER (WHERE status IN ('failed', 'blocked')) AS not_made
+  FROM revisions.requests
+ WHERE kind = 'change' OR (kind IS NULL AND part IS NOT NULL)
+ GROUP BY 1, 2, 3, 4;
