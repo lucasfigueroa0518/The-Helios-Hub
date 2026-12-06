@@ -117,6 +117,9 @@ export function renderEvent(r: Base & { label: string; status: string; capped: b
 
 /** A Stories set's build (auto only: a person's Generate is not the night's run). */
 export function storyBuildEvent(r: Base & { label: string; status: string; error: string | null }): DayEvent | null {
+  // A set made earlier already holds the slot (lib/stories/build markSkipped "the ring gave this slot to made set …"):
+  // nothing was needed, like a run's post-exists. Every other skip (a cap, a retired series) left the slot empty.
+  if (r.status === 'skipped' && /^the ring gave this slot to made set/.test(r.error ?? '')) return ev(r, 'run', 'ok', `${r.label} had nothing new to make: a set made earlier already holds this slot`, 'build', null);
   if (r.status === 'skipped') return ev(r, 'run', 'failed', `${r.label} was skipped: ${whyText('build', r.error)}`, 'build', r.error);
   if (r.status === 'failed') return ev(r, 'run', 'failed', `${r.label} build failed: ${whyText('build', r.error)}`, 'build', r.error);
   if (r.status === 'requested' || r.status === 'building') return ev(r, 'run', 'pending', `${r.label} is being built`, 'build', null);

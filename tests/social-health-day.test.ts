@@ -44,6 +44,11 @@ test('runs: the postmortem failure kinds read as misses in plain words', () => {
   const cap = storyBuildEvent({ vertical: 'stories', day: DAY, at: at('08:00'), label: 'Morning Download set', status: 'skipped', error: 'monthly watch reached ($25.55 of $25)' })!;
   assert.equal(cap.outcome, 'failed');
   assert.match(cap.text, /spend cap/);
+  // A set made earlier already holds the slot: nothing was needed, so the skip worked (12-05 AI Trivia false alarm).
+  const ring = storyBuildEvent({ vertical: 'ai_trivia', day: DAY, at: at('08:07'), label: 'Are you smarter than AI? set', status: 'skipped', error: 'the ring gave this slot to made set e0e101f8-b3c0-4de8-9236-72a0373f5504 (made for 2026-12-03)' })!;
+  assert.equal(ring.outcome, 'ok');
+  assert.match(ring.text, /already holds this slot/);
+  assert.equal(storyBuildEvent({ vertical: 'ai_trivia', day: DAY, at: at('08:07'), label: 'Are you smarter than AI? set', status: 'skipped', error: 'ai_trivia is retired: no new sets are built' })!.outcome, 'failed');
   assert.equal(run({ status: 'skipped', stopReason: 'post-exists: already made' }).outcome, 'ok');
   assert.equal(run({ status: 'partial', stopReason: '1 source(s) failed: Awesome lists.' }).outcome, 'ok');
   assert.equal(dramaNightEvent({ vertical: 'reel_ai_drama', day: DAY, at: at('05:00'), status: 'skipped', skipReason: 'quota_filled', error: null })!.outcome, 'ok');
