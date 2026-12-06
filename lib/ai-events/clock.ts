@@ -1,5 +1,5 @@
 /**
- * The Sunday 9:30 AM clock (AE-08; 12:00 PM before 2026-11-28), decided from plain inputs so the worker's clock is tested
+ * The Sunday 5:30 AM clock (AE-08; 12:00 PM before 2026-11-28, 9:30 AM until 2026-12-06), decided from plain inputs so the worker's clock is tested
  * offline. The worker wakes at 12:00 New York every day; this says whether that day queues an
  * AI Events run (the names still say noon). A person's Generate is not the clock: it queues on any day (lib/ai-events/manual.ts).
  */
@@ -14,7 +14,7 @@ import type { AiEventsSettings } from './settings';
  */
 export type NoonDecision = { queue: boolean; reason: string; make?: boolean };
 
-/** The next 9:30 AM New York after `from` (the worker checks the day with noonQueue). */
+/** The next 5:30 AM New York after `from` (the worker checks the day with noonQueue). */
 export function nextAiEventsRunAt(from: Date): Date {
   return nextRunAt(from, AI_EVENTS_RUN_HOUR_LOCAL, AI_EVENTS_RUN_MINUTE_LOCAL);
 }
