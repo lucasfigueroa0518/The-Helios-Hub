@@ -297,13 +297,29 @@ export async function saveFrameRender(
 }
 
 /** One frame's settings and render, as a Targeted Revision reads and writes them. */
-export type FrameRevisionState = { copy: FrameData; photo: Photo | null; backdrop: Backdrop; template: string | null; storagePath: string | null; jpegBytes: number | null };
+/**
+ * A frame as a revision reads and writes it. A video frame (media 'video': an AI Trivia clip or a Morning Download
+ * story with a band clip) has its MP4 at `storagePath` and its poster JPEG at `posterPath`; `jpegBytes` is the
+ * poster's size and `mediaBytes` the MP4's.
+ */
+export type FrameRevisionState = {
+  copy: FrameData;
+  photo: Photo | null;
+  backdrop: Backdrop;
+  template: string | null;
+  storagePath: string | null;
+  jpegBytes: number | null;
+  media: 'image' | 'video';
+  posterPath: string | null;
+  mediaBytes: number | null;
+};
 
 /**
  * A Targeted Revision of ONE frame (lib/revisions/descriptions/stories.ts), and the set payload
  * derived from its frames, in one statement. Written only while the frame is still `expect`, unposted,
  * and its set is still in `statuses` with payload `expectPayload`; false when anything moved (nothing
- * is written then). `storagePath` is the revision's own JPEG key: an old JPEG is never overwritten.
+ * is written then). `storagePath` is the revision's own JPEG (or, for a video frame, MP4) key and `posterPath` its
+ * own poster key: an old file is never overwritten.
  * The review columns stay as the render stage left them.
  */
 export async function saveFrameRevision(
@@ -315,10 +331,12 @@ export async function saveFrameRevision(
   const { rows } = await db.query<{ id: string }>(
     `WITH f AS (
        UPDATE stories.frames fr
-          SET copy = $2::jsonb, photo = $3::jsonb, backdrop = $4, template = $5, storage_path = $6, jpeg_bytes = $7
+          SET copy = $2::jsonb, photo = $3::jsonb, backdrop = $4, template = $5, storage_path = $6, jpeg_bytes = $7,
+              media = $16, poster_path = $17, media_bytes = $18
         WHERE fr.id = $1 AND fr.ig_container_id IS NULL AND fr.ig_media_id IS NULL
           AND fr.copy = $8::jsonb AND fr.photo IS NOT DISTINCT FROM $9::jsonb AND fr.backdrop = $10
           AND fr.template IS NOT DISTINCT FROM $11 AND fr.storage_path IS NOT DISTINCT FROM $12
+          AND COALESCE(fr.media, 'image') = $19 AND fr.poster_path IS NOT DISTINCT FROM $20
           AND EXISTS (SELECT 1 FROM stories.sets s WHERE s.id = fr.set_id AND s.status = ANY($13::text[]) AND s.payload = $14::jsonb)
         RETURNING fr.set_id)
      UPDATE stories.sets s SET payload = $15::jsonb, updated_at = now() FROM f WHERE s.id = f.set_id RETURNING s.id::text AS id`,
@@ -327,6 +345,7 @@ export async function saveFrameRevision(
       j(r.next.copy), j(r.next.photo), r.next.backdrop, r.next.template, r.next.storagePath, r.next.jpegBytes,
       j(r.expect.copy), j(r.expect.photo), r.expect.backdrop, r.expect.template, r.expect.storagePath,
       r.statuses, j(r.expectPayload), j(r.payload),
+      r.next.media, r.next.posterPath, r.next.mediaBytes, r.expect.media, r.expect.posterPath,
     ],
   );
   return rows.length === 1;

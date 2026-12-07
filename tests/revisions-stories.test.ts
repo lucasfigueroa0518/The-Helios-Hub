@@ -97,11 +97,13 @@ type Opts = {
   /** Pixel sizes by URL (default 2000×1500); null = unreadable. */
   sizes?: Record<string, { w: number; h: number } | null>;
   deps?: Partial<StoriesDeps>;
+  /** The renderer draws the still but can't make a video frame's MP4. */
+  noVideo?: boolean;
 };
 
 function setup(o: Opts = {}) {
   const calls = {
-    rendered: [] as Array<{ frame: Frame; key: string }>,
+    rendered: [] as Array<{ frame: Frame; key: string; videoKey?: string }>,
     finds: [] as Array<Parameters<StoriesDeps['findPhoto']>[0]>,
     grounded: [] as string[],
     rewrites: [] as string[],
@@ -112,9 +114,15 @@ function setup(o: Opts = {}) {
   const scores = [...(o.scores ?? [0.9])];
   let ids = 0;
   const deps: StoriesDeps = {
-    async renderFrame({ frame, key }) {
-      calls.rendered.push({ frame, key });
-      return { file: o.problems?.length ? '' : key, bytes: 4242, problems: o.problems ?? [] };
+    async renderFrame({ frame, key, videoKey }) {
+      calls.rendered.push({ frame, key, ...(videoKey ? { videoKey } : {}) });
+      if (videoKey && o.noVideo) return { file: '', bytes: 4242, problems: ['the video could not be made: ffmpeg failed'] };
+      return {
+        file: o.problems?.length ? '' : key,
+        bytes: 4242,
+        problems: o.problems ?? [],
+        ...(videoKey && !o.problems?.length ? { video: { file: videoKey, bytes: 2_500_000 } } : {}),
+      };
     },
     async heldPhotos() {
       return new Set([HELD]);
@@ -721,4 +729,79 @@ test('photo bank: a throwing bank never fails a photo revision; no bank offers n
   const res = await desc.revise({ q: s.q, refs: refsOf(s.setId), interpretation: interp(frame(3), 'photo'), meter: meter() });
   assert.equal(res.ok, true, JSON.stringify(res));
   assert.equal(srcOf((await framesOf(s.q, s.setId))[2]!), FRESH.src);
+});
+
+// A Morning Download story frame with a band clip (MD-LFD D16) is a video: storage_path is its MP4, poster_path the
+// JPEG the hub shows. 2026-12-07: a color fix on such a frame stored only a new still where the MP4 belonged, so the
+// hub kept showing the old poster and the post would have sent a JPEG as a video.
+const CLIP = { path: 'sets/clip/video/band.mp4', seconds: 10, tier: 'golden' as const, sourceUrl: 'https://youtube.test/x', fit: 'crop' as const };
+const mediaOf = async (q: Query, setId: string, seq: number) =>
+  (await q(`SELECT storage_path, media, poster_path, media_bytes, jpeg_bytes, copy FROM stories.frames WHERE set_id = $1 AND seq = $2`, [setId, seq])).rows[0] as {
+    storage_path: string; media: string; poster_path: string | null; media_bytes: number | null; jpeg_bytes: number; copy: FrameData;
+  };
+
+async function seedVideoFrame3() {
+  const s = await seed();
+  const mp4 = `sets/${s.setId}/03-story.mp4`;
+  const poster = pathOf(s.setId, 3, 'story');
+  await s.q(
+    `UPDATE stories.frames SET media = 'video', storage_path = $3, poster_path = $4, media_bytes = 2000000, copy = copy || $5::jsonb WHERE set_id = $1 AND seq = $2`,
+    [s.setId, 3, mp4, poster, JSON.stringify({ video: CLIP })],
+  );
+  return { ...s, mp4, poster };
+}
+
+test('video frame: a color fix redraws the poster AND the MP4, and the frame stays a video', async () => {
+  const s = await seedVideoFrame3();
+  const { desc, calls } = setup();
+  const res = await desc.revise({ q: s.q, refs: refsOf(s.setId), interpretation: interp(frame(3), 'color', { backdrop: 'green' }), meter: meter() });
+  assert.equal(res.ok, true, JSON.stringify(res));
+  if (!res.ok) return;
+  assert.equal(calls.rendered.length, 1);
+  assert.equal(calls.rendered[0]!.key, `sets/${s.setId}/03-story.revr1.jpg`);
+  assert.equal(calls.rendered[0]!.videoKey, `sets/${s.setId}/03-story.revr1.mp4`);
+  assert.deepEqual((calls.rendered[0]!.frame.data as { video?: unknown }).video, CLIP, 'the clip is drawn into the new MP4');
+  const f = await mediaOf(s.q, s.setId, 3);
+  assert.equal(f.media, 'video');
+  assert.equal(f.storage_path, `sets/${s.setId}/03-story.revr1.mp4`);
+  assert.equal(f.poster_path, `sets/${s.setId}/03-story.revr1.jpg`);
+  assert.equal(f.media_bytes, 2_500_000);
+  assert.equal(f.jpeg_bytes, 4242);
+  assert.deepEqual(res.before.files, [s.mp4, s.poster], 'the old MP4 and poster stay referenced for undo');
+  // Undo puts the old MP4 and poster back together.
+  await desc.restore({ q: s.q, refs: refsOf(s.setId), part: frame(3), state: res.before });
+  const back = await mediaOf(s.q, s.setId, 3);
+  assert.deepEqual([back.media, back.storage_path, back.poster_path, back.media_bytes], ['video', s.mp4, s.poster, 2000000]);
+});
+
+test('video frame: when the MP4 can\'t be made again, nothing changes', async () => {
+  const s = await seedVideoFrame3();
+  const before = await mediaOf(s.q, s.setId, 3);
+  const { desc } = setup({ noVideo: true });
+  const res = await desc.revise({ q: s.q, refs: refsOf(s.setId), interpretation: interp(frame(3), 'color', { backdrop: 'green' }), meter: meter() });
+  assert.equal(res.ok, false);
+  assert.deepEqual(await mediaOf(s.q, s.setId, 3), before);
+});
+
+test('video frame: a new photo replaces the clip, so the frame becomes a still', async () => {
+  const s = await seedVideoFrame3();
+  const { desc, calls } = setup({ finds: [FRESH] });
+  const res = await desc.revise({ q: s.q, refs: refsOf(s.setId), interpretation: interp(frame(3), 'photo'), meter: meter() });
+  assert.equal(res.ok, true, JSON.stringify(res));
+  assert.equal(calls.rendered[0]!.videoKey, undefined);
+  const f = await mediaOf(s.q, s.setId, 3);
+  assert.deepEqual([f.media, f.storage_path, f.poster_path, f.media_bytes], ['image', `sets/${s.setId}/03-story.revr1.jpg`, null, null]);
+  assert.equal((f.copy as { video?: unknown }).video, undefined);
+});
+
+test('undo of a fix saved before video frames were kept (no media in the state) keeps the frame\'s poster', async () => {
+  const s = await seedVideoFrame3();
+  // The 12-07 bug's state: the color fix put a JPEG where the MP4 was and left the poster and media alone.
+  const broken = `sets/${s.setId}/03-story.revold.jpg`;
+  await s.q(`UPDATE stories.frames SET storage_path = $3, backdrop = 'green' WHERE set_id = $1 AND seq = $2`, [s.setId, 3, broken]);
+  const { desc } = setup();
+  const legacyBefore = { copy: (await mediaOf(s.q, s.setId, 3)).copy, colors: { backdrop: 'black' }, layout: { template: null }, files: [s.mp4], jpegBytes: 1003 };
+  await desc.restore({ q: s.q, refs: refsOf(s.setId), part: frame(3), state: legacyBefore as never });
+  const f = await mediaOf(s.q, s.setId, 3);
+  assert.deepEqual([f.media, f.storage_path, f.poster_path], ['video', s.mp4, s.poster]);
 });
