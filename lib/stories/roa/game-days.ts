@@ -4,7 +4,8 @@
  *
  *   launch   stories.settings 'roa_game_launch' { date }: Day 1's New York date. Nothing is built before it is set.
  *   build    tomorrow's day from 3:30 (after the 3:00 candidate run), today's while it is the launch day or a day
- *            under way still short. Five slots, each drawn real or AI 50/50 on its own (drawTruth, §4.4: never balanced);
+ *            under way still short. Five slots split near 50/50: 2 or 3 real (a coin flip), the rest AI, in shuffled order
+ *            (balancedTruths; Lucas 2026-12-07, replacing §4.4's independent draws, which left days mostly AI);
  *            each slot takes the hardest open pool row of its truth, a new subject while one is left, never both
  *            halves of a twin pair (§4.2). A row is never taken when it is in a posted or waiting Story, the used-photo
  *            ledger (published or held), another game day, or was pulled from one; nor when its reveal would fail the
@@ -24,7 +25,7 @@
  * reads are this series' pool, its sets, the game's own rows and the ledger.
  */
 import { exportAuthorized } from '@/lib/stories/trivia/export-auth';
-import { drawTruth, revealCopy } from '@/lib/stories/build/real-or-ai';
+import { revealCopy } from '@/lib/stories/build/real-or-ai';
 import type { Queryable, StoriesDb } from '@/lib/stories/db';
 import { openPool } from '@/lib/stories/pool';
 import { nyDate } from '@/lib/stories/repository';
@@ -196,12 +197,32 @@ export type KeptImage = { imageKey: string; subject: string; twinOf: string | nu
 export type GameChoice = { picks: RoaPoolPayload[]; truths: Truth[]; skipped: Array<{ key: string; why: string }>; log: string[] };
 
 /**
- * Choose one pool row per slot. `truths` are the slots' draws (drawTruth each, made by the caller). Each slot takes the
+ * Choose one pool row per slot. `truths` are the slots' draws (balancedTruths). Each slot takes the
  * hardest row of its truth that `problemOf` passes, on a subject the day does not have yet while one is left, never
- * the twin of an image the day holds. A truth the pool cannot fill takes the other one (logged); a slot neither can
- * fill ends the choice short. Rows `problemOf` fails come back as skipped and are not asked again.
+ * the twin of an image the day holds. A truth the pool cannot fill takes the other one (logged) only while the day
+ * still ends with ROA_MIN_REAL to ROA_MAX_REAL real images; otherwise, or when neither can fill it, the choice ends short. Rows `problemOf` fails come back as skipped and are not asked again.
  */
-export function chooseGameImages(pool: readonly RoaPoolPayload[], truths: readonly Truth[], problemOf: (p: RoaPoolPayload) => string | null, kept: readonly KeptImage[] = []): GameChoice {
+/** A game day ends with this many real images, never fewer or more (the rest are AI). */
+export const ROA_MIN_REAL = 2;
+export const ROA_MAX_REAL = 3;
+
+/**
+ * The open slots' truths (pure): the day's real count is 2 or 3 (a coin flip, clamped to what the kept images allow),
+ * the rest AI, shuffled so the order gives nothing away.
+ */
+export function balancedTruths(open: number, keptReal: number, rand: () => number): Truth[] {
+  const want = rand() < 0.5 ? ROA_MIN_REAL : ROA_MAX_REAL;
+  // Kept images count toward the split (a day is always five, so 2-3 real also means 2-3 AI).
+  const real = Math.min(open, Math.max(0, want - keptReal));
+  const truths: Truth[] = [...Array<Truth>(real).fill('real'), ...Array<Truth>(open - real).fill('ai')];
+  for (let i = truths.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [truths[i], truths[j]] = [truths[j]!, truths[i]!];
+  }
+  return truths;
+}
+
+export function chooseGameImages(pool: readonly RoaPoolPayload[], truths: readonly Truth[], problemOf: (p: RoaPoolPayload) => string | null, kept: readonly KeptImage[] = [], keptReal = 0): GameChoice {
   const order = [...pool].sort((a, b) => b.screen.difficulty - a.screen.difficulty || a.c.imageKey.localeCompare(b.c.imageKey));
   const held: KeptImage[] = [...kept];
   const verdict = new Map<string, string | null>();
@@ -230,7 +251,11 @@ export function chooseGameImages(pool: readonly RoaPoolPayload[], truths: readon
     const other: Truth = truth === 'real' ? 'ai' : 'real';
     let p = take(truth, true) ?? take(truth, false);
     let got = truth;
-    if (!p) {
+    // A swap is fine only while the day still lands at 2-3 real (the slots after this one fill as drawn).
+    const realIf = (t: Truth) => keptReal + out.filter((x) => x === 'real').length + (t === 'real' ? 1 : 0) + truths.slice(i + 1).filter((x) => x === 'real').length;
+    const swapOk = realIf(other) >= ROA_MIN_REAL && realIf(other) <= ROA_MAX_REAL;
+    if (!p && !swapOk) log.push(`slot ${i + 1}: no ${truth} image left; not swapped (the day must hold ${ROA_MIN_REAL}-${ROA_MAX_REAL} real)`);
+    if (!p && swapOk) {
       p = take(other, true) ?? take(other, false);
       if (p) {
         got = other;
@@ -340,11 +365,12 @@ export async function buildRoaGameDay(deps: RoaGameBuildDeps, date: string, laun
     return rp.length ? `reveal: ${rp.join('; ')}` : null;
   };
 
-  // The open slots, each drawn real or AI on its own (never balanced, §4.4).
+  // The open slots: the day lands at 2-3 real, the rest AI, shuffled (balancedTruths).
   const taken = new Set(kept.map((k) => k.position));
   const slots = Array.from({ length: ROA_GAME_SIZE }, (_, i) => i + 1).filter((n) => !taken.has(n));
   const rand = deps.rand ?? Math.random;
-  const truths = slots.map(() => drawTruth(rand));
+  const keptReal = kept.filter((k) => k.truth === 'real').length;
+  const truths = balancedTruths(slots.length, keptReal, rand);
   const keptShape: KeptImage[] = kept.map((k) => ({ imageKey: bareImageKey(k.key), subject: k.subject, twinOf: k.twinOf }));
 
   let download = deps.download;
@@ -378,7 +404,7 @@ export async function buildRoaGameDay(deps: RoaGameBuildDeps, date: string, laun
     };
   };
 
-  let choice = chooseGameImages(pool, truths, problemOf, keptShape);
+  let choice = chooseGameImages(pool, truths, problemOf, keptShape, keptReal);
   for (let round = 1; round <= COPY_ROUNDS && choice.picks.length === slots.length; round++) {
     let failed = false;
     for (const p of choice.picks) {
@@ -391,7 +417,7 @@ export async function buildRoaGameDay(deps: RoaGameBuildDeps, date: string, laun
       }
     }
     if (!failed) break;
-    choice = chooseGameImages(pool, truths, problemOf, keptShape);
+    choice = chooseGameImages(pool, truths, problemOf, keptShape, keptReal);
   }
   const loggedSkips = new Set(log.filter((l) => l.kind === 'skip').map((l) => l.key));
   for (const s of choice.skipped) if (!loggedSkips.has(s.key)) log.push({ at: stamp, kind: 'skip', key: s.key, detail: s.why.slice(0, 300) });

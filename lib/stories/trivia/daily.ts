@@ -55,8 +55,8 @@ import { citedSources, depositCitedSources, readTriviaResearch, type TriviaIntak
  * Daily production (2026-11-22): the game plays GAME_SIZE (5) a day and about a third of the questions it fact-checks
  * fail, so a day aims for DAILY_TARGET new pooled questions, in calls of 10 cells asking for 4, at most MAX_WRITER_CALLS.
  */
-export const DAILY_TARGET = 10;
-export const MAX_WRITER_CALLS = 4;
+export const DAILY_TARGET = 20;
+export const MAX_WRITER_CALLS = 8;
 export const CELLS_PER_CALL = 10;
 export const QUESTIONS_PER_CALL = 4;
 const RECORD_KEY = 'trivia_daily';
@@ -186,7 +186,7 @@ export const SEED_MAX_TOKENS = 4000;
  * A seed's material lists at most this many questions per offered theme (the most recent), so its input stops growing
  * with the series' history. The repeat check in code (findRepeat) still reads every question ever written.
  */
-export const SEED_ASKED_PER_THEME = 10;
+export const SEED_ASKED_PER_THEME = 7; // 10 until 2026-12-07: 26 themes now (was 18), so the worst-case seed call stays under its cap
 
 export type CallInput = {
   cells: Cell[];
