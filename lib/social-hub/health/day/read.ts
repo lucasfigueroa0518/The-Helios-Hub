@@ -3,7 +3,7 @@ import { seriesLabel } from '@/lib/content-type/story-series';
 import { explainersHubQuery, liveHubQuery, type HubQuery } from '@/lib/social-hub/db';
 import type { ExpectedSlot } from '@/lib/social-hub/health/day/model';
 import {
-  dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, type DayEvent,
+  dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, storyStateAtSlot, type DayEvent,
 } from '@/lib/social-hub/health/day/rules';
 import { loadSlots } from '@/lib/social-hub/slots/load';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
@@ -32,6 +32,16 @@ const iso = (v: unknown) => new Date(String(v)).toISOString();
 const GONE_SET_SQL = `CASE WHEN ${itemGoneSql(STORY_VERTICALS, 'stories.sets.id::text')} THEN
     CASE WHEN EXISTS (SELECT 1 FROM social_hub.content_items ci WHERE ci.vertical IN (${STORY_VERTICALS.map((v) => `'${v}'`).join(', ')})
                          AND ci.native_ref = stories.sets.id::text AND ci.deleted_at IS NOT NULL) THEN 'deleted' ELSE 'rejected' END END`;
+
+/**
+ * When a Stories set was deleted or rejected (the earlier of the hub delete and the reject decision; a reject made in
+ * Stories without a spine decision falls back to the set's last change), so the slot can be judged as it was at its time.
+ */
+const STORY_ITEM = `ci.vertical IN (${STORY_VERTICALS.map((v) => `'${v}'`).join(', ')}) AND ci.native_ref = stories.sets.id::text`;
+const ENDED_SET_SQL = `COALESCE(LEAST(
+    (SELECT max(ci.deleted_at) FROM social_hub.content_items ci WHERE ${STORY_ITEM}),
+    (SELECT max(a.decided_at) FROM social_hub.approvals a JOIN social_hub.content_items ci ON ci.id = a.content_item_id WHERE ${STORY_ITEM} AND a.decision = 'rejected')),
+  CASE WHEN stories.sets.status = 'rejected' THEN stories.sets.updated_at END)::text`;
 
 export type DayRead = { events: DayEvent[]; expected: ExpectedSlot[]; unread: string[]; publisher: 'worked' | 'failed' | 'none' };
 
@@ -91,11 +101,12 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
     read('AI Drama renders', eq, `SELECT status, error, capped, requested_at::text AS at FROM reel_ai_drama.jobs WHERE requested_at >= $1 AND requested_at < $2`, w),
     read('Stories sets', q,
       `SELECT series, status, trigger, error, ny_date::text AS ny_date, publish_at::text AS publish_at, published_at::text AS published_at, created_at::text AS created_at,
-              ${GONE_SET_SQL} AS gone
+              approved_at::text AS approved_at, ${GONE_SET_SQL} AS gone, ${ENDED_SET_SQL} AS ended_at
          FROM stories.sets WHERE mode = 'production' AND ((ny_date >= $3::date AND ny_date <= $4::date) OR (created_at >= $1 AND created_at < $2))
         ORDER BY created_at`, [start, end, from, to]),
     read('Calendar bookings', q,
       `SELECT s.vertical, s.status, s.error, s.ny_date::text AS ny_date, s.publish_at::text AS publish_at,
+              EXISTS (SELECT 1 FROM social_hub.approvals ap WHERE ap.content_item_id = s.content_item_id AND ap.decision = 'approved' AND ap.decided_at <= s.publish_at) AS approved_by_slot,
               (SELECT max(a.finished_at)::text FROM social_hub.publish_attempts a WHERE a.content_item_id = s.content_item_id AND a.status = 'published') AS published_at
          FROM social_hub.schedule s WHERE s.ny_date >= $1::date AND s.ny_date <= $2::date`, [from, to]),
     read('Stories settings', q, `SELECT value FROM stories.settings WHERE key = 'types'`, []),
@@ -145,37 +156,47 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
   const byId = new Map(movedRows.map((r) => [String(r.id), r]));
   const moved: Row[] = moves.flatMap((m) => {
     const r = byId.get(m.setId);
-    if (!r || ['rejected', 'failed', 'skipped'].includes(String(r.status))) return [];
-    return [{ series: r.series, status: 'moved', approved_at: r.approved_at, trigger: 'moved', error: null, ny_date: m.madeFor, publish_at: null, published_at: null, gone: r.gone }];
+    // At its old slot it was waiting (or approved by then), whatever happened to it after it moved (a later reject or delete).
+    if (!r || ['failed', 'skipped'].includes(String(r.status))) return [];
+    return [{ series: r.series, status: 'moved', approved_at: r.approved_at, trigger: 'moved', error: null, ny_date: m.madeFor, publish_at: null, published_at: null, gone: null, ended_at: null }];
   });
-  const latest = new Map<string, Row>();
+  // Each set's slot time, and its state at that time (rules.ts storyStateAtSlot): a delete, reject or approval after the
+  // slot doesn't rewrite what the slot had.
+  const atOf = (r: Row) => {
+    const day = String(r.ny_date);
+    const cal = expected.find((x) => x.vertical === verticalOfSeries(String(r.series)) && x.day === day);
+    return r.publish_at ? iso(r.publish_at) : cal?.at ?? slotAt(day, 8 * 60);
+  };
+  const stateOf = (r: Row) => {
+    const at = atOf(r);
+    if (r.status === 'moved') return { at, status: movedSetStatus(s(r.approved_at), at), gone: null };
+    const gone = r.gone === 'deleted' || r.gone === 'rejected' ? r.gone : null;
+    return { at, ...storyStateAtSlot({ status: String(r.status), gone, approvedAt: s(r.approved_at), endedAt: s(r.ended_at) }, at) };
+  };
+  const latest = new Map<string, { r: Row; st: ReturnType<typeof stateOf> }>();
   for (const r of [...moved, ...sets]) {
     const vertical = verticalOfSeries(String(r.series));
     if (r.trigger === 'auto') push(storyBuildEvent({ ...base(vertical, r.created_at), label: `${seriesLabel(String(r.series))} set`, status: String(r.status), error: s(r.error) }));
     // ORDER BY created_at: the last one wins, except that a later set deleted or rejected in the hub never hides an
-    // earlier one still alive and made (that one is what can fill the slot).
+    // earlier one still alive and made at the slot (that one is what could fill it).
     const k = `${r.series}|${r.ny_date}`;
     const prev = latest.get(k);
-    const usable = (x: Row) => !x.gone && ['moved', 'ready', 'approved', 'scheduled', 'publishing', 'published'].includes(String(x.status));
-    if (!prev || usable(r) || !usable(prev)) latest.set(k, r);
+    const st = stateOf(r);
+    const usable = (x: ReturnType<typeof stateOf>) => !x.gone && ['ready', 'approved', 'scheduled', 'publishing', 'published'].includes(x.status);
+    if (!prev || usable(st) || !usable(prev.st)) latest.set(k, { r, st });
   }
-  for (const r of latest.values()) {
+  for (const { r, st } of latest.values()) {
     const vertical = verticalOfSeries(String(r.series));
-    const day = String(r.ny_date);
-    const cal = expected.find((x) => x.vertical === vertical && x.day === day);
-    const at = r.publish_at ? iso(r.publish_at) : cal?.at ?? slotAt(day, 8 * 60);
-    const status = r.status === 'moved' ? movedSetStatus(s(r.approved_at), at) : String(r.status);
     push(storySlotEvent({
-      vertical, day, at, label: `${seriesLabel(String(r.series))} set`, status, error: s(r.error),
-      publishedAt: r.published_at ? iso(r.published_at) : null, live: live[vertical]?.publishingLive !== false,
-      gone: r.gone === 'deleted' || r.gone === 'rejected' ? r.gone : null,
+      vertical, day: String(r.ny_date), at: st.at, label: `${seriesLabel(String(r.series))} set`, status: st.status, error: s(r.error),
+      publishedAt: r.published_at ? iso(r.published_at) : null, live: live[vertical]?.publishingLive !== false, gone: st.gone,
     }, now));
   }
 
   for (const r of schedule) {
     const vertical = String(r.vertical) as Vertical;
     if (isStoryVertical(vertical)) continue;
-    push(scheduleEvent({ vertical, day: String(r.ny_date), at: iso(r.publish_at), label: 'post', status: String(r.status), error: s(r.error), publishedAt: r.published_at ? iso(r.published_at) : null }, now));
+    push(scheduleEvent({ vertical, day: String(r.ny_date), at: iso(r.publish_at), label: 'post', status: String(r.status), error: s(r.error), publishedAt: r.published_at ? iso(r.published_at) : null, approvedBySlot: r.approved_by_slot === true }, now));
   }
 
   // AI Events: an empty slot on a day its run decided (made what it could, or found no event above the bar) is planned (H2).

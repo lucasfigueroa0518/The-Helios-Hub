@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { dayHealthModel, dropReplaced, withEmptySlots, type ExpectedSlot } from '@/lib/social-hub/health/day/model';
 import {
-  dayStreak, dayTone, dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, type DayEvent,
+  dayStreak, dayTone, dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, storyStateAtSlot, type DayEvent,
 } from '@/lib/social-hub/health/day/rules';
 
 import { DAY_FIXTURE_TODAY, previewDayHealth } from './fixtures/social-hub/health-day-fixture';
@@ -75,6 +75,37 @@ test('a made set the ring moved on after its slot passed is that slot set: not a
   assert.equal(e.reason, 'not_approved');
 });
 
+test('slot-passed is judged at slot time: a booking nobody approved by its slot is red, not "held" (12-08 LFD)', () => {
+  const unapproved = slot({ vertical: 'last_few_days', status: 'cancelled', error: 'slot-passed', approvedBySlot: false });
+  assert.equal(unapproved.outcome, 'failed');
+  assert.equal(unapproved.reason, 'not_approved');
+  assert.match(unapproved.text, /nobody approved it before its slot/);
+  const held = slot({ vertical: 'last_few_days', status: 'cancelled', error: 'slot-passed', approvedBySlot: true });
+  assert.equal(held.outcome, 'ok');
+  assert.match(held.text, /approved and held its slot/);
+});
+
+test('a Stories set is judged by its state at slot time', () => {
+  const slotAt = '2026-11-25T13:30:00.000Z';
+  const after = '2026-11-29T14:47:00.000Z';
+  const before = '2026-11-24T12:00:00.000Z';
+  // Deleted or rejected after its slot passed unapproved: at the slot it was simply not approved (11-29 bulk delete).
+  assert.deepEqual(storyStateAtSlot({ status: 'rejected', gone: 'deleted', approvedAt: null, endedAt: after }, slotAt), { status: 'ready', gone: null });
+  assert.deepEqual(storyStateAtSlot({ status: 'ready', gone: 'rejected', approvedAt: null, endedAt: after }, slotAt), { status: 'ready', gone: null });
+  assert.deepEqual(storyStateAtSlot({ status: 'rejected', gone: 'rejected', approvedAt: before, endedAt: after }, slotAt), { status: 'approved', gone: null });
+  // Rejected or deleted before its slot: the person emptied it.
+  assert.deepEqual(storyStateAtSlot({ status: 'rejected', gone: 'deleted', approvedAt: null, endedAt: before }, slotAt), { status: 'rejected', gone: 'deleted' });
+  // Approved after its slot: it was not approved at it.
+  assert.deepEqual(storyStateAtSlot({ status: 'approved', gone: null, approvedAt: after, endedAt: null }, slotAt), { status: 'ready', gone: null });
+  assert.deepEqual(storyStateAtSlot({ status: 'approved', gone: null, approvedAt: before, endedAt: null }, slotAt), { status: 'approved', gone: null });
+  assert.deepEqual(storyStateAtSlot({ status: 'published', gone: null, approvedAt: after, endedAt: null }, slotAt), { status: 'published', gone: null });
+  // A hub delete reads as deleted, not as a person's reject.
+  const now = new Date('2026-12-01T12:00:00Z');
+  const del = storySlotEvent({ vertical: 'stories', day: '2026-11-25', at: slotAt, label: 'Morning Download set', status: 'rejected', error: null, publishedAt: null, live: false, gone: 'deleted' }, now)!;
+  assert.equal(del.reason, 'deleted_in_hub');
+  assert.match(del.text, /deleted in the Social Hub/);
+});
+
 test('AI Events with no event above the bar is a planned no-post (grey), never a miss', () => {
   const e = run({ vertical: 'ai_events', label: 'AI Events run', status: 'skipped', stopReason: 'Only 1 Miami event cleared the bar' });
   assert.equal(e.outcome, 'planned');
@@ -85,7 +116,7 @@ test('slots: cancelled because nobody approved is red; slot-passed in Approval m
   assert.equal(nobody.outcome, 'failed');
   assert.match(nobody.text, /nobody approved/);
   assert.equal(nobody.reason, 'not_approved');
-  assert.equal(slot({ status: 'cancelled', error: 'slot-passed' }).outcome, 'ok');
+  assert.equal(slot({ status: 'cancelled', error: 'slot-passed', approvedBySlot: true }).outcome, 'ok');
   assert.equal(slot({ status: 'cancelled', error: 'paused' }).outcome, 'planned');
   assert.equal(slot({ status: 'cancelled', error: null }), null);
   assert.equal(slot({ status: 'scheduled', at: at('20:00') }).outcome, 'failed'); // 3 PM slot, 6 PM now

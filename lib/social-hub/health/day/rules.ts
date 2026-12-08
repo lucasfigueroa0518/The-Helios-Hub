@@ -138,8 +138,12 @@ export const GONE_REASONS: ReadonlySet<string> = new Set(['deleted_in_hub', 'rej
 const GONE_TEXT = { deleted: 'was deleted in the Social Hub', rejected: 'was rejected by a person' } as const;
 const goneReason = (g: 'deleted' | 'rejected') => (g === 'deleted' ? 'deleted_in_hub' : 'rejected_in_hub');
 
-/** A booking on social_hub.schedule, any status. `slotAt` is its publish time. */
-export function scheduleEvent(r: Base & { label: string; status: string; error: string | null; publishedAt: string | null }, now: Date): DayEvent | null {
+/**
+ * A booking on social_hub.schedule, any status. `slotAt` is its publish time. `approvedBySlot`: an approval was decided
+ * at or before the slot (social_hub.approvals). The publisher's sweep writes `slot-passed` on every due booking of a
+ * type that isn't Live, approved or not (content-type/unslot.ts cancelPassedSlots), so only this says whether it held.
+ */
+export function scheduleEvent(r: Base & { label: string; status: string; error: string | null; publishedAt: string | null; approvedBySlot?: boolean }, now: Date): DayEvent | null {
   const time = clock(r.at);
   const late = now.getTime() > Date.parse(r.at) + LATE_MINUTES * 60_000;
   const e = r.error ?? '';
@@ -150,7 +154,11 @@ export function scheduleEvent(r: Base & { label: string; status: string; error: 
       return ev(r, 'slot', 'failed', `${time} ${r.label} didn't go out: ${whyText('publish', r.error)}`, 'publish', r.error);
     case 'cancelled':
       if (/^Nobody approved/.test(e)) return ev(r, 'slot', 'failed', `${time} ${r.label} didn't go out: nobody approved it before its slot`, 'publish', r.error, 'not_approved');
-      if (e === 'slot-passed') return ev(r, 'slot', 'ok', `${time} ${r.label} was approved and held its slot (Approval mode, not posted to Instagram)`, 'publish', null);
+      if (e === 'slot-passed') {
+        return r.approvedBySlot === false
+          ? ev(r, 'slot', 'failed', `${time} ${r.label} didn't go out: nobody approved it before its slot`, 'publish', r.error, 'not_approved')
+          : ev(r, 'slot', 'ok', `${time} ${r.label} was approved and held its slot (Approval mode, not posted to Instagram)`, 'publish', null);
+      }
       // A gone post leaves its slot empty: a miss with the reason, not a planned no-post (the end state: every slot filled or honestly empty).
       if (/^Deleted from the Social Hub/.test(e)) return ev(r, 'slot', 'failed', `${time} ${r.label} ${GONE_TEXT.deleted}, so the slot had nothing to post`, 'publish', r.error, 'deleted_in_hub');
       if (/was rejected, so it was not posted/.test(e)) return ev(r, 'slot', 'failed', `${time} ${r.label} ${GONE_TEXT.rejected}, so the slot had nothing to post`, 'publish', r.error, 'rejected_in_hub');
@@ -166,6 +174,23 @@ export function scheduleEvent(r: Base & { label: string; status: string; error: 
   }
 }
 
+/**
+ * A Stories set's state at its slot, from its state now (root cause A of the 2026-12-08 audit). A set rejected or
+ * deleted after its slot passed was, at the slot, only waiting (or approved, if approved by then); a set approved after
+ * its slot was not approved at it. `endedAt`: when it was rejected or deleted. Anything else is returned as it is.
+ */
+export function storyStateAtSlot(
+  r: { status: string; gone: 'deleted' | 'rejected' | null; approvedAt: string | null; endedAt: string | null },
+  slotAt: string,
+): { status: string; gone: 'deleted' | 'rejected' | null } {
+  const slot = Date.parse(slotAt);
+  const approvedBy = r.approvedAt != null && Date.parse(r.approvedAt) <= slot;
+  const ended = r.status === 'rejected' || r.gone != null;
+  if (ended && r.endedAt != null && Date.parse(r.endedAt) > slot) return { status: approvedBy ? 'approved' : 'ready', gone: null };
+  if (r.status === 'approved' && r.approvedAt != null && !approvedBy) return { status: 'ready', gone: r.gone };
+  return { status: r.status, gone: r.gone };
+}
+
 /** A Stories set that was made and has not posted yet: what a deletion or rejection in the hub takes away. */
 const MADE_SET = ['ready', 'approved', 'scheduled', 'publishing'];
 
@@ -179,7 +204,7 @@ export function storySlotEvent(
   const late = now.getTime() > Date.parse(r.at) + LATE_MINUTES * 60_000;
   // Deleted or rejected on the spine (social_hub.content_items / approvals): the set can't post, whatever its own status says.
   // Only a made set (built, waiting or approved) can be gone; a skipped or failed set already says why its slot is empty.
-  const gone = r.status === 'rejected' ? 'rejected' : MADE_SET.includes(r.status) ? r.gone ?? null : null;
+  const gone = r.status === 'rejected' ? (r.gone === 'deleted' ? 'deleted' : 'rejected') : MADE_SET.includes(r.status) ? r.gone ?? null : null;
   if (gone) {
     return passed
       ? ev(r, 'slot', 'failed', `${time} ${r.label} ${GONE_TEXT[gone]}, so the slot had nothing to post`, 'publish', r.error, goneReason(gone))
