@@ -4,7 +4,7 @@
  * (trivia-score@3) scores tests 1 to 4 from it, test 3 ranks the pool (AT-61; no score gates, AT-62), and the fact-check (trivia-check@5) enforces the repeat rule. No examples anywhere: principles only.
  */
 
-export type QualityKey = 'clear' | 'real_guess' | 'point' | 'worth_knowing';
+export type QualityKey = 'clear' | 'real_guess' | 'point' | 'worth_knowing' | 'anyone';
 type Test = { name: string; rule: string; check: string; yes: string; no: string };
 
 /** Tests 1 to 4, in scoring order. */
@@ -32,10 +32,17 @@ export const QUALITY_TESTS: Record<QualityKey, Test> = {
   },
   worth_knowing: {
     name: 'Worth knowing',
-    rule: "The answer lands away from what most viewers expect, at its best overturning something they believed, and it connects to the viewer's own life and is something they'd want to repeat.",
-    check: 'Once the answer and its answer line are revealed, would most viewers find that the answer lands away from what they expected, that it connects to their own life, and that it is worth repeating?',
-    yes: "They'd be surprised, see their own life in it, and want to pass it on.",
-    no: "It's what they expected, it has nothing to do with their life, or they'd shrug.",
+    rule: "The answer is fun to learn: a small surprise or a nice 'huh', something that touches the viewer's own life or that they'd happily repeat.",
+    check: 'Once the answer and its answer line are revealed, would most viewers find it fun to learn: a small surprise, a link to their own life, or something worth repeating?',
+    yes: "They'd enjoy learning it.",
+    no: "They'd shrug: nothing in it is new, fun or theirs.",
+  },
+  anyone: {
+    name: 'Anyone has a shot',
+    rule: 'A typical adult has a fair shot: they may know it, have heard of it, or can reason toward it from everyday life. A question can be hard; it only fails this when it hangs on something only a specialist or a fan would know (an exact figure, date or name nobody outside the field has met).',
+    check: 'Is this a question only a specialist or a dedicated fan could answer, with nothing an ordinary adult could know or reason toward?',
+    yes: 'An ordinary adult has some way in: they may know it, have heard of it, or can reason toward it. Score yes unless it is clearly specialist-only.',
+    no: 'Only a specialist or a dedicated fan could answer; an ordinary adult has no way in.',
   },
 };
 
@@ -43,7 +50,7 @@ export const QUALITY_KEYS = Object.keys(QUALITY_TESTS) as QualityKey[];
 /** The pool ranks on test 3 alone (AT-61); test 4 still guides the writer but does not rank. */
 export const RANK_KEYS: readonly QualityKey[] = ['point'];
 
-/** Test 5: required of the writer; Jev reads the answer line inside worth_knowing. */
+/** Test 6: required of the writer; Jev reads the answer line inside worth_knowing. */
 const PAYOFF = { name: 'It pays off', rule: 'The answer line tells the viewer why the answer matters to them and goes beyond restating the correct option.' };
 
 /** The definition, as the writer and the shortener read it. */
@@ -54,7 +61,8 @@ Fair to play:
 Worth playing:
 3. ${QUALITY_TESTS.point.name}. ${QUALITY_TESTS.point.rule}
 4. ${QUALITY_TESTS.worth_knowing.name}. ${QUALITY_TESTS.worth_knowing.rule}
-5. ${PAYOFF.name}. ${PAYOFF.rule}`;
+5. ${QUALITY_TESTS.anyone.name}. ${QUALITY_TESTS.anyone.rule}
+6. ${PAYOFF.name}. ${PAYOFF.rule}`;
 
 /** AT-57, AT-78, one fact one question (2026-11-22): the definition of a repeat (the same fact, not the same subject). Each prompt says which list it checks. */
 export const REPEAT_RULE = 'A question repeats an earlier one when its answer turns on the same fact, however it is worded: a reworded, shorter or narrower version of an earlier question, or the same fact asked from another side, is a repeat. A question about the same subject that turns on a different fact is fine.';

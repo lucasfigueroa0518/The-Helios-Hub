@@ -28,7 +28,7 @@ import type { WriterCreate } from '@/lib/stories/writer';
 import { writeStructured } from '@/lib/stories/writer';
 
 import { checkRepeat, loadEarlier, REPEAT_CHECK_VERSION, repeatFail } from './repeats';
-import { chooseGameDay, GAME_SIZE, AI_RIGHT_TARGET, MAX_GAME_CHECKS, orderEasiestFirst, wantsMore } from './game';
+import { aiWrongTarget, anyoneOk, chooseGameDay, GAME_SIZE, MAX_GAME_CHECKS, orderEasiestFirst, wantsMore } from './game';
 import { aiRight, opponentFor } from './lean';
 import { OPPONENT_TAG, type OpponentClient } from './opponent';
 import { TRIVIA_CHECK, TRIVIA_CHECK_SEARCHES, type TriviaCheckMaterial, type TriviaCheckOut } from './prompts';
@@ -169,10 +169,11 @@ const checksOf = (log: GameLog[]) => log.filter((l) => l.kind === 'check').lengt
 const kindOf = (p: TriviaPoolPayload) => (aiRight(p) ? 'right' : 'wrong');
 
 /** Whether one more question of this kind could still improve the day (game.ts chooseGameDay's targets). */
-function helps(chosen: TriviaPoolPayload[], kind: 'right' | 'wrong'): boolean {
-  const right = chosen.filter((p) => aiRight(p) === true).length;
+function helps(chosen: TriviaPoolPayload[], p: TriviaPoolPayload, wrongTarget: number): boolean {
+  const right = chosen.filter((q) => aiRight(q) === true).length;
+  if (kindOf(p) === 'right' && !anyoneOk(p)) return false;
   if (chosen.length < GAME_SIZE) return true;
-  return kind === 'right' ? right < AI_RIGHT_TARGET : GAME_SIZE - right < GAME_SIZE - AI_RIGHT_TARGET;
+  return kindOf(p) === 'right' ? right < GAME_SIZE - wrongTarget : GAME_SIZE - right < wrongTarget;
 }
 
 /** The day the builder works on now, or null: today while it is short (the launch day, or a day under way), then tomorrow after 3:30. */
@@ -184,7 +185,7 @@ export async function dayToBuild(db: Queryable, launch: string, now: Date): Prom
     if (date === tomorrow && nyClock(now) < GAME_BUILD_AFTER) continue;
     const row = await readDay(db, date);
     if (row?.status === 'locked') continue;
-    if (row && row.questions.length >= GAME_SIZE && row.questions.filter((q) => aiRight(q.payload)).length === AI_RIGHT_TARGET) continue;
+    if (row && row.questions.length >= GAME_SIZE && row.questions.filter((q) => !aiRight(q.payload)).length >= aiWrongTarget(date)) continue;
     if (row && checksOf(row.log) >= MAX_GAME_CHECKS) continue; // the day's fact-checks are spent
     if (date === today && date !== launch && !row) continue; // a day that was never started is not built on the day itself
     return date;
@@ -258,7 +259,7 @@ export async function buildGameDay(deps: GameBuildDeps, date: string, launch: st
   }
 
   for (const cand of open) {
-    const choice = chooseGameDay(passed);
+    const choice = chooseGameDay(passed, aiWrongTarget(date));
     if (!wantsMore(choice, checks)) break;
     const key = poolKeyOf(cand.q);
     if (seen.has(key)) continue;
@@ -276,7 +277,7 @@ export async function buildGameDay(deps: GameBuildDeps, date: string, launch: st
       log.push({ at: stamp(), kind: 'skip', key, detail: 'the opponent gave no answer' });
       continue;
     }
-    if (!helps(choice.chosen, kindOf(p))) {
+    if (!helps(choice.chosen, p, aiWrongTarget(date))) {
       seen.delete(key); // not tried: may help on a later pass
       continue;
     }
@@ -298,7 +299,7 @@ export async function buildGameDay(deps: GameBuildDeps, date: string, launch: st
     }
   }
 
-  const choice = chooseGameDay(passed);
+  const choice = chooseGameDay(passed, aiWrongTarget(date));
   const ordered = orderEasiestFirst(choice.chosen);
   const asGame = (p: TriviaPoolPayload): GameQuestion => ({ key: poolKeyOf(p.q), payload: p, factCheck: factChecks.get(poolKeyOf(p.q)) ?? { verdict: 'pass', problems: [], sources: [] } });
   const questions = ordered.map(asGame);
@@ -387,15 +388,47 @@ export type ExportQuestion = {
   correct: Letter;
   answerLine: string;
   sources: string[];
-  ai: { model: string; label: string; picked: Letter };
+  /**
+   * `latencyMs`: the model's real answer time. `pace` (0-1): where that time ranks among the trailing 10 days' answers
+   * (0 fastest, 1 slowest); the site spreads it over its clock, minus the first and last half second. Both absent for
+   * answers timed before 2026-12-07.
+   */
+  ai: { model: string; label: string; picked: Letter; latencyMs?: number; pace?: number };
 };
 export type ExportDay = { dayNumber: number; nyDate: string; questions: ExportQuestion[] };
 
 const isLetter = (v: unknown): v is Letter => v === 'A' || v === 'B' || v === 'C';
 const url = (s: unknown): s is string => typeof s === 'string' && /^https?:\/\//.test(s);
 
+/** The trailing window the AI's pace is ranked against. The site maps pace onto its own clock. */
+export const AI_CLOCK = { trailingDays: 10 } as const;
+
+/**
+ * Where an answer time ranks among the trailing window's answer times (pure), 0 = fastest of the last 10 days,
+ * 1 = slowest, 0.5 = median. Ranking (not raw ms) lets the site spread the AI over its whole clock whatever the
+ * model's real speed.
+ */
+export function aiPace(ms: number, window: readonly number[]): number {
+  const ref = window.length ? window : [ms];
+  const below = ref.filter((x) => x < ms).length;
+  const equal = ref.filter((x) => x === ms).length;
+  const rank = ref.length === 1 ? 0.5 : (below + Math.max(0, equal - 1) / 2) / (ref.length - 1);
+  return Math.round(Math.min(1, Math.max(0, rank)) * 1000) / 1000;
+}
+
+const answerMs = (d: Pick<GameDayRow, 'questions'>): number[] =>
+  d.questions.map((g) => g.payload.opponent?.ms).filter((x): x is number => typeof x === 'number' && x > 0);
+
+/** The answer times on the days in the trailing window before `date` and on `date` itself. */
+function trailingWindow(days: ReadonlyArray<Pick<GameDayRow, 'ny_date' | 'questions'>>, date: string): number[] {
+  const end = Date.parse(`${date}T00:00:00Z`);
+  const start = end - AI_CLOCK.trailingDays * 86_400_000;
+  return days.filter((d) => { const t = Date.parse(`${d.ny_date}T00:00:00Z`); return t > start && t <= end; }).flatMap(answerMs);
+}
+
 /** One locked day in the contract, or null when it would fail the website's checks (the site would skip it anyway). */
-export function exportDay(d: Pick<GameDayRow, 'day_number' | 'ny_date' | 'questions'>): ExportDay | null {
+export function exportDay(d: Pick<GameDayRow, 'day_number' | 'ny_date' | 'questions'>, clockWindow?: readonly number[]): ExportDay | null {
+  const window = clockWindow ?? answerMs(d);
   if (!Number.isInteger(d.day_number) || d.day_number < 1 || !ISO.test(d.ny_date) || d.questions.length !== GAME_SIZE) return null;
   const questions: ExportQuestion[] = [];
   for (const [i, g] of d.questions.entries()) {
@@ -411,7 +444,7 @@ export function exportDay(d: Pick<GameDayRow, 'day_number' | 'ny_date' | 'questi
       correct: q.correct,
       answerLine: q.answerLine.trim(),
       sources: [...new Set([...(q.sources ?? []), ...(g.factCheck?.sources ?? [])].filter(url))],
-      ai: { model: o.model, label: `${o.label} ${OPPONENT_TAG}`, picked: o.picked },
+      ai: { model: o.model, label: `${o.label} ${OPPONENT_TAG}`, picked: o.picked, ...(typeof o.ms === 'number' && o.ms > 0 ? { latencyMs: Math.round(o.ms), pace: aiPace(o.ms, window) } : {}) },
     });
   }
   return { dayNumber: d.day_number, nyDate: d.ny_date, questions };
@@ -419,10 +452,12 @@ export function exportDay(d: Pick<GameDayRow, 'day_number' | 'ny_date' | 'questi
 
 /** Locked days after `after` (a New York date), oldest first. */
 export async function exportDays(db: Queryable, after: string | null): Promise<{ days: ExportDay[] }> {
+  // The days exported plus the trailing window before the first of them (for the AI's clock).
   const { rows } = await db.query<GameDayRow>(
-    `${rowSql} WHERE status = 'locked' AND ($1::date IS NULL OR ny_date > $1::date) ORDER BY ny_date`,
+    `${rowSql} WHERE status = 'locked' AND ($1::date IS NULL OR ny_date > $1::date - ${AI_CLOCK.trailingDays}) ORDER BY ny_date`,
     [after],
   );
-  return { days: rows.map(exportDay).filter((d): d is ExportDay => d !== null) };
+  const out = rows.filter((d) => after === null || d.ny_date > after);
+  return { days: out.map((d) => exportDay(d, trailingWindow(rows, d.ny_date))).filter((d): d is ExportDay => d !== null) };
 }
 

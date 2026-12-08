@@ -46,7 +46,8 @@ export type OpponentState = { gone: Record<string, string[]>; retired: Record<st
 export const OPPONENT_TAG = '(no web search)';
 
 /** What the slide shows: who answered and what it picked. */
-export type Opponent = { model: string; label: string; picked: Letter };
+/** `ms`: how long the model took to answer (wall clock, recorded from 2026-12-07; older answers have none). */
+export type Opponent = { model: string; label: string; picked: Letter; ms?: number };
 
 const RULES = [
   'You are a contestant in a multiple-choice trivia game.',
@@ -202,6 +203,7 @@ export async function askOpponent(a: AskInput): Promise<Opponent | null> {
   let gone: string | null = null;
   for (const m of liveOpponents(state)) {
     let r: Asked;
+    const started = Date.now();
     try {
       r = m.via === 'openai' ? await viaOpenai(a.client, m, user, letters) : m.via === 'hf' ? await viaHf(a.client, m, user, letters) : await viaFal(a.client, m, user, letters);
     } catch (e) {
@@ -246,7 +248,7 @@ export async function askOpponent(a: AskInput): Promise<Opponent | null> {
       return null;
     }
     if (gone) log(`trivia-opponent: ${gone} unavailable, answered with ${m.id}`);
-    return { model: m.model, label: m.label, picked: r.picked as Letter };
+    return { model: m.model, label: m.label, picked: r.picked as Letter, ms: Date.now() - started };
   }
   await save();
   log('trivia-opponent: no opponent model is served, no opponent answer');

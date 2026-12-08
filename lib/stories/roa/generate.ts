@@ -63,8 +63,11 @@ export type MadeImage = { jpeg: Buffer; imageKey: string; provenance: Extract<Pr
  * Generate one AI image from the writer's prompt. The provenance keeps the exact prompt sent (shown on the reveal when
  * there is no tell to circle, RA-17). The cost row is component `roa-image`; see recordImageCost.
  */
+/** Sent to the image model after every prompt (not shown on the reveal): real photos never look printed, so AI ones must not. */
+export const AI_IMAGE_SUFFIX = ' Full-bleed digital photo filling the whole frame: no border, frame, white edge, film grain, faded print, polaroid, scan or paper texture.';
+
 export async function generateAiImage(deps: { db: StoriesDb; image: RoaImageGen; now: Date }, prompt: string): Promise<MadeImage & { costNote?: string }> {
-  const { png, usage } = await deps.image(prompt);
+  const { png, usage } = await deps.image(prompt + AI_IMAGE_SUFFIX);
   const jpeg = await toJpeg(png);
   const costNote = await recordImageCost(deps.db, usage.usd);
   return {

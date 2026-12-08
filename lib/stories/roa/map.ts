@@ -20,14 +20,14 @@ export const SUBJECT_TEXT: Record<Subject, string> = {
   space: 'spaceflight and astronomy where the subject is bright and fills the frame (sunlit planets and moons, Earth from orbit, launches and hardware by day), with no people in view',
   vehicles: 'cars, trains, boats, aircraft and other transport',
   crowds_events: 'gatherings seen from a distance, where no one can be identified',
-  old_photos: 'scenes photographed decades ago, with the look of an old print',
+  old_photos: 'scenes photographed decades ago, in the colours and styles of their time (the image itself, never a print, border or paper look)',
 };
 
 export const TRAP_TEXT: Record<Trap, string> = {
   too_perfect: 'a real photograph that looks too clean, too symmetrical, too saturated or too perfectly timed to be real',
   impossible: 'a real photograph of something that seems physically unlikely: a rare natural event, extreme light or colour, an odd coincidence, a strange scale',
-  mundane: 'an AI image of an everyday scene worth a photo, taken as a good casual phone picture in natural light',
-  amateur: "an AI image styled as a keen hobbyist's photo: a real camera's look and natural light on a scene the photographer chose to capture",
+  mundane: 'an AI image of an everyday scene worth a photo, the kind of good casual phone picture people share, in natural light',
+  amateur: "an AI image styled as a keen hobbyist's photo: natural light and a clean digital image on a scene the photographer chose to capture",
   twin: 'a real photograph and an AI image made to match its scene (one real image and one AI image)',
 };
 
