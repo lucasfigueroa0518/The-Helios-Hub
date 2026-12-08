@@ -111,3 +111,14 @@ Nearly every gap comes down to one of these.
 5. **Root cause E**, the Live-only cancels: gaps 13 to 17. Also before going Live.
 6. **Labels**, gaps 7 and 8, and the rest.
 7. **A guard test.** It enumerates every status, stop reason and cancel note the workers can write, from the code's own constants and literals, and fails when `rules.ts` has no rule for one. A new kind of move then breaks the build instead of showing up as a wrong square.
+
+## Progress
+
+- **A** done (`d727e55a`): slots judged by their state at slot time.
+- **B** done for Field Notes: a made post with no booking on its day fills its slot as "was made but nobody approved it before its slot" (12-01, 12-08), or "was deleted / rejected" when that happened before the slot. Other types' failed run-time bookings (LFD, AI Events, Explainers) are not read yet.
+- **F** done, with the guard test (step 7) pulled forward, Tommy 12-08: "the point of this audit is so that there aren't any reasons the health tab doesn't recognize."
+  - Every status, stop reason, skip text and cancel note the workers write has its own rule: `RUN_CODES`, `STORY_SKIPS`, `CANCEL_NOTES` and the status lists in `rules.ts`; known failure texts are named in `reasons.ts`.
+  - `tests/social-health-vocabulary.test.ts` holds the full catalog, and reads the workers' code: a new code, skip text or cancel note with no rule fails the build.
+  - Anything still unknown at run time is never dropped or guessed: it reads red "… for a reason the Health tab doesn't know yet: <its words>".
+  - Also fixed on the way: `made-booked`, `refill-total-capped`, `no-tip`, `seed-unavailable`, `insufficient_source`, `bad-cap`, `paused`; carousels' `cost-cap` / `out-of-stories` judged by ok vs partial (a run that shipped reads green, a 0-post night red); Missed window and Hard publish / Force post cancels; Stories publish failures read as a publish miss, not a build failure; retired series read planned; runs, nights and renders left running past 12 h read "stuck".
+  - Live check 11-29…12-08: no line reads "unrecognized" or "doesn't know yet".

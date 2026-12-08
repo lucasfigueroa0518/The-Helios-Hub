@@ -3,7 +3,7 @@ import { seriesLabel } from '@/lib/content-type/story-series';
 import { explainersHubQuery, liveHubQuery, type HubQuery } from '@/lib/social-hub/db';
 import type { ExpectedSlot } from '@/lib/social-hub/health/day/model';
 import {
-  dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, storyStateAtSlot, type DayEvent,
+  dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, storyStateAtSlot, unbookedPostEvent, type DayEvent,
 } from '@/lib/social-hub/health/day/rules';
 import { loadSlots } from '@/lib/social-hub/slots/load';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
@@ -26,22 +26,26 @@ const s = (v: unknown) => (v == null ? null : String(v));
 const iso = (v: unknown) => new Date(String(v)).toISOString();
 
 /**
- * A Stories set's spine item: 'deleted' (content_items.deleted_at), 'rejected' (an approval said no), else null.
- * The same test as lib/social-hub/reopen.ts itemGoneSql, split so the slot line can say which.
+ * A made item's spine state: 'deleted' (content_items.deleted_at), 'rejected' (an approval said no), else null. The
+ * same test as lib/social-hub/reopen.ts itemGoneSql, split so the slot line can say which.
  */
-const GONE_SET_SQL = `CASE WHEN ${itemGoneSql(STORY_VERTICALS, 'stories.sets.id::text')} THEN
-    CASE WHEN EXISTS (SELECT 1 FROM social_hub.content_items ci WHERE ci.vertical IN (${STORY_VERTICALS.map((v) => `'${v}'`).join(', ')})
-                         AND ci.native_ref = stories.sets.id::text AND ci.deleted_at IS NOT NULL) THEN 'deleted' ELSE 'rejected' END END`;
+const goneSql = (verticals: readonly Vertical[], ref: string) => `CASE WHEN ${itemGoneSql(verticals, ref)} THEN
+    CASE WHEN EXISTS (SELECT 1 FROM social_hub.content_items ci WHERE ci.vertical IN (${verticals.map((v) => `'${v}'`).join(', ')})
+                         AND ci.native_ref = ${ref} AND ci.deleted_at IS NOT NULL) THEN 'deleted' ELSE 'rejected' END END`;
 
 /**
- * When a Stories set was deleted or rejected (the earlier of the hub delete and the reject decision; a reject made in
- * Stories without a spine decision falls back to the set's last change), so the slot can be judged as it was at its time.
+ * When a made item was deleted or rejected: the earlier of the hub delete and the reject decision; a reject made in
+ * the type's own table without a spine decision falls back to `ownRejectedAt`. So the slot is judged as it was at its time.
  */
-const STORY_ITEM = `ci.vertical IN (${STORY_VERTICALS.map((v) => `'${v}'`).join(', ')}) AND ci.native_ref = stories.sets.id::text`;
-const ENDED_SET_SQL = `COALESCE(LEAST(
-    (SELECT max(ci.deleted_at) FROM social_hub.content_items ci WHERE ${STORY_ITEM}),
-    (SELECT max(a.decided_at) FROM social_hub.approvals a JOIN social_hub.content_items ci ON ci.id = a.content_item_id WHERE ${STORY_ITEM} AND a.decision = 'rejected')),
-  CASE WHEN stories.sets.status = 'rejected' THEN stories.sets.updated_at END)::text`;
+const endedSql = (verticals: readonly Vertical[], ref: string, ownRejectedAt: string) => {
+  const item = `ci.vertical IN (${verticals.map((v) => `'${v}'`).join(', ')}) AND ci.native_ref = ${ref}`;
+  return `COALESCE(LEAST(
+    (SELECT max(ci.deleted_at) FROM social_hub.content_items ci WHERE ${item}),
+    (SELECT max(a.decided_at) FROM social_hub.approvals a JOIN social_hub.content_items ci ON ci.id = a.content_item_id WHERE ${item} AND a.decision = 'rejected')),
+  ${ownRejectedAt})::text`;
+};
+const GONE_SET_SQL = goneSql(STORY_VERTICALS, 'stories.sets.id::text');
+const ENDED_SET_SQL = endedSql(STORY_VERTICALS, 'stories.sets.id::text', `CASE WHEN stories.sets.status = 'rejected' THEN stories.sets.updated_at END`);
 
 export type DayRead = { events: DayEvent[]; expected: ExpectedSlot[]; unread: string[]; publisher: 'worked' | 'failed' | 'none' };
 
@@ -89,12 +93,20 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
   eq.catch(() => undefined);
   const w = [start, end];
 
-  const [reels, carousels, lfd, aiEvents, fieldNotes, cycles, jobs, dramaNights, dramaJobs, sets, schedule, storyTypes, beat, slots] = await Promise.all([
+  const [reels, carousels, lfd, aiEvents, fieldNotes, fnPosts, cycles, jobs, dramaNights, dramaJobs, sets, schedule, storyTypes, beat, slots] = await Promise.all([
     read('Text on Screen runs', q, `SELECT status, note AS stop_reason, NULL::text AS error, requested_at::text AS at FROM reels.runs WHERE trigger = 'scheduled' AND requested_at >= $1 AND requested_at < $2`, w),
     read('Carousel runs', q, `SELECT status, stop_reason, error, COALESCE(started_at, requested_at)::text AS at FROM social.runs WHERE kind = 'daily' AND trigger = 'scheduled' AND COALESCE(started_at, requested_at) >= $1 AND COALESCE(started_at, requested_at) < $2`, w),
     read('Last Few Days runs', q, `SELECT status, stop_reason, error, COALESCE(started_at, requested_at)::text AS at FROM lfd.runs WHERE trigger = 'scheduled' AND COALESCE(started_at, requested_at) >= $1 AND COALESCE(started_at, requested_at) < $2`, w),
     read('AI Events runs', q, `SELECT status, stop_reason, error, COALESCE(started_at, requested_at)::text AS at FROM ai_events.runs WHERE trigger = 'scheduled' AND kind = 'build' AND COALESCE(started_at, requested_at) >= $1 AND COALESCE(started_at, requested_at) < $2`, w),
     read('Field Notes runs', q, `SELECT status, stop_reason, error, COALESCE(started_at, requested_at)::text AS at FROM field_notes.runs WHERE trigger = 'scheduled' AND kind = 'build' AND COALESCE(started_at, requested_at) >= $1 AND COALESCE(started_at, requested_at) < $2`, w),
+    // Field Notes books a slot only on approval: a made post with no booking on its own day is read here (root cause B).
+    read('Field Notes posts', q,
+      `SELECT p.ny_date::text AS ny_date, p.created_at::text AS created_at, ${goneSql(['field_notes'], 'p.id::text')} AS gone,
+              ${endedSql(['field_notes'], 'p.id::text', `CASE WHEN p.status = 'rejected' THEN p.updated_at END`)} AS ended_at
+         FROM field_notes.posts p
+        WHERE p.ny_date >= $1::date AND p.ny_date <= $2::date
+          AND NOT EXISTS (SELECT 1 FROM social_hub.schedule s JOIN social_hub.content_items ci ON ci.id = s.content_item_id
+                           WHERE ci.vertical = 'field_notes' AND ci.native_ref = p.id::text AND s.ny_date = p.ny_date)`, [from, to]),
     read('Explainer idea cycles', eq, `SELECT status, error, started_at::text AS at FROM explainers.idea_cycles WHERE started_at >= $1 AND started_at < $2`, w),
     read('Explainer renders', eq, `SELECT status, error, capped, requested_at::text AS at FROM explainers.jobs WHERE requested_at >= $1 AND requested_at < $2`, w),
     read('AI Drama nights', eq, `SELECT status, skip_reason, error, started_at::text AS at FROM reel_ai_drama.nights WHERE started_at >= $1 AND started_at < $2`, w),
@@ -122,16 +134,16 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
   const push = (e: DayEvent | null) => { if (e && e.day >= from && e.day <= to) events.push(e); };
   const base = (vertical: Vertical, at: unknown) => ({ vertical, at: iso(at), day: nyDateOf(String(at))! });
 
-  for (const r of reels) push(runEvent({ ...base('reels', r.at), label: 'Night run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }));
-  for (const r of carousels) push(runEvent({ ...base('carousels', r.at), label: 'Carousel run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }));
-  for (const r of lfd) push(runEvent({ ...base('last_few_days', r.at), label: 'Last Few Days run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }));
-  for (const r of aiEvents) push(runEvent({ ...base('ai_events', r.at), label: 'AI Events run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }));
-  for (const r of fieldNotes) push(runEvent({ ...base('field_notes', r.at), label: 'Field Notes run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }));
+  for (const r of reels) push(runEvent({ ...base('reels', r.at), label: 'Night run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }, now));
+  for (const r of carousels) push(runEvent({ ...base('carousels', r.at), label: 'Carousel run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }, now));
+  for (const r of lfd) push(runEvent({ ...base('last_few_days', r.at), label: 'Last Few Days run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }, now));
+  for (const r of aiEvents) push(runEvent({ ...base('ai_events', r.at), label: 'AI Events run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }, now));
+  for (const r of fieldNotes) push(runEvent({ ...base('field_notes', r.at), label: 'Field Notes run', status: String(r.status), stopReason: s(r.stop_reason), error: s(r.error) }, now));
   // A skipped cycle stores no reason (lib/explainers/ideas/cycle.ts); nearly all are "the day is already filled", so it reads as nothing to make.
-  for (const r of cycles) push(runEvent({ ...base('explainers', r.at), label: 'Idea cycle', status: String(r.status), stopReason: r.status === 'skipped' && !r.error ? 'quota-filled' : null, error: s(r.error) }));
-  for (const r of jobs) push(renderEvent({ ...base('explainers', r.at), label: 'Explainer render', status: String(r.status), capped: Boolean(r.capped), error: s(r.error) }));
-  for (const r of dramaNights) push(dramaNightEvent({ ...base('reel_ai_drama', r.at), status: String(r.status), skipReason: s(r.skip_reason), error: s(r.error) }));
-  for (const r of dramaJobs) push(renderEvent({ ...base('reel_ai_drama', r.at), label: 'AI Drama render', status: String(r.status), capped: Boolean(r.capped), error: s(r.error) }));
+  for (const r of cycles) push(runEvent({ ...base('explainers', r.at), label: 'Idea cycle', status: String(r.status), stopReason: r.status === 'skipped' && !r.error ? 'quota-filled' : null, error: s(r.error) }, now));
+  for (const r of jobs) push(renderEvent({ ...base('explainers', r.at), label: 'Explainer render', status: String(r.status), capped: Boolean(r.capped), error: s(r.error) }, now));
+  for (const r of dramaNights) push(dramaNightEvent({ ...base('reel_ai_drama', r.at), status: String(r.status), skipReason: s(r.skip_reason), error: s(r.error) }, now));
+  for (const r of dramaJobs) push(renderEvent({ ...base('reel_ai_drama', r.at), label: 'AI Drama render', status: String(r.status), capped: Boolean(r.capped), error: s(r.error) }, now));
 
   // Calendar slots for each day: when they are, for the empty-slot check and the Stories slot times.
   const expected: ExpectedSlot[] = [];
@@ -197,6 +209,16 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
     const vertical = String(r.vertical) as Vertical;
     if (isStoryVertical(vertical)) continue;
     push(scheduleEvent({ vertical, day: String(r.ny_date), at: iso(r.publish_at), label: 'post', status: String(r.status), error: s(r.error), publishedAt: r.published_at ? iso(r.published_at) : null, approvedBySlot: r.approved_by_slot === true }, now));
+  }
+
+  // A made Field Notes post with no booking: at its day's slot it was made and waiting (or already gone), not missing.
+  for (const r of fnPosts) {
+    const day = String(r.ny_date);
+    const cal = expected.filter((x) => x.vertical === 'field_notes' && x.day === day).sort((a, b) => a.at.localeCompare(b.at))[0];
+    if (!cal || Date.parse(iso(r.created_at)) > Date.parse(cal.at)) continue; // no slot that day, or made after it
+    const ended = r.ended_at != null && Date.parse(iso(r.ended_at)) <= Date.parse(cal.at);
+    const gone = ended && (r.gone === 'deleted' || r.gone === 'rejected') ? r.gone : ended ? 'rejected' : null;
+    push(unbookedPostEvent({ vertical: 'field_notes', day, at: cal.at, label: 'Field Notes post', gone }, now));
   }
 
   // AI Events: an empty slot on a day its run decided (made what it could, or found no event above the bar) is planned (H2).

@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { dayHealthModel, dropReplaced, withEmptySlots, type ExpectedSlot } from '@/lib/social-hub/health/day/model';
 import {
-  dayStreak, dayTone, dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, storyStateAtSlot, type DayEvent,
+  dayStreak, dayTone, dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, storyStateAtSlot, unbookedPostEvent, type DayEvent,
 } from '@/lib/social-hub/health/day/rules';
 
 import { DAY_FIXTURE_TODAY, previewDayHealth } from './fixtures/social-hub/health-day-fixture';
@@ -26,7 +26,7 @@ test('tone: any miss is red; today with something pending is in progress; otherw
   assert.equal(dayTone([ok, pend], true), 'live');
   assert.equal(dayTone([bad, pend], true), 'failed');
   assert.equal(dayTone([], false), 'none');
-  assert.equal(dayTone([run({ vertical: 'ai_events', status: 'skipped', stopReason: 'no ranked events' })], false), 'none');
+  assert.equal(dayTone([run({ vertical: 'ai_events', status: 'skipped', stopReason: 'Miami has fewer than 2 ranked events this week, so there is no post.' })], false), 'none');
 });
 
 test('streak counts green days back from today; grey and in-progress days are skipped', () => {
@@ -48,7 +48,7 @@ test('runs: the postmortem failure kinds read as misses in plain words', () => {
   const ring = storyBuildEvent({ vertical: 'ai_trivia', day: DAY, at: at('08:07'), label: 'Are you smarter than AI? set', status: 'skipped', error: 'the ring gave this slot to made set e0e101f8-b3c0-4de8-9236-72a0373f5504 (made for 2026-12-03)' })!;
   assert.equal(ring.outcome, 'ok');
   assert.match(ring.text, /already holds this slot/);
-  assert.equal(storyBuildEvent({ vertical: 'ai_trivia', day: DAY, at: at('08:07'), label: 'Are you smarter than AI? set', status: 'skipped', error: 'ai_trivia is retired: no new sets are built' })!.outcome, 'failed');
+  assert.equal(storyBuildEvent({ vertical: 'ai_trivia', day: DAY, at: at('08:07'), label: 'Are you smarter than AI? set', status: 'skipped', error: 'ai_trivia is retired: no new sets are built' })!.outcome, 'planned'); // a retired series makes no set by design
   assert.equal(run({ status: 'skipped', stopReason: 'post-exists: already made' }).outcome, 'ok');
   assert.equal(run({ status: 'partial', stopReason: '1 source(s) failed: Awesome lists.' }).outcome, 'ok');
   assert.equal(dramaNightEvent({ vertical: 'reel_ai_drama', day: DAY, at: at('05:00'), status: 'skipped', skipReason: 'quota_filled', error: null })!.outcome, 'ok');
@@ -107,7 +107,7 @@ test('a Stories set is judged by its state at slot time', () => {
 });
 
 test('AI Events with no event above the bar is a planned no-post (grey), never a miss', () => {
-  const e = run({ vertical: 'ai_events', label: 'AI Events run', status: 'skipped', stopReason: 'Only 1 Miami event cleared the bar' });
+  const e = run({ vertical: 'ai_events', label: 'AI Events run', status: 'skipped', stopReason: 'Miami has fewer than 2 ranked events this week, so there is no post.' });
   assert.equal(e.outcome, 'planned');
 });
 
@@ -118,7 +118,9 @@ test('slots: cancelled because nobody approved is red; slot-passed in Approval m
   assert.equal(nobody.reason, 'not_approved');
   assert.equal(slot({ status: 'cancelled', error: 'slot-passed', approvedBySlot: true }).outcome, 'ok');
   assert.equal(slot({ status: 'cancelled', error: 'paused' }).outcome, 'planned');
-  assert.equal(slot({ status: 'cancelled', error: null }), null);
+  // No writer cancels a feed booking without a note: an empty one is named, never dropped.
+  assert.equal(slot({ status: 'cancelled', error: null }).reason, 'unknown_reason');
+  assert.equal(slot({ vertical: 'reels', status: 'cancelled', error: null }).outcome, 'ok'); // reels Force post
   assert.equal(slot({ status: 'scheduled', at: at('20:00') }).outcome, 'failed'); // 3 PM slot, 6 PM now
   assert.equal(slot({ status: 'scheduled', at: at('23:30') }).outcome, 'pending');
   assert.equal(slot({}).outcome, 'ok');
@@ -134,6 +136,26 @@ test('Stories slots: built but never approved by its slot is red; skipped says t
   assert.equal(skipped.reason, 'empty_slot');
   assert.equal(storySlotEvent({ ...base, status: 'approved', live: false }, NOW)!.outcome, 'ok');
   assert.equal(storySlotEvent({ ...base, status: 'approved', live: true }, NOW)!.outcome, 'failed');
+});
+
+test('a made Field Notes post with no booking fills its slot: nobody approved it, not "nothing was ready" (12-01, 12-08)', () => {
+  // Field Notes books a slot only on approval (root cause B of the 12-08 audit). Post b9dcbc8a was made for 12-01 and never approved.
+  const slotAt = '2026-12-01T15:00:00.000Z';
+  const post = (gone: 'deleted' | 'rejected' | null, now: Date) =>
+    unbookedPostEvent({ vertical: 'field_notes', day: '2026-12-01', at: slotAt, label: 'Field Notes post', gone }, now);
+  const after = new Date('2026-12-02T12:00:00Z');
+  const missed = post(null, after);
+  assert.equal(missed.kind, 'slot');
+  assert.equal(missed.outcome, 'failed');
+  assert.equal(missed.reason, 'not_approved');
+  assert.match(missed.text, /was made but nobody approved it before its slot/);
+  assert.equal(post(null, new Date('2026-12-01T12:00:00Z')).outcome, 'pending');
+  assert.equal(post('deleted', after).reason, 'deleted_in_hub');
+  assert.equal(post('rejected', after).reason, 'rejected_in_hub');
+  // It covers its slot, so no "nothing was ready" line is added beside it.
+  const expected: ExpectedSlot[] = [{ vertical: 'field_notes', day: '2026-12-01', at: slotAt, label: 'Field Notes slot', planned: false }];
+  const out = withEmptySlots([missed], expected, '2026-12-02', after);
+  assert.equal(out.length, 1);
 });
 
 test('empty calendar slots: a booking covers its nearest slot; the rest are missed, pending or planned', () => {
