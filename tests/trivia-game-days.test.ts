@@ -243,13 +243,13 @@ test('one fact, one question: a draft question repeating a served one is dropped
   assert.equal(write.calls.length, calls, 'a full day is not checked again');
 });
 
-test('AI clock: the trailing window spreads answer times over 0.5-9.5 s by rank', async () => {
-  const { aiClockSeconds } = await import('@/lib/stories/trivia/game-days');
+test('AI pace: answer times rank 0-1 within the trailing window', async () => {
+  const { aiPace } = await import('@/lib/stories/trivia/game-days');
   const w = [300, 400, 500, 600, 700];
-  assert.equal(aiClockSeconds(300, w), 0.5, 'fastest of the window');
-  assert.equal(aiClockSeconds(700, w), 9.5, 'slowest of the window');
-  assert.equal(aiClockSeconds(500, w), 5, 'median');
-  assert.equal(aiClockSeconds(50, w), 0.5);
-  assert.equal(aiClockSeconds(5000, w), 9.5);
-  assert.equal(aiClockSeconds(420, [420]), 5, 'a lone answer sits mid-clock');
+  assert.equal(aiPace(300, w), 0, 'fastest of the window');
+  assert.equal(aiPace(700, w), 1, 'slowest of the window');
+  assert.equal(aiPace(500, w), 0.5, 'median');
+  assert.equal(aiPace(50, w), 0);
+  assert.equal(aiPace(5000, w), 1);
+  assert.equal(aiPace(420, [420]), 0.5, 'a lone answer sits mid-clock');
 });

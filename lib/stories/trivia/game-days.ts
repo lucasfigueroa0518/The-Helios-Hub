@@ -388,29 +388,32 @@ export type ExportQuestion = {
   correct: Letter;
   answerLine: string;
   sources: string[];
-  /** `seconds`: when the AI locks its answer on the site's 10 s clock (0.5-9.5), from its real answer time; absent for answers timed before 2026-12-07. */
-  ai: { model: string; label: string; picked: Letter; seconds?: number };
+  /**
+   * `latencyMs`: the model's real answer time. `pace` (0-1): where that time ranks among the trailing 10 days' answers
+   * (0 fastest, 1 slowest); the site spreads it over its clock, minus the first and last half second. Both absent for
+   * answers timed before 2026-12-07.
+   */
+  ai: { model: string; label: string; picked: Letter; latencyMs?: number; pace?: number };
 };
 export type ExportDay = { dayNumber: number; nyDate: string; questions: ExportQuestion[] };
 
 const isLetter = (v: unknown): v is Letter => v === 'A' || v === 'B' || v === 'C';
 const url = (s: unknown): s is string => typeof s === 'string' && /^https?:\/\//.test(s);
 
-/** The AI's clock: its answer times are spread over this window of the 10 s timer (the first and last half second stay free). */
-export const AI_CLOCK = { from: 0.5, to: 9.5, trailingDays: 10 } as const;
+/** The trailing window the AI's pace is ranked against. The site maps pace onto its own clock. */
+export const AI_CLOCK = { trailingDays: 10 } as const;
 
 /**
- * Where an answer time sits among the trailing window's answer times (pure), mapped onto the clock: the fastest answer
- * of the last 10 days shows at 0.5 s, the slowest at 9.5 s, the median near 5 s. Ranking (not raw ms) spreads the
- * times over the whole clock whatever the model's real speed.
+ * Where an answer time ranks among the trailing window's answer times (pure), 0 = fastest of the last 10 days,
+ * 1 = slowest, 0.5 = median. Ranking (not raw ms) lets the site spread the AI over its whole clock whatever the
+ * model's real speed.
  */
-export function aiClockSeconds(ms: number, window: readonly number[]): number {
+export function aiPace(ms: number, window: readonly number[]): number {
   const ref = window.length ? window : [ms];
   const below = ref.filter((x) => x < ms).length;
   const equal = ref.filter((x) => x === ms).length;
   const rank = ref.length === 1 ? 0.5 : (below + Math.max(0, equal - 1) / 2) / (ref.length - 1);
-  const s = AI_CLOCK.from + Math.min(1, Math.max(0, rank)) * (AI_CLOCK.to - AI_CLOCK.from);
-  return Math.round(s * 10) / 10;
+  return Math.round(Math.min(1, Math.max(0, rank)) * 1000) / 1000;
 }
 
 const answerMs = (d: Pick<GameDayRow, 'questions'>): number[] =>
@@ -441,7 +444,7 @@ export function exportDay(d: Pick<GameDayRow, 'day_number' | 'ny_date' | 'questi
       correct: q.correct,
       answerLine: q.answerLine.trim(),
       sources: [...new Set([...(q.sources ?? []), ...(g.factCheck?.sources ?? [])].filter(url))],
-      ai: { model: o.model, label: `${o.label} ${OPPONENT_TAG}`, picked: o.picked, ...(typeof o.ms === 'number' && o.ms > 0 ? { seconds: aiClockSeconds(o.ms, window) } : {}) },
+      ai: { model: o.model, label: `${o.label} ${OPPONENT_TAG}`, picked: o.picked, ...(typeof o.ms === 'number' && o.ms > 0 ? { latencyMs: Math.round(o.ms), pace: aiPace(o.ms, window) } : {}) },
     });
   }
   return { dayNumber: d.day_number, nyDate: d.ny_date, questions };
