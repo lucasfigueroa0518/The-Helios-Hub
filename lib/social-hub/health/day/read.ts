@@ -3,7 +3,7 @@ import { seriesLabel } from '@/lib/content-type/story-series';
 import { explainersHubQuery, liveHubQuery, type HubQuery } from '@/lib/social-hub/db';
 import type { ExpectedSlot } from '@/lib/social-hub/health/day/model';
 import {
-  dramaNightEvent, renderEvent, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, type DayEvent,
+  dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, type DayEvent,
 } from '@/lib/social-hub/health/day/rules';
 import { loadSlots } from '@/lib/social-hub/slots/load';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
@@ -134,15 +134,29 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
 
   // Stories types post themselves: each auto build is a run, and each series' latest set for a day is its slot.
   const live = (storyTypes[0]?.value ?? {}) as Record<string, { publishingLive?: boolean }>;
+  // A made set the ring moved on (rules.ts ringMoves) still filled its old day's slot: read it back onto that day,
+  // ahead of that day's own rows, so a later usable set still wins and the night's skipped set doesn't read as empty.
+  const moves = ringMoves(sets, from, to);
+  const movedRows = moves.length
+    ? await read('Moved Stories sets', q,
+        `SELECT id::text AS id, series, status, approved_at::text AS approved_at, ${GONE_SET_SQL} AS gone
+           FROM stories.sets WHERE id::text = ANY($1::text[])`, [[...new Set(moves.map((m) => m.setId))]])
+    : [];
+  const byId = new Map(movedRows.map((r) => [String(r.id), r]));
+  const moved: Row[] = moves.flatMap((m) => {
+    const r = byId.get(m.setId);
+    if (!r || ['rejected', 'failed', 'skipped'].includes(String(r.status))) return [];
+    return [{ series: r.series, status: 'moved', approved_at: r.approved_at, trigger: 'moved', error: null, ny_date: m.madeFor, publish_at: null, published_at: null, gone: r.gone }];
+  });
   const latest = new Map<string, Row>();
-  for (const r of sets) {
+  for (const r of [...moved, ...sets]) {
     const vertical = verticalOfSeries(String(r.series));
     if (r.trigger === 'auto') push(storyBuildEvent({ ...base(vertical, r.created_at), label: `${seriesLabel(String(r.series))} set`, status: String(r.status), error: s(r.error) }));
     // ORDER BY created_at: the last one wins, except that a later set deleted or rejected in the hub never hides an
     // earlier one still alive and made (that one is what can fill the slot).
     const k = `${r.series}|${r.ny_date}`;
     const prev = latest.get(k);
-    const usable = (x: Row) => !x.gone && ['ready', 'approved', 'scheduled', 'publishing', 'published'].includes(String(x.status));
+    const usable = (x: Row) => !x.gone && ['moved', 'ready', 'approved', 'scheduled', 'publishing', 'published'].includes(String(x.status));
     if (!prev || usable(r) || !usable(prev)) latest.set(k, r);
   }
   for (const r of latest.values()) {
@@ -150,8 +164,9 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
     const day = String(r.ny_date);
     const cal = expected.find((x) => x.vertical === vertical && x.day === day);
     const at = r.publish_at ? iso(r.publish_at) : cal?.at ?? slotAt(day, 8 * 60);
+    const status = r.status === 'moved' ? movedSetStatus(s(r.approved_at), at) : String(r.status);
     push(storySlotEvent({
-      vertical, day, at, label: `${seriesLabel(String(r.series))} set`, status: String(r.status), error: s(r.error),
+      vertical, day, at, label: `${seriesLabel(String(r.series))} set`, status, error: s(r.error),
       publishedAt: r.published_at ? iso(r.published_at) : null, live: live[vertical]?.publishingLive !== false,
       gone: r.gone === 'deleted' || r.gone === 'rejected' ? r.gone : null,
     }, now));

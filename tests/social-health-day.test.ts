@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { dayHealthModel, dropReplaced, withEmptySlots, type ExpectedSlot } from '@/lib/social-hub/health/day/model';
 import {
-  dayStreak, dayTone, dramaNightEvent, renderEvent, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, type DayEvent,
+  dayStreak, dayTone, dramaNightEvent, movedSetStatus, renderEvent, ringMoves, runEvent, scheduleEvent, storyBuildEvent, storySlotEvent, type DayEvent,
 } from '@/lib/social-hub/health/day/rules';
 
 import { DAY_FIXTURE_TODAY, previewDayHealth } from './fixtures/social-hub/health-day-fixture';
@@ -54,6 +54,25 @@ test('runs: the postmortem failure kinds read as misses in plain words', () => {
   assert.equal(dramaNightEvent({ vertical: 'reel_ai_drama', day: DAY, at: at('05:00'), status: 'skipped', skipReason: 'quota_filled', error: null })!.outcome, 'ok');
   assert.equal(dramaNightEvent({ vertical: 'reel_ai_drama', day: DAY, at: at('05:00'), status: 'skipped', skipReason: 'pool_empty', error: null })!.outcome, 'failed');
   assert.equal(renderEvent({ vertical: 'explainers', day: DAY, at: at('07:00'), label: 'Explainer render', status: 'ok', capped: true, error: null })!.outcome, 'failed');
+});
+
+test('a made set the ring moved on after its slot passed is that slot set: not approved, not "nothing to post" (12-07)', () => {
+  // 12-08 3 AM: the 12-10 night set was skipped because made set e0e101f8 (on 12-07, unapproved) won the ring.
+  const rows = [
+    { status: 'skipped', error: 'the ring gave this slot to made set e0e101f8-b3c0-4de8-9236-72a0373f5504 (made for 2026-12-07)' },
+    { status: 'skipped', error: 'the ring gave this slot to made set e0e101f8-b3c0-4de8-9236-72a0373f5504 (made for 2026-12-03)' },
+    { status: 'skipped', error: 'ai_trivia is retired: no new sets are built' },
+    { status: 'ready', error: null },
+  ];
+  assert.deepEqual(ringMoves(rows, '2026-12-05', '2026-12-08'), [{ setId: 'e0e101f8-b3c0-4de8-9236-72a0373f5504', madeFor: '2026-12-07' }]);
+  assert.equal(ringMoves(rows, '2026-12-01', '2026-12-08').length, 2);
+  const slotAt = '2026-12-07T13:30:00.000Z';
+  assert.equal(movedSetStatus(null, slotAt), 'ready');
+  assert.equal(movedSetStatus('2026-12-08T01:00:00.000Z', slotAt), 'ready'); // approved after its slot: it was not approved at it
+  assert.equal(movedSetStatus('2026-12-07T12:00:00.000Z', slotAt), 'approved');
+  const e = storySlotEvent({ vertical: 'ai_trivia', day: '2026-12-07', at: slotAt, label: 'Are you smarter than AI? set', status: movedSetStatus(null, slotAt), error: null, publishedAt: null, live: false }, new Date('2026-12-08T12:00:00Z'))!;
+  assert.equal(e.outcome, 'failed');
+  assert.equal(e.reason, 'not_approved');
 });
 
 test('AI Events with no event above the bar is a planned no-post (grey), never a miss', () => {

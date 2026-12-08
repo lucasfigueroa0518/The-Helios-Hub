@@ -213,6 +213,27 @@ export function storySlotEvent(
   }
 }
 
+/**
+ * The made-set ring (lib/stories/build/made-ring.ts) moves a made set whose day has passed onto a later night's day and
+ * skips that night's new set, writing "the ring gave this slot to made set <id> (made for <day>)". The moved set no
+ * longer carries <day>, so without this its old slot would read as empty. Returns each move whose old day is in
+ * from..to: that slot had the moved set, not nothing.
+ */
+const RING_GAVE = /^the ring gave this slot to made set (\S+) \(made for (\d{4}-\d{2}-\d{2})\)/;
+export function ringMoves(rows: ReadonlyArray<{ status?: unknown; error?: unknown }>, from: string, to: string): Array<{ setId: string; madeFor: string }> {
+  const out: Array<{ setId: string; madeFor: string }> = [];
+  for (const r of rows) {
+    const m = r.status === 'skipped' ? RING_GAVE.exec(String(r.error ?? '')) : null;
+    if (m && m[2]! >= from && m[2]! <= to) out.push({ setId: m[1]!, madeFor: m[2]! });
+  }
+  return out;
+}
+
+/** A moved set's state at its old slot: approved only when it was approved by then (an approval after it moved came too late). */
+export function movedSetStatus(approvedAt: string | null, slotAt: string): 'approved' | 'ready' {
+  return approvedAt && Date.parse(approvedAt) <= Date.parse(slotAt) ? 'approved' : 'ready';
+}
+
 /** A calendar slot nothing was booked into. `planned`: the type chose not to post that day (H2). */
 export function emptySlotEvent(r: Base & { label: string; planned: boolean }, now: Date): DayEvent {
   const time = clock(r.at);
