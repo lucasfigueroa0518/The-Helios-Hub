@@ -2,3 +2,9 @@
 # them uses a raw colour instead of a brand token. components/ui/*.tsx is always guarded.
 # Add a file here in the same change that moves it onto components/ui.
 app/design/page.tsx
+components/content-type/TypeHub.tsx
+components/content-type/TypeHubLoading.tsx
+components/content-type/type-page.css
+components/content-type/pool/IdeaRow.tsx
+components/content-type/pool/PoolBoard.tsx
+lib/content-type/day-spend.ts

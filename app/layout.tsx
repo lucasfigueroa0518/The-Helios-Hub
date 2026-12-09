@@ -1,4 +1,4 @@
-import { Roboto } from 'next/font/google';
+import { Inter, Roboto } from 'next/font/google';
 import localFont from 'next/font/local';
 
 import { HubChrome } from '@/components/hub-shell/HubChrome';
@@ -14,6 +14,9 @@ const roboto = Roboto({
   variable: '--font-roboto',
   display: 'swap',
 });
+
+// The design system's body face (brand/style.md). Only pages inside `.hx` use it; others keep Roboto.
+const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-inter', display: 'swap', preload: false });
 
 const pragmatica = localFont({
   src: './fonts/PragmaticaExtended-Bold.woff2',
@@ -37,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const session = await getSession();
 
   return (
-    <html lang="en" className={`${roboto.variable} ${pragmatica.variable}`}>
+    <html lang="en" className={`${roboto.variable} ${inter.variable} ${pragmatica.variable}`}>
       {/* Tailwind is scoped to `.helios-ui` (tailwind.config.ts `important`), which
           emits every utility as a descendant selector. Radix portals mount on
           document.body, so the scope root has to be the body itself — otherwise

@@ -59,3 +59,8 @@ Approved: everything on /design except four calls, which are open on /design/rev
 - `tests/brand-guard.test.ts`: guarded files (`components/ui/*.tsx` + `brand/guarded.txt`) may not use raw colours; hub CSS may only read tokens that exist.
 - `npm run brand:snap -- [--check] /page …`: laptop and phone screenshots, baseline vs after, red-marked diffs in `brand/snapshots/` (gitignored).
 - CLAUDE.md "How to work here" tells agents to build hub UI only from `components/ui` + `brand/`.
+
+
+## Same or faster (2026-12-09)
+Lucas: every page the design system touches must load the same or faster: JS, CSS, fonts and server time. The overhaul is the chance to make the hub faster. Each migration reports before/after numbers from a production build (`perf/lib/bundle-sizes.mjs`, CSS and font bytes) next to its shots, and takes away the old CSS, fonts and parts it replaces.
+- **Inter stays (2026-12-09).** Lucas kept Inter over switching the design system to Roboto. It costs 48 KB on a browser's first visit to a design-system page, then nothing (cached for good). When the hub shell (sidebar) moves to Inter, drop Roboto from `app/layout.tsx` (37.5 KB on every page).

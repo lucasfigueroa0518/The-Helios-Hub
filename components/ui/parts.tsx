@@ -165,30 +165,7 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 }
 
 /* ---------- Confirm card: the question, the cost, and today's spend as a line ---------- */
-const usd = (n: number) => `$${n.toFixed(2)}`;
-export function ConfirmCard({ question, cost, spent, budget, label = question, children }: {
-  question: string;
-  /** What this action will cost, in dollars. */
-  cost: number;
-  /** Spent today before this action, and today's budget. */
-  spent: number;
-  budget: number;
-  label?: string;
-  /** The confirm and cancel buttons. */
-  children: ReactNode;
-}) {
-  const pct = (n: number) => `${Math.min(100, Math.max(0, (n / budget) * 100)).toFixed(1)}%`;
-  return (
-    <div className="hx-confirm" role="dialog" aria-label={label}>
-      <p className="hx-confirm__q">{question}</p>
-      <div className="hx-meter" style={{ '--hx-meter-spent': pct(spent), '--hx-meter-cost': pct(cost) } as CSSProperties}>
-        <span className="hx-meter__bar" aria-hidden="true" />
-        <span>About {usd(cost)} · {usd(spent)} of today&apos;s {usd(budget)} used</span>
-      </div>
-      <div className="hx-confirm__acts">{children}</div>
-    </div>
-  );
-}
+export { ConfirmCard } from './ConfirmCard';
 
 /* ---------- Empty, loading, error ---------- */
 export function EmptyState({ title, children, icon: Icon = Inbox, error }: { title: string; children?: ReactNode; icon?: LucideIcon; error?: boolean }) {

@@ -10,9 +10,10 @@ import { assertPreviewAllowed } from '@/lib/social-hub/preview';
 import { isVertical, verticalInfo } from '@/lib/social-hub/verticals';
 import { FIXTURE_NOW, previewDataset, previewDatasetWithAiEvents, previewDatasetWithFieldNotes } from '@/tests/fixtures/social-hub/preview-dataset';
 
-import '@/app/reels/reels.css';
-import '@/components/content-type/type-hub.css';
-import '@/components/content-type/pool/pool.css';
+import '@/components/content-type/type-base.css';
+import '@/brand/tokens.css';
+import '@/components/ui/hx.css';
+import '@/components/content-type/type-page.css';
 
 export const dynamic = 'force-dynamic';
 

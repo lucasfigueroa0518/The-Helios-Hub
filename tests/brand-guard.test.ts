@@ -35,7 +35,7 @@ test('guarded UI files use tokens, not raw colours', () => {
 test('hub CSS reads only tokens that exist', () => {
   const defined = new Set([...read('brand/tokens.css').matchAll(/(--hx-[a-z0-9-]+):/g)].map((m) => m[1]));
   const groups = /^--hx-(color|type|chart|font|tracking|size|weight|space|radius|shadow|glow|motion|media)-/;
-  const css = ['components/ui/hx.css', ...readdirSync(join(ROOT, 'app/design')).filter((f) => f.endsWith('.css')).map((f) => `app/design/${f}`)];
+  const css = ['components/ui/hx.css', ...readdirSync(join(ROOT, 'app/design')).filter((f) => f.endsWith('.css')).map((f) => `app/design/${f}`), ...guardedFiles().filter((f) => f.endsWith('.css'))];
   const missing = new Set<string>();
   for (const f of css) for (const m of read(f).matchAll(/var\((--hx-[a-z0-9-]+)/g)) if (groups.test(m[1]) && !defined.has(m[1])) missing.add(`${f}: ${m[1]}`);
   assert.deepEqual([...missing], []);

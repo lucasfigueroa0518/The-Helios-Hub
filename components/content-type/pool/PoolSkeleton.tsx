@@ -1,4 +1,4 @@
-import '@/components/content-type/pool/pool.css';
+import '@/components/content-type/type-base.css';
 
 /** The pool screen while its page loads (DESIGN.md Pool screen, loading): the header line, three day columns and skeleton rows. No hooks, so a route's loading file can render it. */
 export function PoolSkeleton() {

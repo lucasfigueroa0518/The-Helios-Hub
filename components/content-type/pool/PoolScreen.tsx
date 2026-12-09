@@ -21,9 +21,11 @@ import { TYPE_CONFIG } from '@/lib/content-type/config';
 import type { TypeBenchItem, TypeCard, TypeHubModel } from '@/lib/content-type/model';
 import { madeRowState, seedPoolFull, type PoolRowState } from '@/lib/content-type/pool-rules';
 import { poolBoard, poolIdeas, poolMade, poolRunway, poolSlotsPerDay, type PoolIdeaRow } from '@/lib/content-type/pool-view';
+import type { DaySpend } from '@/lib/content-type/day-spend';
+import { fetchDaySpend } from '@/lib/content-type/day-spend-client';
+import { hasDaySpend } from '@/lib/content-type/day-spend-types';
 import type { GenerateIdea } from '@/lib/content-type/queue-client';
 import { refreshHubPage } from '@/lib/content-type/refresh-client';
-import { formatUsd } from '@/lib/social-hub/cost';
 import { POOL_CAP } from '@/lib/social-hub/queue';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
 import type { HubIdea, HubPost } from '@/lib/social-hub/types';
@@ -120,6 +122,17 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   const [leaving, setLeaving] = useState<string | null>(null);
   const [making, setMaking] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Today's spend for the Make it card. Read only when the card opens, never on page load (perf budgets):
+  // the sum over cost events is not something every visit should wait for.
+  const [daySpend, setDaySpend] = useState<DaySpend | null>(null);
+  const spendOpen = confirming != null && hasDaySpend(model.vertical);
+  useEffect(() => {
+    if (!spendOpen) return undefined;
+    const controller = new AbortController();
+    setDaySpend(null);
+    fetchDaySpend(model.vertical, controller.signal).then(setDaySpend).catch(() => undefined);
+    return () => controller.abort();
+  }, [spendOpen, confirming, model.vertical]);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [ask, setAsk] = useState<Ask>(null);
@@ -294,9 +307,6 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   }
 
   const costUsd = data?.costPerPostMicros != null ? data.costPerPostMicros / 1e6 : null;
-  const costText = data?.costPerPostMicros != null
-    ? `Make this now? It spends about ${formatUsd(data.costPerPostMicros)}; the day’s spend cap still applies.`
-    : `Make this now? It makes live model calls for this one ${noun.one}; the day’s spend cap still applies.`;
 
   // ── Panels ──
   const ticking = open != null && live.some((item) => item.state !== 'failed');
@@ -338,9 +348,9 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   const many = noun.many;
   const sum = `${rows.length} ${rows.length === 1 ? noun.one : many} waiting · ${madeRows.length} made in the last 30 days`;
   const ideasNote = wholeList
-    ? `${cap(many)} in line for the next post, ${order === 'rank' ? 'best rank' : 'best'} first. The top of the list goes into it. Hold and drag ${article(noun.one)} ${noun.one} to move it; drop it above the pins to pin it.`
-    : `${cap(many)} waiting to be made, best first. The top three fill the next open slots. ${config.dragNeedsGroup ? `Pick a ${config.groupNoun === 'cities' ? 'city' : 'series'}, then hold` : 'Hold'} and drag ${article(noun.one)} ${noun.one} to move it; drop it above the pins to pin it.`;
-  const madeNote = 'Posts made from this pool. Each one is archived 30 days after it was made; nothing is deleted.';
+    ? `Best first; the top of the list goes into the next post. Drag to reorder.`
+    : `Best first; the top three fill the next open slots. ${config.dragNeedsGroup ? `Pick a ${config.groupNoun === 'cities' ? 'city' : 'series'}, then drag to reorder.` : 'Drag to reorder.'}`;
+  const madeNote = 'Made from this pool. Each is archived after 30 days; nothing is deleted.';
   const dragOn = moves.drag && (!config.dragNeedsGroup || group != null);
   const boardFrom = addDays(model.today, -BOARD_BACK_DAYS);
   const boardLast = addDays(model.today, BOARD_AHEAD_DAYS - 2);
@@ -455,7 +465,9 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
                       moves={moves}
                       readOnly={readOnly}
                       confirming={confirming === id}
-                      costText={costText}
+                      cost={costUsd}
+                      daySpend={daySpend}
+                      unknownCost={`Live model calls for this one ${noun.one}`}
                       busy={busy === id}
                       flash={flashes[id]}
                       pop={pops[id] === true}

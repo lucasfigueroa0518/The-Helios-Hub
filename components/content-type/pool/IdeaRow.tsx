@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { Archive, Pin, Sparkles } from 'lucide-react';
 
 import { Badge, flashClass } from '@/components/content-type/pool/bits';
+import { ConfirmCard } from '@/components/ui/ConfirmCard';
+import type { DaySpend } from '@/lib/content-type/day-spend';
 import type { PoolRowState } from '@/lib/content-type/pool-rules';
 import type { PoolIdeaRow } from '@/lib/content-type/pool-view';
 
@@ -12,7 +14,7 @@ import type { PoolIdeaRow } from '@/lib/content-type/pool-view';
  * number, then Pin, Archive and a quiet Make it (Idea and Failed rows only). Make it opens an inline confirm that
  * states the cost first. A Making row locks its buttons and can't be dragged. The run's error never shows here.
  */
-export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirming, costText, busy, flash, pop, leaving, laterBand, onOpen, onPin, onArchive, onMake, onMakeYes, onMakeNo }: {
+export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirming, cost, daySpend, unknownCost, busy, flash, pop, leaving, laterBand, onOpen, onPin, onArchive, onMake, onMakeYes, onMakeNo }: {
   row: PoolIdeaRow;
   /** The row's state, with a Make it just sent shown as Making before the next read. */
   state: PoolRowState;
@@ -22,8 +24,12 @@ export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirmin
   moves: { pin: boolean; archive: boolean; make: boolean };
   readOnly: boolean;
   confirming: boolean;
-  /** "Make this now? It spends about $0.40; the day's spend cap still applies." */
-  costText: string;
+  /** About what one more costs, in dollars (null: no estimate yet). */
+  cost: number | null;
+  /** Today's spend against the daily cap (Explainers, AI Drama); null: the card shows the cost alone. */
+  daySpend: DaySpend | null;
+  /** Said on the card when there is no cost estimate. */
+  unknownCost: string;
   busy: boolean;
   flash?: number;
   pop: boolean;
@@ -72,7 +78,8 @@ export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirmin
             ))}
           </span>
         </span>
-        <span className="pl-row__badge"><Badge state={state} /></span>
+        {/* Every row here is an idea: a badge shows only when a row is something else (making, failed, needs you). */}
+        <span className="pl-row__badge">{state === 'idea' ? null : <Badge state={state} />}</span>
         <span className="pl-row__num" title={row.number ? 'Score' : undefined}>{row.number ?? ''}</span>
         <span className="pl-row__acts" data-no-drag="" onClick={stop} onKeyDown={stop}>
           {readOnly ? null : (
@@ -88,20 +95,21 @@ export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirmin
                 </button>
               ) : null}
               {canMake ? (
-                <button type="button" className="pl-btn pl-btn--sm" disabled={busy} onClick={onMake} aria-expanded={confirming}>
-                  <Sparkles className="pl-i" aria-hidden="true" /><span className="pl-lbl">Make it</span>
-                </button>
+                <span className="hx-confirm-anchor hx-confirm-anchor--end">
+                  <button type="button" className="pl-btn pl-btn--sm" disabled={busy} onClick={onMake} aria-expanded={confirming}>
+                    <Sparkles className="pl-i" aria-hidden="true" /><span className="pl-lbl">Make it</span>
+                  </button>
+                  {confirming ? (
+                    <ConfirmCard question="Make this now?" cost={cost} spent={daySpend?.spentUsd} budget={daySpend?.capUsd} unknownCost={unknownCost} onEscape={onMakeNo}>
+                      <button type="button" className="hx-btn hx-btn--primary hx-btn--sm" disabled={busy} onClick={onMakeYes} autoFocus>{busy ? 'Starting…' : 'Make it'}</button>
+                      <button type="button" className="hx-btn hx-btn--ghost hx-btn--sm" disabled={busy} onClick={onMakeNo}>Cancel</button>
+                    </ConfirmCard>
+                  ) : null}
+                </span>
               ) : moves.make ? <span className="pl-row__make-gap" aria-hidden="true" /> : null}
             </>
           )}
         </span>
-        {confirming ? (
-          <div className="pl-confirm" data-no-drag="" onClick={stop} onKeyDown={stop}>
-            {costText}
-            <button type="button" className="pl-btn pl-btn--primary pl-btn--sm" disabled={busy} onClick={onMakeYes}>{busy ? 'Starting…' : 'Make it'}</button>
-            <button type="button" className="pl-btn pl-btn--sm" disabled={busy} onClick={onMakeNo}>Cancel</button>
-          </div>
-        ) : null}
       </div>
     </>
   );

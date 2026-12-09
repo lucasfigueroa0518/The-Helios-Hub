@@ -1,3 +1,5 @@
+import '@/app/reels/reels.css';
+import '@/app/explainers/explainers.css';
 import { redirect } from 'next/navigation';
 
 import { explainersDb } from '@/lib/explainers/connection';
