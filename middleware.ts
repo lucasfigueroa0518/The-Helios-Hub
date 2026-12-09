@@ -56,6 +56,8 @@ function isPublicPath(pathname: string): boolean {
     process.env.NODE_ENV === 'development'
     && (pathname === '/real-case' || pathname.startsWith('/real-case/') || pathname.startsWith('/api/real-case'))
   ) return true;
+  // Design system gallery (planning/Design System): open locally for review; production requires a session.
+  if (process.env.NODE_ENV === 'development' && (pathname === '/design' || pathname.startsWith('/design/'))) return true;
   // Local personality lab, the same rule. Production requires a session.
   if (
     process.env.NODE_ENV === 'development'
@@ -67,6 +69,8 @@ function isPublicPath(pathname: string): boolean {
 function isProtectedPage(pathname: string): boolean {
   if (isStaticAsset(pathname)) return false;
   return pathname === '/hub'
+    || pathname === '/design'
+    || pathname.startsWith('/design/')
     || pathname.startsWith('/hub/')
     || pathname.startsWith('/campaigns/')
     || pathname === '/events'

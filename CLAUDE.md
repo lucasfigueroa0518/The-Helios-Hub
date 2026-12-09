@@ -67,6 +67,11 @@ report objective telemetry and failures, but must not launch live runs or treat 
 qualitative reading of research output as acceptance.
 
 ## How to work here
+- **Hub UI = the design system.** Any hub screen you build or change uses only `components/ui`
+  parts and `brand/` tokens: read `brand/style.md` first, and see every part on `/design`. No raw
+  colours, sizes or shadows. Moving a page over only subtracts: no new UX without Lucas's yes.
+  Add the file to `brand/guarded.txt` in the same change (`tests/brand-guard.test.ts` enforces it),
+  and take before/after shots with `npm run brand:snap` (see the script header).
 - The `planning/` docs are the authoritative spec. Verbatim blocks (prompts, schemas, SQL
   patterns, thresholds, model IDs) are copied exactly. When docs conflict, the deeper spec
   wins (08/09/10 > 02–06). Settled decisions live in `planning/07-flags.md` — don't

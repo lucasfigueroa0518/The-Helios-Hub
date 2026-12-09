@@ -1,0 +1,4 @@
+# Hub files that are on the design system. tests/brand-guard.test.ts fails if any of
+# them uses a raw colour instead of a brand token. components/ui/*.tsx is always guarded.
+# Add a file here in the same change that moves it onto components/ui.
+app/design/page.tsx
