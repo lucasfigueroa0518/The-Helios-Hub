@@ -114,3 +114,8 @@ loaded only by these pages.
 ## Sign-off
 - 2026-12-09: Lucas approved the Health pages (`/social/health`, the night page) as built.
 - 2026-12-09: Lucas approved the Cost page (`/social/analytics/cost`) as built. Migration 7 is signed off.
+
+## Speed fix (2026-12-09)
+Cost shipped the server-only AI Drama SQL reader to the browser: the client charts import `model.ts`, which took
+`cacheCovered` from `caching.ts`. `cacheCovered` and `CACHE_COVERED` now live in `cost-page/cache-covered.ts`
+(caching.ts re-exports them). Cost JS 144.3 -> 143.4 KB (before migration 7: 143.9). Nothing on screen changes.

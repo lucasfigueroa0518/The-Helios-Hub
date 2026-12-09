@@ -10,7 +10,7 @@ import { hue, plain } from '@/components/social-hub/health/hx';
 import { HubLink } from '@/components/social-hub/nav/HubNav';
 import { fromHubMedia } from '@/components/ui/media-base';
 import { Thumb } from '@/components/ui/Thumb';
-import { CACHE_COVERED } from '@/lib/social-hub/cost-page/caching';
+import { CACHE_COVERED } from '@/lib/social-hub/cost-page/cache-covered';
 import type { CostModel } from '@/lib/social-hub/cost-page/model';
 import type { CostParams } from '@/lib/social-hub/cost-page/params';
 import type { HubPost, Vertical } from '@/lib/social-hub/types';

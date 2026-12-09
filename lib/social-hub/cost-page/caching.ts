@@ -20,13 +20,8 @@ export function cacheSavings(rows: readonly CacheRow[]): { savedMicros: number; 
   return { savedMicros: Math.round(saved * 1e6), withoutMicros: Math.round(readFull * 1e6) };
 }
 
-/** Only Explainers, the Stories-format types (one engine, SS-1) and AI Drama Reels record cache tokens today (spec §7). */
-export const CACHE_COVERED: readonly Vertical[] = ['explainers', 'stories', 'ai_trivia', 'real_or_ai', 'reel_ai_drama'];
-
-/** The covered types the Cost page's type filter selects: both for "All types", none for Reels/Carousels. */
-export function cacheCovered(vertical: Vertical | null): Vertical[] {
-  return CACHE_COVERED.filter((v) => !vertical || v === vertical);
-}
+import { cacheCovered } from '@/lib/social-hub/cost-page/cache-covered';
+export { CACHE_COVERED, cacheCovered } from '@/lib/social-hub/cost-page/cache-covered';
 
 export type CacheScope = { vertical: Vertical | null; mode: 'production' | 'development' };
 
