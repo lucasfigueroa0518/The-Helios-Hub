@@ -6,7 +6,7 @@
  * Cell id `t<theme 01-20>a<angle 01-20>`. A cell holds many questions and
  * retires when the writer twice reports it spent (AT-78, cells.ts).
  * AT-63: weak themes and angles are retired in place: their cells stay on the
- * grid (ids and table unchanged) but are never offered. AT-65 adds angle 6. 18 × 12 = 216 active cells.
+ * grid (ids and table unchanged) but are never offered. AT-65 adds angle 6. 2026-12-07: themes 21-28 (everyday tech) added; 26 × 12 = 312 active cells.
  */
 
 export const THEMES = [
@@ -30,6 +30,15 @@ export const THEMES = [
   'AI versus the human brain',
   'AI and internet culture',
   'Discoveries AI made in science',
+  // 2026-12-07: everyday tech themes, so questions are mainstream trivia loosely anchored in AI and tech.
+  'Phones and the gadgets in your pocket',
+  'The internet and social media',
+  'Video games and the people who play them',
+  'Famous tech companies and their founders',
+  'Inventions that changed everyday life',
+  'Sci-fi movies and TV and the tech they imagined',
+  'Space tech and the gadgets it gave us',
+  'Tech slang, logos and names everyone knows',
 ] as const;
 
 export const ANGLES = [

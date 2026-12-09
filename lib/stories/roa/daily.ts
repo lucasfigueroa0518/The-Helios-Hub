@@ -198,6 +198,9 @@ export async function openRoaRun(deps: RoaDailyDeps, rec: RoaSpecSink, day: stri
  * AI cells: one image, and once more when the screen fails it (RA-22). Twin: the real photo, then (only when it pooled) the
  * AI image from the same scene's prompt; no real photo skips the twin whole. A failure is recorded as a rejection, never thrown.
  */
+/** Words kept when a real search finds nothing and is retried broader. */
+const REAL_RETRY_WORDS = 3;
+
 export async function runRoaSpec(ctx: RoaSpecCtx, s: RoaSpec, opts: RoaSpecOpts = {}): Promise<RoaSpecResult> {
   const { db, now, rec } = ctx;
   const before = { pooled: rec.pooled.length, rejected: rec.rejected.length, usd: rec.imageUsd };
@@ -212,8 +215,8 @@ export async function runRoaSpec(ctx: RoaSpecCtx, s: RoaSpec, opts: RoaSpecOpts 
     return o;
   };
   // Real cells: fetch several photos, screen them all (Jev is near-free), keep the one most viewers would call AI (R1).
-  const real = async () => {
-    const photos = await findRealPhotos({ fetch: ctx.fetch, bank: ctx.bank, avoidUrls: ctx.avoidUrls, avoidKeys: ctx.avoidKeys, log: (m) => rec.notes.push(m), finder: ctx.finder, used: ctx.used }, { subject: s.subject, words: s.searchWords });
+  const realOnce = async (words: string) => {
+    const photos = await findRealPhotos({ fetch: ctx.fetch, bank: ctx.bank, avoidUrls: ctx.avoidUrls, avoidKeys: ctx.avoidKeys, log: (m) => rec.notes.push(m), finder: ctx.finder, used: ctx.used }, { subject: s.subject, words });
     if (!photos.length) return null;
     const scored: Array<{ photo: (typeof photos)[number]; screened: ScreenResult }> = [];
     for (const photo of photos) {
@@ -229,6 +232,15 @@ export async function runRoaSpec(ctx: RoaSpecCtx, s: RoaSpec, opts: RoaSpecOpts 
     const best = scored[0]!;
     rec.notes.push(`real ${s.subject}.${s.trap}: screened ${scored.length}, kept ${best.screened.difficulty.toFixed(2)} (others ${scored.slice(1).map((x) => x.screened.difficulty.toFixed(2)).join(', ') || 'none'})`);
     return { ...best.photo, screened: best.screened };
+  };
+  // A real cell that finds nothing searches once more on its first few words (broader), so it is not simply lost.
+  const real = async () => {
+    const first = await realOnce(s.searchWords);
+    if (first) return first;
+    const broad = s.searchWords.split(/\s+/).slice(0, REAL_RETRY_WORDS).join(' ');
+    if (broad === s.searchWords.trim()) return null;
+    rec.notes.push(`real ${s.subject}.${s.trap}: nothing for "${s.searchWords}", retried "${broad}"`);
+    return realOnce(broad);
   };
   const ai = async () => {
     if (opts.beforeImage && !(await opts.beforeImage())) return null;
@@ -328,7 +340,10 @@ export async function runRoaDaily(deps: RoaDailyDeps): Promise<RoaDailyResult> {
       if (round > 1) rec.notes.push(`round ${round}: ${keptOf('real')} real and ${keptOf('ai')} AI of ${want} each kept (${unused} unused at the start), writing ${plan.real} real and ${plan.ai} AI`);
       const roundMix = round === 1 ? mix : await readPoolMix(db);
       const mine = rec.specs.flatMap((s) => [s.words, s.prompt]).filter(Boolean);
-      const mat: RoaWriteMaterial = { today: day, thin_subjects: thinSubjects(roundMix), pool: roundMix, recent: [...new Set([...mine, ...known.recent])], plan };
+      const mat: RoaWriteMaterial = { today: day, thin_subjects: thinSubjects(roundMix), pool: roundMix, recent: [...new Set([...mine, ...known.recent])], plan,
+        // A round short only of real photos (they get lost when no photo is found) asks for the scenes a photo archive
+        // most likely holds (the prompt's short_truth rule; Lucas 2026-12-07's real top-up, folded into the rounds).
+        ...(plan.ai === 0 && plan.real > 0 ? { short_truth: 'real' as const } : {}) };
       let out: RoaWriteOut | null | undefined;
       try {
         out = (await writeStructured<RoaWriteOut>({

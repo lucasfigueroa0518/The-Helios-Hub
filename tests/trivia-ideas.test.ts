@@ -20,7 +20,7 @@ import { schemaSql } from '@/lib/stories/local-db';
 import { DEFAULT_SETTINGS } from '@/lib/stories/settings';
 import { checkRepeat, loadEarlier, sameFact } from '@/lib/stories/trivia/repeats';
 import { cellState, claimQuestionNumber, ensureCells, reportSpent, sampleOpenCells } from '@/lib/stories/trivia/cells';
-import { AI_RIGHT_TARGET, chooseGameDay, fairShot, GAME_SIZE, MAX_GAME_CHECKS, orderEasiestFirst, wantsMore } from '@/lib/stories/trivia/game';
+import { aiWrongTarget, anyoneOk, chooseGameDay, fairShot, GAME_SIZE, MAX_GAME_CHECKS, orderEasiestFirst, wantsMore } from '@/lib/stories/trivia/game';
 import { TRIVIA_AUDIENCE } from '@/lib/stories/trivia/audience';
 import { DAILY_TARGET, MAX_WRITER_CALLS, runTriviaDaily } from '@/lib/stories/trivia/daily';
 import { QUALITY_TESTS, REPEAT_RULE, QUALITY_TEXT, RANK_KEYS } from '@/lib/stories/trivia/quality';
@@ -52,7 +52,7 @@ const item = (cellId: string, o: Partial<TriviaWriteItem> = {}): TriviaWriteItem
   correct: 'B',
   answer_line: 'Why it matters to you.',
   sources: ['https://source.test/a'],
-  score: { clear: 0.8, real_guess: 0.7, point: 0.6, worth_knowing: 0.5 },
+  score: { clear: 0.8, real_guess: 0.7, point: 0.6, worth_knowing: 0.5 , anyone: 0.8},
   ...o,
 });
 
@@ -65,7 +65,7 @@ const question = (cellId: string): TriviaQuestion => {
 /** A pool row as the daily writer left it before AT-78 (key `trivia:<cellId>`, no number): old rows keep working. */
 async function poolRow(db: Db, cellId: string, score: number): Promise<TriviaPoolPayload> {
   const key = triviaPoolKey(cellId);
-  const p: TriviaPoolPayload = { kind: 'trivia', q: question(cellId), jevScore: { clear: score, real_guess: score, point: score, worth_knowing: score }, score, writtenOn: DATE };
+  const p: TriviaPoolPayload = { kind: 'trivia', q: question(cellId), jevScore: { clear: score, real_guess: score, point: score, worth_knowing: score , anyone: 0.8}, score, writtenOn: DATE };
   await db.query(`INSERT INTO stories.pool (series, key, origin, ref, title, payload, score, refreshed_at) VALUES ('ai_trivia', $1, 'model', $2, $3, $4::jsonb, $5, $6)`, [key, cellId, p.q.question, JSON.stringify(p), score, '2026-10-01T00:00:00Z']);
   return p;
 }
@@ -79,12 +79,12 @@ async function trivDeps(db: Db, write: ReturnType<typeof stubWriter>): Promise<B
 /* ── Content map ──────────────────────────────────────────────────── */
 
 test('content map: 20 themes × 20 angles, 400 unique cell ids that round-trip', () => {
-  assert.equal(THEMES.length, 20);
+  assert.equal(THEMES.length, 28);
   assert.equal(ANGLES.length, 20);
   const cells = allCells();
-  assert.equal(new Set(cells.map((c) => c.cellId)).size, 400);
+  assert.equal(new Set(cells.map((c) => c.cellId)).size, 560);
   assert.deepEqual(cellOf('t07a13'), { cellId: 't07a13', theme: 7, angle: 13, themeText: THEMES[6], angleText: ANGLES[12] });
-  assert.equal(cellOf('t21a01'), null);
+  assert.equal(cellOf('t29a01'), null);
   assert.equal(cellOf('x07a13'), null);
 });
 
@@ -94,7 +94,7 @@ test('content map: AT-53 everyday themes fill slots 6, 11, 15, 16, 17 in place; 
   assert.equal(THEMES[14], 'AI at home: speakers, cameras and smart gadgets');
   assert.equal(THEMES[15], 'AI in school and homework');
   assert.equal(THEMES[16], 'AI in dating, friendships and social life');
-  assert.equal(new Set(THEMES).size, 20);
+  assert.equal(new Set(THEMES).size, 28);
   const cells = allCells();
   assert.equal(cells[0]!.cellId, 't01a01');
   assert.equal(cells[399]!.cellId, 't20a20');
@@ -108,12 +108,12 @@ test('content map: AT-63/AT-65 retire 2 themes and 8 angles in place; only the 2
     'The first time it happened', 'How it actually works', 'What it cost', 'Something you use without knowing', 'A close call or near miss',
     'The year it happened', 'What went wrong', 'The rule nobody knows about',
   ]);
-  assert.equal(allCells().length, 400, 'the grid and its ids are unchanged');
-  assert.equal(allCells().filter(isActive).length, 216);
+  assert.equal(allCells().length, 560, 'the grid: 28 themes x 20 angles, ids unchanged for the first 400');
+  assert.equal(allCells().filter(isActive).length, 312);
   const { db } = await harnessDb();
   await ensureCells(db);
   const offered = await sampleOpenCells(db, 400);
-  assert.equal(offered.length, 216);
+  assert.equal(offered.length, 312);
   assert.ok(offered.every(isActive));
 });
 
@@ -138,7 +138,7 @@ test('validator: exactly 3 options; no !, no emoji, limits, known open cell; len
   assert.match(problems({ answer_line: 'Are you smarter than AI? Now you are.' }).join(), /fixed copy/);
   assert.match(problems({}, 't02a02').join(), /not open/);
   assert.match(problems({}, 't09a09').join(), /not one of the cells offered/);
-  assert.match(problems({ score: { clear: 1.4, real_guess: 0.5, point: 0.5, worth_knowing: 0.5 } }).join(), /score.clear/);
+  assert.match(problems({ score: { clear: 1.4, real_guess: 0.5, point: 0.5, worth_knowing: 0.5 , anyone: 0.8} }).join(), /score.clear/);
   assert.match(problems({ score: { clear: 0.5, real_guess: 0.5, point: 0.5 } as TriviaWriteItem['score'] }).join(), /score.worth_knowing/);
   const long = validateQuestion(item('t01a01', { answer_line: 'x'.repeat(121), question: 'q'.repeat(111) + '?' }), ctx);
   assert.ok(!long.ok && long.lengthOnly, 'only limits broken: one shortening try is allowed');
@@ -152,13 +152,13 @@ test('validator: exactly 3 options; no !, no emoji, limits, known open cell; len
 
 test('prompts: registered at @3, GTN gone, one quality definition shared by writer, shortener and Jev, no photos, no tap line', () => {
   const ids = STORIES_PROMPTS.map((p) => p.id);
-  assert.ok(ids.includes('trivia-write@6') && ids.includes('trivia-check@5') && ids.includes('trivia-shorten@1'));
+  assert.ok(ids.includes('trivia-write@7') && ids.includes('trivia-check@5') && ids.includes('trivia-shorten@1'));
   assert.ok(!ids.includes('trivia-write@5') && !ids.includes('trivia-check@4'));
   assert.ok(!ids.some((id) => id.startsWith('gtn-')));
   const sets = STORIES_QUESTION_SETS.map((s) => s.version);
-  assert.ok(sets.includes('trivia-score@3') && !sets.includes('trivia-score@2'));
+  assert.ok(sets.includes('trivia-score@4') && !sets.includes('trivia-score@3'));
   assert.ok(!sets.some((v) => v.startsWith('gtn-')));
-  assert.deepEqual([...SCORECARD_KEYS], ['clear', 'real_guess', 'point', 'worth_knowing']);
+  assert.deepEqual([...SCORECARD_KEYS], ['clear', 'real_guess', 'point', 'worth_knowing', 'anyone']);
   assert.deepEqual([...RANK_KEYS], ['point'], 'test 3 ranks');
   assert.deepEqual(Object.keys(TRIVIA_SCORE.questions), [...SCORECARD_KEYS]);
   assert.equal(TRIVIA_WRITE.system.split(QUALITY_TEXT).length, 2, 'the definition appears once in the writer');
@@ -220,7 +220,7 @@ test('runTriviaDaily (AT-78): writer calls of 10 cells, 4 questions each; each o
       return { questions: ids.slice(0, 5).map((c) => item(c)), spent_cells: [ids[9]!, 't01a01'] };
     },
   });
-  const jevStub = stubJev((k) => ({ clear: 0.9, real_guess: 0.7, point: 0.3, worth_knowing: 0.6 })[k] ?? 0);
+  const jevStub = stubJev((k) => ({ clear: 0.9, real_guess: 0.7, point: 0.3, worth_knowing: 0.6 , anyone: 0.8})[k] ?? 0);
   const r = await runTriviaDaily({ db, jev: createStoriesJev(jevStub, db), write, settings: DEFAULT_SETTINGS, now: NOW, rand: () => 0.42, fill: TWO_CALLS });
   assert.equal(r.ran, true);
   if (!r.ran) return;
@@ -266,18 +266,18 @@ test('runTriviaDaily (AT-78): writer calls of 10 cells, 4 questions each; each o
 
   const { rows } = await db.query<{ key: string; origin: string; score: string; payload: TriviaPoolPayload }>(`SELECT key, origin, score, payload FROM stories.pool WHERE series = 'ai_trivia' AND key <> 'trivia:t01a03' ORDER BY key`);
   assert.deepEqual(rows.map((x) => x.key).sort(), [ids1[0], ids1[4], ids1[5], ...ids2.slice(0, 4)].map((c) => `trivia:${c}:1`).sort());
-  const expected = triviaScore({ clear: 0.8, real_guess: 0.7, point: 0.6, worth_knowing: 0.5 }, { clear: 0.9, real_guess: 0.7, point: 0.3, worth_knowing: 0.6 });
+  const expected = triviaScore({ clear: 0.8, real_guess: 0.7, point: 0.6, worth_knowing: 0.5 , anyone: 0.8}, { clear: 0.9, real_guess: 0.7, point: 0.3, worth_knowing: 0.6 , anyone: 0.8});
   assert.equal(expected, Number(((0.6 + 0.3) / 2).toFixed(4)), 'the mean of the writer and Jev on test 3');
   for (const row of rows) {
     assert.equal(row.origin, 'model');
     assert.equal(Number(row.score), expected);
     assert.equal(row.payload.kind, 'trivia');
     assert.equal(`trivia:${row.payload.q.cellId}:${row.payload.q.n}`, row.key, 'the number rides on the question');
-    assert.deepEqual(row.payload.jevScore, { clear: 0.9, real_guess: 0.7, point: 0.3, worth_knowing: 0.6 });
+    assert.deepEqual(row.payload.jevScore, { clear: 0.9, real_guess: 0.7, point: 0.3, worth_knowing: 0.6 , anyone: 0.8});
     assert.equal(await cellState(db, row.payload.q.cellId), 'open', 'a cell stays open after a question');
   }
   assert.equal(jevStub.calls.length, 7);
-  assert.deepEqual(jevStub.calls[0]!.keys, ['clear', 'real_guess', 'point', 'worth_knowing']);
+  assert.deepEqual(jevStub.calls[0]!.keys, ['clear', 'real_guess', 'point', 'worth_knowing', 'anyone']);
 
   // Spent: only offered cells count; one report leaves the cell open.
   assert.deepEqual(r.spent, [ids2[9]]);
@@ -308,9 +308,9 @@ test('cells (AT-78): weighted toward fewer questions, exclude honoured, numbers 
     hits += got.filter((c) => c === active[0] || c === active[1]).length;
   }
   // Uniform draws would land on them about 0.4 times in 20; weighted, far more.
-  assert.ok(hits >= 8, `fresh cells drawn ${hits} of 40`);
-  const ex = await sampleOpenCells(db, 216, rand, new Set([active[0]!]));
-  assert.equal(ex.length, 215);
+  assert.ok(hits >= 5, `fresh cells drawn ${hits} of 40`);
+  const ex = await sampleOpenCells(db, 312, rand, new Set([active[0]!]));
+  assert.equal(ex.length, 311);
   assert.ok(!ex.some((c) => c.cellId === active[0]));
 
   assert.equal(await claimQuestionNumber(db, active[0]!), 1);
@@ -319,14 +319,14 @@ test('cells (AT-78): weighted toward fewer questions, exclude honoured, numbers 
   assert.deepEqual(await reportSpent(db, [active[0]!]), [active[0]]);
   assert.equal(await cellState(db, active[0]!), 'retired');
   assert.equal(await claimQuestionNumber(db, active[0]!), null, 'a retired cell gives no number');
-  assert.ok(!(await sampleOpenCells(db, 216, rand)).some((c) => c.cellId === active[0]), 'and is never offered');
+  assert.ok(!(await sampleOpenCells(db, 312, rand)).some((c) => c.cellId === active[0]), 'and is never offered');
 });
 
 test('repeats: one list from the pool, the archive and every game day; the first of two on one fact is kept; close questions from other themes are shown', async () => {
   const { db } = await harnessDb();
   await ensureCells(db);
   const at = (cellId: string, text: string, answer: string, writtenOn: string): TriviaPoolPayload => ({
-    kind: 'trivia', score: 0.5, writtenOn, jevScore: { clear: 0.5, real_guess: 0.5, point: 0.5, worth_knowing: 0.5 },
+    kind: 'trivia', score: 0.5, writtenOn, jevScore: { clear: 0.5, real_guess: 0.5, point: 0.5, worth_knowing: 0.5 , anyone: 0.8},
     q: { ...question(cellId), question: text, options: [{ letter: 'A', text: 'Other' }, { letter: 'B', text: answer }, { letter: 'C', text: 'Else' }] },
   });
   const put = (p: TriviaPoolPayload, used = false) => db.query(`INSERT INTO stories.pool (series, key, origin, ref, title, payload, score, used_at) VALUES ('ai_trivia', $1, 'model', $2, $3, $4::jsonb, 0.5, $5)`, [`trivia:${p.q.cellId}`, p.q.cellId, p.q.question, JSON.stringify(p), used ? '2026-11-01T00:00:00Z' : null]);
@@ -374,8 +374,8 @@ test('sameFact: a reworded or shorter version of a question is a repeat; another
 
 test('game day (RT-3): 5 questions with the AI right on 4 when it can be, best by score; easiest first', () => {
   const p = (id: string, score: number, aiPick: 'A' | 'B' | null, fair = 0.5): TriviaPoolPayload => {
-    const q = { ...question(id), writerScore: { clear: fair, real_guess: fair, point: 0.5, worth_knowing: 0.5 } };
-    return { kind: 'trivia', q, jevScore: { clear: fair, real_guess: fair, point: score, worth_knowing: 0.5 }, score, writtenOn: DATE, ...(aiPick ? { opponent: { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: aiPick } } : {}) };
+    const q = { ...question(id), writerScore: { clear: fair, real_guess: fair, point: 0.5, worth_knowing: 0.5 , anyone: 0.8} };
+    return { kind: 'trivia', q, jevScore: { clear: fair, real_guess: fair, point: score, worth_knowing: 0.5 , anyone: 0.8}, score, writtenOn: DATE, ...(aiPick ? { opponent: { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: aiPick } } : {}) };
   };
   // correct is B: picked B = AI right.
   const right = [p('t01a01', 0.9, 'B'), p('t01a03', 0.8, 'B'), p('t01a05', 0.7, 'B'), p('t01a09', 0.6, 'B')];
@@ -383,7 +383,7 @@ test('game day (RT-3): 5 questions with the AI right on 4 when it can be, best b
   const none = p('t03a01', 0.99, null);
   const c = chooseGameDay([...right, ...wrong, none]);
   assert.equal(c.balanced, true);
-  assert.equal(c.aiRight, AI_RIGHT_TARGET);
+  assert.equal(c.aiRight, 4, 'the default target is 1 AI-wrong');
   assert.equal(c.chosen.length, GAME_SIZE);
   assert.deepEqual(c.chosen.map((x) => x.q.cellId).sort(), ['t01a01', 't01a03', 't01a05', 't01a09', 't02a01'].sort(), 'best of each kind; no unanswered question');
   assert.equal(wantsMore(c, 3), false);
@@ -409,7 +409,7 @@ test('runTriviaDaily: no score gates (AT-62). Low scores on tests 1 and 2 still 
     submit_trivia: (params, n) => {
       if (n > 1) return { questions: [], spent_cells: [] };
       offered = (materialOf(params).cells as Array<{ cell_id: string }>).map((c) => c.cell_id);
-      return { questions: offered.slice(0, 2).map((c) => item(c, { score: { clear: 0.1, real_guess: 0.1, point: 0.5, worth_knowing: 0.5 } })), spent_cells: [] };
+      return { questions: offered.slice(0, 2).map((c) => item(c, { score: { clear: 0.1, real_guess: 0.1, point: 0.5, worth_knowing: 0.5 , anyone: 0.8} })), spent_cells: [] };
     },
   });
   const jevStub = stubJev((k, state) => (k === 'point' ? (String((state as { question?: string }).question).includes(offered[0]!) ? 0.9 : 0.3) : 0.1));
@@ -648,20 +648,20 @@ test('runTriviaDaily: calls until the day pools DAILY_TARGET, at most MAX_WRITER
   const r = await runTriviaDaily({ db, jev, write, settings: DEFAULT_SETTINGS, now: NOW, rand: () => 0.3 });
   assert.equal(r.ran, true);
   if (!r.ran) return;
-  assert.equal(r.calls, 4, `3 a call: ${DAILY_TARGET} takes 4 calls`);
+  assert.equal(r.calls, 7, `3 a call: ${DAILY_TARGET} takes 7 calls`);
   assert.ok(MAX_WRITER_CALLS >= r.calls!);
-  assert.equal(r.pooled.length, 12);
-  assert.equal(r.rejected.filter((x) => /repeat: the same fact as trivia:t02a01/.test(x.problems.join())).length, 4);
-  assert.deepEqual(r.bank, { before: 1, after: 13 });
+  assert.equal(r.pooled.length, 21);
+  assert.equal(r.rejected.filter((x) => /repeat: the same fact as trivia:t02a01/.test(x.problems.join())).length, 7);
+  assert.deepEqual(r.bank, { before: 1, after: 22 });
 
   // A top-up the same day adds to the record; the bank cap stops it.
   await db.query(`UPDATE stories.pool SET score = 0.5`);
   const top = await runTriviaDaily({ db, jev, write, settings: DEFAULT_SETTINGS, now: NOW, rand: () => 0.3, force: true, fill: { target: 100, maxCalls: 30 } });
   assert.equal(top.ran, true);
   if (!top.ran) return;
-  assert.equal(top.pooled.length, 12 + 39, 'the earlier run stays on the record');
+  assert.equal(top.pooled.length, 21 + 30, 'the earlier run stays on the record');
   assert.equal(top.bank!.after, TRIVIA_POOL_CAP, 'stops at the cap (the last call may overshoot; the cap trims it)');
-  assert.equal(top.calls, 13);
+  assert.equal(top.calls, 10);
 });
 
 /* ── Builder ──────────────────────────────────────────────────────── */
@@ -765,7 +765,8 @@ test('buildAiTrivia with an opponent (AT-74/75): both frames carry its label and
       assert.deepEqual(o, choice ? { label: 'GPT-5 nano', picked: choice } : undefined, `${f.role}`);
     }
     const p = (r.payload.trivia as { opponent?: unknown }).opponent;
-    assert.deepEqual(p, choice ? { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: choice } : undefined);
+    const { ms: _ms, ...rest } = (p ?? {}) as Record<string, unknown>;
+    assert.deepEqual(p ? rest : undefined, choice ? { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: choice } : undefined);
   }
 });
 
@@ -790,4 +791,24 @@ test('buildAiTrivia lean (AT-75): the AI has been winning, so a top-3 question i
   assert.equal((r.payload as { cellId: string }).cellId, 't05a02', 'the miss goes first');
   assert.deepEqual((r.payload.trivia as { opponent: { picked: string } }).opponent.picked, 'A');
   assert.equal(replies.length, 0, 'both top questions answered once');
+});
+
+test('game day mix (2026-12-07): 1-3 AI-wrong by date; AI-right must pass "anyone has a shot", AI-wrong may be niche', () => {
+  const targets = new Set(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'].map(aiWrongTarget));
+  for (const t of targets) assert.ok(t >= 1 && t <= 3);
+  assert.equal(aiWrongTarget('2026-12-09'), aiWrongTarget('2026-12-09'), 'stable across builds');
+  const p = (id: string, aiPick: 'A' | 'B', anyone: number): TriviaPoolPayload => {
+    const sc = { clear: 0.5, real_guess: 0.5, point: 0.5, worth_knowing: 0.5, anyone };
+    return { kind: 'trivia', q: { ...question(id), writerScore: sc }, jevScore: sc, score: 0.5, writtenOn: DATE, opponent: { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: aiPick } };
+  };
+  assert.equal(anyoneOk(p('t01a01', 'B', 0.1)), false);
+  assert.equal(anyoneOk(p('t01a01', 'B', 0.3)), true, 'lenient');
+  const right = ['t01a01', 't01a03', 't01a05'].map((id) => p(id, 'B', 0.9));
+  const nicheRight = p('t01a09', 'B', 0.05);
+  const wrong = [p('t02a01', 'A', 0.05), p('t02a03', 'A', 0.9)];
+  const c = chooseGameDay([...right, nicheRight, ...wrong], 2);
+  assert.equal(c.chosen.length, 5);
+  assert.equal(c.balanced, true);
+  assert.ok(!c.chosen.includes(nicheRight), 'a niche AI-right question is never picked');
+  assert.equal(c.chosen.filter((x) => x.opponent!.picked === 'A').length, 2, 'both AI-wrong, the niche one included');
 });

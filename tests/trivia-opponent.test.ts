@@ -66,6 +66,9 @@ async function retire(db: Awaited<ReturnType<typeof harnessDb>>['db'], ids: stri
   await db.query(`INSERT INTO stories.settings (key, value) VALUES ($1, $2::jsonb)`, [OPPONENT_STATE_KEY, JSON.stringify({ gone: {}, retired })]);
 }
 
+/** The answer time varies run to run: compared apart. */
+const noMs = <T,>(o: T): T => { if (o && typeof o === 'object' && 'ms' in o) { const { ms, ...rest } = o as Record<string, unknown>; assert.ok(typeof ms === 'number' && ms >= 0); return rest as T; } return o; };
+
 test('the line: GPT-5 nano, then Llama 3.1 8B on fal, then the same Llama on Hugging Face', () => {
   assert.deepEqual(OPPONENTS.map((m) => m.id), ['gpt-5-nano@openai', 'llama-3.1-8b@fal', 'llama-3.1-8b@hf']);
 });
@@ -74,7 +77,7 @@ test('askOpponent: one GPT-5 nano call, no web search, a forced strict answer to
   const { db } = await harnessDb();
   const client = stubClient([{ choice: 'A' }]);
   const o = await askOpponent({ client, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet });
-  assert.deepEqual(o, { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: 'A' });
+  assert.deepEqual(noMs(o), { model: 'gpt-5-nano', label: 'GPT-5 nano', picked: 'A' });
   assert.equal(client.calls.length, 1, 'one opportunity');
   const { via, body } = client.calls[0]!;
   assert.equal(via, 'openai');
@@ -110,7 +113,7 @@ test('askOpponent: nano failing in any way (busy, broken, access refused, gone) 
   for (const err of [new OpponentHttpError(429, 'rate limited'), new OpponentHttpError(500, 'server error'), new OpponentHttpError(403, 'model access revoked'), new Error('socket hang up'), GONE()]) {
     const { db } = await harnessDb();
     const client = stubClient([err, { text: 'B' }]);
-    assert.deepEqual(await askOpponent({ client, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet }), { model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', picked: 'B' });
+    assert.deepEqual(noMs(await askOpponent({ client, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet })), { model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', picked: 'B' });
     assert.deepEqual(client.calls.map((c) => c.via), ['openai', 'fal']);
     assert.deepEqual(Object.keys((await readOpponentState(db)).gone), modelGone(err) ? ['gpt-5-nano@openai'] : []);
   }
@@ -120,7 +123,7 @@ test('askOpponent: nano gone → Llama on fal; both gone → the same Llama on H
   const { db } = await harnessDb();
   const lines: string[] = [];
   const c1 = stubClient([GONE(), { text: 'C' }]);
-  assert.deepEqual(await askOpponent({ client: c1, db, setId: null, question: QUESTION, options: OPTIONS, log: (l) => lines.push(l) }), { model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', picked: 'C' });
+  assert.deepEqual(noMs(await askOpponent({ client: c1, db, setId: null, question: QUESTION, options: OPTIONS, log: (l) => lines.push(l) })), { model: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', picked: 'C' });
   const fal = c1.calls[1]!.body;
   assert.match(String(fal.system_prompt), /Reply with only the letter/);
   assert.equal(fal.prompt, `${QUESTION}\n\nA. About 3 minutes\nB. About 3 seconds\nC. About 30 seconds`);
@@ -128,7 +131,7 @@ test('askOpponent: nano gone → Llama on fal; both gone → the same Llama on H
   assert.deepEqual((await costRows(db)).map((r) => [r.vendor, r.model]), [['fal', 'meta-llama/llama-3.1-8b-instruct']]);
 
   const c2 = stubClient([GONE(), GONE(), { text: 'A' }]);
-  assert.deepEqual(await askOpponent({ client: c2, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet }), { model: 'meta-llama/Llama-3.1-8B-Instruct', label: 'Llama 3.1 8B', picked: 'A' });
+  assert.deepEqual(noMs(await askOpponent({ client: c2, db, setId: null, question: QUESTION, options: OPTIONS, log: quiet })), { model: 'meta-llama/Llama-3.1-8B-Instruct', label: 'Llama 3.1 8B', picked: 'A' });
   assert.deepEqual(c2.calls.map((c) => c.via), ['openai', 'fal', 'hf']);
   const hf = c2.calls[2]!.body as { messages: Array<{ role: string; content: string }>; tools?: unknown };
   assert.equal(hf.tools, undefined, 'no tools: no web search');
@@ -307,3 +310,4 @@ test('every question has a critter: a built or default direction passes the rule
     assert.ok(d.head || d.hand);
   }
 });
+

@@ -16,7 +16,7 @@ import type { StoriesDb } from '@/lib/stories/db';
 import { openPool } from '@/lib/stories/pool';
 import { roaDayProblems, type HubRoaExport } from '@/lib/stories/roa/game-contract';
 import {
-  addDays, buildRoaGameDay, chooseGameImages, drawGameTruths, realOdds, exportRoaDay, exportRoaDays, goLiveRoaDays, lockRoaDay, lockRoaDue, pullRoaImage, readRoaDay, readRoaLaunch,
+  balancedTruths, buildRoaGameDay, chooseGameImages, exportRoaDay, exportRoaDays, goLiveRoaDays, lockRoaDay, lockRoaDue, pullRoaImage, readRoaDay, readRoaLaunch,
   reframeRoaDay, revealOf, roaDayToBuild, roaExportResponse, roaSupply, ROA_GAME_LAUNCH_KEY, saveRoaLaunch, type RoaGameBuildDeps, type RoaGameImage,
 } from '@/lib/stories/roa/game-days';
 import type { RoaGameStore } from '@/lib/stories/roa/game-image';
@@ -145,7 +145,8 @@ test('builder: 5 distinct images with copies and random ids; the rows are reserv
   assert.equal(day.status, 'draft');
   assert.equal(day.day_number, 1);
   assert.deepEqual(day.images.map((i) => i.position), [1, 2, 3, 4, 5]);
-  assert.deepEqual(day.images.map((i) => i.truth), ['real', 'ai', 'real', 'ai', 'ai'], 'each slot keeps its own draw');
+  const reals = day.images.filter((i) => i.truth === 'real').length;
+  assert.ok(reals >= 2 && reals <= 3, `2-3 real a day, got ${reals}`);
   assert.equal(new Set(day.images.map((i) => i.key)).size, 5);
   assert.equal(new Set(day.images.map((i) => i.id)).size, 5);
   for (const im of day.images) {
@@ -157,7 +158,7 @@ test('builder: 5 distinct images with copies and random ids; the rows are reserv
     assert.equal(im.image.height, 1350);
   }
   // Hardest first within each truth, a new subject while one is left.
-  assert.equal(day.images[0]!.key, 'roa:0000000000000001');
+  assert.ok(day.images.some((i) => i.key === 'roa:0000000000000001'), 'the hardest real row is in the day');
   assert.equal(new Set(day.images.map((i) => i.subject)).size, 5);
   // Reserved: used in the pool; openPool (what the Story build reads) offers none of them, so chooseRounds can't pick them.
   const reserved = await used(db);
@@ -283,33 +284,24 @@ test('the website check: a subject box must be non-empty and inside 0–1', asyn
   }
 });
 
-test('chooseGameImages: draws are kept per slot (0 to 5 real), the other truth only when one runs out', () => {
-  const pool = [1, 2, 3, 4, 5, 6].map((n) => payload(n, 'real', SUBJECTS[n]!, 0.9 - n / 100)).concat([payload(10, 'ai', 'space', 0.8)]);
-  const all = chooseGameImages(pool, ['real', 'real', 'real', 'real', 'real'], () => null);
-  assert.deepEqual(all.truths, ['real', 'real', 'real', 'real', 'real']);
-  const none = chooseGameImages(pool, ['ai', 'ai', 'real', 'real', 'real'], () => null);
-  assert.deepEqual(none.truths, ['ai', 'real', 'real', 'real', 'real']);
-  assert.match(none.log.join(), /slot 2: no ai image left, took real/);
+test('balancedTruths: every day lands at 2 or 3 real, shuffled; kept images count', () => {
+  for (const r of [0.01, 0.3, 0.49, 0.51, 0.7, 0.99]) {
+    const t = balancedTruths(5, 0, () => r);
+    const real = t.filter((x) => x === 'real').length;
+    assert.equal(t.length, 5);
+    assert.equal(real, r < 0.5 ? 2 : 3);
+  }
+  assert.equal(balancedTruths(2, 3, () => 0.9).filter((x) => x === 'real').length, 0, 'three real kept: the rest AI');
+  assert.equal(balancedTruths(2, 0, () => 0.1).filter((x) => x === 'real').length, 2, 'no real kept: the open slots go real');
 });
 
-test('50/50 draw: the odds lean toward the truth the game is short of, never past 20–80%', () => {
-  assert.equal(realOdds({ real: 0, ai: 0 }), 0.5);
-  assert.equal(realOdds({ real: 5, ai: 5 }), 0.5);
-  assert.equal(realOdds({ real: 2, ai: 4 }), 0.6);
-  assert.equal(realOdds({ real: 11, ai: 24 }), 0.8, 'last week, 11 real of 35: capped at 80%');
-  assert.equal(realOdds({ real: 24, ai: 11 }), 0.2);
-  // Each slot's draw counts toward the next one's odds.
-  assert.deepEqual(drawGameTruths(5, { real: 0, ai: 0 }, () => 0.6), ['ai', 'ai', 'ai', 'real', 'ai']);
-  assert.deepEqual(drawGameTruths(3, { real: 0, ai: 10 }, () => 0.75), ['real', 'real', 'real']);
-});
-
-test('50/50 builder: a day after an all-AI day leans real', async () => {
-  const { db } = await seeded();
-  await buildRoaGameDay(deps(db, { rand: () => 0.9 }), LAUNCH, LAUNCH);
-  assert.deepEqual((await readRoaDay(db, LAUNCH))!.images.map((i) => i.truth), ['ai', 'ai', 'ai', 'ai', 'ai']);
-  const next = addDays(LAUNCH, 1);
-  await buildRoaGameDay(deps(db, { rand: () => 0.6 }), next, LAUNCH);
-  assert.deepEqual((await readRoaDay(db, next))!.images.map((i) => i.truth), ['real', 'real', 'real', 'ai', 'real']);
+test('chooseGameImages: a missing truth swaps only while the day stays at 2-3 real', () => {
+  const pool = [1, 2, 3, 4, 5, 6].map((n) => payload(n, 'real', SUBJECTS[n]!, 0.9 - n / 100)).concat([payload(10, 'ai', 'space', 0.8), payload(11, 'ai', 'vehicles', 0.7)]);
+  const ok = chooseGameImages(pool, ['real', 'real', 'ai', 'ai', 'ai'], () => null);
+  assert.equal(ok.picks.length, 5, 'the 3rd AI slot swaps to a 3rd real (3 is allowed)');
+  const none = chooseGameImages(pool.filter((p) => p.c.truth === 'real'), ['ai', 'ai', 'ai', 'real', 'real'], () => null);
+  assert.deepEqual(none.truths, ['real'], 'one swap (3 real) then no more');
+  assert.match(none.log.join(), /not swapped/);
 });
 
 test('short pool: no day is built, nothing is reserved, it is logged and retried after an hour', async () => {
@@ -318,7 +310,7 @@ test('short pool: no day is built, nothing is reserved, it is logged and retried
   for (const n of [1, 2, 3]) await addRow(db, payload(n, 'real', SUBJECTS[n]!, 0.8));
   const d = deps(db);
   const r = await buildRoaGameDay(d, LAUNCH, LAUNCH);
-  assert.ok('short' in r && r.eligible === 3, JSON.stringify(r));
+  assert.ok('short' in r && r.eligible < 5, JSON.stringify(r));
   const day = (await readRoaDay(db, LAUNCH))!;
   assert.equal(day.images.length, 0);
   assert.equal((await used(db)).size, 0);
