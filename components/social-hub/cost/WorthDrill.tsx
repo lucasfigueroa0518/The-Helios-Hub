@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { money, perUnit } from '@/components/social-hub/cost/format';
+import { hue } from '@/components/social-hub/health/hx';
 import type { WorthModel } from '@/lib/social-hub/cost-page/model';
 import type { HubMetrics, MetricKey, Vertical } from '@/lib/social-hub/types';
-import { verticalInfo } from '@/lib/social-hub/verticals';
 import { isStoryVertical } from '@/lib/social-hub/story-types';
 
 export type WorthPost = { id: string; vertical: Vertical; name: string; costMicros: number; metrics: HubMetrics };
@@ -33,8 +33,9 @@ export function WorthDrill({ byType, posts, base }: { byType: WorthModel['byType
 
   return (
     <div className="sh-cost-worth">
-      <div className="sh-cost-panel sh-cost-list">
-        <p className="sh-ops-eyebrow">Cost per interaction</p>
+      <section className="hx-panel">
+        <header className="hx-panel__head"><h3 className="hx-panel__label">Cost per interaction</h3></header>
+        <div className="hx-panel__body sh-cost-list">
         {byType.map((t) => (
           <button
             key={t.vertical}
@@ -44,15 +45,16 @@ export function WorthDrill({ byType, posts, base }: { byType: WorthModel['byType
             onClick={() => { setVertical(t.vertical); setKind(null); setOpen(false); }}
           >
             <span className="sh-cost-list__name">
-              <i className="sh-ops-mark" style={{ background: `var(${verticalInfo(t.vertical).colorVar})` }} aria-hidden />
-              {t.label} <span className="sh-ops-meta">· {t.interactions.toLocaleString('en-US')} {isStoryVertical(t.vertical) ? 'replies, shares, follows, profile visits' : 'interactions'}</span>
+              <span className="hx-mark" style={hue(t.vertical)}><i aria-hidden="true" />{t.label}</span> <span className="sh-ops-meta">· {t.interactions.toLocaleString('en-US')} {isStoryVertical(t.vertical) ? 'replies, shares, follows, profile visits' : 'interactions'}</span>
             </span>
-            <span className="sh-ops-num">{perUnit(t.cpiMicros)}</span>
+            <span className="hx-num">{perUnit(t.cpiMicros)}</span>
           </button>
         ))}
-      </div>
-      <div className="sh-cost-panel sh-cost-list">
-        <p className="sh-ops-eyebrow">{type ? `${type.label} · by kind` : 'By kind'}</p>
+        </div>
+      </section>
+      <section className="hx-panel">
+        <header className="hx-panel__head"><h3 className="hx-panel__label">{type ? `${type.label} · by kind` : 'By kind'}</h3></header>
+        <div className="hx-panel__body sh-cost-list">
         {!type || type.kinds.length === 0 ? (
           <p className="sh-ops-none">No published posts with interactions in this range.</p>
         ) : (
@@ -60,7 +62,7 @@ export function WorthDrill({ byType, posts, base }: { byType: WorthModel['byType
             {type.kinds.map((k) => (
               <button key={k.key} type="button" className="sh-cost-list__r" aria-pressed={activeKind?.key === k.key} onClick={() => setKind(k.key)}>
                 <span>{k.label}</span>
-                <span className="sh-ops-num">{perUnit(k.cpiMicros)}</span>
+                <span className="hx-num">{perUnit(k.cpiMicros)}</span>
               </button>
             ))}
             {activeKind && (
@@ -75,15 +77,16 @@ export function WorthDrill({ byType, posts, base }: { byType: WorthModel['byType
                 {ranked.map(({ post, per }) => (
                   <li key={post.id}>
                     <Link href={`${base}/post/${encodeURIComponent(post.id)}`} prefetch={false} className="sh-cost-ranked__name">{post.name}</Link>
-                    <span className="sh-ops-meta sh-ops-num">{money(post.costMicros, 1)}</span>
-                    <span className="sh-ops-num">{perUnit(per)}</span>
+                    <span className="sh-ops-meta hx-num">{money(post.costMicros, 1)}</span>
+                    <span className="hx-num">{perUnit(per)}</span>
                   </li>
                 ))}
               </ol>
             )}
           </>
         )}
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

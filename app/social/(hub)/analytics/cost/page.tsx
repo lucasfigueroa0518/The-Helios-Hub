@@ -10,7 +10,7 @@ import { timeHub, withHubTiming } from '@/lib/social-hub/server-timing';
 import { signVisibleStoryFrames, storyFramePostIds } from '@/lib/social-hub/views/story-frames';
 import { getSession } from '@/lib/session';
 
-import '@/app/social/(hub)/hub-ops.css';
+import '@/app/social/(hub)/hub-ops-hx.css';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Cost · Analytics · Social Hub', robots: { index: false, follow: false } };

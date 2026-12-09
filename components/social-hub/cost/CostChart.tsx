@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 
 import { money, shortDay } from '@/components/social-hub/cost/format';
+import { Segmented } from '@/components/ui/Segmented';
 import { hoverCompare, spikeDrivers, type By, type Compare, type Series } from '@/lib/social-hub/cost-page/model';
 import type { CostRow } from '@/lib/social-hub/cost-page/rows';
 
@@ -28,7 +29,7 @@ function niceStep(maxUsd: number): number {
 function Marker({ c }: { c: Compare }) {
   if (c.change === 'same') return <span className="is-same">≈</span>;
   if (c.change === 'new') return <span className="is-new">new</span>;
-  return c.change === 'up' ? <span className="is-up">▲{c.pct}%</span> : <span className="is-down">▼{c.pct}%</span>;
+  return c.change === 'up' ? <span className="is-up">+{c.pct}%</span> : <span className="is-down">−{c.pct}%</span>;
 }
 
 type Hover = { i: number; j: number | null; x: number; y: number; on: boolean };
@@ -111,19 +112,15 @@ export function CostChart({ series, rows, base }: { series: Record<By, Series>; 
     <section aria-labelledby="h-chart" className="sh-cost-chartsec">
       <div className="sh-ops-sechead">
         <h2 id="h-chart" className="sh-cost-sr">Daily spend</h2>
-        <div className="sh-ops-seg is-strong" role="group" aria-label="Split the bars">
-          {BYS.map((b) => (
-            <button key={b.id} type="button" aria-pressed={by === b.id} onClick={() => { setBy(b.id); hide(); }}>{b.label}</button>
-          ))}
-        </div>
+        <Segmented label="Split the bars" options={BYS.map((b) => ({ value: b.id, label: b.label }))} value={by} onChange={(v) => { setBy(v); hide(); }} />
         <span className="sh-ops-meta">Click a bar to see what drove it</span>
       </div>
-      <div className="sh-cost-panel">
+      <div className="sh-ops-sheet sh-cost-chartbox">
         <div className="sh-cost-scroll">
         <div className="sh-cost-plot">
         <svg key={by} className="sh-cost-chart" viewBox={`0 0 ${W} ${H}`} width="100%" role="group" aria-label={`Daily spend, ${BYS.find((b) => b.id === by)!.label.toLowerCase()}`} onMouseLeave={hide}>
           {Array.from({ length: Math.round(top / step) + 1 }, (_, k) => k * step).map((v) => (
-            <line key={v} x1={PAD_L} x2={W} y1={y(v)} y2={y(v)} className="sh-cost-grid" aria-hidden />
+            <line key={v} x1={PAD_L} x2={W} y1={y(v)} y2={y(v)} className="sh-cost-grid" aria-hidden="true" />
           ))}
           {idx.map((i, n) => {
             const x = PAD_L + n * slot + (slot - bw) / 2;
@@ -162,7 +159,6 @@ export function CostChart({ series, rows, base }: { series: Record<By, Series>; 
                       rx={3}
                       fill={k.color}
                       className={`sh-cost-bar${hover?.on && hover.i === i && hover.j === j ? ' is-hot' : ''}`}
-                      style={{ animationDelay: `${n * 40 + j * 30}ms` }}
                     />
                   );
                 })}
@@ -171,7 +167,7 @@ export function CostChart({ series, rows, base }: { series: Record<By, Series>; 
           })}
         </svg>
         {/* Axis labels are HTML over the plot so they stay 12px however small the chart scales. */}
-        <div className="sh-cost-labels" aria-hidden>
+        <div className="sh-cost-labels" aria-hidden="true">
           {Array.from({ length: Math.round(top / step) + 1 }, (_, k) => k * step).map((v) => (
             <span key={`y${v}`} className="sh-cost-axis is-y" style={{ top: `${(y(v) / H) * 100}%` }}>${v}</span>
           ))}
@@ -182,12 +178,12 @@ export function CostChart({ series, rows, base }: { series: Record<By, Series>; 
         </div>
         </div>
         <ul className="sh-cost-legend" aria-label="Legend">
-          {s.keys.filter((_, j) => idx.some((i) => s.values[i]![j]! > 0)).map((k) => <li key={k.id}><i style={{ background: k.color }} aria-hidden />{k.label}</li>)}
+          {s.keys.filter((_, j) => idx.some((i) => s.values[i]![j]! > 0)).map((k) => <li key={k.id}><i style={{ background: k.color }} aria-hidden="true" />{k.label}</li>)}
         </ul>
       </div>
 
       {sel !== null && (
-        <div className="sh-cost-spike" aria-live="polite">
+        <div className="sh-ops-sheet sh-cost-spike" aria-live="polite">
           <div className="sh-cost-spike__hd">
             <b>{shortDay(s.days[sel]!)} · {money(totals[sel]!, 1)}</b>
             {selAvg > 0 && <span className="sh-ops-meta">{Math.abs(totals[sel]! - selAvg) / selAvg <= 0.08 ? 'about normal' : `${(totals[sel]! / selAvg).toFixed(1)}× a normal day`}</span>}
@@ -200,7 +196,7 @@ export function CostChart({ series, rows, base }: { series: Record<By, Series>; 
               <div key={d.label} className={`sh-cost-driver${hot ? ' is-hot' : ''}`}>
                 <span>{d.label}{hot && <span className="sh-cost-driver__why"> · {d.ratio}× its usual</span>}</span>
                 <span className="sh-cost-driver__track"><i style={{ transform: `scaleX(${d.micros / driverMax})` }} /></span>
-                <span className="sh-ops-num">{money(d.micros, 1)}</span>
+                <span className="hx-num">{money(d.micros, 1)}</span>
               </div>
             );
           })}
@@ -211,12 +207,12 @@ export function CostChart({ series, rows, base }: { series: Record<By, Series>; 
       <div ref={tipRef} id={tipId} role="tooltip" className={`sh-ops-tip sh-cost-tip${on ? ' is-on' : ''}`} aria-hidden={!on}>
         {hv && h ? (
           <>
-            <div className="sh-ops-tip__hd"><span>{shortDay(s.days[hv.i]!)}</span><span className="sh-ops-num">{money(h.total.micros, 1)}</span></div>
+            <div className="sh-ops-tip__hd"><span>{shortDay(s.days[hv.i]!)}</span><span className="hx-num">{money(h.total.micros, 1)}</span></div>
             {h.parts.map((p, j) => (p.micros === 0 && p.change === 'same' ? null : (
               <div key={s.keys[j]!.id} className={`sh-cost-tip__r${hv.j === j ? ' is-hot' : ''}`}>
-                <i style={{ background: s.keys[j]!.color }} aria-hidden />
+                <i style={{ background: s.keys[j]!.color }} aria-hidden="true" />
                 <span>{p.label}</span>
-                <span className="sh-ops-num">{money(p.micros, 1)}</span>
+                <span className="hx-num">{money(p.micros, 1)}</span>
                 <span className="sh-cost-tip__d"><Marker c={p} /></span>
               </div>
             )))}

@@ -4,7 +4,7 @@ import { PREVIEW_BASE, toParams, type RawSearchParams } from '@/lib/social-hub/l
 import { assertPreviewAllowed } from '@/lib/social-hub/preview';
 import { previewHealth } from '@/tests/fixtures/social-hub/health-fixture';
 
-import '@/app/social/(hub)/hub-ops.css';
+import '@/app/social/(hub)/hub-ops-hx.css';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Health · Preview · Social Hub', robots: { index: false, follow: false } };
