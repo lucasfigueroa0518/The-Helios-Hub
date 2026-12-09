@@ -89,24 +89,26 @@ const FRAME4 = (cta: boolean, subject?: RoaRevealData['subject'], src = BRIGHT):
 const asFrames = (ds: RoaRevealData[]): Frame[] => ds.map((data, i) => ({ series: 'real_or_ai', backdrop: 'black', style: 'polished', index: i + 1, total: ds.length, data }) as unknown as Frame);
 const elements = (html: string) => html.split('<div class="st-host"').slice(1).map((h) => [...h.matchAll(/data-el="([a-z]+)"/g)].map((m) => m[1]!));
 
-test('markup: the reveal is the verdict and the proof only; frame 4 adds the dare, the mark and the pill with a drawn 🔗', async () => {
+test('markup: the reveal is the verdict and the proof only; frame 4 adds the dare, the mark and the pill with Apple’s 🔗', async () => {
   await fsp.mkdir(OUT, { recursive: true });
   const bg = await sharp({ create: { width: 1080, height: 1920, channels: 3, background: { r: 246, g: 244, b: 238 } } }).jpeg({ quality: 90 }).toBuffer();
   await fsp.writeFile(BRIGHT, bg);
   const html = await framesHtml(asFrames([FRAME4(true), FRAME4(false)]));
   assert.deepEqual(elements(html), [['photo', 'verdict', 'proof', 'dare', 'brand', 'cta'], ['photo', 'verdict', 'proof']], 'no prompt, effort or camera payoff');
   assert.ok(html.includes(`${DARE[0]}<br/>${DARE[1]}`), 'the dare breaks after “you’d”');
-  assert.match(html, /<span class="rs-pill tv-text" data-ink="#FFFFFF">Play today’s 5 at link in bio<span class="rs-link" aria-hidden="true"><svg/);
+  assert.match(html, /<span class="rs-pill tv-text" data-ink="#FFFFFF">Play today’s 5 at link in bio<span class="rs-link"><img class="hm-emoji" src="[^"]+\/__assets\/emoji-1f517\.png"/);
   assert.match(html, /rs-mcard--real"><b>REAL<\/b>/);
-  assert.ok(!/🔗/u.test(html), 'the emoji is drawn, never typed (the worker has no emoji font)');
+  assert.ok(!/🔗/u.test(html), "the 🔗 is Apple's image, never left as text (the worker's font would draw Android's)");
 });
 
-test('ctaLayout: the verdict on top when it fits above the subject, else just below it; the CTA shrinks to the space left', () => {
+test('ctaLayout: the verdict on top when it fits above the subject, else just below it; only the dare gives way; the mark and the pill always stay', () => {
   assert.deepEqual(ctaLayout(undefined), { verdictTop: 262, cta: 'full', ctaBottom: 352 });
   assert.equal(ctaLayout({ top: 380, bottom: 600, left: 290, right: 790 }).cta, 'full');
   assert.deepEqual(ctaLayout({ top: 380, bottom: 760, left: 290, right: 790 }), { verdictTop: 784, cta: 'brand', ctaBottom: 352 });
   assert.equal(ctaLayout({ top: 620, bottom: 1000, left: 290, right: 790 }).verdictTop, 262);
-  assert.equal(ctaLayout({ top: 400, bottom: 1300, left: 290, right: 790 }).cta, 'pill');
+  // Little room below: the dare goes, the mark and the pill stay (never the pill alone).
+  assert.equal(ctaLayout({ top: 400, bottom: 1300, left: 290, right: 790 }).cta, 'brand');
+  assert.equal(ctaLayout({ top: 300, bottom: 1600, left: 100, right: 980 }).cta, 'brand');
 });
 
 /** Where the subject sits (frame pixels) and what of the CTA shows: the band is 262–1568. */

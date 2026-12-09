@@ -82,7 +82,9 @@ export async function framesHtml(frames: Frame[]): Promise<string> {
       const inner =
         f.style === 'homemade'
           ? appleEmoji(renderToStaticMarkup(React.createElement(HomemadeFrame, { frame: withUrls(f) })), ORIGIN)
-          : renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` }));
+          : f.series === 'real_or_ai'
+            ? appleEmoji(renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` })), ORIGIN)
+            : renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` }));
       return `<div class="st-host" data-frame="${i + 1}" style="width:${FRAME_W}px;height:${FRAME_H}px">${inner}</div>`;
     })
     .join('\n');

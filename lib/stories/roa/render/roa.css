@@ -51,7 +51,8 @@
 .rs-mcard--ai b { background: #FF5E1A; color: #FFFFFF; }
 .rs-cta { font-size: 46px; line-height: 1.2; white-space: nowrap; }
 .rs-pill { display: inline-flex; align-items: center; gap: 22px; padding: 22px 22px 22px 44px; border-radius: 999px; background: #FF5E1A; color: #FFFFFF; font-weight: 700; }
-.rs-link { display: inline-flex; flex: none; width: 80px; height: 80px; padding: 7px; border-radius: 999px; background: #FFFFFF; }
+.rs-link { display: inline-flex; flex: none; }
+.rs-link .hm-emoji { width: 76px; height: 76px; margin: 0; vertical-align: 0; }
 
 .rs-proof { font-size: 32px; font-weight: 400; max-height: 110px; line-height: 1.5; }
 
