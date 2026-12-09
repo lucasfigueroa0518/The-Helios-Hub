@@ -107,10 +107,17 @@ export async function readDays(q: HubQuery, from: string, to: string, now: Date)
         WHERE p.ny_date >= $1::date AND p.ny_date <= $2::date
           AND NOT EXISTS (SELECT 1 FROM social_hub.schedule s JOIN social_hub.content_items ci ON ci.id = s.content_item_id
                            WHERE ci.vertical = 'field_notes' AND ci.native_ref = p.id::text AND s.ny_date = p.ny_date)`, [from, to]),
-    read('Explainer idea cycles', eq, `SELECT status, error, started_at::text AS at FROM explainers.idea_cycles WHERE started_at >= $1 AND started_at < $2`, w),
+    // Nightly cycles only: a person's "Run the idea cycle now" is stamped trigger 'click' (db/idea_cycle_trigger_2026_12_08.sql).
+    read('Explainer idea cycles', eq, `SELECT status, error, started_at::text AS at FROM explainers.idea_cycles WHERE trigger = 'auto' AND started_at >= $1 AND started_at < $2`, w),
     // Auto renders only (root cause D of the 12-08 audit): a person's click render is not the night's run, as Stories
     // counts only auto builds. trigger: 'auto' from the idea cycle / night fill, 'click' from a person (both CHECKs).
-    read('Explainer renders', eq, `SELECT status, error, capped, requested_at::text AS at FROM explainers.jobs WHERE trigger = 'auto' AND requested_at >= $1 AND requested_at < $2`, w),
+    // A render a person's forced cycle requested is stamped 'auto' too (the night's caps count it), so it is left out
+    // by the cycle it ran under: requested between that 'click' cycle's start and finish (lib/explainers/lead.ts).
+    read('Explainer renders', eq,
+      `SELECT j.status, j.error, j.capped, j.requested_at::text AS at FROM explainers.jobs j
+        WHERE j.trigger = 'auto' AND j.requested_at >= $1 AND j.requested_at < $2
+          AND NOT EXISTS (SELECT 1 FROM explainers.idea_cycles c WHERE c.trigger = 'click' AND c.started_at <= j.requested_at
+                           AND (c.finished_at IS NULL OR c.finished_at >= j.requested_at))`, w),
     read('AI Drama nights', eq, `SELECT status, skip_reason, error, started_at::text AS at FROM reel_ai_drama.nights WHERE started_at >= $1 AND started_at < $2`, w),
     read('AI Drama renders', eq, `SELECT status, error, capped, requested_at::text AS at FROM reel_ai_drama.jobs WHERE trigger = 'auto' AND requested_at >= $1 AND requested_at < $2`, w),
     read('Stories sets', q,

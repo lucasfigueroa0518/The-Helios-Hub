@@ -295,10 +295,13 @@ test('guard: the statuses the Health rules list match the code\'s own unions', (
 
 test("guard: a person's click render is not the night's run: renders are read auto only (root cause D)", () => {
   const src = read('lib/social-hub/health/day/read.ts');
-  for (const table of ['explainers.jobs', 'reel_ai_drama.jobs']) {
-    const q = new RegExp(`FROM ${table.replace('.', '\\.')} WHERE ([^\`]*)`).exec(src)?.[1] ?? '';
+  for (const table of ['explainers.jobs', 'reel_ai_drama.jobs', 'explainers.idea_cycles']) {
+    const q = new RegExp(`FROM ${table.replace('.', '\\.')}(?: [a-z])?\\s+WHERE ([^\`]*)`).exec(src)?.[1] ?? '';
     assert.match(q, /trigger = 'auto'/, `${table} is read without its auto-only filter`);
   }
+  // A forced idea cycle's renders are stamped 'auto' too: the render read leaves out those a 'click' cycle requested.
+  assert.match(src, /c\.trigger = 'click'/, 'the render read no longer leaves out forced-cycle renders');
+  assert.match(read('lib/explainers/ideas/cycle.ts'), /force \? 'click' : 'auto'/);
   // The trigger values the filter relies on (lib/explainers/types.ts, lib/reel-ai-drama/production/jobs.ts).
   assert.match(read('lib/explainers/types.ts'), /JobTrigger = 'click' \| 'auto'/);
   assert.match(read('lib/reel-ai-drama/production/jobs.ts'), /JobTrigger = 'auto' \| 'click'/);
