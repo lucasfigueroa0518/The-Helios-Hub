@@ -7,30 +7,13 @@
  * Before media exists: the title, faint, with the state in a pill and a sheen while making.
  * Behaviour matches components/social-hub/content/CardMedia.tsx; nothing is added.
  */
-import clsx from 'clsx';
-import { Play } from 'lucide-react';
-
-import { fmtLength, GHOST, img, type HxMedia, type Shape } from './media-base';
+import type { HxMedia, Shape } from './media-base';
 import { MediaFrame } from './MediaFrame';
 import { Badge, type BadgeState, TypeMark, type TypeKey } from './parts';
 
 export { fromHubMedia, fmtLength, MediaSpread, type Frame, type HxMedia, type MediaState, type Shape } from './media-base';
 export { MediaFrame } from './MediaFrame';
-
-/* ---------- Thumbnail (length and stack) ---------- */
-export function Thumb({ media, shape }: { media: HxMedia; shape: Shape }) {
-  const series = media.kind === 'series' && media.frames.length > 1;
-  const src = media.kind === 'video' ? media.poster ?? null : media.kind === 'image' ? media.src : media.kind === 'series' ? media.frames[0]?.src ?? null : null;
-  const remote = media.kind === 'image' ? media.remote : media.kind === 'series' ? media.frames[0]?.remote : false;
-  const G = media.kind === 'none' ? GHOST[media.state] : null;
-  return (
-    <span className={clsx('hx-thumb', shape === 'feed' && 'hx-thumb--feed', series && 'hx-thumb--series', media.kind === 'none' && `hx-thumb--none hx-thumb--${media.state}`)} aria-hidden="true">
-      <span className="hx-thumb__img">{G ? <G.icon className={media.kind === 'none' && media.state === 'making' ? 'hx-spin' : undefined} /> : img(src, remote)}</span>
-      {media.kind === 'video' ? <span className="hx-thumb__chip">{media.durationSec ? fmtLength(media.durationSec) : <Play />}</span> : null}
-      {series ? <span className="hx-thumb__chip">{media.frames.length}</span> : null}
-    </span>
-  );
-}
+export { Thumb } from './Thumb';
 
 /* ---------- Post card (framed) ---------- */
 export function PostCard({ media, shape, type, typeLabel, time, title, state, hint, href }: {

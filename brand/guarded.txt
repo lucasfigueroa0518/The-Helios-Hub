@@ -23,3 +23,16 @@ components/social-hub/content/MakeItButton.tsx
 components/social-hub/post/badge-of.ts
 components/ui/MediaFrame.tsx
 app/social/(hub)/hub-home.css
+components/social-hub/analytics/AudienceSection.tsx
+components/social-hub/analytics/CompareScreen.tsx
+components/social-hub/analytics/CompareTray.tsx
+components/social-hub/analytics/Filters.tsx
+components/social-hub/analytics/KpiStrip.tsx
+components/social-hub/analytics/OverviewScreen.tsx
+components/social-hub/analytics/PostsTable.tsx
+components/social-hub/analytics/Toolbar.tsx
+components/social-hub/analytics/TrendChart.tsx
+components/social-hub/analytics/TypeScreen.tsx
+components/social-hub/MetricChart.tsx
+components/social-hub/cost/AnalyticsSubnav.tsx
+app/social/(hub)/hub-analytics-hx.css

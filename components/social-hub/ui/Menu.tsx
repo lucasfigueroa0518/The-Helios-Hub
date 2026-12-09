@@ -11,13 +11,15 @@ export type MenuOption = { value: string; label: string; href?: string };
  * A choice from more than five options (DESIGN.md: no native selects). Opens a
  * popover list; Escape or a click outside closes it; arrow keys move.
  */
-export function Menu({ label, value, options, onSelect, align = 'right', icon }: {
+export function Menu({ label, value, options, onSelect, align = 'right', icon, trigger = 'sh-btn' }: {
   label: string;
   value: string;
   options: MenuOption[];
   onSelect?: (value: string) => void;
   align?: 'left' | 'right';
   icon?: ReactNode;
+  /** The trigger's button class: the hub's old button, or the design system's (`hx-btn hx-btn--sm`) on moved pages. */
+  trigger?: string;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -56,7 +58,7 @@ export function Menu({ label, value, options, onSelect, align = 'right', icon }:
     <div className="sh-menu" ref={root}>
       <button
         type="button"
-        className="sh-btn sh-menu__trigger"
+        className={`${trigger} sh-menu__trigger`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}

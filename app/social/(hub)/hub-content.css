@@ -113,3 +113,12 @@
 /* Make it sits alone on its card: full width like Approve. */
 .sh-actions--card .sh-actions__row > .hx-btn:only-child { grid-column: 1 / -1; }
 
+
+/* Moved from hub-analytics.css (migration 6) for Photos, Music and the Calendar's month toolbar. Kept after
+   `.sh-pager--bare` so the cascade is what it was. */
+.sh-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--sh-hairline); }
+.sh-pill .sh-muted { font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .sh-pager { padding: 12px 16px; flex-wrap: wrap; }
+  .sh-toolbar { align-items: flex-start; }
+}

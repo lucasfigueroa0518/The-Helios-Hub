@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 
 type Series = { vertical: string; label: string; values: Array<number | null> };
 
@@ -11,6 +11,9 @@ function show(v: number, display: 'count' | 'duration' | 'rate'): string {
   if (Math.abs(v) >= 10_000) return `${(v / 1000).toFixed(1)}K`;
   return Math.round(v).toLocaleString('en-US');
 }
+
+/** A type's hue from the brand tokens. */
+const hue = (vertical: string) => `var(--hx-type-hue-${vertical.replace(/_/g, '-')})`;
 
 const W = 960;
 const H = 240;
@@ -27,7 +30,7 @@ function dayLabel(day: string): string {
 export function TrendChart({ days, series, display, metricLabel }: { days: string[]; series: Series[]; display: 'count' | 'duration' | 'rate'; metricLabel: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const values = series.flatMap((s) => s.values).filter((v): v is number => v != null);
-  if (values.length === 0 || days.length < 2) return <p className="sh-muted">Not enough days in this range to draw a trend.</p>;
+  if (values.length === 0 || days.length < 2) return <p className="hx-muted">Not enough days in this range to draw a trend.</p>;
   const max = Math.max(...values) || 1;
   const x = (i: number) => PAD.left + (i / (days.length - 1)) * (W - PAD.left - PAD.right);
   const y = (v: number) => PAD.top + (1 - v / max) * (H - PAD.top - PAD.bottom);
@@ -90,15 +93,15 @@ export function TrendChart({ days, series, display, metricLabel }: { days: strin
         <line x1={PAD.left} x2={W - PAD.right} y1={y(max)} y2={y(max)} className="sh-chart__grid" />
         <text x={PAD.left} y={y(max) - 4} className="sh-chart__tick">{show(max, display)}</text>
         {ticks.map((t) => <text key={t} x={x(t)} y={H - 8} className="sh-chart__tick" textAnchor={t === 0 ? 'start' : t === days.length - 1 ? 'end' : 'middle'}>{dayLabel(days[t]!)}</text>)}
-        {series.map((s) => <path key={s.vertical} d={path(s.values)} fill="none" stroke={`var(--sh-v-${s.vertical})`} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
+        {series.map((s) => <path key={s.vertical} d={path(s.values)} fill="none" stroke={hue(s.vertical)} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
         {ends.map((e) => (
           <g key={e.s.vertical}>
-            <circle cx={x(e.i)} cy={y(e.s.values[e.i]!)} r="3" fill={`var(--sh-v-${e.s.vertical})`} />
+            <circle cx={x(e.i)} cy={y(e.s.values[e.i]!)} r="3" fill={hue(e.s.vertical)} />
             {/* A leader from the line's end to its label, so nudged labels still point at their line. */}
             <polyline
               points={`${x(e.i) + 4},${y(e.s.values[e.i]!)} ${W - PAD.right + 4},${y(e.s.values[e.i]!)} ${W - PAD.right + 8},${e.y}`}
               fill="none"
-              stroke={`var(--sh-v-${e.s.vertical})`}
+              stroke={hue(e.s.vertical)}
               strokeWidth="1"
               opacity="0.6"
             />
@@ -108,14 +111,14 @@ export function TrendChart({ days, series, display, metricLabel }: { days: strin
         {hover != null ? (
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={H - PAD.bottom} className="sh-chart__cross" />
-            {series.map((s) => (s.values[hover] != null ? <circle key={s.vertical} cx={x(hover)} cy={y(s.values[hover]!)} r="4" fill="var(--color-surface)" stroke={`var(--sh-v-${s.vertical})`} strokeWidth="2" /> : null))}
+            {series.map((s) => (s.values[hover] != null ? <circle key={s.vertical} cx={x(hover)} cy={y(s.values[hover]!)} r="4" fill="var(--hx-color-surface)" stroke={hue(s.vertical)} strokeWidth="2" /> : null))}
           </g>
         ) : null}
       </svg>
       {/* On a phone the chart's own labels are too small to read, so the key and the span move out here. */}
       <ul className="sh-trend__key" aria-hidden="true">
         {series.map((s) => (
-          <li key={s.vertical}><span className="sh-type__dot" style={{ background: `var(--sh-v-${s.vertical})` }} />{s.label}</li>
+          <li key={s.vertical} className="hx-mark" style={{ '--hx-mark': hue(s.vertical) } as CSSProperties}><i />{s.label}</li>
         ))}
         <li className="sh-trend__span">{dayLabel(days[0]!)} – {dayLabel(days[days.length - 1]!)}</li>
       </ul>
@@ -124,14 +127,14 @@ export function TrendChart({ days, series, display, metricLabel }: { days: strin
           <>
             <strong>{dayLabel(days[hover]!)}</strong>
             {series.map((s) => (
-              <span key={s.vertical} className="sh-trend__val">
-                <span className="sh-type__dot" style={{ background: `var(--sh-v-${s.vertical})` }} aria-hidden="true" />
+              <span key={s.vertical} className="hx-mark sh-trend__val" style={{ '--hx-mark': hue(s.vertical) } as CSSProperties}>
+                <i aria-hidden="true" />
                 {s.label} {s.values[hover] != null ? show(s.values[hover]!, display) : '—'}
               </span>
             ))}
           </>
         ) : (
-          <span>{metricLabel} by the day each post went out. Hover or tap for a day’s numbers.</span>
+          <span>{metricLabel} by the day each post went out.</span>
         )}
       </div>
     </div>

@@ -1,5 +1,3 @@
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
-
 import { formatMetric } from '@/lib/social-hub/metrics';
 import type { Kpi } from '@/lib/social-hub/views/analytics';
 import { change, changeLabel } from '@/lib/social-hub/views/typical';
@@ -13,7 +11,7 @@ export function formatKpi(value: number | null, display: Kpi['display']): string
 /** A tiny line of daily values (dataviz: one hue, no axes, last point marked). */
 export function Sparkline({ values, width = 96, height = 24, color = 'currentColor', label }: { values: Array<number | null>; width?: number; height?: number; color?: string; label?: string }) {
   const nums = values.map((v, i) => ({ i, v })).filter((p): p is { i: number; v: number } => p.v != null);
-  if (nums.length < 2) return <span className="sh-spark sh-spark--empty" style={{ width, height }} aria-hidden="true" />;
+  if (nums.length < 2) return <span className="sh-spark" style={{ display: 'inline-block', width, height }} aria-hidden="true" />;
   const max = Math.max(...nums.map((p) => p.v));
   const min = Math.min(...nums.map((p) => p.v));
   const span = max - min || 1;
@@ -29,34 +27,34 @@ export function Sparkline({ values, width = 96, height = 24, color = 'currentCol
   );
 }
 
+/** The change against the previous period: the sign and colour carry the direction (number tile, pick 15). */
 export function Delta({ value, previous, higherIsBetter, suffix = 'vs previous period' }: { value: number | null; previous: number | null; higherIsBetter: boolean; suffix?: string }) {
   const d = change(value, previous);
-  if (d == null) return <span className="sh-delta">{previous == null ? 'No earlier period to compare' : '—'}</span>;
+  if (d == null) return <span className="hx-tile__delta">{previous == null ? 'No earlier period to compare' : '—'}</span>;
   const flat = Math.abs(d) < 0.005;
   const good = flat ? null : (d > 0) === higherIsBetter;
-  const Icon = d > 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className={`sh-delta${good == null ? '' : good ? ' sh-delta--up' : ' sh-delta--down'}`}>
-      {flat ? null : <Icon size={13} aria-hidden="true" />}
-      {changeLabel(d)} <span className="sh-delta__vs">{suffix}</span>
+    <span className="hx-tile__delta">
+      <b className={good == null ? undefined : good ? 'is-up' : 'is-down'}>{changeLabel(d)}</b>
+      {suffix ? ` ${suffix}` : null}
     </span>
   );
 }
 
-/** At most six figures, each with its comparison (DESIGN.md: never a wall of equal tiles). */
+/** At most six figures as number tiles (pick 15: label first), each with its comparison. */
 export function KpiStrip({ kpis, emphasis }: { kpis: Kpi[]; emphasis?: string }) {
   return (
-    <dl className="sh-kpis">
+    <div className="hx-tiles">
       {kpis.slice(0, 6).map((k) => (
-        <div key={k.key} className={`sh-kpi${emphasis === k.key ? ' sh-kpi--on' : ''}`}>
-          <dt>{k.label}</dt>
-          <dd>
-            <span className="sh-kpi__value">{formatKpi(k.value, k.display)}</span>
+        <div key={k.key} className={emphasis === k.key ? 'hx-tile sh-ax-tile--on' : 'hx-tile'}>
+          <div className="hx-tile__label">
+            <span>{k.label}</span>
             {k.spark.length ? <Sparkline values={k.spark} label={`${k.label} by day`} /> : null}
-          </dd>
+          </div>
+          <div className="hx-tile__value">{formatKpi(k.value, k.display)}</div>
           <Delta value={k.value} previous={k.previous} higherIsBetter={k.higherIsBetter} />
         </div>
       ))}
-    </dl>
+    </div>
   );
 }
