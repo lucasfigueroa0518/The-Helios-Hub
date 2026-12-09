@@ -29,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ type: string 
   if (type === 'field_notes') {
     // Field Notes' own bits, read-only: the Photos link (to the preview Photo Bank) and the tip notes under a post's slides.
     const photos = <Link className="rh-btn" href={`${PREVIEW_BASE}/content/library/photos?section=field-notes`}>Photos</Link>;
-    return <FieldNotesReadOnlyHub model={typeHubModel(dataset, type, FIXTURE_NOW)} pool={poolPageData(dataset, type, FIXTURE_NOW)} title={verticalInfo(type).label} headerActions={photos} fullPostBase={PREVIEW_BASE} readOnly />;
+    return <FieldNotesReadOnlyHub model={typeHubModel(dataset, type, FIXTURE_NOW)} pool={poolPageData(dataset, type, FIXTURE_NOW)} title={verticalInfo(type).label} headerActions={photos} readOnly />;
   }
-  return <TypeHub model={typeHubModel(dataset, type, FIXTURE_NOW)} pool={poolPageData(dataset, type, FIXTURE_NOW)} title={verticalInfo(type).label} fullPostBase={PREVIEW_BASE} readOnly />;
+  return <TypeHub model={typeHubModel(dataset, type, FIXTURE_NOW)} pool={poolPageData(dataset, type, FIXTURE_NOW)} title={verticalInfo(type).label} readOnly />;
 }

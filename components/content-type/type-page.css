@@ -1,5 +1,5 @@
 /* The content-type page on the design system (planning/Design System/migration-01-type-page.md).
-   The page keeps its own classes (app/reels/reels.css `.rh`, pool/pool.css `.pl`), which other screens share;
+   The page keeps its own classes (`.rh` and `.pl`, from type-base.css or app/reels/reels-page.css), which other screens share;
    inside `.hx-type` this file points their variables at the brand tokens and reshapes them to the system's parts.
    Tokens only: tests/brand-guard.test.ts checks this file. Sizes in px (The Pixel Root Rule). */
 
@@ -139,6 +139,18 @@
 .hx-type .pl-backdrop { background: var(--hx-color-scrim); }
 .hx-type .pl-drawer { border-left: 0; box-shadow: var(--hx-shadow-float); }
 .hx-type .pl-drawer__head h2, .hx-type .pl-empty h3 { letter-spacing: var(--hx-tracking-body); }
+
+/* Post panel (migration 2): one quiet state line, side-by-side media, quiet links; no inline spacing. */
+.hx-type .pl-err--lead { margin: 0 0 12px; }
+.hx-type .pl-meta--lead { margin: 0 0 12px; }
+.hx-type .pl-meta--top, .hx-type .pl-dl--top { margin-top: 0; }
+.hx-type .pl-meta--sources { margin-top: 16px; }
+.hx-type .pl-dl__pair { display: contents; }
+.hx-type .pl-media { margin: 0 0 4px; }
+.hx-type .pl-video { background: var(--hx-color-media-ground); border-radius: var(--hx-radius-media); }
+.hx-type .pl-actbar { border-bottom-color: var(--hx-color-line); }
+.hx-type .pl-extras { border-top-color: var(--hx-color-line); }
+.hx-type .pl-links { gap: 4px; margin-left: -10px; }
 
 /* Settings tab */
 .hx-type .pl-set { border: 0; border-radius: var(--hx-radius-panel); box-shadow: var(--hx-shadow-panel); }

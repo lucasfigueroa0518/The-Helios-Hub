@@ -7,8 +7,10 @@ import '../../social-hub.css';
 import './hub-content.css';
 import './hub-analytics.css';
 import './hub-post.css';
-import './hub-calendar.css';
-import './hub-ops.css';
+// The design system's parts (ActionBar is on them everywhere, migration 2). Calendar, Health/Cost and the opened
+// post load their own stylesheets (hub-calendar.css, hub-ops.css, post-view.css), so no page pays for another's.
+import '@/brand/tokens.css';
+import '@/components/ui/hx.css';
 
 /** Social Hub shell: four places (Content · Calendar · Analytics · Health), pending-aware navigation. Route group, so `/social/render` stays outside it (SH-57). */
 export default function SocialHubLayout({ children, drawer }: { children: ReactNode; drawer: ReactNode }) {

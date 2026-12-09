@@ -12,6 +12,8 @@ import { timeHub, withHubTiming } from '@/lib/social-hub/server-timing';
 import { isDayKey } from '@/lib/social-hub/time';
 import { getSession } from '@/lib/session';
 
+import '@/app/social/(hub)/hub-ops.css';
+
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Night · Health · Social Hub', robots: { index: false, follow: false } };
 

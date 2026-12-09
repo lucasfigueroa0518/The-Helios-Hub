@@ -8,3 +8,11 @@ components/content-type/type-page.css
 components/content-type/pool/IdeaRow.tsx
 components/content-type/pool/PoolBoard.tsx
 lib/content-type/day-spend.ts
+components/content-type/pool/PostPanel.tsx
+components/social-hub/house/ActionBar.tsx
+components/social-hub/house/action-layer.tsx
+components/social-hub/post/PostDrawer.tsx
+components/social-hub/post/PostScreen.tsx
+components/social-hub/post/PostView.tsx
+components/social-hub/post/RevisionBox.tsx
+app/social/(hub)/post-view.css

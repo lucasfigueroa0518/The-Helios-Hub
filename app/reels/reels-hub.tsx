@@ -516,7 +516,6 @@ export function ReelsHub({ initial, reviewPath = '', model, pool, hubError = nul
           pool={pool}
           title="Text on Screen"
           headerActions={headerActions}
-          fullPostBase="/social"
           ideaExtras={(idea) => reelControls(idea.id)}
           postExtras={(post) => reelControls(post.idea?.id)}
           settings={<SettingsTab type="reels" lastRefill={pool?.lastRefill ?? null} nowIso={pool?.nowIso} />}

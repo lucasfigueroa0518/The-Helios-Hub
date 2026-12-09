@@ -19,6 +19,8 @@ import type { HubPost } from '@/lib/social-hub/types';
 import { datedWeek, lfdWeekdays, mondayOf, standardByWeekday, weekFromOverrides } from '@/lib/social-hub/views/week';
 import { getSession } from '@/lib/session';
 
+import '@/app/social/(hub)/hub-calendar.css';
+
 export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Calendar · Social Hub', robots: { index: false, follow: false } };

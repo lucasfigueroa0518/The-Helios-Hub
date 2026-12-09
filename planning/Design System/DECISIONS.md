@@ -64,3 +64,9 @@ Approved: everything on /design except four calls, which are open on /design/rev
 ## Same or faster (2026-12-09)
 Lucas: every page the design system touches must load the same or faster: JS, CSS, fonts and server time. The overhaul is the chance to make the hub faster. Each migration reports before/after numbers from a production build (`perf/lib/bundle-sizes.mjs`, CSS and font bytes) next to its shots, and takes away the old CSS, fonts and parts it replaces.
 - **Inter stays (2026-12-09).** Lucas kept Inter over switching the design system to Roboto. It costs 48 KB on a browser's first visit to a design-system page, then nothing (cached for good). When the hub shell (sidebar) moves to Inter, drop Roboto from `app/layout.tsx` (37.5 KB on every page).
+
+## Migration 2: the opened post (2026-12-09)
+Lucas approved `migration-02-opened-post.md` with three calls:
+1. Confirms: yes. Publish now, Make a new version, Reject, Archive and Take it off the calendar use the small confirm card under the bar, with the same words. A rerun on Explainers or AI Drama also draws today's spend. The slot picker stays a dialog.
+2. The type-page panel shows every slide side by side, like the drawer and the full page.
+3. Change all buttons: `ActionBar` is on the system parts everywhere it appears (type pages, the drawer, the post page, the calendar, Today, the lineup).

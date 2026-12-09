@@ -248,7 +248,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
         <div className="sh-revise__inline">
           <input
             id={replyId}
-            className="sh-revise__input"
+            className="hx-input sh-revise__input"
             value={p.reply}
             maxLength={INSTRUCTION_MAX_CHARS}
             onChange={(e) => p.onReply(e.target.value)}
@@ -260,7 +260,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
             }}
             disabled={busy != null}
           />
-          <button type="button" className="sh-btn sh-btn--primary" onClick={p.onAnswer} disabled={busy != null || !p.reply.trim()} data-busy={busy === 'reply' ? '' : undefined}>
+          <button type="button" className="hx-btn hx-btn--primary" onClick={p.onAnswer} disabled={busy != null || !p.reply.trim()} data-busy={busy === 'reply' ? '' : undefined}>
             {busy === 'reply' ? <Loader size={14} aria-hidden="true" /> : null}
             Answer
           </button>
@@ -288,7 +288,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
         <div className="sh-revise__inline">
           <input
             id={amountId}
-            className="sh-revise__input sh-revise__input--amount"
+            className="hx-input sh-revise__input sh-revise__input--amount"
             inputMode="decimal"
             placeholder={cur.needsAmount ? 'Amount' : undefined}
             value={p.amount}
@@ -303,7 +303,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
             aria-describedby={problem ? `${amountId}-why` : undefined}
             disabled={busy != null}
           />
-          <button type="button" className="sh-btn sh-btn--primary" onClick={p.onContinue} disabled={busy != null || amount == null} data-busy={busy === 'continue' ? '' : undefined}>
+          <button type="button" className="hx-btn hx-btn--primary" onClick={p.onContinue} disabled={busy != null || amount == null} data-busy={busy === 'continue' ? '' : undefined}>
             {busy === 'continue' ? <Loader size={14} aria-hidden="true" /> : null}
             {cur.needsAmount ? (amount != null ? `Keep going, up to ${usd(amount)}` : 'Keep going') : amount != null ? `Allow up to ${usd(amount)}` : 'Allow up to…'}
           </button>
@@ -333,7 +333,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
               <label className="sh-revise__label" htmlFor={textId}>{state.prompt}</label>
               <textarea
                 id={textId}
-                className="sh-revise__text"
+                className="hx-input sh-revise__text"
                 rows={3}
                 maxLength={INSTRUCTION_MAX_CHARS}
                 value={p.text}
@@ -346,7 +346,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
               <div className="sh-revise__bar">
                 {state.canChange ? <span className="sh-revise__can" id={canId}>You can change {state.canChange}.</span> : null}
                 <span className="sh-revise__count" id={countId} aria-live="off">{p.text.length}/{INSTRUCTION_MAX_CHARS}</span>
-                <button type="submit" className="sh-btn sh-btn--primary" disabled={busy != null || !p.text.trim()} data-busy={busy === 'submit' ? '' : undefined}>
+                <button type="submit" className="hx-btn hx-btn--primary" disabled={busy != null || !p.text.trim()} data-busy={busy === 'submit' ? '' : undefined}>
                   {busy === 'submit' ? <Loader size={14} aria-hidden="true" /> : null}
                   Revise
                 </button>
@@ -369,12 +369,12 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
                       </span>
                     </span>
                     <span className="sh-revise__part-tools">
-                      <button type="button" className="sh-btn sh-btn--quiet" onClick={() => p.onUndo(part, false)} disabled={busy != null} data-busy={busy === `undo:${key}` ? '' : undefined}>
+                      <button type="button" className="hx-btn hx-btn--ghost hx-btn--sm" onClick={() => p.onUndo(part, false)} disabled={busy != null} data-busy={busy === `undo:${key}` ? '' : undefined}>
                         {busy === `undo:${key}` ? <Loader size={14} aria-hidden="true" /> : <Undo2 size={14} aria-hidden="true" />}
                         Undo
                       </button>
                       {part.canRestore && p.armed !== key ? (
-                        <button type="button" className="sh-btn sh-btn--quiet" onClick={() => (restoreClick(p.armed, key) === 'run' ? p.onUndo(part, true) : p.onArm(key))} disabled={busy != null} data-busy={busy === `restore:${key}` ? '' : undefined}>
+                        <button type="button" className="hx-btn hx-btn--ghost hx-btn--sm" onClick={() => (restoreClick(p.armed, key) === 'run' ? p.onUndo(part, true) : p.onArm(key))} disabled={busy != null} data-busy={busy === `restore:${key}` ? '' : undefined}>
                           {busy === `restore:${key}` ? <Loader size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
                           Restore original
                         </button>
@@ -385,8 +385,8 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
                       <span className="sh-revise__confirm" role="group" aria-label={`Restore the original ${part.label}`}>
                         <span className="sh-revise__hint">This drops all {part.applied} changes to {part.label} and brings back the original.</span>
                         <span className="sh-revise__part-tools">
-                          <button type="button" className="sh-btn sh-btn--quiet" onClick={() => p.onArm(null)} disabled={busy != null}>Cancel</button>
-                          <button type="button" className="sh-btn sh-btn--danger" onClick={() => (restoreClick(p.armed, key) === 'run' ? p.onUndo(part, true) : p.onArm(key))} disabled={busy != null} data-busy={busy === `restore:${key}` ? '' : undefined}>
+                          <button type="button" className="hx-btn hx-btn--ghost hx-btn--sm" onClick={() => p.onArm(null)} disabled={busy != null}>Cancel</button>
+                          <button type="button" className="hx-btn hx-btn--sm" onClick={() => (restoreClick(p.armed, key) === 'run' ? p.onUndo(part, true) : p.onArm(key))} disabled={busy != null} data-busy={busy === `restore:${key}` ? '' : undefined}>
                             {busy === `restore:${key}` ? <Loader size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
                             Yes, restore the original
                           </button>

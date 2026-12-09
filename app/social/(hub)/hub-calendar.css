@@ -64,7 +64,7 @@
 .sh-drawer--narrow .sh-item { grid-template-columns: 64px 48px minmax(0, 1fr); }
 .sh-drawer--narrow .sh-item__actions { grid-column: 3; justify-self: start; }
 /* Under the row's text, a quiet link lines up with that text instead of its own padding. */
-.sh-drawer--narrow .sh-item__actions .sh-actions__row > .sh-btn--quiet:first-child { margin-left: -12px; }
+.sh-drawer--narrow .sh-item__actions .sh-actions__row > .hx-btn--ghost:first-child { margin-left: -12px; }
 .sh-drawer--narrow .sh-actions { align-items: flex-start; }
 .sh-drawer--narrow .sh-actions__row { justify-content: flex-start; }
 .sh-drawer--narrow .sh-actions__why, .sh-drawer--narrow .sh-actions__note { text-align: left; }
@@ -84,7 +84,6 @@
   .sh-mark { width: 6px; height: 6px; }
   .sh-drawer--narrow .sh-item { grid-template-columns: 48px minmax(0, 1fr); }
   .sh-drawer--narrow .sh-item__actions { grid-column: 1 / -1; }
-  .sh-toolbar { align-items: flex-start; }
 }
 
 /* "Schedule something here" under an open slot */

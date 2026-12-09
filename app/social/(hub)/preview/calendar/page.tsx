@@ -10,6 +10,8 @@ import { isDayKey, nyDateOf } from '@/lib/social-hub/time';
 import { datedWeek, lfdWeekdays, mondayOf, standardByWeekday } from '@/lib/social-hub/views/week';
 import { FIXTURE_NOW, previewDataset } from '@/tests/fixtures/social-hub/preview-dataset';
 
+import '@/app/social/(hub)/hub-calendar.css';
+
 export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Preview · Calendar · Social Hub', robots: { index: false, follow: false } };

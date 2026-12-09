@@ -39,8 +39,8 @@ import type { HubIdea, HubPost } from '@/lib/social-hub/types';
  * (queue-post.ts, PoolQueue), Make it through the make function the page hands in. Archive takes effect on screen at
  * once and is written when its 5-second Undo runs out (the queue has no unarchive), so Undo is real.
  *
- * Styles: components/content-type/pool/pool.css, imported by the pages that draw it (ContentTypePage, the reels page,
- * the preview), so this file stays importable where CSS is not (the page tests).
+ * Styles: components/content-type/type-base.css (type pages, the preview) or app/reels/reels-page.css (/reels), imported
+ * by the pages that draw it, so this file stays importable where CSS is not (the page tests).
  */
 
 const UNDO_MS = 5000;
@@ -63,7 +63,7 @@ function applySeen(bench: readonly TypeBenchItem[], seen: readonly string[] | nu
   return bench.map((b) => (inSeen.has(b.idea.id) ? queue[k++] ?? b : b));
 }
 
-export function PoolScreen({ model, data, readOnly = false, make, generate, seed, postExtras, ideaExtras, progress, settings, initialTab = 'ideas', fullPostBase, fromPath }: {
+export function PoolScreen({ model, data, readOnly = false, make, generate, seed, postExtras, ideaExtras, progress, settings, initialTab = 'ideas' }: {
   model: TypeHubModel;
   /** The dataset's pieces (posts, slots, moves), each post's card, and the one `now`. Missing: the model alone, drawn now. */
   data?: PoolPageData | null;
@@ -88,8 +88,6 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   settings?: ReactNode;
   /** The tab shown first (`?tab=settings` opens Settings). */
   initialTab?: PoolTab;
-  fullPostBase: string;
-  fromPath: string;
 }) {
   const router = useRouter();
   const vertical = model.vertical;
@@ -321,6 +319,19 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
     for (const list of Object.values(model.versions)) for (const c of list) add(c);
     return map;
   }, [cards, model]);
+  // A post's own address lands here with `?post=<id>` (migration 3, lib/social-hub/views/post-landing.ts):
+  // open its side panel once, and take the parameter off the address.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current) return;
+    landed.current = true;
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get('post');
+    if (!id) return;
+    url.searchParams.delete('post');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
+    if (allCards.has(id)) setOpen({ kind: 'post', id });
+  }, [allCards]);
   const cardRecord = useMemo(() => Object.fromEntries(allCards), [allCards]);
   const ideaOf = (post: HubPost): HubIdea | null => {
     const ref = post.idea?.id;
@@ -522,8 +533,6 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
           idea={ideaOf(shownPost.post)}
           run={runForPost(shownPost.post, model.bench.map((b) => b.idea), live)}
           now={tick}
-          fullPostBase={fullPostBase}
-          fromPath={fromPath}
           readOnly={readOnly}
           extras={postExtras?.(shownPost.post)}
           onClose={closePanel}

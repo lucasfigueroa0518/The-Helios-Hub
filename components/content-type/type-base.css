@@ -385,34 +385,6 @@ p.sh-subtle { max-width: 75ch; }
 .sh-empty { padding: 28px 24px; text-align: center; color: var(--color-text-muted); }
 .sh-empty strong { display: block; margin-bottom: 4px; color: var(--color-text); font-size: var(--sh-fs-section); font-weight: var(--font-weight-semibold); }
 /* ---------- buttons (6px: doing) and pills (round: choosing) */
-.sh-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--sh-fs-body);
-  font-weight: var(--font-weight-medium);
-  line-height: 1;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 150ms var(--sh-ease), border-color 150ms var(--sh-ease);
-}
-.sh-btn:hover:not(:disabled) { background: var(--color-surface-hover); }
-.sh-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.sh-btn--primary { padding: 0 14px; border-color: var(--color-primary); background: var(--color-primary); color: var(--color-text-inverse); font-weight: var(--font-weight-semibold); }
-.sh-btn--primary:hover:not(:disabled) { background: var(--color-primary-hover); border-color: var(--color-primary-hover); }
-.sh-btn--quiet { border-color: transparent; background: transparent; color: var(--color-text-muted); }
-.sh-btn--quiet:hover:not(:disabled) { color: var(--color-text); }
-.sh-btn--icon { width: 32px; padding: 0; }
-.sh-btn[data-busy] svg { animation: sh-spin 900ms linear infinite; }
 @keyframes sh-spin { to { transform: rotate(360deg); } }
 .sh-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .sh-pill {
@@ -438,46 +410,6 @@ p.sh-subtle { max-width: 75ch; }
 /* Signal Orange's ink step: #ff5e1a on the page is ~2.9:1, under the 3:1 a focus ring needs (critique 2026-10-08). */
 .sh :is(a, button, summary, input, [tabindex]):focus-visible { outline: 2px solid var(--sh-focus); outline-offset: 2px; }
 /* ---------- toolbar + menu (popover list) */
-.sh-menu { position: relative; display: inline-flex; }
-.sh-menu__list {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: var(--z-overlay);
-  min-width: 200px;
-  max-width: min(320px, calc(100vw - 32px));
-  max-height: 340px;
-  margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  list-style: none;
-  background: var(--color-surface);
-  border: 1px solid var(--sh-hairline);
-  border-radius: var(--radius-md);
-  box-shadow: var(--sh-float);
-  animation: sh-pop 150ms var(--sh-ease);
-}
-.sh-menu__item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--sh-fs-body);
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-.sh-menu__item:hover, .sh-menu__item:focus-visible { background: var(--color-surface-hover); outline: none; }
-.sh-menu__item[aria-checked='true'] { font-weight: var(--font-weight-semibold); }
-.sh-menu__item svg { flex: none; color: var(--color-text-muted); }
-@keyframes sh-pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 /* ---------- content type mark + state badge */
 .sh-type { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--color-text-muted); font-size: var(--sh-fs-small); font-weight: var(--font-weight-medium); white-space: nowrap; }
 .sh-type__dot { width: 8px; height: 8px; flex: none; border-radius: var(--radius-pill); background: var(--sh-color, var(--color-neutral)); }
@@ -519,11 +451,6 @@ p.sh-subtle { max-width: 75ch; }
 /* ---------- deltas */
 /* ---------- drawer (post) and sheet (calendar day): native modal <dialog> */
 /* ---------- confirm dialog */
-.sh-confirm { width: min(440px, 92vw); padding: 20px 24px; border: 1px solid var(--sh-hairline); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); box-shadow: var(--sh-overlay); font-size: var(--sh-fs-body); }
-.sh-confirm::backdrop { background: rgba(23, 23, 23, 0.32); }
-.sh-confirm h2 { margin: 0 0 8px; font-size: var(--sh-fs-section); }
-.sh-confirm p { margin: 0 0 16px; color: var(--color-text-muted); }
-.sh-confirm__actions { display: flex; justify-content: flex-end; gap: 8px; }
 .sh-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* ---------- tables that become stacked rows on a phone (critique 2026-10-08, P1-C) */
 @media (max-width: 720px) {
@@ -533,13 +460,10 @@ p.sh-subtle { max-width: 75ch; }
 }
 /* Bigger hit areas wherever the pointer is a finger. */
 @media (pointer: coarse) {
-  .sh .sh-btn { min-height: 44px; }
   .sh .sh-pill { min-height: 40px; }
 }
 /* ---------- phone */
 @media (max-width: 720px) {
-  .sh-confirm { width: min(440px, calc(100vw - 24px)); }
-  .sh-confirm__actions { flex-wrap: wrap; }
   .sh-picker__day { grid-template-columns: 1fr; }
   .sh-picker__label { padding-top: 0; }
 }
@@ -547,11 +471,9 @@ p.sh-subtle { max-width: 75ch; }
   .sh *, .sh *::before, .sh *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
 /* ---------- slot picker (place / reschedule) */
-.sh-picker { width: min(560px, 94vw); }
 .sh-picker__days { display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow-y: auto; margin-bottom: 16px; }
 .sh-picker__day { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; gap: 8px; }
 .sh-picker__label { padding-top: 5px; color: var(--color-text-muted); font-size: var(--sh-fs-small); font-weight: var(--font-weight-medium); }
-.sh-picker .sh-pill:disabled { opacity: 0.5; cursor: not-allowed; }
 /* ---------- Run now and Settings (Content page) */
 /* Idea queue (pool standard, 2026-10-21): the pool page's drag handle, pin zone and row. */
 /*  ---- from app/social/(hub)/hub-content.css ----  */
@@ -798,8 +720,6 @@ p.sh-subtle { max-width: 75ch; }
 .pl-notes svg { color: var(--pl-orange); margin-top: 3px; }
 .pl-meta { font-size: 12px; color: var(--pl-muted); margin: 8px 0 0; }
 .pl-video { display: block; width: 220px; max-width: 100%; aspect-ratio: 9 / 16; border-radius: var(--pl-r-md); background: #262626; object-fit: contain; }
-.pl-pager img, .pl-pager video { display: block; max-height: 420px; width: auto; max-width: 100%; border-radius: var(--pl-r-md); border: 1px solid var(--pl-hair); }
-.pl-pager__bar { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--pl-muted); font-variant-numeric: tabular-nums; }
 .pl-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .pl-extras { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--pl-hair); }
 /* Toast */
@@ -881,3 +801,24 @@ p.sh-subtle { max-width: 75ch; }
 .pl-tips__try strong { font-weight: 600; }
 .pl-tips__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pl-tips__chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--pl-pill); background: var(--pl-sunken); border: 1px solid var(--pl-hair); font-size: 12px; color: var(--pl-muted); white-space: nowrap; }
+
+/* Restored (migration 2): rules lean-css.mjs dropped because their class names sit inside template-string
+   expressions, which its scan missed (fixed in the script). From the original stylesheets, unchanged. */
+
+.sh-thumb--lg { width: 72px; }
+.sh-actions__note--failed { color: var(--sh-failed-ink); }
+.pl-pinzone.is-active { border-color: var(--pl-orange); background: var(--pl-orange-soft); color: var(--pl-orange-ink); }
+.pl-row.is-leaving { opacity: 0; transform: translateX(12px); }
+.pl-pop svg { animation: pl-pop 360ms var(--pl-ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-row.is-leaving { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-pop svg { animation: none; }
+}
+@keyframes pl-pop { 40% { transform: scale(1.35) rotate(-12deg); } }
+
+.sh-picker { width: min(560px, 94vw); }
+.sh-picker .sh-pill:disabled { opacity: 0.5; cursor: not-allowed; }

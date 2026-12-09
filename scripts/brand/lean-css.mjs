@@ -65,6 +65,12 @@ for (const f of files) {
     for (const p of s.matchAll(/([a-zA-Z_][\w-]*-)\$\{/g)) prefixes.add(p[1]);
   }
 }
+// Quoted strings inside template-string expressions (`x${ok ? '' : ' x--failed'}`) are skipped by the scan above,
+// which reads a template literal whole: read every single- and double-quoted string once more.
+for (const f of files) {
+  const text = readFileSync(f, 'utf8');
+  for (const m of text.matchAll(/'([^'\n]*)'|"([^"\n]*)"/g)) for (const t of (m[1] ?? m[2] ?? '').split(/\s+/)) if (/^[a-zA-Z_][\w-]*$/.test(t)) names.add(t);
+}
 const used = (cls) => names.has(cls) || [...prefixes].some((p) => cls.startsWith(p));
 
 // 3. Keep the rules those classes can match, in order.

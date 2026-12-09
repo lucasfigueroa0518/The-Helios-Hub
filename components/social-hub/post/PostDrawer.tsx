@@ -1,17 +1,20 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Maximize2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
+
+import { Button } from '@/components/ui/Button';
 
 /**
  * A post over the list it was opened from (REVISIONS G10). It's an
- * intercepted route, so the list behind stays mounted and keeps its scroll;
- * the URL is the post's own and survives a refresh as the full page. A
+ * intercepted route, so the list behind stays mounted and keeps its scroll.
+ * Posts open here only (migration 3): a refresh or shared link comes back to
+ * the list with the drawer open (OpenPostFromQuery). A
  * native modal <dialog> traps focus and closes on Escape; closing goes back,
  * and focus returns to the row that opened it.
  */
-export function PostDrawer({ title, crumbs, fullHref, children }: { title: string; crumbs: ReactNode; fullHref: string; children: ReactNode }) {
+export function PostDrawer({ title, crumbs, children }: { title: string; crumbs: ReactNode; children: ReactNode }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   // In a ref, not the effect: StrictMode runs the effect twice, and the second
@@ -39,7 +42,7 @@ export function PostDrawer({ title, crumbs, fullHref, children }: { title: strin
   return (
     <dialog
       ref={dialog}
-      className="sh-drawer"
+      className="hx sh-drawer sh-drawer--post"
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
@@ -53,15 +56,9 @@ export function PostDrawer({ title, crumbs, fullHref, children }: { title: strin
         <div className="sh-drawer__bar">
           <div className="sh-drawer__crumbs">{crumbs}</div>
           <div className="sh-drawer__tools">
-            {/* A plain link: a soft one would be intercepted into the drawer again. */}
-            <a href={fullHref} className="sh-btn sh-btn--quiet" title="Open as a page">
-              <Maximize2 size={14} aria-hidden="true" />
-              <span className="sh-drawer__tool-label">Open as a page</span>
-            </a>
-            <button type="button" className="sh-btn" onClick={close} data-autofocus>
-              <X size={14} aria-hidden="true" />
+            <Button icon={X} onClick={close} data-autofocus>
               Close
-            </button>
+            </Button>
           </div>
         </div>
         <div className="sh-drawer__body">{children}</div>

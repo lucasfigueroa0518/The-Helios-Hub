@@ -20,7 +20,7 @@ import { verticalInfo } from '@/lib/social-hub/verticals';
  * Pure display: the writes (Run now, Make it, the Settings tab) arrive from outside the read-only hub code, as
  * `headerActions`, `make` and `settings`.
  */
-export function TypeHub({ model, title, headerActions, progress, nav, make, generate, pool, readOnly = false, postExtras, ideaExtras, settings, initialTab, fullPostBase = '/social' }: {
+export function TypeHub({ model, title, headerActions, progress, nav, make, generate, pool, readOnly = false, postExtras, ideaExtras, settings, initialTab }: {
   model: TypeHubModel;
   title: string;
   headerActions?: ReactNode;
@@ -43,8 +43,6 @@ export function TypeHub({ model, title, headerActions, progress, nav, make, gene
   settings?: ReactNode;
   /** The pool tab shown first (`?tab=settings`). */
   initialTab?: PoolTab;
-  /** Where "Open the full post" goes: the hub (live) or its preview mirror. */
-  fullPostBase?: string;
 }) {
   const info = verticalInfo(model.vertical);
   const config = TYPE_CONFIG[model.vertical];
@@ -76,8 +74,6 @@ export function TypeHub({ model, title, headerActions, progress, nav, make, gene
           progress={progress}
           settings={readOnly ? undefined : settings}
           initialTab={initialTab}
-          fullPostBase={fullPostBase}
-          fromPath={info.href}
         />
       </div>
     </div>

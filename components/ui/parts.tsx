@@ -4,32 +4,12 @@
  */
 import clsx from 'clsx';
 import { CircleAlert, CircleCheck, Clock, Hand, Inbox, LoaderCircle, type LucideIcon } from 'lucide-react';
-import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import type { CSSProperties, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
 
 import { tokens } from '@/brand/tokens';
 
-/* ---------- Button ---------- */
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost';
-  size?: 'md' | 'sm' | 'icon';
-  icon?: LucideIcon;
-  /** Shows a spinner and blocks clicks while an action runs. */
-  loading?: boolean;
-};
-export function Button({ variant = 'secondary', size = 'md', icon: Icon, loading, className, children, disabled, type = 'button', ...rest }: ButtonProps) {
-  return (
-    <button
-      type={type}
-      className={clsx('hx-btn', variant !== 'secondary' && `hx-btn--${variant}`, size !== 'md' && `hx-btn--${size}`, className)}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
-      {...rest}
-    >
-      {loading ? <LoaderCircle className="hx-spin" aria-hidden="true" /> : Icon ? <Icon aria-hidden="true" /> : null}
-      {children}
-    </button>
-  );
-}
+/* ---------- Button: its own file (ActionBar ships it without the rest of this file) ---------- */
+export { Button } from './Button';
 
 /* ---------- State badge (loud only when urgent) ---------- */
 export type BadgeState = 'needs' | 'making' | 'scheduled' | 'published' | 'idea' | 'failed';
@@ -123,19 +103,8 @@ export function NumberTile({ label, value, delta, up, trend }: { label: string; 
   );
 }
 
-/* ---------- Menu (with icons) ---------- */
-export function Menu({ children, label }: { children: ReactNode; label: string }) {
-  return <div className="hx-menu" role="menu" aria-label={label}>{children}</div>;
-}
-export function MenuItem({ icon: Icon, danger, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { icon?: LucideIcon; danger?: boolean; 'data-state'?: string }) {
-  return (
-    <button type="button" role="menuitem" className={clsx('hx-menu__item', danger && 'hx-menu__item--danger')} {...rest}>
-      {Icon ? <Icon aria-hidden="true" /> : null}
-      {children}
-    </button>
-  );
-}
-export const MenuSeparator = () => <div className="hx-menu__sep" role="separator" />;
+/* ---------- Menu (with icons): its own file, like Button ---------- */
+export { Menu, MenuItem, MenuSeparator } from './Menu';
 
 /* ---------- Toast (dark) ---------- */
 export function Toast({ children, action, onAction }: { children: ReactNode; action?: string; onAction?: () => void }) {

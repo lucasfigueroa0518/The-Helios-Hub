@@ -175,12 +175,32 @@ textarea.hx-input { height: auto; min-height: 84px; padding: 9px 12px; resize: v
 .hx-confirm-anchor--end > .hx-confirm { left: auto; right: 0; }
 .hx-confirm::before { content: ''; position: absolute; top: -5px; left: 22px; width: 10px; height: 10px; transform: rotate(45deg); background: var(--hx-color-surface-float); box-shadow: -1px -1px 0 rgba(17, 17, 26, 0.06); }
 .hx-confirm-anchor--end > .hx-confirm::before { left: auto; right: 22px; }
+/* Inside a scrolling strip (Today's cards, the calendar board) the card would be clipped: it floats fixed at the
+   button instead. The bar sets --hx-float-top and one of --hx-float-left / --hx-float-right (ActionBar). */
+.hx-confirm-anchor--float > .hx-confirm { position: fixed; top: var(--hx-float-top); left: var(--hx-float-left, auto); right: var(--hx-float-right, auto); z-index: 40; }
 .hx-confirm__q { margin: 0; font-weight: var(--hx-weight-semibold); }
 .hx-meter { display: grid; gap: 5px; font-size: var(--hx-size-label); color: var(--hx-color-muted); font-variant-numeric: tabular-nums; }
 .hx-meter__bar { position: relative; display: block; height: 4px; overflow: hidden; border-radius: 2px; background: var(--hx-color-track); }
 .hx-meter__bar::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--hx-meter-spent); border-radius: 2px; background: var(--hx-color-ink); }
 .hx-meter__bar::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--hx-meter-spent); width: var(--hx-meter-cost); background: var(--hx-color-orange); }
 .hx-confirm__acts { display: flex; gap: 6px; }
+.hx-confirm:has(.hx-confirm__note) { width: 320px; }
+.hx-confirm__note { margin: 0; color: var(--hx-color-muted); font-size: var(--hx-size-small); text-wrap: pretty; }
+
+/* ---------- Popover: a menu that opens from a button (ActionBar's More) ---------- */
+.hx-pop { position: relative; display: inline-flex; }
+.hx-pop > .hx-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; animation: hx-pop var(--hx-motion-base) var(--hx-motion-ease); }
+.hx-pop--left > .hx-menu { right: auto; left: 0; }
+
+/* ---------- Dialog: a choice that needs the whole card (the slot picker); yes/no uses the confirm card ---------- */
+.hx-dialog {
+  width: min(520px, calc(100vw - 24px)); padding: 18px; border: 0; border-radius: var(--hx-radius-panel);
+  background: var(--hx-color-surface-float); color: var(--hx-color-ink); box-shadow: var(--hx-shadow-float);
+}
+.hx-dialog::backdrop { background: var(--hx-color-scrim); }
+.hx-dialog__title { margin: 0 0 4px; font-size: var(--hx-size-body); font-weight: var(--hx-weight-semibold); }
+.hx-dialog__note { margin: 0 0 14px; color: var(--hx-color-muted); font-size: var(--hx-size-small); }
+.hx-dialog__acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 16px; }
 
 /* ---------- Empty, loading, error ---------- */
 .hx-empty { display: grid; justify-items: center; gap: 6px; padding: 32px 16px; text-align: center; font-size: var(--hx-size-small); color: var(--hx-color-muted); }
@@ -296,7 +316,7 @@ textarea.hx-input { height: auto; min-height: 84px; padding: 9px 12px; resize: v
 @keyframes hx-sheen { to { background-position: -150% 0; } }
 @keyframes hx-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
-  .hx-spin, .hx-pulse, .hx-sheen, .hx-ghost--making, .hx-confirm { animation: none; }
+  .hx-spin, .hx-pulse, .hx-sheen, .hx-ghost--making, .hx-confirm, .hx-pop > .hx-menu { animation: none; }
   .hx-btn, .hx-seg__opt, .hx-row, .hx-media__track, .hx-input { transition: none; }
 }
 

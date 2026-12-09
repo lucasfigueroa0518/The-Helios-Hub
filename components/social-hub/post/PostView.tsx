@@ -1,10 +1,10 @@
 import { ArrowUpRight } from 'lucide-react';
 
 import { ActionBar } from '@/components/social-hub/house/ActionBar';
-import { MediaPreview } from '@/components/social-hub/MediaPreview';
 import { MetricChart } from '@/components/social-hub/MetricChart';
 import { RevisionBox } from '@/components/social-hub/post/RevisionBox';
-import { StateBadge, TypeMark } from '@/components/social-hub/ui/marks';
+import { fromHubMedia, MediaSpread } from '@/components/ui/media-base';
+import { Badge, type BadgeState, TypeMark } from '@/components/ui/parts';
 import { lockReason, revisionRefs } from '@/lib/revisions/box-state';
 import { formatUsd, perDollar } from '@/lib/social-hub/cost';
 import type { HubDataset } from '@/lib/social-hub/dataset';
@@ -14,6 +14,7 @@ import { sourceDomain } from '@/lib/social-hub/sources';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { displayName, when, whenInline } from '@/lib/social-hub/views/format';
 import type { Offerer } from '@/lib/social-hub/views/offer';
+import type { PostState } from '@/lib/social-hub/views/state';
 import { typicalCurve, vsTypical } from '@/lib/social-hub/views/typical';
 import type { HubPost, MetaGroup, MetricKey } from '@/lib/social-hub/types';
 
@@ -28,10 +29,23 @@ const KEY_METRICS: Record<HubPost['format'], MetricKey[]> = {
 
 const EMPTY = new Set(['', '—', '-', 'n/a', 'null', 'undefined']);
 
+/** The hub's post state → the badge part: loud only for Needs you and Failed (pick 11, F); the rest quiet. */
+function badgeOf(state: PostState): BadgeState {
+  if (state.tone === 'needs') return 'needs';
+  if (state.tone === 'failed') return 'failed';
+  if (state.id === 'in_production' || state.id === 'posting') return 'making';
+  if (state.id === 'scheduled' || state.id === 'slot_booked') return 'scheduled';
+  if (state.id === 'published') return 'published';
+  return 'idea';
+}
+
 /**
- * One post (BRIEFS.md §4), the same in the drawer and on its own page: its
+ * One post (BRIEFS.md §4), as the drawer and the side panel show it: its
  * state and what to do about it first, then the media, then its numbers
- * against what's typical for its type, then the history.
+ * against what's typical for its type, then the history. On the design system
+ * (planning/Design System/migration-02-opened-post.md): type dot, quiet badge,
+ * every slide side by side, the ghost title before media exists. Styles:
+ * app/social/(hub)/post-view.css, loaded only by the post page and the drawer.
  */
 export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; dataset: HubDataset }) {
   const { state, menu } = o.offer(post);
@@ -53,11 +67,11 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
   }));
 
   return (
-    <article className="sh-post" aria-labelledby={`post-${post.id}`}>
+    <article className="hx sh-post" aria-labelledby={`post-${post.id}`}>
       <header className="sh-post__head">
         <div className="sh-post__tags">
-          <TypeMark vertical={post.vertical} />
-          <StateBadge state={state} />
+          <TypeMark type={post.vertical} label={info.label} />
+          <Badge state={badgeOf(state)}>{state.label}</Badge>
         </div>
         <h2 className="sh-post__title" id={`post-${post.id}`}>{displayName(post)}</h2>
         <p className="sh-post__when">
@@ -65,7 +79,7 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
           {post.slot ? ` · ${post.slot.label}` : ''}
         </p>
         {state.line && state.id !== 'published' ? <p className={`sh-post__state${state.tone === 'failed' ? ' sh-post__state--failed' : ''}`}>{state.line}</p> : null}
-        <ActionBar menu={menu} />
+        <ActionBar menu={menu} align="start" />
         <p className="sh-post__links">
           {post.permalink ? <a className="sh-out" href={post.permalink} target="_blank" rel="noreferrer">Open on Instagram <ArrowUpRight size={14} aria-hidden="true" /></a> : null}
           {/* One way out to the type's own page: skip this when the actions already link there. */}
@@ -73,8 +87,11 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
         </p>
       </header>
 
+      <div className="sh-post__body">
       <section className="sh-post__media" aria-label="Media">
-        <MediaPreview media={post.media} title={displayName(post)} />
+        <MediaSpread media={fromHubMedia(post.media, { making: state.id === 'in_production', failed: state.tone === 'failed' })} shape={post.format === 'feed' ? 'feed' : 'tall'} title={displayName(post)} />
+        {post.media.kind === 'slides' && post.media.slides.some((sl) => !sl.src) ? <p className="sh-subtle">Slide outline from the stored post.</p> : null}
+        {post.media.kind === 'none' && post.media.note ? <p className="sh-subtle">{post.media.note}</p> : null}
       </section>
 
       {/* Targeted Revisions: fix one part in your own words. Not rendered at all while the `revise` flag is off. */}
@@ -189,6 +206,7 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
             </ul>
           </details>
         ) : null}
+      </div>
       </div>
     </article>
   );
