@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Notes Tip Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=Roboto:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1112; --panel: #181b1d; --line: #2a2f33; --ink: #eef1f2; --muted: #9aa3a8;
+    --orange: #ff6b1a; --green: #2fbf71; --chip: #22272a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 Roboto, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; flex-wrap: wrap; }
+  header h1 { font: 800 18px/1 Archivo, system-ui, sans-serif; font-stretch: 125%; margin: 0; letter-spacing: .2px; }
+  .bar { flex: 1; min-width: 160px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--orange); width: 0; transition: width .25s; }
+  .count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tabs { display: flex; gap: 6px; }
+  .tab { background: var(--chip); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .tab.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 60px; }
+  .rate { display: grid; grid-template-columns: minmax(280px, 430px) 1fr; gap: 32px; align-items: start; }
+  @media (max-width: 820px) { .rate { grid-template-columns: 1fr; } }
+
+  /* The slide, as it posts: a photo behind, the value headline large, one plain body line. */
+  .slide { position: relative; aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+  .slide .photo { position: absolute; inset: 0; }
+  .slide .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05) 0%, rgba(0,0,0,.25) 40%, rgba(0,0,0,.78) 100%); }
+  .slide .txt { position: absolute; left: 7%; right: 7%; bottom: 8%; }
+  .slide .num { position: absolute; top: 6%; left: 7%; font: 600 22px/1 Caveat, cursive; color: #fff; opacity: .9; }
+  .slide h2 { margin: 0 0 14px; font: 800 30px/1.08 Archivo, system-ui, sans-serif; font-stretch: 125%; color: #fff; text-wrap: balance; }
+  .slide h2 u { text-decoration: none; background: linear-gradient(var(--orange), var(--orange)) 0 92% / 100% 5px no-repeat; }
+  .slide p { margin: 0; font: 400 16px/1.42 Roboto, system-ui, sans-serif; color: rgba(255,255,255,.92); }
+
+  .cap { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 13.5px; color: var(--ink); }
+  .cap b { display: block; font: 700 11px/1.2 Roboto, system-ui, sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+  .cap span.none { color: var(--muted); font-style: italic; }
+  .side h3 { margin: 0 0 4px; font: 700 13px/1.2 Roboto, system-ui, sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin: 10px 0 6px; }
+  .scale button { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font: 800 18px/1 Archivo, system-ui, sans-serif; font-stretch: 110%; transition: transform .08s, background .15s; }
+  .scale button:hover { transform: translateY(-2px); border-color: var(--muted); }
+  .scale button.on { background: var(--orange); border-color: var(--orange); color: #111; }
+  .anchors { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-bottom: 18px; }
+  textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; }
+  .nav { display: flex; gap: 8px; margin: 14px 0 22px; flex-wrap: wrap; }
+  .btn { background: var(--chip); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; }
+  .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
+  .keys { color: var(--muted); font-size: 12px; }
+  .details { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--panel); }
+  .details.hidden .rows { display: none; }
+  .details .rows div { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .details .rows div:last-child { border-bottom: 0; }
+  .details .rows b { width: 110px; flex: none; color: var(--muted); font-weight: 500; }
+  .details .rows a { color: var(--orange); word-break: break-all; }
+  .details .lock { color: var(--muted); font-size: 13px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--chip); border: 1px solid var(--line); }
+  .pill.new { border-color: var(--green); color: var(--green); }
+  label.chk { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; margin-top: 12px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .card { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-height: 108px; display: flex; flex-direction: column; gap: 8px; }
+  .card:hover { border-color: var(--muted); }
+  .card .h { font: 700 14px/1.25 Archivo, system-ui, sans-serif; font-stretch: 110%; }
+  .card .r { margin-top: auto; display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+  .card .r b { color: var(--orange); font: 800 16px/1 Archivo, system-ui, sans-serif; }
+
+  .res h2 { font: 800 20px/1.2 Archivo, system-ui, sans-serif; font-stretch: 120%; margin: 8px 0 12px; }
+  .res .note { color: var(--muted); margin: 0 0 18px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 26px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-weight: 500; }
+  td.bar2 { width: 40%; }
+  td.bar2 i { display: block; height: 8px; border-radius: 4px; background: var(--orange); }
+  .exp { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 22px; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Field Notes tip lab · batch 5 (seven kinds, fresh tips)</h1>
+  <div class="bar"><i id="bar"></i></div>
+  <span class="count" id="count"></span>
+  <div class="tabs">
+    <button class="tab on" data-view="rate">Rate</button>
+    <button class="tab" data-view="all">All 20</button>
+    <button class="tab" data-view="res">Results</button>
+  </div>
+</header>
+<main>
+  <section id="view-rate" class="rate">
+    <div class="left">
+    <div class="slide" id="slide">
+      <div class="photo" id="photo"></div><div class="shade"></div>
+      <div class="num" id="num"></div>
+      <div class="txt"><h2 id="hl"></h2><p id="body"></p></div>
+    </div>
+    <div class="cap"><b>In the caption · Try it</b><span id="try"></span></div>
+    </div>
+    <div class="side">
+      <h3>How good is this tip for a Field Notes post?</h3>
+      <div class="scale" id="scale"></div>
+      <div class="anchors"><span>1 never post</span><span>5 filler</span><span>10 must post</span></div>
+      <textarea id="note" placeholder="Optional: why? (what makes it good or bad)"></textarea>
+      <div class="nav">
+        <button class="btn" id="prev">← Back</button>
+        <button class="btn primary" id="next">Next →</button>
+        <button class="btn" id="nextOpen">Next unrated</button>
+      </div>
+      <div class="keys">Keys: 1–9, 0 = 10, ← →, N = note</div>
+      <div class="details hidden" id="details" style="margin-top:18px">
+        <h3>Behind this tip</h3>
+        <div class="lock" id="lock">Rate it first: the source and the scorer's number show after, so they don't sway you.</div>
+        <div class="rows" id="rows"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="peek"> Show source details before rating</label>
+    </div>
+  </section>
+  <section id="view-all" hidden><div class="grid" id="grid"></div></section>
+  <section id="view-res" class="res" hidden></section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const IDEAS = [{"id": "p1-t1", "headline": "Turn four pixel art views into a spinning fake-3D sprite", "body": "Hand your AI assistant top, side, front and back pixel art views, and the danielwh2/sprite-stacking add-on stacks flat layers into a sprite.", "tryIt": "Ask your agent: \"Make a rotatable pixel art car.\"", "thin": false, "source": "GitHub: new agent-skills repos", "newSource": false, "sourceTitle": "danielwh2/sprite-stacking", "url": "https://github.com/danielwh2/sprite-stacking", "leaf": "skill", "want": "faster", "score": 0.8728571428571428, "answers": {"about_ai": 0.87, "us_reader": 0.98, "free_to_use": 0.98, "maker_use": 0.71, "value": 0.81, "lesser_known": 0.87, "concrete_result": 0.94, "single_subject": 0.98, "past_basics": 0.95, "for_professional": 0.79, "for_hobbyist": 0.84, "for_personal": 0.2, "for_builder": 0.83, "new_enough": 0.94, "leaf": 1, "want": 0.4, "tier": 0.96}, "rank": 1, "of": 131, "postInfo": "post 1 (Writer, Editor, fact check, gates)", "name": "danielwh2/sprite-stacking", "key": "https://github.com/danielwh2/sprite-stacking", "risk": null, "published": null}, {"id": "p1-t2", "headline": "Make AI-written text read like a careful person wrote it", "body": "Dodaios/ste80-humanizer is an add-on for AI assistants. It strips 26 chatbot habits like \"Great question!\", then rewrites the text in short, one-idea sentences without changing what it says.", "tryIt": "", "thin": false, "source": "GitHub: new agent-skills repos", "newSource": false, "sourceTitle": "Dodaios/ste80-humanizer", "url": "https://github.com/dodaios/ste80-humanizer", "leaf": "skill", "want": "better", "score": 0.8523809523809524, "answers": {"about_ai": 0.99, "us_reader": 0.96, "free_to_use": 0.98, "maker_use": 0.84, "value": 0.74, "lesser_known": 0.78, "concrete_result": 0.84, "single_subject": 0.98, "past_basics": 0.95, "for_professional": 0.87, "for_hobbyist": 0.7, "for_personal": 0.58, "for_builder": 0.85, "new_enough": 0.95, "leaf": 1, "want": 0.99, "tier": 0.92}, "rank": 2, "of": 131, "postInfo": "post 1 (Writer, Editor, fact check, gates)", "name": "Dodaios/ste80-humanizer", "key": "https://github.com/dodaios/ste80-humanizer", "risk": null, "published": null}, {"id": "p1-t3", "headline": "A free, open-source alternative to CapCut and Claude Motion", "body": "Upload a reference video or paste a social video link, and nexu-io/openmotion rebuilds it with your brand kit as editable motion graphics. Export MP4s for YouTube, Reels and TikTok.", "tryIt": "Use OpenMotion to connect Cloud MCP, then help me make a video.", "thin": false, "source": "GitHub: AI alternatives", "newSource": true, "sourceTitle": "nexu-io/openmotion", "url": "https://github.com/nexu-io/openmotion", "leaf": "repo_free_alternative", "want": "cheaper", "score": 0.8500000000000001, "answers": {"about_ai": 0.98, "us_reader": 0.94, "free_to_use": 0.97, "maker_use": 0.92, "value": 0.73, "lesser_known": 0.89, "concrete_result": 0.69, "single_subject": 0.96, "past_basics": 0.86, "for_professional": 0.84, "for_hobbyist": 0.85, "for_personal": 0.37, "for_builder": 0.86, "new_enough": 0.95, "leaf": 0.9, "want": 0.34, "tier": 0.92}, "rank": 3, "of": 131, "postInfo": "post 1 (Writer, Editor, fact check, gates)", "name": "nexu-io/openmotion", "key": "https://github.com/nexu-io/openmotion", "risk": null, "published": null}, {"id": "p1-t4", "headline": "Add 3 things so your AI Skill gives consistent results", "body": "A Skill is a set of reusable instructions your AI follows. Jeff Su says each one needs an output template, clear rules for when to run, and a worked example.", "tryIt": "", "thin": false, "source": "Jeff Su", "newSource": false, "sourceTitle": "How to Create Reliable AI Skills: 3 Essential Tips", "url": "https://jeffsu.org/newsletter-270", "leaf": "llm_app_feature", "want": "better", "score": 0.7728571428571429, "answers": {"about_ai": 0.99, "us_reader": 0.96, "free_to_use": 0.74, "maker_use": 0.87, "value": 0.83, "lesser_known": 0.41, "concrete_result": 0.94, "single_subject": 0.84, "past_basics": 0.92, "for_professional": 0.93, "for_hobbyist": 0.67, "for_personal": 0.75, "for_builder": 0.84, "new_enough": 0.69, "leaf": 0.33, "want": 1, "tier": 0.96}, "rank": 4, "of": 131, "postInfo": "post 1 (Writer, Editor, fact check, gates)", "name": "Reliable AI Skills: 3 Essential Tips", "key": "https://jeffsu.org/newsletter-270", "risk": null, "published": null}, {"id": "p1-t5", "headline": "Ask your AI for a market brief in one prompt", "body": "Plug 39 market tools into AI assistants with atilaahmettaner/tradingview-mcp, covering stocks, crypto, forex and futures. Self-hosting is free; hosted from $9 a month.", "tryIt": "In Claude, Cursor or Grok, add `https://mcp.tradingmcp.ai/mcp` as a connector and sign in, then ask \"give me this morning's market brief\"", "thin": false, "source": "GitHub: mcp-server topic", "newSource": false, "sourceTitle": "atilaahmettaner/tradingview-mcp", "url": "https://github.com/atilaahmettaner/tradingview-mcp", "leaf": "repo_mcp", "want": "faster", "score": 0.7709523809523811, "answers": {"about_ai": 0.96, "us_reader": 0.95, "free_to_use": 0.97, "maker_use": 0.31, "value": 0.76, "lesser_known": 0.87, "concrete_result": 0.87, "single_subject": 0.95, "past_basics": 0.88, "for_professional": 0.75, "for_hobbyist": 0.81, "for_personal": 0.3, "for_builder": 0.9, "new_enough": 0.95, "leaf": 0.99, "want": 0.44, "tier": 0.88}, "rank": 5, "of": 131, "postInfo": "post 1 (Writer, Editor, fact check, gates)", "name": "atilaahmettaner/tradingview-mcp", "key": "https://github.com/atilaahmettaner/tradingview-mcp", "risk": null, "published": null}, {"id": "p2-t1", "headline": "Teach your AI once how you organize Notion", "body": "Your AI reads a written rulebook in every new chat, so you stop re-explaining how you like tasks, notes and projects set up in Notion.", "tryIt": "Download the starter Google Doc as a Markdown file. Move it into a folder called “`Notion Ops`.” Connect Notion to your AI assistant and give it access to that folder.", "thin": false, "source": "Jeff Su", "newSource": false, "sourceTitle": "Notion + AI: Manage Your Workspace with ChatGPT and Claude", "url": "https://jeffsu.org/notion-ai-workflow-guide", "leaf": "technique", "want": "faster", "score": 0.7652380952380953, "answers": {"about_ai": 0.98, "us_reader": 0.96, "free_to_use": 0.65, "maker_use": 0.91, "value": 0.8, "lesser_known": 0.55, "concrete_result": 0.92, "single_subject": 0.88, "past_basics": 0.92, "for_professional": 0.93, "for_hobbyist": 0.78, "for_personal": 0.57, "for_builder": 0.74, "new_enough": 0.71, "leaf": 0.5, "want": 0.61, "tier": 0.14}, "rank": 6, "of": 131, "postInfo": "post 2 (Writer, Editor, fact check, gates)", "name": "Notion preferences starter kit", "key": "https://jeffsu.org/notion-ai-workflow-guide", "risk": null, "published": null}, {"id": "p2-t2", "headline": "Get database answers your AI has checked first", "body": "Claude, ChatGPT and other assistants can use gogoymh/auto-ontology-mcp to check the database queries they write before answering. No API key needed.", "tryIt": "", "thin": false, "source": "GitHub: new mcp-server repos", "newSource": false, "sourceTitle": "gogoymh/auto-ontology-mcp", "url": "https://github.com/gogoymh/auto-ontology-mcp", "leaf": "repo_mcp", "want": "better", "score": 0.7533333333333333, "answers": {"about_ai": 0.98, "us_reader": 0.97, "free_to_use": 0.98, "maker_use": 0.42, "value": 0.83, "lesser_known": 0.9, "concrete_result": 0.56, "single_subject": 0.96, "past_basics": 0.95, "for_professional": 0.88, "for_hobbyist": 0.84, "for_personal": 0.6, "for_builder": 0.88, "new_enough": 0.96, "leaf": 0.98, "want": 0.98, "tier": 0.98}, "rank": 7, "of": 131, "postInfo": "post 2 (Writer, Editor, fact check, gates)", "name": "gogoymh/auto-ontology-mcp", "key": "https://github.com/gogoymh/auto-ontology-mcp", "risk": null, "published": null}, {"id": "p2-t3", "headline": "Turn any idea or plan into an interactive diagram", "body": "Tell your AI agent your idea or plan. tt-a1i/archify, free and open source, turns it into an interactive page you can explore and share. 130K+ installs.", "tryIt": "", "thin": false, "source": "GitHub: claude-skills topic", "newSource": true, "sourceTitle": "tt-a1i/archify", "url": "https://github.com/tt-a1i/archify", "leaf": "skill", "want": "newly_possible", "score": 0.7528571428571429, "answers": {"about_ai": 0.99, "us_reader": 0.93, "free_to_use": 0.98, "maker_use": 0.28, "value": 0.78, "lesser_known": 0.83, "concrete_result": 0.8, "single_subject": 0.97, "past_basics": 0.86, "for_professional": 0.9, "for_hobbyist": 0.81, "for_personal": 0.41, "for_builder": 0.85, "new_enough": 0.95, "leaf": 0.97, "want": 0.4, "tier": 0.92}, "rank": 8, "of": 131, "postInfo": "post 2 (Writer, Editor, fact check, gates)", "name": "tt-a1i/archify", "key": "https://github.com/tt-a1i/archify", "risk": null, "published": null}, {"id": "p2-t4", "headline": "Update one file and every AI Skill follows it", "body": "A Skill is a set of reusable instructions your AI follows for one task. Put shared rules, like your writing style, in one text file and tell each Skill to read it.", "tryIt": "", "thin": false, "source": "Jeff Su", "newSource": false, "sourceTitle": "How to Reuse Instructions Across AI Skills", "url": "https://jeffsu.org/newsletter-273", "leaf": "technique", "want": "faster", "score": 0.7461904761904761, "answers": {"about_ai": 0.99, "us_reader": 0.95, "free_to_use": 0.61, "maker_use": 0.88, "value": 0.84, "lesser_known": 0.51, "concrete_result": 0.9, "single_subject": 0.84, "past_basics": 0.91, "for_professional": 0.93, "for_hobbyist": 0.63, "for_personal": 0.7, "for_builder": 0.89, "new_enough": 0.95, "leaf": 0.31, "want": 0.99, "tier": 0.3}, "rank": 9, "of": 131, "postInfo": "post 2 (Writer, Editor, fact check, gates)", "name": "Reuse Instructions Across AI Skills", "key": "https://jeffsu.org/newsletter-273", "risk": null, "published": null}, {"id": "p2-t5", "headline": "Clone voices and dub videos in 646 languages", "body": "Runs fully on your own device. debpalash/VoiceStudio is an open-source alternative to ElevenLabs that also designs voices, dictates, transcribes speech and creates audiobooks.", "tryIt": "", "thin": false, "source": "GitHub: AI alternatives", "newSource": true, "sourceTitle": "debpalash/VoiceStudio", "url": "https://github.com/debpalash/voicestudio", "leaf": "repo_free_alternative", "want": "newly_possible", "score": 0.7257142857142856, "answers": {"about_ai": 0.99, "us_reader": 0.93, "free_to_use": 0.95, "maker_use": 0.93, "value": 0.58, "lesser_known": 0.74, "concrete_result": 0.32, "single_subject": 0.95, "past_basics": 0.64, "for_professional": 0.87, "for_hobbyist": 0.8, "for_personal": 0.69, "for_builder": 0.79, "new_enough": 0.95, "leaf": 0.92, "want": 0.35, "tier": 0.26}, "rank": 10, "of": 131, "postInfo": "post 2 (Writer, Editor, fact check, gates)", "name": "debpalash/VoiceStudio", "key": "https://github.com/debpalash/voicestudio", "risk": null, "published": null}, {"id": "p3-t1", "headline": "Your corrections to AI show which mistakes keep repeating", "body": "The /find-repeats skill scans your past messages, finds corrections you keep repeating and returns 3 ready-to-paste rule changes. It edits none of your files. Get it via the Prosper newsletter.", "tryIt": "", "thin": false, "source": "Prosper", "newSource": false, "sourceTitle": "Every AI Mistake Is Free Data. Most People Throw It Away", "url": "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data", "leaf": "skill", "want": "better", "score": 0.7166666666666667, "answers": {"about_ai": 0.98, "us_reader": 0.94, "free_to_use": 0.73, "maker_use": 0.7, "value": 0.78, "lesser_known": 0.61, "concrete_result": 0.73, "single_subject": 0.88, "past_basics": 0.93, "for_professional": 0.89, "for_hobbyist": 0.73, "for_personal": 0.63, "for_builder": 0.82, "new_enough": 0.53, "leaf": 0.84, "want": 0.96, "tier": 0.42}, "rank": 11, "of": 131, "postInfo": "post 3 (Writer, Editor, fact check, gates)", "name": "/find-repeats", "key": "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data", "risk": null, "published": null}, {"id": "p3-t2", "headline": "Give your coding AI a plan step and a separate reviewer", "body": "boshu2/agentops is a kit of files that teach a coding AI habits like planning first and getting a fresh review. Measured with Claude Code; also installs in Codex and Cursor, where it's untested.", "tryIt": "`npx skills@latest add boshu2/agentops -g -a cursor opencode -y`", "thin": false, "source": "GitHub: claude-skills topic", "newSource": true, "sourceTitle": "boshu2/agentops", "url": "https://github.com/boshu2/agentops", "leaf": "skill", "want": "better", "score": 0.7119047619047619, "answers": {"about_ai": 0.99, "us_reader": 0.98, "free_to_use": 0.97, "maker_use": 0.04, "value": 0.75, "lesser_known": 0.91, "concrete_result": 0.81, "single_subject": 0.92, "past_basics": 0.96, "for_professional": 0.92, "for_hobbyist": 0.81, "for_personal": 0.16, "for_builder": 0.87, "new_enough": 0.97, "leaf": 0.5, "want": 0.92, "tier": 0.98}, "rank": 12, "of": 131, "postInfo": "post 3 (Writer, Editor, fact check, gates)", "name": "boshu2/agentops", "key": "https://github.com/boshu2/agentops", "risk": null, "published": null}, {"id": "p3-t3", "headline": "Let AI do server work while you watch and say no", "body": "With bvisible/mcp-ssh-manager, assistants can run commands and move files on your servers, with your approval and a live record of everything. Desktop app for Mac, Windows and Linux.", "tryIt": "", "thin": false, "source": "GitHub: openai-codex topic", "newSource": false, "sourceTitle": "bvisible/mcp-ssh-manager", "url": "https://github.com/bvisible/mcp-ssh-manager", "leaf": "repo_mcp", "want": "newly_possible", "score": 0.7114285714285714, "answers": {"about_ai": 0.94, "us_reader": 0.98, "free_to_use": 0.94, "maker_use": 0.03, "value": 0.83, "lesser_known": 0.86, "concrete_result": 0.82, "single_subject": 0.98, "past_basics": 0.96, "for_professional": 0.93, "for_hobbyist": 0.84, "for_personal": 0.15, "for_builder": 0.9, "new_enough": 0.96, "leaf": 0.99, "want": 0.3, "tier": 0.98}, "rank": 13, "of": 131, "postInfo": "post 3 (Writer, Editor, fact check, gates)", "name": "bvisible/mcp-ssh-manager", "key": "https://github.com/bvisible/mcp-ssh-manager", "risk": null, "published": null}, {"id": "p3-t4", "headline": "New AI tool connections stay locked until you approve them", "body": "smart-mcp-proxy/mcpproxy-go sits between your AI agent and its add-on tools. One program runs on Mac, Windows and Linux, with a web dashboard built in.", "tryIt": "", "thin": false, "source": "GitHub: local-first AI apps", "newSource": true, "sourceTitle": "smart-mcp-proxy/mcpproxy-go", "url": "https://github.com/smart-mcp-proxy/mcpproxy-go", "leaf": "repo_mcp", "want": "newly_possible", "score": 0.7071428571428571, "answers": {"about_ai": 0.96, "us_reader": 0.96, "free_to_use": 0.94, "maker_use": 0.08, "value": 0.74, "lesser_known": 0.87, "concrete_result": 0.83, "single_subject": 0.96, "past_basics": 0.94, "for_professional": 0.82, "for_hobbyist": 0.78, "for_personal": 0.22, "for_builder": 0.85, "new_enough": 0.96, "leaf": 0.92, "want": 0.74, "tier": 0.98}, "rank": 14, "of": 131, "postInfo": "post 3 (Writer, Editor, fact check, gates)", "name": "smart-mcp-proxy/mcpproxy-go", "key": "https://github.com/smart-mcp-proxy/mcpproxy-go", "risk": null, "published": null}, {"id": "p3-t5", "headline": "A second AI from another company reviews your AI's code", "body": "sno-ai/sno-station-skills is a set of skills for Claude Code and Hermes Agent. They also hand work over before a usage limit hits and propose new rules nightly for you to approve.", "tryIt": "`peer-review this`", "thin": false, "source": "GitHub: openai-codex topic", "newSource": false, "sourceTitle": "sno-ai/sno-station-skills", "url": "https://github.com/sno-ai/sno-station-skills", "leaf": "skill", "want": "better", "score": 0.7066666666666667, "answers": {"about_ai": 0.99, "us_reader": 0.97, "free_to_use": 0.97, "maker_use": 0.04, "value": 0.82, "lesser_known": 0.9, "concrete_result": 0.72, "single_subject": 0.93, "past_basics": 0.96, "for_professional": 0.93, "for_hobbyist": 0.85, "for_personal": 0.26, "for_builder": 0.88, "new_enough": 0.97, "leaf": 0.79, "want": 0.91, "tier": 0.98}, "rank": 15, "of": 131, "postInfo": "post 3 (Writer, Editor, fact check, gates)", "name": "sno-ai/sno-station-skills", "key": "https://github.com/sno-ai/sno-station-skills", "risk": null, "published": null}, {"id": "p4-t1", "headline": "Open-source WhatsApp sales tool with no monthly fee", "body": "On GitHub, melgarafael/DeskcommCRM lets AI agents answer, qualify and sell to customers on WhatsApp from a system on your own server.", "tryIt": "clone o repo e rode `bash hostgator-setup-kit/comecar.sh`", "thin": false, "source": "GitHub: AI alternatives", "newSource": true, "sourceTitle": "melgarafael/DeskcommCRM", "url": "https://github.com/melgarafael/deskcommcrm", "leaf": "repo_free_alternative", "want": "cheaper", "score": 0.7061904761904763, "answers": {"about_ai": 0.76, "us_reader": 0.91, "free_to_use": 0.98, "maker_use": 0.02, "value": 0.75, "lesser_known": 0.85, "concrete_result": 0.83, "single_subject": 0.96, "past_basics": 0.84, "for_professional": 0.82, "for_hobbyist": 0.74, "for_personal": 0.14, "for_builder": 0.83, "new_enough": 0.96, "leaf": 0.99, "want": 0.92, "tier": 1}, "rank": 16, "of": 131, "postInfo": "post 4 (Writer, Editor, fact check, gates)", "name": "melgarafael/DeskcommCRM", "key": "https://github.com/melgarafael/deskcommcrm", "risk": null, "published": null}, {"id": "p4-t2", "headline": "Let AI use your phone while you approve risky steps", "body": "This app, DIYgod/pinky, lets an AI assistant operate a real iPhone or Android phone from your computer. Payments wait for your click, and banking apps are off-limits by default.", "tryIt": "", "thin": false, "source": "GitHub: new mcp-server repos", "newSource": false, "sourceTitle": "DIYgod/pinky", "url": "https://github.com/diygod/pinky", "leaf": "repo_mcp", "want": "newly_possible", "score": 0.7004761904761905, "answers": {"about_ai": 0.98, "us_reader": 0.97, "free_to_use": 0.98, "maker_use": 0.24, "value": 0.83, "lesser_known": 0.89, "concrete_result": 0.47, "single_subject": 0.98, "past_basics": 0.94, "for_professional": 0.88, "for_hobbyist": 0.89, "for_personal": 0.8, "for_builder": 0.88, "new_enough": 0.97, "leaf": 0.51, "want": 0.94, "tier": 0.92}, "rank": 17, "of": 131, "postInfo": "post 4 (Writer, Editor, fact check, gates)", "name": "DIYgod/pinky", "key": "https://github.com/diygod/pinky", "risk": null, "published": null}, {"id": "p4-t3", "headline": "Your ChatGPT subscription now works inside DeepSeek Harness", "body": "Sign in with ChatGPT Plus or Pro and the plugin WSL043/dsh-codex-subscription unlocks GPT-6 and Codex models, web search and image creation, with no separate OpenAI key.", "tryIt": "打开 DSH 的 插件 → 添加插件，在 包名或地址 输入框中粘贴 `dsh-codex-subscription`，点击 安装", "thin": false, "source": "GitHub: openai-codex topic", "newSource": false, "sourceTitle": "WSL043/dsh-codex-subscription", "url": "https://github.com/wsl043/dsh-codex-subscription", "leaf": "repo_mcp", "want": "newly_possible", "score": 0.6771428571428572, "answers": {"about_ai": 0.99, "us_reader": 0.86, "free_to_use": 0.64, "maker_use": 0.31, "value": 0.77, "lesser_known": 0.86, "concrete_result": 0.87, "single_subject": 0.95, "past_basics": 0.93, "for_professional": 0.84, "for_hobbyist": 0.83, "for_personal": 0.54, "for_builder": 0.76, "new_enough": 0.95, "leaf": 0.36, "want": 0.61, "tier": 0.9}, "rank": 18, "of": 131, "postInfo": "post 4 (Writer, Editor, fact check, gates)", "name": "WSL043/dsh-codex-subscription", "key": "https://github.com/wsl043/dsh-codex-subscription", "risk": null, "published": null}, {"id": "p4-t4", "headline": "Rewrite an app in another language, checked at every step", "body": "erkamyaman/rust-anything guides your AI coding assistant to rewrite an app in the Rust language piece by piece, checking each piece against the original.", "tryIt": "", "thin": false, "source": "GitHub: new agent-skills repos", "newSource": false, "sourceTitle": "erkamyaman/rust-anything", "url": "https://github.com/erkamyaman/rust-anything", "leaf": "skill", "want": "faster", "score": 0.6652380952380952, "answers": {"about_ai": 0.94, "us_reader": 0.96, "free_to_use": 0.98, "maker_use": 0.04, "value": 0.74, "lesser_known": 0.87, "concrete_result": 0.59, "single_subject": 0.97, "past_basics": 0.88, "for_professional": 0.86, "for_hobbyist": 0.84, "for_personal": 0.12, "for_builder": 0.82, "new_enough": 0.95, "leaf": 0.65, "want": 0.46, "tier": 0.98}, "rank": 19, "of": 131, "postInfo": "post 4 (Writer, Editor, fact check, gates)", "name": "erkamyaman/rust-anything", "key": "https://github.com/erkamyaman/rust-anything", "risk": null, "published": null}, {"id": "p4-t5", "headline": "Make your AI coding assistant read less and cost less", "body": "Give your AI coding assistant a map of a project with redhat-et/ripwire, so it finds code without reading everything. Its field report says it roughly halved research costs on one big job.", "tryIt": "Start each coding session by telling your agent: `Use ripwire on this repo.`", "thin": false, "source": "GitHub: mcp-server topic", "newSource": false, "sourceTitle": "redhat-et/ripwire", "url": "https://github.com/redhat-et/ripwire", "leaf": "repo_mcp", "want": "cheaper", "score": 0.6599999999999999, "answers": {"about_ai": 0.96, "us_reader": 0.97, "free_to_use": 0.94, "maker_use": 0.04, "value": 0.82, "lesser_known": 0.94, "concrete_result": 0.49, "single_subject": 0.98, "past_basics": 0.96, "for_professional": 0.86, "for_hobbyist": 0.78, "for_personal": 0.11, "for_builder": 0.89, "new_enough": 0.98, "leaf": 0.7, "want": 0.59, "tier": 0.98}, "rank": 20, "of": 131, "postInfo": "post 4 (Writer, Editor, fact check, gates)", "name": "redhat-et/ripwire", "key": "https://github.com/redhat-et/ripwire", "risk": null, "published": null}];
+const KEY = 'fn-tip-lab-b5kinds';
+const KIND = { technique: 'Technique', coding_agent_feature: 'Coding agent feature', llm_app_feature: 'AI app feature', skill: 'Skill', repo_mcp: 'Repo: MCP', repo_agent_runtime: 'Repo: agent runtime', repo_automation: 'Repo: automation', repo_memory: 'Repo: memory', repo_data: 'Repo: data/list', repo_free_alternative: 'Repo: free alternative' };
+const kindOf = (x) => x.leaf ? (KIND[x.leaf] || x.leaf) : 'Not scored yet';
+const store = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } })();
+const S = { ratings: store.ratings || {}, notes: store.notes || {}, at: store.at || {}, i: store.i || 0, peek: !!store.peek };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// A stand-in for the team photo behind each slide: a calm, varied gradient per tip.
+function photoFor(id) {
+  let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const a = h % 360, b = (a + 40 + (h >> 8) % 80) % 360;
+  return `radial-gradient(120% 90% at ${20 + (h % 60)}% 20%, hsl(${a} 22% 38%) 0%, transparent 60%), radial-gradient(90% 80% at 80% 70%, hsl(${b} 18% 26%) 0%, transparent 65%), linear-gradient(160deg, hsl(${a} 12% 20%), hsl(${b} 14% 11%))`;
+}
+// The orange underline sits under the headline's last two words, as on the real slides.
+const underline = (h) => { const w = h.split(' '); return w.length < 3 ? `<u>${esc(h)}</u>` : `${esc(w.slice(0, -2).join(' '))} <u>${esc(w.slice(-2).join(' '))}</u>`; };
+
+const scale = $('scale');
+for (let n = 1; n <= 10; n++) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => rate(n); scale.appendChild(b); }
+
+function render() {
+  const x = IDEAS[S.i]; const r = S.ratings[x.id];
+  $('photo').style.background = photoFor(x.id);
+  $('num').textContent = `tip ${S.i + 1} of ${IDEAS.length}`;
+  $('hl').innerHTML = underline(x.headline);
+  $('body').textContent = x.body;
+  $('try').textContent = x.tryIt || 'nothing to try: the caption links the source';
+  $('try').className = x.tryIt ? '' : 'none';
+  [...scale.children].forEach((b, k) => b.classList.toggle('on', r === k + 1));
+  $('note').value = S.notes[x.id] || '';
+  const show = r != null || S.peek;
+  $('details').classList.toggle('hidden', !show);
+  $('lock').hidden = show;
+  $('rows').innerHTML = [
+    ['Source', `${esc(x.source)} ${x.newSource ? '<span class="pill new">new source 11-27</span>' : '<span class="pill">kept source</span>'}`],
+    ['Kind', esc(kindOf(x))],
+    ['Scorer', x.score == null ? 'not scored yet' : `${x.score.toFixed(2)} <span class="pill">rank ${x.rank} of ${x.of} scored</span>`],
+    ['Want', esc(x.want || '–')], ['Post', esc(x.postInfo || '')], ['Name', esc(x.name || '')],
+    ...(x.risk ? [['Risk', `<span class="pill" style="border-color:var(--orange);color:var(--orange)">${esc(x.risk)}</span>`]] : []),
+    ['Copy', x.thin ? '<span class="pill">thin source: little to work with</span>' : 'full source'],
+    ['Original', esc(x.sourceTitle)],
+    ['Link', `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.url)}</a>`],
+  ].map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('');
+  $('peek').checked = S.peek;
+  const done = Object.keys(S.ratings).length;
+  $('count').textContent = `${done} / ${IDEAS.length} rated`;
+  $('bar').style.width = `${(done / IDEAS.length) * 100}%`;
+}
+function rate(n) {
+  const x = IDEAS[S.i]; S.ratings[x.id] = n; S.at[x.id] = new Date().toISOString(); save(); render();
+  clearTimeout(rate.t); rate.t = setTimeout(() => { if (S.i < IDEAS.length - 1 && document.activeElement !== $('note')) go(1); }, 650);
+}
+function go(d) { S.i = Math.max(0, Math.min(IDEAS.length - 1, S.i + d)); save(); render(); }
+function nextOpen() { for (let k = 1; k <= IDEAS.length; k++) { const j = (S.i + k) % IDEAS.length; if (S.ratings[IDEAS[j].id] == null) { S.i = j; save(); render(); return; } } toast('All 20 rated. See Results.'); }
+$('prev').onclick = () => go(-1); $('next').onclick = () => go(1); $('nextOpen').onclick = nextOpen;
+$('note').oninput = (e) => { const id = IDEAS[S.i].id; if (e.target.value.trim()) S.notes[id] = e.target.value; else delete S.notes[id]; save(); };
+$('peek').onchange = (e) => { S.peek = e.target.checked; save(); render(); };
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; }
+  if (!$('view-rate').hidden) {
+    if (/^[0-9]$/.test(e.key)) rate(e.key === '0' ? 10 : Number(e.key));
+    else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key.toLowerCase() === 'n') { e.preventDefault(); $('note').focus(); }
+  }
+});
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 1600); }
+document.querySelectorAll('.tab').forEach((t) => t.onclick = () => show(t.dataset.view));
+function show(v) {
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.view === v));
+  for (const k of ['rate', 'all', 'res']) $(`view-${k}`).hidden = k !== v;
+  if (v === 'all') grid(); if (v === 'res') results(); if (v === 'rate') render();
+}
+function grid() {
+  $('grid').innerHTML = IDEAS.map((x, i) => `<button class="card" data-i="${i}"><span class="h">${esc(x.headline)}</span><span class="r"><span>tip ${i + 1}</span>${S.ratings[x.id] != null ? `<b>${S.ratings[x.id]}</b>` : '<span>unrated</span>'}</span></button>`).join('');
+  $('grid').querySelectorAll('.card').forEach((c) => c.onclick = () => { S.i = Number(c.dataset.i); save(); show('rate'); });
+}
+
+const rows = () => IDEAS.map((x) => ({ ...x, thin: !!x.thin, rating: S.ratings[x.id] ?? null, note: S.notes[x.id] ?? '', ratedAt: S.at[x.id] ?? null }));
+function pearson(a, b) {
+  const n = a.length; if (n < 3) return null;
+  const ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n;
+  let num = 0, da = 0, db = 0; for (let k = 0; k < n; k++) { num += (a[k] - ma) * (b[k] - mb); da += (a[k] - ma) ** 2; db += (b[k] - mb) ** 2; }
+  return da && db ? num / Math.sqrt(da * db) : null;
+}
+function groupTable(title, keyFn) {
+  const g = {}; for (const r of rows().filter((r) => r.rating != null)) { const k = keyFn(r); (g[k] ||= []).push(r.rating); }
+  const list = Object.entries(g).map(([k, v]) => [k, v.reduce((s, x) => s + x, 0) / v.length, v.length]).sort((a, b) => b[1] - a[1]);
+  if (!list.length) return '';
+  return `<h2>${title}</h2><table><tr><th>${title.split(' ').pop()}</th><th>Avg</th><th>n</th><th></th></tr>${list.map(([k, avg, n]) => `<tr><td>${esc(k)}</td><td>${avg.toFixed(1)}</td><td>${n}</td><td class="bar2"><i style="width:${avg * 10}%"></i></td></tr>`).join('')}</table>`;
+}
+function results() {
+  const rated = rows().filter((r) => r.rating != null);
+  const scored = rated.filter((r) => r.score != null);
+  const rho = pearson(scored.map((r) => r.score), scored.map((r) => r.rating));
+  const band = (s) => s == null ? 'not scored' : s >= .85 ? '0.85+ (pool level)' : s >= .72 ? '0.72–0.85' : s >= .55 ? '0.55–0.72' : 'under 0.55';
+  const qs = ['value', 'concrete_result', 'single_subject', 'lesser_known', 'past_basics', 'new_enough', 'for_professional', 'for_personal', 'for_builder', 'for_hobbyist'];
+  const qRows = qs.map((q) => { const s = scored.filter((r) => r.answers && r.answers[q] != null); return [q, pearson(s.map((r) => r.answers[q]), s.map((r) => r.rating)), s.length]; });
+  $('view-res').innerHTML = `
+    <h2>${rated.length} of ${IDEAS.length} rated</h2>
+    <p class="note">Export when you are done and tell Claude where the file is; it holds every tip, your rating and note, and the scorer's answers, so the scoring can be fit to your taste.</p>
+    <div class="exp"><button class="btn primary" id="dl">Download ratings (JSON)</button><button class="btn" id="cp">Copy JSON</button><button class="btn" id="csv">Download CSV</button></div>
+    <h2>Does the scorer agree with you?</h2>
+    <p class="note">${rho == null ? 'Rate a few scored tips to see this.' : `Correlation between the scorer's number and your rating: <b>${rho.toFixed(2)}</b> over ${scored.length} tips (1 = perfect, 0 = no relation).`}</p>
+    ${groupTable('By scorer band', (r) => band(r.score))}
+    ${groupTable('By source age', (r) => r.newSource ? 'new sources (11-27)' : 'kept sources')}
+    ${groupTable('By kind', kindOf)}
+    ${groupTable('By source', (r) => r.source)}
+    <h2>Which scorer questions track your taste?</h2>
+    <table><tr><th>Question</th><th>Correlation with your rating</th><th>n</th></tr>${qRows.map(([q, c, n]) => `<tr><td>${q}</td><td>${c == null ? '–' : c.toFixed(2)}</td><td>${n}</td></tr>`).join('')}</table>`;
+  const json = () => JSON.stringify({ lab: 'field-notes-tip-lab-b5kinds', copyPrompt: 'WRITER_SYSTEM @4 + hook rules, seven kinds (live)', exportedAt: new Date().toISOString(), ideas: rows() }, null, 2);
+  const file = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
+  $('dl').onclick = () => file('field-notes-tip-ratings-b5.json', json(), 'application/json');
+  $('cp').onclick = () => navigator.clipboard.writeText(json()).then(() => toast('Copied'), () => toast('Copy failed: use Download'));
+  $('csv').onclick = () => {
+    const cols = ['id', 'rating', 'note', 'headline', 'body', 'tryIt', 'source', 'newSource', 'leaf', 'want', 'score', 'url'];
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    file('field-notes-tip-ratings-b5.csv', [cols.join(','), ...rows().map((r) => cols.map((c) => q(r[c])).join(','))].join('\n'), 'text/csv');
+  };
+}
+render();
+</script>
+</body>
+</html>

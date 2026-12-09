@@ -1,0 +1,226 @@
+{
+ "1": {
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "p_ds",
+    "asset": "V11",
+    "role": "lead",
+    "on": ""
+   },
+   {
+    "id": "p_num",
+    "treatment": "number",
+    "opts": {
+     "value": "$50 billion",
+     "countUp": true
+    },
+    "belongs": "p_ds",
+    "on": "later worth $50 billion"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "bankrolled DeepSeek",
+     "aim": "p_ds",
+     "zoom": 1.2
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "low hum of an office full of trading screens",
+    "on": "",
+    "dur": 4
+   },
+   {
+    "kind": "pop",
+    "what": "figure lands",
+    "on": "later worth $50 billion"
+   }
+  ]
+ },
+ "4": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "low server-room hum",
+    "on": "a new lab exploring",
+    "dur": 3
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "lead_inset",
+  "pieces": [
+   {
+    "id": "p_liang",
+    "asset": "V1",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "p_lab",
+    "asset": "V50",
+    "on": "a new lab exploring"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "face:Liang Wenfeng",
+     "zoom": 1.05
+    }
+   ]
+  }
+ },
+ "7": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "soft fire crackle",
+    "on": "",
+    "dur": 1.5
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "p_liang",
+    "asset": "V1",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "p_chips",
+    "asset": "M6",
+    "on": "",
+    "side": "right"
+   }
+  ],
+  "camera": {
+   "move": "hold",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  }
+ },
+ "8": {
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "p_liang",
+    "text": "eager to play music on it",
+    "on": "eager to play beautiful music"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "quiet family living room, a clock ticking",
+    "on": "",
+    "dur": 7
+   }
+  ],
+  "ground": "V52",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "p_liang",
+    "asset": "V46",
+    "on": "",
+    "role": "lead"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    },
+    {
+     "on": "eager to play beautiful music",
+     "aim": "face:Liang Wenfeng",
+     "zoom": 1.1
+    }
+   ]
+  }
+ },
+ "9": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "quiet room tone",
+    "on": "",
+    "dur": 6
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "p_liang",
+    "asset": "V1",
+    "on": "",
+    "role": "lead"
+   },
+   {
+    "id": "p_stat",
+    "treatment": "number",
+    "on": "about $7 billion",
+    "belongs": "p_liang",
+    "opts": {
+     "value": "$7 billion",
+     "tone": "orange"
+    }
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "face:Liang Wenfeng",
+     "zoom": 1.1
+    }
+   ]
+  }
+ }
+}

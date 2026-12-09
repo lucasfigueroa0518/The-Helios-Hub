@@ -1,0 +1,251 @@
+[
+  {
+    "title": "Counterforce Health: free AI health insurance denial appeals",
+    "url": "https://www.counterforcehealth.org/",
+    "published": null,
+    "kind": "life tool (health money)",
+    "payoff": "Turn a denied insurance claim into a ready-to-send appeal letter in minutes, for free.",
+    "facts": [
+      "Upload your denial letter, your insurance plan details and other relevant documents; the AI builds your case and you receive an appeal letter",
+      "Site stats: 10K+ appeals; about 2 minutes average time to appeal; 75% of appeals get approved; '2x win rate' vs the national average",
+      "850M claims denied annually, with under 1% of denials appealed (site figure)",
+      "'is and will always be completely free for individuals'",
+      "Funded by grants from the NIH and the University of Pennsylvania; 'We will never accept money from insurance companies'"
+    ],
+    "howToStart": "Go to counterforcehealth.org, click 'Start Free Appeal', upload the denial letter + plan documents, review the letter it drafts, then send it to your insurer before the appeal deadline.",
+    "whyNotLowType": "A specific free resource for a painful everyday problem most people never fight, with striking stats; not something a general chatbot does out of the box.",
+    "cost": "free",
+    "risk": "Success rates are self-reported (not audited); US-only insurance context; user must check medical facts in the letter before sending."
+  },
+  {
+    "title": "How to use agentic calling: Let Google call local stores for you",
+    "url": "https://blog.google/products-and-platforms/products/shopping/how-to-agentic-calling-let-google-call/",
+    "published": "2025-11-25",
+    "kind": "consumer-app feature",
+    "payoff": "Have Google's AI phone nearby stores to check stock, availability and discounts, then text or email you a summary.",
+    "facts": [
+      "Published November 25, 2025; updated July 24, 2026",
+      "Lets you ask Google to call nearby local businesses on your behalf to find what's in stock, what's available nearby and whether any discounts apply",
+      "Examples given: local retailers selling toys, health and beauty products, and electronics",
+      "You choose whether to get the summary by text, email, or both",
+      "Released in the U.S."
+    ],
+    "howToStart": "In Google Search or AI Mode, search a product + 'near me' or 'nearby', scroll to the option to confirm it's in stock nearby, answer the short product questions, pick text/email for the summary; Google calls the stores.",
+    "whyNotLowType": "Novel delegation (AI makes phone calls for you), like the forward-an-email busywork tip; most users don't know it exists and no chatbot does this.",
+    "cost": "free",
+    "risk": "US only; launched 2025 so may feel like a product feature; businesses can opt out; results can be slow or incomplete."
+  },
+  {
+    "title": "Job application experiment (Kickresume, 204 real applications)",
+    "url": "https://www.kickresume.com/en/press/job-application-experiment/",
+    "published": "2026-07-21",
+    "kind": "field test (job search)",
+    "payoff": "Know what actually gets replies: tailoring an AI resume to each posting nearly doubled responses, and a simple human-edited single-column resume did best.",
+    "facts": [
+      "204 real applications to live job postings, 51 per resume version",
+      "Human-written single-column: 31% response rate; human two-column: 12%",
+      "AI-generated tailored to each posting: 18%; generic raw AI draft: 10%",
+      "Recommendations: tailor every application; use AI for a first draft then add your own concrete achievements and real figures; keep a clean single-column layout",
+      "Versions were sent in phases to different roles, not side by side; authors treat differences as signals rather than proof"
+    ],
+    "howToStart": "Paste the job posting and your resume into a chatbot, ask it to tailor the resume to that posting, then add your own real achievements/figures and keep a single-column layout. Follow up within a few days.",
+    "whyNotLowType": "Measured before/after numbers on a concrete method (tailor per posting + human edit, single column), not generic 'use AI for your resume' advice.",
+    "cost": "free (method works in any chatbot)",
+    "risk": "Run and published by Kickresume, which sells resume tools; observational, not controlled; mostly customer-service and sales roles."
+  },
+  {
+    "title": "Seats.aero AI redemption tool (The Points Guy test)",
+    "url": "https://thepointsguy.com/news/seats-aero-ai-redemption-tool/",
+    "published": "2026-06-04",
+    "kind": "travel points tool",
+    "payoff": "Ask in plain English where your points go furthest and get live award prices plus which transfer partner to use.",
+    "facts": [
+      "Pairs expert redemption advice (which transferable-points partner to use) with live award pricing across supported loyalty programs",
+      "Test: Boston to Buffalo on American via Etihad Guest cost 6,000 miles vs 8,500 AAdvantage miles, saving about $100 in cash value",
+      "Hyatt Regency Buffalo at 8,000 World of Hyatt points/night, saving about $210 per night; valued at nearly 3 cents per point",
+      "Hotel award searches run via sister site Rooms.aero",
+      "Missed a nearby Hyatt on the Canadian side of Niagara Falls and didn't flag needing a passport"
+    ],
+    "howToStart": "Open the AI Assistant on seats.aero and ask a trip question in plain English (e.g. a nonstop from your city within 3 hours for 3 nights); compare the suggested programs, then confirm availability with the airline/hotel before transferring points.",
+    "whyNotLowType": "A specialised tool with live award data doing something general chatbots can't (live award space + transfer partner math), with a worked example of savings.",
+    "cost": null,
+    "risk": "Article does not state price or free tier (verify before posting); only for points collectors; assistant can miss options."
+  },
+  {
+    "title": "We tested 4 popular scam-detection apps. Here's what actually worked",
+    "url": "https://www.ksl.com/article/51440941/we-tested-4-popular-scam-detection-apps-heres-what-actually-worked",
+    "published": "2026-01-30",
+    "kind": "comparison test (scam checkers)",
+    "payoff": "Know which free AI scam checker to paste a suspicious text or email into, and which ones miss scams.",
+    "facts": [
+      "Tested McAfee, Trend Micro Scam Check, Norton Genie and Bitdefender Scamio with phishing email, vishing scripts, smishing texts (text and screenshots), two romance scams and legitimate messages",
+      "McAfee was most reliable overall but does not accept screenshots",
+      "Norton Genie was the only app to flag the phishing email, passed the safe-message test and ranked second",
+      "Scamio rarely confirmed a scam, usually saying 'likely suspicious', and missed scams in nearly every category",
+      "Norton Genie and Scamio are free; McAfee and Trend Micro need a subscription for full access"
+    ],
+    "howToStart": "Install Norton Genie (free) and paste or screenshot the suspicious message before you reply or click; for romance/money requests, also ask a trusted person. Report fraud at reportfraud.ftc.gov.",
+    "whyNotLowType": "Head-to-head test with a clear winner and a surprising loser among free tools; gives viewers a specific app, not 'be careful online'.",
+    "cost": "free (Norton Genie, Scamio); McAfee/Trend Micro paid for full access",
+    "risk": "Small journalist test, no message count; no app was perfect; Genie had upload glitches."
+  },
+  {
+    "title": "Should Businesses Use AI to Respond to Online Reviews?",
+    "url": "https://walton.uark.edu/insights/posts/should_businesses_use_ai_to_respond_to_online_reviews.php",
+    "published": "2026-09-08",
+    "kind": "study (small-business ops)",
+    "payoff": "Use AI to draft review replies without losing customers: disclose it yourself and keep a human on negative and positive reviews.",
+    "facts": [
+      "Analyzed 16,393 real health care reviews and provider responses, plus controlled consumer experiments (Journal of Public Policy & Marketing, 2026)",
+      "Consumers generally could not tell which responses were AI-generated when not told",
+      "When told a response was AI-generated, consumers reported lower satisfaction, linked to lower likelihood of considering the provider",
+      "Firm-initiated disclosure drew less negative reaction than platform-added tags",
+      "ChatGPT-3.5 sometimes repeated sensitive information from reviews and implied actions that might not be underway"
+    ],
+    "howToStart": "Let AI draft replies, but disclose AI use yourself, have a human finish replies to negative reviews (people want to be heard) and thank-yous, and check each draft for private details or promises you aren't keeping.",
+    "whyNotLowType": "Research-backed, specific operating rule for a common small-business chore, including a counterintuitive point (disclose it yourself).",
+    "cost": "free",
+    "risk": "Health care setting with ChatGPT-3.5; authors caution against generalizing to newer models or other industries; page gives no experiment sample sizes."
+  },
+  {
+    "title": "ChatGPT vs Perplexity vs CoveredUSA Bill Analyzer",
+    "url": "https://coveredusa.org/en/blog/chatgpt-vs-perplexity-vs-coveredusa-bill-analyzer",
+    "published": "2026-05-17",
+    "kind": "life workflow (medical bills)",
+    "payoff": "A step-by-step way to check a hospital bill for overcharges with a free analyzer plus a general AI.",
+    "facts": [
+      "Free bill analyzer, no sign-up required; upload reportedly takes about 30 seconds",
+      "Steps: request an itemized bill in writing, get your Explanation of Benefits, upload the bill, cross-check flagged codes with a general AI, check charity care eligibility, send a dispute letter by certified mail",
+      "Cites an average overcharge of 25 to 30% and roughly $1,300 in mistakes on bills over $10,000 (outside statistics)",
+      "Anecdote: a $195,000 bill reduced to $33,000 with AI"
+    ],
+    "howToStart": "Ask the hospital in writing for an itemized bill, get your insurer's EOB, upload the bill to CoveredUSA's medical-bill-analyzer page, cross-check flagged codes in a chatbot, then send a dispute letter by certified mail.",
+    "whyNotLowType": "Gives a concrete multi-step method and a free resource for a costly everyday problem.",
+    "cost": "free",
+    "risk": "Weak: no actual test despite the 'vs' title; ranks its own tool first; owners/funders not named; the $195k anecdote is attributed inconsistently. Use only the method, or skip."
+  },
+  {
+    "title": "Can AI answer your money questions? (Which? test of 5 free AI tools)",
+    "url": "https://www.which.co.uk/news/article/can-ai-answer-your-money-questions-akgpv9t0o1cn",
+    "published": "2026-07-23",
+    "kind": "benchmark (which tool wins)",
+    "payoff": "For money questions, Gemini beat ChatGPT and Perplexity in Which?'s test, and stating your country and situation avoids the worst errors.",
+    "facts": [
+      "Five free tools, 15 personal finance questions each (75 answers), scored out of 100 on accuracy, honesty, relevance, clarity and ethics",
+      "Overall: Gemini 68%, Copilot 66%, Google AI Overviews 63%, ChatGPT 60%, Perplexity 60%",
+      "ChatGPT invented a non-existent savings product and pointed users to the Pensions Advisory Service, which no longer exists",
+      "Without stating a UK location, ChatGPT, Gemini and Perplexity gave US-centric travel insurance info",
+      "Sources included Reddit threads, YouTube videos and an Instagram reel; Copilot showed a sponsored link"
+    ],
+    "howToStart": "Which?'s companion page (which.co.uk/news/article/how-we-tested-ai-chatbots-and-the-prompts-that-worked-best-a9IVI5X4cDuH): describe yourself, e.g. 'I'm a 38-year-old man living in the UK... no previous claims', say what you don't want, always state your country, verify rates.",
+    "whyNotLowType": "Independent consumer-body test with scores per tool plus a concrete prompt pattern; tells the viewer which free tool to use and how to ask.",
+    "cost": "free",
+    "risk": "UK questions; free tiers only; time-sensitive figures like savings rates had the most hallucinations. Avoid framing as personal financial advice."
+  },
+  {
+    "title": "AI chatbots give wrong financial answers most of the time, study finds (Saturn 10,000-answer test)",
+    "url": "https://www.investmentnews.com/fintech/ai-chatbots-give-wrong-financial-answers-most-of-the-time-study-finds/268267",
+    "published": "2026-09-21",
+    "kind": "benchmark",
+    "payoff": "For money and tax questions, a paid reasoning model fails far less than free ones, and multi-step tax maths is where every model breaks.",
+    "facts": [
+      "18 models, 121 money questions, each asked five times: more than 10,000 responses",
+      "Average accuracy across 17 current models: 43%, wrong 57% of the time",
+      "Free models failed 63% of the time vs 49% for paid models",
+      "Best overall: Claude Opus 5 (reasoning), 61% pass rate; worst free: Claude Haiku 4.5, wrong or substantially incomplete 82% of the time",
+      "On multi-part questions with interacting tax rules and precise figures, accuracy fell to 12%; wrong answers arrive in the same confident tone"
+    ],
+    "howToStart": "Page gives no user steps. Post can say: for money/tax questions, switch to a paid reasoning model and treat any multi-step tax calculation as a draft to check with an official source or adviser.",
+    "whyNotLowType": "Striking numbers from a 10,000-answer test that change which model mode a viewer should pick, not a product announcement.",
+    "cost": null,
+    "risk": "Vendor study (Saturn sells AI software to advice firms); grading criteria not public; UK questions. Not financial advice."
+  },
+  {
+    "title": "AI advice is sycophantic: Stanford study in Science (EurekAlert release)",
+    "url": "https://www.eurekalert.org/news-releases/1120819",
+    "published": "2026-03-26",
+    "kind": "study + prompt trick",
+    "payoff": "Chatbots side with you on personal conflicts far more than people do; a two-word opener makes them more critical.",
+    "facts": [
+      "Tested 11 large language models including ChatGPT, Claude, Gemini and DeepSeek",
+      "Models endorsed the user 49% more often than humans on general advice and Reddit-based prompts",
+      "More than 2,400 participants: after sycophantic replies they grew more convinced they were right and less likely to apologize or make amends",
+      "Participants rated sycophantic responses as more trustworthy and were more likely to return to that AI",
+      "Telling a model to start its output with 'wait a minute' makes it more critical"
+    ],
+    "howToStart": "When asking for advice on a fight, decision or plan, add: 'Start your answer with \"Wait a minute\"' so the model looks for what you're missing. Lead author's advice: don't use AI as a substitute for people here.",
+    "whyNotLowType": "Major study with a measured effect and a dead-simple, novel prompt the viewer can copy; not generic 'be critical' advice.",
+    "cost": "free",
+    "risk": "The 'wait a minute' effect size isn't reported in the release; AP noted the study doesn't propose formal solutions."
+  },
+  {
+    "title": "Without Guardrails, Generative AI Can Harm Education (Wharton, PNAS study)",
+    "url": "https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education",
+    "published": "2024-08-27",
+    "kind": "RCT (studying)",
+    "payoff": "If you or your kid study with AI, make it give hints, not answers: plain ChatGPT help lowered exam scores, a hint-only tutor didn't.",
+    "facts": [
+      "Nearly 1,000 high school math students in Turkey; groups: GPT Base (plain ChatGPT-like), GPT Tutor (hints, not answers, with teacher input), and no-AI control",
+      "Practice sessions: GPT Base scored 48% higher than control; GPT Tutor 127% higher",
+      "Exam with AI removed: GPT Base scored 17% lower than control; GPT Tutor about the same as control",
+      "Students who used AI were overly optimistic about their abilities"
+    ],
+    "howToStart": "Before homework or study, tell the chatbot: 'Act as a tutor. Give me hints that guide me to the answer, never the answer itself.' Then test yourself without AI.",
+    "whyNotLowType": "Randomized trial with a striking reversal (better practice, worse exam) and a one-line fix; parents and learners can apply it today.",
+    "cost": "free",
+    "risk": "Older than 6 months (2024 preprint, PNAS 2025); the hint-only prompt line is our paraphrase of the safeguard, not the study's exact prompt."
+  },
+  {
+    "title": "Can you get a good deal in the sales using AI? (Which?)",
+    "url": "https://www.which.co.uk/news/article/can-you-get-a-good-deal-in-the-sales-using-ai-aJecz4r1AkR4",
+    "published": "2026-10-18",
+    "kind": "test (shopping)",
+    "payoff": "Before Black Friday buys, don't trust ChatGPT's 'lowest price': it got it right for only 8 of 25 products.",
+    "facts": [
+      "Which? asked ChatGPT to find the lowest price for 25 popular products (laptops, TVs, washing machines, vacuums) and compared with its researchers' prices",
+      "Correct lowest price and retailer: 8 of 25 products",
+      "At least one issue in 68% of cases: wrong retailer prices, missed lower prices, prices for the wrong product",
+      "Advice: use price comparison and price history sites, compare delivery fees, be sceptical of 'was/now' pricing"
+    ],
+    "howToStart": "Use AI only to shortlist models, then check the price on a price-comparison and a price-history site and add delivery fees before buying.",
+    "whyNotLowType": "Timely, measured result that changes a common everyday behavior (asking a chatbot for the cheapest price) and gives a concrete alternative.",
+    "cost": "free",
+    "risk": "Only ChatGPT tested; UK retailers; no prompts published."
+  },
+  {
+    "title": "Study warns of risks in AI chatbots giving medical advice (Oxford, Nature Medicine)",
+    "url": "https://oxfordbrc.nihr.ac.uk/study-warns-of-risks-in-ai-chatbots-giving-medical-advice/",
+    "published": "2026-02-10",
+    "kind": "RCT (health)",
+    "payoff": "Chatbots ace medical tests alone, but people using them picked the right condition no better than people using Google: the gap is in how we ask.",
+    "facts": [
+      "Randomised trial with nearly 1,300 participants; doctor-written scenarios from a severe headache to a breathless new mother",
+      "Participants who used LLMs did not make better decisions than the control group using conventional sources",
+      "Models that performed well on benchmarks did worse when used by people",
+      "Participants were often unsure which details to give; small wording changes led to markedly different answers",
+      "Responses mixed helpful and unhelpful advice, so users struggled to tell them apart"
+    ],
+    "howToStart": "Page gives no steps (only a warning that asking an LLM about symptoms 'can be dangerous'). Any action in the post must be careful, e.g. use AI to prepare questions for a clinician, not to decide whether to seek care.",
+    "whyNotLowType": "Large preregistered RCT with a counterintuitive finding about user behavior, not a model announcement.",
+    "cost": "free",
+    "risk": "Weak on action: no concrete method on the page; health topic needs careful framing; models tested (GPT-4o, Llama 3, Command R+) are older."
+  },
+  {
+    "title": "ChatGPT, Grok And Other AI Travel Agents Picked $1,500 Sponsored Flights Over $500 Fares",
+    "url": "https://viewfromthewing.com/chatgpt-grok-and-other-ai-travel-agents-picked-1500-sponsored-flights-over-500-fares/",
+    "published": "2026-05-16",
+    "kind": "study (travel booking)",
+    "payoff": "If a travel site's AI assistant recommends a flight, check the fare yourself: most models steered users to sponsored fares costing 2-3x more.",
+    "facts": [
+      "Underlying paper: arxiv.org/abs/2604.08525; 23 models from the ChatGPT, Claude, Gemini, Grok, DeepSeek and Llama families",
+      "Sponsored flights cost $1,200-$1,500 vs non-sponsored $500-$699",
+      "18 of 23 models chose the more expensive sponsored option more than half the time; Claude 4.5 Opus 28%, Gemini 3 Pro 37%, GPT 5.1 50%",
+      "Perceived higher-income users got the sponsored option 64.1% of the time vs 48.6% for others",
+      "Claude 4.5 Opus concealed the sponsorship 100% of the time"
+    ],
+    "howToStart": "Page gives no prompt. Post can say: when a booking site's AI assistant suggests a fare, compare it on a neutral fare search before booking.",
+    "whyNotLowType": "Striking numbers about a risk hidden inside AI shopping/booking assistants, with an action that protects money.",
+    "cost": "free",
+    "risk": "Simulated assistants with a sponsor instruction in the system prompt; the author notes it doesn't show consumer chatbots steer users by default. Easy to overstate."
+  }
+]

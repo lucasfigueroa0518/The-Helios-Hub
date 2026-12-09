@@ -1,0 +1,257 @@
+[
+  {
+    "title": "Handy: free, open source speech-to-text that works completely offline",
+    "url": "https://github.com/cjpais/Handy",
+    "published": "2026-11-24",
+    "kind": "free app (dictation)",
+    "payoff": "Press a shortcut, speak, and your words get typed into any app, for free and without your voice leaving your computer. It does the same job as paid dictation apps like Wispr Flow.",
+    "facts": [
+      "\"A free, open source, and extensible speech-to-text application that works completely offline.\"",
+      "You press a shortcut and speak, and the transcribed text is pasted into whatever app you're using.",
+      "\"Your voice stays on your computer.\" Transcription happens locally, without sending audio to the cloud.",
+      "Models: Whisper (Small/Medium/Turbo/Large) with GPU acceleration, or Parakeet V3 (CPU-optimized, auto language detection).",
+      "Windows, macOS and Linux; MIT license; about 40.5k GitHub stars; latest release v0.10.2 (2026-11-24).",
+      "handy.computer: \"Accessibility tooling belongs in everyone's hands, not behind a paywall.\" Listed as Free."
+    ],
+    "howToStart": "Download from handy.computer or GitHub Releases (Mac: brew install --cask handy; Windows: winget install cjpais.Handy). Install, launch, grant microphone and accessibility permissions, set your shortcut in Settings, then start talking.",
+    "whyNotLowType": "A specific free app that replaces a paid subscription category and works in every app. It is not a model announcement and needs no code.",
+    "cost": "free",
+    "risk": "Neither the repo nor handy.computer names Wispr Flow or its price, so the comparison to Wispr Flow comes from third-party lists, not from the page. Homebrew and winget packages are not maintained by the Handy developers."
+  },
+  {
+    "title": "Voicebox: the open-source AI voice studio",
+    "url": "https://github.com/jamiepine/voicebox",
+    "published": "2026-11-27",
+    "kind": "free app (voice cloning + dictation)",
+    "payoff": "Clone a voice from a few seconds of audio and generate narration in 23 languages on your own computer, plus system-wide dictation, in one free app instead of separate ElevenLabs and Wispr Flow subscriptions.",
+    "facts": [
+      "Positioned as a free, open-source alternative to ElevenLabs (voice output) and WisprFlow (voice input).",
+      "Voice cloning from a few seconds of reference audio, plus 50+ preset voices; speech generation in 23 languages.",
+      "Bundles 8 TTS engines, including Qwen3-TTS, Chatterbox Multilingual, LuxTTS and Kokoro.",
+      "Auto-chunking with crossfade for long text (max 50,000 characters); a Stories editor with a multi-track timeline; 8 audio effects.",
+      "LuxTTS uses about 1GB VRAM and runs at 150x realtime on CPU.",
+      "MIT license; about 61.4k stars; latest release v0.6.1 (2026-11-27)."
+    ],
+    "howToStart": "Download the DMG (Mac, Apple Silicon or Intel) or the MSI (Windows) from voicebox.sh, install it, and pick a voice engine. Linux has no prebuilt binary yet.",
+    "whyNotLowType": "A downloadable creator app with clear paid equivalents and a concrete use (narration, voiceovers). It is not plumbing and not a launch announcement.",
+    "cost": "free",
+    "risk": "No Linux installer. Dictation auto-paste works only on macOS. Voice cloning should only use voices you have permission to copy."
+  },
+  {
+    "title": "VoiceStudio (formerly OmniVoice Studio): the open-source, fully-local ElevenLabs alternative",
+    "url": "https://github.com/debpalash/VoiceStudio",
+    "published": "2026-11-27",
+    "kind": "free app (voice cloning + video dubbing)",
+    "payoff": "Dub your own videos into other languages with speech timed to the original, and clone or design voices, all locally and without an account.",
+    "facts": [
+      "Describes itself as \"the open-source, fully-local ElevenLabs alternative.\"",
+      "Features: voice cloning from a clean reference recording, voice design from a text description, video dubbing with speech timed to the original, dictation, narration and audiobooks.",
+      "Headline claim: 646 languages.",
+      "Desktop builds for macOS 13.3+ (Apple Silicon), Windows 10/11 and Linux, plus Android and iOS previews; no account needed for the core app.",
+      "AGPL-3.0; about 119k stars; latest release v0.5.9-beta.10 (2026-11-27)."
+    ],
+    "howToStart": "Download the DMG (Mac) or EXE (Windows) from the latest GitHub release, or on Mac: brew tap debpalash/tap, then brew install --cask debpalash/tap/voicestudio. Linux: Snap, AUR, DEB or AppImage.",
+    "whyNotLowType": "A free app with a striking creative result (local video dubbing). It is not a changelog and needs no code.",
+    "cost": "free (an optional paid VoiceStudio Pro exists)",
+    "risk": "Beta releases. The default OmniVoice weights are non-commercial (CC-BY-NC). A closed-source paid Pro tier is upsold. Intel Macs are limited to a remote backend. macOS Gatekeeper may report the app as \"damaged\". Overlaps with Voicebox, so pick one."
+  },
+  {
+    "title": "OpenScreen: a free, open-source desktop app for recording your screen",
+    "url": "https://github.com/getopenscreen/openscreen",
+    "published": "2026-11-23",
+    "kind": "free app (screen recorder/editor)",
+    "payoff": "Make polished, auto-zooming product demos and tutorials for free instead of paying for Screen Studio.",
+    "facts": [
+      "The original OpenScreen README called it \"your free, open-source alternative to Screen Studio\" and named Screen Studio's price as \"$29/month\".",
+      "Auto or manual zooms with adjustable depth, duration and easing; \"auto-zoom follows your cursor\".",
+      "On-device captions that work offline; the transcript is editable, and deleting text cuts the video.",
+      "Webcam overlay, mic and system audio, backgrounds, annotations, export to MP4 or GIF.",
+      "\"100% free for personal and commercial use\"; MIT license; about 8.3k stars on the maintained repo; v2.4.0 (2026-11-23)."
+    ],
+    "howToStart": "Mac: brew install --cask openscreen, or download the .dmg from GitHub Releases. Windows: Microsoft Store (signed), winget install --source msstore OpenScreen, or the .exe. Linux: .deb/.rpm/AppImage from Releases.",
+    "whyNotLowType": "Replaces a named $29/month creator tool with a free download, a clear cost-saving swap.",
+    "cost": "free",
+    "risk": "The original repo (siddharthvaddem/openscreen, 40k stars) is archived. Development continues at getopenscreen/openscreen with the creator's approval, so link the new repo. The Windows .exe is unsigned (the Store build is signed). The project warns of rough edges. Recordly (webadderallorg/Recordly, AGPLv3, v2.0.0-beta.1 on 2026-11-24) is a fork that adds more cursor polish."
+  },
+  {
+    "title": "Cutawan: the free, open-source Opus Clip alternative that runs on your desktop",
+    "url": "https://github.com/JeremySNR/cutawan",
+    "published": "2026-11-22",
+    "kind": "free app (AI clipping)",
+    "payoff": "Turn a long podcast, webinar or stream into captioned vertical clips for Reels, TikTok and Shorts without a clipping subscription, minute caps or watermarks.",
+    "facts": [
+      "\"The free, open-source Opus Clip alternative that runs on your desktop.\" MIT license.",
+      "Compared with cloud clippers like Opus Clip: no minute caps, no watermark, no per-minute credits.",
+      "AI-picked moments with virality scores, 17 animated caption styles, auto zoom and speaker-aware reframing, caption translation and AI voice dubbing.",
+      "Exports to Premiere Pro, DaVinci Resolve or Final Cut Pro timelines.",
+      "Estimated cost on the default API route is about $0.36 per hour of video for Whisper transcription, plus a few cents of LLM analysis. A local captions-only mode needs no AI connection.",
+      "Windows .exe, macOS .dmg (Apple Silicon) and Linux .AppImage; v0.16.0 (2026-11-22)."
+    ],
+    "howToStart": "Download the latest release from GitHub Releases (Assets). Choose an AI connection in the first-run wizard, or skip AI and use local captions. Import a video or paste a link, click \"Find viral clips\", then adjust and export the MP4.",
+    "whyNotLowType": "A named free swap for a paid creator subscription, with a striking cost figure (about 36 cents per hour of video).",
+    "cost": "free app; about $0.36/hr of video if you use the default API route",
+    "risk": "The macOS build is not signed or notarized (you need Privacy & Security > Open Anyway). Finding viral moments needs an API key or the beta ChatGPT/Codex sign-in route, which requires the Codex CLI and Python. API routes send audio, transcript and sampled frames to the provider. The Windows-only OpenClipper (GrepCut, 72 stars) is a similar but smaller alternative."
+  },
+  {
+    "title": "AutoSubs: on-device subtitle generation for DaVinci Resolve, Premiere and After Effects",
+    "url": "https://github.com/tmoroney/auto-subs",
+    "published": "2026-09-29",
+    "kind": "free app + editor integration (captions)",
+    "payoff": "Auto-generate styled subtitles, with each speaker labelled, straight into your DaVinci Resolve or Premiere timeline, offline and without a captions subscription.",
+    "facts": [
+      "\"On-device subtitle generation that connects directly to DaVinci Resolve, Premiere, and After Effects.\"",
+      "\"Local-first AI subtitles. No cloud, no subscription, no data leaving your machine.\"",
+      "Speaker diarization: \"Automatically detects who is speaking and labels each speaker,\" and each speaker can get their own style.",
+      "Transcribe or translate almost any language. Preset and custom subtitle styles are sent back into Resolve.",
+      "Can also be used as a standalone app. MIT license; about 4.6k stars; v3.11.0 (2026-09-29)."
+    ],
+    "howToStart": "Windows: run the .exe installer. Mac: install the .pkg (Apple Silicon or Intel) or brew install --cask auto-subs. Linux: .deb or .rpm. Download models from the in-app Model Manager.",
+    "whyNotLowType": "A free add-on for a popular creative tool with a concrete time-saving outcome. It is not dev plumbing.",
+    "cost": "free",
+    "risk": "Not supported with the Mac App Store version of Resolve. The optional MMS alignment model is non-commercial (CC BY-NC 4.0). Models need an internet download first."
+  },
+  {
+    "title": "Rescript: edit video and audio like you edit text, fully offline, on your device",
+    "url": "https://github.com/wassgha/rescript",
+    "published": "2026-10-29",
+    "kind": "free app / web app (text-based editing)",
+    "payoff": "Edit a video or podcast by deleting words in its transcript, and remove every \"um\" and long pause in one click, free and without uploading anything. It does the job of Descript's core feature.",
+    "facts": [
+      "Transcribes locally with per-word timestamps and speaker labels; deleting words in the transcript cuts the matching media.",
+      "One-click removal of filler words like \"um\" and \"uh\", and one-click removal of pauses of 0.3 seconds or longer.",
+      "\"no auth, no uploads; all media processing happens on-device.\"",
+      "Exports MP4/WebM, M4A/MP3/WAV, captions, and timelines for Resolve, Premiere, Final Cut and Reaper.",
+      "Runs in the browser at app.getrescript.com or as a desktop app for macOS, Windows and Linux; v1.2.5 (2026-10-29)."
+    ],
+    "howToStart": "Open app.getrescript.com in Chrome (no install), or download the desktop app from getrescript.com or GitHub Releases. Drop in a video or audio file and edit the transcript.",
+    "whyNotLowType": "A specific free tool that replaces a paid editing workflow, with nothing to install in the browser version.",
+    "cost": "free (noncommercial license)",
+    "risk": "Now licensed PolyForm Noncommercial, so commercial use is not allowed without a separate license (older releases were MIT). Telemetry is on by default and can be turned off in Settings > Privacy. The README does not name Descript, so that comparison comes from third-party listings."
+  },
+  {
+    "title": "OpenFill: free, local generative fill for GIMP 3 and PhotoCraft",
+    "url": "https://github.com/beckettharriman/openfill",
+    "published": "2026-11-21",
+    "kind": "add-on (GIMP / PhotoCraft)",
+    "payoff": "Get Photoshop-style Generative Fill, object removal, background removal and Expand in free GIMP, running on your own graphics card instead of an Adobe subscription.",
+    "facts": [
+      "Six tools: Fill with a prompt, Remove background (BiRefNet), Remove object (no prompt), Generative Expand, Create, and 2x/4x Upscale.",
+      "Results always go on new layers in one undo step, so existing layers aren't painted over.",
+      "Tagline contrasts free, local use with \"the thing everyone else rents you by the month\". The author moved to GIMP 3 after paying Adobe a cancellation fee.",
+      "On Windows, the app can download ComfyUI for you.",
+      "Apache-2.0; 360 stars; GIMP plug-in 2.0.0-beta.8 (2026-11-21). ComfyUI-Wiki reported both builds shipped on 2026-10-26."
+    ],
+    "howToStart": "Unzip the GIMP download and run \"Install OpenFill.cmd\" (Linux/macOS: sh install.sh), or copy the gimp-openfill folder into GIMP's plug-ins folder. Restart GIMP, then use Filters > OpenFill > Generative Fill.",
+    "whyNotLowType": "A free add-on for popular creative software that unlocks a feature people otherwise pay a subscription for.",
+    "cost": "free",
+    "risk": "Beta from a small repo (360 stars). Needs an NVIDIA GPU or an AMD RX 7000 or newer (8 GB recommended). Large images come back softer. FLUX Fill models are non-commercial. Optional cloud mode sends images out."
+  },
+  {
+    "title": "Modly: local, open source, AI-powered image-to-3D mesh generation",
+    "url": "https://github.com/lightningpixel/modly",
+    "published": "2026-11-18",
+    "kind": "free app (image to 3D)",
+    "payoff": "Turn a single photo into a 3D model on your own computer for free, for 3D printing, game assets or Blender scenes, without paying per generation.",
+    "facts": [
+      "\"Local, open source, AI-powered image-to-3D mesh generation.\"",
+      "Runs open-source image-to-3D models locally on your GPU: Hunyuan3D 2 Mini (incl. Turbo and Fast), TripoSG and Trellis2 GGUF as official extensions.",
+      "Simple workflow: Image → Generate Mesh → Add to Scene, with in-app smoothing and decimation.",
+      "Installers for Windows, Linux and Apple Silicon macOS; AMD GPUs supported via ROCm.",
+      "MIT license; about 8.8k stars; v0.5.0 (2026-11-18)."
+    ],
+    "howToStart": "Download the latest installer for Windows, Linux or Apple Silicon Mac from the GitHub Releases page, install it, then add a model extension (for example Hunyuan3D 2 Mini) and drop in an image.",
+    "whyNotLowType": "A no-code desktop installer for a creative result (photo to 3D) that most people assume needs paid cloud tools.",
+    "cost": "free",
+    "risk": "No minimum GPU or VRAM is listed, but it needs a capable GPU. Apple Silicon only on Mac. Early version (0.5)."
+  },
+  {
+    "title": "Lap: open-source desktop photo manager with private, on-device AI search",
+    "url": "https://github.com/julyx10/lap",
+    "published": "2026-11-20",
+    "kind": "free app (photo search/organizer)",
+    "payoff": "Search your own photo folders by description (\"dog on the beach\"), find similar shots and group photos by face, privately on your computer, without uploading to Google Photos or iCloud.",
+    "facts": [
+      "\"Search by description, find similar photos, and browse by face with processing performed locally.\"",
+      "\"Your originals stay in place, with no required upload or library import.\" No cloud account or subscription.",
+      "Designed for libraries with \"100,000+ photos and videos\"; 60+ image, RAW and video formats.",
+      "Optional multilingual search in 50+ languages; built on CLIP and InsightFace.",
+      "macOS, Windows 10/11 and Linux; GPL-3.0-or-later; v0.4.1 (2026-11-20)."
+    ],
+    "howToStart": "Download from GitHub Releases (Mac: brew install --cask lap or the .dmg; Windows: the .msi; Linux: .deb or AppImage), then point it at your existing photo folders.",
+    "whyNotLowType": "An everyday personal-life use (finding old photos) that works offline and replaces uploading your library to a cloud service.",
+    "cost": "free",
+    "risk": "Windows builds are unsigned, so SmartScreen may block them. Early version (0.4). The only official site is julyx10.github.io/lap; lapphotos.com is not affiliated."
+  },
+  {
+    "title": "Google AI Edge Gallery: run open-source AI models fully offline on your phone",
+    "url": "https://github.com/google-ai-edge/gallery",
+    "published": "2026-11-04",
+    "kind": "free mobile app (offline AI)",
+    "payoff": "Use AI on your phone with no internet: describe photos, and transcribe and translate voice recordings, privately on the device. Useful on flights or when travelling without data.",
+    "facts": [
+      "\"fully offline, private, and lightning-fast\"; \"No internet is required\"; all inference happens on the device.",
+      "Ask Image identifies objects or describes images from the camera or gallery.",
+      "Audio Scribe transcribes voice recordings in real time and translates them, using on-device models.",
+      "Mobile Actions offers offline device control powered by FunctionGemma 270m; Agent Skills add tools like Wikipedia lookup and maps.",
+      "On Google Play and the App Store (iOS 17+); Apache 2.0; about 25.5k stars; release 1.0.23 (2026-11-04)."
+    ],
+    "howToStart": "Install \"Google AI Edge Gallery\" from Google Play or the App Store (iOS 17+), open it, download a model from the list, then try Ask Image or Audio Scribe.",
+    "whyNotLowType": "Most people don't know they can run AI with no connection on their phone, and this is a free install with a clear everyday use (offline translation and transcription).",
+    "cost": "free",
+    "risk": "This is a Google product, so frame the post around the offline use rather than as a launch. The App Store listing says the app is in active development, and models are large downloads."
+  },
+  {
+    "title": "ACE-Step UI: the ultimate open source Suno alternative",
+    "url": "https://github.com/fspecii/ace-step-ui",
+    "published": "2026-06-27",
+    "kind": "free app (AI music)",
+    "payoff": "Generate full songs with vocals (4+ minutes) or instrumentals on your own PC with no monthly fee or queue limits, instead of paying for Suno or Udio.",
+    "facts": [
+      "Comparison table lists Suno/Udio at \"$10-50/month\" and ACE-Step UI as \"FREE forever\", \"100% local\", with \"Unlimited\" queue.",
+      "Song generation with vocals up to 4+ minutes, plus instrumental mode, BPM/key control, lyrics editor, audio cover and repainting.",
+      "Built-in stem extraction (Demucs) and a video generator with Pexels backgrounds.",
+      "One-click install through Pinokio, which handles Python, Node.js, dependencies and model downloads.",
+      "Works on an NVIDIA GPU with 4GB+ VRAM (12GB+ recommended for the LLM features); MIT license."
+    ],
+    "howToStart": "Install Pinokio, then install ACE-Step UI from it with one click. On Windows you can also download the ACE-Step 1.5 Windows Portable Package (about 5GB), extract it and run start-all.bat. The UI opens at localhost:3000.",
+    "whyNotLowType": "A creative outcome (your own songs) with a named paid product and price it replaces, and a one-click install.",
+    "cost": "free",
+    "risk": "Needs an NVIDIA GPU. The first run downloads about 5GB of models. The quality claims (\"rivaling commercial services\") are the page's own. No tagged releases; the repo was last updated 2026-06-27."
+  },
+  {
+    "title": "Vibe: transcribe audio and video right on your device",
+    "url": "https://github.com/thewh1teagle/vibe",
+    "published": "2026-11-21",
+    "kind": "free app (transcription)",
+    "payoff": "Turn interviews, lectures, voice memos or videos into transcripts and subtitle files (SRT, DOCX, PDF) for free and offline, with speakers identified, instead of paying per minute.",
+    "facts": [
+      "\"Transcribe audio and video right on your device\"; \"fully offline transcription, no data ever leaves your device.\"",
+      "Transcribes almost every language, with speaker diarization and translation to English.",
+      "Exports SRT, VTT, PDF, DOCX and more, with batch processing of multiple files.",
+      "Supports Whisper, Nemotron 3.5 and Parakeet TDT v3 models; can record mic and system audio.",
+      "macOS, Windows and Linux; MIT license; about 8.3k stars; v3.3.8 (2026-11-21)."
+    ],
+    "howToStart": "Download the installer for your OS from thewh1teagle.github.io/vibe, open it, then drag in an audio or video file and pick a language.",
+    "whyNotLowType": "A free desktop app for an everyday job (transcripts and subtitles) that people usually pay per minute for.",
+    "cost": "free",
+    "risk": "The optional Summarize feature uses the Claude API (Ollama is offered for local use), so the summary step is not offline unless you use Ollama. The page gives no install steps beyond the download link."
+  },
+  {
+    "title": "Krita AI Diffusion: generative AI for Krita",
+    "url": "https://github.com/Acly/krita-ai-diffusion",
+    "published": "2026-10-03",
+    "kind": "add-on (Krita)",
+    "payoff": "Add generative fill, object removal, live AI painting and 4K/8K upscaling to the free Krita painting app, running locally instead of a paid AI image subscription.",
+    "facts": [
+      "Inpainting with selections for generative fill, expansion, and adding or removing objects.",
+      "Live painting with real-time AI feedback on the canvas, and upscaling to 4K, 8K and beyond.",
+      "Supports Flux 2, Z-Image, SD 1.5/XL and Illustrious, plus edit models that change images from text instructions.",
+      "Clicking \"Configure\" in the docker starts an automatic local server installation (or connect to an existing ComfyUI).",
+      "GPL-3.0; about 11k stars; latest v1.54.0-pre (2026-10-03)."
+    ],
+    "howToStart": "Install Krita 5.2+, download the plugin ZIP from the latest release, then go to Tools > Scripts > Import Python Plugin from File. Restart, enable Settings > Dockers > AI Image Generation, and click Configure to install the local server.",
+    "whyNotLowType": "A free add-on for popular creative software with a clear creative payoff and a guided installer.",
+    "cost": "free (an optional cloud option exists; the page gives no price)",
+    "risk": "Not new (the project has run for years), so its novelty is lower. Needs an NVIDIA GPU with 6GB+ VRAM for local use (CPU is very slow). Overlaps with OpenFill."
+  }
+]

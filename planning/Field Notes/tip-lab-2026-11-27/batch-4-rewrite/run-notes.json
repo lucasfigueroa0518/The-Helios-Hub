@@ -1,0 +1,63 @@
+{
+ "notSlides": [
+  {
+   "id": "p2-t1",
+   "post": 2,
+   "scoreRank": 3,
+   "score": 0.8842857142857143,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.93,
+    "free_to_use": 0.98,
+    "maker_use": 0.77,
+    "value": 0.8,
+    "lesser_known": 0.91,
+    "concrete_result": 0.92,
+    "single_subject": 0.98,
+    "past_basics": 0.85,
+    "for_professional": 0.89,
+    "for_hobbyist": 0.88,
+    "for_personal": 0.35,
+    "for_builder": 0.85,
+    "new_enough": 0.96,
+    "leaf": 0.73,
+    "want": 0.91,
+    "tier": 0.92
+   },
+   "leaf": "repo_free_alternative",
+   "want": "cheaper",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new AI alternatives",
+   "sourceUrl": "https://github.com/shaitrish/37studio",
+   "sourceTitle": "Shaitrish/37studio",
+   "headline": null,
+   "body": null,
+   "name": null,
+   "tryIt": null,
+   "outcome": "dropped",
+   "missing": null,
+   "dropped": {
+    "tipId": "p2-t1",
+    "problems": [
+     "other \"Windows and Linux app\" was called supported, but its evidence quote is not in the source"
+    ]
+   },
+   "postNotes": [
+    "Slide 1 body: cut 'and drafts replies' to tighten.",
+    "Slide 2 body: cut 'bring your footage or remake one you love' as secondary detail.",
+    "Slide 3 body: cut 'titles, tags and files your documents for you,' since the headline already says it.",
+    "Slide 4 body: cut 'then can clean up filler words,' as optional extra.",
+    "Slide 5 body: cut 'Saved corrections pile up and contradict each other.' as it restates the headline.",
+    "Tip p2-t1 dropped by the fact check: other \"Windows and Linux app\" was called supported, but its evidence quote is not in the source",
+    "slide 4 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  }
+ ],
+ "topUnpicked": [],
+ "usd": {
+  "jev": 0.0039308220000000005,
+  "claude": 0.6577
+ },
+ "scored": 20
+}

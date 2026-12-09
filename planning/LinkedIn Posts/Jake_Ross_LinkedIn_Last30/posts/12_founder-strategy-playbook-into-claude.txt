@@ -1,0 +1,22 @@
+Post 12 of 30
+Relative date (as shown): 2mo
+Post type: original
+Reactions: 66 | Comments: 86 | Reposts: 4
+Source URL: URL not captured
+Author: Jake Ross (https://www.linkedin.com/in/jake-ross-build-you/)
+------------------------------------------------------------
+Put our 43-Page Founder LinkedIn Strategy Playbook into Claude.
+
+Then use this prompt:
+
+"I attached a Founder LinkedIn Strategy Playbook. I am a founder and want to use the principles in this playbook to give me LinkedIn content ideas for my personal profile. Provide me with 10 LinkedIn ideas per archetype with 3 image options per post.
+
+My company is called [COMPANY NAME] ([COMPANY WEBSITE]) and we [1-LINE ABOUT WHAT YOUR COMPANY DOES]
+
+My goal for posting on LinkedIn is to [INSERT GOAL]"
+
+→ You will come out with 40 LinkedIn post ideas tailored to helping you achieve your goals on LinkedIn with photo ideas for you to take.
+
+All backed by 43-pages of the our LinkedIn strategy that has helped my agency do 7-figures in revenue.
+
+Comment "LinkedIn Playbook" and I will DM you the PDF.

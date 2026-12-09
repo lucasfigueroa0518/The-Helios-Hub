@@ -1,0 +1,581 @@
+{
+ "1": {
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "jobs",
+    "asset": "V4",
+    "on": "",
+    "role": "lead",
+    "side": "right",
+    "label": "Steve Jobs"
+   },
+   {
+    "id": "siri",
+    "asset": "V90",
+    "on": "",
+    "side": "left",
+    "label": "Siri"
+   },
+   {
+    "id": "apple",
+    "asset": "V1",
+    "on": "Apple owned Siri",
+    "label": "Apple"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [
+   {
+    "from": "apple",
+    "to": "siri",
+    "on": "Apple owned Siri"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "turned Steve Jobs down flat",
+     "aim": "face:Steve Jobs",
+     "zoom": 1.3
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "low hum of a quiet room",
+    "on": "",
+    "dur": 5
+   },
+   {
+    "kind": "impact",
+    "what": "Apple logo lands",
+    "on": "Apple owned Siri"
+   }
+  ]
+ },
+ "2": {
+  "ground": "kraft",
+  "style": "paper",
+  "arrangement": "pile",
+  "pieces": [
+   {
+    "id": "app",
+    "asset": "V51",
+    "on": "",
+    "role": "lead"
+   },
+   {
+    "id": "sri",
+    "asset": "V88",
+    "on": "AI project at SRI"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "tour",
+   "stops": [
+    {
+     "on": "a personal assistant in your pocket",
+     "aim": "app",
+     "zoom": 1.15
+    },
+    {
+     "on": "AI project at SRI",
+     "aim": "sri",
+     "zoom": 1.2
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "paper print landing on kraft",
+    "on": "",
+    "dur": 0.4
+   },
+   {
+    "kind": "foley",
+    "what": "paper print landing on kraft",
+    "on": "AI project at SRI",
+    "dur": 0.4
+   }
+  ]
+ },
+ "3": {
+  "ground": "V83",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "jobs",
+    "asset": "V4",
+    "on": "Steve Jobs",
+    "side": "right"
+   },
+   {
+    "id": "dag",
+    "asset": "V20",
+    "on": "Siri's CEO Dag Kittlaus",
+    "role": "lead",
+    "side": "left"
+   }
+  ],
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "dag",
+    "text": "He felt we'd cracked it",
+    "on": "Jobs felt Siri's team"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "tour",
+   "stops": [
+    {
+     "on": "wanted that assistant",
+     "aim": "face:Steve Jobs",
+     "zoom": 1.1
+    },
+    {
+     "on": "Siri's CEO Dag Kittlaus",
+     "aim": "face:Dag Kittlaus",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "quiet office campus air",
+    "on": "",
+    "dur": 7
+   }
+  ]
+ },
+ "4": {
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "jobs",
+    "asset": "V4",
+    "on": "",
+    "role": "lead",
+    "side": "right"
+   },
+   {
+    "id": "dag",
+    "asset": "V70",
+    "on": "Kittlaus himself",
+    "side": "left"
+   },
+   {
+    "id": "adam",
+    "asset": "V30",
+    "on": "co-founder Adam Cheyer",
+    "until": "Jobs wanted him over"
+   }
+  ],
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "jobs",
+    "text": "Come over tomorrow",
+    "on": "Jobs wanted him over"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "tour",
+   "stops": [
+    {
+     "on": "co-founder Adam Cheyer",
+     "aim": "adam",
+     "zoom": 1.1
+    },
+    {
+     "on": "Jobs wanted him over",
+     "aim": "face:Steve Jobs",
+     "zoom": 1.2
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "quiet room tone",
+    "on": "",
+    "dur": 6
+   },
+   {
+    "kind": "click",
+    "what": "small contact as Kittlaus arrives",
+    "on": "Kittlaus himself"
+   }
+  ]
+ },
+ "5": {
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "facing",
+  "pieces": [
+   {
+    "id": "dag",
+    "asset": "V71",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "jobs",
+    "asset": "V4",
+    "on": "Jobs answered",
+    "side": "right"
+   }
+  ],
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "dag",
+    "text": "Can't, it's ballet night",
+    "on": "Kittlaus said he couldn't",
+    "until": "Jobs answered"
+   },
+   {
+    "on_piece": "jobs",
+    "text": "Then come before",
+    "on": "Well you could come over"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "Jobs answered",
+     "aim": "face:Steve Jobs",
+     "zoom": 1.1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "quiet evening room tone",
+    "on": "",
+    "dur": 6
+   }
+  ]
+ },
+ "6": {
+  "ground": "V91",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "dag",
+    "asset": "V20",
+    "on": "Kittlaus sat about three hours",
+    "side": "left"
+   },
+   {
+    "id": "jobs",
+    "asset": "V4",
+    "on": "with Jobs by his fireplace",
+    "role": "lead",
+    "side": "right"
+   }
+  ],
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "jobs",
+    "text": "I want to buy Siri",
+    "on": "There, Jobs made clear"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "There, Jobs made clear",
+     "aim": "face:Steve Jobs",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "crackling log fire in a hearth",
+    "on": "",
+    "dur": 7.4
+   }
+  ]
+ },
+ "7": {
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "peak": true,
+  "pieces": [
+   {
+    "id": "adam",
+    "asset": "V30",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "jobs",
+    "asset": "V4",
+    "on": "",
+    "side": "right"
+   }
+  ],
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "adam",
+    "text": "Not if it's hidden away",
+    "on": "a feature hidden away"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "Cheyer told Jobs",
+     "aim": "face:Adam Cheyer",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "ground_tone": [
+   {
+    "on": "we're not interested",
+    "to": 0.1
+   }
+  ],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "still room tone",
+    "on": "",
+    "dur": 6
+   },
+   {
+    "kind": "impact",
+    "what": "soft hit as the refusal lands",
+    "on": "we're not interested"
+   }
+  ]
+ },
+ "8": {
+  "ground": "whiteboard",
+  "style": "cutouts",
+  "arrangement": "leads_to",
+  "pieces": [
+   {
+    "id": "jobs",
+    "asset": "M1",
+    "on": "",
+    "label": "Steve Jobs",
+    "until": "across multiple devices"
+   },
+   {
+    "id": "siri",
+    "asset": "V90",
+    "on": "Siri would be"
+   },
+   {
+    "id": "apple",
+    "asset": "V1",
+    "on": "core to Apple's strategy"
+   },
+   {
+    "id": "devices",
+    "asset": "M2",
+    "on": "across multiple devices"
+   },
+   {
+    "id": "world",
+    "asset": "M3",
+    "on": "they'd impact the world"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [
+   {
+    "from": "siri",
+    "to": "devices",
+    "on": "across multiple devices"
+   },
+   {
+    "from": "apple",
+    "to": "world",
+    "on": "they'd impact the world"
+   }
+  ],
+  "camera": {
+   "move": "drift",
+   "stops": [
+    {
+     "on": "across multiple devices",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "marker squeaking on a whiteboard",
+    "on": "",
+    "dur": 1.5
+   },
+   {
+    "kind": "foley",
+    "what": "marker squeaking on a whiteboard",
+    "on": "across multiple devices",
+    "dur": 1.2
+   }
+  ]
+ },
+ "9": {
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "apple",
+    "asset": "V1",
+    "on": "Apple bought Siri",
+    "until": "about 200 million dollars",
+    "side": "left"
+   },
+   {
+    "id": "siri",
+    "asset": "V74",
+    "crop": {
+     "x": 0.03,
+     "y": 0.02,
+     "w": 0.27,
+     "h": 0.25
+    },
+    "on": "Siri, for a price",
+    "until": "about 200 million dollars",
+    "side": "right"
+   },
+   {
+    "id": "price",
+    "treatment": "stat",
+    "on": "about 200 million dollars",
+    "opts": {
+     "kind": "counter",
+     "value": "$200 million",
+     "tone": "orange",
+     "label": "reported price"
+    }
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "hold",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "impact",
+    "what": "soft thud as Siri joins Apple",
+    "on": "Siri, for a price"
+   }
+  ]
+ },
+ "10": {
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "lead_inset",
+  "pieces": [
+   {
+    "id": "siriphone",
+    "asset": "V56",
+    "on": "",
+    "until": "Kittlaus led the team"
+   },
+   {
+    "id": "dag",
+    "asset": "V70",
+    "on": "Kittlaus led the team",
+    "until": "the day before Jobs died",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "phone",
+    "asset": "V92",
+    "on": "into the iPhone 4S",
+    "until": "the day before Jobs died",
+    "belongs": "dag"
+   },
+   {
+    "id": "jobs",
+    "asset": "V10",
+    "role": "lead",
+    "on": "the day before Jobs died"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "Jobs died",
+     "aim": "whole",
+     "zoom": 1.08
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "quiet room tone",
+    "on": "",
+    "dur": 7
+   }
+  ]
+ }
+}

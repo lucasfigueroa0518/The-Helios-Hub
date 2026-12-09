@@ -10,11 +10,10 @@ import { ensureReviewToken } from '@/lib/reels/review';
 import { getSession } from '@/lib/session';
 import { loadForPage } from '@/lib/social-hub/live';
 
-import './reels.css';
-import '@/components/content-type/type-hub.css';
-import '@/app/social-hub.css';
-import '@/app/social/(hub)/hub-content.css';
-import '@/components/content-type/pool/pool.css';
+import './reels-page.css';
+import '@/brand/tokens.css';
+import '@/components/ui/hx.css';
+import '@/components/content-type/type-page.css';
 
 export const dynamic = 'force-dynamic';
 

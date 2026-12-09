@@ -1,0 +1,28 @@
+Post 06
+Relative date (as shown): 2mo
+Post type: original
+Reactions: 26 | Comments: 6 | Reposts: 0
+Post URL: URL not captured
+Word count: 314
+------------------------------------------------------------
+humans are going extinct.
+
+the next wave of survival of the fittest will have nothing to do with physical strength.
+
+i'm writing a whole article about this and it's early, so treat it as food for thought.
+
+as we know, AI agents are getting very good at step-by-step thinking tasks. if a job can be written down as instructions, the person doing it is now competing with software that follows those instructions faster, cheaper, and without getting tired (oftentimes better too).
+
+the consequence probably will not look dramatic. it will show up as fewer openings, longer job searches, lower pay, and less room to grow... i'm not going to cite the 500+ articles that already highlight this trend.
+
+but the flip side matters more to me. these same tools make people who can lead, invent, earn trust, and choose the right problem much more valuable. it comes down to 'a goal worth pursuing'.
+
+i hear "AI helps us do more" in operator calls all the time.
+
+but the argument is that doing more tasks is a bad goal if the tasks did not matter.
+
+some of our operators had over 200 interactions with Clave in just the last seven days. that's a really easy vanity metric we could get lost in. a vanity metric our investors still get excited about. what we need to focus on is whether those interactions helped them do the right work better. and we redesign bits of our tool around only that every single day.
+
+the question becomes: how can Clave (or any tool for that matter) help get the most out of a task, and help work towards 'a goal worth pursuing'?
+
+as i develop this idea further, i'd love to hear from operators about how you've seen technology play a role in your business. is it amplifying quality output, or is it just helping you do more?

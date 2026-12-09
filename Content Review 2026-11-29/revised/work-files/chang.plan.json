@@ -1,0 +1,1153 @@
+{
+ "hook": {
+  "id": "lock_on",
+  "beats": [
+   {
+    "asset": "V66",
+    "on": "Jensen Huang"
+   }
+  ],
+  "charged": "become TSMC's CEO"
+ },
+ "frames": [
+  {
+   "n": 1,
+   "name": "The offer",
+   "line_ids": [
+    "L1"
+   ],
+   "treatment": "photo",
+   "asset_ids": [
+    "V66",
+    "V41",
+    "V40"
+   ],
+   "purpose": "Hook: Huang's face, then the chipmaker that wanted him.",
+   "blueprint": {
+    "ground": "V66",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "huang",
+      "asset": "V66",
+      "fill": true,
+      "on": ""
+     },
+     {
+      "id": "tsmcplace",
+      "asset": "V41",
+      "fill": true,
+      "on": "become TSMC's CEO"
+     },
+     {
+      "id": "tsmc",
+      "asset": "V40",
+      "on": "TSMC's CEO"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "asked",
+       "aim": "face:Jensen Huang",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "pop",
+      "what": "logo lands",
+      "on": "TSMC's CEO"
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V66",
+     "treatment": "photo"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Jensen Huang"
+   },
+   "shots": [
+    {
+     "at": "Jensen Huang was once",
+     "shows": "Huang on stage",
+     "asset_ids": [
+      "V66"
+     ],
+     "introduces": "Jensen Huang"
+    },
+    {
+     "at": "become TSMC's CEO",
+     "shows": "TSMC site and logo",
+     "asset_ids": [
+      "V41",
+      "V40"
+     ],
+     "introduces": "TSMC"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "name": "The aging founder",
+   "line_ids": [
+    "L2"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V65",
+    "V1"
+   ],
+   "purpose": "Meet Morris Chang, 82 and still running TSMC himself, standing at TSMC.",
+   "blueprint": {
+    "ground": "V65",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "bg",
+      "asset": "V65",
+      "fill": true,
+      "on": ""
+     },
+     {
+      "id": "chang",
+      "asset": "V1",
+      "role": "lead",
+      "on": ""
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "was eighty-two",
+       "aim": "face:Morris Chang",
+       "zoom": 1.3
+      },
+      {
+       "on": "still running the chipmaker himself",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet corporate campus exterior",
+      "on": "",
+      "dur": 6
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Morris Chang",
+     "asset_id": "V1",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Morris Chang"
+   },
+   "shots": [
+    {
+     "at": "In 2013, Morris Chang",
+     "shows": "Chang cutout placed before the TSMC building",
+     "asset_ids": [
+      "V1",
+      "V65"
+     ],
+     "introduces": "Morris Chang"
+    },
+    {
+     "at": "was eighty-two",
+     "shows": "push in on Chang's face",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "still running the chipmaker himself",
+     "shows": "pull back to Chang and the TSMC building",
+     "asset_ids": [
+      "V65",
+      "V1"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "name": "He chose Huang",
+   "line_ids": [
+    "L3"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V62",
+    "V42",
+    "V68"
+   ],
+   "purpose": "Chang wants an outsider and picks Huang.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "paper",
+    "arrangement": "leads_to",
+    "pieces": [
+     {
+      "id": "chang",
+      "asset": "V62",
+      "side": "left",
+      "on": ""
+     },
+     {
+      "id": "nv",
+      "asset": "V42",
+      "on": "Nvidia's co-founder"
+     },
+     {
+      "id": "huang",
+      "asset": "V68",
+      "side": "right",
+      "role": "lead",
+      "on": "Jensen Huang"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "chang",
+      "to": "huang",
+      "on": "as ideal"
+     }
+    ],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "Jensen Huang",
+       "aim": "huang",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper logo landing on kraft",
+      "on": "Nvidia's co-founder",
+      "dur": 0.3
+     },
+     {
+      "kind": "foley",
+      "what": "paper cutout landing",
+      "on": "Jensen Huang",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Morris Chang",
+     "asset_id": "V62",
+     "treatment": "collage"
+    },
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V68",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Morris Chang thinking"
+   },
+   "shots": [
+    {
+     "at": "He sought an outside successor",
+     "shows": "Chang with idea marks",
+     "asset_ids": [
+      "V62"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Nvidia's co-founder",
+     "shows": "Nvidia logo lands",
+     "asset_ids": [
+      "V42"
+     ],
+     "introduces": "Nvidia"
+    },
+    {
+     "at": "Jensen Huang",
+     "shows": "Huang cutout lands",
+     "asset_ids": [
+      "V68"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "as ideal",
+     "shows": "arrow from Chang to Huang",
+     "asset_ids": [
+      "V62",
+      "V68"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "name": "Bet on the fabs",
+   "line_ids": [
+    "L4"
+   ],
+   "treatment": "photo",
+   "asset_ids": [
+    "V44",
+    "V40"
+   ],
+   "purpose": "Nvidia depended on TSMC's factories.",
+   "blueprint": {
+    "ground": "V44",
+    "style": "cutouts",
+    "arrangement": "leads_to",
+    "pieces": [
+     {
+      "id": "nv",
+      "asset": "V44",
+      "fill": true,
+      "on": ""
+     },
+     {
+      "id": "fab",
+      "asset": "V40",
+      "fill": true,
+      "on": "bet everything on TSMC's factories"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "bet everything on TSMC's factories",
+       "aim": "fab",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "cleanroom air handlers hum",
+      "on": "bet everything on TSMC's factories",
+      "dur": 4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "place",
+    "what": "Nvidia building, then TSMC fab"
+   },
+   "shots": [
+    {
+     "at": "Nvidia was a customer",
+     "shows": "Nvidia office building",
+     "asset_ids": [
+      "V44"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "bet everything on TSMC's factories",
+     "shows": "TSMC fab cleanroom",
+     "asset_ids": [
+      "V40"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "Ten times bigger",
+   "line_ids": [
+    "L5"
+   ],
+   "treatment": "stat",
+   "asset_ids": [
+    "V40",
+    "V62",
+    "V63"
+   ],
+   "purpose": "TSMC dwarfed Nvidia, so the job looked like a step up.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "row",
+    "pieces": [
+     {
+      "id": "tsmc",
+      "asset": "V40",
+      "on": ""
+     },
+     {
+      "id": "stat",
+      "treatment": "stat",
+      "on": "about ninety billion dollars",
+      "until": "and Chang saw the CEO job",
+      "opts": {
+       "kind": "scale",
+       "items": [
+        {
+         "label": "Nvidia",
+         "value": 9,
+         "display": "1/10"
+        },
+        {
+         "label": "TSMC",
+         "value": 90,
+         "display": "$90 billion"
+        }
+       ],
+       "highlight": 1
+      }
+     },
+     {
+      "id": "chang",
+      "asset": "V62",
+      "side": "left",
+      "on": "and Chang saw the CEO job"
+     },
+     {
+      "id": "huang",
+      "asset": "V63",
+      "side": "right",
+      "on": "a step up for Huang"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "huang",
+      "to": "tsmc",
+      "on": "a step up for Huang"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "about ninety billion dollars",
+       "aim": "stat",
+       "zoom": 1.6
+      },
+      {
+       "on": "roughly ten times Nvidia",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper cutout landing",
+      "on": "and Chang saw the CEO job",
+      "dur": 0.3
+     }
+    ]
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Morris Chang",
+     "asset_id": "V62",
+     "treatment": "stat"
+    },
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V63",
+     "treatment": "stat"
+    }
+   ],
+   "focus": {
+    "kind": "number",
+    "what": "TSMC's $90 billion"
+   },
+   "shots": [
+    {
+     "at": "TSMC was worth",
+     "shows": "TSMC logo",
+     "asset_ids": [
+      "V40"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "about ninety billion dollars",
+     "shows": "TSMC disc, $90 billion",
+     "asset_ids": [],
+     "introduces": null
+    },
+    {
+     "at": "roughly ten times Nvidia",
+     "shows": "pull out to the small Nvidia disc",
+     "asset_ids": [],
+     "introduces": null
+    },
+    {
+     "at": "and Chang saw the CEO job",
+     "shows": "Chang arrives",
+     "asset_ids": [
+      "V62"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "a step up for Huang",
+     "shows": "Huang arrives, arrow up to TSMC",
+     "asset_ids": [
+      "V63"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "name": "The pitch",
+   "line_ids": [
+    "L6"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V1",
+    "V68"
+   ],
+   "purpose": "Chang makes his ten-minute case to Huang.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "facing",
+    "pieces": [
+     {
+      "id": "chang",
+      "asset": "V1",
+      "side": "left",
+      "role": "lead",
+      "on": ""
+     },
+     {
+      "id": "huang",
+      "asset": "V68",
+      "side": "right",
+      "on": ""
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "chang",
+      "text": "Interested?",
+      "on": "Chang asked if he was interested",
+      "until": "about ten minutes"
+     },
+     {
+      "on_piece": "chang",
+      "text": "Here's what I expect",
+      "on": "about ten minutes"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "about ten minutes",
+       "aim": "face:Morris Chang",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 6
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Morris Chang",
+     "asset_id": "V1",
+     "treatment": "tableau"
+    },
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V68",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Chang asking Huang"
+   },
+   "shots": [
+    {
+     "at": "Chang asked if he was interested",
+     "shows": "Chang faces Huang, asking",
+     "asset_ids": [
+      "V1",
+      "V68"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "about ten minutes",
+     "shows": "push in on Chang laying out his case",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "name": "I already have a job",
+   "line_ids": [
+    "L7"
+   ],
+   "treatment": "cutout_lift",
+   "asset_ids": [
+    "V16",
+    "V43",
+    "V62"
+   ],
+   "purpose": "The turn: Huang's quiet one-line answer, with Chang listening.",
+   "blueprint": {
+    "ground": "V43",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "bg",
+      "asset": "V43",
+      "fill": true,
+      "on": ""
+     },
+     {
+      "id": "huang",
+      "asset": "V16",
+      "role": "lead",
+      "side": "right",
+      "on": ""
+     },
+     {
+      "id": "chang",
+      "asset": "V62",
+      "side": "left",
+      "on": "asked no questions"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "huang",
+      "text": "I already have a job",
+      "on": "already have a job"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "asked no questions",
+       "aim": "face:Jensen Huang",
+       "zoom": 1.2
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "soft room tone",
+      "on": "",
+      "dur": 5
+     }
+    ]
+   },
+   "music": "drop",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V16",
+     "treatment": "cutout_lift"
+    },
+    {
+     "person": "Morris Chang",
+     "asset_id": "V62",
+     "treatment": "cutout_lift"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Jensen Huang answering Chang"
+   },
+   "shots": [
+    {
+     "at": "Huang listened patiently",
+     "shows": "Huang lifts over the Nvidia building",
+     "asset_ids": [
+      "V16",
+      "V43"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "asked no questions",
+     "shows": "Chang enters opposite, push on Huang",
+     "asset_ids": [
+      "V62",
+      "V16"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "already have a job",
+     "shows": "his answer beside him",
+     "asset_ids": [
+      "V16"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "name": "Asked again",
+   "line_ids": [
+    "L8",
+    "L9"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V1",
+    "V64"
+   ],
+   "purpose": "Peak: Chang tries again and hits the same wall.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "peak": true,
+    "pieces": [
+     {
+      "id": "chang",
+      "asset": "V1",
+      "side": "left",
+      "on": ""
+     },
+     {
+      "id": "huang",
+      "asset": "V64",
+      "side": "right",
+      "role": "lead",
+      "on": "Huang gave the same answer"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "chang",
+      "text": "Still interested?",
+      "on": "Chang called him and asked again",
+      "until": "Huang gave the same answer"
+     },
+     {
+      "on_piece": "huang",
+      "text": "I already have a job",
+      "on": "Huang gave the same answer"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "Huang gave the same answer",
+       "aim": "whole"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet office room tone",
+      "on": "",
+      "dur": 4
+     },
+     {
+      "kind": "impact",
+      "what": "Huang's cutout lands",
+      "on": "Huang gave the same answer"
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Morris Chang",
+     "asset_id": "V1",
+     "treatment": "collision"
+    },
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V64",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Morris Chang alone"
+   },
+   "shots": [
+    {
+     "at": "A few weeks later",
+     "shows": "Chang alone on the left",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Chang called him and asked again",
+     "shows": "Chang asks again",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Huang gave the same answer",
+     "shows": "Huang slams in opposite, same answer",
+     "asset_ids": [
+      "V64"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "name": "Two co-CEOs",
+   "line_ids": [
+    "L10"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V63",
+    "V40"
+   ],
+   "purpose": "After Huang's second no, TSMC names two co-CEOs.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "light outdoor breeze",
+      "on": "",
+      "dur": 4
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "huang",
+      "asset": "V63",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "tsmc",
+      "asset": "V40",
+      "on": "TSMC's board approved",
+      "side": "right"
+     },
+     {
+      "id": "num",
+      "treatment": "number",
+      "on": "two co-CEOs",
+      "belongs": "tsmc",
+      "opts": {
+       "value": "2 co-CEOs",
+       "tone": "orange"
+      }
+     }
+    ],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V63",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "object",
+    "what": "TSMC sign"
+   },
+   "shots": [
+    {
+     "at": "At the end of 2013",
+     "shows": "TSMC sign with blossoms",
+     "asset_ids": [
+      "V55"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Huang's second no",
+     "shows": "Huang cutout enters beside the sign",
+     "asset_ids": [
+      "V63"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "two co-CEOs",
+     "shows": "push on the TSMC sign as board names two co-CEOs",
+     "asset_ids": [
+      "V55"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "name": "Chang's verdict",
+   "line_ids": [
+    "L12"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V61",
+    "V16"
+   ],
+   "purpose": "Landing: Chang's memoir says Huang's real job was lifting Nvidia.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "book landing on paper",
+      "on": "",
+      "dur": 0.4
+     },
+     {
+      "kind": "foley",
+      "what": "paper cutout landing",
+      "on": "Huang's job was to lift Nvidia",
+      "dur": 0.3
+     }
+    ],
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "chang",
+      "asset": "V61",
+      "on": "",
+      "side": "left"
+     },
+     {
+      "id": "huang",
+      "asset": "V16",
+      "on": "Huang's job was to lift Nvidia",
+      "side": "right",
+      "role": "lead"
+     },
+     {
+      "id": "num",
+      "treatment": "number",
+      "on": "from a tenth of TSMC's size",
+      "belongs": "huang",
+      "opts": {
+       "value": "1/10",
+       "tone": "orange"
+      }
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      },
+      {
+       "on": "to what it is today",
+       "aim": "huang",
+       "zoom": 1.1
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Morris Chang",
+     "asset_id": "V61",
+     "treatment": "collage"
+    },
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V16",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "object",
+    "what": "Chang's memoir"
+   },
+   "shots": [
+    {
+     "at": "In his memoir, Chang wrote",
+     "shows": "memoir and Chang",
+     "asset_ids": [
+      "V69",
+      "V61"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Huang's job was to lift Nvidia",
+     "shows": "Huang with Nvidia logo",
+     "asset_ids": [
+      "V16",
+      "V42"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "from a tenth of TSMC's size",
+     "shows": "1/10 by Nvidia logo",
+     "asset_ids": [],
+     "introduces": null
+    },
+    {
+     "at": "to what it is today",
+     "shows": "push to Huang, ground brightens",
+     "asset_ids": [
+      "V16"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "name": "Close",
+   "line_ids": [],
+   "treatment": "close",
+   "asset_ids": [],
+   "purpose": "Brand close with the question.",
+   "blueprint": null,
+   "music": "end",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": null,
+   "shots": []
+  }
+ ],
+ "makes": [],
+ "lines_back": []
+}

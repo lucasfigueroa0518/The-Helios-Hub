@@ -1,0 +1,1281 @@
+{
+ "frames": [
+  {
+   "n": 1,
+   "name": "The no, and the twist",
+   "line_ids": [
+    "L1"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V4",
+    "V90",
+    "V1"
+   ],
+   "purpose": "Open on Jobs facing the Siri logo with the hook words on screen, so the refusal and the twist read at once.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "jobs",
+      "asset": "V4",
+      "on": "",
+      "role": "lead",
+      "side": "right",
+      "label": "Steve Jobs"
+     },
+     {
+      "id": "siri",
+      "asset": "V90",
+      "on": "",
+      "side": "left",
+      "label": "Siri"
+     },
+     {
+      "id": "apple",
+      "asset": "V1",
+      "on": "Apple owned Siri",
+      "label": "Apple"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "apple",
+      "to": "siri",
+      "on": "Apple owned Siri"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "turned Steve Jobs down flat",
+       "aim": "face:Steve Jobs",
+       "zoom": 1.3
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low hum of a quiet room",
+      "on": "",
+      "dur": 5
+     },
+     {
+      "kind": "impact",
+      "what": "Apple logo lands",
+      "on": "Apple owned Siri"
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shots": [
+    {
+     "at": "The founders of Siri",
+     "shows": "Siri logo facing Steve Jobs's cutout",
+     "asset_ids": [
+      "V90",
+      "V4"
+     ],
+     "introduces": "Siri"
+    },
+    {
+     "at": "turned Steve Jobs down flat",
+     "shows": "push on Jobs's face",
+     "asset_ids": [
+      "V4"
+     ],
+     "introduces": "Steve Jobs"
+    },
+    {
+     "at": "Apple owned Siri",
+     "shows": "Apple logo lands, arrow to Siri logo",
+     "asset_ids": [
+      "V1",
+      "V90"
+     ],
+     "introduces": "Apple"
+    }
+   ],
+   "shows": [
+    {
+     "person": "Steve Jobs",
+     "asset_id": "V4",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Steve Jobs facing the Siri logo"
+   }
+  },
+  {
+   "n": 2,
+   "name": "What Siri was",
+   "line_ids": [
+    "L2"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V51",
+    "V88"
+   ],
+   "purpose": "Show the assistant and the SRI research it came from.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "paper",
+    "arrangement": "pile",
+    "pieces": [
+     {
+      "id": "app",
+      "asset": "V51",
+      "on": "",
+      "role": "lead"
+     },
+     {
+      "id": "sri",
+      "asset": "V88",
+      "on": "AI project at SRI"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "tour",
+     "stops": [
+      {
+       "on": "a personal assistant in your pocket",
+       "aim": "app",
+       "zoom": 1.15
+      },
+      {
+       "on": "AI project at SRI",
+       "aim": "sri",
+       "zoom": 1.2
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper print landing on kraft",
+      "on": "",
+      "dur": 0.4
+     },
+     {
+      "kind": "foley",
+      "what": "paper print landing on kraft",
+      "on": "AI project at SRI",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shots": [
+    {
+     "at": "Back then, Siri was",
+     "shows": "big Siri lettering",
+     "asset_ids": [
+      "V50"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "a personal assistant in your pocket",
+     "shows": "phone graphics with Siri orb",
+     "asset_ids": [
+      "V75"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "AI project at SRI",
+     "shows": "SRI logo lands",
+     "asset_ids": [
+      "V88"
+     ],
+     "introduces": "SRI International"
+    }
+   ],
+   "shows": [],
+   "focus": {
+    "kind": "logo",
+    "what": "Siri lettering"
+   }
+  },
+  {
+   "n": 3,
+   "name": "Jobs wants it",
+   "line_ids": [
+    "L3"
+   ],
+   "treatment": "cutout_lift",
+   "asset_ids": [
+    "V83",
+    "V4",
+    "V20"
+   ],
+   "purpose": "Meet Kittlaus as he explains why Apple's CEO wanted the assistant.",
+   "blueprint": {
+    "ground": "V83",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "jobs",
+      "asset": "V4",
+      "on": "Steve Jobs",
+      "side": "right"
+     },
+     {
+      "id": "dag",
+      "asset": "V20",
+      "on": "Siri's CEO Dag Kittlaus",
+      "role": "lead",
+      "side": "left"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "dag",
+      "text": "He felt we'd cracked it",
+      "on": "Jobs felt Siri's team"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "tour",
+     "stops": [
+      {
+       "on": "wanted that assistant",
+       "aim": "face:Steve Jobs",
+       "zoom": 1.1
+      },
+      {
+       "on": "Siri's CEO Dag Kittlaus",
+       "aim": "face:Dag Kittlaus",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet office campus air",
+      "on": "",
+      "dur": 7
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shots": [
+    {
+     "at": "Apple's CEO, Steve Jobs",
+     "shows": "Jobs cutout, Apple campus behind",
+     "asset_ids": [
+      "V85",
+      "V83"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Siri's CEO Dag Kittlaus",
+     "shows": "Kittlaus lifts in with Siri logo",
+     "asset_ids": [
+      "V20",
+      "V90"
+     ],
+     "introduces": "Dag Kittlaus"
+    },
+    {
+     "at": "Jobs felt Siri's team",
+     "shows": "paraphrased words beside Kittlaus",
+     "asset_ids": [
+      "V20"
+     ],
+     "introduces": null
+    }
+   ],
+   "shows": [
+    {
+     "person": "Dag Kittlaus",
+     "asset_id": "V20",
+     "treatment": "cutout_lift"
+    },
+    {
+     "person": "Steve Jobs",
+     "asset_id": "V85",
+     "treatment": "cutout_lift"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Kittlaus and Jobs at Apple"
+   }
+  },
+  {
+   "n": 4,
+   "name": "The call",
+   "line_ids": [
+    "L4"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V4",
+    "V70",
+    "V30"
+   ],
+   "purpose": "Stage the call: Jobs on one side, Kittlaus on the other, and Cheyer, who tells the story, steps in.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "jobs",
+      "asset": "V4",
+      "on": "",
+      "role": "lead",
+      "side": "right"
+     },
+     {
+      "id": "dag",
+      "asset": "V70",
+      "on": "Kittlaus himself",
+      "side": "left"
+     },
+     {
+      "id": "adam",
+      "asset": "V30",
+      "on": "co-founder Adam Cheyer",
+      "until": "Jobs wanted him over"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "jobs",
+      "text": "Come over tomorrow",
+      "on": "Jobs wanted him over"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "tour",
+     "stops": [
+      {
+       "on": "co-founder Adam Cheyer",
+       "aim": "adam",
+       "zoom": 1.1
+      },
+      {
+       "on": "Jobs wanted him over",
+       "aim": "face:Steve Jobs",
+       "zoom": 1.2
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 6
+     },
+     {
+      "kind": "click",
+      "what": "small contact as Kittlaus arrives",
+      "on": "Kittlaus himself"
+     }
+    ]
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Steve Jobs",
+     "asset_id": "V4",
+     "treatment": "collision"
+    },
+    {
+     "person": "Dag Kittlaus",
+     "asset_id": "V70",
+     "treatment": "collision"
+    },
+    {
+     "person": "Adam Cheyer",
+     "asset_id": "V30",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Steve Jobs on the line"
+   },
+   "shots": [
+    {
+     "at": "Then Jobs phoned",
+     "shows": "Jobs alone on the right",
+     "asset_ids": [
+      "V4"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Kittlaus himself",
+     "shows": "Kittlaus arrives opposite, looking up",
+     "asset_ids": [
+      "V70"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "co-founder Adam Cheyer",
+     "shows": "Cheyer steps in as the teller",
+     "asset_ids": [
+      "V30"
+     ],
+     "introduces": "Adam Cheyer"
+    },
+    {
+     "at": "Jobs wanted him over",
+     "shows": "push to Jobs, his words beside him",
+     "asset_ids": [
+      "V4"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "The ballet",
+   "line_ids": [
+    "L5",
+    "L6"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V71",
+    "V4"
+   ],
+   "purpose": "Play the small, funny exchange: Kittlaus has the ballet, and Jobs simply works around it.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "facing",
+    "pieces": [
+     {
+      "id": "dag",
+      "asset": "V71",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "jobs",
+      "asset": "V4",
+      "on": "Jobs answered",
+      "side": "right"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "dag",
+      "text": "Can't, it's ballet night",
+      "on": "Kittlaus said he couldn't",
+      "until": "Jobs answered"
+     },
+     {
+      "on_piece": "jobs",
+      "text": "Then come before",
+      "on": "Well you could come over"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "Jobs answered",
+       "aim": "face:Steve Jobs",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet evening room tone",
+      "on": "",
+      "dur": 6
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Dag Kittlaus",
+     "asset_id": "V71",
+     "treatment": "collage"
+    },
+    {
+     "person": "Steve Jobs",
+     "asset_id": "V87",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Kittlaus gesturing no"
+   },
+   "shots": [
+    {
+     "at": "Kittlaus said he couldn't",
+     "shows": "Kittlaus gesturing, his words beside him",
+     "asset_ids": [
+      "V71"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "taking his wife to the ballet",
+     "shows": "ballet pointe shoes land by him",
+     "asset_ids": [
+      "V84"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Jobs answered",
+     "shows": "Jobs enters opposite, smiling",
+     "asset_ids": [
+      "V87"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Well you could come over",
+     "shows": "Jobs's paraphrased reply beside him",
+     "asset_ids": [
+      "V87"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "name": "By the fireplace",
+   "line_ids": [
+    "L7",
+    "L8"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V91",
+    "V20",
+    "V4"
+   ],
+   "purpose": "Rebuild the long fireside talk from real cutouts, ending on Jobs saying he wants to buy.",
+   "blueprint": {
+    "ground": "V91",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "dag",
+      "asset": "V20",
+      "on": "Kittlaus sat about three hours",
+      "side": "left"
+     },
+     {
+      "id": "jobs",
+      "asset": "V4",
+      "on": "with Jobs by his fireplace",
+      "role": "lead",
+      "side": "right"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "jobs",
+      "text": "I want to buy Siri",
+      "on": "There, Jobs made clear"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "There, Jobs made clear",
+       "aim": "face:Steve Jobs",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "crackling log fire in a hearth",
+      "on": "",
+      "dur": 7.4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Dag Kittlaus",
+     "asset_id": "V20",
+     "treatment": "tableau"
+    },
+    {
+     "person": "Steve Jobs",
+     "asset_id": "V85",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "object",
+    "what": "a burning fireplace"
+   },
+   "shots": [
+    {
+     "at": "So the founders went",
+     "shows": "a lit fireplace on the kraft",
+     "asset_ids": [
+      "V93"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Kittlaus sat about three hours",
+     "shows": "Kittlaus sits in by the fire",
+     "asset_ids": [
+      "V20"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "with Jobs by his fireplace",
+     "shows": "Jobs joins on the other side",
+     "asset_ids": [
+      "V85"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "There, Jobs made clear",
+     "shows": "push to Jobs, his words beside him",
+     "asset_ids": [
+      "V85"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "wanted to buy Siri",
+     "shows": "Siri logo appears between them",
+     "asset_ids": [
+      "V90"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "name": "Not interested",
+   "line_ids": [
+    "L9"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V30",
+    "V4"
+   ],
+   "purpose": "The peak: Cheyer faces Jobs and names the founders' condition.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "peak": true,
+    "pieces": [
+     {
+      "id": "adam",
+      "asset": "V30",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "jobs",
+      "asset": "V4",
+      "on": "",
+      "side": "right"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "adam",
+      "text": "Not if it's hidden away",
+      "on": "a feature hidden away"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "Cheyer told Jobs",
+       "aim": "face:Adam Cheyer",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "ground_tone": [
+     {
+      "on": "we're not interested",
+      "to": 0.1
+     }
+    ],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "still room tone",
+      "on": "",
+      "dur": 6
+     },
+     {
+      "kind": "impact",
+      "what": "soft hit as the refusal lands",
+      "on": "we're not interested"
+     }
+    ]
+   },
+   "music": "drop",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Adam Cheyer",
+     "asset_id": "V30",
+     "treatment": "collision"
+    },
+    {
+     "person": "Steve Jobs",
+     "asset_id": "V4",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Cheyer facing Jobs"
+   },
+   "shots": [
+    {
+     "at": "The founders refused on the spot",
+     "shows": "Cheyer and Jobs face off",
+     "asset_ids": [
+      "V30",
+      "V4"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Cheyer told Jobs",
+     "shows": "push in on Cheyer's face",
+     "asset_ids": [
+      "V30"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "a feature hidden away",
+     "shows": "Cheyer's paraphrased condition beside him",
+     "asset_ids": [
+      "V30"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "we're not interested",
+     "shows": "the ground darkens around the two",
+     "asset_ids": [
+      "V30",
+      "V4"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "name": "Core, across devices",
+   "line_ids": [
+    "L10"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "M1",
+    "V90",
+    "V1",
+    "M2",
+    "M3"
+   ],
+   "purpose": "Sketch the plan that changed their minds: Siri at Apple's core, across devices, reaching the world.",
+   "blueprint": {
+    "ground": "whiteboard",
+    "style": "cutouts",
+    "arrangement": "leads_to",
+    "pieces": [
+     {
+      "id": "jobs",
+      "asset": "M1",
+      "on": "",
+      "label": "Steve Jobs",
+      "until": "across multiple devices"
+     },
+     {
+      "id": "siri",
+      "asset": "V90",
+      "on": "Siri would be"
+     },
+     {
+      "id": "apple",
+      "asset": "V1",
+      "on": "core to Apple's strategy"
+     },
+     {
+      "id": "devices",
+      "asset": "M2",
+      "on": "across multiple devices"
+     },
+     {
+      "id": "world",
+      "asset": "M3",
+      "on": "they'd impact the world"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "siri",
+      "to": "devices",
+      "on": "across multiple devices"
+     },
+     {
+      "from": "apple",
+      "to": "world",
+      "on": "they'd impact the world"
+     }
+    ],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "across multiple devices",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "marker squeaking on a whiteboard",
+      "on": "",
+      "dur": 1.5
+     },
+     {
+      "kind": "foley",
+      "what": "marker squeaking on a whiteboard",
+      "on": "across multiple devices",
+      "dur": 1.2
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Steve Jobs",
+     "asset_id": "M1",
+     "treatment": "whiteboard"
+    }
+   ],
+   "focus": {
+    "kind": "animation",
+    "what": "Jobs sketched in marker, making his case"
+   },
+   "shots": [
+    {
+     "at": "Over more talks, Jobs",
+     "shows": "marker sketch of Jobs making his case",
+     "asset_ids": [
+      "M1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Siri would be",
+     "shows": "Siri logo drawn in marker",
+     "asset_ids": [
+      "V90"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "core to Apple's strategy",
+     "shows": "Apple logo drawn beside it",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "across multiple devices",
+     "shows": "phone, tablet and laptop drawn, arrow from Siri",
+     "asset_ids": [
+      "M2"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "they'd impact the world",
+     "shows": "a globe drawn, arrow from Apple",
+     "asset_ids": [
+      "M3"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "name": "The sale",
+   "line_ids": [
+    "L11"
+   ],
+   "treatment": "stat",
+   "asset_ids": [
+    "V1",
+    "V74"
+   ],
+   "purpose": "Pay off the hook: Apple buys Siri, and the reported price counts up.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "apple",
+      "asset": "V1",
+      "on": "Apple bought Siri",
+      "until": "about 200 million dollars",
+      "side": "left"
+     },
+     {
+      "id": "siri",
+      "asset": "V74",
+      "crop": {
+       "x": 0.03,
+       "y": 0.02,
+       "w": 0.27,
+       "h": 0.25
+      },
+      "on": "Siri, for a price",
+      "until": "about 200 million dollars",
+      "side": "right"
+     },
+     {
+      "id": "price",
+      "treatment": "stat",
+      "on": "about 200 million dollars",
+      "opts": {
+       "kind": "counter",
+       "value": "$200 million",
+       "tone": "orange",
+       "label": "reported price"
+      }
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "impact",
+      "what": "soft thud as Siri joins Apple",
+      "on": "Siri, for a price"
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "logo",
+    "what": "Apple logo beside the Siri logo"
+   },
+   "shots": [
+    {
+     "at": "In April 2010",
+     "shows": "Apple logo and Siri logo",
+     "asset_ids": [
+      "V1",
+      "V90"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Apple bought Siri",
+     "shows": "an arrow runs from Apple to Siri",
+     "asset_ids": [
+      "V1",
+      "V90"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "about 200 million dollars",
+     "shows": "reported price counts up",
+     "asset_ids": [],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "name": "Not hidden away",
+   "line_ids": [
+    "L12"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V56",
+    "V70",
+    "V92",
+    "V10"
+   ],
+   "purpose": "Land it: Siri ships in the iPhone, built by Kittlaus's team, the day before Jobs died.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "siriphone",
+      "asset": "V56",
+      "on": "",
+      "until": "Kittlaus led the team"
+     },
+     {
+      "id": "dag",
+      "asset": "V70",
+      "on": "Kittlaus led the team",
+      "until": "the day before Jobs died",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "phone",
+      "asset": "V92",
+      "on": "into the iPhone 4S",
+      "until": "the day before Jobs died",
+      "belongs": "dag"
+     },
+     {
+      "id": "jobs",
+      "asset": "V10",
+      "role": "lead",
+      "on": "the day before Jobs died"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "Jobs died",
+       "aim": "whole",
+       "zoom": 1.08
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 7
+     }
+    ]
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shots": [
+    {
+     "at": "Siri wasn't hidden away",
+     "shows": "hand holds iPhone running Siri",
+     "asset_ids": [
+      "V56"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Kittlaus led the team",
+     "shows": "Kittlaus cutout arrives",
+     "asset_ids": [
+      "V70"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "into the iPhone 4S",
+     "shows": "iPhones photo arrives",
+     "asset_ids": [
+      "V80"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "the day before Jobs died",
+     "shows": "Jobs small inset",
+     "asset_ids": [
+      "V87"
+     ],
+     "introduces": null
+    }
+   ],
+   "shows": [
+    {
+     "person": "Dag Kittlaus",
+     "asset_id": "V70",
+     "treatment": "collage"
+    },
+    {
+     "person": "Steve Jobs",
+     "asset_id": "V87",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "object",
+    "what": "iPhone running Siri in a hand"
+   }
+  },
+  {
+   "n": 11,
+   "name": "Close",
+   "line_ids": [],
+   "treatment": "close",
+   "asset_ids": [],
+   "purpose": "The brand close, with the question spoken over it.",
+   "blueprint": null,
+   "music": "end",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": null,
+   "shots": []
+  }
+ ],
+ "makes": [
+  {
+   "id": "M1",
+   "kind": "expression",
+   "brief": "Marker sketch of Steve Jobs, head and shoulders: round glasses, black turtleneck, leaning slightly forward with one open hand raised, earnest and persuasive, mid-explanation. Clean line drawing on plain white, no words.",
+   "people": [
+    "Steve Jobs"
+   ],
+   "from_assets": [
+    "V4"
+   ],
+   "seed": null
+  },
+  {
+   "id": "M2",
+   "kind": "drawing",
+   "brief": "Marker drawing of three devices in a row: a smartphone, a tablet and a laptop, simple outlines with blank screens, no logos, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M3",
+   "kind": "drawing",
+   "brief": "Marker drawing of a simple globe with a few latitude and longitude lines, single-weight ink, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  }
+ ],
+ "lines_back": [],
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V50",
+    "on": "The founders of Siri"
+   },
+   {
+    "asset": "V83",
+    "on": "Steve Jobs"
+   },
+   {
+    "asset": "V56",
+    "on": "Apple owned Siri"
+   }
+  ],
+  "charged": "Apple owned Siri"
+ }
+}

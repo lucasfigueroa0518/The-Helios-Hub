@@ -1,0 +1,1160 @@
+{
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V7",
+    "on": "Elon Musk"
+   },
+   {
+    "asset": "V61",
+    "on": "years before"
+   }
+  ],
+  "charged": "asked to run OpenAI"
+ },
+ "frames": [
+  {
+   "n": 1,
+   "name": "The man who wanted the keys",
+   "line_ids": [
+    "L1"
+   ],
+   "treatment": "photo",
+   "asset_ids": [
+    "V66",
+    "V71",
+    "V70",
+    "V7"
+   ],
+   "purpose": "Open on Musk's face, then the lab he wanted to run, so the contradiction lands at once.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_musk",
+      "asset": "V66",
+      "fill": true,
+      "on": "",
+      "until": "run OpenAI"
+     },
+     {
+      "id": "p_lab",
+      "asset": "V71",
+      "fill": true,
+      "on": "run OpenAI",
+      "until": "years before"
+     },
+     {
+      "id": "p_stage",
+      "asset": "V70",
+      "fill": true,
+      "on": "years before",
+      "until": "suing it"
+     },
+     {
+      "id": "p_musk2",
+      "asset": "V7",
+      "fill": true,
+      "on": "suing it"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Elon Musk",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low room tone",
+      "on": "",
+      "dur": 3.5
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Elon Musk",
+     "asset_id": "V66",
+     "treatment": "photo"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Elon Musk's face"
+   },
+   "shots": [
+    {
+     "at": "Elon Musk asked",
+     "shows": "Musk, serious, close",
+     "asset_ids": [
+      "V66"
+     ],
+     "introduces": "Elon Musk"
+    },
+    {
+     "at": "run OpenAI",
+     "shows": "OpenAI logo over the lab room",
+     "asset_ids": [
+      "V71"
+     ],
+     "introduces": "OpenAI"
+    },
+    {
+     "at": "years before",
+     "shows": "speaker on stage before an OpenAI sign",
+     "asset_ids": [
+      "V70"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "suing it",
+     "shows": "Musk speaking on stage",
+     "asset_ids": [
+      "V7"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "name": "Co-chair on the chart",
+   "line_ids": [
+    "L2"
+   ],
+   "treatment": "document",
+   "asset_ids": [
+    "V1",
+    "V58"
+   ],
+   "purpose": "Show Musk's place at the top of the nonprofit's structure as co-founder, co-chair and funder.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper sliding onto a desk",
+      "on": "",
+      "dur": 0.6
+     },
+     {
+      "kind": "ambience",
+      "what": "quiet office room tone",
+      "on": "",
+      "dur": 4
+     }
+    ],
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "p_musk",
+      "asset": "V1",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_oai",
+      "asset": "V58",
+      "on": "co-founded the nonprofit lab",
+      "belongs": "p_musk"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Elon Musk",
+       "zoom": 1.05
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "document",
+    "what": "OpenAI structure chart with the co-chairs"
+   },
+   "shots": [
+    {
+     "at": "He had co-founded",
+     "shows": "structure chart filling the frame",
+     "asset_ids": [
+      "V65"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "the nonprofit lab",
+     "shows": "camera moves into the chart",
+     "asset_ids": [
+      "V65"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "helped fund it",
+     "shows": "closer on the funding boxes",
+     "asset_ids": [
+      "V65"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "name": "The cost of AGI",
+   "line_ids": [
+    "L3"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "V85",
+    "V84"
+   ],
+   "purpose": "Sketch the problem: AGI needs billions a year, far more than a nonprofit's donation jar.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room",
+      "on": "",
+      "dur": 6
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "row",
+    "pieces": [
+     {
+      "id": "p_alt",
+      "asset": "V85",
+      "on": "",
+      "side": "left"
+     },
+     {
+      "id": "p_ilya",
+      "asset": "V84",
+      "on": "",
+      "side": "right"
+     },
+     {
+      "id": "p_num",
+      "treatment": "number",
+      "on": "would cost billions a year",
+      "opts": {
+       "value": "Billions a year",
+       "tone": "orange"
+      }
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "animation",
+    "what": "marker sketch of AGI's cost"
+   },
+   "shots": [
+    {
+     "at": "Its leaders believed",
+     "shows": "AGI written on the board",
+     "asset_ids": [],
+     "introduces": null
+    },
+    {
+     "at": "building AGI",
+     "shows": "server racks sketched",
+     "asset_ids": [
+      "M1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "would cost billions a year",
+     "shows": "figure written and highlighted",
+     "asset_ids": [],
+     "introduces": null
+    },
+    {
+     "at": "more than a nonprofit could raise",
+     "shows": "a nearly empty donation jar",
+     "asset_ids": [
+      "M2"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "name": "Musk versus Google",
+   "line_ids": [
+    "L4"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V1",
+    "V79"
+   ],
+   "purpose": "Set Musk against the rival he feared, then let his demands appear beside him.",
+   "blueprint": {
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "p_musk",
+      "text": "Equity, the board, CEO",
+      "on": "demanded majority equity"
+     }
+    ],
+    "marks": [
+     {
+      "kind": "worry",
+      "on_piece": "p_musk",
+      "target": "face:Elon Musk",
+      "on": "fearing OpenAI"
+     }
+    ],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper cutout landing",
+      "on": "and Musk",
+      "dur": 0.4
+     },
+     {
+      "kind": "impact",
+      "what": "soft hit as the rival lands",
+      "on": "lose to Google"
+     }
+    ],
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_musk",
+      "asset": "V1",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_google",
+      "asset": "V79",
+      "on": "lose to Google",
+      "side": "right"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      },
+      {
+       "on": "demanded majority equity",
+       "aim": "face:Elon Musk",
+       "zoom": 1.1
+      }
+     ]
+    }
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Elon Musk",
+     "asset_id": "V1",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "logo",
+    "what": "OpenAI logo"
+   },
+   "shots": [
+    {
+     "at": "So they planned a for-profit",
+     "shows": "OpenAI logo alone",
+     "asset_ids": [
+      "V58"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "and Musk",
+     "shows": "Musk cutout arrives left, worry marks",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "lose to Google",
+     "shows": "Google office arrives right",
+     "asset_ids": [
+      "V79"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "demanded majority equity",
+     "shows": "his demands beside him",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "Initial control",
+   "line_ids": [
+    "L5"
+   ],
+   "treatment": "document",
+   "asset_ids": [
+    "V82"
+   ],
+   "purpose": "Set Musk's own verified words on control as a labelled recreation on an email-style sheet.",
+   "blueprint": {
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "p_musk",
+      "text": "I'd have initial control",
+      "on": "initial control"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper laid on desk",
+      "on": "He wrote",
+      "dur": 0.6
+     },
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 5
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_musk",
+      "asset": "V82",
+      "on": "",
+      "role": "lead"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Elon Musk",
+       "zoom": 1.1
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "document",
+    "what": "Musk's words on control"
+   },
+   "shots": [
+    {
+     "at": "He wrote",
+     "shows": "the quote sheet lands",
+     "asset_ids": [],
+     "introduces": null
+    },
+    {
+     "at": "initial control of the company",
+     "shows": "the control words held",
+     "asset_ids": [],
+     "introduces": null
+    },
+    {
+     "at": "this will change quickly",
+     "shows": "push in on the catch",
+     "asset_ids": [],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "name": "The refusal",
+   "line_ids": [
+    "L6"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V82",
+    "V25"
+   ],
+   "purpose": "Bring Sutskever in opposite Musk and say why the founders refused.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_musk",
+      "asset": "V82",
+      "side": "left",
+      "on": ""
+     },
+     {
+      "id": "p_ilya",
+      "asset": "V25",
+      "role": "lead",
+      "side": "right",
+      "on": "chief scientist Ilya Sutskever"
+     }
+    ],
+    "labels": [
+     {
+      "text": "Ilya Sutskever",
+      "sub": "chief scientist",
+      "for": "p_ilya",
+      "on": "Ilya Sutskever"
+     }
+    ],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "to avoid an AGI dictatorship",
+       "aim": "p_ilya",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper cutout landing",
+      "on": "chief scientist Ilya Sutskever",
+      "dur": 0.4
+     },
+     {
+      "kind": "impact",
+      "what": "soft hit as his words land",
+      "on": "to avoid an AGI dictatorship"
+     }
+    ]
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Elon Musk",
+     "asset_id": "V82",
+     "treatment": "collision"
+    },
+    {
+     "person": "Ilya Sutskever",
+     "asset_id": "V25",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Musk alone on the left"
+   },
+   "shots": [
+    {
+     "at": "The other co-founders refused",
+     "shows": "Musk alone, empty side opposite",
+     "asset_ids": [
+      "V82"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "chief scientist Ilya Sutskever",
+     "shows": "Sutskever's cutout arrives, named",
+     "asset_ids": [
+      "V25"
+     ],
+     "introduces": "Ilya Sutskever"
+    },
+    {
+     "at": "to avoid an AGI dictatorship",
+     "shows": "push in on Sutskever",
+     "asset_ids": [
+      "V25"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "name": "The final straw",
+   "line_ids": [
+    "L7"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V1",
+    "V59"
+   ],
+   "purpose": "Show Musk's anger and his threat to the lab's money.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "paper",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "p_musk",
+      "asset": "V1",
+      "role": "lead",
+      "on": ""
+     },
+     {
+      "id": "p_oai",
+      "asset": "V59",
+      "on": "stop funding them"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [
+     {
+      "kind": "anger",
+      "on_piece": "p_musk",
+      "target": "face:Elon Musk",
+      "on": "I've had enough"
+     }
+    ],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "the final straw",
+       "aim": "face:Elon Musk",
+       "zoom": 1.2
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "torn paper laid down",
+      "on": "Musk wrote back",
+      "dur": 0.6
+     },
+     {
+      "kind": "impact",
+      "what": "soft hit",
+      "on": "the final straw"
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Elon Musk",
+     "asset_id": "V1",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Musk cutout"
+   },
+   "shots": [
+    {
+     "at": "Musk wrote back",
+     "shows": "Musk cutout on paper",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "I've had enough",
+     "shows": "anger marks",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "the final straw",
+     "shows": "push in on his face",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "stop funding them",
+     "shows": "OpenAI building appears",
+     "asset_ids": [
+      "V59"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "name": "The Tesla route",
+   "line_ids": [
+    "L8"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V81",
+    "V79",
+    "V49"
+   ],
+   "purpose": "Set Musk against the Tesla route he proposed.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper pieces landing",
+      "on": "",
+      "dur": 0.4
+     },
+     {
+      "kind": "pop",
+      "what": "logo lands",
+      "on": "spinning it into Tesla"
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "p_musk",
+      "asset": "V81",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_google",
+      "asset": "V79",
+      "on": "relative to Google",
+      "until": "proposed spinning"
+     },
+     {
+      "id": "p_tesla",
+      "asset": "V49",
+      "on": "proposed spinning it into Tesla"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Elon Musk",
+     "asset_id": "V81",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Musk against Google backdrop"
+   },
+   "shots": [
+    {
+     "at": "In January 2018 he wrote",
+     "shows": "Musk cutout over Google building",
+     "asset_ids": [
+      "V81",
+      "V79"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "on a path of certain failure",
+     "shows": "Musk held against Google",
+     "asset_ids": [
+      "V81"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "spinning it into Tesla",
+     "shows": "Tesla logo arrives",
+     "asset_ids": [
+      "V49"
+     ],
+     "introduces": "Tesla"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "name": "No again",
+   "line_ids": [
+    "L12"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V34",
+    "V84",
+    "V49"
+   ],
+   "purpose": "At the peak, the founders turn Tesla down.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "row",
+    "peak": true,
+    "pieces": [
+     {
+      "id": "p_alt",
+      "asset": "V34",
+      "side": "left",
+      "on": ""
+     },
+     {
+      "id": "p_ilya",
+      "asset": "V84",
+      "side": "right",
+      "on": ""
+     },
+     {
+      "id": "p_tesla",
+      "asset": "V49",
+      "on": "work at Tesla"
+     }
+    ],
+    "labels": [
+     {
+      "text": "Sam Altman",
+      "sub": "co-founder",
+      "for": "p_alt",
+      "on": "The founders said no again"
+     },
+     {
+      "text": "Ilya Sutskever",
+      "for": "p_ilya",
+      "on": "The founders said no again"
+     }
+    ],
+    "speech": [],
+    "marks": [
+     {
+      "kind": "cross",
+      "on_piece": "p_tesla",
+      "target": "whole",
+      "on": "work at Tesla"
+     }
+    ],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "its team didn't want",
+       "aim": "p_alt",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "ground_tone": [
+     {
+      "on": "work at Tesla",
+      "to": 0.3
+     }
+    ],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 5
+     },
+     {
+      "kind": "impact",
+      "what": "soft hit",
+      "on": "work at Tesla"
+     }
+    ]
+   },
+   "music": "drop",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Sam Altman",
+     "asset_id": "V34",
+     "treatment": "tableau"
+    },
+    {
+     "person": "Ilya Sutskever",
+     "asset_id": "V84",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Altman and Sutskever side by side"
+   },
+   "shots": [
+    {
+     "at": "The founders said no again",
+     "shows": "Altman and Sutskever together",
+     "asset_ids": [
+      "V34",
+      "V84"
+     ],
+     "introduces": "Sam Altman"
+    },
+    {
+     "at": "its team didn't want",
+     "shows": "push in on Altman",
+     "asset_ids": [
+      "V34"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "work at Tesla",
+     "shows": "Tesla logo crossed out",
+     "asset_ids": [
+      "V49"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "name": "Goodbye",
+   "line_ids": [
+    "L13"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V1",
+    "V50"
+   ],
+   "purpose": "Land on Musk's exit and the Tesla he left for.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 8
+     },
+     {
+      "kind": "pop",
+      "what": "print lands",
+      "on": "left to pursue AI at Tesla"
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "p_musk",
+      "asset": "V1",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_tesla",
+      "asset": "V50",
+      "on": "left to pursue AI at Tesla"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Elon Musk",
+       "zoom": 1.05
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Elon Musk",
+     "asset_id": "V1",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Musk cutout"
+   },
+   "shots": [
+    {
+     "at": "At a goodbye meeting",
+     "shows": "Musk cutout on paper",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "find their own path to billions",
+     "shows": "push on Musk",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "left to pursue AI at Tesla",
+     "shows": "Tesla building arrives, arrow from Musk",
+     "asset_ids": [
+      "V50"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "name": "Close",
+   "line_ids": [],
+   "treatment": "close",
+   "asset_ids": [],
+   "purpose": "Brand close with the question.",
+   "blueprint": null,
+   "music": "end",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": null,
+   "shots": []
+  }
+ ],
+ "makes": [
+  {
+   "id": "M1",
+   "kind": "drawing",
+   "brief": "Marker line drawing of a row of tall computer server racks with blinking chip lights, simple and bold, the compute that building AGI needs; no words or numbers.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M2",
+   "kind": "drawing",
+   "brief": "Marker line drawing of a small glass donation jar holding only a few coins, looking nearly empty, simple and bold; no words or numbers.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  }
+ ],
+ "lines_back": []
+}

@@ -1,3 +1,5 @@
+import '@/app/reels/reels.css';
+import '@/app/explainers/explainers.css';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 

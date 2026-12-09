@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>AI Events vertical cover</title>
+<!-- The ranked cover (AE-22 layout, AE-29 copy) at 1080×1920, animated. Same CSS as
+     lib/social/render/ai-events/shared.tsx Cover; additions: the 9:16 frame, fixed line breaks (so the count
+     and city can swap in place), per-character motion and the count/city switches.
+     Params: ?states=118:NYC,17:Miami,35:Boston,61:SF&look=glass|daylight&week=NOV%2030–DEC%206
+     record.mjs drives __seek(t); without ?record the page plays on a loop. -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=block" rel="stylesheet">
+<link rel="stylesheet" href="../../../explainers/design/helios-design-system/colors_and_type.css">
+<link rel="stylesheet" href="../../../explainers/design/helios-design-system/premium.css">
+<link rel="stylesheet" href="../../../lib/social/render/drafts/ai-events.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #0B0B0B; }
+  .vc { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  /* The 4:5 layout re-anchored inside the 3:4 band the profile grid shows (240px off top and bottom). */
+  .vc .ae-frame[data-look][data-role='cover'] .ae-cv { top: 360px; bottom: 440px; }
+  .vc .ae-frame[data-look] .ae-cv-cities { bottom: 320px; display: grid; justify-items: center; }
+  .vc .ae-frame[data-look] .hp-tile.ae-swipe { bottom: 296px; }
+  /* Vertical has the height the 4:5 cap was guarding; the fit below keeps the hook inside the copy band. */
+  .vc .ae-frame[data-look] .ae-cv-hook { max-height: none; }
+  /* One mask per line; characters rise into it. Variants of a swapping line share one grid cell. */
+  .vc .ln { display: block; overflow: clip; padding: 0.06em 0.25em; margin: -0.06em -0.25em; }
+  .vc .ln--lit { overflow: visible; clip-path: inset(-0.06em -0.25em); }
+  .vc .slot { display: inline-grid; justify-items: center; }
+  .vc .v { grid-area: 1 / 1; white-space: nowrap; }
+  .vc .c { display: inline-block; will-change: transform, opacity, filter; }
+  .vc .cities-v { grid-area: 1 / 1; }
+</style>
+</head>
+<body>
+<div class="vc">
+  <div id="frame" class="ae-frame premium" data-role="cover">
+    <div class="ae-cv">
+      <p class="ae-cv-week" id="week"></p>
+      <h1 class="hp-headline ae-headline ae-cv-hook" id="hook">
+        <span class="ae-clip"><span class="ae-lead" id="lead"></span><span class="hp-lit ae-lit" id="lit"></span></span>
+      </h1>
+      <p class="ae-cv-cta" id="cta"><span class="ae-cv-cta-lead">Free AI Events Calendar</span><span class="ae-sep"> · </span><strong id="bio">Link in bio</strong></p>
+    </div>
+    <p class="ae-cv-cities" id="cities"></p>
+    <span id="swipeWrap"><span class="hp-tile ae-swipe" id="swipe" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span>
+  </div>
+</div>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const STATES = (q.get('states') || '118:NYC,17:Miami,35:Boston,61:SF').split(',').map((s) => {
+    const [n, city] = s.split(':');
+    return { n: Number(n), city };
+  });
+  const LOOK = q.get('look') || 'glass';
+  const WEEK = q.get('week') || 'NOV 30–DEC 6';
+
+  const $ = (id) => document.getElementById(id);
+  const frame = $('frame');
+  frame.dataset.look = LOOK;
+  if (LOOK === 'daylight') {
+    frame.classList.remove('premium');
+    $('swipeWrap').className = 'premium ae-island';
+  }
+  Object.assign($('swipeWrap').style, { display: 'inline-block', position: 'absolute', inset: '0', pointerEvents: 'none' });
+  $('week').textContent = WEEK;
+
+  // Fixed lines so only the count line and the city line change between states.
+  // A line is a list of variants; static lines have one.
+  const plural = STATES.some((s) => s.n !== 1);
+  const LINES = [
+    STATES.map((s) => String(s.n)),
+    ['AI'],
+    ['Networking'],
+    [plural ? 'Events in' : 'Event in'],
+    STATES.map((s) => s.city),
+    ['this week.'],
+  ];
+  const chars = (text) => [...text].map((ch) => `<span class="c">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
+  const lineHtml = (variants, cls = '') =>
+    `<span class="ln ${cls}"><span class="slot">${variants.map((t, k) => `<span class="v" data-k="${k}">${chars(t)}</span>`).join('')}</span></span>`;
+  $('lead').innerHTML = LINES.map((v) => lineHtml(v)).join('');
+  $('lit').innerHTML = lineHtml(['Ranked.'], 'ln--lit');
+  $('cities').innerHTML = STATES.map((s, k) => `<span class="cities-v" data-k="${k}">${s.city}</span>`).join('');
+
+  await document.fonts.ready;
+  await Promise.all([document.fonts.load('700 132px "Pragmatica Extended"'), document.fonts.load('700 46px Roboto'), document.fonts.load('400 46px Roboto')]);
+
+  // Fit (text-fit.ts in spirit): the largest size from 132px at which every variant sits inside the hook.
+  const hook = $('hook');
+  const fits = () => {
+    const box = hook.getBoundingClientRect();
+    return [...hook.querySelectorAll('.v')].every((s) => {
+      const r = s.getBoundingClientRect();
+      return r.left >= box.left - 1 && r.right <= box.right + 1;
+    }) && box.height <= 880;
+  };
+  for (let px = 132; px >= 64; px -= 2) { hook.style.fontSize = px + 'px'; if (fits()) break; }
+
+  // ── Motion. Every animation is a paused Web Animation so record.mjs can seek frame by frame. ──
+  const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';   // expo out: fast start, long soft landing
+  const IN = 'cubic-bezier(0.7, 0, 0.84, 0)';    // expo in: for exits
+  const anims = [];
+  const add = (el, kf, delay, dur, easing = OUT, fill = 'both') => {
+    const a = el.animate(kf, { delay, duration: dur, easing, fill });
+    a.pause(); anims.push(a); return a;
+  };
+  const RISE = [
+    { transform: 'translateY(115%) rotate(6deg)', opacity: 0, filter: 'blur(10px)' },
+    { transform: 'translateY(0) rotate(0deg)', opacity: 1, filter: 'blur(0px)' },
+  ];
+  const LIFT = [
+    { transform: 'translateY(0) rotate(0deg)', opacity: 1, filter: 'blur(0px)' },
+    { transform: 'translateY(-115%) rotate(-4deg)', opacity: 0, filter: 'blur(8px)' },
+  ];
+  const variantChars = (lineEl, k) => [...lineEl.querySelectorAll(`.v[data-k="${k}"] .c`)];
+  const charIn = (cs, at, stagger, dur) => cs.forEach((c, j) => add(c, RISE, at + j * stagger, dur));
+  // Exits fill forwards only, so the entrance still governs before the exit starts.
+  const charOut = (cs, at, stagger, dur) => cs.forEach((c, j) => add(c, LIFT, at + j * stagger, dur, IN, 'forwards'));
+
+  const dark = LOOK !== 'daylight';
+  const lineEls = [...$('lead').querySelectorAll('.ln')];
+  const litLine = $('lit').querySelector('.ln');
+
+  // Intro, about 1.2 s to settled.
+  add($('week'), [{ opacity: 0, letterSpacing: '0.42em' }, { opacity: 1, letterSpacing: '0.24em' }], 0, 600);
+  const LINE_GAP = 60, CHAR_GAP = 18, CHAR_DUR = 560;
+  lineEls.forEach((ln, i) => {
+    charIn(variantChars(ln, 0), 60 + i * LINE_GAP, CHAR_GAP, CHAR_DUR);
+    // Later variants wait below the mask until their switch.
+    const vs = [...ln.querySelectorAll('.v')];
+    vs.slice(1).forEach((_, k) => variantChars(ln, k + 1).forEach((c) => add(c, RISE, 1e7, 1)));
+  });
+  const litAt = 60 + lineEls.length * LINE_GAP + 40;
+  charIn(variantChars(litLine, 0), litAt, 26, 620);
+  const glowRest = dark ? '0 0 36px rgba(255,106,42,0.28)' : '0 0 32px rgba(255,106,42,0.22)';
+  add($('lit'), [
+    { textShadow: '0 0 0 rgba(255,106,42,0)' },
+    { textShadow: '0 0 70px rgba(255,106,42,0.9)', offset: 0.35 },
+    { textShadow: glowRest },
+  ], litAt + 180, 900, 'ease-out');
+  // The lit line's mask opens once its letters are up, so the glow is never boxed.
+  add(litLine, [{ clipPath: 'inset(-0.06em -0.25em)' }, { clipPath: 'inset(-300px -300px)' }], litAt + 620, 1, 'linear');
+
+  const ctaAt = litAt + 220;
+  add($('cta'), [{ opacity: 0, transform: 'translateY(22px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'translateY(0)', filter: 'blur(0px)' }], ctaAt, 560);
+  add($('bio'), [
+    { textShadow: '0 0 0 rgba(255,106,42,0)' },
+    { textShadow: '0 0 26px rgba(255,106,42,0.75)', offset: 0.4 },
+    { textShadow: '0 0 0 rgba(255,106,42,0)' },
+  ], ctaAt + 380, 900, 'ease-in-out');
+  add($('swipe'), [{ opacity: 0, transform: 'translateX(36px)' }, { opacity: 1, transform: 'translateX(0)' }], ctaAt + 160, 520);
+
+  const cityLabels = [...$('cities').querySelectorAll('.cities-v')];
+  add(cityLabels[0], [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], ctaAt + 120, 500);
+  cityLabels.slice(1).forEach((el) => add(el, [{ opacity: 0 }, { opacity: 0 }], 0, 1));
+
+  // Three quick switches: the count and the city roll out the top, the next ones roll in from below.
+  const FIRST_SWITCH = 2000, SWITCH_EVERY = 820;
+  const SWAP_LINES = [0, 4];
+  for (let k = 1; k < STATES.length; k++) {
+    const at = FIRST_SWITCH + (k - 1) * SWITCH_EVERY;
+    SWAP_LINES.forEach((li, order) => {
+      const ln = lineEls[li];
+      const t = at + order * 50;
+      charOut(variantChars(ln, k - 1), t, 16, 240);
+      charIn(variantChars(ln, k), t + 110, 22, 480);
+    });
+    add(cityLabels[k - 1], [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-8px)' }], at, 220, IN, 'forwards');
+    add(cityLabels[k], [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }], at + 140, 380, OUT);
+    // A small flare on "Ranked." with each new city.
+    add($('lit'), [{ textShadow: glowRest }, { textShadow: '0 0 54px rgba(255,106,42,0.6)', offset: 0.3 }, { textShadow: glowRest }], at + 200, 560, 'ease-out', 'forwards');
+  }
+  const lastSwitch = FIRST_SWITCH + (STATES.length - 2) * SWITCH_EVERY;
+  // Swipe nudge once the last state lands.
+  add($('swipeWrap'), [
+    { transform: 'translateX(0)' }, { transform: 'translateX(14px)', offset: 0.4 }, { transform: 'translateX(0)', offset: 0.8 }, { transform: 'translateX(0)' },
+  ], lastSwitch + 700, 800, 'ease-in-out', 'none');
+
+  // Hold, then fade so the loop seam is clean.
+  const DUR = lastSwitch + 2200;
+  const fadeAt = DUR - 360;
+  [frame.querySelector('.ae-cv'), $('cities'), $('swipeWrap')].forEach((el) => add(el, [{ opacity: 1 }, { opacity: 0 }], fadeAt, 360, 'ease-in', 'forwards'));
+
+  window.__dur = DUR;
+  window.__seek = (t) => { anims.forEach((a) => { a.currentTime = t; }); };
+  window.__ready = true;
+
+  if (!q.has('record')) {
+    const t0 = performance.now();
+    const tick = (now) => { window.__seek((now - t0) % DUR); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  } else {
+    window.__seek(0);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,454 @@
+{
+ "1": {
+  "ground": "charcoal",
+  "style": "paper",
+  "arrangement": "leads_to",
+  "pieces": [
+   {
+    "id": "ds",
+    "asset": "V10",
+    "on": "",
+    "role": "lead"
+   },
+   {
+    "id": "bd",
+    "asset": "V11",
+    "on": "China's tech giants"
+   },
+   {
+    "id": "ali",
+    "asset": "V20",
+    "on": "racing down"
+   },
+   {
+    "id": "bd2",
+    "asset": "V12",
+    "on": "to zero"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [
+   {
+    "from": "ds",
+    "to": "bd",
+    "on": "China's tech giants"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "ds",
+     "zoom": 1.1
+    },
+    {
+     "on": "to zero",
+     "aim": "whole"
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "paper prints slapped down on a table",
+    "on": "China's tech giants",
+    "dur": 0.4
+   },
+   {
+    "kind": "foley",
+    "what": "paper print landing",
+    "on": "to zero",
+    "dur": 0.3
+   }
+  ]
+ },
+ "2": {
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "lead_inset",
+  "pieces": [
+   {
+    "id": "liang",
+    "asset": "V1",
+    "on": "",
+    "role": "lead"
+   }
+  ],
+  "labels": [
+   {
+    "text": "Liang Wenfeng",
+    "sub": "DeepSeek",
+    "for": "liang",
+    "on": "In May 2024, Liang Wenfeng"
+   }
+  ],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "face:Liang Wenfeng",
+     "zoom": 1.05
+    },
+    {
+     "on": "ran DeepSeek, an AI lab",
+     "aim": "whole"
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "paper cutout settling on kraft",
+    "on": "",
+    "dur": 0.4
+   }
+  ]
+ },
+ "3": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "marker squeaking on whiteboard",
+    "on": "",
+    "dur": 1.5
+   },
+   {
+    "kind": "foley",
+    "what": "marker strokes crossing out",
+    "on": "profit",
+    "dur": 0.6
+   },
+   {
+    "kind": "foley",
+    "what": "marker drawing",
+    "on": "built on limited resources",
+    "dur": 1
+   }
+  ],
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "liang",
+    "asset": "V38",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "agi",
+    "asset": "M3",
+    "on": "but AGI, human-level AI",
+    "side": "right"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "face:Liang Wenfeng",
+     "zoom": 1.05
+    },
+    {
+     "on": "but AGI, human-level AI",
+     "aim": "whole"
+    }
+   ]
+  }
+ },
+ "5": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [
+   {
+    "from": "bd",
+    "to": "liang",
+    "on": "priced just under DeepSeek's"
+   }
+  ],
+  "sounds": [
+   {
+    "kind": "impact",
+    "what": "two cards meeting",
+    "on": ""
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "liang",
+    "asset": "V1",
+    "on": "",
+    "side": "left"
+   },
+   {
+    "id": "bd",
+    "asset": "V11",
+    "on": "ByteDance",
+    "side": "right",
+    "role": "lead"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  }
+ },
+ "6": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "city street traffic",
+    "on": "",
+    "dur": 4
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "ali",
+    "asset": "V22",
+    "on": "",
+    "role": "lead"
+   },
+   {
+    "id": "cut",
+    "treatment": "stat",
+    "on": "by 97 percent",
+    "belongs": "ali",
+    "opts": {
+     "kind": "counter",
+     "value": "97%",
+     "label": "price cut",
+     "tone": "orange"
+    }
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  }
+ },
+ "7": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "pop",
+    "what": "logo lands",
+    "on": ""
+   },
+   {
+    "kind": "pop",
+    "what": "logo lands",
+    "on": "other giants were giving"
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "baidu",
+    "asset": "V43",
+    "on": "",
+    "side": "left"
+   },
+   {
+    "id": "tencent",
+    "asset": "V44",
+    "on": "other giants were giving",
+    "side": "right"
+   },
+   {
+    "id": "free",
+    "treatment": "stat",
+    "on": "away for free",
+    "opts": {
+     "kind": "counter",
+     "value": "Free",
+     "tone": "orange"
+    }
+   }
+  ],
+  "camera": {
+   "move": "hold",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  }
+ },
+ "8": {
+  "ground": "charcoal",
+  "style": "paper",
+  "arrangement": "lead_inset",
+  "peak": true,
+  "pieces": [
+   {
+    "id": "liang",
+    "asset": "V38",
+    "on": "",
+    "role": "lead"
+   },
+   {
+    "id": "kr",
+    "asset": "V45",
+    "on": "from the Chinese outlet 36Kr"
+   }
+  ],
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "liang",
+    "text": "only a thin margin over cost",
+    "on": "just a small profit margin"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "that his price gave DeepSeek",
+     "aim": "face:Liang Wenfeng",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "paper prints landing",
+    "on": "",
+    "dur": 0.4
+   }
+  ]
+ },
+ "9": {
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "liang",
+    "text": "Nobody does this at a loss",
+    "on": "we never expected anyone"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "impact",
+    "what": "figure meeting its rivals",
+    "on": "much higher than his"
+   },
+   {
+    "kind": "ambience",
+    "what": "low room tone",
+    "on": "",
+    "dur": 6
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "liang",
+    "asset": "V1",
+    "on": "",
+    "role": "lead"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "face:Liang Wenfeng",
+     "zoom": 1.05
+    }
+   ]
+  }
+ },
+ "10": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "water sloshing in a tank",
+    "on": "the industry's catfish",
+    "dur": 1.5
+   }
+  ],
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "fish",
+    "asset": "M5",
+    "on": "",
+    "role": "lead"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    },
+    {
+     "on": "stirring up the whole tank",
+     "aim": "fish",
+     "zoom": 1.15
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,1045 @@
+{
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V49",
+    "on": "One hedge fund alone"
+   },
+   {
+    "asset": "V32",
+    "on": "bankrolled DeepSeek"
+   }
+  ],
+  "charged": "bankrolled DeepSeek"
+ },
+ "frames": [
+  {
+   "n": 1,
+   "name": "Who paid for DeepSeek",
+   "line_ids": [
+    "L1"
+   ],
+   "treatment": "number",
+   "asset_ids": [
+    "V11"
+   ],
+   "purpose": "Open on DeepSeek and lock onto it as the voice says one fund alone paid for it, then land the $50 billion it became.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_ds",
+      "asset": "V11",
+      "role": "lead",
+      "on": ""
+     },
+     {
+      "id": "p_num",
+      "treatment": "number",
+      "opts": {
+       "value": "$50 billion",
+       "countUp": true
+      },
+      "belongs": "p_ds",
+      "on": "later worth $50 billion"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "bankrolled DeepSeek",
+       "aim": "p_ds",
+       "zoom": 1.2
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low hum of an office full of trading screens",
+      "on": "",
+      "dur": 4
+     },
+     {
+      "kind": "pop",
+      "what": "figure lands",
+      "on": "later worth $50 billion"
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "logo",
+    "what": "DeepSeek logo"
+   },
+   "shots": [
+    {
+     "at": "One hedge fund alone",
+     "shows": "DeepSeek logo on dark ground",
+     "asset_ids": [
+      "V11"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "bankrolled DeepSeek",
+     "shows": "camera locks onto the DeepSeek logo",
+     "asset_ids": [
+      "V11"
+     ],
+     "introduces": "DeepSeek"
+    },
+    {
+     "at": "later worth $50 billion",
+     "shows": "$50 billion counts up under the logo",
+     "asset_ids": [],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "name": "Liang, his fund, his chips",
+   "line_ids": [
+    "L2"
+   ],
+   "treatment": "cutout_lift",
+   "asset_ids": [
+    "V1",
+    "V48",
+    "V49",
+    "V19"
+   ],
+   "purpose": "Meet Liang, then see the fund he co-founded and the pile of Nvidia chips it held.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "p_liang",
+      "asset": "V1",
+      "role": "lead",
+      "on": ""
+     },
+     {
+      "id": "p_hf",
+      "asset": "V48",
+      "belongs": "p_liang",
+      "on": "co-founded that fund, High-Flyer"
+     },
+     {
+      "id": "p_chip",
+      "asset": "V49",
+      "on": "which held 10,000 Nvidia chips"
+     },
+     {
+      "id": "p_nv",
+      "asset": "V19",
+      "belongs": "p_chip",
+      "on": "which held 10,000 Nvidia chips"
+     },
+     {
+      "id": "p_num",
+      "treatment": "number",
+      "opts": {
+       "value": "10,000",
+       "countUp": true
+      },
+      "belongs": "p_chip",
+      "on": "which held 10,000 Nvidia chips"
+     }
+    ],
+    "labels": [
+     {
+      "text": "Liang Wenfeng",
+      "sub": "chief executive, DeepSeek",
+      "for": "p_liang",
+      "on": "Liang Wenfeng, now DeepSeek's chief"
+     }
+    ],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "",
+       "aim": "p_liang"
+      },
+      {
+       "on": "which held 10,000 Nvidia chips",
+       "aim": "whole"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper cutout laid down on kraft",
+      "on": "",
+      "dur": 0.6
+     },
+     {
+      "kind": "pop",
+      "what": "fund logo set down",
+      "on": "co-founded that fund, High-Flyer"
+     },
+     {
+      "kind": "foley",
+      "what": "metal graphics card set down on paper",
+      "on": "which held 10,000 Nvidia chips",
+      "dur": 0.5
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V1",
+     "treatment": "cutout_lift"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Liang Wenfeng"
+   },
+   "shots": [
+    {
+     "at": "Liang Wenfeng, now DeepSeek's chief",
+     "shows": "Liang's cutout lifts in",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": "Liang Wenfeng"
+    },
+    {
+     "at": "co-founded that fund, High-Flyer",
+     "shows": "High-Flyer Quant logo mockup set down",
+     "asset_ids": [
+      "V48"
+     ],
+     "introduces": "High-Flyer"
+    },
+    {
+     "at": "which held 10,000 Nvidia chips",
+     "shows": "A100 board with Nvidia logo and 10,000",
+     "asset_ids": [
+      "V49",
+      "V19"
+     ],
+     "introduces": "Nvidia"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "name": "The billion-yuan cluster",
+   "line_ids": [
+    "L3"
+   ],
+   "treatment": "stat",
+   "asset_ids": [
+    "V49"
+   ],
+   "purpose": "Show the Nvidia A100 chip the cluster was built from and count up what the cluster cost.",
+   "blueprint": {
+    "ground": "V49",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_chip",
+      "asset": "V49",
+      "fill": true,
+      "on": ""
+     },
+     {
+      "id": "p_stat",
+      "treatment": "stat",
+      "asset": "V49",
+      "opts": {
+       "kind": "counter",
+       "value": "1 billion",
+       "label": "yuan",
+       "tone": "orange",
+       "over": "V49"
+      },
+      "on": "about a billion yuan"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "That chip cluster had cost",
+       "aim": "p_chip",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low electrical hum of computing hardware",
+      "on": "",
+      "dur": 4
+     }
+    ]
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "object",
+    "what": "Nvidia A100 chip board"
+   },
+   "shots": [
+    {
+     "at": "That chip cluster had cost",
+     "shows": "an Nvidia A100 chip board, close",
+     "asset_ids": [
+      "V49"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "about a billion yuan",
+     "shows": "1 billion yuan counts up over the chip",
+     "asset_ids": [],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "name": "The AGI announcement",
+   "line_ids": [
+    "L4"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V1",
+    "V50"
+   ],
+   "purpose": "Put the April 2023 announcement graphic on screen with Liang stepping in beside it.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low server-room hum",
+      "on": "a new lab exploring",
+      "dur": 3
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "p_liang",
+      "asset": "V1",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_lab",
+      "asset": "V50",
+      "on": "a new lab exploring"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Liang Wenfeng",
+       "zoom": 1.05
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V47",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "document",
+    "what": "High-Flyer's AGI announcement graphic"
+   },
+   "shots": [
+    {
+     "at": "In April 2023, Liang's",
+     "shows": "announcement-style graphic of the fund's AI unit",
+     "asset_ids": [
+      "V51"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Liang's fund announced",
+     "shows": "Liang's cutout enters beside it",
+     "asset_ids": [
+      "V47"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "a new lab exploring artificial",
+     "shows": "camera pushes into the graphic",
+     "asset_ids": [
+      "V51"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "A separate company",
+   "line_ids": [
+    "L7"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V46",
+    "V11",
+    "V48"
+   ],
+   "purpose": "Liang speaks, and DeepSeek and the fund arrive on opposite sides, kept apart.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_liang",
+      "asset": "V46",
+      "role": "lead",
+      "on": ""
+     },
+     {
+      "id": "p_ds",
+      "asset": "V11",
+      "side": "left",
+      "on": "a separate company, DeepSeek"
+     },
+     {
+      "id": "p_hf",
+      "asset": "V48",
+      "side": "right",
+      "on": "unrelated to the fund's trading"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "p_liang",
+      "text": "its own company",
+      "on": "Liang said the lab",
+      "until": "unrelated to the fund's trading"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "",
+       "aim": "p_liang"
+      },
+      {
+       "on": "unrelated to the fund's trading",
+       "aim": "whole"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet interview room tone",
+      "on": "",
+      "dur": 5
+     },
+     {
+      "kind": "pop",
+      "what": "logo lands",
+      "on": "a separate company, DeepSeek"
+     },
+     {
+      "kind": "pop",
+      "what": "logo lands",
+      "on": "unrelated to the fund's trading"
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V46",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Liang Wenfeng speaking"
+   },
+   "shots": [
+    {
+     "at": "That May, Liang said the",
+     "shows": "Liang speaking, cut out",
+     "asset_ids": [
+      "V46"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "a separate company, DeepSeek",
+     "shows": "DeepSeek logo arrives on the left",
+     "asset_ids": [
+      "V11"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "unrelated to the fund's trading",
+     "shows": "High-Flyer logo held apart on the right",
+     "asset_ids": [
+      "V48"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "name": "Investors hold back",
+   "line_ids": [
+    "L9",
+    "L10"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "M1",
+    "M2",
+    "M3"
+   ],
+   "purpose": "Sketch the argument: Liang seeks funders, the money edges away, and what investors want instead is an exit and speed.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "paper",
+    "arrangement": "leads_to",
+    "pieces": [
+     {
+      "id": "p_liang",
+      "asset": "M1",
+      "label": "Liang Wenfeng",
+      "on": ""
+     },
+     {
+      "id": "p_bags",
+      "asset": "M2",
+      "on": "many venture investors seemed hesitant"
+     },
+     {
+      "id": "p_exit",
+      "asset": "M3",
+      "on": "They have exit requirements"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "p_bags",
+      "to": "p_exit",
+      "on": "prioritize rapid product commercialization"
+     }
+    ],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "",
+       "aim": "p_liang"
+      },
+      {
+       "on": "They have exit requirements",
+       "aim": "p_exit"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper pieces dropped onto kraft",
+      "on": "",
+      "dur": 0.6
+     },
+     {
+      "kind": "foley",
+      "what": "paper rustle as cut pieces slide",
+      "on": "many venture investors seemed hesitant",
+      "dur": 0.8
+     },
+     {
+      "kind": "foley",
+      "what": "paper piece pressed down",
+      "on": "They have exit requirements",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "M1",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "sketch of Liang talking"
+   },
+   "shots": [
+    {
+     "at": "He said he was talking",
+     "shows": "sketch of Liang explaining",
+     "asset_ids": [
+      "M1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "many venture investors seemed hesitant",
+     "shows": "paper money bags edging away",
+     "asset_ids": [
+      "M2"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "They have exit requirements",
+     "shows": "paper exit-sign pictogram and stopwatch",
+     "asset_ids": [
+      "M3"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "prioritize rapid product commercialization",
+     "shows": "arrow from money bags to exit and stopwatch",
+     "asset_ids": [
+      "M2",
+      "M3"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "name": "Burning money?",
+   "line_ids": [
+    "L11"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "V1",
+    "M6"
+   ],
+   "purpose": "Draw the challenge, a GPU going up in flames, then Liang's comparison: chips are a family piano.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "soft fire crackle",
+      "on": "",
+      "dur": 1.5
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_liang",
+      "asset": "V1",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_chips",
+      "asset": "M6",
+      "on": "",
+      "side": "right"
+     }
+    ],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "drop",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "M4",
+     "treatment": "whiteboard"
+    }
+   ],
+   "focus": {
+    "kind": "animation",
+    "what": "drawn GPU card in flames"
+   },
+   "shots": [
+    {
+     "at": "Asked if the chips were",
+     "shows": "marker GPU card with banknotes burning",
+     "asset_ids": [
+      "M6"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Liang compared them to",
+     "shows": "sketch of Liang with a slight smile",
+     "asset_ids": [
+      "M4"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "a family piano",
+     "shows": "drawn piano, arrow from chips to piano",
+     "asset_ids": [
+      "M5"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "name": "The piano",
+   "line_ids": [
+    "L12"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V52",
+    "V46"
+   ],
+   "purpose": "The peak: a real family piano fills the screen while Liang's own words play.",
+   "blueprint": {
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "p_liang",
+      "text": "eager to play music on it",
+      "on": "eager to play beautiful music"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet family living room, a clock ticking",
+      "on": "",
+      "dur": 7
+     }
+    ],
+    "ground": "V52",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_liang",
+      "asset": "V46",
+      "on": "",
+      "role": "lead"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      },
+      {
+       "on": "eager to play beautiful music",
+       "aim": "face:Liang Wenfeng",
+       "zoom": 1.1
+      }
+     ]
+    }
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V47",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "object",
+    "what": "a piano in a family home"
+   },
+   "shots": [
+    {
+     "at": "First, they can afford it",
+     "shows": "piano in a family living room, wide",
+     "asset_ids": [
+      "V52"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "and second, such a group",
+     "shows": "Liang's cutout steps in beside the piano",
+     "asset_ids": [
+      "V47"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "eager to play beautiful music",
+     "shows": "closer on the piano, words beside Liang",
+     "asset_ids": [
+      "V52"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "name": "The fund paid alone",
+   "line_ids": [
+    "L14"
+   ],
+   "treatment": "stat",
+   "asset_ids": [
+    "V1"
+   ],
+   "purpose": "Land it: the fund keeps paying, DeepSeek holds out, and the outside money finally counts up in 2026.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 6
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_liang",
+      "asset": "V1",
+      "on": "",
+      "role": "lead"
+     },
+     {
+      "id": "p_stat",
+      "treatment": "number",
+      "on": "about $7 billion",
+      "belongs": "p_liang",
+      "opts": {
+       "value": "$7 billion",
+       "tone": "orange"
+      }
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Liang Wenfeng",
+       "zoom": 1.1
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V10",
+     "treatment": "stat"
+    }
+   ],
+   "focus": {
+    "kind": "number",
+    "what": "$7 billion counting up"
+   },
+   "shots": [
+    {
+     "at": "High-Flyer kept paying, and",
+     "shows": "Liang before the DeepSeek whale, arms crossed",
+     "asset_ids": [
+      "V10"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "DeepSeek took no outside money",
+     "shows": "push in on Liang's face",
+     "asset_ids": [
+      "V10"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "about $7 billion",
+     "shows": "$7 billion counts up, 2026",
+     "asset_ids": [],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "name": "Close",
+   "line_ids": [],
+   "treatment": "close",
+   "asset_ids": [],
+   "purpose": "The brand close while the question is spoken.",
+   "blueprint": null,
+   "music": "end",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": null,
+   "shots": []
+  }
+ ],
+ "makes": [
+  {
+   "id": "M1",
+   "kind": "expression",
+   "brief": "Marker line sketch of Liang Wenfeng, head and shoulders, glasses, earnest, mid-conversation with one hand open as if explaining his plans to someone off to the side. Clean loose marker lines, no background, no text.",
+   "people": [
+    "Liang Wenfeng"
+   ],
+   "from_assets": [
+    "V32"
+   ],
+   "seed": null
+  },
+  {
+   "id": "M2",
+   "kind": "collage",
+   "brief": "Three cut-paper money bags with their drawstrings pulled tight, drawn edging away to the right with small motion lines, looking hesitant. Kraft-paper cut look, no symbols, no numbers, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M3",
+   "kind": "collage",
+   "brief": "A cut-paper emergency-exit pictogram (running figure toward a doorway, no lettering) beside a cut-paper stopwatch whose hand is racing. Paper-cut look, no words or numbers.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M4",
+   "kind": "expression",
+   "brief": "Marker line sketch of Liang Wenfeng, head and shoulders, glasses, calm with a slight closed-mouth smile, half-turned, one hand raised as if making a comparison. No background, no text.",
+   "people": [
+    "Liang Wenfeng"
+   ],
+   "from_assets": [
+    "V47"
+   ],
+   "seed": null
+  },
+  {
+   "id": "M5",
+   "kind": "drawing",
+   "brief": "Marker drawing of an upright family piano with its lid open, an empty music stand and a small vase on top. Homely, warm, simple lines, no text.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M6",
+   "kind": "drawing",
+   "brief": "Marker drawing of a data-centre GPU card with small flames and smoke curling off it, and a few blank banknotes catching fire beside it, as if burning money. No text, no numbers, no logos.",
+   "people": [],
+   "from_assets": [
+    "V49"
+   ],
+   "seed": null
+  }
+ ],
+ "lines_back": []
+}

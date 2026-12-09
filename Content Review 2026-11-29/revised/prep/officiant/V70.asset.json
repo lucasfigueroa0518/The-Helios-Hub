@@ -1,0 +1,37 @@
+{
+ "id": "V70",
+ "kind": "person_photo",
+ "file": "media/V70.png",
+ "url": "https://dmxvlyap9srmn.cloudfront.net/article/pictures/fa118b06-8853-4289-9fdb-575a21e15e45.jpg",
+ "source_page": "https://www.theinformation.com/articles/greg-anna-brockman-became-maga-megadonors",
+ "credit": "TheInformation.com (www.theinformation.com)",
+ "license": null,
+ "shows": "Anna Brockman, cut out of V14 onto a transparent background (their character image).",
+ "people": [
+  "Anna Brockman"
+ ],
+ "qids": [],
+ "place": null,
+ "date_taken": "2025-05-05",
+ "date_confidence": "exact",
+ "character_image": true,
+ "made": false,
+ "upscaled": false,
+ "flags": [
+  "cutout",
+  "cutout_made",
+  "identity:verified",
+  "identity_basis:embedded_caption",
+  "agency_credit:getty",
+  "iptc_credit:The Hollywood Reporter via Getty",
+  "anchor:Anna Brockman",
+  "source:serper",
+  "date_basis:exif",
+  "cutout_of:V14"
+ ],
+ "anchor_for": "Anna Brockman",
+ "made_kind": null,
+ "face": null,
+ "width": 700,
+ "height": 1200
+}

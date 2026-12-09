@@ -1,0 +1,1216 @@
+{
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V26",
+    "on": "DeepSeek's price"
+   },
+   {
+    "asset": "V24",
+    "on": "China's tech giants"
+   },
+   {
+    "asset": "V3",
+    "on": "to zero"
+   }
+  ],
+  "charged": "racing down to zero"
+ },
+ "frames": [
+  {
+   "n": 1,
+   "name": "The price that started it",
+   "line_ids": [
+    "L1"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V10",
+    "V11",
+    "V20",
+    "V12"
+   ],
+   "purpose": "Hook: DeepSeek's name lands first, then the giants it set racing, one after another.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "paper",
+    "arrangement": "leads_to",
+    "pieces": [
+     {
+      "id": "ds",
+      "asset": "V10",
+      "on": "",
+      "role": "lead"
+     },
+     {
+      "id": "bd",
+      "asset": "V11",
+      "on": "China's tech giants"
+     },
+     {
+      "id": "ali",
+      "asset": "V20",
+      "on": "racing down"
+     },
+     {
+      "id": "bd2",
+      "asset": "V12",
+      "on": "to zero"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "ds",
+      "to": "bd",
+      "on": "China's tech giants"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "ds",
+       "zoom": 1.1
+      },
+      {
+       "on": "to zero",
+       "aim": "whole"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper prints slapped down on a table",
+      "on": "China's tech giants",
+      "dur": 0.4
+     },
+     {
+      "kind": "foley",
+      "what": "paper print landing",
+      "on": "to zero",
+      "dur": 0.3
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "logo",
+    "what": "DeepSeek wordmark"
+   },
+   "shots": [
+    {
+     "at": "DeepSeek's price",
+     "shows": "DeepSeek logo",
+     "asset_ids": [
+      "V10"
+     ],
+     "introduces": "DeepSeek"
+    },
+    {
+     "at": "China's tech giants",
+     "shows": "ByteDance logo joins",
+     "asset_ids": [
+      "V11"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "racing down",
+     "shows": "Alibaba logo joins",
+     "asset_ids": [
+      "V20"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "to zero",
+     "shows": "another giant's logo lands",
+     "asset_ids": [
+      "V12"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "name": "Liang and his lab",
+   "line_ids": [
+    "L2"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V1"
+   ],
+   "purpose": "Meet Liang Wenfeng and DeepSeek, the lab he ran in May 2024.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "liang",
+      "asset": "V1",
+      "on": "",
+      "role": "lead"
+     }
+    ],
+    "labels": [
+     {
+      "text": "Liang Wenfeng",
+      "sub": "DeepSeek",
+      "for": "liang",
+      "on": "In May 2024, Liang Wenfeng"
+     }
+    ],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Liang Wenfeng",
+       "zoom": 1.05
+      },
+      {
+       "on": "ran DeepSeek, an AI lab",
+       "aim": "whole"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper cutout settling on kraft",
+      "on": "",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V1",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Liang Wenfeng's face"
+   },
+   "shots": [
+    {
+     "at": "In May 2024, Liang Wenfeng",
+     "shows": "Liang cutout on paper ground",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": "Liang Wenfeng"
+    },
+    {
+     "at": "ran DeepSeek, an AI lab",
+     "shows": "DeepSeek logo set beside him",
+     "asset_ids": [
+      "V10"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "name": "AGI, not users",
+   "line_ids": [
+    "L3"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "V38",
+    "M3"
+   ],
+   "purpose": "Sketch Liang's stated aim: users and profit struck through, human-level AI on a few chips.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "marker squeaking on whiteboard",
+      "on": "",
+      "dur": 1.5
+     },
+     {
+      "kind": "foley",
+      "what": "marker strokes crossing out",
+      "on": "profit",
+      "dur": 0.6
+     },
+     {
+      "kind": "foley",
+      "what": "marker drawing",
+      "on": "built on limited resources",
+      "dur": 1
+     }
+    ],
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "liang",
+      "asset": "V38",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "agi",
+      "asset": "M3",
+      "on": "but AGI, human-level AI",
+      "side": "right"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Liang Wenfeng",
+       "zoom": 1.05
+      },
+      {
+       "on": "but AGI, human-level AI",
+       "aim": "whole"
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "M1",
+     "treatment": "whiteboard"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "marker sketch of Liang"
+   },
+   "shots": [
+    {
+     "at": "His stated goal",
+     "shows": "marker sketch of Liang, named",
+     "asset_ids": [
+      "M1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "wasn't users or profit",
+     "shows": "users and coins drawn, then a marker cross struck over them",
+     "asset_ids": [
+      "M2"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "but AGI, human-level AI",
+     "shows": "a drawn human head of circuits",
+     "asset_ids": [
+      "M3"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "built on limited resources",
+     "shows": "just a few chips drawn beneath it",
+     "asset_ids": [
+      "M4"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "name": "V2 and its price",
+   "line_ids": [
+    "L4"
+   ],
+   "treatment": "page",
+   "asset_ids": [
+    "V41",
+    "V10"
+   ],
+   "purpose": "The record of the move: the V2 paper page, then DeepSeek's name on the price.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "paper",
+      "treatment": "page",
+      "asset": "V41",
+      "on": ""
+     },
+     {
+      "id": "ds",
+      "asset": "V10",
+      "on": "charged the lowest price"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [
+     {
+      "kind": "underline",
+      "on_piece": "paper",
+      "target": "text:DeepSeek-V2",
+      "on": "its new model, DeepSeek-V2"
+     }
+    ],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "its new model, DeepSeek-V2",
+       "aim": "text:DeepSeek-V2",
+       "zoom": 1.15
+      },
+      {
+       "on": "charged the lowest price",
+       "aim": "whole"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper sliding onto a desk",
+      "on": "",
+      "dur": 0.5
+     },
+     {
+      "kind": "foley",
+      "what": "marker underline",
+      "on": "its new model, DeepSeek-V2",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "document",
+    "what": "the DeepSeek-V2 paper page"
+   },
+   "shots": [
+    {
+     "at": "On 6 May, DeepSeek released",
+     "shows": "the DeepSeek-V2 paper page",
+     "asset_ids": [
+      "V41"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "its new model, DeepSeek-V2",
+     "shows": "underline on the model's name",
+     "asset_ids": [
+      "V41"
+     ],
+     "introduces": "DeepSeek-V2"
+    },
+    {
+     "at": "charged the lowest price",
+     "shows": "DeepSeek logo lands beside the page",
+     "asset_ids": [
+      "V10"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "ByteDance comes in under",
+   "line_ids": [
+    "L6"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V1",
+    "V11"
+   ],
+   "purpose": "The first giant answers: ByteDance faces DeepSeek and prices just under it.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "bd",
+      "to": "liang",
+      "on": "priced just under DeepSeek's"
+     }
+    ],
+    "sounds": [
+     {
+      "kind": "impact",
+      "what": "two cards meeting",
+      "on": ""
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "liang",
+      "asset": "V1",
+      "on": "",
+      "side": "left"
+     },
+     {
+      "id": "bd",
+      "asset": "V11",
+      "on": "ByteDance",
+      "side": "right",
+      "role": "lead"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "logo",
+    "what": "ByteDance facing DeepSeek"
+   },
+   "shots": [
+    {
+     "at": "Nine days later, ByteDance",
+     "shows": "ByteDance logo faces DeepSeek's whale",
+     "asset_ids": [
+      "V11",
+      "V32"
+     ],
+     "introduces": "ByteDance"
+    },
+    {
+     "at": "launched its own model",
+     "shows": "camera pushes on ByteDance",
+     "asset_ids": [
+      "V11"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "priced just under DeepSeek's",
+     "shows": "arrow from ByteDance to DeepSeek",
+     "asset_ids": [
+      "V11",
+      "V32"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "name": "Alibaba cuts 97 percent",
+   "line_ids": [
+    "L8"
+   ],
+   "treatment": "number",
+   "asset_ids": [
+    "V22"
+   ],
+   "purpose": "Alibaba's cut lands as a big 97% over its own building.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "city street traffic",
+      "on": "",
+      "dur": 4
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "ali",
+      "asset": "V22",
+      "on": "",
+      "role": "lead"
+     },
+     {
+      "id": "cut",
+      "treatment": "stat",
+      "on": "by 97 percent",
+      "belongs": "ali",
+      "opts": {
+       "kind": "counter",
+       "value": "97%",
+       "label": "price cut",
+       "tone": "orange"
+      }
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "number",
+    "what": "97% cut beside Alibaba logo"
+   },
+   "shots": [
+    {
+     "at": "Six days later, Alibaba",
+     "shows": "Alibaba logo over its office sign",
+     "asset_ids": [
+      "V22",
+      "V20"
+     ],
+     "introduces": "Alibaba"
+    },
+    {
+     "at": "slashed its model's price",
+     "shows": "push toward the logo",
+     "asset_ids": [
+      "V20"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "by 97 percent",
+     "shows": "97% counts up",
+     "asset_ids": [
+      "V22"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "name": "Down to free",
+   "line_ids": [
+    "L9"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "V43",
+    "V44"
+   ],
+   "purpose": "Other giants follow within a day, and the price tag is cut off entirely.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "pop",
+      "what": "logo lands",
+      "on": ""
+     },
+     {
+      "kind": "pop",
+      "what": "logo lands",
+      "on": "other giants were giving"
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "baidu",
+      "asset": "V43",
+      "on": "",
+      "side": "left"
+     },
+     {
+      "id": "tencent",
+      "asset": "V44",
+      "on": "other giants were giving",
+      "side": "right"
+     },
+     {
+      "id": "free",
+      "treatment": "stat",
+      "on": "away for free",
+      "opts": {
+       "kind": "counter",
+       "value": "Free",
+       "tone": "orange"
+      }
+     }
+    ],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "animation",
+    "what": "a giant's logo drawn in marker"
+   },
+   "shots": [
+    {
+     "at": "Within a day",
+     "shows": "Baidu logo drawn in marker",
+     "asset_ids": [
+      "V43"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "other giants were giving",
+     "shows": "Tencent logo drawn beside it",
+     "asset_ids": [
+      "V44"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "away for free",
+     "shows": "a price tag snipped off and falling",
+     "asset_ids": [
+      "M6"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "name": "A small margin",
+   "line_ids": [
+    "L10"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V38",
+    "V45"
+   ],
+   "purpose": "Peak: Liang tells 36Kr his price left only a thin margin over cost.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "paper",
+    "arrangement": "lead_inset",
+    "peak": true,
+    "pieces": [
+     {
+      "id": "liang",
+      "asset": "V38",
+      "on": "",
+      "role": "lead"
+     },
+     {
+      "id": "kr",
+      "asset": "V45",
+      "on": "from the Chinese outlet 36Kr"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "liang",
+      "text": "only a thin margin over cost",
+      "on": "just a small profit margin"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "that his price gave DeepSeek",
+       "aim": "face:Liang Wenfeng",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper prints landing",
+      "on": "",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "drop",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V39",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Liang cutout on charcoal"
+   },
+   "shots": [
+    {
+     "at": "That July, Liang told an",
+     "shows": "Liang cutout lands",
+     "asset_ids": [
+      "V39"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "from the Chinese outlet 36Kr",
+     "shows": "36Kr logo set beside",
+     "asset_ids": [
+      "V45"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "that his price gave DeepSeek",
+     "shows": "push to Liang's face",
+     "asset_ids": [
+      "V39"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "just a small profit margin",
+     "shows": "his words beside him",
+     "asset_ids": [
+      "V39"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "name": "Higher costs, at a loss",
+   "line_ids": [
+    "L11"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V1"
+   ],
+   "purpose": "Liang faces the giants whose costs were far higher.",
+   "blueprint": {
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "liang",
+      "text": "Nobody does this at a loss",
+      "on": "we never expected anyone"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "impact",
+      "what": "figure meeting its rivals",
+      "on": "much higher than his"
+     },
+     {
+      "kind": "ambience",
+      "what": "low room tone",
+      "on": "",
+      "dur": 6
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "liang",
+      "asset": "V1",
+      "on": "",
+      "role": "lead"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Liang Wenfeng",
+       "zoom": 1.05
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V38",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "logo",
+    "what": "the giants' logos"
+   },
+   "shots": [
+    {
+     "at": "But the giants' costs",
+     "shows": "ByteDance and Alibaba logos, right",
+     "asset_ids": [
+      "V12",
+      "V20"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "much higher than his",
+     "shows": "Liang cutout enters, facing them",
+     "asset_ids": [
+      "V38"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "we never expected anyone",
+     "shows": "push onto Liang's face",
+     "asset_ids": [
+      "V38"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "name": "The catfish",
+   "line_ids": [
+    "L12"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "M5"
+   ],
+   "purpose": "Draw the label: DeepSeek as the catfish stirring up the whole tank.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "water sloshing in a tank",
+      "on": "the industry's catfish",
+      "dur": 1.5
+     }
+    ],
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "fish",
+      "asset": "M5",
+      "on": "",
+      "role": "lead"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      },
+      {
+       "on": "stirring up the whole tank",
+       "aim": "fish",
+       "zoom": 1.15
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "animation",
+    "what": "DeepSeek logo drawn in marker"
+   },
+   "shots": [
+    {
+     "at": "That interviewer said some",
+     "shows": "DeepSeek logo drawn in marker",
+     "asset_ids": [
+      "V10"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "the industry's catfish",
+     "shows": "a catfish drawn, arrow from logo",
+     "asset_ids": [
+      "M5"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "stirring up the whole tank",
+     "shows": "pull out to the whole stirred tank",
+     "asset_ids": [
+      "M5"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "name": "Accidentally a catfish",
+   "line_ids": [
+    "L13"
+   ],
+   "treatment": "cutout_lift",
+   "asset_ids": [
+    "V1"
+   ],
+   "purpose": "Landing: Liang alone, answering in his own words.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "liang",
+      "asset": "V1",
+      "on": "",
+      "role": "lead"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "liang",
+      "text": "never meant to be a catfish",
+      "on": "We didn’t mean to become",
+      "until": "we just accidentally became"
+     },
+     {
+      "on_piece": "liang",
+      "text": "it just happened",
+      "on": "we just accidentally became"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "we just accidentally became",
+       "aim": "face:Liang Wenfeng",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper cutout lifting",
+      "on": "",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Liang Wenfeng",
+     "asset_id": "V1",
+     "treatment": "cutout_lift"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Liang Wenfeng alone"
+   },
+   "shots": [
+    {
+     "at": "Liang answered",
+     "shows": "Liang lifts onto kraft paper",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "We didn’t mean to become",
+     "shows": "his answer beside him",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "we just accidentally became",
+     "shows": "push in on his face, new words",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "name": "Close",
+   "line_ids": [],
+   "treatment": "close",
+   "asset_ids": [],
+   "purpose": "Brand close with the question.",
+   "blueprint": null,
+   "music": "end",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": null,
+   "shots": []
+  }
+ ],
+ "makes": [
+  {
+   "id": "M1",
+   "kind": "expression",
+   "brief": "Black marker line sketch of Liang Wenfeng from the chest up, calm and determined, eyes lifted slightly toward the upper right as if fixed on a far goal; simple clean strokes, no background, no words.",
+   "people": [
+    "Liang Wenfeng"
+   ],
+   "from_assets": [
+    "V1"
+   ],
+   "seed": null
+  },
+  {
+   "id": "M2",
+   "kind": "drawing",
+   "brief": "Black marker drawing of a small crowd of simple user figures beside a short stack of coins, side by side in one compact group; plain strokes, no background, no words or symbols.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M3",
+   "kind": "drawing",
+   "brief": "Black marker drawing of a human head in profile whose inside is filled with circuit-board lines and nodes, suggesting human-level machine intelligence; clean strokes, no background, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M4",
+   "kind": "drawing",
+   "brief": "Black marker drawing of just three small computer chips in a short row, sparse and modest, to read as limited resources; no background, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M5",
+   "kind": "drawing",
+   "brief": "Black marker drawing of a rectangular fish tank seen from the side: one big whiskered catfish in the middle, many small fish scattering away from it, swirl lines and bubbles showing the water stirred up; lively strokes, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M6",
+   "kind": "drawing",
+   "brief": "Black marker drawing of a blank paper price tag whose string has just been snipped by open scissors, the tag falling away, motion lines beneath; no numbers or words on the tag.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  }
+ ],
+ "lines_back": []
+}

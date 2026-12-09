@@ -1,0 +1,1607 @@
+{
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V74",
+    "on": "Sega gave"
+   },
+   {
+    "asset": "V46",
+    "on": "future AI giant"
+   },
+   {
+    "asset": "V20",
+    "on": "Nvidia"
+   }
+  ],
+  "charged": "millions for no chip"
+ },
+ "frames": [
+  {
+   "n": 1,
+   "name": "Money for nothing",
+   "line_ids": [
+    "L1"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V27",
+    "V46",
+    "V40",
+    "V60"
+   ],
+   "purpose": "Set the paradox at once: Sega's logo faces Nvidia's, and money passes between them for nothing.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_sega",
+      "asset": "V27",
+      "side": "left",
+      "role": "lead",
+      "on": ""
+     },
+     {
+      "id": "p_hq",
+      "asset": "V46",
+      "on": "future AI giant",
+      "until": "Nvidia"
+     },
+     {
+      "id": "p_nv",
+      "asset": "V40",
+      "side": "right",
+      "on": "Nvidia"
+     },
+     {
+      "id": "p_money",
+      "asset": "V60",
+      "on": "millions for no chip"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "p_sega",
+      "to": "p_nv",
+      "on": "millions for no chip"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "millions for no chip",
+       "aim": "p_money",
+       "zoom": 1.2
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper print landing on a desk",
+      "on": "",
+      "dur": 0.4
+     },
+     {
+      "kind": "pop",
+      "what": "logo lands",
+      "on": "Nvidia"
+     },
+     {
+      "kind": "foley",
+      "what": "banknotes riffling",
+      "on": "millions for no chip",
+      "dur": 0.8
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "logo",
+    "what": "Sega logo"
+   },
+   "shots": [
+    {
+     "at": "Sega gave",
+     "shows": "Sega logo",
+     "asset_ids": [
+      "V27"
+     ],
+     "introduces": "Sega"
+    },
+    {
+     "at": "future AI giant",
+     "shows": "Nvidia headquarters",
+     "asset_ids": [
+      "V46"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Nvidia",
+     "shows": "Nvidia logo",
+     "asset_ids": [
+      "V40"
+     ],
+     "introduces": "Nvidia"
+    },
+    {
+     "at": "millions for no chip",
+     "shows": "Nvidia sign on a pile of dollars",
+     "asset_ids": [
+      "V60"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "name": "The contract that kept Nvidia alive",
+   "line_ids": [
+    "L2",
+    "L3"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V70",
+    "V81",
+    "V28"
+   ],
+   "purpose": "Show the startup, the Sega deal and the console it was building for, as its lifeline.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [
+     {
+      "from": "p_dc",
+      "to": "p_huang",
+      "on": "keeping Nvidia alive"
+     }
+    ],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "small office, computer fans humming",
+      "on": "",
+      "dur": 9
+     },
+     {
+      "kind": "pop",
+      "what": "logo lands",
+      "on": "Sega's next console"
+     }
+    ],
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_huang",
+      "asset": "V70",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_dc",
+      "asset": "V81",
+      "on": "Sega's next console",
+      "side": "right"
+     },
+     {
+      "id": "p_sega",
+      "asset": "V28",
+      "on": "Sega's next console",
+      "belongs": "p_dc"
+     }
+    ],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "",
+       "aim": "face:Jensen Huang",
+       "zoom": 1.1
+      },
+      {
+       "on": "Sega's next console",
+       "aim": "whole"
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "logo",
+    "what": "Nvidia and Sega logos"
+   },
+   "shots": [
+    {
+     "at": "In the mid-1990s, Jensen Huang's",
+     "shows": "Nvidia campus ground",
+     "asset_ids": [
+      "V41"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "young startup Nvidia",
+     "shows": "Nvidia logo",
+     "asset_ids": [
+      "V40"
+     ],
+     "introduces": "Nvidia"
+    },
+    {
+     "at": "Sega's next console",
+     "shows": "Sega logo and Dreamcast",
+     "asset_ids": [
+      "V28",
+      "V81"
+     ],
+     "introduces": "Sega"
+    },
+    {
+     "at": "keeping Nvidia alive",
+     "shows": "arrow from Sega to Nvidia",
+     "asset_ids": [
+      "V28",
+      "V40"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "name": "Triangles",
+   "line_ids": [
+    "L4"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "M1",
+    "M2",
+    "V75",
+    "M3"
+   ],
+   "purpose": "Show the mechanism of the mistake: Windows 3D ran on triangles, Huang's chip on curved patches.",
+   "blueprint": {
+    "ground": "whiteboard",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_huang",
+      "asset": "M1",
+      "label": "Jensen Huang",
+      "on": ""
+     },
+     {
+      "id": "p_patch",
+      "asset": "M2",
+      "side": "left",
+      "on": "his design was wrong"
+     },
+     {
+      "id": "p_win",
+      "asset": "V75",
+      "side": "right",
+      "on": "the Windows standard for 3D"
+     },
+     {
+      "id": "p_mesh",
+      "asset": "M3",
+      "belongs": "p_win",
+      "on": "used triangles"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [
+     {
+      "kind": "cross",
+      "on_piece": "p_patch",
+      "on": "his chip didn't"
+     }
+    ],
+    "arrows": [
+     {
+      "from": "p_win",
+      "to": "p_mesh",
+      "on": "used triangles"
+     }
+    ],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 7
+     },
+     {
+      "kind": "foley",
+      "what": "marker squeaking on whiteboard",
+      "on": "",
+      "dur": 1.5
+     },
+     {
+      "kind": "foley",
+      "what": "marker squeaking on whiteboard",
+      "on": "used triangles",
+      "dur": 1
+     }
+    ]
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "M1",
+     "treatment": "whiteboard"
+    }
+   ],
+   "focus": {
+    "kind": "animation",
+    "what": "marker sketch of worried Huang"
+   },
+   "shots": [
+    {
+     "at": "A year in, Huang saw",
+     "shows": "drawn Huang, worried",
+     "asset_ids": [
+      "M1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "his design was wrong",
+     "shows": "drawn curved-patch design",
+     "asset_ids": [
+      "M2"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "the Windows standard for 3D",
+     "shows": "Windows logo drawn in marker",
+     "asset_ids": [
+      "V75"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "used triangles",
+     "shows": "drawn triangle mesh",
+     "asset_ids": [
+      "M3"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "his chip didn't",
+     "shows": "cross over the curved patch",
+     "asset_ids": [
+      "M2"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "name": "Either way, finished",
+   "line_ids": [
+    "L5"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V69",
+    "V79",
+    "V28"
+   ],
+   "purpose": "Make the trap visible: the chip is crossed out, the Sega money is crossed out, and Huang sinks between them.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "paper",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "p_huang",
+      "asset": "V69",
+      "role": "lead",
+      "on": ""
+     },
+     {
+      "id": "p_nv1",
+      "asset": "V79",
+      "side": "left",
+      "on": ""
+     },
+     {
+      "id": "p_sega",
+      "asset": "V28",
+      "side": "right",
+      "on": "quitting meant no money"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [
+     {
+      "kind": "cross",
+      "on_piece": "p_nv1",
+      "on": "shut out of Windows"
+     },
+     {
+      "kind": "cross",
+      "on_piece": "p_sega",
+      "on": "no money"
+     }
+    ],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "either way, he said",
+       "aim": "face:Jensen Huang",
+       "zoom": 1.3
+      }
+     ]
+    },
+    "ground_tone": [
+     {
+      "on": "Nvidia was finished",
+      "to": 0.2
+     }
+    ],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low empty room tone",
+      "on": "",
+      "dur": 7
+     },
+     {
+      "kind": "foley",
+      "what": "photo prints dropped on a desk",
+      "on": "",
+      "dur": 0.5
+     },
+     {
+      "kind": "foley",
+      "what": "paper print landing",
+      "on": "quitting meant no money",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V69",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Huang, head down"
+   },
+   "shots": [
+    {
+     "at": "Finishing meant a chip",
+     "shows": "Huang cutout and the NV1 chip",
+     "asset_ids": [
+      "V69",
+      "V79"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "shut out of Windows",
+     "shows": "cross over the chip",
+     "asset_ids": [
+      "V79"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "quitting meant no money",
+     "shows": "Sega logo lands, crossed out",
+     "asset_ids": [
+      "V28"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "either way, he said",
+     "shows": "push in on Huang's face",
+     "asset_ids": [
+      "V69"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Nvidia was finished",
+     "shows": "collage darkens around Huang",
+     "asset_ids": [
+      "V69"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "Confession in Japan",
+   "line_ids": [
+    "L6",
+    "L7"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V34",
+    "V1",
+    "V23"
+   ],
+   "purpose": "Bring Huang face to face with Sega's executive in Japan and let him confess.",
+   "blueprint": {
+    "ground": "V34",
+    "style": "cutouts",
+    "arrangement": "facing",
+    "pieces": [
+     {
+      "id": "p_huang",
+      "asset": "V1",
+      "side": "left",
+      "on": ""
+     },
+     {
+      "id": "p_iri",
+      "asset": "V23",
+      "side": "right",
+      "role": "lead",
+      "on": "Shoichiro Irimajiri"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "p_huang",
+      "text": "The chip we promised won't work",
+      "on": "the technology that we promised"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "Huang told him",
+       "aim": "face:Jensen Huang",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "office district, distant traffic",
+      "on": "",
+      "dur": 9
+     }
+    ]
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [
+    "L6"
+   ],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V1",
+     "treatment": "tableau"
+    },
+    {
+     "person": "Shoichiro Irimajiri",
+     "asset_id": "V23",
+     "treatment": "tableau"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Huang facing Irimajiri"
+   },
+   "shots": [
+    {
+     "at": "So Huang went to Japan",
+     "shows": "Japan office scene with Huang",
+     "asset_ids": [
+      "V34",
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Sega's top executive, Shoichiro Irimajiri",
+     "shows": "Irimajiri enters",
+     "asset_ids": [
+      "V23"
+     ],
+     "introduces": "Shoichiro Irimajiri"
+    },
+    {
+     "at": "Huang told him",
+     "shows": "push on Huang",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "the technology that we promised",
+     "shows": "Huang's words",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "name": "Pay us in full",
+   "line_ids": [
+    "L8"
+   ],
+   "treatment": "cutout_lift",
+   "asset_ids": [
+    "V70",
+    "V82"
+   ],
+   "purpose": "Make the viewer wince at the nerve of the ask: off the contract, and the money too.",
+   "blueprint": {
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "p_huang",
+      "text": "Pay us in full",
+      "on": "pay us in full"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "hushed meeting room tone",
+      "on": "",
+      "dur": 6
+     },
+     {
+      "kind": "foley",
+      "what": "paper cutout lifting",
+      "on": "",
+      "dur": 0.5
+     },
+     {
+      "kind": "foley",
+      "what": "stack of banknotes set down",
+      "on": "pay us in full",
+      "dur": 0.5
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_huang",
+      "asset": "V70",
+      "on": "",
+      "role": "lead"
+     },
+     {
+      "id": "p_cash",
+      "asset": "V82",
+      "on": "pay us in full",
+      "belongs": "p_huang"
+     }
+    ],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V70",
+     "treatment": "cutout_lift"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Huang making his ask"
+   },
+   "shots": [
+    {
+     "at": "Then he asked Sega",
+     "shows": "Huang cutout, Sega logo",
+     "asset_ids": [
+      "V70",
+      "V29"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "let Nvidia off the contract",
+     "shows": "Nvidia logo",
+     "asset_ids": [
+      "V40"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "pay us in full",
+     "shows": "stack of dollars",
+     "asset_ids": [
+      "V82"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "name": "The warning",
+   "line_ids": [
+    "L9"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V69",
+    "V23"
+   ],
+   "purpose": "Irimajiri, across from Huang, says the money will probably be lost.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_huang",
+      "asset": "V69",
+      "side": "left",
+      "on": ""
+     },
+     {
+      "id": "p_iri",
+      "asset": "V23",
+      "side": "right",
+      "role": "lead",
+      "on": "Irimajiri warned Nvidia"
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "p_iri",
+      "text": "Most likely, you'll still fail",
+      "on": "most likely fail"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet office hum",
+      "on": "",
+      "dur": 5
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V69",
+     "treatment": "collision"
+    },
+    {
+     "person": "Shoichiro Irimajiri",
+     "asset_id": "V23",
+     "treatment": "collision"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Irimajiri across from Huang"
+   },
+   "shots": [
+    {
+     "at": "As Huang tells it",
+     "shows": "Huang alone",
+     "asset_ids": [
+      "V69"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Irimajiri warned Nvidia",
+     "shows": "Irimajiri enters opposite",
+     "asset_ids": [
+      "V23"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "most likely fail",
+     "shows": "his warning beside him",
+     "asset_ids": [
+      "V23"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "name": "We'll do it",
+   "line_ids": [
+    "L10"
+   ],
+   "treatment": "cutout_lift",
+   "asset_ids": [
+    "V23",
+    "V35"
+   ],
+   "purpose": "The peak: Irimajiri alone with the decision, dark while he weighs it, light on his yes.",
+   "blueprint": {
+    "ground": "V35",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "peak": true,
+    "pieces": [
+     {
+      "id": "p_iri",
+      "asset": "V23",
+      "role": "lead",
+      "on": ""
+     }
+    ],
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "p_iri",
+      "text": "We'll do it",
+      "on": "then said"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "then said",
+       "aim": "face:Shoichiro Irimajiri",
+       "zoom": 1.3
+      }
+     ]
+    },
+    "ground_tone": [
+     {
+      "on": "",
+      "to": 0.25
+     },
+     {
+      "on": "for a couple of days",
+      "to": 0.1
+     },
+     {
+      "on": "then said",
+      "to": 0.6
+     }
+    ],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "still room tone",
+      "on": "",
+      "dur": 5
+     },
+     {
+      "kind": "impact",
+      "what": "soft low hit on the yes",
+      "on": "then said"
+     }
+    ]
+   },
+   "music": "drop",
+   "on_screen": null,
+   "drop_labels": [
+    "L10"
+   ],
+   "shows": [
+    {
+     "person": "Shoichiro Irimajiri",
+     "asset_id": "V23",
+     "treatment": "cutout_lift"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Irimajiri weighing the decision"
+   },
+   "shots": [
+    {
+     "at": "Irimajiri thought it over",
+     "shows": "Irimajiri alone",
+     "asset_ids": [
+      "V23"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "for a couple of days",
+     "shows": "frame darkens",
+     "asset_ids": [
+      "V23"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "then said",
+     "shows": "push to face, light returns",
+     "asset_ids": [
+      "V23"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "name": "Five million, no chip",
+   "line_ids": [
+    "L11"
+   ],
+   "treatment": "stat",
+   "asset_ids": [
+    "V27",
+    "V76"
+   ],
+   "purpose": "Count up the money Sega put in, then show the console it went to running someone else's chip.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "leads_to",
+    "pieces": [
+     {
+      "id": "p_sega",
+      "asset": "V27",
+      "on": ""
+     },
+     {
+      "id": "p_stat",
+      "treatment": "stat",
+      "opts": {
+       "kind": "counter",
+       "value": "$5 million",
+       "tone": "orange"
+      },
+      "belongs": "p_sega",
+      "on": "about five million dollars"
+     },
+     {
+      "id": "p_board",
+      "asset": "V76",
+      "on": "though its console would use"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "a rival's chip",
+       "aim": "p_board",
+       "zoom": 1.3
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low office room tone",
+      "on": "",
+      "dur": 5
+     },
+     {
+      "kind": "foley",
+      "what": "circuit board set down on a desk",
+      "on": "though its console would use",
+      "dur": 0.4
+     }
+    ]
+   },
+   "music": "start",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "number",
+    "what": "$5 million counting up by Sega's logo"
+   },
+   "shots": [
+    {
+     "at": "Sega approved about five million dollars",
+     "shows": "Sega logo, $5 million counts up",
+     "asset_ids": [
+      "V27"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "though its console would use",
+     "shows": "the console's board with a rival's chip",
+     "asset_ids": [
+      "V76"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "name": "Six months to live",
+   "line_ids": [
+    "L12"
+   ],
+   "treatment": "cutout_lift",
+   "asset_ids": [
+    "V70"
+   ],
+   "purpose": "Huang himself names the price of the reprieve: six months.",
+   "blueprint": {
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_huang",
+      "asset": "V70",
+      "role": "lead",
+      "on": ""
+     },
+     {
+      "id": "p_num",
+      "treatment": "number",
+      "opts": {
+       "value": "6 months",
+       "tone": "orange"
+      },
+      "belongs": "p_huang",
+      "on": "six months to live"
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "six months to live",
+       "aim": "p_huang",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "large hall room tone",
+      "on": "",
+      "dur": 4
+     },
+     {
+      "kind": "tick",
+      "what": "number lands",
+      "on": "six months to live"
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V70",
+     "treatment": "cutout_lift"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Huang telling the story"
+   },
+   "shots": [
+    {
+     "at": "Huang said it gave Nvidia",
+     "shows": "Huang speaking, lifted",
+     "asset_ids": [
+      "V70"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "six months to live",
+     "shows": "6 months lands beside him",
+     "asset_ids": [],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "name": "Everything on one chip",
+   "line_ids": [
+    "L13"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "V69",
+    "V77"
+   ],
+   "purpose": "Draw the cost and the bet: most of the staff gone, the rest pointed at one chip for Windows.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [
+     {
+      "kind": "circle",
+      "on_piece": "p_chip",
+      "on": "one new chip"
+     }
+    ],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 6
+     },
+     {
+      "kind": "foley",
+      "what": "marker squeaking on whiteboard",
+      "on": "",
+      "dur": 1.5
+     },
+     {
+      "kind": "foley",
+      "what": "marker squeaking on whiteboard",
+      "on": "bet everything left",
+      "dur": 1
+     }
+    ],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_huang",
+      "asset": "V69",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_num",
+      "treatment": "number",
+      "on": "more than half his staff",
+      "belongs": "p_huang",
+      "opts": {
+       "value": "Over half",
+       "tone": "orange"
+      }
+     },
+     {
+      "id": "p_chip",
+      "asset": "V77",
+      "on": "bet everything left",
+      "side": "right"
+     }
+    ],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "animation",
+    "what": "drawn staff, more than half gone"
+   },
+   "shots": [
+    {
+     "at": "He laid off more than half",
+     "shows": "drawn staff row, most empty",
+     "asset_ids": [
+      "M4"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "bet everything left",
+     "shows": "arrow to a drawn chip",
+     "asset_ids": [
+      "M5"
+     ],
+     "introduces": "RIVA 128"
+    },
+    {
+     "at": "built for Windows",
+     "shows": "Windows logo drawn by the chip",
+     "asset_ids": [
+      "V75"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "name": "First hit",
+   "line_ids": [
+    "L14"
+   ],
+   "treatment": "stat",
+   "asset_ids": [
+    "V77"
+   ],
+   "purpose": "The bet pays: a million sold counting up.",
+   "blueprint": {
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "p_stat",
+      "treatment": "stat",
+      "opts": {
+       "kind": "counter",
+       "value": "1 million",
+       "label": "in four months",
+       "tone": "paper",
+       "over": "V77"
+      },
+      "on": ""
+     }
+    ],
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole"
+      },
+      {
+       "on": "Nvidia's first hit",
+       "aim": "p_stat",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low electronic hum",
+      "on": "",
+      "dur": 4
+     }
+    ]
+   },
+   "music": "hold",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": {
+    "kind": "number",
+    "what": "1 million counting"
+   },
+   "shots": [
+    {
+     "at": "It sold over a million",
+     "shows": "counter rising over chip",
+     "asset_ids": [
+      "V77"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "in four months",
+     "shows": "label settles",
+     "asset_ids": [
+      "V77"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "Nvidia's first hit",
+     "shows": "push on number",
+     "asset_ids": [
+      "V77"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "name": "Trust in Jensen",
+   "line_ids": [
+    "L15"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V23",
+    "V1"
+   ],
+   "purpose": "Land the answer: decades on, Irimajiri says he was trusting the man, and Huang joins him.",
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "quiet room tone",
+      "on": "",
+      "dur": 8
+     },
+     {
+      "kind": "foley",
+      "what": "cutout set down",
+      "on": "place my trust in Jensen",
+      "dur": 0.4
+     }
+    ],
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "p_iri",
+      "asset": "V23",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "p_huang",
+      "asset": "V1",
+      "on": "place my trust in Jensen",
+      "side": "right"
+     }
+    ],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    }
+   },
+   "music": "change",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [
+    {
+     "person": "Shoichiro Irimajiri",
+     "asset_id": "V23",
+     "treatment": "collage"
+    },
+    {
+     "person": "Jensen Huang",
+     "asset_id": "V1",
+     "treatment": "collage"
+    }
+   ],
+   "focus": {
+    "kind": "person",
+    "what": "Irimajiri, decades later"
+   },
+   "shots": [
+    {
+     "at": "Three decades later, Irimajiri said",
+     "shows": "Irimajiri cutout on kraft",
+     "asset_ids": [
+      "V23"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "proud of his decision",
+     "shows": "push to Irimajiri's face",
+     "asset_ids": [
+      "V23"
+     ],
+     "introduces": null
+    },
+    {
+     "at": "place my trust in Jensen",
+     "shows": "Huang cutout joins him",
+     "asset_ids": [
+      "V1"
+     ],
+     "introduces": null
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "name": "Close",
+   "line_ids": [],
+   "treatment": "close",
+   "asset_ids": [],
+   "purpose": "The brand close, with the question spoken over it.",
+   "blueprint": null,
+   "music": "end",
+   "on_screen": null,
+   "drop_labels": [],
+   "shows": [],
+   "focus": null,
+   "shots": []
+  }
+ ],
+ "makes": [
+  {
+   "id": "M1",
+   "kind": "expression",
+   "brief": "Marker sketch of Jensen Huang, head and shoulders, brow furrowed, eyes wide, the moment he realises his design is wrong; worried, hand at his chin. Clean black marker lines, no words.",
+   "people": [
+    "Jensen Huang"
+   ],
+   "from_assets": [
+    "V70"
+   ],
+   "seed": null
+  },
+  {
+   "id": "M2",
+   "kind": "drawing",
+   "brief": "Marker drawing of a single smooth curved four-sided surface patch, gently bulging, with a few curved grid lines across it: the curved-surface approach of Huang's first chip. Black marker, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M3",
+   "kind": "drawing",
+   "brief": "Marker drawing of a simple 3D shape (a rounded head-like form) built entirely from a mesh of flat triangles, edges clearly visible. Black marker, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M4",
+   "kind": "drawing",
+   "brief": "Marker drawing of a row of small simple office workers at desks seen from the front; the left part of the row drawn solid, the larger right part drawn only as dashed empty outlines beside empty chairs, showing more than half gone. Plain generic figures, no faces detailed, no words.",
+   "people": [],
+   "from_assets": [],
+   "seed": null
+  },
+  {
+   "id": "M5",
+   "kind": "drawing",
+   "brief": "Marker drawing of a 1990s graphics card with one square chip at its centre, traced from the photo, slightly angled. Black marker, no words or brand text.",
+   "people": [],
+   "from_assets": [
+    "V77"
+   ],
+   "seed": null
+  }
+ ],
+ "lines_back": []
+}

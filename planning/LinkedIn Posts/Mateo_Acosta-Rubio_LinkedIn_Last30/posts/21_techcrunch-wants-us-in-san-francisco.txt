@@ -1,0 +1,36 @@
+Post 21
+Relative date (as shown): 1yr
+Post type: original (edited)
+Reactions: 96 | Comments: 32 | Reposts: 3
+Post URL: URL not captured
+Word count: 428
+------------------------------------------------------------
+techcrunch wants us in san francisco for $100k.
+
+tldr; in 2 months time, we pitch in SF for $100k, if you know anyone in the QSR franchise space, help us out with an intro :)
+
+we completely forgot we even applied to Battlefield 200 until our advisor Eyal Shats texted us at 2am milan time that we got selected (i'm studying abroad here at Università Bocconi).
+
+now in 2 months, we're off to SF to pitch Clave in front of Netflix, a16z speedrun, Sequoia Capital, and more... among 200 of the "most promising early-stage startups from around the world."
+
+this experience reminded me of an idea called 'the backwards law' - the more desperately you want something, the more elusive it becomes. when clave first started, there was so much going for us. conferences invited us, press wanted to write about us, investors were taking meetings, and we were chasing down leads. everything that signals "traction", and we were chasing it all.
+
+but our traction was never enough. always needed more users, more revenue, more proof points. the constant pursuit of what potential investors wanted had us chasing metrics before building something people really wanted.
+
+so at some point we decided to just build. focused on our few pilots intensely. iterated on product. talked to operators. ghosted our inbox almost entirely.
+and as the law would have it, when you stop trying so hard, things start finding you. our pilot numbers got pretty; 40% higher average tickets. over 15 weekly hours saved. operators started pointing us in the right direction. interesting people started reaching out. and apparently TechCrunch noticed.
+still a long ways to go, but i'll leave you with the one note i took on 'the backwards law': focus so intensely on THE CRAFT that SUCCESS becomes inevitable. (and for anyone who likes books, Shoe Dog is a living example of this)
+
+so with 2 months to dial this in, if you know anyone in the qsr franchise world, dm me! (could be a family friend that has a taco spot, or a neighbor with 500 burger kings)
+
+many thanks to some awesome people:
+
+clave Team: Tadeo Acosta-Rubio, Carlos Leonardo Emanuele, Valentina Casteline
+our wonderful advisors: Eyal Shats, Shawn Taylor
+and some wonderful mentors / conversation partners along the way: Brianna Zuniga, George Crowley, Richard Goulding, Benjamín Pérez Pereira, Ab Igram, Vincent (Vini) Onyemah, eMerge Americas, Melissa Medina, Travis Kirk Lowry, Jules Deplanck, Sarah Romanko, Esteban Torbar, Carla Curiel, Babson College, and so many more of you.
+
+check out the official announcement:
+https://lnkd.in/eKMg--ep
+
+check us out:
+https://www.tryclave.ai/

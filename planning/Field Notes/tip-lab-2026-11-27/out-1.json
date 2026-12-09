@@ -1,0 +1,142 @@
+[
+ {
+  "id": "fn01",
+  "headline": "Stop losing the scripts your AI agent writes",
+  "body": "Agents write helper scripts mid-task, then leave them in scratch folders. The toolsmith plugin hands that job to a helper agent that saves every tool in one catalog, so later sessions reuse or extend it.",
+  "tryIt": "Install the toolsmith plugin for your coding agent. It keeps its tools in a git repo at ~/.local/share/toolsmith/tools.",
+  "thin": false
+ },
+ {
+  "id": "fn02",
+  "headline": "Change one default to catch more AI failures",
+  "body": "Cheap AI graders flag a log as failing at a score of 0.50. If failures score 0.40 and passes 0.10, that default catches nothing, while 0.30 sorts them perfectly. Pick the cutoff on logs you've labeled.",
+  "tryIt": "Label traces pass or fail by hand, run the decision model on them, and choose the threshold with the best F1 score instead of the default 0.50.",
+  "thin": false
+ },
+ {
+  "id": "fn03",
+  "headline": "Give your project a voice nobody else has",
+  "body": "Qwen3-TTS can invent a voice from a written description or clone one from a few seconds of audio. 28 seconds from a conference talk was enough to clone a voice. Blend the two for something new.",
+  "tryIt": "pip install qwen-tts, load \"Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign\" with Qwen3TTSModel.from_pretrained, then call generate_voice_design(text=..., language=\"English\", instruct=\"<describe the voice>\").",
+  "thin": false
+ },
+ {
+  "id": "fn04",
+  "headline": "Let your coding agent catch its own bugs",
+  "body": "Give your agent a test it can run itself, and it writes, checks and retries before you see anything. Start with end-to-end tests that act like a real user: sign up, check out, see the confirmation.",
+  "tryIt": "Write end-to-end tests that simulate real user flows. Require them to run quickly and deterministically. When the agent gets something wrong, write it down in shared config, a hook or a test.",
+  "thin": false
+ },
+ {
+  "id": "fn05",
+  "headline": "Get an AI assistant that catches your mistakes",
+  "body": "Agents like OpenAI's dots and Meta's Muse link to your email and accounts and message you first. One flagged a wrong project number in a permit email, with a fix. Another caught an expiring airline credit.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn06",
+  "headline": "Safer long sessions in Gemini CLI 0.64",
+  "body": "Gemini CLI 0.64 writes files and session state in one safe step, restores from a backup if state gets corrupted, uses less memory and disk in long sessions, and makes Ctrl+C reliably stop a run.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn07",
+  "headline": "Steer your laptop's Cursor agents from your phone",
+  "body": "Cursor's iOS app now lists the agents running on your computer. Tap one to see what it's doing or send it a message. The agents stay on your machine, so keep it on, plugged in and awake.",
+  "tryIt": "Download the Cursor iOS app and sign in. Tap your computer and approve the pairing request in the Cursor desktop app. Turn on \"Keep this computer awake\" under Remote Control in desktop settings.",
+  "thin": false
+ },
+ {
+  "id": "fn08",
+  "headline": "Make your agent learn from its own mistakes",
+  "body": "Give your agent a memory folder that carries over between sessions. When it gets something wrong, it records the failure, tests theories about why, and saves a rule for next time.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn09",
+  "headline": "Forward an email and Gemini does the busywork",
+  "body": "Tasks in Gemini, now free, runs multi-step jobs in the background. Forward school emails and it adds the key dates to Google Calendar and spots schedule conflicts. It replies only to you, with a link to review.",
+  "tryIt": "Forward an email, thread or PDF to gemini@google.com from Gmail, Apple Mail or Outlook. Rolling out in English for U.S. users 18+ with personal Google accounts.",
+  "thin": false
+ },
+ {
+  "id": "fn10",
+  "headline": "Split run-on tests so failures name the bug",
+  "body": "A test that chains step, check, step, check leaves you debugging when a late check fails. Copy it once per check, cut the rest, and name each copy after what broke. Same coverage, clear failures.",
+  "tryIt": "Copy the test and delete everything after the first assert; name it for the failure. Copy again, keep setup, the operation and the second assert. Repeat to the last assert, then delete the original.",
+  "thin": false
+ },
+ {
+  "id": "fn11",
+  "headline": "Stop re-explaining the same task to your agent",
+  "body": "Write the steps once as a skill: a folder with a SKILL.md file that says when and how to do the job. You, your team and other agents can reuse it. Give each skill one clear job.",
+  "tryIt": "Create a folder with a SKILL.md that starts with frontmatter: --- name: proof-agent description: Adversarial verification of AI-generated work. --- Then add a When to Verify section and the instructions.",
+  "thin": false
+ },
+ {
+  "id": "fn12",
+  "headline": "Start a coding job, then close your laptop",
+  "body": "Claude Code cloud sessions run on a fresh machine with a copy of your GitHub repo and hand back a branch or pull request. Use them for long jobs you can walk away from. Keep UI work local.",
+  "tryIt": "Start a cloud session from claude.ai/code in the browser, the Claude desktop app, the Claude mobile app or the Claude CLI, with your GitHub repo attached.",
+  "thin": false
+ },
+ {
+  "id": "fn13",
+  "headline": "Ask Claude questions about your own spending",
+  "body": "Personal Finance, a beta in Claude, links your bank, credit card, loan and investment accounts. See balances and spending on one page, then ask Claude about your own money. Pro, Max and Ultra plans, US only.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn14",
+  "headline": "Get dashboards from your numbers in plain English",
+  "body": "The built-in Data plugin in ChatGPT and Claude analyzes numbers and builds dashboards. Share three venue quotes and get a slider showing which is cheapest as headcount grows from 40 to past 75.",
+  "tryIt": "Claude: Customize > Connectors > search \"data\" > toggle on the Data plugin by Anthropic. ChatGPT: Plugins > search \"data\" > install it. Then ask: \"Analyze this data and give me actionable insights.\"",
+  "thin": false
+ },
+ {
+  "id": "fn15",
+  "headline": "Paste in the manual to get specific answers",
+  "body": "Ask how to fix your router and you get generic advice. Add the router's troubleshooting guide to the prompt and the answer fits your router and its status lights. Give the model the facts it lacks.",
+  "tryIt": "Add the relevant guide or document to your prompt as context for the model to refer to when it answers.",
+  "thin": false
+ },
+ {
+  "id": "fn16",
+  "headline": "Make AI answer from your own documents",
+  "body": "Models don't know your private data. Put the relevant text in your prompt, or upload documents and use file search, and the answer draws on your sources, limited to the ones you chose.",
+  "tryIt": "Use OpenAI's built-in file search tool to generate content based on uploaded documents, or query a vector database and include the text you get back in the prompt.",
+  "thin": true
+ },
+ {
+  "id": "fn17",
+  "headline": "Limit what a tricked coding agent can damage",
+  "body": "Telling an agent to stay in its folder is a weak defense, since a hidden instruction can trick it. Run it in a sandbox or a separate VM for each session, and allow only the network sites it needs.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn18",
+  "headline": "Write your own drafts so readers keep reading",
+  "body": "Prose that sounds AI-written makes readers lose interest, and editing an AI draft rarely gets rid of that feel. Use AI for an outline at most, then write the words yourself.",
+  "tryIt": "Speak the words in your head, write them down, then edit what you just wrote.",
+  "thin": false
+ },
+ {
+  "id": "fn19",
+  "headline": "Keep long Claude tasks on track across sessions",
+  "body": "Use the first session to set up tests and a startup script, and have Claude track progress in files and git. A fresh session rereads those files instead of starting over, which can beat compacting.",
+  "tryIt": "Start each new window with: \"Call pwd; you can only read and write files in this directory.\" \"Review progress.txt, tests.json, and the git logs.\"",
+  "thin": false
+ },
+ {
+  "id": "fn20",
+  "headline": "Plug your AI agent into Gmail and Drive",
+  "body": "Google's Workspace MCP servers and CLI give agents ready-made tools for Gmail, Drive, Docs, Sheets and Calendar. They return summaries, not raw data, which cuts token costs. The Standard tier is free.",
+  "tryIt": "Use Workspace MCP servers for cloud or web agents, or the Workspace CLI for terminal agents. From February 1, 2027, agents must use MCP, not the REST APIs, to reach Workspace data.",
+  "thin": false
+ }
+]

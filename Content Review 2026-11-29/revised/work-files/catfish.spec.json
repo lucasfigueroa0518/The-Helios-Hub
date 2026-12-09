@@ -1,0 +1,278 @@
+{
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V26",
+    "on": "DeepSeek's price"
+   },
+   {
+    "asset": "V24",
+    "on": "China's tech giants"
+   },
+   {
+    "asset": "V3",
+    "on": "to zero"
+   }
+  ],
+  "charged": "racing down to zero"
+ },
+ "verify": [
+  "V3"
+ ],
+ "keep": [
+  1
+ ],
+ "frames": {
+  "2": {
+   "_merge": true,
+   "pieces": [
+    {
+     "id": "liang",
+     "asset": "V1",
+     "on": "",
+     "role": "lead"
+    }
+   ]
+  },
+  "3": {
+   "ground": "kraft",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "liang",
+     "asset": "V38",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "agi",
+     "asset": "M3",
+     "on": "but AGI, human-level AI",
+     "side": "right"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Liang Wenfeng",
+      "zoom": 1.05
+     },
+     {
+      "on": "but AGI, human-level AI",
+      "aim": "whole"
+     }
+    ]
+   }
+  },
+  "5": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "liang",
+     "asset": "V1",
+     "on": "",
+     "side": "left"
+    },
+    {
+     "id": "bd",
+     "asset": "V11",
+     "on": "ByteDance",
+     "side": "right",
+     "role": "lead"
+    }
+   ],
+   "arrows": [
+    {
+     "from": "bd",
+     "to": "liang",
+     "on": "priced just under DeepSeek's"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   }
+  },
+  "6": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "solo",
+   "pieces": [
+    {
+     "id": "ali",
+     "asset": "V22",
+     "on": "",
+     "role": "lead"
+    },
+    {
+     "id": "cut",
+     "treatment": "stat",
+     "on": "by 97 percent",
+     "belongs": "ali",
+     "opts": {
+      "kind": "counter",
+      "value": "97%",
+      "label": "price cut",
+      "tone": "orange"
+     }
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   }
+  },
+  "7": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "baidu",
+     "asset": "V43",
+     "on": "",
+     "side": "left"
+    },
+    {
+     "id": "tencent",
+     "asset": "V44",
+     "on": "other giants were giving",
+     "side": "right"
+    },
+    {
+     "id": "free",
+     "treatment": "stat",
+     "on": "away for free",
+     "opts": {
+      "kind": "counter",
+      "value": "Free",
+      "tone": "orange"
+     }
+    }
+   ],
+   "camera": {
+    "move": "hold",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "pop",
+     "what": "logo lands",
+     "on": ""
+    },
+    {
+     "kind": "pop",
+     "what": "logo lands",
+     "on": "other giants were giving"
+    }
+   ]
+  },
+  "8": {
+   "_merge": true,
+   "pieces": [
+    {
+     "id": "liang",
+     "asset": "V38",
+     "on": "",
+     "role": "lead"
+    },
+    {
+     "id": "kr",
+     "asset": "V45",
+     "on": "from the Chinese outlet 36Kr"
+    }
+   ]
+  },
+  "9": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "solo",
+   "pieces": [
+    {
+     "id": "liang",
+     "asset": "V1",
+     "on": "",
+     "role": "lead"
+    }
+   ],
+   "speech": [
+    {
+     "on_piece": "liang",
+     "text": "Nobody does this at a loss",
+     "on": "we never expected anyone"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Liang Wenfeng",
+      "zoom": 1.05
+     }
+    ]
+   }
+  },
+  "10": {
+   "ground": "kraft",
+   "style": "cutouts",
+   "arrangement": "solo",
+   "pieces": [
+    {
+     "id": "fish",
+     "asset": "M5",
+     "on": "",
+     "role": "lead"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     },
+     {
+      "on": "stirring up the whole tank",
+      "aim": "fish",
+      "zoom": 1.15
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "foley",
+     "what": "water sloshing in a tank",
+     "on": "the industry's catfish",
+     "dur": 1.5
+    }
+   ]
+  }
+ }
+}

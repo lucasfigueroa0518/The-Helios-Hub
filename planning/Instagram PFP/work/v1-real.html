@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>PFP v1 (real critter D)</title>
+<style>html,body{margin:0;background:#000}svg{display:block}</style></head><body><div id="root"></div>
+<script type="module">
+// Version 1 of the Instagram profile picture: the real Explainers critter (critter D, world-kit/cast.js)
+// peeking over the bottom edge of the Helios logo. Options come from the URL (?s=&mood=&lx=&ly=&look=).
+import { scope, defs } from '../../../explainers/world-kit/draw.js';
+import { critter } from '../../../explainers/world-kit/cast.js';
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+const s = num('s', 3.6), lx = num('lx', 84), ly = num('ly', -56), tilt = q.has('tilt') ? num('tilt', 0) : undefined;
+const look = (q.get('look') ?? '-0.5,-1').split(',').map(Number);
+const mood = q.get('mood') ?? 'curious';
+// hand y on the rim decides where the feet go: the mittens rest on the circle's edge
+const handX = lx * s;
+const rimY = 600 + Math.sqrt(579 ** 2 - handX ** 2) - num('sink', 6);
+// eb = where the bottom of the eyes sits (tile y 120); the feet follow from critter D's tile (152 tile units = 142 px)
+const feetY = q.has('eb') ? num('eb', 1085) + (192 - 120) * (142 / 152) * s : rimY - ly * s;
+scope('pfp-', 'paper');
+const o = { body: 'green', s, mood, look, arms: q.get('arms') ?? { l: [-lx, ly], r: [lx, ly] } };
+if (tilt !== undefined) o.tilt = tilt;
+const c = critter(600, feetY, o);
+document.getElementById('root').innerHTML =
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="20 20 1160 1160">${defs()}` +
+  `<defs><clipPath id="pfp-ring"><circle cx="600" cy="600" r="579"/></clipPath></defs>` +
+  `<rect width="1200" height="1200" fill="#E93D3A"/>` +
+  `<g clip-path="url(#pfp-ring)"><image href="../../../public/dashboards/helios-logo.png" x="0" y="0" width="1200" height="1200"/>${c}</g></svg>`;
+document.body.dataset.done = '1';
+</script></body></html>

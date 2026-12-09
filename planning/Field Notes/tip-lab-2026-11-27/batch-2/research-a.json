@@ -1,0 +1,254 @@
+[
+  {
+    "title": "Nuwa (女娲.skill): distill how a public figure thinks into a runnable skill",
+    "url": "https://github.com/alchaincyf/nuwa-skill",
+    "published": null,
+    "kind": "skill",
+    "payoff": "Get an advisor that reasons with a specific thinker's mental models (Munger, Feynman, Naval, Jobs, Paul Graham...) or build one for any public figure you choose.",
+    "facts": [
+      "Repo shows 39.2k stars and 5.0k forks",
+      "Given a name, it researches a public figure and builds a skill that reasons with that person's cognitive frameworks; it extracts \"the cognitive operating system\" rather than copying the person",
+      "Five steps: prior snapshot, collect and seal (real decisions held back as exam questions), extract 5-8 moves and 3-7 mental models, shape, validate",
+      "Validation: blind tests compare answers with and without the skill, graded by a judge who doesn't know which is which; results go into FIDELITY.md, \"losses included\"",
+      "14 prebuilt person skills including Paul Graham, Karpathy, MrBeast, Steve Jobs, Munger, Feynman, Naval, Taleb; all 15 official skills scored grade A (89 to 97) on the project's own blind scorecard",
+      "Caveats stated: it \"cannot distill intuition\"; \"Public statements ≠ true beliefs\""
+    ],
+    "howToStart": "In a skills-capable agent, say: \"Install this skill for me: https://github.com/alchaincyf/nuwa-skill\" (or run: npx skills add alchaincyf/nuwa-skill)",
+    "whyNotLowType": "A specific free skill with a novel outcome (a thinker-as-advisor) and its own blind with/without tests, not a product update or generic advice.",
+    "cost": "free",
+    "risk": "Fidelity scores are self-run, not independent; install is agent/CLI based (Claude Code, Codex, Cursor), no Claude.ai web path stated; some personas (Trump, Musk) are politically charged."
+  },
+  {
+    "title": "Humanizer (blader/humanizer)",
+    "url": "https://github.com/blader/humanizer",
+    "published": null,
+    "kind": "skill",
+    "payoff": "Rewrites AI-sounding drafts so they read like a person wrote them, without changing the claims.",
+    "facts": [
+      "Repo shows 74.3k stars and 5.8k forks",
+      "26 patterns grouped into six categories, based on Wikipedia's \"Signs of AI writing\" guide",
+      "In a blind test, judges preferred Humanizer's rewrite over the original AI text 16 times out of 16 (README cites issue #229)",
+      "Before: \"I'm thrilled to announce that shared drafts are finally here! 🚀\" After: \"Shared drafts are out today.\"",
+      "README states it does not try to evade AI detectors, and detectors still flag most of its output"
+    ],
+    "howToStart": "Claude.ai / Claude Desktop: \"Download this repository as a ZIP (Code → Download ZIP) and upload it as a skill in Settings.\" Claude Code: /plugin marketplace add blader/humanizer then /plugin install humanizer@humanizer",
+    "whyNotLowType": "A named, free skill with a measured blind-test result and a clear before/after, for everyday writing.",
+    "cost": "free",
+    "risk": "Very well known (likely seen by many already); does not beat AI detectors."
+  },
+  {
+    "title": "Could you be wrong: metacognitive prompts for improving human decision making help LLMs identify their own biases",
+    "url": "https://wrap.warwick.ac.uk/195836",
+    "published": "2026-01-18",
+    "kind": "prompt",
+    "payoff": "One four-word follow-up makes the assistant expose its own errors, biases, contradicting evidence and alternative answers before you act on its advice.",
+    "facts": [
+      "Peer-reviewed: Thomas T. Hills (University of Warwick), journal AI, Vol 7, Issue 1, Article 33 (MDPI), published 18 January 2026",
+      "Exact prompt studied: \"could you be wrong?\"",
+      "After an initial answer, the prompt leads the LLM to produce material absent from that response: why it answered as it did, identified errors, biases, contradictory evidence, and alternative answers",
+      "The follow-up often reveals that the LLM and the user interpret the original prompt differently",
+      "Tested in three cases, including documented LLM biases and a convincing-but-incomplete scientific case that the prompt \"corrected readily\""
+    ],
+    "howToStart": "After the AI answers anything that matters, send: \"could you be wrong?\"",
+    "whyNotLowType": "A specific, paste-ready prompt with peer-reviewed evidence, not a vague 'double-check your AI' tip.",
+    "cost": "free",
+    "risk": "Only three demonstration cases; measures model output, not whether users' decisions improved."
+  },
+  {
+    "title": "Grill Me (mattpocock/skills)",
+    "url": "https://github.com/mattpocock/skills",
+    "published": null,
+    "kind": "skill",
+    "payoff": "The AI interviews you about a plan until every open decision is settled, each question coming with its recommended answer, so you can just say yes or correct it.",
+    "facts": [
+      "skills.sh leaderboard shows grill-me at 1.6M installs (rank 6)",
+      "Repo shows 334.2k stars and 28.1k forks",
+      "Listed under Productivity: \"Interviews you about a plan or design until every branch is resolved. Use it for non-code topics.\"",
+      "The underlying 'grilling' skill says: \"Ask the whole frontier in one round: number each question and give your recommended answer\"",
+      "\"Word each question so 'yes' accepts your recommended answer\"; it ends only when the user confirms a shared understanding"
+    ],
+    "howToStart": "Claude Code: claude plugin install mattpocock-skills@claude-plugins-official, then type /grill-me and describe your plan (event, move, launch, trip).",
+    "whyNotLowType": "A named skill with huge real usage that changes how planning chats work (recommended answers, rounds), not generic 'ask AI to ask you questions' advice.",
+    "cost": "free",
+    "risk": "Repo is mostly engineering skills; install paths are agent/CLI only (no Claude.ai upload stated)."
+  },
+  {
+    "title": "Teach (mattpocock/skills)",
+    "url": "https://raw.githubusercontent.com/mattpocock/skills/main/skills/productivity/teach/SKILL.md",
+    "published": null,
+    "kind": "skill",
+    "payoff": "Turns the AI into a multi-session tutor that keeps a record of what you've learned, quizzes you with retrieval practice and spaces the review.",
+    "facts": [
+      "skills.sh leaderboard shows teach at 999.0K installs",
+      "Repo description: \"Teaches a skill or concept over multiple sessions, using the current directory as a stateful workspace\"",
+      "Keeps MISSION.md (why you are learning), RESOURCES.md (trusted sources; \"Never trust your parametric knowledge\"), learning-records, short HTML lessons and cheat sheets",
+      "Uses retrieval practice and \"desirable difficulty\" (spacing and interleaving): \"Fluency can give the user an illusory sense of mastery, but storage strength is the real goal\"",
+      "Quiz answers are kept the same length with the correct position varied"
+    ],
+    "howToStart": "Install mattpocock-skills (claude plugin install mattpocock-skills@claude-plugins-official), open an empty folder, type /teach and name the topic you want to learn.",
+    "whyNotLowType": "A concrete learning workflow grounded in learning science with real usage, not generic 'use AI to study' advice.",
+    "cost": "free",
+    "risk": "Needs an agent with file access (Claude Code/Cowork-style), not plain chat."
+  },
+  {
+    "title": "stop-slop (hardikpandya/stop-slop)",
+    "url": "https://github.com/hardikpandya/stop-slop",
+    "published": null,
+    "kind": "skill",
+    "payoff": "Makes Claude score and revise its own drafts against a list of banned AI phrases and structures, so posts and emails stop sounding machine-made.",
+    "facts": [
+      "Repo shows 19.3k stars and 1.4k forks",
+      "\"A skill for removing AI tells from prose.\"",
+      "Catches banned phrases (throat-clearing openers, business jargon, adverbs), structural clichés (binary contrasts, dramatic fragmentation) and sentence rules (no em dashes)",
+      "Rates drafts 1-10 on five dimensions (Directness, Rhythm, Trust, Authenticity, Density); \"Below 35/50: revise.\""
+    ],
+    "howToStart": "Claude Projects: \"Upload SKILL.md and reference files to project knowledge.\" Or custom instructions: \"Copy core rules from SKILL.md.\"",
+    "whyNotLowType": "A specific free resource with a usable scoring rubric that works in plain Claude Projects, no code.",
+    "cost": "free",
+    "risk": "No before/after evidence or tests shown on the page; overlaps with Humanizer."
+  },
+  {
+    "title": "Better Documents (Anil Dash)",
+    "url": "https://www.anildash.com/projects/better-documents/",
+    "published": null,
+    "kind": "skill",
+    "payoff": "AI-written proposals, briefs and memos put the ask first, with deadlines, instead of burying it in the last paragraph.",
+    "facts": [
+      "A free, open-source single-Markdown-file skill that turns Anil Dash's post \"Make better documents\" into rules AI tools follow",
+      "Activates on its own and checks whether the ask is clear, whether formatting is excessive, whether the point comes first, and whether the file has a useful name",
+      "Before/after on a Q3 board pre-brief: without the skill the ask is \"a courtesy in the last paragraph\"; with it, the ask is first, with deadlines",
+      "Also runs on a local model via Ollama; GitHub shows 181 stars",
+      "Includes a browser checker that flags issues as \"questions, not verdicts\" and does not upload what you paste"
+    ],
+    "howToStart": "npx skills add github:anildash/better-documents ; then ask e.g. \"Write a proposal for migrating our analytics stack to BigQuery.\" (SKILL.md is one file, so it can also be pasted into project instructions)",
+    "whyNotLowType": "A named, free skill for an everyday work outcome with a documented before/after, from a known writer.",
+    "cost": "free",
+    "risk": "Low traction (181 stars); install instructions shown are CLI/git."
+  },
+  {
+    "title": "Claude PowerPoint Skills: The pptx Skill and a Free Consulting SKILL.md",
+    "url": "https://deckary.com/blog/claude-powerpoint-skills",
+    "published": "2026-11-01",
+    "kind": "skill",
+    "payoff": "Claude builds editable consulting-style decks (action titles, one message per slide, sourced charts) and a checker flags weak slides.",
+    "facts": [
+      "Free download: SKILL.md, reference.md, a python-pptx helper (deckkit.py) and a deck checker (check_deck.py)",
+      "Seven rules include action titles, storyline/MECE structure, one message per slide, sources, and an \"Illustrative\" label on invented data",
+      "Checker flags topic-style titles, overlong or duplicate titles, data slides without sources, and more than one chart per slide; it \"catches form, not argument\"",
+      "Authors' run on a sample brief: checker reported 0 errors and 0 warnings, but their own review still found an overstated title and empty space on two slides",
+      "They disclose no side-by-side comparison against a deck made without the skill"
+    ],
+    "howToStart": "Turn on \"Code execution and file creation\" in Settings > Capabilities; then Customize > Skills > \"+\" > \"+ Create skill\" > \"Upload a skill\" and upload the downloaded ZIP.",
+    "whyNotLowType": "A free, uploadable skill with a concrete slide-quality checker and an honest test write-up, usable in Claude.ai without code.",
+    "cost": "free (vendor page also promotes a paid add-in with a 14-day trial)",
+    "risk": "Vendor content marketing (Deckary sells PowerPoint tools); evidence is self-run and partial."
+  },
+  {
+    "title": "Frontend Slides (zarazhangrui/frontend-slides)",
+    "url": "https://github.com/zarazhangrui/frontend-slides",
+    "published": null,
+    "kind": "skill",
+    "payoff": "Get a polished, animated web slide deck by picking from three visual style previews instead of describing a design, and convert an old PowerPoint into one.",
+    "facts": [
+      "Repo shows 33.0k stars and 2.5k forks",
+      "Workflow: asks about your content, produces three style previews, you choose a direction, it builds the deck and opens it in your browser",
+      "12 curated presets plus 34 optional \"bold\" design systems",
+      "Output is a single HTML file with inline CSS/JS; optional PDF export and live URL",
+      "PPT conversion: will \"Extract all text, images, and notes from your PPT\" and rebuild it as an HTML deck"
+    ],
+    "howToStart": "In Claude Code, as two separate messages: /plugin marketplace add https://github.com/zarazhangrui/frontend-slides then /plugin install frontend-slides@frontend-slides; use /frontend-slides:frontend-slides",
+    "whyNotLowType": "A named free skill with a distinctive show-don't-tell style-preview flow, clearly better than default AI slides.",
+    "cost": "free",
+    "risk": "Needs a local coding agent with shell access (Claude Code etc.); PPT conversion needs Python; output is HTML, not editable PowerPoint."
+  },
+  {
+    "title": "Marketing Skills for AI Agents (coreyhaines31/marketingskills)",
+    "url": "https://github.com/coreyhaines31/marketingskills",
+    "published": null,
+    "kind": "skill pack",
+    "payoff": "Gives Claude 53 marketer-written playbooks (copywriting, landing-page CRO, SEO audit, pricing, emails, A/B tests) so its marketing output follows a method instead of generic advice.",
+    "facts": [
+      "Repo shows 63.0k stars and 9.2k forks",
+      "53 skills in the Available Skills table, e.g. ab-testing, cro, copywriting, seo-audit, ai-seo, emails, pricing, referrals, marketing-council",
+      "Claude web option: download a <name>-claude-web.zip from Releases and upload via \"Customize → Skills → + Create skill → Upload a skill\"; \"Each archive contains one skill.\"",
+      "Repo has evals and tests folders but the page shows no performance results",
+      "Partners \"fund the work\" but are \"never influencing what the core skills recommend\""
+    ],
+    "howToStart": "Download e.g. the copywriting-claude-web.zip from the Releases page, then in Claude: Customize → Skills → + Create skill → Upload a skill.",
+    "whyNotLowType": "A specific, widely used free pack with a no-code Claude.ai install path, for side-project and creator marketing.",
+    "cost": "free",
+    "risk": "No published results; vendor partners sponsor the repo."
+  },
+  {
+    "title": "baoyu-skills (JimLiu/baoyu-skills)",
+    "url": "https://github.com/JimLiu/baoyu-skills",
+    "published": null,
+    "kind": "skill pack",
+    "payoff": "Turn an article or idea into a carousel of image cards, an infographic, a knowledge comic, a cover image or a slide deck exported to .pptx/.pdf.",
+    "facts": [
+      "Repo shows 27.9k stars and 3.0k forks",
+      "baoyu-xhs-images: 1-10 cartoon-style image cards combining a style and a layout",
+      "baoyu-infographic: 21 layout types and 22 visual styles, recommending pairings",
+      "baoyu-slide-deck: builds an outline and slide images, then merges them into .pptx and .pdf; baoyu-comic: educational knowledge comics",
+      "README advises: \"Install only the ones you actually need.\""
+    ],
+    "howToStart": "npx skills add jimliu/baoyu-skills (or in Claude Code: /plugin marketplace add JimLiu/baoyu-skills). Image skills need at least one provider key such as OPENAI_API_KEY or GOOGLE_API_KEY.",
+    "whyNotLowType": "A named creator toolkit for visual content outcomes with large adoption, not a product update.",
+    "cost": "free skills; image generation billed by your chosen provider",
+    "risk": "Needs a coding agent plus an image API key (setup friction); built around Chinese platforms (Xiaohongshu, WeChat, Weibo)."
+  },
+  {
+    "title": "LLM Wiki (Andrej Karpathy gist)",
+    "url": "https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f",
+    "published": "2026-04-04",
+    "kind": "workflow",
+    "payoff": "Have the AI build and maintain a personal wiki from your articles, notes and sources, so knowledge compounds instead of being re-searched every chat.",
+    "facts": [
+      "An \"idea file\" \"designed to be copy pasted to your own LLM Agent,\" which then builds the specifics with you",
+      "The wiki is \"a persistent, compounding artifact\" sitting between you and your raw sources",
+      "Operations: Ingest (one source may touch 10-15 pages), Query (cited answers filed back as new pages), Lint (checks for contradictions, stale claims, orphan pages)",
+      "Recommends Obsidian as the browsing front end and Obsidian Web Clipper to turn web articles into markdown",
+      "Gist shows 5,000+ stars"
+    ],
+    "howToStart": "Copy the gist text and paste it to an agent with file access (e.g. Claude Code, Codex) pointed at a folder of your notes; ask it to set up the wiki and ingest your first source.",
+    "whyNotLowType": "A specific, copyable workflow from a well-known source with a clear method, not generic 'organize notes with AI'.",
+    "cost": "free",
+    "risk": "Needs an agent that can read/write files (Claude Code, Codex, OpenCode); best with Obsidian; a bit technical."
+  },
+  {
+    "title": "Flashcards skill (jalliet/flashcards)",
+    "url": "https://github.com/jalliet/flashcards",
+    "published": null,
+    "kind": "skill",
+    "payoff": "Upload lecture notes or a textbook chapter and get layered flashcards (recall, understanding, edge cases) as an interactive study app or an Anki deck.",
+    "facts": [
+      "Three cognitive layers: L1 Recall (\"Define the Jacobian matrix\"), L2 Understanding (\"Why is the Jacobian useful...\"), L3 Boundaries (\"When does the Jacobian become singular?\")",
+      "Design maps Bloom's Taxonomy, Cognitive Load Theory (one concept per card) and the Minimum Information Principle (refuses proofs and worked examples)",
+      "Outputs: interactive Claude Artifact (filters, favourites, shuffle) by default, Anki TSV import, or direct push to Anki via MCP",
+      "Claude.ai install is upload-only: \"That's it.\"",
+      "Repo shows 15 stars; MIT licence"
+    ],
+    "howToStart": "Download flashcards-vX.X.X.zip from the latest release; upload in Claude.ai: Settings > Capabilities > Skills > Upload Skill; then upload your notes and ask for flashcards.",
+    "whyNotLowType": "A specific no-code skill with a learning-science design and a better output than generic 'make flashcards' prompts.",
+    "cost": "free",
+    "risk": "Very low traction (15 stars); no tests of card quality; direct Anki push needs Node.js."
+  },
+  {
+    "title": "Job Interview Coach Gem (EduPrompts by Eric Curts)",
+    "url": "https://sites.google.com/view/edu-gems/gem/job-interview-coach",
+    "published": null,
+    "kind": "gem",
+    "payoff": "Open a ready-made Gemini Gem that runs a structured mock interview for your target job, coaching you between questions.",
+    "facts": [
+      "Credited: \"Created by: Jennifer Davis (adapted by Eric Curts)\"; site footer \"EduPrompts - by Eric Curts\"",
+      "Setup: pick a job role and describe your experience level",
+      "\"Gemini will guide them through a \"Practice Loop\" of five questions,\" alternating \"Interview Mode\" and \"Coach Mode\" with tips and sample answers",
+      "Includes a \"Mini Mock Interview\" and ends with a summary of strengths and goals",
+      "Direct Gem link and a copy link are provided; the library holds roughly 180 free Gems (my count from the site navigation)"
+    ],
+    "howToStart": "Open https://gemini.google.com/gem/da8bfce20808 (or make your own editable copy via https://gemini.google.com/gems/copy/da8bfce20808), then tell it the job and your experience level.",
+    "whyNotLowType": "A specific, free, one-click Gem with a defined session structure, not generic 'practice interviews with AI' advice.",
+    "cost": "free",
+    "risk": "Written for students entering the workforce; no usage numbers or evidence on the page."
+  }
+]

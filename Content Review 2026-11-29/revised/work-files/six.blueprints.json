@@ -1,0 +1,316 @@
+{
+ "1": {
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "p_sega",
+    "asset": "V27",
+    "side": "left",
+    "role": "lead",
+    "on": ""
+   },
+   {
+    "id": "p_hq",
+    "asset": "V46",
+    "on": "future AI giant",
+    "until": "Nvidia"
+   },
+   {
+    "id": "p_nv",
+    "asset": "V40",
+    "side": "right",
+    "on": "Nvidia"
+   },
+   {
+    "id": "p_money",
+    "asset": "V60",
+    "on": "millions for no chip"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [
+   {
+    "from": "p_sega",
+    "to": "p_nv",
+    "on": "millions for no chip"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole"
+    },
+    {
+     "on": "millions for no chip",
+     "aim": "p_money",
+     "zoom": 1.2
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "paper print landing on a desk",
+    "on": "",
+    "dur": 0.4
+   },
+   {
+    "kind": "pop",
+    "what": "logo lands",
+    "on": "Nvidia"
+   },
+   {
+    "kind": "foley",
+    "what": "banknotes riffling",
+    "on": "millions for no chip",
+    "dur": 0.8
+   }
+  ]
+ },
+ "2": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [
+   {
+    "from": "p_dc",
+    "to": "p_huang",
+    "on": "keeping Nvidia alive"
+   }
+  ],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "small office, computer fans humming",
+    "on": "",
+    "dur": 9
+   },
+   {
+    "kind": "pop",
+    "what": "logo lands",
+    "on": "Sega's next console"
+   }
+  ],
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "p_huang",
+    "asset": "V70",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "p_dc",
+    "asset": "V81",
+    "on": "Sega's next console",
+    "side": "right"
+   },
+   {
+    "id": "p_sega",
+    "asset": "V28",
+    "on": "Sega's next console",
+    "belongs": "p_dc"
+   }
+  ],
+  "camera": {
+   "move": "drift",
+   "stops": [
+    {
+     "on": "",
+     "aim": "face:Jensen Huang",
+     "zoom": 1.1
+    },
+    {
+     "on": "Sega's next console",
+     "aim": "whole"
+    }
+   ]
+  }
+ },
+ "6": {
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "p_huang",
+    "text": "Pay us in full",
+    "on": "pay us in full"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "hushed meeting room tone",
+    "on": "",
+    "dur": 6
+   },
+   {
+    "kind": "foley",
+    "what": "paper cutout lifting",
+    "on": "",
+    "dur": 0.5
+   },
+   {
+    "kind": "foley",
+    "what": "stack of banknotes set down",
+    "on": "pay us in full",
+    "dur": 0.5
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "p_huang",
+    "asset": "V70",
+    "on": "",
+    "role": "lead"
+   },
+   {
+    "id": "p_cash",
+    "asset": "V82",
+    "on": "pay us in full",
+    "belongs": "p_huang"
+   }
+  ],
+  "camera": {
+   "move": "hold",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  }
+ },
+ "11": {
+  "labels": [],
+  "speech": [],
+  "marks": [
+   {
+    "kind": "circle",
+    "on_piece": "p_chip",
+    "on": "one new chip"
+   }
+  ],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "quiet room tone",
+    "on": "",
+    "dur": 6
+   },
+   {
+    "kind": "foley",
+    "what": "marker squeaking on whiteboard",
+    "on": "",
+    "dur": 1.5
+   },
+   {
+    "kind": "foley",
+    "what": "marker squeaking on whiteboard",
+    "on": "bet everything left",
+    "dur": 1
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "p_huang",
+    "asset": "V69",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "p_num",
+    "treatment": "number",
+    "on": "more than half his staff",
+    "belongs": "p_huang",
+    "opts": {
+     "value": "Over half",
+     "tone": "orange"
+    }
+   },
+   {
+    "id": "p_chip",
+    "asset": "V77",
+    "on": "bet everything left",
+    "side": "right"
+   }
+  ],
+  "camera": {
+   "move": "hold",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  }
+ },
+ "13": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "quiet room tone",
+    "on": "",
+    "dur": 8
+   },
+   {
+    "kind": "foley",
+    "what": "cutout set down",
+    "on": "place my trust in Jensen",
+    "dur": 0.4
+   }
+  ],
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "p_iri",
+    "asset": "V23",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "p_huang",
+    "asset": "V1",
+    "on": "place my trust in Jensen",
+    "side": "right"
+   }
+  ],
+  "camera": {
+   "move": "hold",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  }
+ }
+}

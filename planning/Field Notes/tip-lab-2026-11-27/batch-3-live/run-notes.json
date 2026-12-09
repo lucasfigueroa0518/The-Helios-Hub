@@ -1,0 +1,170 @@
+{
+ "notSlides": [],
+ "topUnpicked": [
+  {
+   "scoreRank": 21,
+   "score": 0.7471428571428572,
+   "leaf": "technique",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-273",
+   "title": "How to Reuse Instructions Across AI Skills"
+  },
+  {
+   "scoreRank": 22,
+   "score": 0.7471428571428572,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/gogoymh/auto-ontology-mcp",
+   "title": "gogoymh/auto-ontology-mcp"
+  },
+  {
+   "scoreRank": 23,
+   "score": 0.74,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/desplega-ai/agent-swarm",
+   "title": "desplega-ai/agent-swarm"
+  },
+  {
+   "scoreRank": 24,
+   "score": 0.7385714285714285,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/bruc3van/awesome-dsh-plugin-pro",
+   "title": "bruc3van/awesome-dsh-plugin-pro"
+  },
+  {
+   "scoreRank": 25,
+   "score": 0.7347619047619048,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/owainlewis/machinist",
+   "title": "owainlewis/machinist"
+  },
+  {
+   "scoreRank": 26,
+   "score": 0.7309523809523809,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/el4cteo/fast-anything",
+   "title": "EL4CTEO/fast-anything"
+  },
+  {
+   "scoreRank": 27,
+   "score": 0.7247619047619048,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/reticlehq/reticle",
+   "title": "reticlehq/reticle"
+  },
+  {
+   "scoreRank": 28,
+   "score": 0.7247619047619047,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/debpalash/voicestudio",
+   "title": "debpalash/VoiceStudio"
+  },
+  {
+   "scoreRank": 29,
+   "score": 0.7228571428571429,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/nexu-io/opengame",
+   "title": "nexu-io/opengame"
+  },
+  {
+   "scoreRank": 30,
+   "score": 0.720952380952381,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/cotal-ai/cotal",
+   "title": "Cotal-AI/Cotal"
+  },
+  {
+   "scoreRank": 31,
+   "score": 0.7176190476190476,
+   "leaf": "skill",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data",
+   "title": "Every AI Mistake Is Free Data. Most People Throw It Away"
+  },
+  {
+   "scoreRank": 32,
+   "score": 0.7071428571428571,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/razzant/ouroboros",
+   "title": "razzant/ouroboros"
+  },
+  {
+   "scoreRank": 33,
+   "score": 0.7042857142857143,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/smart-mcp-proxy/mcpproxy-go",
+   "title": "smart-mcp-proxy/mcpproxy-go"
+  },
+  {
+   "scoreRank": 34,
+   "score": 0.7023809523809523,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/webcoyote/sandvault",
+   "title": "webcoyote/sandvault"
+  },
+  {
+   "scoreRank": 35,
+   "score": 0.6995238095238095,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/sno-ai/sno-station-skills",
+   "title": "sno-ai/sno-station-skills"
+  },
+  {
+   "scoreRank": 36,
+   "score": 0.6952380952380952,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/pingdotgg/t3code",
+   "title": "pingdotgg/t3code"
+  },
+  {
+   "scoreRank": 37,
+   "score": 0.6947619047619048,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/diygod/pinky",
+   "title": "DIYgod/pinky"
+  },
+  {
+   "scoreRank": 38,
+   "score": 0.6947619047619048,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/notque/vexjoy-agent",
+   "title": "notque/vexjoy-agent"
+  },
+  {
+   "scoreRank": 39,
+   "score": 0.6933333333333334,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/sickn33/agentic-awesome-skills",
+   "title": "sickn33/agentic-awesome-skills"
+  },
+  {
+   "scoreRank": 40,
+   "score": 0.690952380952381,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/deusdata/codebase-memory-mcp",
+   "title": "DeusData/codebase-memory-mcp"
+  }
+ ],
+ "usd": {
+  "jev": 0.027386562000000007,
+  "claude": 0.608
+ },
+ "scored": 148
+}

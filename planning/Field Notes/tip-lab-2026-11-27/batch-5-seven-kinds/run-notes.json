@@ -1,0 +1,170 @@
+{
+ "notSlides": [],
+ "topUnpicked": [
+  {
+   "scoreRank": 21,
+   "score": 0.651904761904762,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/deadinternetstudios/100x-engineer-skill",
+   "title": "DeadInternetStudios/100x-engineer-skill"
+  },
+  {
+   "scoreRank": 22,
+   "score": 0.6285714285714286,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/jgravelle/jcodemunch-mcp",
+   "title": "jgravelle/jcodemunch-mcp"
+  },
+  {
+   "scoreRank": 23,
+   "score": 0.6233333333333333,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Gemini app release notes",
+   "sourceUrl": "https://gemini.google/release-notes#2026-11-17",
+   "title": "Gemini app release notes: 2026.11.17"
+  },
+  {
+   "scoreRank": 24,
+   "score": 0.6204761904761905,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/aiskillstore/marketplace",
+   "title": "aiskillstore/marketplace"
+  },
+  {
+   "scoreRank": 25,
+   "score": 0.5766666666666668,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/10/edit-entire-presentations-with-gemini-in-Google-Slides.html",
+   "title": "Edit entire presentations with Gemini in Google Slides"
+  },
+  {
+   "scoreRank": 26,
+   "score": 0.5757142857142857,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/hesreallyhim/awesome-claude-code",
+   "title": "hesreallyhim/awesome-claude-code"
+  },
+  {
+   "scoreRank": 27,
+   "score": 0.5571428571428572,
+   "leaf": "skill",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/build-once-run-on-any-agent-a-practical-guide-to-agent-skills",
+   "title": "Build once, run on any agent: A practical guide to agent skills"
+  },
+  {
+   "scoreRank": 28,
+   "score": 0.5280952380952381,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/products-and-platforms/products/search/google-search-personal-intelligence-apps",
+   "title": "A more tailored Google Search that’s uniquely yours"
+  },
+  {
+   "scoreRank": 29,
+   "score": 0.51,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/install-as-app",
+   "title": "Turn artifacts into Mac and Windows apps"
+  },
+  {
+   "scoreRank": 30,
+   "score": 0.508095238095238,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/get-actionable-insights-with-gemini-in-Google-Forms.html",
+   "title": "Get actionable insights with Gemini in Google Forms"
+  },
+  {
+   "scoreRank": 31,
+   "score": 0.5061904761904763,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/claude-code-mods-live",
+   "title": "Now You Can Change Claude Code's UI With Mods [VIDEO]"
+  },
+  {
+   "scoreRank": 32,
+   "score": 0.4976190476190477,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/innovation-and-ai/products/gemini-app/gemini-canvas-tasks",
+   "title": "Here are 4 things you didn’t know you could do with Gemini Canvas."
+  },
+  {
+   "scoreRank": 33,
+   "score": 0.46619047619047616,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Gemini app release notes",
+   "sourceUrl": "https://gemini.google/release-notes#2026-11-19",
+   "title": "Gemini app release notes: 2026.11.19"
+  },
+  {
+   "scoreRank": 34,
+   "score": 0.4628571428571428,
+   "leaf": "technique",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/find-problems-worth-solving-selling-claude-prompts",
+   "title": "4 Ways to Find Problems Worth Solving and Selling (feat. Claude)"
+  },
+  {
+   "scoreRank": 35,
+   "score": 0.46190476190476193,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/how-to-continue-a-github-copilot-app-session-in-vs-code",
+   "title": "How to continue a GitHub Copilot app session in VS Code"
+  },
+  {
+   "scoreRank": 36,
+   "score": 0.46095238095238095,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/what-to-use-ai-for",
+   "title": "Everyone says be more ambitious with AI. Ambitious about what? Pick one thing to try this week with 4 prompts, then see "
+  },
+  {
+   "scoreRank": 37,
+   "score": 0.4495238095238095,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/expanding-gemini-in-gmail-to-more-Google-Workspace-users.html",
+   "title": "Expanding Gemini in Gmail to more Google Workspace users"
+  },
+  {
+   "scoreRank": 38,
+   "score": 0.43428571428571433,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_2d03630102",
+   "title": "Claude apps release notes: November 12, 2026"
+  },
+  {
+   "scoreRank": 39,
+   "score": 0.4314285714285714,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_21ad83d886",
+   "title": "Claude apps release notes: November 24, 2026"
+  },
+  {
+   "scoreRank": 40,
+   "score": 0.4307142857142857,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/wuyoscar/aisafetyhot",
+   "title": "wuyoscar/AISafetyHot"
+  }
+ ],
+ "usd": {
+  "jev": 0.023933574,
+  "claude": 0.6460999999999998
+ },
+ "scored": 131
+}

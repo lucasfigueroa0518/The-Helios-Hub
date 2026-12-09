@@ -1,0 +1,188 @@
+{
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V74",
+    "on": "Sega gave"
+   },
+   {
+    "asset": "V46",
+    "on": "future AI giant"
+   },
+   {
+    "asset": "V20",
+    "on": "Nvidia"
+   }
+  ],
+  "charged": "millions for no chip"
+ },
+ "verify": [
+  "V20"
+ ],
+ "keep": [
+  1
+ ],
+ "frames": {
+  "2": {
+   "ground": "kraft",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "p_huang",
+     "asset": "V70",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_dc",
+     "asset": "V81",
+     "on": "Sega's next console",
+     "side": "right"
+    },
+    {
+     "id": "p_sega",
+     "asset": "V28",
+     "on": "Sega's next console",
+     "belongs": "p_dc"
+    }
+   ],
+   "arrows": [
+    {
+     "from": "p_dc",
+     "to": "p_huang",
+     "on": "keeping Nvidia alive"
+    }
+   ],
+   "camera": {
+    "move": "drift",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Jensen Huang",
+      "zoom": 1.1
+     },
+     {
+      "on": "Sega's next console",
+      "aim": "whole"
+     }
+    ]
+   }
+  },
+  "6": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "solo",
+   "pieces": [
+    {
+     "id": "p_huang",
+     "asset": "V70",
+     "on": "",
+     "role": "lead"
+    },
+    {
+     "id": "p_cash",
+     "asset": "V82",
+     "on": "pay us in full",
+     "belongs": "p_huang"
+    }
+   ],
+   "speech": [
+    {
+     "on_piece": "p_huang",
+     "text": "Pay us in full",
+     "on": "pay us in full"
+    }
+   ],
+   "camera": {
+    "move": "hold",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   }
+  },
+  "11": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "p_huang",
+     "asset": "V69",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_num",
+     "treatment": "number",
+     "on": "more than half his staff",
+     "belongs": "p_huang",
+     "opts": {
+      "value": "Over half",
+      "tone": "orange"
+     }
+    },
+    {
+     "id": "p_chip",
+     "asset": "V77",
+     "on": "bet everything left",
+     "side": "right"
+    }
+   ],
+   "marks": [
+    {
+     "kind": "circle",
+     "on_piece": "p_chip",
+     "on": "one new chip"
+    }
+   ],
+   "camera": {
+    "move": "hold",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   }
+  },
+  "13": {
+   "ground": "kraft",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "p_iri",
+     "asset": "V23",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_huang",
+     "asset": "V1",
+     "on": "place my trust in Jensen",
+     "side": "right"
+    }
+   ],
+   "camera": {
+    "move": "hold",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   }
+  }
+ }
+}

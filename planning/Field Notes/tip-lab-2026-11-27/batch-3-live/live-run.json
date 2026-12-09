@@ -1,0 +1,2174 @@
+{
+ "version": "field-notes-score@4",
+ "ranAt": "2026-11-27T23:28:37.862Z",
+ "scored": 148,
+ "usd": {
+  "jev": 0.027386562000000007,
+  "claude": 0.608
+ },
+ "tips": [
+  {
+   "id": "p1-t1",
+   "post": 1,
+   "scoreRank": 1,
+   "score": 0.9114285714285715,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.98,
+    "free_to_use": 0.99,
+    "maker_use": 0.97,
+    "value": 0.82,
+    "lesser_known": 0.76,
+    "concrete_result": 0.94,
+    "single_subject": 0.98,
+    "past_basics": 0.89,
+    "for_professional": 0.85,
+    "for_hobbyist": 0.83,
+    "for_personal": 0.56,
+    "for_builder": 0.67,
+    "new_enough": 0.97,
+    "leaf": 0.94,
+    "want": 0.41,
+    "tier": 0.9
+   },
+   "leaf": "repo_free_alternative",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new AI alternatives",
+   "sourceUrl": "https://github.com/better-vault/better-vault",
+   "sourceTitle": "better-vault/better-vault",
+   "headline": "Turn your PDFs into flashcards, quizzes and slide decks",
+   "body": "better-vault/better-vault is a free, open-source alternative to Google NotebookLM. Ask questions about your PDFs and notes, and get answers that cite passages. Your data stays on your device, no account.",
+   "name": "better-vault/better-vault",
+   "tryIt": "Download the installer for macOS, Windows or Linux from `better-vault.dev/download`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p1-t2: cut 'just as they are' from body; it repeats the tryIt. This left the body ending without a period, because the period was attached to 'are.'",
+    "p1-t3: cut the 'Needs a Google Flow account.' sentence; the credits line already says it.",
+    "p1-t4: cut 'It opens Figma files and runs in your browser.' to get the body near the length target.",
+    "p1-t5: cut 'you,' and 'shot by shot,' (the headline says it) and 'readable' from the body.",
+    "p1-t1: body is within the caps and nothing could be cut cleanly, so it is unchanged. Headline, name and tryIt are also unchanged on every slide."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p1-t2",
+   "post": 1,
+   "scoreRank": 2,
+   "score": 0.8985714285714285,
+   "answers": {
+    "about_ai": 0.92,
+    "us_reader": 0.98,
+    "free_to_use": 0.99,
+    "maker_use": 0.84,
+    "value": 0.78,
+    "lesser_known": 0.91,
+    "concrete_result": 0.93,
+    "single_subject": 0.98,
+    "past_basics": 0.92,
+    "for_professional": 0.85,
+    "for_hobbyist": 0.85,
+    "for_personal": 0.86,
+    "for_builder": 0.87,
+    "new_enough": 0.97,
+    "leaf": 0.91,
+    "want": 0.39,
+    "tier": 0.92
+   },
+   "leaf": "repo_memory",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new AI alternatives",
+   "sourceUrl": "https://github.com/vaultite/vaultite",
+   "sourceTitle": "Vaultite/vaultite",
+   "headline": "Keep local notes that you and your AI write together",
+   "body": "Vaultite is a free, open-source alternative to Obsidian and Notion. Your notes are plain files on your computer, and your existing Obsidian notes open",
+   "name": "Vaultite",
+   "tryIt": "Make a vault, or open a folder of Markdown you already have: Vaultite changes none of it.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p1-t2: cut 'just as they are' from body; it repeats the tryIt. This left the body ending without a period, because the period was attached to 'are.'",
+    "p1-t3: cut the 'Needs a Google Flow account.' sentence; the credits line already says it.",
+    "p1-t4: cut 'It opens Figma files and runs in your browser.' to get the body near the length target.",
+    "p1-t5: cut 'you,' and 'shot by shot,' (the headline says it) and 'readable' from the body.",
+    "p1-t1: body is within the caps and nothing could be cut cleanly, so it is unchanged. Headline, name and tryIt are also unchanged on every slide."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p1-t3",
+   "post": 1,
+   "scoreRank": 3,
+   "score": 0.8980952380952381,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.85,
+    "free_to_use": 0.98,
+    "maker_use": 0.81,
+    "value": 0.86,
+    "lesser_known": 0.9,
+    "concrete_result": 0.9,
+    "single_subject": 0.98,
+    "past_basics": 0.94,
+    "for_professional": 0.89,
+    "for_hobbyist": 0.87,
+    "for_personal": 0.35,
+    "for_builder": 0.9,
+    "new_enough": 0.97,
+    "leaf": 0.93,
+    "want": 0.49,
+    "tier": 0.98
+   },
+   "leaf": "repo_mcp",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/ffroliva/gflow-cli",
+   "sourceTitle": "ffroliva/gflow-cli",
+   "headline": "Generate AI videos and images from Claude Code or Cursor",
+   "body": "gflow-cli is a free, open-source tool that connects Google Flow to your AI assistant. It generates Veo 3.1 video and images; video uses your own Google Flow credits.",
+   "name": "gflow-cli",
+   "tryIt": "`uv tool install gflow-cli`, then `gflow mcp setup` for Claude Desktop",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p1-t2: cut 'just as they are' from body; it repeats the tryIt. This left the body ending without a period, because the period was attached to 'are.'",
+    "p1-t3: cut the 'Needs a Google Flow account.' sentence; the credits line already says it.",
+    "p1-t4: cut 'It opens Figma files and runs in your browser.' to get the body near the length target.",
+    "p1-t5: cut 'you,' and 'shot by shot,' (the headline says it) and 'readable' from the body.",
+    "p1-t1: body is within the caps and nothing could be cut cleanly, so it is unchanged. Headline, name and tryIt are also unchanged on every slide."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p1-t4",
+   "post": 1,
+   "scoreRank": 4,
+   "score": 0.8866666666666667,
+   "answers": {
+    "about_ai": 0.63,
+    "us_reader": 0.97,
+    "free_to_use": 0.98,
+    "maker_use": 0.91,
+    "value": 0.82,
+    "lesser_known": 0.82,
+    "concrete_result": 0.84,
+    "single_subject": 0.97,
+    "past_basics": 0.94,
+    "for_professional": 0.88,
+    "for_hobbyist": 0.88,
+    "for_personal": 0.24,
+    "for_builder": 0.88,
+    "new_enough": 0.96,
+    "leaf": 0.97,
+    "want": 0.22,
+    "tier": 0.94
+   },
+   "leaf": "repo_free_alternative",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/open-pencil/open-pencil",
+   "sourceTitle": "open-pencil/open-pencil",
+   "headline": "Describe a design in chat and let AI build it",
+   "body": "open-pencil/open-pencil is an open-source alternative to Figma. Describe what you want in chat and its built-in AI creates it, using your own AI key.",
+   "name": "open-pencil/open-pencil",
+   "tryIt": "Press `⌘` `J` (`Ctrl` `J` on Windows and Linux) to open the AI assistant.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p1-t2: cut 'just as they are' from body; it repeats the tryIt. This left the body ending without a period, because the period was attached to 'are.'",
+    "p1-t3: cut the 'Needs a Google Flow account.' sentence; the credits line already says it.",
+    "p1-t4: cut 'It opens Figma files and runs in your browser.' to get the body near the length target.",
+    "p1-t5: cut 'you,' and 'shot by shot,' (the headline says it) and 'readable' from the body.",
+    "p1-t1: body is within the caps and nothing could be cut cleanly, so it is unchanged. Headline, name and tryIt are also unchanged on every slide."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p1-t5",
+   "post": 1,
+   "scoreRank": 5,
+   "score": 0.8866666666666665,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.94,
+    "free_to_use": 0.98,
+    "maker_use": 0.77,
+    "value": 0.86,
+    "lesser_known": 0.86,
+    "concrete_result": 0.91,
+    "single_subject": 0.98,
+    "past_basics": 0.95,
+    "for_professional": 0.88,
+    "for_hobbyist": 0.86,
+    "for_personal": 0.32,
+    "for_builder": 0.87,
+    "new_enough": 0.98,
+    "leaf": 0.66,
+    "want": 0.51,
+    "tier": 1
+   },
+   "leaf": "repo_automation",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/juneyaooo/rea-video",
+   "sourceTitle": "JuneYaooo/rea-video",
+   "headline": "Break down any video shot by shot to remake it",
+   "body": "JuneYaooo/rea-video is open source. It works through an AI agent and tells whether a video was filmed, AI-generated or coded, then gives a report on how to remake it.",
+   "name": "JuneYaooo/rea-video",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p1-t2: cut 'just as they are' from body; it repeats the tryIt. This left the body ending without a period, because the period was attached to 'are.'",
+    "p1-t3: cut the 'Needs a Google Flow account.' sentence; the credits line already says it.",
+    "p1-t4: cut 'It opens Figma files and runs in your browser.' to get the body near the length target.",
+    "p1-t5: cut 'you,' and 'shot by shot,' (the headline says it) and 'readable' from the body.",
+    "p1-t1: body is within the caps and nothing could be cut cleanly, so it is unchanged. Headline, name and tryIt are also unchanged on every slide."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t1",
+   "post": 2,
+   "scoreRank": 6,
+   "score": 0.8790476190476191,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.92,
+    "free_to_use": 0.97,
+    "maker_use": 0.76,
+    "value": 0.79,
+    "lesser_known": 0.92,
+    "concrete_result": 0.92,
+    "single_subject": 0.98,
+    "past_basics": 0.86,
+    "for_professional": 0.89,
+    "for_hobbyist": 0.88,
+    "for_personal": 0.35,
+    "for_builder": 0.83,
+    "new_enough": 0.97,
+    "leaf": 0.71,
+    "want": 0.94,
+    "tier": 0.92
+   },
+   "leaf": "repo_free_alternative",
+   "want": "cheaper",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new AI alternatives",
+   "sourceUrl": "https://github.com/shaitrish/37studio",
+   "sourceTitle": "Shaitrish/37studio",
+   "headline": "Make and post on-brand videos with no monthly bill",
+   "body": "Shaitrish/37studio is open source. An AI agent builds videos in your brand, posts them to nine platforms. One reel it made reached 211,529 views on Instagram and TikTok.",
+   "name": "Shaitrish/37studio",
+   "tryIt": "Download the desktop app from `studio.shaitrish.com/desktop`, then open the installer.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut 'and drafts replies' to tighten the body.",
+    "p2-t2: cut 'bring your own footage or remake one you love' as a side detail.",
+    "p2-t3: cut 'automatically' and 'reads poor scans' to fit under the character cap.",
+    "p2-t4: cut 'that runs on your device', which repeats the headline's 'privately'.",
+    "p2-t5: cut 'and memories' and 'before adding anything new'.",
+    "Names and tryIts left as given; the p2-t3 tryIt is empty and stays empty.",
+    "slide 4 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t2",
+   "post": 2,
+   "scoreRank": 7,
+   "score": 0.8676190476190475,
+   "answers": {
+    "about_ai": 0.95,
+    "us_reader": 0.96,
+    "free_to_use": 0.98,
+    "maker_use": 0.81,
+    "value": 0.79,
+    "lesser_known": 0.86,
+    "concrete_result": 0.84,
+    "single_subject": 0.97,
+    "past_basics": 0.87,
+    "for_professional": 0.85,
+    "for_hobbyist": 0.84,
+    "for_personal": 0.41,
+    "for_builder": 0.87,
+    "new_enough": 0.97,
+    "leaf": 0.28,
+    "want": 0.45,
+    "tier": 0.44
+   },
+   "leaf": "repo_agent_runtime",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/heygen-com/hyperframes",
+   "sourceTitle": "heygen-com/hyperframes",
+   "headline": "Edit or create videos by typing what you want changed",
+   "body": "heygen-com/hyperframes is an open-source AI video editor. Describe a video, then ask for a bigger title or new captions and it changes just that.",
+   "name": "heygen-com/hyperframes",
+   "tryIt": "`npx skills add heygen-com/hyperframes`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut 'and drafts replies' to tighten the body.",
+    "p2-t2: cut 'bring your own footage or remake one you love' as a side detail.",
+    "p2-t3: cut 'automatically' and 'reads poor scans' to fit under the character cap.",
+    "p2-t4: cut 'that runs on your device', which repeats the headline's 'privately'.",
+    "p2-t5: cut 'and memories' and 'before adding anything new'.",
+    "Names and tryIts left as given; the p2-t3 tryIt is empty and stays empty.",
+    "slide 4 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t3",
+   "post": 2,
+   "scoreRank": 8,
+   "score": 0.8433333333333332,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.96,
+    "free_to_use": 0.98,
+    "maker_use": 0.84,
+    "value": 0.84,
+    "lesser_known": 0.77,
+    "concrete_result": 0.7,
+    "single_subject": 0.96,
+    "past_basics": 0.9,
+    "for_professional": 0.86,
+    "for_hobbyist": 0.82,
+    "for_personal": 0.76,
+    "for_builder": 0.83,
+    "new_enough": 0.95,
+    "leaf": 0.88,
+    "want": 0.84,
+    "tier": 0.96
+   },
+   "leaf": "repo_automation",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/clusterzx/paperless-ai",
+   "sourceTitle": "clusterzx/paperless-ai",
+   "headline": "Ask questions about your documents and get answers with sources",
+   "body": "clusterzx/paperless-ai titles, tags and files your documents, and answers questions like “What was the amount of the last electricity bill?” It can run fully on your own computer.",
+   "name": "clusterzx/paperless-ai",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut 'and drafts replies' to tighten the body.",
+    "p2-t2: cut 'bring your own footage or remake one you love' as a side detail.",
+    "p2-t3: cut 'automatically' and 'reads poor scans' to fit under the character cap.",
+    "p2-t4: cut 'that runs on your device', which repeats the headline's 'privately'.",
+    "p2-t5: cut 'and memories' and 'before adding anything new'.",
+    "Names and tryIts left as given; the p2-t3 tryIt is empty and stays empty.",
+    "slide 4 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t4",
+   "post": 2,
+   "scoreRank": 9,
+   "score": 0.8395238095238097,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.95,
+    "free_to_use": 0.97,
+    "maker_use": 0.95,
+    "value": 0.7,
+    "lesser_known": 0.83,
+    "concrete_result": 0.68,
+    "single_subject": 0.95,
+    "past_basics": 0.83,
+    "for_professional": 0.81,
+    "for_hobbyist": 0.72,
+    "for_personal": 0.8,
+    "for_builder": 0.53,
+    "new_enough": 0.96,
+    "leaf": 0.69,
+    "want": 0.29,
+    "tier": 0.2
+   },
+   "leaf": "repo_free_alternative",
+   "want": "faster",
+   "tier": "middle",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/altic-dev/fluidvoice",
+   "sourceTitle": "altic-dev/FluidVoice",
+   "headline": "Speak instead of typing in your apps, privately on your Mac",
+   "body": "FluidVoice is free, open-source dictation. You speak into the apps you already use, and it cleans up your words locally. It needs macOS 15 or newer.",
+   "name": "FluidVoice",
+   "tryIt": "`brew install --cask fluidvoice`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut 'and drafts replies' to tighten the body.",
+    "p2-t2: cut 'bring your own footage or remake one you love' as a side detail.",
+    "p2-t3: cut 'automatically' and 'reads poor scans' to fit under the character cap.",
+    "p2-t4: cut 'that runs on your device', which repeats the headline's 'privately'.",
+    "p2-t5: cut 'and memories' and 'before adding anything new'.",
+    "Names and tryIts left as given; the p2-t3 tryIt is empty and stays empty.",
+    "slide 4 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t5",
+   "post": 2,
+   "scoreRank": 10,
+   "score": 0.8328571428571427,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.96,
+    "free_to_use": 0.89,
+    "maker_use": 0.8,
+    "value": 0.82,
+    "lesser_known": 0.69,
+    "concrete_result": 0.9,
+    "single_subject": 0.76,
+    "past_basics": 0.93,
+    "for_professional": 0.89,
+    "for_hobbyist": 0.67,
+    "for_personal": 0.84,
+    "for_builder": 0.79,
+    "new_enough": 0.86,
+    "leaf": 0.44,
+    "want": 0.98,
+    "tier": 0.76
+   },
+   "leaf": "skill",
+   "want": "better",
+   "tier": "middle",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-272",
+   "sourceTitle": "How to Clean Up Conflicting AI Instructions and Memories",
+   "headline": "Fix inconsistent AI answers by cleaning up its saved instructions",
+   "body": "Defend Bloat is a 5-minute cleanup that has your AI review its saved instructions. It deletes outdated ones, replaces conflicting ones and tightens wordy ones.",
+   "name": "Defend Bloat",
+   "tryIt": "Once the `defend-bloat` skill is installed, type `Use Defend Bloat on my CLAUDE.md`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut 'and drafts replies' to tighten the body.",
+    "p2-t2: cut 'bring your own footage or remake one you love' as a side detail.",
+    "p2-t3: cut 'automatically' and 'reads poor scans' to fit under the character cap.",
+    "p2-t4: cut 'that runs on your device', which repeats the headline's 'privately'.",
+    "p2-t5: cut 'and memories' and 'before adding anything new'.",
+    "Names and tryIts left as given; the p2-t3 tryIt is empty and stays empty.",
+    "slide 4 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t1",
+   "post": 3,
+   "scoreRank": 11,
+   "score": 0.8285714285714285,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.95,
+    "free_to_use": 0.96,
+    "maker_use": 0.74,
+    "value": 0.67,
+    "lesser_known": 0.8,
+    "concrete_result": 0.9,
+    "single_subject": 0.97,
+    "past_basics": 0.88,
+    "for_professional": 0.91,
+    "for_hobbyist": 0.82,
+    "for_personal": 0.86,
+    "for_builder": 0.85,
+    "new_enough": 0.96,
+    "leaf": 0.98,
+    "want": 0.34,
+    "tier": 0.58
+   },
+   "leaf": "repo_agent_runtime",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/avibe-bot/avibe",
+   "sourceTitle": "avibe-bot/avibe",
+   "headline": "Turn your computer into a helpful AI partner",
+   "body": "avibe-bot/avibe is free and open source. Its AI partner, Vibey, remembers what you work on, does tasks like sorting invoices into folders, and tells you when it's done.",
+   "name": "avibe-bot/avibe",
+   "tryIt": "Download Avibe from avibe.bot. Open the download, drag Avibe to Applications, and start it.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p3-t1: headline cut to 8 words by dropping 'home for a'; body dropped 'built-in' and 'on your computer'.",
+    "p3-t2: body dropped 'right away' and the closing sentence about cited sources.",
+    "p3-t3: body dropped the second sentence about browsing icons on a website.",
+    "p3-t4: body dropped 'own' only; kept the speed comparison as the proof.",
+    "p3-t5: body dropped 'It works offline,' since the headline already says offline.",
+    "tryIt fields left as is; each is needed to try the tip and cannot shrink without breaking a sentence."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t2",
+   "post": 3,
+   "scoreRank": 12,
+   "score": 0.8180952380952381,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.97,
+    "free_to_use": 0.98,
+    "maker_use": 0.62,
+    "value": 0.74,
+    "lesser_known": 0.86,
+    "concrete_result": 0.82,
+    "single_subject": 0.94,
+    "past_basics": 0.93,
+    "for_professional": 0.87,
+    "for_hobbyist": 0.74,
+    "for_personal": 0.69,
+    "for_builder": 0.84,
+    "new_enough": 0.95,
+    "leaf": 1,
+    "want": 0.36,
+    "tier": 0.96
+   },
+   "leaf": "repo_memory",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: ai-memory topic",
+   "sourceUrl": "https://github.com/wenlan-app/wenlan",
+   "sourceTitle": "wenlan-app/wenlan",
+   "headline": "Give all your AI tools the same notes and rules",
+   "body": "wenlan-app/wenlan is free and open source. Tell one AI tool what you settled, and any other connected tool knows it.",
+   "name": "wenlan-app/wenlan",
+   "tryIt": "Save to Wenlan: we release on Tuesdays, after the tests pass. Then, in another AI tool: Ask Wenlan: when do we release?",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p3-t1: headline cut to 8 words by dropping 'home for a'; body dropped 'built-in' and 'on your computer'.",
+    "p3-t2: body dropped 'right away' and the closing sentence about cited sources.",
+    "p3-t3: body dropped the second sentence about browsing icons on a website.",
+    "p3-t4: body dropped 'own' only; kept the speed comparison as the proof.",
+    "p3-t5: body dropped 'It works offline,' since the headline already says offline.",
+    "tryIt fields left as is; each is needed to try the tip and cannot shrink without breaking a sentence."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t3",
+   "post": 3,
+   "scoreRank": 13,
+   "score": 0.8133333333333332,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.97,
+    "free_to_use": 0.98,
+    "maker_use": 0.35,
+    "value": 0.84,
+    "lesser_known": 0.92,
+    "concrete_result": 0.92,
+    "single_subject": 0.98,
+    "past_basics": 0.94,
+    "for_professional": 0.9,
+    "for_hobbyist": 0.85,
+    "for_personal": 0.25,
+    "for_builder": 0.88,
+    "new_enough": 0.96,
+    "leaf": 0.99,
+    "want": 0.61,
+    "tier": 0.98
+   },
+   "leaf": "skill",
+   "want": "better",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/kubai087/kubai-icons",
+   "sourceTitle": "kubai087/kubai-icons",
+   "headline": "Get matching animated icons for your app just by asking",
+   "body": "kubai087/kubai-icons teaches AI coding assistants to draw animated icons in one consistent style, like a folder that opens on hover.",
+   "name": "kubai087/kubai-icons",
+   "tryIt": "Read this repository and draw dynamic icons for its main features.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p3-t1: headline cut to 8 words by dropping 'home for a'; body dropped 'built-in' and 'on your computer'.",
+    "p3-t2: body dropped 'right away' and the closing sentence about cited sources.",
+    "p3-t3: body dropped the second sentence about browsing icons on a website.",
+    "p3-t4: body dropped 'own' only; kept the speed comparison as the proof.",
+    "p3-t5: body dropped 'It works offline,' since the headline already says offline.",
+    "tryIt fields left as is; each is needed to try the tip and cannot shrink without breaking a sentence."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t4",
+   "post": 3,
+   "scoreRank": 14,
+   "score": 0.7952380952380952,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.97,
+    "free_to_use": 0.98,
+    "maker_use": 0.34,
+    "value": 0.81,
+    "lesser_known": 0.9,
+    "concrete_result": 0.88,
+    "single_subject": 0.97,
+    "past_basics": 0.97,
+    "for_professional": 0.78,
+    "for_hobbyist": 0.91,
+    "for_personal": 0.48,
+    "for_builder": 0.88,
+    "new_enough": 0.95,
+    "leaf": 0.98,
+    "want": 0.44,
+    "tier": 0.96
+   },
+   "leaf": "repo_agent_runtime",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/rustingstudio/rustingstrata",
+   "sourceTitle": "RustingStudio/RustingStrata",
+   "headline": "Run big AI models faster on your own graphics card",
+   "body": "RustingStudio/RustingStrata runs AI models on your computer, even ones too big for your graphics card. On an RTX 3060 it wrote 80.5 word pieces a second versus 64.4 for llama.cpp.",
+   "name": "RustingStudio/RustingStrata",
+   "tryIt": "`rustingstrata serve --gpu --open`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p3-t1: headline cut to 8 words by dropping 'home for a'; body dropped 'built-in' and 'on your computer'.",
+    "p3-t2: body dropped 'right away' and the closing sentence about cited sources.",
+    "p3-t3: body dropped the second sentence about browsing icons on a website.",
+    "p3-t4: body dropped 'own' only; kept the speed comparison as the proof.",
+    "p3-t5: body dropped 'It works offline,' since the headline already says offline.",
+    "tryIt fields left as is; each is needed to try the tip and cannot shrink without breaking a sentence."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t5",
+   "post": 3,
+   "scoreRank": 15,
+   "score": 0.7771428571428571,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.97,
+    "free_to_use": 0.96,
+    "maker_use": 0.53,
+    "value": 0.76,
+    "lesser_known": 0.8,
+    "concrete_result": 0.75,
+    "single_subject": 0.98,
+    "past_basics": 0.95,
+    "for_professional": 0.9,
+    "for_hobbyist": 0.92,
+    "for_personal": 0.8,
+    "for_builder": 0.9,
+    "new_enough": 0.97,
+    "leaf": 0.94,
+    "want": 0.7,
+    "tier": 0.84
+   },
+   "leaf": "repo_agent_runtime",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/ddalcu/mlx-serve",
+   "sourceTitle": "ddalcu/mlx-serve",
+   "headline": "Run AI chat, images and music on your Mac, offline",
+   "body": "ddalcu/mlx-serve runs open AI models on your Mac for chat, coding help, images, video, music and speech. It needs no account and is MIT licensed.",
+   "name": "ddalcu/mlx-serve",
+   "tryIt": "Download MLX-Serve, drag it to Applications and open it.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p3-t1: headline cut to 8 words by dropping 'home for a'; body dropped 'built-in' and 'on your computer'.",
+    "p3-t2: body dropped 'right away' and the closing sentence about cited sources.",
+    "p3-t3: body dropped the second sentence about browsing icons on a website.",
+    "p3-t4: body dropped 'own' only; kept the speed comparison as the proof.",
+    "p3-t5: body dropped 'It works offline,' since the headline already says offline.",
+    "tryIt fields left as is; each is needed to try the tip and cannot shrink without breaking a sentence."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t1",
+   "post": 4,
+   "scoreRank": 16,
+   "score": 0.7757142857142857,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.94,
+    "free_to_use": 0.74,
+    "maker_use": 0.87,
+    "value": 0.82,
+    "lesser_known": 0.55,
+    "concrete_result": 0.86,
+    "single_subject": 0.03,
+    "past_basics": 0.89,
+    "for_professional": 0.92,
+    "for_hobbyist": 0.75,
+    "for_personal": 0.83,
+    "for_builder": 0.66,
+    "new_enough": 0.93,
+    "leaf": 0.49,
+    "want": 0.74,
+    "tier": 0.46
+   },
+   "leaf": "skill",
+   "want": "faster",
+   "tier": "middle",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/chatgpt-claude-plugins-for-work",
+   "sourceTitle": "8 ChatGPT and Claude Plugins I Actually Use for Work",
+   "headline": "Turn your numbers into a dashboard just by asking",
+   "body": "Data plugin is built into ChatGPT and Claude. It analyzes your numbers and builds interactive dashboards when you ask in plain English.",
+   "name": "Data plugin",
+   "tryIt": "ChatGPT: `Plugins` > search for “data” > install the first-party Data plugin. Claude: `Customize` > `Connectors` > search for “data” > toggle on the first-party Data plugin.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the venue slider example to get under the cap.",
+    "Slide 1 tryIt: cut 'developed by OpenAI' and 'developed by Anthropic'; the steps still work.",
+    "Slide 2 body: cut the last sentence, which restates the headline.",
+    "Slide 3 body: cut 'suggest fixes,' as the least essential item in the list.",
+    "Slide 4 body: cut the voice-blending and 28-second detail to get under the cap.",
+    "Slide 5: already within caps, no cuts."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t2",
+   "post": 4,
+   "scoreRank": 17,
+   "score": 0.7747619047619048,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.96,
+    "free_to_use": 0.74,
+    "maker_use": 0.83,
+    "value": 0.88,
+    "lesser_known": 0.41,
+    "concrete_result": 0.94,
+    "single_subject": 0.05,
+    "past_basics": 0.94,
+    "for_professional": 0.95,
+    "for_hobbyist": 0.81,
+    "for_personal": 0.69,
+    "for_builder": 0.81,
+    "new_enough": 0.69,
+    "leaf": 0.96,
+    "want": 0.74,
+    "tier": 0.7
+   },
+   "leaf": "technique",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/ai-productivity-tips-for-work",
+   "sourceTitle": "Top 10 AI Productivity Tips that Save Time at Work",
+   "headline": "Make AI find the right file without opening them all",
+   "body": "The Folder Map is a prompt that has your AI read a folder once and write an index of every file, what it holds and when to use it.",
+   "name": "The Folder Map",
+   "tryIt": "Read every file in this folder once, including the screenshots, and create `INDEX.md`. For each file, list its location, a one-sentence description, and when to use it.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the venue slider example to get under the cap.",
+    "Slide 1 tryIt: cut 'developed by OpenAI' and 'developed by Anthropic'; the steps still work.",
+    "Slide 2 body: cut the last sentence, which restates the headline.",
+    "Slide 3 body: cut 'suggest fixes,' as the least essential item in the list.",
+    "Slide 4 body: cut the voice-blending and 28-second detail to get under the cap.",
+    "Slide 5: already within caps, no cuts."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t3",
+   "post": 4,
+   "scoreRank": 18,
+   "score": 0.759047619047619,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.98,
+    "free_to_use": 0.98,
+    "maker_use": 0.02,
+    "value": 0.85,
+    "lesser_known": 0.94,
+    "concrete_result": 0.94,
+    "single_subject": 0.94,
+    "past_basics": 0.97,
+    "for_professional": 0.92,
+    "for_hobbyist": 0.83,
+    "for_personal": 0.09,
+    "for_builder": 0.88,
+    "new_enough": 0.98,
+    "leaf": 0.86,
+    "want": 0.49,
+    "tier": 1
+   },
+   "leaf": "skill",
+   "want": "better",
+   "tier": "higher",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/modulestf/modulestf",
+   "sourceTitle": "modulestf/modulestf",
+   "headline": "Get your code changes reviewed against a written rulebook",
+   "body": "modulestf/modulestf adds skills to the coding assistants Claude Code and Codex. They review changes to reusable Terraform modules against written rules, and post nothing until you confirm.",
+   "name": "modulestf/modulestf",
+   "tryIt": "Install the skills as the `modulestf` plugin from the `antonbabenko/agent-plugins` marketplace.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the venue slider example to get under the cap.",
+    "Slide 1 tryIt: cut 'developed by OpenAI' and 'developed by Anthropic'; the steps still work.",
+    "Slide 2 body: cut the last sentence, which restates the headline.",
+    "Slide 3 body: cut 'suggest fixes,' as the least essential item in the list.",
+    "Slide 4 body: cut the voice-blending and 28-second detail to get under the cap.",
+    "Slide 5: already within caps, no cuts."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t4",
+   "post": 4,
+   "scoreRank": 19,
+   "score": 0.7547619047619049,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.92,
+    "free_to_use": 0.69,
+    "maker_use": 0.68,
+    "value": 0.74,
+    "lesser_known": 0.77,
+    "concrete_result": 0.93,
+    "single_subject": 0.91,
+    "past_basics": 0.94,
+    "for_professional": 0.71,
+    "for_hobbyist": 0.88,
+    "for_personal": 0.48,
+    "for_builder": 0.85,
+    "new_enough": 0.77,
+    "leaf": 0.34,
+    "want": 0.7,
+    "tier": 0.98
+   },
+   "leaf": "technique",
+   "want": "better",
+   "tier": "higher",
+   "sourceLabel": "Armin Ronacher",
+   "sourceUrl": "https://lucumr.pocoo.org/2026/10/29/qwen3-custom-voices",
+   "sourceTitle": "Custom Voices With Qwen3-TTS",
+   "headline": "Create a custom narrator voice from a short recording",
+   "body": "Qwen3-TTS is a text-to-speech model that can clone a voice from a few seconds of audio or invent one from a description.",
+   "name": "Qwen3-TTS",
+   "tryIt": "`pip install qwen-tts`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the venue slider example to get under the cap.",
+    "Slide 1 tryIt: cut 'developed by OpenAI' and 'developed by Anthropic'; the steps still work.",
+    "Slide 2 body: cut the last sentence, which restates the headline.",
+    "Slide 3 body: cut 'suggest fixes,' as the least essential item in the list.",
+    "Slide 4 body: cut the voice-blending and 28-second detail to get under the cap.",
+    "Slide 5: already within caps, no cuts."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t5",
+   "post": 4,
+   "scoreRank": 20,
+   "score": 0.7495238095238095,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.96,
+    "free_to_use": 0.98,
+    "maker_use": 0.3,
+    "value": 0.65,
+    "lesser_known": 0.9,
+    "concrete_result": 0.84,
+    "single_subject": 0.92,
+    "past_basics": 0.92,
+    "for_professional": 0.89,
+    "for_hobbyist": 0.83,
+    "for_personal": 0.35,
+    "for_builder": 0.89,
+    "new_enough": 0.97,
+    "leaf": 0.97,
+    "want": 0.71,
+    "tier": 1
+   },
+   "leaf": "repo_agent_runtime",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/ling-stack-org/ling-stack",
+   "sourceTitle": "ling-stack-org/ling-stack",
+   "headline": "Run several AI models on one project from one workspace",
+   "body": "ling-stack-org/ling-stack is an early-stage workspace on your own computer. You give different AI models their own roles and keep conversations, tool approvals and results together. You bring your own API key.",
+   "name": "ling-stack-org/ling-stack",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the venue slider example to get under the cap.",
+    "Slide 1 tryIt: cut 'developed by OpenAI' and 'developed by Anthropic'; the steps still work.",
+    "Slide 2 body: cut the last sentence, which restates the headline.",
+    "Slide 3 body: cut 'suggest fixes,' as the least essential item in the list.",
+    "Slide 4 body: cut the voice-blending and 28-second detail to get under the cap.",
+    "Slide 5: already within caps, no cuts."
+   ],
+   "postError": null
+  }
+ ],
+ "topUnpicked": [
+  {
+   "scoreRank": 21,
+   "score": 0.7471428571428572,
+   "leaf": "technique",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-273",
+   "title": "How to Reuse Instructions Across AI Skills"
+  },
+  {
+   "scoreRank": 22,
+   "score": 0.7471428571428572,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/gogoymh/auto-ontology-mcp",
+   "title": "gogoymh/auto-ontology-mcp"
+  },
+  {
+   "scoreRank": 23,
+   "score": 0.74,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/desplega-ai/agent-swarm",
+   "title": "desplega-ai/agent-swarm"
+  },
+  {
+   "scoreRank": 24,
+   "score": 0.7385714285714285,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/bruc3van/awesome-dsh-plugin-pro",
+   "title": "bruc3van/awesome-dsh-plugin-pro"
+  },
+  {
+   "scoreRank": 25,
+   "score": 0.7347619047619048,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/owainlewis/machinist",
+   "title": "owainlewis/machinist"
+  },
+  {
+   "scoreRank": 26,
+   "score": 0.7309523809523809,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/el4cteo/fast-anything",
+   "title": "EL4CTEO/fast-anything"
+  },
+  {
+   "scoreRank": 27,
+   "score": 0.7247619047619048,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/reticlehq/reticle",
+   "title": "reticlehq/reticle"
+  },
+  {
+   "scoreRank": 28,
+   "score": 0.7247619047619047,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/debpalash/voicestudio",
+   "title": "debpalash/VoiceStudio"
+  },
+  {
+   "scoreRank": 29,
+   "score": 0.7228571428571429,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/nexu-io/opengame",
+   "title": "nexu-io/opengame"
+  },
+  {
+   "scoreRank": 30,
+   "score": 0.720952380952381,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/cotal-ai/cotal",
+   "title": "Cotal-AI/Cotal"
+  },
+  {
+   "scoreRank": 31,
+   "score": 0.7176190476190476,
+   "leaf": "skill",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data",
+   "title": "Every AI Mistake Is Free Data. Most People Throw It Away"
+  },
+  {
+   "scoreRank": 32,
+   "score": 0.7071428571428571,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/razzant/ouroboros",
+   "title": "razzant/ouroboros"
+  },
+  {
+   "scoreRank": 33,
+   "score": 0.7042857142857143,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/smart-mcp-proxy/mcpproxy-go",
+   "title": "smart-mcp-proxy/mcpproxy-go"
+  },
+  {
+   "scoreRank": 34,
+   "score": 0.7023809523809523,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/webcoyote/sandvault",
+   "title": "webcoyote/sandvault"
+  },
+  {
+   "scoreRank": 35,
+   "score": 0.6995238095238095,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/sno-ai/sno-station-skills",
+   "title": "sno-ai/sno-station-skills"
+  },
+  {
+   "scoreRank": 36,
+   "score": 0.6952380952380952,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/pingdotgg/t3code",
+   "title": "pingdotgg/t3code"
+  },
+  {
+   "scoreRank": 37,
+   "score": 0.6947619047619048,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/diygod/pinky",
+   "title": "DIYgod/pinky"
+  },
+  {
+   "scoreRank": 38,
+   "score": 0.6947619047619048,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/notque/vexjoy-agent",
+   "title": "notque/vexjoy-agent"
+  },
+  {
+   "scoreRank": 39,
+   "score": 0.6933333333333334,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/sickn33/agentic-awesome-skills",
+   "title": "sickn33/agentic-awesome-skills"
+  },
+  {
+   "scoreRank": 40,
+   "score": 0.690952380952381,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/deusdata/codebase-memory-mcp",
+   "title": "DeusData/codebase-memory-mcp"
+  }
+ ],
+ "cappedRulesWouldPick": [
+  "https://github.com/better-vault/better-vault",
+  "https://github.com/vaultite/vaultite",
+  "https://jeffsu.org/newsletter-272",
+  "https://jeffsu.org/ai-productivity-tips-for-work",
+  "https://github.com/kubai087/kubai-icons",
+  "https://github.com/ffroliva/gflow-cli",
+  "https://github.com/open-pencil/open-pencil",
+  "https://lucumr.pocoo.org/2026/10/29/qwen3-custom-voices",
+  "https://jeffsu.org/newsletter-273",
+  "https://jeffsu.org/chatgpt-claude-plugins-for-work",
+  "https://github.com/juneyaooo/rea-video",
+  "https://github.com/shaitrish/37studio",
+  "https://github.com/modulestf/modulestf",
+  "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data",
+  "https://gemini.google/release-notes#2026-11-17",
+  "https://github.com/heygen-com/hyperframes",
+  "https://github.com/clusterzx/paperless-ai",
+  "https://github.com/sno-ai/sno-station-skills",
+  "https://github.com/anthropics/skills",
+  "https://workspaceupdates.googleblog.com/2026/10/edit-entire-presentations-with-gemini-in-Google-Slides.html"
+ ],
+ "cappedOverlap": 14,
+ "allScored": [
+  {
+   "score": 0.9114285714285715,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: new AI alternatives",
+   "sourceUrl": "https://github.com/better-vault/better-vault",
+   "title": "better-vault/better-vault"
+  },
+  {
+   "score": 0.8985714285714285,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: new AI alternatives",
+   "sourceUrl": "https://github.com/vaultite/vaultite",
+   "title": "Vaultite/vaultite"
+  },
+  {
+   "score": 0.8980952380952381,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/ffroliva/gflow-cli",
+   "title": "ffroliva/gflow-cli"
+  },
+  {
+   "score": 0.8866666666666667,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/open-pencil/open-pencil",
+   "title": "open-pencil/open-pencil"
+  },
+  {
+   "score": 0.8866666666666665,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/juneyaooo/rea-video",
+   "title": "JuneYaooo/rea-video"
+  },
+  {
+   "score": 0.8790476190476191,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: new AI alternatives",
+   "sourceUrl": "https://github.com/shaitrish/37studio",
+   "title": "Shaitrish/37studio"
+  },
+  {
+   "score": 0.8676190476190475,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/heygen-com/hyperframes",
+   "title": "heygen-com/hyperframes"
+  },
+  {
+   "score": 0.8433333333333332,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/clusterzx/paperless-ai",
+   "title": "clusterzx/paperless-ai"
+  },
+  {
+   "score": 0.8395238095238097,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/altic-dev/fluidvoice",
+   "title": "altic-dev/FluidVoice"
+  },
+  {
+   "score": 0.8328571428571427,
+   "leaf": "skill",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-272",
+   "title": "How to Clean Up Conflicting AI Instructions and Memories"
+  },
+  {
+   "score": 0.8285714285714285,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/avibe-bot/avibe",
+   "title": "avibe-bot/avibe"
+  },
+  {
+   "score": 0.8180952380952381,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: ai-memory topic",
+   "sourceUrl": "https://github.com/wenlan-app/wenlan",
+   "title": "wenlan-app/wenlan"
+  },
+  {
+   "score": 0.8133333333333332,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/kubai087/kubai-icons",
+   "title": "kubai087/kubai-icons"
+  },
+  {
+   "score": 0.7952380952380952,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/rustingstudio/rustingstrata",
+   "title": "RustingStudio/RustingStrata"
+  },
+  {
+   "score": 0.7771428571428571,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/ddalcu/mlx-serve",
+   "title": "ddalcu/mlx-serve"
+  },
+  {
+   "score": 0.7757142857142857,
+   "leaf": "skill",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/chatgpt-claude-plugins-for-work",
+   "title": "8 ChatGPT and Claude Plugins I Actually Use for Work"
+  },
+  {
+   "score": 0.7747619047619048,
+   "leaf": "technique",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/ai-productivity-tips-for-work",
+   "title": "Top 10 AI Productivity Tips that Save Time at Work"
+  },
+  {
+   "score": 0.759047619047619,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/modulestf/modulestf",
+   "title": "modulestf/modulestf"
+  },
+  {
+   "score": 0.7547619047619049,
+   "leaf": "technique",
+   "sourceLabel": "Armin Ronacher",
+   "sourceUrl": "https://lucumr.pocoo.org/2026/10/29/qwen3-custom-voices",
+   "title": "Custom Voices With Qwen3-TTS"
+  },
+  {
+   "score": 0.7495238095238095,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/ling-stack-org/ling-stack",
+   "title": "ling-stack-org/ling-stack"
+  },
+  {
+   "score": 0.7471428571428572,
+   "leaf": "technique",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-273",
+   "title": "How to Reuse Instructions Across AI Skills"
+  },
+  {
+   "score": 0.7471428571428572,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/gogoymh/auto-ontology-mcp",
+   "title": "gogoymh/auto-ontology-mcp"
+  },
+  {
+   "score": 0.74,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/desplega-ai/agent-swarm",
+   "title": "desplega-ai/agent-swarm"
+  },
+  {
+   "score": 0.7385714285714285,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/bruc3van/awesome-dsh-plugin-pro",
+   "title": "bruc3van/awesome-dsh-plugin-pro"
+  },
+  {
+   "score": 0.7347619047619048,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/owainlewis/machinist",
+   "title": "owainlewis/machinist"
+  },
+  {
+   "score": 0.7309523809523809,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/el4cteo/fast-anything",
+   "title": "EL4CTEO/fast-anything"
+  },
+  {
+   "score": 0.7247619047619048,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/reticlehq/reticle",
+   "title": "reticlehq/reticle"
+  },
+  {
+   "score": 0.7247619047619047,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/debpalash/voicestudio",
+   "title": "debpalash/VoiceStudio"
+  },
+  {
+   "score": 0.7228571428571429,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/nexu-io/opengame",
+   "title": "nexu-io/opengame"
+  },
+  {
+   "score": 0.720952380952381,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/cotal-ai/cotal",
+   "title": "Cotal-AI/Cotal"
+  },
+  {
+   "score": 0.7176190476190476,
+   "leaf": "skill",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data",
+   "title": "Every AI Mistake Is Free Data. Most People Throw It Away"
+  },
+  {
+   "score": 0.7071428571428571,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/razzant/ouroboros",
+   "title": "razzant/ouroboros"
+  },
+  {
+   "score": 0.7042857142857143,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/smart-mcp-proxy/mcpproxy-go",
+   "title": "smart-mcp-proxy/mcpproxy-go"
+  },
+  {
+   "score": 0.7023809523809523,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/webcoyote/sandvault",
+   "title": "webcoyote/sandvault"
+  },
+  {
+   "score": 0.6995238095238095,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/sno-ai/sno-station-skills",
+   "title": "sno-ai/sno-station-skills"
+  },
+  {
+   "score": 0.6952380952380952,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/pingdotgg/t3code",
+   "title": "pingdotgg/t3code"
+  },
+  {
+   "score": 0.6947619047619048,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/diygod/pinky",
+   "title": "DIYgod/pinky"
+  },
+  {
+   "score": 0.6947619047619048,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/notque/vexjoy-agent",
+   "title": "notque/vexjoy-agent"
+  },
+  {
+   "score": 0.6933333333333334,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/sickn33/agentic-awesome-skills",
+   "title": "sickn33/agentic-awesome-skills"
+  },
+  {
+   "score": 0.690952380952381,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/deusdata/codebase-memory-mcp",
+   "title": "DeusData/codebase-memory-mcp"
+  },
+  {
+   "score": 0.6871428571428572,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: ai-memory topic",
+   "sourceUrl": "https://github.com/topoteretes/cognee",
+   "title": "topoteretes/cognee"
+  },
+  {
+   "score": 0.6857142857142857,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/zeronsh/zeron",
+   "title": "zeronsh/zeron"
+  },
+  {
+   "score": 0.6828571428571428,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/code-yeongyu/oh-my-openagent",
+   "title": "code-yeongyu/oh-my-openagent"
+  },
+  {
+   "score": 0.6752380952380953,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: ai-memory topic",
+   "sourceUrl": "https://github.com/cortexkit/magic-context",
+   "title": "cortexkit/magic-context"
+  },
+  {
+   "score": 0.6752380952380952,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/nicedreamzapp/claude-code-local",
+   "title": "nicedreamzapp/claude-code-local"
+  },
+  {
+   "score": 0.6742857142857143,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/wsl043/dsh-codex-subscription",
+   "title": "WSL043/dsh-codex-subscription"
+  },
+  {
+   "score": 0.6623809523809524,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/agent-of-empires/agent-of-empires",
+   "title": "agent-of-empires/agent-of-empires"
+  },
+  {
+   "score": 0.661904761904762,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/unslothai/unsloth",
+   "title": "unslothai/unsloth"
+  },
+  {
+   "score": 0.6595238095238096,
+   "leaf": "skill",
+   "sourceLabel": "anthropics/skills",
+   "sourceUrl": "https://github.com/anthropics/skills",
+   "title": "Skills"
+  },
+  {
+   "score": 0.6557142857142857,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/erkamyaman/rust-anything",
+   "title": "erkamyaman/rust-anything"
+  },
+  {
+   "score": 0.6552380952380952,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/cherryhq/cherry-studio",
+   "title": "CherryHQ/cherry-studio"
+  },
+  {
+   "score": 0.6552380952380952,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/redhat-et/ripwire",
+   "title": "redhat-et/ripwire"
+  },
+  {
+   "score": 0.6523809523809524,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/hashgraph-online/hol-guard",
+   "title": "hashgraph-online/hol-guard"
+  },
+  {
+   "score": 0.6514285714285715,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: ai-memory topic",
+   "sourceUrl": "https://github.com/redplanethq/core",
+   "title": "RedPlanetHQ/core"
+  },
+  {
+   "score": 0.6423809523809525,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/leepokai/codync",
+   "title": "leepokai/Codync"
+  },
+  {
+   "score": 0.6266666666666667,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/jgravelle/jcodemunch-mcp",
+   "title": "jgravelle/jcodemunch-mcp"
+  },
+  {
+   "score": 0.6261904761904762,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Gemini app release notes",
+   "sourceUrl": "https://gemini.google/release-notes#2026-11-17",
+   "title": "Gemini app release notes: 2026.11.17"
+  },
+  {
+   "score": 0.622857142857143,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/gmickel/flow-next",
+   "title": "gmickel/flow-next"
+  },
+  {
+   "score": 0.6185714285714285,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/vstorm-co/agenticos",
+   "title": "vstorm-co/agenticos"
+  },
+  {
+   "score": 0.6095238095238094,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/onyx-dot-app/onyx",
+   "title": "onyx-dot-app/onyx"
+  },
+  {
+   "score": 0.5966666666666667,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: ai-memory topic",
+   "sourceUrl": "https://github.com/thedotmack/claude-mem",
+   "title": "thedotmack/claude-mem"
+  },
+  {
+   "score": 0.5804761904761906,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/10/edit-entire-presentations-with-gemini-in-Google-Slides.html",
+   "title": "Edit entire presentations with Gemini in Google Slides"
+  },
+  {
+   "score": 0.5642857142857144,
+   "leaf": "technique",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/24-hour-ai-productivity-plan-five-block-relay",
+   "title": "Get So Much Done with AI in 24 Hours That It Feels Illegal"
+  },
+  {
+   "score": 0.5614285714285714,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/stablyai/orca",
+   "title": "stablyai/orca"
+  },
+  {
+   "score": 0.5604761904761906,
+   "leaf": "repo_automation",
+   "sourceLabel": "Jesse Vincent",
+   "sourceUrl": "https://blog.fsck.com/2026/11/17/toolsmith",
+   "title": "The Toolsmith"
+  },
+  {
+   "score": 0.5514285714285714,
+   "leaf": "skill",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/build-once-run-on-any-agent-a-practical-guide-to-agent-skills",
+   "title": "Build once, run on any agent: A practical guide to agent skills"
+  },
+  {
+   "score": 0.5447619047619048,
+   "leaf": "technique",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-271",
+   "title": "How to Skip AI Overviews in Google Search"
+  },
+  {
+   "score": 0.5385714285714286,
+   "leaf": "repo_agent_runtime",
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/kortix-ai/companyos",
+   "title": "kortix-ai/CompanyOS"
+  },
+  {
+   "score": 0.5352380952380953,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/products-and-platforms/products/search/google-search-personal-intelligence-apps",
+   "title": "A more tailored Google Search that’s uniquely yours"
+  },
+  {
+   "score": 0.5085714285714286,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/get-actionable-insights-with-gemini-in-Google-Forms.html",
+   "title": "Get actionable insights with Gemini in Google Forms"
+  },
+  {
+   "score": 0.508095238095238,
+   "leaf": "technique",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/build-an-ai-agent-team-to-write-your-books",
+   "title": "Build an AI Agent Team to Write the Book Only You Can Write (10x Faster)"
+  },
+  {
+   "score": 0.5028571428571429,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/aeonfun/soul.md",
+   "title": "aeonfun/soul.md"
+  },
+  {
+   "score": 0.5004761904761905,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/claude-code-mods-live",
+   "title": "Now You Can Change Claude Code's UI With Mods [VIDEO]"
+  },
+  {
+   "score": 0.4961904761904762,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/install-as-app",
+   "title": "Turn artifacts into Mac and Windows apps"
+  },
+  {
+   "score": 0.491904761904762,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/innovation-and-ai/products/gemini-app/gemini-canvas-tasks",
+   "title": "Here are 4 things you didn’t know you could do with Gemini Canvas."
+  },
+  {
+   "score": 0.47428571428571425,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Gemini app release notes",
+   "sourceUrl": "https://gemini.google/release-notes#2026-11-19",
+   "title": "Gemini app release notes: 2026.11.19"
+  },
+  {
+   "score": 0.4671428571428572,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/how-to-continue-a-github-copilot-app-session-in-vs-code",
+   "title": "How to continue a GitHub Copilot app session in VS Code"
+  },
+  {
+   "score": 0.4642857142857143,
+   "leaf": "technique",
+   "sourceLabel": "Hamel Husain",
+   "sourceUrl": "https://hamel.dev/blog/posts/decision-model-evals",
+   "title": "How To Use Decision Models for Evals"
+  },
+  {
+   "score": 0.4633333333333334,
+   "leaf": "technique",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/find-problems-worth-solving-selling-claude-prompts",
+   "title": "4 Ways to Find Problems Worth Solving and Selling (feat. Claude)"
+  },
+  {
+   "score": 0.45952380952380956,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/ai-black-friday-deals-2026",
+   "title": "Special: The AI Black Friday Deals Worth Your Money This Year"
+  },
+  {
+   "score": 0.4533333333333333,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/what-to-use-ai-for",
+   "title": "Everyone says be more ambitious with AI. Ambitious about what? Pick one thing to try this week with 4 prompts, then see "
+  },
+  {
+   "score": 0.4442857142857143,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/expanding-gemini-in-gmail-to-more-Google-Workspace-users.html",
+   "title": "Expanding Gemini in Gmail to more Google Workspace users"
+  },
+  {
+   "score": 0.4376190476190476,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_2d03630102",
+   "title": "Claude apps release notes: November 12, 2026"
+  },
+  {
+   "score": 0.43666666666666665,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_21ad83d886",
+   "title": "Claude apps release notes: November 24, 2026"
+  },
+  {
+   "score": 0.43523809523809526,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/long-running-ai-agents",
+   "title": "Stop explaining the same correction to your AI every morning. A guide and five prompts to find which of four causes sent"
+  },
+  {
+   "score": 0.4254761904761905,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/wuyoscar/aisafetyhot",
+   "title": "wuyoscar/AISafetyHot"
+  },
+  {
+   "score": 0.4219047619047619,
+   "leaf": "repo_mcp",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/mcp-servers-cli-standardized-usage-tiers-now-available.html",
+   "title": "Simplifying agent access while keeping organizations in control: MCP servers, CLI, standardized usage tiers, and admin p"
+  },
+  {
+   "score": 0.4152380952380953,
+   "leaf": "technique",
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/bliki/GeneratedGlossary.html",
+   "title": "Bliki: Generated Glossary"
+  },
+  {
+   "score": 0.4057142857142857,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-hydrogen-builders",
+   "title": "See what 6 builders are making with Gemini 4 Hydrogen"
+  },
+  {
+   "score": 0.3961904761904762,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/beyond-code-generation-a-developers-guide-to-agentic-engineering",
+   "title": "Beyond code generation: A developer’s guide to agentic engineering"
+  },
+  {
+   "score": 0.3904761904761904,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/openai-dots-explained-set-up-your",
+   "title": "OpenAI Dots Explained: Set Up Your First Always-On AI Agent"
+  },
+  {
+   "score": 0.36904761904761907,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_c2590a46af",
+   "title": "Claude apps release notes: November 20, 2026"
+  },
+  {
+   "score": 0.3661904761904762,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_e2e22537c4",
+   "title": "Claude apps release notes: November 17, 2026"
+  },
+  {
+   "score": 0.36476190476190473,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/which-ai-agent-do-you-need",
+   "title": "Which AI Agent Do You Need? Claude Duet, Grok Bot, ChatGPT Dot, Hark, and Hermes Compared"
+  },
+  {
+   "score": 0.3595238095238096,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/how-3-java-champions-are-using-github-copilot-for-increased-productivity",
+   "title": "How 3 Java Champions are using GitHub Copilot for increased productivity"
+  },
+  {
+   "score": 0.35476190476190483,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/skills-over-mcp-tasks-and-more",
+   "title": "MCP servers can now ship skills, run tasks, and more with Claude"
+  },
+  {
+   "score": 0.35428571428571426,
+   "leaf": "technique",
+   "sourceLabel": "Anthropic Engineering",
+   "sourceUrl": "https://anthropic.com/research/building-strong-safety-evaluations",
+   "title": "Building strong safety evaluations"
+  },
+  {
+   "score": 0.3338095238095238,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "One Useful Thing",
+   "sourceUrl": "https://oneusefulthing.org/p/fable-52-and-jagged-agi",
+   "title": "Fable 5.2 and Jagged AGI"
+  },
+  {
+   "score": 0.32904761904761903,
+   "leaf": "technique",
+   "sourceLabel": "Addy Osmani (Elevate)",
+   "sourceUrl": "https://addyo.substack.com/p/agentic-verification",
+   "title": "Agentic Verification"
+  },
+  {
+   "score": 0.3223809523809524,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/gemini-powered-data-classification-in-Google-Drive-is-now-generally-available.html",
+   "title": "Gemini-powered data classification in Google Drive is now generally available"
+  },
+  {
+   "score": 0.3190476190476191,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-neon-builders",
+   "title": "See what 5 builders are making with Gemini 4 Neon"
+  },
+  {
+   "score": 0.30904761904761907,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_8cd3ee82ce",
+   "title": "Claude apps release notes: November 6, 2026"
+  },
+  {
+   "score": 0.29333333333333333,
+   "leaf": "technique",
+   "sourceLabel": "Anthropic Engineering",
+   "sourceUrl": "https://anthropic.com/research/migrating-api-to-rust",
+   "title": "Migrating our Messages API to Rust"
+  },
+  {
+   "score": 0.28285714285714286,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Anthropic Engineering",
+   "sourceUrl": "https://anthropic.com/research/components-of-agent-memory",
+   "title": "The components of agent memory"
+  },
+  {
+   "score": 0.2776190476190476,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/claude-code-cloud-sessions",
+   "title": "CLAUDE IN THE CLOUD"
+  },
+  {
+   "score": 0.27714285714285714,
+   "leaf": "technique",
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/articles/tests-as-data.html",
+   "title": "Tests as data: ensuring AI-generated code does what we want"
+  },
+  {
+   "score": 0.23761904761904762,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/zero-data-retention-with-enterprise-frontier-safeguards",
+   "title": "Zero data retention with Enterprise Frontier Safeguards is now in beta"
+  },
+  {
+   "score": 0.22952380952380955,
+   "leaf": "technique",
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/trust-is-the-binding-constraint",
+   "title": "Trust Is the Binding Constraint"
+  },
+  {
+   "score": 0.21976190476190477,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/judge-ai-models",
+   "title": "Astra, Neon, Opus or Fable: which one fits your work? The prompt guide that answers it for your actual tasks, plus the m"
+  },
+  {
+   "score": 0.21047619047619048,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/kpmg-todd-lohr-on-ai-when-your-data-is-also-your-clients-data",
+   "title": "KPMG's Todd Lohr on AI when your data is also your clients' data"
+  },
+  {
+   "score": 0.19,
+   "leaf": "technique",
+   "sourceLabel": "One Useful Thing",
+   "sourceUrl": "https://oneusefulthing.org/p/30-months-on-the-exponential-in-charts",
+   "title": "30 Months on the Exponential (in Charts)"
+  },
+  {
+   "score": 0.18095238095238098,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/products-and-platforms/products/gemini/gemini-golden-state",
+   "title": "How Gemini is changing the game for Golden State's organization and fans."
+  },
+  {
+   "score": 0.17547619047619048,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/ai-cyber-defense-business",
+   "title": "Executive Briefing: Your backup job says it ran. Could your team actually restore what it needs?"
+  },
+  {
+   "score": 0.16333333333333333,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/enterprise-guide-to-securing-coding-agents",
+   "title": "The enterprise guide to securing coding agents"
+  },
+  {
+   "score": 0.14761904761904765,
+   "leaf": "technique",
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/not-a-copier",
+   "title": "Not A Copier"
+  },
+  {
+   "score": 0.14285714285714285,
+   "leaf": "technique",
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/fragments/2026-11-20.html",
+   "title": "Fragments: November 20"
+  },
+  {
+   "score": 0.09547619047619046,
+   "leaf": "technique",
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/26/jack-despain-zhou",
+   "title": "Quoting Jack Despain Zhou"
+  },
+  {
+   "score": 0.09380952380952381,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/26/hn-50651685",
+   "title": "The New York Times warns photographers not to update Photoshop over AI features"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/gary23w/f-ck_data_brokers",
+   "title": "gary23w/f-ck_data_brokers"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/clickhouse/clickhouse",
+   "title": "ClickHouse/ClickHouse"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://dragdropmath.com/",
+   "title": "Show HN: DragDropMath – Learn math by feel"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/how-to-choose-the-next-safe-step-in-application-modernization",
+   "title": "How to choose the next safe step in application modernization"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Armin Ronacher",
+   "sourceUrl": "https://lucumr.pocoo.org/2026/11/25/poisoning",
+   "title": "Abolish Lock Poisoning"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/you-dont-get-paid-for-what-you-did",
+   "title": "You Don’t Get Paid For What You Did, But For What You’re Going To Do"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_data",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/prosperlaunch",
+   "title": "Meet ProsperLaunch"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/skyhook-io/radar",
+   "title": "skyhook-io/radar"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/21stware/bowel",
+   "title": "21stware/bowel"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/cameraui/camera.ui",
+   "title": "cameraui/camera.ui"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://bouncemarket.minhanhday.com/",
+   "title": "Show HN: bouncemarket – a live prediction market game for a bouncing ball"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/26/sqlite3-rsync",
+   "title": "sqlite3_rsync: Database Remote-Copy Tool For SQLite"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/articles/data-contracts.html",
+   "title": "Data Contracts"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Armin Ronacher",
+   "sourceUrl": "https://lucumr.pocoo.org/2026/11/9/irontown",
+   "title": "AI and Irontown"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/toil-is-contextual",
+   "title": "“Toil” is Contextual"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/ai-boom-memory-shortage",
+   "title": "Why the AI Boom Is Raising Laptop and Phone Prices"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/rcourtman/pulse",
+   "title": "rcourtman/Pulse"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/docmost/docmost",
+   "title": "docmost/docmost"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_data",
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://webosarchive.org/pivot/2026/11/27/the-story-so-far",
+   "title": "Show HN: I restored Palm's last device, and brought its OS to other platforms"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/articles/deterministic-simulation-testing.html",
+   "title": "Deterministic Simulation Testing"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/thinkie-what-fact",
+   "title": "Thinkie: What Fact?"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_memory",
+   "sourceLabel": "GitHub: local-llm topic",
+   "sourceUrl": "https://github.com/orneryd/nornicdb",
+   "title": "orneryd/NornicDB"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://github.com/rxliuli/sim-drop",
+   "title": "Show HN: SimDrop – Running iOS simulators in the macOS Finder sidebar"
+  },
+  {
+   "score": 0,
+   "leaf": "technique",
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/25/scott-aaronson",
+   "title": "Quoting Scott Aaronson"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "Anthropic Engineering",
+   "sourceUrl": "https://anthropic.com/research/redesigning-source-control",
+   "title": "Redesigning source control at Anthropic"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/datamodel-code-generator/datamodel-code-generator",
+   "title": "datamodel-code-generator/datamodel-code-generator"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/chanke17/kurocat",
+   "title": "chanke17/KuroCat"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/oleafly/oleafly",
+   "title": "Oleafly/Oleafly"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://michidk.github.io/sidebyside",
+   "title": "Show HN: Three Linux VMs in a browser tab, each running a different browser"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_automation",
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/25/datasette-charts",
+   "title": "datasette-charts 0.3a0"
+  }
+ ]
+}

@@ -1,0 +1,510 @@
+{
+ "1": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "musk",
+    "asset": "V9",
+    "on": "",
+    "role": "lead"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "party closet",
+     "aim": "face:Elon Musk",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "sounds": []
+ },
+ "2": {
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "demis",
+    "text": "AI could be dangerous",
+    "on": "warned him"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "ground": "V80",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "musk",
+    "asset": "V9",
+    "on": "Musk had backed it early",
+    "side": "left"
+   },
+   {
+    "id": "demis",
+    "asset": "V29",
+    "on": "Demis Hassabis",
+    "role": "lead",
+    "side": "right"
+   }
+  ],
+  "camera": {
+   "move": "tour",
+   "stops": [
+    {
+     "on": "Musk had backed it early",
+     "aim": "face:Elon Musk",
+     "zoom": 1.1
+    },
+    {
+     "on": "Demis Hassabis",
+     "aim": "face:Demis Hassabis",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "low server-room hum",
+    "on": "",
+    "dur": 7.3
+   }
+  ]
+ },
+ "3": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "ground": "charcoal",
+  "style": "paper",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "page",
+    "asset": "V75",
+    "on": "",
+    "until": "five million dollars",
+    "role": "lead"
+   },
+   {
+    "id": "money",
+    "treatment": "stat",
+    "on": "five million dollars",
+    "opts": {
+     "kind": "counter",
+     "value": "$5M",
+     "tone": "orange",
+     "label": "to watch DeepMind"
+    }
+   }
+  ],
+  "camera": {
+   "move": "hold",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "paper page landing",
+    "on": "",
+    "dur": 0.4
+   }
+  ]
+ },
+ "4": {
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "page",
+    "text": "You're a specist",
+    "on": "called him a 'specist'"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "musk",
+    "asset": "V9",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "page",
+    "asset": "V83",
+    "on": "Larry Page",
+    "side": "right"
+   },
+   {
+    "id": "google",
+    "asset": "V54",
+    "on": "Google's boss",
+    "belongs": "page"
+   }
+  ],
+  "camera": {
+   "move": "tour",
+   "stops": [
+    {
+     "on": "Larry Page",
+     "aim": "face:Larry Page",
+     "zoom": 1.1
+    },
+    {
+     "on": "called him a",
+     "aim": "face:Elon Musk",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "impact",
+    "what": "sharp hit as the insult lands",
+    "on": "'specist'"
+   }
+  ]
+ },
+ "5": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "lead_inset",
+  "pieces": [
+   {
+    "id": "sign",
+    "asset": "V61",
+    "fill": true,
+    "on": "",
+    "until": "Musk made a last-minute"
+   },
+   {
+    "id": "musk",
+    "asset": "V9",
+    "on": "Musk made a last-minute",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "lab",
+    "asset": "V80",
+    "on": "to buy it himself",
+    "belongs": "musk"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "last-minute attempt",
+     "aim": "face:Elon Musk",
+     "zoom": 1.1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "riser",
+    "what": "short tense rise",
+    "on": "last-minute attempt",
+    "dur": 1.2
+   }
+  ]
+ },
+ "6": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "musk",
+    "asset": "V9",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "luke",
+    "asset": "V45",
+    "on": "Luke Nosek",
+    "side": "right",
+    "until": "The Wall Street Journal"
+   },
+   {
+    "id": "wsj",
+    "asset": "V87",
+    "on": "The Wall Street Journal"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "never reached",
+     "aim": "face:Elon Musk",
+     "zoom": 1.1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "newspaper rustle",
+    "on": "The Wall Street Journal",
+    "dur": 0.6
+   }
+  ]
+ },
+ "7": {
+  "labels": [],
+  "speech": [
+   {
+    "on_piece": "musk",
+    "text": "AI shouldn't be Larry's to control",
+    "on": "The future of AI"
+   }
+  ],
+  "marks": [],
+  "arrows": [],
+  "ground": "V84",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "peak": true,
+  "pieces": [
+   {
+    "id": "musk",
+    "asset": "V9",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "demis",
+    "asset": "V29",
+    "on": "Skyped Hassabis",
+    "side": "right"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "The future of AI",
+     "aim": "face:Elon Musk",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "muffled party through a closet door",
+    "on": "",
+    "dur": 7.1
+   }
+  ]
+ },
+ "8": {
+  "labels": [],
+  "speech": [],
+  "marks": [
+   {
+    "kind": "cross",
+    "on_piece": "musk",
+    "on": "Musk down"
+   }
+  ],
+  "arrows": [
+   {
+    "from": "demis",
+    "to": "google",
+    "on": "for Google"
+   }
+  ],
+  "ground": "whiteboard",
+  "style": "cutouts",
+  "arrangement": "leads_to",
+  "pieces": [
+   {
+    "id": "mallaby",
+    "asset": "M3",
+    "on": "",
+    "until": "Hassabis turned"
+   },
+   {
+    "id": "demis",
+    "asset": "M4",
+    "on": "Hassabis turned"
+   },
+   {
+    "id": "musk",
+    "asset": "M2",
+    "on": "turned Musk down"
+   },
+   {
+    "id": "google",
+    "asset": "V54",
+    "on": "for Google"
+   },
+   {
+    "id": "servers",
+    "asset": "M5",
+    "on": "computing power"
+   }
+  ],
+  "camera": {
+   "move": "drift",
+   "stops": [
+    {
+     "on": "computing power",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "marker squeaking on a whiteboard",
+    "on": "",
+    "dur": 1.2
+   }
+  ]
+ },
+ "9": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "ground": "V81",
+  "style": "cutouts",
+  "arrangement": "turned_away",
+  "pieces": [
+   {
+    "id": "musk",
+    "asset": "V9",
+    "on": "Musk turned against",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "demis",
+    "asset": "V29",
+    "on": "",
+    "side": "right"
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "still bitter",
+     "aim": "face:Elon Musk",
+     "zoom": 1.15
+    }
+   ]
+  },
+  "ground_tone": [
+   {
+    "on": "still bitter",
+    "to": 0.15
+   }
+  ],
+  "sounds": [
+   {
+    "kind": "impact",
+    "what": "low hit as the deal closes",
+    "on": "Google bought DeepMind"
+   }
+  ]
+ },
+ "10": {
+  "labels": [],
+  "speech": [],
+  "marks": [
+   {
+    "kind": "cross",
+    "on_piece": "google",
+    "on": "another way"
+   }
+  ],
+  "arrows": [
+   {
+    "from": "musk",
+    "to": "openai",
+    "on": "co-founded OpenAI"
+   }
+  ],
+  "ground": "whiteboard",
+  "style": "cutouts",
+  "arrangement": "leads_to",
+  "pieces": [
+   {
+    "id": "musk",
+    "asset": "M2",
+    "on": ""
+   },
+   {
+    "id": "google",
+    "asset": "V54",
+    "on": "counter Google"
+   },
+   {
+    "id": "openai",
+    "note": "OpenAI",
+    "note_role": "figure",
+    "on": "co-founded OpenAI"
+   },
+   {
+    "id": "sam",
+    "asset": "M6",
+    "on": "Sam Altman"
+   }
+  ],
+  "camera": {
+   "move": "drift",
+   "stops": [
+    {
+     "on": "Sam Altman",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "marker squeaking on a whiteboard",
+    "on": "co-founded OpenAI",
+    "dur": 1.0
+   }
+  ]
+ }
+}

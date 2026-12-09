@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=360">
+<title>Play page B-roll</title>
+<!-- The website's /play page on a phone (FIGMAHELIOSWEBSITE origin/main, src/app/pages/play/PlayPage.tsx + play.css,
+     Tailwind classes restated as CSS at a 360×640 screen), animated as B-roll. The critter is the site's own kit
+     (src/game/critter/kit, bundled to assets/kit.js). ?v=1|2|3 picks the version; record.mjs drives __seek(t) and
+     reads __sfx for the sound design. Without ?record the page loops. -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=block" rel="stylesheet">
+<style>
+  @font-face { font-family: 'Pragmatica Extended'; src: url('../../explainers/design/helios-design-system/fonts/PragmaticaExtended-Bold.otf') format('opentype'); font-weight: 700; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 360px; height: 640px; overflow: hidden; background: #000; font-family: Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  .heading { font-family: 'Pragmatica Extended', sans-serif; font-weight: 700; }
+
+  #stage { position: absolute; inset: 0; overflow: hidden; background: #000; }
+  .screen { position: absolute; left: 0; top: 0; width: 360px; height: 640px; overflow: hidden; background: #000; }
+
+  /* Header (Header.tsx, phone): transparent, logo left, Book a Call pill and the menu right. */
+  .hdr { position: absolute; z-index: 5; top: 0; left: 0; right: 0; padding: 8px 0; }
+  .hdr-in { height: 80px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; }
+  .hdr img { height: 32px; width: auto; display: block; }
+  .hdr-r { display: flex; align-items: center; gap: 18px; }
+  .book { background: #fff; color: #111; font-weight: 500; font-size: 13px; padding: 8px 16px; border-radius: 999px; }
+  .menu { width: 20px; height: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+  .menu i { display: block; height: 2px; border-radius: 2px; background: #fff; }
+
+  /* The two halves (PlayPage.tsx `half`, phone: h-1/2 each). */
+  .sec { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .half { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: 0 24px; text-align: center; }
+  .top { background: linear-gradient(160deg, #FF8A4F 0%, #FF5E1A 50%, #D9420A 100%); padding-top: 80px; padding-bottom: 24px; z-index: 2; }
+  .bot { background: #0d0d0f; padding-top: 24px; padding-bottom: 24px; z-index: 1; }
+  .content { position: relative; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 50%; }
+  .marquee { position: absolute; top: 80px; left: 0; display: flex; width: max-content; opacity: 0.15; }
+  .marquee span { white-space: nowrap; padding-right: 32px; font-size: 56px; line-height: 1; text-transform: uppercase; color: #fff; }
+  .glow { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .top .glow { background: radial-gradient(60% 50% at 50% 45%, rgba(255,255,255,0.28), transparent 70%); }
+  .bot .glow { background: radial-gradient(55% 45% at 50% 45%, rgba(255,94,26,0.28), transparent 70%); }
+  .lines { position: absolute; inset: 0; opacity: 0.07; background: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 4px); }
+  .critter { position: relative; width: 87px; height: 96px; }
+  .critter svg { width: 87px; height: 96px; overflow: visible; display: block; }
+  .title { position: relative; font-size: 30.6px; line-height: 0.95; text-transform: uppercase; color: #fff; white-space: nowrap; }
+  .title .o { color: #FF5E1A; }
+  .ln { display: block; overflow: clip; padding: 0.08em 0.1em; margin: -0.08em -0.1em; }
+  .c { display: inline-block; }
+  .kick { position: relative; margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.2em; color: rgba(255,255,255,0.9); }
+  .sub { position: relative; margin-top: 8px; max-width: 320px; font-size: 14px; color: rgba(255,255,255,0.75); }
+  .cta { position: relative; margin-top: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 12px 24px; font-size: 14px; text-transform: uppercase; letter-spacing: -0.025em; }
+  .cta svg { width: 16px; height: 16px; }
+  .cta--dark { background: #141414; color: #fff; }
+  .cta--light { background: #fff; color: #141414; }
+  .photo-wrap { position: relative; perspective: 600px; }
+  .photo { position: relative; overflow: hidden; width: 84px; height: 104px; border-radius: 14px; box-shadow: 0 10px 24px -8px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.25);
+    background: radial-gradient(50% 40% at 30% 35%, #ffd0a6 0%, rgba(255,208,166,0) 70%), linear-gradient(165deg, #ffccaa 0%, #ab1f65 58%, #2b0f54 100%); }
+  .photo::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.45) 100%); clip-path: polygon(0 40%, 18% 10%, 34% 45%, 52% 0, 70% 38%, 86% 14%, 100% 34%, 100% 100%, 0 100%); }
+  .scan { position: absolute; left: 0; right: 0; top: -10%; height: 18%; background: linear-gradient(180deg, rgba(255,94,26,0) 0%, rgba(255,94,26,0.35) 50%, rgba(255,94,26,0) 100%); }
+  .blink { position: absolute; z-index: 1; top: 6px; left: 6px; border-radius: 4px; background: rgba(0,0,0,0.7); padding: 2px 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8px; color: #FF5E1A; }
+
+  /* Tap indicator (version 2). */
+  .tap { position: absolute; z-index: 9; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,0.85); box-shadow: 0 6px 18px rgba(0,0,0,0.35); opacity: 0; }
+  .ripple { position: absolute; z-index: 8; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.9); opacity: 0; }
+
+  /* Version 3: the phone on the Premium stage. */
+  .v3 #stage { background:
+      radial-gradient(60% 34% at 50% 52%, rgba(255,106,42,0.16) 0%, rgba(255,106,42,0) 72%),
+      radial-gradient(62% 42% at 100% 0%, rgba(255,106,42,0.12) 0%, rgba(255,106,42,0) 72%),
+      radial-gradient(55% 38% at 0% 0%, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 70%),
+      linear-gradient(180deg, #161616 0%, #0B0B0B 100%); perspective: 1100px; }
+  .v3 .rig { position: absolute; left: 50%; top: 50%; width: 306px; height: 530px; margin: -265px 0 0 -153px; transform-style: preserve-3d; }
+  .v3 .phone { position: absolute; inset: 0; border-radius: 46px; background: linear-gradient(145deg, #3a3a3e, #111113 40%, #1d1d20); padding: 9px;
+    box-shadow: 0 40px 80px -24px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.10) inset, 0 0 60px -10px rgba(255,106,42,0.35); }
+  .v3 .glass { position: relative; width: 288px; height: 512px; border-radius: 38px; overflow: hidden; background: #000; }
+  .v3 .screen { transform: scale(0.8); transform-origin: 0 0; }
+  .v3 .island { position: absolute; z-index: 20; left: 50%; top: 9px; width: 78px; height: 22px; margin-left: -39px; border-radius: 12px; background: #000; }
+  .v3 .sheen { position: absolute; z-index: 21; top: -20%; left: -60%; width: 40%; height: 140%; transform: rotate(18deg); background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.16) 50%, rgba(255,255,255,0) 100%); opacity: 0; }
+  .v3 .floor { position: absolute; left: 50%; top: 50%; width: 260px; height: 40px; margin: 262px 0 0 -130px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,0.75), rgba(0,0,0,0)); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<template id="screenTpl">
+  <div class="screen" id="screen">
+    <div class="sec" id="sec">
+      <div class="half top" id="top">
+        <div class="marquee heading" id="marq"><span>Beat the AI · Beat the AI · Beat the AI ·</span><span>Beat the AI · Beat the AI · Beat the AI ·</span></div>
+        <div class="glow" id="topGlow"></div>
+        <div class="content" id="topC">
+          <div class="critter" id="critter"><svg viewBox="0 0 200 220" id="critterSvg"></svg></div>
+          <span class="title heading" id="t1" style="margin-top:8px"></span>
+          <span class="kick" id="k1">AI &amp; TECH TRIVIA</span>
+          <span class="cta cta--dark heading" id="p1">Play <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="arr"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+        </div>
+      </div>
+      <div class="half bot" id="bot">
+        <div class="lines"></div>
+        <div class="glow" id="botGlow"></div>
+        <div class="content" id="botC">
+          <div class="photo-wrap"><div class="photo" id="photo"><span class="scan" id="scan"></span><span class="blink" id="blink">SCANNING…</span></div></div>
+          <span class="title heading" id="t2" style="margin-top:16px"></span>
+          <span class="sub" id="s2">5 pictures, can you spot what’s fake?</span>
+          <span class="cta cta--light heading" id="p2">Play <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="arr"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+        </div>
+      </div>
+    </div>
+    <div class="hdr" id="hdr"><div class="hdr-in"><img src="assets/Helios-logo.webp" alt=""><div class="hdr-r"><span class="book">Book a Call</span><span class="menu"><i></i><i></i><i></i></span></div></div></div>
+  </div>
+</template>
+<script src="assets/kit.js"></script>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const V = Number(q.get('v') || 1);
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage');
+  const tpl = $('screenTpl').content.cloneNode(true);
+  if (V === 3) {
+    document.documentElement.classList.add('v3');
+    stage.innerHTML = '<div class="floor" id="floor"></div><div class="rig" id="rig"><div class="phone"><div class="glass" id="glass"><div class="island"></div><div class="sheen" id="sheen"></div></div></div></div>';
+    $('glass').appendChild(tpl);
+  } else {
+    stage.appendChild(tpl);
+  }
+
+  // Titles as characters inside one mask per title.
+  const charsOf = (parts) => parts.map(([text, cls]) => [...text].map((ch) => `<span class="c${cls ? ' ' + cls : ''}">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')).join('');
+  $('t1').innerHTML = `<span class="ln">${charsOf([['Beat the AI']])}</span>`;
+  $('t2').innerHTML = `<span class="ln">${charsOf([['Real or '], ['AI?', 'o']])}</span>`;
+
+  await document.fonts.ready;
+  await Promise.all([document.fonts.load('700 30px "Pragmatica Extended"'), document.fonts.load('400 14px Roboto'), document.fonts.load('500 13px Roboto'), document.fonts.load('700 12px Roboto')]);
+  await new Promise((r) => { const img = document.querySelector('.hdr img'); img.complete ? r() : (img.onload = r); });
+
+  // ── Animation helpers: every animation is a paused Web Animation, seeked by __seek(t ms). ──
+  const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
+  const BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+  const INOUT = 'cubic-bezier(0.65, 0, 0.35, 1)';
+  const anims = [];
+  const add = (el, kf, delay, dur, easing = OUT, o = {}) => {
+    const a = el.animate(kf, { delay, duration: dur, easing, fill: 'both', ...o });
+    a.pause(); anims.push(a); return a;
+  };
+  const once = (el, kf, delay, dur, easing = OUT) => add(el, kf, delay, dur, easing, { fill: 'forwards' });
+  const RISE = [{ transform: 'translateY(110%)', opacity: 0, filter: 'blur(6px)' }, { transform: 'translateY(0)', opacity: 1, filter: 'blur(0px)' }];
+  const riseChars = (id, at, stagger = 24, dur = 520) => [...$(id).querySelectorAll('.c')].forEach((c, i) => add(c, RISE, at + i * stagger, dur));
+  const fadeUp = (el, at, dur = 480, dy = 10) => add(el, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'translateY(0)' }], at, dur);
+  const popIn = (el, at, dur = 520) => add(el, [{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'scale(1)' }], at, dur, BACK);
+  const pulse = (el, at) => once(el, [{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.35 }, { transform: 'scale(1)' }], at, 520, 'ease-in-out');
+  const nudge = (el, at) => once(el.querySelector('.arr'), [{ transform: 'translateX(0)' }, { transform: 'translateX(4px)', offset: 0.4 }, { transform: 'translateX(0)' }], at, 520, 'ease-in-out');
+
+  // The site's own loops (play.css): marquee 28 s, scan 2.4 s, blink 1.2 s.
+  add($('marq'), [{ transform: 'translateX(0)' }, { transform: 'translateX(-50%)' }], 0, 28000, 'linear', { iterations: Infinity, fill: 'none' });
+  add($('scan'), [{ top: '-10%' }, { top: '110%' }], 0, 2400, 'linear', { iterations: Infinity, fill: 'none' });
+  add($('blink'), [{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], 0, 1200, 'ease-in-out', { iterations: Infinity, fill: 'none' });
+
+  // Critter: the website Critter.tsx beat logic, driven by t (s).
+  let BEATS = [{ at: 0, mood: 'happy', motion: 'hop' }, { at: 1.2, mood: 'happy', lookAt: 'viewer' }];
+  const svg = $('critterSvg');
+  const drawCritter = (ts) => {
+    const t = Math.max(ts, BEATS[0].at);
+    let beat = BEATS[0];
+    for (const b of BEATS) if (b.at <= t) beat = b;
+    const name = beat.motion ?? beat.state ?? Kit.MOOD_MOTION[beat.mood ?? 'neutral'];
+    let pose;
+    if (name && !String(name).startsWith('idle')) {
+      const m = Kit.MOTIONS[name];
+      const u = t - beat.at + (m?.marks?.on ?? 0);
+      pose = !m ? Kit.motionAt('idle', t) : u < m.total ? Kit.motionAt(name, u, { loop: false }) : Kit.motionAt('idle', u - m.total);
+    } else pose = Kit.motionAt(name || 'idle', t - beat.at);
+    const look = beat.look ? beat.look : beat.lookAt === 'viewer' ? [0, 0] : Kit.glanceAt(t);
+    svg.innerHTML = Kit.critterShadow(100, 205, { s: 1, pose, flip: false }) +
+      Kit.critter(100, 205, { body: 'green', s: 1, flip: false, pose, mood: beat.mood ?? 'neutral', blink: Kit.blinkAt(t), look, ...(beat.state ? { state: beat.state } : {}) });
+  };
+
+  // Sound design: [time s, file under explainers/design/sfx, gain, { rate, from, to }].
+  let SFX = [];
+  let DUR = 4500;
+
+  if (V === 1) {
+    // ── V1 "Split slam": the halves slam together, then everything builds in. ──
+    $('screen').style.background = '#EDEDED';
+    add($('top'), [{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }], 0, 420, 'cubic-bezier(0.55, 0, 0.85, 0.35)');
+    add($('bot'), [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], 0, 420, 'cubic-bezier(0.55, 0, 0.85, 0.35)');
+    once($('sec'), [{ transform: 'translateY(0)' }, { transform: 'translateY(7px)', offset: 0.2 }, { transform: 'translateY(-3px)', offset: 0.55 }, { transform: 'translateY(0)' }], 420, 300, 'ease-out');
+    add($('hdr'), [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'translateY(0)' }], 470, 420);
+    add($('critter'), [{ opacity: 0, transform: 'translateY(26px) scale(0.3)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], 560, 560, BACK);
+    BEATS = [{ at: 0.56, mood: 'happy', motion: 'hop' }, { at: 1.8, mood: 'happy', lookAt: 'viewer' }, { at: 3.1, mood: 'happy', motion: 'hop' }];
+    riseChars('t1', 660);
+    fadeUp($('k1'), 900);
+    popIn($('p1'), 1020);
+    add($('photo'), [{ opacity: 0, transform: 'rotateY(-95deg) scale(0.8)' }, { opacity: 1, transform: 'rotateY(0) scale(1)' }], 600, 640);
+    riseChars('t2', 760);
+    fadeUp($('s2'), 1000);
+    popIn($('p2'), 1140);
+    pulse($('p1'), 2500); nudge($('p1'), 2500);
+    pulse($('p2'), 3000); nudge($('p2'), 3000);
+    [...$('t2').querySelectorAll('.o')].forEach((c) => once(c, [{ textShadow: '0 0 0 rgba(255,94,26,0)' }, { textShadow: '0 0 18px rgba(255,94,26,0.9)', offset: 0.4 }, { textShadow: '0 0 0 rgba(255,94,26,0)' }], 3600, 800, 'ease-in-out'));
+    SFX = [
+      [0.14, 'pixabay/whoosh-short.mp3', 0.9],
+      [0.40, 'kenney/impact-sounds/Audio/impactGeneric_light_002.ogg', 0.9],
+      [0.28, 'pixabay/impact-bass-1.mp3', 0.55, { to: 0.9 }],
+      [0.45, 'kenney/interface-sounds/Audio/maximize_004.ogg', 0.5],
+      [0.56, 'pixabay/pop.mp3', 0.7],
+      [0.68, 'kenney/interface-sounds/Audio/pluck_001.ogg', 0.35],
+      [0.80, 'kenney/interface-sounds/Audio/pluck_001.ogg', 0.3, { rate: 1.25 }],
+      [0.90, 'kenney/sci-fi-sounds/Audio/computerNoise_000.ogg', 0.09, { to: 3.6 }],
+      [0.98, 'pixabay/pop.mp3', 0.45, { rate: 1.15 }],
+      [1.10, 'pixabay/pop.mp3', 0.45, { rate: 1.3 }],
+      [2.46, 'pixabay/click-soft.mp3', 1.4],
+      [2.96, 'pixabay/click-soft.mp3', 1.4, { rate: 1.12 }],
+      [3.60, 'pixabay/sparkle.mp3', 0.35, { to: 1.2 }],
+    ];
+  }
+
+  if (V === 2) {
+    // ── V2 "Tap through": the page lands, a finger taps each game and that half takes the screen. ──
+    add($('screen'), [{ opacity: 0, transform: 'scale(1.08)' }, { opacity: 1, transform: 'scale(1)' }], 0, 420);
+    riseChars('t1', 140, 16, 440);
+    riseChars('t2', 200, 16, 440);
+    add($('critter'), [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'scale(1)' }], 120, 480, BACK);
+    BEATS = [{ at: 0.12, mood: 'happy', motion: 'hop' }, { at: 1.05, mood: 'surprised', motion: 'pop' }, { at: 1.75, mood: 'happy', motion: 'hop' }, { at: 2.45, mood: 'curious', look: [0, 1] }, { at: 3.75, mood: 'happy', motion: 'hop' }];
+    const grow = (big, small, bigGlow, smallC, at) => {
+      once(big, [{ flexGrow: 1 }, { flexGrow: 2.1 }], at, 520, OUT);
+      once(bigGlow, [{ opacity: 0 }, { opacity: 1 }], at, 520, OUT);
+      once(smallC, [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(0.78)', filter: 'brightness(0.6)' }], at, 520, OUT);
+    };
+    const settle = (half, glow, c, at, wasSmall) => {
+      once(half, [{ flexGrow: wasSmall ? 1 : 2.1 }, { flexGrow: 1 }], at, 560, INOUT);
+      once(glow, [{ opacity: wasSmall ? 0 : 1 }, { opacity: 0 }], at, 560, INOUT);
+      if (wasSmall) once(c, [{ transform: 'scale(0.78)', filter: 'brightness(0.6)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], at, 560, INOUT);
+    };
+    // Tap 1: top Play.
+    const T1 = 950, T2 = 2350, BACKAT = 3650;
+    grow($('top'), $('bot'), $('topGlow'), $('botC'), T1 + 60);
+    once($('marq'), [{ opacity: 0.15 }, { opacity: 0.3 }], T1 + 60, 520);
+    once($('p1'), [{ transform: 'scale(1)' }, { transform: 'scale(0.93)', offset: 0.3 }, { transform: 'scale(1.06)', offset: 0.7 }, { transform: 'scale(1)' }], T1, 420, 'ease-out');
+    // Tap 2: bottom Play; the top hands the room back.
+    settle($('top'), $('topGlow'), $('topC'), T2 + 60, false);
+    once($('marq'), [{ opacity: 0.3 }, { opacity: 0.15 }], T2 + 60, 520);
+    grow($('bot'), $('top'), $('botGlow'), $('topC'), T2 + 60);
+    once($('botC'), [{ transform: 'scale(0.78)', filter: 'brightness(0.6)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], T2 + 60, 520, OUT);
+    once($('photo'), [{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.16) rotate(3deg)' }], T2 + 60, 560, BACK);
+    once($('p2'), [{ transform: 'scale(1)' }, { transform: 'scale(0.93)', offset: 0.3 }, { transform: 'scale(1.06)', offset: 0.7 }, { transform: 'scale(1)' }], T2, 420, 'ease-out');
+    // Back to two equal halves.
+    once($('bot'), [{ flexGrow: 2.1 }, { flexGrow: 1 }], BACKAT, 600, INOUT);
+    once($('botGlow'), [{ opacity: 1 }, { opacity: 0 }], BACKAT, 600, INOUT);
+    once($('topC'), [{ transform: 'scale(0.78)', filter: 'brightness(0.6)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], BACKAT, 600, INOUT);
+    once($('photo'), [{ transform: 'scale(1.16) rotate(3deg)' }, { transform: 'scale(1) rotate(0deg)' }], BACKAT, 600, INOUT);
+
+    // Tap marks, placed where each Play button is at the moment of its tap.
+    const centerAt = (el, t) => { anims.forEach((a) => { a.currentTime = t; }); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const tapAt = (el, at) => {
+      const [x, y] = centerAt(el, at);
+      const dot = document.createElement('span'); dot.className = 'tap';
+      const ring = document.createElement('span'); ring.className = 'ripple';
+      [dot, ring].forEach((n) => { n.style.left = x + 'px'; n.style.top = y + 'px'; $('screen').appendChild(n); });
+      once(dot, [
+        { opacity: 0, transform: 'translate(18px, 30px) scale(1.15)' },
+        { opacity: 0.9, transform: 'translate(0, 0) scale(1)', offset: 0.58 },
+        { opacity: 0.95, transform: 'translate(0, 0) scale(0.78)', offset: 0.74 },
+        { opacity: 0.6, transform: 'translate(0, 0) scale(1)', offset: 0.86 },
+        { opacity: 0, transform: 'translate(0, 0) scale(1)' },
+      ], at - 360, 620, 'ease-out');
+      once(ring, [{ opacity: 0.9, transform: 'scale(0.8)' }, { opacity: 0, transform: 'scale(2.6)' }], at, 520, OUT);
+    };
+    tapAt($('p1'), T1);
+    tapAt($('p2'), T2);
+    SFX = [
+      [0.00, 'pixabay/whoosh-short.mp3', 0.55, { rate: 1.2 }],
+      [0.12, 'pixabay/pop.mp3', 0.5],
+      [0.95, 'kenney/interface-sounds/Audio/select_003.ogg', 0.55],
+      [0.92, 'pixabay/whoosh-short.mp3', 0.75],
+      [1.08, 'pixabay/sparkle.mp3', 0.35, { to: 1.0 }],
+      [1.05, 'pixabay/pop.mp3', 0.45, { rate: 1.2 }],
+      [1.75, 'kenney/interface-sounds/Audio/pluck_001.ogg', 0.3],
+      [2.35, 'kenney/interface-sounds/Audio/select_003.ogg', 0.55, { rate: 0.9 }],
+      [2.32, 'pixabay/whoosh-short.mp3', 0.75, { rate: 0.92 }],
+      [2.40, 'pixabay/glitch-1.mp3', 0.4, { from: 0.55, to: 1.15 }],
+      [2.45, 'kenney/sci-fi-sounds/Audio/computerNoise_000.ogg', 0.12, { to: 1.3 }],
+      [3.53, 'kenney/interface-sounds/Audio/minimize_004.ogg', 0.6],
+      [3.75, 'pixabay/pop.mp3', 0.4, { rate: 1.1 }],
+    ];
+  }
+
+  if (V === 3) {
+    // ── V3 "Phone float": the phone rises onto the Premium stage, the page builds inside, the camera drifts. ──
+    add($('rig'), [
+      { transform: 'translateY(560px) rotateX(32deg) rotateY(-24deg) rotateZ(-8deg) scale(0.9)' },
+      { transform: 'translateY(0) rotateX(6deg) rotateY(-12deg) rotateZ(-1deg) scale(1)' },
+    ], 0, 1000, OUT);
+    once($('rig'), [
+      { transform: 'translateY(0) rotateX(6deg) rotateY(-12deg) rotateZ(-1deg) scale(1)' },
+      { transform: 'translateY(-8px) rotateX(2deg) rotateY(9deg) rotateZ(1deg) scale(1.02)' },
+    ], 1000, 3500, INOUT);
+    add($('floor'), [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1)' }], 200, 900);
+    add($('top'), [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], 380, 460, INOUT);
+    add($('bot'), [{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], 480, 460, INOUT);
+    add($('hdr'), [{ opacity: 0 }, { opacity: 1 }], 760, 360, 'ease-out');
+    add($('critter'), [{ opacity: 0, transform: 'translateY(22px) scale(0.3)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], 760, 560, BACK);
+    BEATS = [{ at: 0.76, mood: 'happy', motion: 'hop' }, { at: 2.0, mood: 'happy', lookAt: 'viewer' }, { at: 3.3, mood: 'happy', motion: 'hop' }];
+    riseChars('t1', 860);
+    fadeUp($('k1'), 1080);
+    popIn($('p1'), 1180);
+    add($('photo'), [{ opacity: 0, transform: 'rotateY(-95deg) scale(0.8)' }, { opacity: 1, transform: 'rotateY(0) scale(1)' }], 820, 620);
+    riseChars('t2', 960);
+    fadeUp($('s2'), 1180);
+    popIn($('p2'), 1300);
+    once($('sheen'), [{ opacity: 1, transform: 'translateX(0) rotate(18deg)' }, { opacity: 1, transform: 'translateX(620px) rotate(18deg)' }], 2700, 900, INOUT);
+    pulse($('p1'), 3300); nudge($('p1'), 3300);
+    pulse($('p2'), 3700); nudge($('p2'), 3700);
+    SFX = [
+      [0.12, 'pixabay/whoosh-short.mp3', 0.85, { rate: 0.85 }],
+      [0.30, 'pixabay/impact-bass-1.mp3', 0.35, { to: 1.0 }],
+      [0.40, 'pixabay/whoosh-short.mp3', 0.35, { rate: 1.35 }],
+      [0.50, 'pixabay/whoosh-short.mp3', 0.35, { rate: 1.5 }],
+      [0.68, 'kenney/interface-sounds/Audio/maximize_004.ogg', 0.45],
+      [0.76, 'pixabay/pop.mp3', 0.65],
+      [0.88, 'kenney/interface-sounds/Audio/pluck_001.ogg', 0.33],
+      [1.00, 'kenney/interface-sounds/Audio/pluck_001.ogg', 0.3, { rate: 1.25 }],
+      [1.10, 'kenney/sci-fi-sounds/Audio/computerNoise_000.ogg', 0.07, { to: 3.4 }],
+      [1.16, 'pixabay/pop.mp3', 0.42, { rate: 1.15 }],
+      [1.28, 'pixabay/pop.mp3', 0.42, { rate: 1.3 }],
+      [2.72, 'pixabay/sparkle.mp3', 0.4, { to: 1.4 }],
+      [3.26, 'pixabay/click-soft.mp3', 1.4],
+      [3.66, 'pixabay/click-soft.mp3', 1.4, { rate: 1.12 }],
+    ];
+  }
+
+  window.__dur = DUR;
+  window.__sfx = SFX;
+  window.__seek = (t) => { anims.forEach((a) => { a.currentTime = t; }); drawCritter(t / 1000); };
+  window.__seek(0);
+  window.__ready = true;
+
+  if (!q.has('record')) {
+    const t0 = performance.now();
+    const tick = (now) => { window.__seek((now - t0) % DUR); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+})();
+</script>
+</body>
+</html>

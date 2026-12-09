@@ -1,0 +1,544 @@
+{
+ "blueprints": {
+  "1": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "ruiz",
+     "asset": "V1",
+     "side": "left",
+     "on": ""
+    },
+    {
+     "id": "amd",
+     "asset": "V17",
+     "belongs": "ruiz",
+     "on": "AMD's boss"
+    },
+    {
+     "id": "huang",
+     "asset": "V3",
+     "role": "lead",
+     "side": "right",
+     "on": "Jensen Huang had"
+    },
+    {
+     "id": "nv",
+     "asset": "V20",
+     "belongs": "huang",
+     "on": "tried buying Nvidia"
+    }
+   ],
+   "labels": [],
+   "speech": [],
+   "marks": [],
+   "arrows": [
+    {
+     "from": "ruiz",
+     "to": "huang",
+     "on": "tried buying Nvidia"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Hector Ruiz",
+      "zoom": 1.15
+     },
+     {
+      "on": "tried buying Nvidia",
+      "aim": "whole"
+     },
+     {
+      "on": "one condition",
+      "aim": "face:Jensen Huang",
+      "zoom": 1.3
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "ambience",
+     "what": "low hum of a quiet office at night",
+     "on": "",
+     "dur": 4
+    },
+    {
+     "kind": "impact",
+     "what": "soft hit as Huang lands",
+     "on": "Jensen Huang had"
+    }
+   ]
+  },
+  "2": {
+   "ground": "whiteboard",
+   "style": "cutouts",
+   "arrangement": "leads_to",
+   "pieces": [
+    {
+     "id": "ruiz",
+     "asset": "M1",
+     "role": "lead",
+     "label": "Hector Ruiz",
+     "on": ""
+    },
+    {
+     "id": "cpu",
+     "asset": "M2",
+     "on": "main processor"
+    },
+    {
+     "id": "gpu",
+     "asset": "M3",
+     "on": "graphics chip"
+    }
+   ],
+   "labels": [
+    {
+     "text": "Hector Ruiz",
+     "sub": "AMD chief executive",
+     "for": "ruiz",
+     "on": "Hector Ruiz"
+    }
+   ],
+   "speech": [],
+   "marks": [],
+   "arrows": [
+    {
+     "from": "cpu",
+     "to": "gpu",
+     "on": "into one"
+    }
+   ],
+   "camera": {
+    "move": "drift",
+    "stops": [
+     {
+      "on": "",
+      "aim": "ruiz"
+     },
+     {
+      "on": "main processor",
+      "aim": "whole"
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "ambience",
+     "what": "quiet meeting room tone",
+     "on": "",
+     "dur": 6
+    },
+    {
+     "kind": "foley",
+     "what": "marker squeaking on a whiteboard",
+     "on": "main processor",
+     "dur": 1.5
+    },
+    {
+     "kind": "foley",
+     "what": "marker squeaking on a whiteboard",
+     "on": "into one",
+     "dur": 0.8
+    }
+   ]
+  },
+  "3": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "amd",
+     "asset": "V17",
+     "side": "left",
+     "on": "",
+     "until": "Forbes reported"
+    },
+    {
+     "id": "intel",
+     "asset": "V33",
+     "side": "right",
+     "on": "",
+     "until": "Forbes reported"
+    },
+    {
+     "id": "pg",
+     "treatment": "page",
+     "asset": "V30",
+     "on": "Forbes reported"
+    }
+   ],
+   "labels": [],
+   "speech": [],
+   "marks": [
+    {
+     "kind": "underline",
+     "on_piece": "pg",
+     "target": "text:Nvidia",
+     "on": "approached Nvidia first"
+    }
+   ],
+   "arrows": [],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole"
+     },
+     {
+      "on": "approached Nvidia first",
+      "aim": "text:Nvidia",
+      "zoom": 1.15
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "foley",
+     "what": "paper page dropping onto a desk",
+     "on": "Forbes reported"
+    }
+   ]
+  },
+  "4": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "huang",
+     "asset": "V3",
+     "role": "lead",
+     "side": "right",
+     "on": ""
+    },
+    {
+     "id": "ruiz",
+     "asset": "V1",
+     "side": "left",
+     "on": "not Ruiz"
+    }
+   ],
+   "labels": [],
+   "speech": [
+    {
+     "on_piece": "huang",
+     "text": "Only if I'm in charge",
+     "on": "became chief executive"
+    }
+   ],
+   "marks": [],
+   "arrows": [],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "huang"
+     },
+     {
+      "on": "not Ruiz",
+      "aim": "whole"
+     },
+     {
+      "on": "combined company",
+      "aim": "face:Jensen Huang",
+      "zoom": 1.2
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "ambience",
+     "what": "still, tense room tone",
+     "on": "",
+     "dur": 5
+    },
+    {
+     "kind": "impact",
+     "what": "soft hit as Ruiz arrives opposite",
+     "on": "not Ruiz"
+    }
+   ]
+  },
+  "5": {
+   "ground": "whiteboard",
+   "style": "cutouts",
+   "arrangement": "lead_inset",
+   "peak": true,
+   "pieces": [
+    {
+     "id": "ruiz",
+     "asset": "M4",
+     "role": "lead",
+     "label": "Hector Ruiz",
+     "on": ""
+    },
+    {
+     "id": "nv",
+     "asset": "V20",
+     "on": "the Nvidia deal"
+    }
+   ],
+   "labels": [
+    {
+     "text": "Hector Ruiz",
+     "for": "ruiz",
+     "on": ""
+    }
+   ],
+   "speech": [],
+   "marks": [
+    {
+     "kind": "cross",
+     "on_piece": "nv",
+     "on": "never happened"
+    }
+   ],
+   "arrows": [],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole"
+     },
+     {
+      "on": "the top job",
+      "aim": "ruiz",
+      "zoom": 1.15
+     },
+     {
+      "on": "the Nvidia deal",
+      "aim": "whole"
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "ambience",
+     "what": "near-silent room tone",
+     "on": "",
+     "dur": 4
+    },
+    {
+     "kind": "foley",
+     "what": "marker slashing across a whiteboard",
+     "on": "never happened",
+     "dur": 0.6
+    }
+   ]
+  },
+  "6": {
+   "ground": "V34",
+   "style": "cutouts",
+   "arrangement": "solo",
+   "pieces": [
+    {
+     "id": "card",
+     "asset": "V34",
+     "fill": true,
+     "on": ""
+    }
+   ],
+   "labels": [],
+   "speech": [],
+   "marks": [],
+   "arrows": [],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole"
+     },
+     {
+      "on": "a Canadian graphics chip company",
+      "aim": "card",
+      "zoom": 1.25
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "ambience",
+     "what": "quiet workshop room tone",
+     "on": "",
+     "dur": 4
+    }
+   ]
+  },
+  "7": {
+   "ground": "kraft",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "amd",
+     "asset": "V17",
+     "side": "left",
+     "on": "",
+     "until": "Ruiz said the deal"
+    },
+    {
+     "id": "ati",
+     "asset": "V37",
+     "side": "right",
+     "on": "buy ATI",
+     "until": "Ruiz said the deal"
+    },
+    {
+     "id": "ruiz",
+     "asset": "V1",
+     "role": "lead",
+     "side": "right",
+     "on": "Ruiz said the deal"
+    }
+   ],
+   "labels": [],
+   "speech": [
+    {
+     "on_piece": "ruiz",
+     "text": "We'll lead the industry",
+     "on": "reinvent our industry"
+    }
+   ],
+   "marks": [],
+   "arrows": [],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole"
+     },
+     {
+      "on": "Ruiz said the deal",
+      "aim": "ruiz",
+      "zoom": 1.1
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "pop",
+     "what": "ATI product lands",
+     "on": "buy ATI"
+    }
+   ]
+  },
+  "8": {
+   "ground": "kraft",
+   "style": "paper",
+   "arrangement": "row",
+   "pieces": [
+    {
+     "id": "campus",
+     "asset": "V26",
+     "role": "lead",
+     "on": ""
+    },
+    {
+     "id": "nv",
+     "asset": "V20",
+     "belongs": "campus",
+     "on": "took market share"
+    },
+    {
+     "id": "amd",
+     "asset": "V17",
+     "on": "while AMD struggled"
+    },
+    {
+     "id": "ati",
+     "asset": "V38",
+     "on": "to absorb ATI"
+    }
+   ],
+   "labels": [],
+   "speech": [],
+   "marks": [],
+   "arrows": [],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "campus"
+     },
+     {
+      "on": "to absorb ATI",
+      "aim": "whole"
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "foley",
+     "what": "paper cutout dropping onto kraft paper",
+     "on": "while AMD struggled"
+    }
+   ]
+  },
+  "9": {
+   "ground": "V22",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "ruiz",
+     "asset": "V1",
+     "side": "left",
+     "on": "",
+     "until": "Huang still runs Nvidia"
+    },
+    {
+     "id": "huang",
+     "asset": "V32",
+     "role": "lead",
+     "side": "right",
+     "on": "from Huang was gone"
+    },
+    {
+     "id": "nv",
+     "asset": "V20",
+     "belongs": "huang",
+     "on": "the company Ruiz tried"
+    }
+   ],
+   "labels": [],
+   "speech": [],
+   "marks": [],
+   "arrows": [],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Hector Ruiz"
+     },
+     {
+      "on": "Huang still runs Nvidia",
+      "aim": "huang",
+      "zoom": 1.1
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "ambience",
+     "what": "quiet office room tone",
+     "on": "",
+     "dur": 5
+    }
+   ]
+  }
+ }
+}

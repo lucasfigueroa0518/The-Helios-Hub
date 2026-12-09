@@ -1,0 +1,106 @@
+{
+ "hook": {
+  "id": "lock_on",
+  "beats": [
+   {
+    "asset": "V66",
+    "on": "Jensen Huang"
+   }
+  ],
+  "charged": "become TSMC's CEO"
+ },
+ "keep": [
+  1
+ ],
+ "frames": {
+  "3": {
+   "_merge": true,
+   "marks": []
+  },
+  "9": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "huang",
+     "asset": "V63",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "tsmc",
+     "asset": "V40",
+     "on": "TSMC's board approved",
+     "side": "right"
+    },
+    {
+     "id": "num",
+     "treatment": "number",
+     "on": "two co-CEOs",
+     "belongs": "tsmc",
+     "opts": {
+      "value": "2 co-CEOs",
+      "tone": "orange"
+     }
+    }
+   ],
+   "camera": {
+    "move": "hold",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   }
+  },
+  "10": {
+   "ground": "kraft",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "chang",
+     "asset": "V61",
+     "on": "",
+     "side": "left"
+    },
+    {
+     "id": "huang",
+     "asset": "V16",
+     "on": "Huang's job was to lift Nvidia",
+     "side": "right",
+     "role": "lead"
+    },
+    {
+     "id": "num",
+     "treatment": "number",
+     "on": "from a tenth of TSMC's size",
+     "belongs": "huang",
+     "opts": {
+      "value": "1/10",
+      "tone": "orange"
+     }
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     },
+     {
+      "on": "to what it is today",
+      "aim": "huang",
+      "zoom": 1.1
+     }
+    ]
+   }
+  }
+ }
+}

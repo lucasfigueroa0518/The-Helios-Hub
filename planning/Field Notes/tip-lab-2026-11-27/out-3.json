@@ -1,0 +1,142 @@
+[
+ {
+  "id": "fn41",
+  "headline": "Rewrite a live system with AI, safely",
+  "body": "Send real traffic through the old and new versions side by side, and have agents fix every difference. Claude's Messages API moved to Rust this way: 70% less CPU per request, with no downtime.",
+  "tryIt": "",
+  "thin": false
+ },
+ {
+  "id": "fn42",
+  "headline": "Keep a human reviewing AI on client data",
+  "body": "When the data belongs to your clients, trust comes first. Test AI tools hard before use, monitor them once live, keep a person reviewing the output, and get independent checks.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn43",
+  "headline": "Stop being Claude's test suite",
+  "body": "Without a check, Claude stops when work looks done, and you find the mistakes. Give it something that returns pass or fail, like tests or a build, and it fixes and reruns until it passes.",
+  "tryIt": "Put the command that runs your tests in CLAUDE.md. Then prompt: run the auth tests after, and keep going until they pass. Or set: /goal all tests in tests/auth pass and lint is clean",
+  "thin": false
+ },
+ {
+  "id": "fn44",
+  "headline": "Split Claude Duet into channels, stop scrolling",
+  "body": "One long chat mixing drafts, prep and new ideas means more scrolling than deciding. Claude Duet has channels to keep each stream of work apart and a Tasks list to keep work visible.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn45",
+  "headline": "Gemini can now do tasks for you, free",
+  "body": "Tasks in Gemini is now free in six countries. It gets things done on your behalf, with new features starting in the U.S. and deeper Google Workspace integration.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn46",
+  "headline": "GitHub now flags leaked secrets before you push",
+  "body": "GitHub secret scanning now reads the code around each suspicious string to tell real credentials from placeholders. Users accept 11.5% more of its alerts, and it checks generic secrets before your push lands.",
+  "tryIt": "",
+  "thin": false
+ },
+ {
+  "id": "fn47",
+  "headline": "Fix inconsistent AI answers by clearing clashing memories",
+  "body": "Every correction you give gets saved and nothing gets removed, so old rules clash. Before adding an instruction, have your AI delete what's outdated, replace what conflicts, tighten what's wordy, then add.",
+  "tryIt": "Save this in your general instructions (Claude: Settings > Your Claude > Instructions): \"Before saving a new instruction or preference, check what you can see. If it repeats an existing one, keep the original.\"",
+  "thin": false
+ },
+ {
+  "id": "fn48",
+  "headline": "Hand AI your toil, keep the struggle",
+  "body": "A gym button that lifts the weight for you misses the point of a workout. Let AI take the toil, and keep the hard thinking that builds your skill for yourself.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn49",
+  "headline": "Stop AI from misreading your team's jargon",
+  "body": "Your internal terms aren't in an AI's training, so it guesses. Have an AI pull terms from your docs, emails and chats into a glossary, have experts fix it, then give it to every AI doing that work.",
+  "tryIt": "Ask an LLM to find terms that are new to it, and known terms used in unfamiliar ways, in your documents, emails and chat logs. Have it write a glossary with definitions. Have domain experts review it. Keep it in version control.",
+  "thin": false
+ },
+ {
+  "id": "fn50",
+  "headline": "Turn your failed attempts into a working build",
+  "body": "After three failed tries with other models, Fable 5.2 read hundreds of files, found why they failed, and built a working e-ink display first try, inside the weekly allowance. Scope a first piece first.",
+  "tryIt": "Ask Fable to work out a sensible first piece, estimate what it would take, and stop there so you can look at the result and the usage.",
+  "thin": false
+ },
+ {
+  "id": "fn51",
+  "headline": "Stop correcting the same AI mistake twice",
+  "body": "Correct something twice and it's a pattern with a cause: a vague rule, missing context or an unchecked step. Read back your corrections, make rules specific enough to check, and delete rules that never come up.",
+  "tryIt": "Swap a vague rule like \"add padding\" for one you can check: \"check the bottom edge after every render, and crop where the grid ends.\"",
+  "thin": false
+ },
+ {
+  "id": "fn52",
+  "headline": "Find skills worth installing in one daily list",
+  "body": "Each skills registry only counts its own installs. Best Skills merges them with social buzz into a daily Top 100, leaving out placeholders, deprecated and harmful listings. Start with the Best 100 list.",
+  "tryIt": "Browse linkly.ai/skills, or open best-100.csv in the LinklyAI/best-skills repo on GitHub.",
+  "thin": false
+ },
+ {
+  "id": "fn53",
+  "headline": "Free AI meeting notes kept on your device",
+  "body": "Natively transcribes meetings live and writes notes, while rivals charge $20 to $149 a month and keep transcripts on their servers. Use your own keys or local models and it's free for personal use.",
+  "tryIt": "Requires macOS 12+ (Apple Silicon & Intel) or Windows 10/11. On macOS, install with Homebrew. Natively works the moment you install it: a 30-minute free trial starts with your first meeting.",
+  "thin": false
+ },
+ {
+  "id": "fn54",
+  "headline": "Date your AI's notes so \"yesterday\" never misleads",
+  "body": "When AI saves a summary for later, \"yesterday\" turns false by tomorrow. Have it write absolute dates (\"On Jan 8\") in first person (\"I debugged...\"), so it reads notes as its own work, not someone else's logs.",
+  "tryIt": "",
+  "thin": false
+ },
+ {
+  "id": "fn55",
+  "headline": "Let your coding agent debug in live Chrome",
+  "body": "Chrome DevTools MCP lets Claude, Cursor or Copilot drive a live Chrome: read console errors with source-mapped stack traces, check network requests, take screenshots and record performance traces.",
+  "tryIt": "Needs Node.js LTS and current stable Chrome. Add chrome-devtools-mcp@latest to your MCP client config. Pass --no-usage-statistics to opt out of Google's usage stats.",
+  "thin": false
+ },
+ {
+  "id": "fn56",
+  "headline": "Switch AI models without losing what yours learned",
+  "body": "Javis OS runs Claude, ChatGPT, Gemini and Grok on your own machine with shared memory and tools. Chats live in a SQLite file and memory in Markdown files you own, so a better model can take over.",
+  "tryIt": "git clone https://github.com/blogminhquy/javis-os.git javis && cd javis && chmod +x install.sh && ./install.sh  Then open http://localhost:7777",
+  "thin": false
+ },
+ {
+  "id": "fn57",
+  "headline": "Catch trending AI names before keyword tools do",
+  "body": "new-term-radar checks X, Hugging Face, GitHub and new sitemaps daily for names starting to surge. People searched \"niko strata\" from 9/26 while no keyword tool listed it. Most signals are free.",
+  "tryIt": "Get it from PyPI or the official MCP Registry. Hugging Face, GitHub and sitemap signals need nothing; X and new-site signals need an AIsa key.",
+  "thin": false
+ },
+ {
+  "id": "fn58",
+  "headline": "Stop your coding agent's quality fading mid-project",
+  "body": "As an agent's context fills, its output gets worse. GSD Core runs research, planning and coding in fresh helper agents, keeps your main session lean, and checks what was built before each phase ships.",
+  "tryIt": "Run the installer; it asks for your runtime (Claude Code, Codex, Cursor and more) and global or local install. Do not copy files from agents/ or commands/ directly.",
+  "thin": false
+ },
+ {
+  "id": "fn59",
+  "headline": "Antigravity models in Claude Code, at a risk",
+  "body": "This proxy lets Claude Code use the Claude and Gemini models your Antigravity account provides. Google has been banning accounts connected to it for terms violations, so never use your main account.",
+  "tryIt": "acc start, then open http://localhost:8080, Accounts tab, Add Account. Then Settings > Claude CLI > Proxy Mode > Apply to Claude CLI.",
+  "thin": false
+ },
+ {
+  "id": "fn60",
+  "headline": "Give your OpenClaw agent memory that saves itself",
+  "body": "Before every turn, the Supermemory plugin pulls relevant past conversations and your profile into OpenClaw's context. After each turn, it saves the conversation. No local setup, but it needs Supermemory Pro.",
+  "tryIt": "/remember saves something now. /recall searches your memories. /supermemory-index indexes the current project into memory.",
+  "thin": false
+ }
+]

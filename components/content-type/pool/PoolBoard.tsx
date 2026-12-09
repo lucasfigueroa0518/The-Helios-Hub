@@ -53,7 +53,6 @@ export function PoolBoard({ days, canBack, canAhead, onBack, onAhead, cards, nou
             <section key={day.date} className={`pl-daycol${day.isToday ? ' is-today' : ''}`} aria-label={`${day.weekday} ${day.dayLabel}`}>
               <header className="pl-daycol__head">
                 <b>{day.weekday}</b><span>{day.dayLabel}</span>
-                {day.isToday ? <span className="pl-today">Today</span> : null}
               </header>
               {day.slots.length === 0 ? <p className="pl-daycol__none">No slots this day.</p> : null}
               {day.slots.map((slot) => {

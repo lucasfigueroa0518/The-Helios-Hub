@@ -1,0 +1,703 @@
+{
+ "frames": [
+  {
+   "n": 1,
+   "name": "Musk on the call",
+   "line_ids": [
+    "L1"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V9"
+   ],
+   "purpose": "Open on Musk, already moving, in a visible cutout reconstruction of his secret call to stop Google, so the hook is clear from the first instant without passing off any picture as the real closet.",
+   "music": "start",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "musk",
+      "asset": "V9",
+      "on": "",
+      "role": "lead"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "party closet",
+       "aim": "face:Elon Musk",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": []
+   }
+  },
+  {
+   "n": 2,
+   "name": "The lab and its warning",
+   "line_ids": [
+    "L2"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V80",
+    "V9",
+    "V29"
+   ],
+   "purpose": "Name the lab and place it in London, then show Musk backing it after Hassabis's warning.",
+   "music": "hold",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "demis",
+      "text": "AI could be dangerous",
+      "on": "warned him"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "ground": "V80",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "musk",
+      "asset": "V9",
+      "on": "Musk had backed it early",
+      "side": "left"
+     },
+     {
+      "id": "demis",
+      "asset": "V29",
+      "on": "Demis Hassabis",
+      "role": "lead",
+      "side": "right"
+     }
+    ],
+    "camera": {
+     "move": "tour",
+     "stops": [
+      {
+       "on": "Musk had backed it early",
+       "aim": "face:Elon Musk",
+       "zoom": 1.1
+      },
+      {
+       "on": "Demis Hassabis",
+       "aim": "face:Demis Hassabis",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "low server-room hum",
+      "on": "",
+      "dur": 7.3
+     }
+    ]
+   }
+  },
+  {
+   "n": 3,
+   "name": "Five million to watch",
+   "line_ids": [
+    "L3"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "V75"
+   ],
+   "purpose": "Sketch the investment as a mechanism: the biographer's claim, the money, and the watching it bought.",
+   "music": "hold",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "ground": "charcoal",
+    "style": "paper",
+    "arrangement": "solo",
+    "pieces": [
+     {
+      "id": "page",
+      "asset": "V75",
+      "on": "",
+      "until": "five million dollars",
+      "role": "lead"
+     },
+     {
+      "id": "money",
+      "treatment": "stat",
+      "on": "five million dollars",
+      "opts": {
+       "kind": "counter",
+       "value": "$5M",
+       "tone": "orange",
+       "label": "to watch DeepMind"
+      }
+     }
+    ],
+    "camera": {
+     "move": "hold",
+     "stops": [
+      {
+       "on": "",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "paper page landing",
+      "on": "",
+      "dur": 0.4
+     }
+    ]
+   }
+  },
+  {
+   "n": 4,
+   "name": "Musk versus Page",
+   "line_ids": [
+    "L4"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V9",
+    "V83",
+    "V54"
+   ],
+   "purpose": "Set the personal grudge: Musk against his friend Larry Page, whose way of building AI he distrusted and who mocked his fears.",
+   "music": "change",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "page",
+      "text": "You're a specist",
+      "on": "called him a 'specist'"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "musk",
+      "asset": "V9",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "page",
+      "asset": "V83",
+      "on": "Larry Page",
+      "side": "right"
+     },
+     {
+      "id": "google",
+      "asset": "V54",
+      "on": "Google's boss",
+      "belongs": "page"
+     }
+    ],
+    "camera": {
+     "move": "tour",
+     "stops": [
+      {
+       "on": "Larry Page",
+       "aim": "face:Larry Page",
+       "zoom": 1.1
+      },
+      {
+       "on": "called him a",
+       "aim": "face:Elon Musk",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "impact",
+      "what": "sharp hit as the insult lands",
+      "on": "'specist'"
+     }
+    ]
+   }
+  },
+  {
+   "n": 5,
+   "name": "The last-minute try",
+   "line_ids": [
+    "L5"
+   ],
+   "treatment": "photo",
+   "asset_ids": [
+    "V61",
+    "V9",
+    "V80"
+   ],
+   "purpose": "Show the buyer closing in, then Musk himself moving to snatch the lab.",
+   "music": "hold",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "ground": "charcoal",
+    "style": "cutouts",
+    "arrangement": "lead_inset",
+    "pieces": [
+     {
+      "id": "sign",
+      "asset": "V61",
+      "fill": true,
+      "on": "",
+      "until": "Musk made a last-minute"
+     },
+     {
+      "id": "musk",
+      "asset": "V9",
+      "on": "Musk made a last-minute",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "lab",
+      "asset": "V80",
+      "on": "to buy it himself",
+      "belongs": "musk"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "last-minute attempt",
+       "aim": "face:Elon Musk",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "riser",
+      "what": "short tense rise",
+      "on": "last-minute attempt",
+      "dur": 1.2
+     }
+    ]
+   }
+  },
+  {
+   "n": 6,
+   "name": "Raising the money",
+   "line_ids": [
+    "L6"
+   ],
+   "treatment": "collage",
+   "asset_ids": [
+    "V9",
+    "V45",
+    "V87"
+   ],
+   "purpose": "Bring in Nosek as Musk's ally, and the newspaper report that the plan never got far.",
+   "music": "hold",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "ground": "kraft",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "pieces": [
+     {
+      "id": "musk",
+      "asset": "V9",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "luke",
+      "asset": "V45",
+      "on": "Luke Nosek",
+      "side": "right",
+      "until": "The Wall Street Journal"
+     },
+     {
+      "id": "wsj",
+      "asset": "V87",
+      "on": "The Wall Street Journal"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "never reached",
+       "aim": "face:Elon Musk",
+       "zoom": 1.1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "newspaper rustle",
+      "on": "The Wall Street Journal",
+      "dur": 0.6
+     }
+    ]
+   }
+  },
+  {
+   "n": 7,
+   "name": "The closet call",
+   "line_ids": [
+    "L7"
+   ],
+   "treatment": "tableau",
+   "asset_ids": [
+    "V84",
+    "V9",
+    "V29"
+   ],
+   "purpose": "The peak: rebuild the hour-long call as an openly composed cutout scene around the laptop and land Musk's warning about Larry.",
+   "music": "drop",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [
+     {
+      "on_piece": "musk",
+      "text": "AI shouldn't be Larry's to control",
+      "on": "The future of AI"
+     }
+    ],
+    "marks": [],
+    "arrows": [],
+    "ground": "V84",
+    "style": "cutouts",
+    "arrangement": "face_off",
+    "peak": true,
+    "pieces": [
+     {
+      "id": "musk",
+      "asset": "V9",
+      "on": "",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "demis",
+      "asset": "V29",
+      "on": "Skyped Hassabis",
+      "side": "right"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "The future of AI",
+       "aim": "face:Elon Musk",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "ambience",
+      "what": "muffled party through a closet door",
+      "on": "",
+      "dur": 7.1
+     }
+    ]
+   }
+  },
+  {
+   "n": 8,
+   "name": "Why Hassabis said no",
+   "line_ids": [
+    "L8"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "M3",
+    "M4",
+    "M2",
+    "V54",
+    "M5"
+   ],
+   "purpose": "Sketch the author's account of the decision: Hassabis turns from Musk to Google's computing power.",
+   "music": "change",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [
+     {
+      "kind": "cross",
+      "on_piece": "musk",
+      "on": "Musk down"
+     }
+    ],
+    "arrows": [
+     {
+      "from": "demis",
+      "to": "google",
+      "on": "for Google"
+     }
+    ],
+    "ground": "whiteboard",
+    "style": "cutouts",
+    "arrangement": "leads_to",
+    "pieces": [
+     {
+      "id": "mallaby",
+      "asset": "M3",
+      "on": "",
+      "until": "Hassabis turned"
+     },
+     {
+      "id": "demis",
+      "asset": "M4",
+      "on": "Hassabis turned"
+     },
+     {
+      "id": "musk",
+      "asset": "M2",
+      "on": "turned Musk down"
+     },
+     {
+      "id": "google",
+      "asset": "V54",
+      "on": "for Google"
+     },
+     {
+      "id": "servers",
+      "asset": "M5",
+      "on": "computing power"
+     }
+    ],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "computing power",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "marker squeaking on a whiteboard",
+      "on": "",
+      "dur": 1.2
+     }
+    ]
+   }
+  },
+  {
+   "n": 9,
+   "name": "Google wins, Musk turns",
+   "line_ids": [
+    "L9"
+   ],
+   "treatment": "collision",
+   "asset_ids": [
+    "V81",
+    "V9",
+    "V29"
+   ],
+   "purpose": "Google takes the lab, and Musk turns against the founder he had backed.",
+   "music": "hold",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [],
+    "arrows": [],
+    "ground": "V81",
+    "style": "cutouts",
+    "arrangement": "turned_away",
+    "pieces": [
+     {
+      "id": "musk",
+      "asset": "V9",
+      "on": "Musk turned against",
+      "role": "lead",
+      "side": "left"
+     },
+     {
+      "id": "demis",
+      "asset": "V29",
+      "on": "",
+      "side": "right"
+     }
+    ],
+    "camera": {
+     "move": "push",
+     "stops": [
+      {
+       "on": "still bitter",
+       "aim": "face:Elon Musk",
+       "zoom": 1.15
+      }
+     ]
+    },
+    "ground_tone": [
+     {
+      "on": "still bitter",
+      "to": 0.15
+     }
+    ],
+    "sounds": [
+     {
+      "kind": "impact",
+      "what": "low hit as the deal closes",
+      "on": "Google bought DeepMind"
+     }
+    ]
+   }
+  },
+  {
+   "n": 10,
+   "name": "Another way: OpenAI",
+   "line_ids": [
+    "L10"
+   ],
+   "treatment": "whiteboard",
+   "asset_ids": [
+    "M2",
+    "V54",
+    "M6"
+   ],
+   "purpose": "Land the reel: Musk's new plan against Google, made with Sam Altman.",
+   "music": "end",
+   "on_screen": null,
+   "blueprint": {
+    "labels": [],
+    "speech": [],
+    "marks": [
+     {
+      "kind": "cross",
+      "on_piece": "google",
+      "on": "another way"
+     }
+    ],
+    "arrows": [
+     {
+      "from": "musk",
+      "to": "openai",
+      "on": "co-founded OpenAI"
+     }
+    ],
+    "ground": "whiteboard",
+    "style": "cutouts",
+    "arrangement": "leads_to",
+    "pieces": [
+     {
+      "id": "musk",
+      "asset": "M2",
+      "on": ""
+     },
+     {
+      "id": "google",
+      "asset": "V54",
+      "on": "counter Google"
+     },
+     {
+      "id": "openai",
+      "note": "OpenAI",
+      "note_role": "figure",
+      "on": "co-founded OpenAI"
+     },
+     {
+      "id": "sam",
+      "asset": "M6",
+      "on": "Sam Altman"
+     }
+    ],
+    "camera": {
+     "move": "drift",
+     "stops": [
+      {
+       "on": "Sam Altman",
+       "aim": "whole",
+       "zoom": 1
+      }
+     ]
+    },
+    "sounds": [
+     {
+      "kind": "foley",
+      "what": "marker squeaking on a whiteboard",
+      "on": "co-founded OpenAI",
+      "dur": 1
+     }
+    ]
+   }
+  },
+  {
+   "n": 11,
+   "name": "Close",
+   "line_ids": [],
+   "treatment": "close",
+   "asset_ids": [],
+   "purpose": "The brand close with the question spoken over it.",
+   "music": "end",
+   "on_screen": null
+  }
+ ],
+ "lines_back": [],
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V65",
+    "on": "Elon Musk"
+   },
+   {
+    "asset": "V84",
+    "on": "party closet"
+   },
+   {
+    "asset": "V61",
+    "on": "stop Google"
+   },
+   {
+    "asset": "V80",
+    "on": "leading AI lab"
+   }
+  ],
+  "charged": "stop Google"
+ }
+}

@@ -72,6 +72,9 @@ qualitative reading of research output as acceptance.
   colours, sizes or shadows. Moving a page over only subtracts: no new UX without Lucas's yes.
   Add the file to `brand/guarded.txt` in the same change (`tests/brand-guard.test.ts` enforces it),
   and take before/after shots with `npm run brand:snap` (see the script header).
+  **Same or faster:** a migrated page must load no slower than before (JS, CSS, fonts, server time). Nothing new
+  on the page-load path; measure with a production build in a clean worktree (`perf/README.md`) and take old
+  CSS/fonts away as pages move. The overhaul is the chance to make the hub faster.
 - The `planning/` docs are the authoritative spec. Verbatim blocks (prompts, schemas, SQL
   patterns, thresholds, model IDs) are copied exactly. When docs conflict, the deeper spec
   wins (08/09/10 > 02–06). Settled decisions live in `planning/07-flags.md` — don't
@@ -89,5 +92,9 @@ qualitative reading of research output as acceptance.
   Carousels, Explainers, IG Stories) run on `helios-social-worker` instead:
   redeploy with `./scripts/gcp/deploy-social-worker.sh` (clock and contract:
   `docs/social-overnight.md`).
+- **Capability and look notes:** every making tool has a `capability.ts` beside its code, and
+  every pillar with its own look has a `<name>.look.ts` (registry `lib/capabilities/`). Changing what a
+  tool can make, how well, or its limits, or what a look is, what marks it or what breaks it,
+  means updating its note in the same change; a new tool or look gets a note. A hook reminds you.
 - **Prompt caching:** Prefer cache hits over paying full input on every lead.
   See the standing rule above and `docs/prompt-caching.md`.

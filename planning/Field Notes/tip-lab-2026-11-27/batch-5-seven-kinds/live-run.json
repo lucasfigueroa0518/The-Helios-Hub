@@ -1,0 +1,2060 @@
+{
+ "version": "field-notes-score@4",
+ "ranAt": "2026-11-28T18:23:55.604Z",
+ "scored": 131,
+ "usd": {
+  "jev": 0.023933574,
+  "claude": 0.6460999999999998
+ },
+ "tips": [
+  {
+   "id": "p1-t1",
+   "post": 1,
+   "scoreRank": 1,
+   "score": 0.8728571428571428,
+   "answers": {
+    "about_ai": 0.87,
+    "us_reader": 0.98,
+    "free_to_use": 0.98,
+    "maker_use": 0.71,
+    "value": 0.81,
+    "lesser_known": 0.87,
+    "concrete_result": 0.94,
+    "single_subject": 0.98,
+    "past_basics": 0.95,
+    "for_professional": 0.79,
+    "for_hobbyist": 0.84,
+    "for_personal": 0.2,
+    "for_builder": 0.83,
+    "new_enough": 0.94,
+    "leaf": 1,
+    "want": 0.4,
+    "tier": 0.96
+   },
+   "leaf": "skill",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/danielwh2/sprite-stacking",
+   "sourceTitle": "danielwh2/sprite-stacking",
+   "headline": "Turn four pixel art views into a spinning fake-3D sprite",
+   "body": "Hand your AI assistant top, side, front and back pixel art views, and the danielwh2/sprite-stacking add-on stacks flat layers into a sprite.",
+   "name": "danielwh2/sprite-stacking",
+   "tryIt": "Ask your agent: \"Make a rotatable pixel art car.\"",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the list of compatible tools and \"you can spin\" (restates the headline).",
+    "Slide 4 body: cut \"for one task\" and \"of a good result\" to get to about 30 words.",
+    "Slide 5 body: cut the list of assistants (the tryIt already names them).",
+    "Slide 2 and 3: left as is; already within caps and no deletion improves them.",
+    "slide 2 body: contains an exclamation mark"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p1-t2",
+   "post": 1,
+   "scoreRank": 2,
+   "score": 0.8523809523809524,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.96,
+    "free_to_use": 0.98,
+    "maker_use": 0.84,
+    "value": 0.74,
+    "lesser_known": 0.78,
+    "concrete_result": 0.84,
+    "single_subject": 0.98,
+    "past_basics": 0.95,
+    "for_professional": 0.87,
+    "for_hobbyist": 0.7,
+    "for_personal": 0.58,
+    "for_builder": 0.85,
+    "new_enough": 0.95,
+    "leaf": 1,
+    "want": 0.99,
+    "tier": 0.92
+   },
+   "leaf": "skill",
+   "want": "better",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/dodaios/ste80-humanizer",
+   "sourceTitle": "Dodaios/ste80-humanizer",
+   "headline": "Make AI-written text read like a careful person wrote it",
+   "body": "Dodaios/ste80-humanizer is an add-on for AI assistants. It strips 26 chatbot habits like \"Great question!\", then rewrites the text in short, one-idea sentences without changing what it says.",
+   "name": "Dodaios/ste80-humanizer",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the list of compatible tools and \"you can spin\" (restates the headline).",
+    "Slide 4 body: cut \"for one task\" and \"of a good result\" to get to about 30 words.",
+    "Slide 5 body: cut the list of assistants (the tryIt already names them).",
+    "Slide 2 and 3: left as is; already within caps and no deletion improves them.",
+    "slide 2 body: contains an exclamation mark"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p1-t3",
+   "post": 1,
+   "scoreRank": 3,
+   "score": 0.8500000000000001,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.94,
+    "free_to_use": 0.97,
+    "maker_use": 0.92,
+    "value": 0.73,
+    "lesser_known": 0.89,
+    "concrete_result": 0.69,
+    "single_subject": 0.96,
+    "past_basics": 0.86,
+    "for_professional": 0.84,
+    "for_hobbyist": 0.85,
+    "for_personal": 0.37,
+    "for_builder": 0.86,
+    "new_enough": 0.95,
+    "leaf": 0.9,
+    "want": 0.34,
+    "tier": 0.92
+   },
+   "leaf": "repo_free_alternative",
+   "want": "cheaper",
+   "tier": "higher",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/nexu-io/openmotion",
+   "sourceTitle": "nexu-io/openmotion",
+   "headline": "A free, open-source alternative to CapCut and Claude Motion",
+   "body": "Upload a reference video or paste a social video link, and nexu-io/openmotion rebuilds it with your brand kit as editable motion graphics. Export MP4s for YouTube, Reels and TikTok.",
+   "name": "nexu-io/openmotion",
+   "tryIt": "Use OpenMotion to connect Cloud MCP, then help me make a video.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the list of compatible tools and \"you can spin\" (restates the headline).",
+    "Slide 4 body: cut \"for one task\" and \"of a good result\" to get to about 30 words.",
+    "Slide 5 body: cut the list of assistants (the tryIt already names them).",
+    "Slide 2 and 3: left as is; already within caps and no deletion improves them.",
+    "slide 2 body: contains an exclamation mark"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p1-t4",
+   "post": 1,
+   "scoreRank": 4,
+   "score": 0.7728571428571429,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.96,
+    "free_to_use": 0.74,
+    "maker_use": 0.87,
+    "value": 0.83,
+    "lesser_known": 0.41,
+    "concrete_result": 0.94,
+    "single_subject": 0.84,
+    "past_basics": 0.92,
+    "for_professional": 0.93,
+    "for_hobbyist": 0.67,
+    "for_personal": 0.75,
+    "for_builder": 0.84,
+    "new_enough": 0.69,
+    "leaf": 0.33,
+    "want": 1,
+    "tier": 0.96
+   },
+   "leaf": "llm_app_feature",
+   "want": "better",
+   "tier": "middle",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-270",
+   "sourceTitle": "How to Create Reliable AI Skills: 3 Essential Tips",
+   "headline": "Add 3 things so your AI Skill gives consistent results",
+   "body": "A Skill is a set of reusable instructions your AI follows. Jeff Su says each one needs an output template, clear rules for when to run, and a worked example.",
+   "name": "Reliable AI Skills: 3 Essential Tips",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the list of compatible tools and \"you can spin\" (restates the headline).",
+    "Slide 4 body: cut \"for one task\" and \"of a good result\" to get to about 30 words.",
+    "Slide 5 body: cut the list of assistants (the tryIt already names them).",
+    "Slide 2 and 3: left as is; already within caps and no deletion improves them.",
+    "slide 2 body: contains an exclamation mark"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p1-t5",
+   "post": 1,
+   "scoreRank": 5,
+   "score": 0.7709523809523811,
+   "answers": {
+    "about_ai": 0.96,
+    "us_reader": 0.95,
+    "free_to_use": 0.97,
+    "maker_use": 0.31,
+    "value": 0.76,
+    "lesser_known": 0.87,
+    "concrete_result": 0.87,
+    "single_subject": 0.95,
+    "past_basics": 0.88,
+    "for_professional": 0.75,
+    "for_hobbyist": 0.81,
+    "for_personal": 0.3,
+    "for_builder": 0.9,
+    "new_enough": 0.95,
+    "leaf": 0.99,
+    "want": 0.44,
+    "tier": 0.88
+   },
+   "leaf": "repo_mcp",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/atilaahmettaner/tradingview-mcp",
+   "sourceTitle": "atilaahmettaner/tradingview-mcp",
+   "headline": "Ask your AI for a market brief in one prompt",
+   "body": "Plug 39 market tools into AI assistants with atilaahmettaner/tradingview-mcp, covering stocks, crypto, forex and futures. Self-hosting is free; hosted from $9 a month.",
+   "name": "atilaahmettaner/tradingview-mcp",
+   "tryIt": "In Claude, Cursor or Grok, add `https://mcp.tradingmcp.ai/mcp` as a connector and sign in, then ask \"give me this morning's market brief\"",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1 body: cut the list of compatible tools and \"you can spin\" (restates the headline).",
+    "Slide 4 body: cut \"for one task\" and \"of a good result\" to get to about 30 words.",
+    "Slide 5 body: cut the list of assistants (the tryIt already names them).",
+    "Slide 2 and 3: left as is; already within caps and no deletion improves them.",
+    "slide 2 body: contains an exclamation mark"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t1",
+   "post": 2,
+   "scoreRank": 6,
+   "score": 0.7652380952380953,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.96,
+    "free_to_use": 0.65,
+    "maker_use": 0.91,
+    "value": 0.8,
+    "lesser_known": 0.55,
+    "concrete_result": 0.92,
+    "single_subject": 0.88,
+    "past_basics": 0.92,
+    "for_professional": 0.93,
+    "for_hobbyist": 0.78,
+    "for_personal": 0.57,
+    "for_builder": 0.74,
+    "new_enough": 0.71,
+    "leaf": 0.5,
+    "want": 0.61,
+    "tier": 0.14
+   },
+   "leaf": "technique",
+   "want": "faster",
+   "tier": "middle",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/notion-ai-workflow-guide",
+   "sourceTitle": "Notion + AI: Manage Your Workspace with ChatGPT and Claude",
+   "headline": "Teach your AI once how you organize Notion",
+   "body": "Your AI reads a written rulebook in every new chat, so you stop re-explaining how you like tasks, notes and projects set up in Notion.",
+   "name": "Notion preferences starter kit",
+   "tryIt": "Download the starter Google Doc as a Markdown file. Move it into a folder called “`Notion Ops`.” Connect Notion to your AI assistant and give it access to that folder.",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut the ChatGPT/Claude compatibility sentence as non-essential.",
+    "p2-t2: cut the receipts-and-papers sentence, a side feature.",
+    "p2-t3: cut the list of example agents, which was setup.",
+    "p2-t4: cut 'Change it once.' because it repeats the headline.",
+    "p2-t5: no cuts; the body is already short and each part carries value.",
+    "p2-t1 tryIt: kept whole; every step is needed."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t2",
+   "post": 2,
+   "scoreRank": 7,
+   "score": 0.7533333333333333,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.97,
+    "free_to_use": 0.98,
+    "maker_use": 0.42,
+    "value": 0.83,
+    "lesser_known": 0.9,
+    "concrete_result": 0.56,
+    "single_subject": 0.96,
+    "past_basics": 0.95,
+    "for_professional": 0.88,
+    "for_hobbyist": 0.84,
+    "for_personal": 0.6,
+    "for_builder": 0.88,
+    "new_enough": 0.96,
+    "leaf": 0.98,
+    "want": 0.98,
+    "tier": 0.98
+   },
+   "leaf": "repo_mcp",
+   "want": "better",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/gogoymh/auto-ontology-mcp",
+   "sourceTitle": "gogoymh/auto-ontology-mcp",
+   "headline": "Get database answers your AI has checked first",
+   "body": "Claude, ChatGPT and other assistants can use gogoymh/auto-ontology-mcp to check the database queries they write before answering. No API key needed.",
+   "name": "gogoymh/auto-ontology-mcp",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut the ChatGPT/Claude compatibility sentence as non-essential.",
+    "p2-t2: cut the receipts-and-papers sentence, a side feature.",
+    "p2-t3: cut the list of example agents, which was setup.",
+    "p2-t4: cut 'Change it once.' because it repeats the headline.",
+    "p2-t5: no cuts; the body is already short and each part carries value.",
+    "p2-t1 tryIt: kept whole; every step is needed."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t3",
+   "post": 2,
+   "scoreRank": 8,
+   "score": 0.7528571428571429,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.93,
+    "free_to_use": 0.98,
+    "maker_use": 0.28,
+    "value": 0.78,
+    "lesser_known": 0.83,
+    "concrete_result": 0.8,
+    "single_subject": 0.97,
+    "past_basics": 0.86,
+    "for_professional": 0.9,
+    "for_hobbyist": 0.81,
+    "for_personal": 0.41,
+    "for_builder": 0.85,
+    "new_enough": 0.95,
+    "leaf": 0.97,
+    "want": 0.4,
+    "tier": 0.92
+   },
+   "leaf": "skill",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/tt-a1i/archify",
+   "sourceTitle": "tt-a1i/archify",
+   "headline": "Turn any idea or plan into an interactive diagram",
+   "body": "Tell your AI agent your idea or plan. tt-a1i/archify, free and open source, turns it into an interactive page you can explore and share. 130K+ installs.",
+   "name": "tt-a1i/archify",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut the ChatGPT/Claude compatibility sentence as non-essential.",
+    "p2-t2: cut the receipts-and-papers sentence, a side feature.",
+    "p2-t3: cut the list of example agents, which was setup.",
+    "p2-t4: cut 'Change it once.' because it repeats the headline.",
+    "p2-t5: no cuts; the body is already short and each part carries value.",
+    "p2-t1 tryIt: kept whole; every step is needed."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t4",
+   "post": 2,
+   "scoreRank": 9,
+   "score": 0.7461904761904761,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.95,
+    "free_to_use": 0.61,
+    "maker_use": 0.88,
+    "value": 0.84,
+    "lesser_known": 0.51,
+    "concrete_result": 0.9,
+    "single_subject": 0.84,
+    "past_basics": 0.91,
+    "for_professional": 0.93,
+    "for_hobbyist": 0.63,
+    "for_personal": 0.7,
+    "for_builder": 0.89,
+    "new_enough": 0.95,
+    "leaf": 0.31,
+    "want": 0.99,
+    "tier": 0.3
+   },
+   "leaf": "technique",
+   "want": "faster",
+   "tier": "middle",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-273",
+   "sourceTitle": "How to Reuse Instructions Across AI Skills",
+   "headline": "Update one file and every AI Skill follows it",
+   "body": "A Skill is a set of reusable instructions your AI follows for one task. Put shared rules, like your writing style, in one text file and tell each Skill to read it.",
+   "name": "Reuse Instructions Across AI Skills",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut the ChatGPT/Claude compatibility sentence as non-essential.",
+    "p2-t2: cut the receipts-and-papers sentence, a side feature.",
+    "p2-t3: cut the list of example agents, which was setup.",
+    "p2-t4: cut 'Change it once.' because it repeats the headline.",
+    "p2-t5: no cuts; the body is already short and each part carries value.",
+    "p2-t1 tryIt: kept whole; every step is needed."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p2-t5",
+   "post": 2,
+   "scoreRank": 10,
+   "score": 0.7257142857142856,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.93,
+    "free_to_use": 0.95,
+    "maker_use": 0.93,
+    "value": 0.58,
+    "lesser_known": 0.74,
+    "concrete_result": 0.32,
+    "single_subject": 0.95,
+    "past_basics": 0.64,
+    "for_professional": 0.87,
+    "for_hobbyist": 0.8,
+    "for_personal": 0.69,
+    "for_builder": 0.79,
+    "new_enough": 0.95,
+    "leaf": 0.92,
+    "want": 0.35,
+    "tier": 0.26
+   },
+   "leaf": "repo_free_alternative",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/debpalash/voicestudio",
+   "sourceTitle": "debpalash/VoiceStudio",
+   "headline": "Clone voices and dub videos in 646 languages",
+   "body": "Runs fully on your own device. debpalash/VoiceStudio is an open-source alternative to ElevenLabs that also designs voices, dictates, transcribes speech and creates audiobooks.",
+   "name": "debpalash/VoiceStudio",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p2-t1: cut the ChatGPT/Claude compatibility sentence as non-essential.",
+    "p2-t2: cut the receipts-and-papers sentence, a side feature.",
+    "p2-t3: cut the list of example agents, which was setup.",
+    "p2-t4: cut 'Change it once.' because it repeats the headline.",
+    "p2-t5: no cuts; the body is already short and each part carries value.",
+    "p2-t1 tryIt: kept whole; every step is needed."
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t1",
+   "post": 3,
+   "scoreRank": 11,
+   "score": 0.7166666666666667,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.94,
+    "free_to_use": 0.73,
+    "maker_use": 0.7,
+    "value": 0.78,
+    "lesser_known": 0.61,
+    "concrete_result": 0.73,
+    "single_subject": 0.88,
+    "past_basics": 0.93,
+    "for_professional": 0.89,
+    "for_hobbyist": 0.73,
+    "for_personal": 0.63,
+    "for_builder": 0.82,
+    "new_enough": 0.53,
+    "leaf": 0.84,
+    "want": 0.96,
+    "tier": 0.42
+   },
+   "leaf": "skill",
+   "want": "better",
+   "tier": "higher",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data",
+   "sourceTitle": "Every AI Mistake Is Free Data. Most People Throw It Away",
+   "headline": "Your corrections to AI show which mistakes keep repeating",
+   "body": "The /find-repeats skill scans your past messages, finds corrections you keep repeating and returns 3 ready-to-paste rule changes. It edits none of your files. Get it via the Prosper newsletter.",
+   "name": "/find-repeats",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1: cut 'to your AI' from body (redundant).",
+    "Slide 2: cut 'plain text' from body to tighten.",
+    "Slide 3: cut 'like Claude Code or Codex' example list from body.",
+    "Slide 4: cut the quarantine/approval sentence, which restated the headline.",
+    "Slide 5: cut 'open-source' and the 'Codex, Cursor' names from the body to shorten the list.",
+    "No field was left over its cap.",
+    "slide 2 headline is 11 words, cap 10",
+    "slide 3 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t2",
+   "post": 3,
+   "scoreRank": 12,
+   "score": 0.7119047619047619,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.98,
+    "free_to_use": 0.97,
+    "maker_use": 0.04,
+    "value": 0.75,
+    "lesser_known": 0.91,
+    "concrete_result": 0.81,
+    "single_subject": 0.92,
+    "past_basics": 0.96,
+    "for_professional": 0.92,
+    "for_hobbyist": 0.81,
+    "for_personal": 0.16,
+    "for_builder": 0.87,
+    "new_enough": 0.97,
+    "leaf": 0.5,
+    "want": 0.92,
+    "tier": 0.98
+   },
+   "leaf": "skill",
+   "want": "better",
+   "tier": "higher",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/boshu2/agentops",
+   "sourceTitle": "boshu2/agentops",
+   "headline": "Give your coding AI a plan step and a separate reviewer",
+   "body": "boshu2/agentops is a kit of files that teach a coding AI habits like planning first and getting a fresh review. Measured with Claude Code; also installs in Codex and Cursor, where it's untested.",
+   "name": "boshu2/agentops",
+   "tryIt": "`npx skills@latest add boshu2/agentops -g -a cursor opencode -y`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1: cut 'to your AI' from body (redundant).",
+    "Slide 2: cut 'plain text' from body to tighten.",
+    "Slide 3: cut 'like Claude Code or Codex' example list from body.",
+    "Slide 4: cut the quarantine/approval sentence, which restated the headline.",
+    "Slide 5: cut 'open-source' and the 'Codex, Cursor' names from the body to shorten the list.",
+    "No field was left over its cap.",
+    "slide 2 headline is 11 words, cap 10",
+    "slide 3 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t3",
+   "post": 3,
+   "scoreRank": 13,
+   "score": 0.7114285714285714,
+   "answers": {
+    "about_ai": 0.94,
+    "us_reader": 0.98,
+    "free_to_use": 0.94,
+    "maker_use": 0.03,
+    "value": 0.83,
+    "lesser_known": 0.86,
+    "concrete_result": 0.82,
+    "single_subject": 0.98,
+    "past_basics": 0.96,
+    "for_professional": 0.93,
+    "for_hobbyist": 0.84,
+    "for_personal": 0.15,
+    "for_builder": 0.9,
+    "new_enough": 0.96,
+    "leaf": 0.99,
+    "want": 0.3,
+    "tier": 0.98
+   },
+   "leaf": "repo_mcp",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/bvisible/mcp-ssh-manager",
+   "sourceTitle": "bvisible/mcp-ssh-manager",
+   "headline": "Let AI do server work while you watch and say no",
+   "body": "With bvisible/mcp-ssh-manager, assistants can run commands and move files on your servers, with your approval and a live record of everything. Desktop app for Mac, Windows and Linux.",
+   "name": "bvisible/mcp-ssh-manager",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1: cut 'to your AI' from body (redundant).",
+    "Slide 2: cut 'plain text' from body to tighten.",
+    "Slide 3: cut 'like Claude Code or Codex' example list from body.",
+    "Slide 4: cut the quarantine/approval sentence, which restated the headline.",
+    "Slide 5: cut 'open-source' and the 'Codex, Cursor' names from the body to shorten the list.",
+    "No field was left over its cap.",
+    "slide 2 headline is 11 words, cap 10",
+    "slide 3 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t4",
+   "post": 3,
+   "scoreRank": 14,
+   "score": 0.7071428571428571,
+   "answers": {
+    "about_ai": 0.96,
+    "us_reader": 0.96,
+    "free_to_use": 0.94,
+    "maker_use": 0.08,
+    "value": 0.74,
+    "lesser_known": 0.87,
+    "concrete_result": 0.83,
+    "single_subject": 0.96,
+    "past_basics": 0.94,
+    "for_professional": 0.82,
+    "for_hobbyist": 0.78,
+    "for_personal": 0.22,
+    "for_builder": 0.85,
+    "new_enough": 0.96,
+    "leaf": 0.92,
+    "want": 0.74,
+    "tier": 0.98
+   },
+   "leaf": "repo_mcp",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/smart-mcp-proxy/mcpproxy-go",
+   "sourceTitle": "smart-mcp-proxy/mcpproxy-go",
+   "headline": "New AI tool connections stay locked until you approve them",
+   "body": "smart-mcp-proxy/mcpproxy-go sits between your AI agent and its add-on tools. One program runs on Mac, Windows and Linux, with a web dashboard built in.",
+   "name": "smart-mcp-proxy/mcpproxy-go",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1: cut 'to your AI' from body (redundant).",
+    "Slide 2: cut 'plain text' from body to tighten.",
+    "Slide 3: cut 'like Claude Code or Codex' example list from body.",
+    "Slide 4: cut the quarantine/approval sentence, which restated the headline.",
+    "Slide 5: cut 'open-source' and the 'Codex, Cursor' names from the body to shorten the list.",
+    "No field was left over its cap.",
+    "slide 2 headline is 11 words, cap 10",
+    "slide 3 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p3-t5",
+   "post": 3,
+   "scoreRank": 15,
+   "score": 0.7066666666666667,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.97,
+    "free_to_use": 0.97,
+    "maker_use": 0.04,
+    "value": 0.82,
+    "lesser_known": 0.9,
+    "concrete_result": 0.72,
+    "single_subject": 0.93,
+    "past_basics": 0.96,
+    "for_professional": 0.93,
+    "for_hobbyist": 0.85,
+    "for_personal": 0.26,
+    "for_builder": 0.88,
+    "new_enough": 0.97,
+    "leaf": 0.79,
+    "want": 0.91,
+    "tier": 0.98
+   },
+   "leaf": "skill",
+   "want": "better",
+   "tier": "higher",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/sno-ai/sno-station-skills",
+   "sourceTitle": "sno-ai/sno-station-skills",
+   "headline": "A second AI from another company reviews your AI's code",
+   "body": "sno-ai/sno-station-skills is a set of skills for Claude Code and Hermes Agent. They also hand work over before a usage limit hits and propose new rules nightly for you to approve.",
+   "name": "sno-ai/sno-station-skills",
+   "tryIt": "`peer-review this`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "Slide 1: cut 'to your AI' from body (redundant).",
+    "Slide 2: cut 'plain text' from body to tighten.",
+    "Slide 3: cut 'like Claude Code or Codex' example list from body.",
+    "Slide 4: cut the quarantine/approval sentence, which restated the headline.",
+    "Slide 5: cut 'open-source' and the 'Codex, Cursor' names from the body to shorten the list.",
+    "No field was left over its cap.",
+    "slide 2 headline is 11 words, cap 10",
+    "slide 3 headline is 11 words, cap 10"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t1",
+   "post": 4,
+   "scoreRank": 16,
+   "score": 0.7061904761904763,
+   "answers": {
+    "about_ai": 0.76,
+    "us_reader": 0.91,
+    "free_to_use": 0.98,
+    "maker_use": 0.02,
+    "value": 0.75,
+    "lesser_known": 0.85,
+    "concrete_result": 0.83,
+    "single_subject": 0.96,
+    "past_basics": 0.84,
+    "for_professional": 0.82,
+    "for_hobbyist": 0.74,
+    "for_personal": 0.14,
+    "for_builder": 0.83,
+    "new_enough": 0.96,
+    "leaf": 0.99,
+    "want": 0.92,
+    "tier": 1
+   },
+   "leaf": "repo_free_alternative",
+   "want": "cheaper",
+   "tier": "higher",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/melgarafael/deskcommcrm",
+   "sourceTitle": "melgarafael/DeskcommCRM",
+   "headline": "Open-source WhatsApp sales tool with no monthly fee",
+   "body": "On GitHub, melgarafael/DeskcommCRM lets AI agents answer, qualify and sell to customers on WhatsApp from a system on your own server.",
+   "name": "melgarafael/DeskcommCRM",
+   "tryIt": "clone o repo e rode `bash hostgator-setup-kit/comecar.sh`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p4-t1: cut the closing sentence naming competitors the reader won't know.",
+    "p4-t2: cut 'free, open source' as filler.",
+    "p4-t3: cut 'inside DeepSeek Harness' from body; the headline already says it.",
+    "p4-t4: cut 'is free and open source. It' as filler; the name now leads the sentence.",
+    "p4-t5: left unchanged; every part carries the how or the value.",
+    "slide 3 body: marketing wording (\"unlock\")"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t2",
+   "post": 4,
+   "scoreRank": 17,
+   "score": 0.7004761904761905,
+   "answers": {
+    "about_ai": 0.98,
+    "us_reader": 0.97,
+    "free_to_use": 0.98,
+    "maker_use": 0.24,
+    "value": 0.83,
+    "lesser_known": 0.89,
+    "concrete_result": 0.47,
+    "single_subject": 0.98,
+    "past_basics": 0.94,
+    "for_professional": 0.88,
+    "for_hobbyist": 0.89,
+    "for_personal": 0.8,
+    "for_builder": 0.88,
+    "new_enough": 0.97,
+    "leaf": 0.51,
+    "want": 0.94,
+    "tier": 0.92
+   },
+   "leaf": "repo_mcp",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/diygod/pinky",
+   "sourceTitle": "DIYgod/pinky",
+   "headline": "Let AI use your phone while you approve risky steps",
+   "body": "This app, DIYgod/pinky, lets an AI assistant operate a real iPhone or Android phone from your computer. Payments wait for your click, and banking apps are off-limits by default.",
+   "name": "DIYgod/pinky",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p4-t1: cut the closing sentence naming competitors the reader won't know.",
+    "p4-t2: cut 'free, open source' as filler.",
+    "p4-t3: cut 'inside DeepSeek Harness' from body; the headline already says it.",
+    "p4-t4: cut 'is free and open source. It' as filler; the name now leads the sentence.",
+    "p4-t5: left unchanged; every part carries the how or the value.",
+    "slide 3 body: marketing wording (\"unlock\")"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t3",
+   "post": 4,
+   "scoreRank": 18,
+   "score": 0.6771428571428572,
+   "answers": {
+    "about_ai": 0.99,
+    "us_reader": 0.86,
+    "free_to_use": 0.64,
+    "maker_use": 0.31,
+    "value": 0.77,
+    "lesser_known": 0.86,
+    "concrete_result": 0.87,
+    "single_subject": 0.95,
+    "past_basics": 0.93,
+    "for_professional": 0.84,
+    "for_hobbyist": 0.83,
+    "for_personal": 0.54,
+    "for_builder": 0.76,
+    "new_enough": 0.95,
+    "leaf": 0.36,
+    "want": 0.61,
+    "tier": 0.9
+   },
+   "leaf": "repo_mcp",
+   "want": "newly_possible",
+   "tier": "higher",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/wsl043/dsh-codex-subscription",
+   "sourceTitle": "WSL043/dsh-codex-subscription",
+   "headline": "Your ChatGPT subscription now works inside DeepSeek Harness",
+   "body": "Sign in with ChatGPT Plus or Pro and the plugin WSL043/dsh-codex-subscription unlocks GPT-6 and Codex models, web search and image creation, with no separate OpenAI key.",
+   "name": "WSL043/dsh-codex-subscription",
+   "tryIt": "打开 DSH 的 插件 → 添加插件，在 包名或地址 输入框中粘贴 `dsh-codex-subscription`，点击 安装",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p4-t1: cut the closing sentence naming competitors the reader won't know.",
+    "p4-t2: cut 'free, open source' as filler.",
+    "p4-t3: cut 'inside DeepSeek Harness' from body; the headline already says it.",
+    "p4-t4: cut 'is free and open source. It' as filler; the name now leads the sentence.",
+    "p4-t5: left unchanged; every part carries the how or the value.",
+    "slide 3 body: marketing wording (\"unlock\")"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t4",
+   "post": 4,
+   "scoreRank": 19,
+   "score": 0.6652380952380952,
+   "answers": {
+    "about_ai": 0.94,
+    "us_reader": 0.96,
+    "free_to_use": 0.98,
+    "maker_use": 0.04,
+    "value": 0.74,
+    "lesser_known": 0.87,
+    "concrete_result": 0.59,
+    "single_subject": 0.97,
+    "past_basics": 0.88,
+    "for_professional": 0.86,
+    "for_hobbyist": 0.84,
+    "for_personal": 0.12,
+    "for_builder": 0.82,
+    "new_enough": 0.95,
+    "leaf": 0.65,
+    "want": 0.46,
+    "tier": 0.98
+   },
+   "leaf": "skill",
+   "want": "faster",
+   "tier": "higher",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/erkamyaman/rust-anything",
+   "sourceTitle": "erkamyaman/rust-anything",
+   "headline": "Rewrite an app in another language, checked at every step",
+   "body": "erkamyaman/rust-anything guides your AI coding assistant to rewrite an app in the Rust language piece by piece, checking each piece against the original.",
+   "name": "erkamyaman/rust-anything",
+   "tryIt": "",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p4-t1: cut the closing sentence naming competitors the reader won't know.",
+    "p4-t2: cut 'free, open source' as filler.",
+    "p4-t3: cut 'inside DeepSeek Harness' from body; the headline already says it.",
+    "p4-t4: cut 'is free and open source. It' as filler; the name now leads the sentence.",
+    "p4-t5: left unchanged; every part carries the how or the value.",
+    "slide 3 body: marketing wording (\"unlock\")"
+   ],
+   "postError": null
+  },
+  {
+   "id": "p4-t5",
+   "post": 4,
+   "scoreRank": 20,
+   "score": 0.6599999999999999,
+   "answers": {
+    "about_ai": 0.96,
+    "us_reader": 0.97,
+    "free_to_use": 0.94,
+    "maker_use": 0.04,
+    "value": 0.82,
+    "lesser_known": 0.94,
+    "concrete_result": 0.49,
+    "single_subject": 0.98,
+    "past_basics": 0.96,
+    "for_professional": 0.86,
+    "for_hobbyist": 0.78,
+    "for_personal": 0.11,
+    "for_builder": 0.89,
+    "new_enough": 0.98,
+    "leaf": 0.7,
+    "want": 0.59,
+    "tier": 0.98
+   },
+   "leaf": "repo_mcp",
+   "want": "cheaper",
+   "tier": "higher",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/redhat-et/ripwire",
+   "sourceTitle": "redhat-et/ripwire",
+   "headline": "Make your AI coding assistant read less and cost less",
+   "body": "Give your AI coding assistant a map of a project with redhat-et/ripwire, so it finds code without reading everything. Its field report says it roughly halved research costs on one big job.",
+   "name": "redhat-et/ripwire",
+   "tryIt": "Start each coding session by telling your agent: `Use ripwire on this repo.`",
+   "outcome": "slide",
+   "missing": null,
+   "dropped": null,
+   "postNotes": [
+    "p4-t1: cut the closing sentence naming competitors the reader won't know.",
+    "p4-t2: cut 'free, open source' as filler.",
+    "p4-t3: cut 'inside DeepSeek Harness' from body; the headline already says it.",
+    "p4-t4: cut 'is free and open source. It' as filler; the name now leads the sentence.",
+    "p4-t5: left unchanged; every part carries the how or the value.",
+    "slide 3 body: marketing wording (\"unlock\")"
+   ],
+   "postError": null
+  }
+ ],
+ "topUnpicked": [
+  {
+   "scoreRank": 21,
+   "score": 0.651904761904762,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/deadinternetstudios/100x-engineer-skill",
+   "title": "DeadInternetStudios/100x-engineer-skill"
+  },
+  {
+   "scoreRank": 22,
+   "score": 0.6285714285714286,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/jgravelle/jcodemunch-mcp",
+   "title": "jgravelle/jcodemunch-mcp"
+  },
+  {
+   "scoreRank": 23,
+   "score": 0.6233333333333333,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Gemini app release notes",
+   "sourceUrl": "https://gemini.google/release-notes#2026-11-17",
+   "title": "Gemini app release notes: 2026.11.17"
+  },
+  {
+   "scoreRank": 24,
+   "score": 0.6204761904761905,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/aiskillstore/marketplace",
+   "title": "aiskillstore/marketplace"
+  },
+  {
+   "scoreRank": 25,
+   "score": 0.5766666666666668,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/10/edit-entire-presentations-with-gemini-in-Google-Slides.html",
+   "title": "Edit entire presentations with Gemini in Google Slides"
+  },
+  {
+   "scoreRank": 26,
+   "score": 0.5757142857142857,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/hesreallyhim/awesome-claude-code",
+   "title": "hesreallyhim/awesome-claude-code"
+  },
+  {
+   "scoreRank": 27,
+   "score": 0.5571428571428572,
+   "leaf": "skill",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/build-once-run-on-any-agent-a-practical-guide-to-agent-skills",
+   "title": "Build once, run on any agent: A practical guide to agent skills"
+  },
+  {
+   "scoreRank": 28,
+   "score": 0.5280952380952381,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/products-and-platforms/products/search/google-search-personal-intelligence-apps",
+   "title": "A more tailored Google Search that’s uniquely yours"
+  },
+  {
+   "scoreRank": 29,
+   "score": 0.51,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/install-as-app",
+   "title": "Turn artifacts into Mac and Windows apps"
+  },
+  {
+   "scoreRank": 30,
+   "score": 0.508095238095238,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/get-actionable-insights-with-gemini-in-Google-Forms.html",
+   "title": "Get actionable insights with Gemini in Google Forms"
+  },
+  {
+   "scoreRank": 31,
+   "score": 0.5061904761904763,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/claude-code-mods-live",
+   "title": "Now You Can Change Claude Code's UI With Mods [VIDEO]"
+  },
+  {
+   "scoreRank": 32,
+   "score": 0.4976190476190477,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/innovation-and-ai/products/gemini-app/gemini-canvas-tasks",
+   "title": "Here are 4 things you didn’t know you could do with Gemini Canvas."
+  },
+  {
+   "scoreRank": 33,
+   "score": 0.46619047619047616,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Gemini app release notes",
+   "sourceUrl": "https://gemini.google/release-notes#2026-11-19",
+   "title": "Gemini app release notes: 2026.11.19"
+  },
+  {
+   "scoreRank": 34,
+   "score": 0.4628571428571428,
+   "leaf": "technique",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/find-problems-worth-solving-selling-claude-prompts",
+   "title": "4 Ways to Find Problems Worth Solving and Selling (feat. Claude)"
+  },
+  {
+   "scoreRank": 35,
+   "score": 0.46190476190476193,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/how-to-continue-a-github-copilot-app-session-in-vs-code",
+   "title": "How to continue a GitHub Copilot app session in VS Code"
+  },
+  {
+   "scoreRank": 36,
+   "score": 0.46095238095238095,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/what-to-use-ai-for",
+   "title": "Everyone says be more ambitious with AI. Ambitious about what? Pick one thing to try this week with 4 prompts, then see "
+  },
+  {
+   "scoreRank": 37,
+   "score": 0.4495238095238095,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/expanding-gemini-in-gmail-to-more-Google-Workspace-users.html",
+   "title": "Expanding Gemini in Gmail to more Google Workspace users"
+  },
+  {
+   "scoreRank": 38,
+   "score": 0.43428571428571433,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_2d03630102",
+   "title": "Claude apps release notes: November 12, 2026"
+  },
+  {
+   "scoreRank": 39,
+   "score": 0.4314285714285714,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_21ad83d886",
+   "title": "Claude apps release notes: November 24, 2026"
+  },
+  {
+   "scoreRank": 40,
+   "score": 0.4307142857142857,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/wuyoscar/aisafetyhot",
+   "title": "wuyoscar/AISafetyHot"
+  }
+ ],
+ "cappedRulesWouldPick": [
+  "https://github.com/danielwh2/sprite-stacking",
+  "https://github.com/dodaios/ste80-humanizer",
+  "https://github.com/nexu-io/openmotion",
+  "https://jeffsu.org/newsletter-270",
+  "https://jeffsu.org/notion-ai-workflow-guide",
+  "https://jeffsu.org/newsletter-273",
+  "https://github.com/atilaahmettaner/tradingview-mcp",
+  "https://github.com/gogoymh/auto-ontology-mcp",
+  "https://github.com/tt-a1i/archify",
+  "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data",
+  "https://github.com/debpalash/voicestudio",
+  "https://github.com/boshu2/agentops",
+  "https://github.com/bvisible/mcp-ssh-manager",
+  "https://github.com/sno-ai/sno-station-skills",
+  "https://gemini.google/release-notes#2026-11-17",
+  "https://github.com/smart-mcp-proxy/mcpproxy-go",
+  "https://github.com/melgarafael/deskcommcrm",
+  "https://github.com/erkamyaman/rust-anything",
+  "https://github.com/deadinternetstudios/100x-engineer-skill",
+  "https://workspaceupdates.googleblog.com/2026/10/edit-entire-presentations-with-gemini-in-Google-Slides.html"
+ ],
+ "cappedOverlap": 17,
+ "allScored": [
+  {
+   "score": 0.8728571428571428,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/danielwh2/sprite-stacking",
+   "title": "danielwh2/sprite-stacking"
+  },
+  {
+   "score": 0.8523809523809524,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/dodaios/ste80-humanizer",
+   "title": "Dodaios/ste80-humanizer"
+  },
+  {
+   "score": 0.8500000000000001,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/nexu-io/openmotion",
+   "title": "nexu-io/openmotion"
+  },
+  {
+   "score": 0.7728571428571429,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-270",
+   "title": "How to Create Reliable AI Skills: 3 Essential Tips"
+  },
+  {
+   "score": 0.7709523809523811,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/atilaahmettaner/tradingview-mcp",
+   "title": "atilaahmettaner/tradingview-mcp"
+  },
+  {
+   "score": 0.7652380952380953,
+   "leaf": "technique",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/notion-ai-workflow-guide",
+   "title": "Notion + AI: Manage Your Workspace with ChatGPT and Claude"
+  },
+  {
+   "score": 0.7533333333333333,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/gogoymh/auto-ontology-mcp",
+   "title": "gogoymh/auto-ontology-mcp"
+  },
+  {
+   "score": 0.7528571428571429,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/tt-a1i/archify",
+   "title": "tt-a1i/archify"
+  },
+  {
+   "score": 0.7461904761904761,
+   "leaf": "technique",
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-273",
+   "title": "How to Reuse Instructions Across AI Skills"
+  },
+  {
+   "score": 0.7257142857142856,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/debpalash/voicestudio",
+   "title": "debpalash/VoiceStudio"
+  },
+  {
+   "score": 0.7166666666666667,
+   "leaf": "skill",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/every-ai-mistake-is-free-data",
+   "title": "Every AI Mistake Is Free Data. Most People Throw It Away"
+  },
+  {
+   "score": 0.7119047619047619,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/boshu2/agentops",
+   "title": "boshu2/agentops"
+  },
+  {
+   "score": 0.7114285714285714,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/bvisible/mcp-ssh-manager",
+   "title": "bvisible/mcp-ssh-manager"
+  },
+  {
+   "score": 0.7071428571428571,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/smart-mcp-proxy/mcpproxy-go",
+   "title": "smart-mcp-proxy/mcpproxy-go"
+  },
+  {
+   "score": 0.7066666666666667,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/sno-ai/sno-station-skills",
+   "title": "sno-ai/sno-station-skills"
+  },
+  {
+   "score": 0.7061904761904763,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/melgarafael/deskcommcrm",
+   "title": "melgarafael/DeskcommCRM"
+  },
+  {
+   "score": 0.7004761904761905,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/diygod/pinky",
+   "title": "DIYgod/pinky"
+  },
+  {
+   "score": 0.6771428571428572,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/wsl043/dsh-codex-subscription",
+   "title": "WSL043/dsh-codex-subscription"
+  },
+  {
+   "score": 0.6652380952380952,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/erkamyaman/rust-anything",
+   "title": "erkamyaman/rust-anything"
+  },
+  {
+   "score": 0.6599999999999999,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/redhat-et/ripwire",
+   "title": "redhat-et/ripwire"
+  },
+  {
+   "score": 0.651904761904762,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/deadinternetstudios/100x-engineer-skill",
+   "title": "DeadInternetStudios/100x-engineer-skill"
+  },
+  {
+   "score": 0.6285714285714286,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/jgravelle/jcodemunch-mcp",
+   "title": "jgravelle/jcodemunch-mcp"
+  },
+  {
+   "score": 0.6233333333333333,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Gemini app release notes",
+   "sourceUrl": "https://gemini.google/release-notes#2026-11-17",
+   "title": "Gemini app release notes: 2026.11.17"
+  },
+  {
+   "score": 0.6204761904761905,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/aiskillstore/marketplace",
+   "title": "aiskillstore/marketplace"
+  },
+  {
+   "score": 0.5766666666666668,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/10/edit-entire-presentations-with-gemini-in-Google-Slides.html",
+   "title": "Edit entire presentations with Gemini in Google Slides"
+  },
+  {
+   "score": 0.5757142857142857,
+   "leaf": "repo_data",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/hesreallyhim/awesome-claude-code",
+   "title": "hesreallyhim/awesome-claude-code"
+  },
+  {
+   "score": 0.5571428571428572,
+   "leaf": "skill",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/build-once-run-on-any-agent-a-practical-guide-to-agent-skills",
+   "title": "Build once, run on any agent: A practical guide to agent skills"
+  },
+  {
+   "score": 0.5280952380952381,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/products-and-platforms/products/search/google-search-personal-intelligence-apps",
+   "title": "A more tailored Google Search that’s uniquely yours"
+  },
+  {
+   "score": 0.51,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/install-as-app",
+   "title": "Turn artifacts into Mac and Windows apps"
+  },
+  {
+   "score": 0.508095238095238,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/get-actionable-insights-with-gemini-in-Google-Forms.html",
+   "title": "Get actionable insights with Gemini in Google Forms"
+  },
+  {
+   "score": 0.5061904761904763,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/claude-code-mods-live",
+   "title": "Now You Can Change Claude Code's UI With Mods [VIDEO]"
+  },
+  {
+   "score": 0.4976190476190477,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/innovation-and-ai/products/gemini-app/gemini-canvas-tasks",
+   "title": "Here are 4 things you didn’t know you could do with Gemini Canvas."
+  },
+  {
+   "score": 0.46619047619047616,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Gemini app release notes",
+   "sourceUrl": "https://gemini.google/release-notes#2026-11-19",
+   "title": "Gemini app release notes: 2026.11.19"
+  },
+  {
+   "score": 0.4628571428571428,
+   "leaf": "technique",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/find-problems-worth-solving-selling-claude-prompts",
+   "title": "4 Ways to Find Problems Worth Solving and Selling (feat. Claude)"
+  },
+  {
+   "score": 0.46190476190476193,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/how-to-continue-a-github-copilot-app-session-in-vs-code",
+   "title": "How to continue a GitHub Copilot app session in VS Code"
+  },
+  {
+   "score": 0.46095238095238095,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/what-to-use-ai-for",
+   "title": "Everyone says be more ambitious with AI. Ambitious about what? Pick one thing to try this week with 4 prompts, then see "
+  },
+  {
+   "score": 0.4495238095238095,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/expanding-gemini-in-gmail-to-more-Google-Workspace-users.html",
+   "title": "Expanding Gemini in Gmail to more Google Workspace users"
+  },
+  {
+   "score": 0.43428571428571433,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_2d03630102",
+   "title": "Claude apps release notes: November 12, 2026"
+  },
+  {
+   "score": 0.4314285714285714,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_21ad83d886",
+   "title": "Claude apps release notes: November 24, 2026"
+  },
+  {
+   "score": 0.4307142857142857,
+   "leaf": "repo_mcp",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/wuyoscar/aisafetyhot",
+   "title": "wuyoscar/AISafetyHot"
+  },
+  {
+   "score": 0.42714285714285716,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/long-running-ai-agents",
+   "title": "Stop explaining the same correction to your AI every morning. A guide and five prompts to find which of four causes sent"
+  },
+  {
+   "score": 0.41428571428571426,
+   "leaf": "technique",
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/bliki/GeneratedGlossary.html",
+   "title": "Bliki: Generated Glossary"
+  },
+  {
+   "score": 0.4028571428571429,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-hydrogen-builders",
+   "title": "See what 6 builders are making with Gemini 4 Hydrogen"
+  },
+  {
+   "score": 0.38904761904761903,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/openai-dots-explained-set-up-your",
+   "title": "OpenAI Dots Explained: Set Up Your First Always-On AI Agent"
+  },
+  {
+   "score": 0.3873809523809524,
+   "leaf": "skill",
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/mvanhorn/last30days-skill",
+   "title": "mvanhorn/last30days-skill"
+  },
+  {
+   "score": 0.3842857142857143,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/beyond-code-generation-a-developers-guide-to-agentic-engineering",
+   "title": "Beyond code generation: A developer’s guide to agentic engineering"
+  },
+  {
+   "score": 0.3742857142857143,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_e2e22537c4",
+   "title": "Claude apps release notes: November 17, 2026"
+  },
+  {
+   "score": 0.37333333333333335,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_c2590a46af",
+   "title": "Claude apps release notes: November 20, 2026"
+  },
+  {
+   "score": 0.3633333333333333,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/which-ai-agent-do-you-need",
+   "title": "Which AI Agent Do You Need? Claude Duet, Grok Bot, ChatGPT Dot, Hark, and Hermes Compared"
+  },
+  {
+   "score": 0.3552380952380952,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/how-3-java-champions-are-using-github-copilot-for-increased-productivity",
+   "title": "How 3 Java Champions are using GitHub Copilot for increased productivity"
+  },
+  {
+   "score": 0.34619047619047616,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/skills-over-mcp-tasks-and-more",
+   "title": "MCP servers can now ship skills, run tasks, and more with Claude"
+  },
+  {
+   "score": 0.32047619047619047,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-neon-builders",
+   "title": "See what 5 builders are making with Gemini 4 Neon"
+  },
+  {
+   "score": 0.3166666666666666,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude apps release notes",
+   "sourceUrl": "https://support.claude.com/en/articles/12138966-release-notes#h_8cd3ee82ce",
+   "title": "Claude apps release notes: November 6, 2026"
+  },
+  {
+   "score": 0.27666666666666667,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/claude-code-cloud-sessions",
+   "title": "CLAUDE IN THE CLOUD"
+  },
+  {
+   "score": 0.2376190476190476,
+   "leaf": "llm_app_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/zero-data-retention-with-enterprise-frontier-safeguards",
+   "title": "Zero data retention with Enterprise Frontier Safeguards is now in beta"
+  },
+  {
+   "score": 0.22714285714285717,
+   "leaf": "repo_mcp",
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/27/datasette-mcp",
+   "title": "datasette-mcp 0.4"
+  },
+  {
+   "score": 0.22309523809523807,
+   "leaf": "technique",
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/judge-ai-models",
+   "title": "Astra, Neon, Opus or Fable: which one fits your work? The prompt guide that answers it for your actual tasks, plus the m"
+  },
+  {
+   "score": 0.16738095238095238,
+   "leaf": "coding_agent_feature",
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/enterprise-guide-to-securing-coding-agents",
+   "title": "The enterprise guide to securing coding agents"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "anthropics/skills",
+   "sourceUrl": "https://github.com/anthropics/skills",
+   "title": "Skills"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/manaflow-ai/cmux",
+   "title": "manaflow-ai/cmux"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/mcp-servers-cli-standardized-usage-tiers-now-available.html",
+   "title": "Simplifying agent access while keeping organizations in control: MCP servers, CLI, standardized usage tiers, and admin p"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/agent-of-empires/agent-of-empires",
+   "title": "agent-of-empires/agent-of-empires"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/incarnamind/incarnamind",
+   "title": "IncarnaMind/IncarnaMind"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/mvschwarz/openrig",
+   "title": "mvschwarz/openrig"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/gary23w/f-ck_data_brokers",
+   "title": "gary23w/f-ck_data_brokers"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/rcourtman/pulse",
+   "title": "rcourtman/Pulse"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://scriptor-pro.github.io/luciole-mono",
+   "title": "Show HN: Luciole Mono – terminal font designed for legibility"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/28/code-driven-ai-illustrations",
+   "title": "Code-driven AI illustrations are more useful than images from dedicated image models"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "One Useful Thing",
+   "sourceUrl": "https://oneusefulthing.org/p/fable-52-and-jagged-agi",
+   "title": "Fable 5.2 and Jagged AGI"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Anthropic Engineering",
+   "sourceUrl": "https://anthropic.com/research/migrating-api-to-rust",
+   "title": "Migrating our Messages API to Rust"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Google Blog: Gemini",
+   "sourceUrl": "https://blog.google/products-and-platforms/products/gemini/gemini-golden-state",
+   "title": "How Gemini is changing the game for Golden State's organization and fans."
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub Blog: AI & ML",
+   "sourceUrl": "https://github.blog/ai-and-ml/github-copilot/how-to-choose-the-next-safe-step-in-application-modernization",
+   "title": "How to choose the next safe step in application modernization"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/fragments/2026-11-20.html",
+   "title": "Fragments: November 20"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Armin Ronacher",
+   "sourceUrl": "https://lucumr.pocoo.org/2026/11/25/poisoning",
+   "title": "Abolish Lock Poisoning"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Hamel Husain",
+   "sourceUrl": "https://hamel.dev/blog/posts/decision-model-evals",
+   "title": "How To Use Decision Models for Evals"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Jesse Vincent",
+   "sourceUrl": "https://blog.fsck.com/2026/11/17/toolsmith",
+   "title": "The Toolsmith"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/you-dont-get-paid-for-what-you-did",
+   "title": "You Don’t Get Paid For What You Did, But For What You’re Going To Do"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Prosper",
+   "sourceUrl": "https://prosperinai.substack.com/p/prosperlaunch",
+   "title": "Meet ProsperLaunch"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/free-open-source-tools-replace-paid-software",
+   "title": "This GitHub List Is Worth $3,185 a Year"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/github/gh-aw",
+   "title": "github/gh-aw"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/desplega-ai/agent-swarm",
+   "title": "desplega-ai/agent-swarm"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Google Workspace Updates: Gemini",
+   "sourceUrl": "https://workspaceupdates.googleblog.com/2026/11/gemini-powered-data-classification-in-Google-Drive-is-now-generally-available.html",
+   "title": "Gemini-powered data classification in Google Drive is now generally available"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/hashgraph-online/hol-guard",
+   "title": "hashgraph-online/hol-guard"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: mcp-server topic",
+   "sourceUrl": "https://github.com/liketrek/trek",
+   "title": "liketrek/TREK"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/capsize-games/airunner",
+   "title": "Capsize-Games/airunner"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/docmost/docmost",
+   "title": "docmost/docmost"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/pinvou/pinvou-agent",
+   "title": "Pinvou/pinvou-agent"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/27/datasette-charts",
+   "title": "datasette-charts 0.4a0"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://runtimenotes.com/blog/getting-101-tok-s-from-inkling-2-mini-in-vllm-on-one-gb10",
+   "title": "Show HN: Getting 101 tok/s from Inkling 2 Mini in vLLM on one GB10"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/code-yeongyu/oh-my-openagent",
+   "title": "code-yeongyu/oh-my-openagent"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "One Useful Thing",
+   "sourceUrl": "https://oneusefulthing.org/p/30-months-on-the-exponential-in-charts",
+   "title": "30 Months on the Exponential (in Charts)"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Anthropic Engineering",
+   "sourceUrl": "https://anthropic.com/research/building-strong-safety-evaluations",
+   "title": "Building strong safety evaluations"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/articles/data-contracts.html",
+   "title": "Data Contracts"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Armin Ronacher",
+   "sourceUrl": "https://lucumr.pocoo.org/2026/11/9/irontown",
+   "title": "AI and Irontown"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/toil-is-contextual",
+   "title": "“Toil” is Contextual"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/ai-boom-memory-shortage",
+   "title": "Why the AI Boom Is Raising Laptop and Phone Prices"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/build-an-ai-agent-team-to-write-your-books",
+   "title": "Build an AI Agent Team to Write the Book Only You Can Write (10x Faster)"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-271",
+   "title": "How to Skip AI Overviews in Google Search"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/ersinkoc/phonebox",
+   "title": "ersinkoc/phonebox"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/asheshgoplani/agent-deck",
+   "title": "asheshgoplani/agent-deck"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/nexu-io/opengame",
+   "title": "nexu-io/opengame"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/chanke17/kurocat",
+   "title": "chanke17/KuroCat"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/javis603/token-monitor",
+   "title": "Javis603/token-monitor"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/paperclipai/paperclip",
+   "title": "paperclipai/paperclip"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/apache/maka",
+   "title": "apache/maka"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: claude-skills topic",
+   "sourceUrl": "https://github.com/llmquant/awesome-trading-agents",
+   "title": "LLMQuant/awesome-trading-agents"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Anthropic Engineering",
+   "sourceUrl": "https://anthropic.com/research/components-of-agent-memory",
+   "title": "The components of agent memory"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://dragdropmath.com/",
+   "title": "Show HN: DragDropMath – Learn math by feel"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/articles/deterministic-simulation-testing.html",
+   "title": "Deterministic Simulation Testing"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/thinkie-what-fact",
+   "title": "Thinkie: What Fact?"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Excellent Prompts",
+   "sourceUrl": "https://excellentprompts.substack.com/p/ai-black-friday-deals-2026",
+   "title": "Special: The AI Black Friday Deals Worth Your Money This Year"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: claude-code topic",
+   "sourceUrl": "https://github.com/pingdotgg/t3code",
+   "title": "pingdotgg/t3code"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: new agent-skills repos",
+   "sourceUrl": "https://github.com/el4cteo/fast-anything",
+   "title": "EL4CTEO/fast-anything"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: gemini-cli topic",
+   "sourceUrl": "https://github.com/fcakyon/claude-codex-settings",
+   "title": "fcakyon/claude-codex-settings"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: new mcp-server repos",
+   "sourceUrl": "https://github.com/21stware/bowel",
+   "title": "21stware/bowel"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/mervinpraison/praisonai",
+   "title": "MervinPraison/PraisonAI"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: AI alternatives",
+   "sourceUrl": "https://github.com/astrbotdevs/astrbot",
+   "title": "AstrBotDevs/AstrBot"
+  },
+  {
+   "score": 0,
+   "leaf": "repo_free_alternative",
+   "sourceLabel": "GitHub: local-first AI apps",
+   "sourceUrl": "https://github.com/zhitongblog/solomd",
+   "title": "zhitongblog/solomd"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://bouncemarket.minhanhday.com/",
+   "title": "Show HN: bouncemarket – a live prediction market game for a bouncing ball"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Claude articles",
+   "sourceUrl": "https://claude.com/resources/articles/kpmg-todd-lohr-on-ai-when-your-data-is-also-your-clients-data",
+   "title": "KPMG's Todd Lohr on AI when your data is also your clients' data"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/26/jack-despain-zhou",
+   "title": "Quoting Jack Despain Zhou"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/not-a-copier",
+   "title": "Not A Copier"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Nate's Newsletter",
+   "sourceUrl": "https://natesnewsletter.substack.com/p/ai-cyber-defense-business",
+   "title": "Executive Briefing: Your backup job says it ran. Could your team actually restore what it needs?"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: openai-codex topic",
+   "sourceUrl": "https://github.com/chipfighter/context-attachment-manager",
+   "title": "chipfighter/context-attachment-manager"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: agent-skills topic",
+   "sourceUrl": "https://github.com/nexu-io/open-design",
+   "title": "nexu-io/open-design"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "GitHub: self-hosted AI",
+   "sourceUrl": "https://github.com/clickhouse/clickhouse",
+   "title": "ClickHouse/ClickHouse"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Show HN (50+ points)",
+   "sourceUrl": "https://webosarchive.org/pivot/2026/11/27/the-story-so-far",
+   "title": "Show HN: I restored Palm's last device, and brought its OS to other platforms"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Simon Willison weblog",
+   "sourceUrl": "https://simonwillison.net/2026/Nov/26/sqlite3-rsync",
+   "title": "sqlite3_rsync: Database Remote-Copy Tool For SQLite"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Martin Fowler",
+   "sourceUrl": "https://martinfowler.com/articles/tests-as-data.html",
+   "title": "Tests as data: ensuring AI-generated code does what we want"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Kent Beck (Tidy First)",
+   "sourceUrl": "https://newsletter.kentbeck.com/p/trust-is-the-binding-constraint",
+   "title": "Trust Is the Binding Constraint"
+  },
+  {
+   "score": 0,
+   "leaf": null,
+   "sourceLabel": "Jeff Su",
+   "sourceUrl": "https://jeffsu.org/newsletter-269",
+   "title": "How to give Claude or ChatGPT an API key to manage your apps"
+  }
+ ]
+}

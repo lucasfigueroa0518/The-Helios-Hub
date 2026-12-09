@@ -1,0 +1,164 @@
+{
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V49",
+    "on": "One hedge fund alone"
+   },
+   {
+    "asset": "V32",
+    "on": "bankrolled DeepSeek"
+   }
+  ],
+  "charged": "bankrolled DeepSeek"
+ },
+ "keep": [
+  1
+ ],
+ "frames": {
+  "4": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "lead_inset",
+   "pieces": [
+    {
+     "id": "p_liang",
+     "asset": "V1",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_lab",
+     "asset": "V50",
+     "on": "a new lab exploring"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Liang Wenfeng",
+      "zoom": 1.05
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "ambience",
+     "what": "low server-room hum",
+     "on": "a new lab exploring",
+     "dur": 3
+    }
+   ]
+  },
+  "7": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "p_liang",
+     "asset": "V1",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_chips",
+     "asset": "M6",
+     "on": "",
+     "side": "right"
+    }
+   ],
+   "camera": {
+    "move": "hold",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   },
+   "sounds": [
+    {
+     "kind": "foley",
+     "what": "soft fire crackle",
+     "on": "",
+     "dur": 1.5
+    }
+   ]
+  },
+  "8": {
+   "ground": "V52",
+   "style": "cutouts",
+   "arrangement": "solo",
+   "pieces": [
+    {
+     "id": "p_liang",
+     "asset": "V46",
+     "on": "",
+     "role": "lead"
+    }
+   ],
+   "speech": [
+    {
+     "on_piece": "p_liang",
+     "text": "eager to play music on it",
+     "on": "eager to play beautiful music"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     },
+     {
+      "on": "eager to play beautiful music",
+      "aim": "face:Liang Wenfeng",
+      "zoom": 1.1
+     }
+    ]
+   }
+  },
+  "9": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "solo",
+   "pieces": [
+    {
+     "id": "p_liang",
+     "asset": "V1",
+     "on": "",
+     "role": "lead"
+    },
+    {
+     "id": "p_stat",
+     "treatment": "number",
+     "on": "about $7 billion",
+     "belongs": "p_liang",
+     "opts": {
+      "value": "$7 billion",
+      "tone": "orange"
+     }
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Liang Wenfeng",
+      "zoom": 1.1
+     }
+    ]
+   }
+  }
+ }
+}

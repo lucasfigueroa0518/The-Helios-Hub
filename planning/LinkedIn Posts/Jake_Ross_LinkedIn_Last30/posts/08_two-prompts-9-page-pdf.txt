@@ -1,0 +1,38 @@
+Post 08 of 30
+Relative date (as shown): 1mo
+Post type: original
+Reactions: 26 | Comments: 4 | Reposts: 0
+Source URL: URL not captured
+Author: Jake Ross (https://www.linkedin.com/in/jake-ross-build-you/)
+------------------------------------------------------------
+Here are 2 prompts & a 9-page PDF to put into Claude to improve your LinkedIn content.
+
+On Tuesday, I posted about how I have been “bummed” to see the quality of posts I read on this platform plummet.
+
+(and I make my living from this platform).
+
+So I want to do something about it…
+
+This guide has the question sets we use to interview our clients for each of their posts.
+
+Answering these questions before writing your post will improve the “meat” of your post.
+
+It takes 3 quick steps:
+
+Step 1: Put this guide into Claude and say:
+
+“Remember this LinkedIn Interview Question Set guide. When I ask you to interview me to create a LinkedIn post, ask me what idea I want to discuss. After I tell you my post idea, you will identify the best archetype fit for the post and then interview me using the corresponding question sets.”
+
+Step 2: Prompt Claude to Draft a LinkedIn Post
+
+“I want to create a post about [insert topic]. My target audience is [insert audience]. Identify the proper archetype for this idea and interview me question by question. If you are not satisfied with my answer, push me to give you more specific information or information that is more relevant to my target audience. If you think my post idea is bad, tell me and suggest a more unique angle.”
+
+Step 3: Complete the interview (use voice mode) & edit your draft
+
+Let me be clear, this guide will NOT help you write better…
+
+This guide will help you provide better input into your post, so that it has more relevancy to your audience.
+
+At the end of the day, yes the way you write and imagery matters, but you need solid content too.
+
+Comment “LinkedIn Content” and I will send you a PDF of this guide.

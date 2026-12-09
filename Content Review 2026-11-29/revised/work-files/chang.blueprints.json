@@ -1,0 +1,221 @@
+{
+ "1": {
+  "ground": "V66",
+  "style": "cutouts",
+  "arrangement": "solo",
+  "pieces": [
+   {
+    "id": "huang",
+    "asset": "V66",
+    "fill": true,
+    "on": ""
+   },
+   {
+    "id": "tsmcplace",
+    "asset": "V41",
+    "fill": true,
+    "on": "become TSMC's CEO"
+   },
+   {
+    "id": "tsmc",
+    "asset": "V40",
+    "on": "TSMC's CEO"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "asked",
+     "aim": "face:Jensen Huang",
+     "zoom": 1.1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "pop",
+    "what": "logo lands",
+    "on": "TSMC's CEO"
+   }
+  ]
+ },
+ "3": {
+  "ground": "kraft",
+  "style": "paper",
+  "arrangement": "leads_to",
+  "pieces": [
+   {
+    "id": "chang",
+    "asset": "V62",
+    "side": "left",
+    "on": ""
+   },
+   {
+    "id": "nv",
+    "asset": "V42",
+    "on": "Nvidia's co-founder"
+   },
+   {
+    "id": "huang",
+    "asset": "V68",
+    "side": "right",
+    "role": "lead",
+    "on": "Jensen Huang"
+   }
+  ],
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [
+   {
+    "from": "chang",
+    "to": "huang",
+    "on": "as ideal"
+   }
+  ],
+  "camera": {
+   "move": "drift",
+   "stops": [
+    {
+     "on": "Jensen Huang",
+     "aim": "huang",
+     "zoom": 1.1
+    }
+   ]
+  },
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "paper logo landing on kraft",
+    "on": "Nvidia's co-founder",
+    "dur": 0.3
+   },
+   {
+    "kind": "foley",
+    "what": "paper cutout landing",
+    "on": "Jensen Huang",
+    "dur": 0.4
+   }
+  ]
+ },
+ "9": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "ambience",
+    "what": "light outdoor breeze",
+    "on": "",
+    "dur": 4
+   }
+  ],
+  "ground": "charcoal",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "huang",
+    "asset": "V63",
+    "on": "",
+    "role": "lead",
+    "side": "left"
+   },
+   {
+    "id": "tsmc",
+    "asset": "V40",
+    "on": "TSMC's board approved",
+    "side": "right"
+   },
+   {
+    "id": "num",
+    "treatment": "number",
+    "on": "two co-CEOs",
+    "belongs": "tsmc",
+    "opts": {
+     "value": "2 co-CEOs",
+     "tone": "orange"
+    }
+   }
+  ],
+  "camera": {
+   "move": "hold",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    }
+   ]
+  }
+ },
+ "10": {
+  "labels": [],
+  "speech": [],
+  "marks": [],
+  "arrows": [],
+  "sounds": [
+   {
+    "kind": "foley",
+    "what": "book landing on paper",
+    "on": "",
+    "dur": 0.4
+   },
+   {
+    "kind": "foley",
+    "what": "paper cutout landing",
+    "on": "Huang's job was to lift Nvidia",
+    "dur": 0.3
+   }
+  ],
+  "ground": "kraft",
+  "style": "cutouts",
+  "arrangement": "face_off",
+  "pieces": [
+   {
+    "id": "chang",
+    "asset": "V61",
+    "on": "",
+    "side": "left"
+   },
+   {
+    "id": "huang",
+    "asset": "V16",
+    "on": "Huang's job was to lift Nvidia",
+    "side": "right",
+    "role": "lead"
+   },
+   {
+    "id": "num",
+    "treatment": "number",
+    "on": "from a tenth of TSMC's size",
+    "belongs": "huang",
+    "opts": {
+     "value": "1/10",
+     "tone": "orange"
+    }
+   }
+  ],
+  "camera": {
+   "move": "push",
+   "stops": [
+    {
+     "on": "",
+     "aim": "whole",
+     "zoom": 1
+    },
+    {
+     "on": "to what it is today",
+     "aim": "huang",
+     "zoom": 1.1
+    }
+   ]
+  }
+ }
+}

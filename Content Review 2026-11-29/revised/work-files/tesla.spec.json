@@ -1,0 +1,236 @@
+{
+ "hook": {
+  "id": "burn",
+  "beats": [
+   {
+    "asset": "V7",
+    "on": "Elon Musk"
+   },
+   {
+    "asset": "V61",
+    "on": "years before"
+   }
+  ],
+  "charged": "asked to run OpenAI"
+ },
+ "verify": [
+  "V61"
+ ],
+ "keep": [
+  1
+ ],
+ "frames": {
+  "2": {
+   "ground": "kraft",
+   "style": "cutouts",
+   "arrangement": "lead_inset",
+   "pieces": [
+    {
+     "id": "p_musk",
+     "asset": "V1",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_oai",
+     "asset": "V58",
+     "on": "co-founded the nonprofit lab",
+     "belongs": "p_musk"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Elon Musk",
+      "zoom": 1.05
+     }
+    ]
+   }
+  },
+  "3": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "row",
+   "pieces": [
+    {
+     "id": "p_alt",
+     "asset": "V85",
+     "on": "",
+     "side": "left"
+    },
+    {
+     "id": "p_ilya",
+     "asset": "V84",
+     "on": "",
+     "side": "right"
+    },
+    {
+     "id": "p_num",
+     "treatment": "number",
+     "on": "would cost billions a year",
+     "opts": {
+      "value": "Billions a year",
+      "tone": "orange"
+     }
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   }
+  },
+  "4": {
+   "ground": "kraft",
+   "style": "cutouts",
+   "arrangement": "face_off",
+   "pieces": [
+    {
+     "id": "p_musk",
+     "asset": "V1",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_google",
+     "asset": "V79",
+     "on": "lose to Google",
+     "side": "right"
+    }
+   ],
+   "speech": [
+    {
+     "on_piece": "p_musk",
+     "text": "Equity, the board, CEO",
+     "on": "demanded majority equity"
+    }
+   ],
+   "marks": [
+    {
+     "kind": "worry",
+     "on_piece": "p_musk",
+     "target": "face:Elon Musk",
+     "on": "fearing OpenAI"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     },
+     {
+      "on": "demanded majority equity",
+      "aim": "face:Elon Musk",
+      "zoom": 1.1
+     }
+    ]
+   }
+  },
+  "5": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "solo",
+   "pieces": [
+    {
+     "id": "p_musk",
+     "asset": "V82",
+     "on": "",
+     "role": "lead"
+    }
+   ],
+   "speech": [
+    {
+     "on_piece": "p_musk",
+     "text": "I'd have initial control",
+     "on": "initial control"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Elon Musk",
+      "zoom": 1.1
+     }
+    ]
+   }
+  },
+  "8": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "lead_inset",
+   "pieces": [
+    {
+     "id": "p_musk",
+     "asset": "V81",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_google",
+     "asset": "V79",
+     "on": "relative to Google",
+     "until": "proposed spinning"
+    },
+    {
+     "id": "p_tesla",
+     "asset": "V49",
+     "on": "proposed spinning it into Tesla"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "whole",
+      "zoom": 1
+     }
+    ]
+   }
+  },
+  "10": {
+   "ground": "charcoal",
+   "style": "cutouts",
+   "arrangement": "lead_inset",
+   "pieces": [
+    {
+     "id": "p_musk",
+     "asset": "V1",
+     "on": "",
+     "role": "lead",
+     "side": "left"
+    },
+    {
+     "id": "p_tesla",
+     "asset": "V50",
+     "on": "left to pursue AI at Tesla"
+    }
+   ],
+   "camera": {
+    "move": "push",
+    "stops": [
+     {
+      "on": "",
+      "aim": "face:Elon Musk",
+      "zoom": 1.05
+     }
+    ]
+   }
+  }
+ }
+}

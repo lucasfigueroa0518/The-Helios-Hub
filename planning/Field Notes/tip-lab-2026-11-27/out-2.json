@@ -1,0 +1,142 @@
+[
+ {
+  "id": "fn21",
+  "headline": "Let Google Search find where to trim spending",
+  "body": "Connect Google Wallet to AI Mode and Search uses your spending to suggest cuts and how to earn more cash back and points from your cards. It can only read your accounts, never move money.",
+  "tryIt": "Open your Search Personalization settings and opt in to connect Google Wallet to Personal Intelligence in AI Mode. Rolling out now; Drive and the Gemini app follow in the coming weeks.",
+  "thin": false
+ },
+ {
+  "id": "fn22",
+  "headline": "One setting makes Gemini 4 Hydrogen far better",
+  "body": "Hydrogen has an extra xhigh reasoning level. In one drawing test it went from 3.99 cents at high to 23.61 cents at xhigh, and the result became competitive with Gemini 4 Neon.",
+  "tryIt": "In the llm CLI, update the llm-gemini plugin to 0.38.1, then set the reasoning level to xhigh on Gemini 4 Hydrogen or Neon.",
+  "thin": false
+ },
+ {
+  "id": "fn23",
+  "headline": "Ask one manager what all your agents need",
+  "body": "Oddboro is an open-source desktop app that puts your agents in one office. Back from lunch, ask its office manager what happened and what needs you, make the call, and the agents get back to work.",
+  "tryIt": "Download Oddboro for Mac, Windows or Linux: https://oddboro.com/releases/ Then give agents work and access to the tools and folders they need.",
+  "thin": false
+ },
+ {
+  "id": "fn24",
+  "headline": "Block out a Blender scene with one sentence",
+  "body": "Blocking out a scene by hand takes hours of menus. Describe the layout to blender-ai-copilot-forge and it builds objects, cameras, lights and materials step by step, each one with your approval.",
+  "tryIt": "Download mcp-for-blender-pro.zip from Releases. In Blender: Edit → Preferences → Get Extensions → menu → Install from Disk. Enable it, open 3D Viewport → N → MCP Pro, pick a provider and model.",
+  "thin": false
+ },
+ {
+  "id": "fn25",
+  "headline": "Claude session counts may change without usage changing",
+  "body": "In Claude Enterprise Analytics, a chat now counts as a session only on days Claude runs a command or creates or edits a file. Session and message counts can rise or fall from the rule alone.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn26",
+  "headline": "Clear old tasks so Claude Code costs less",
+  "body": "Every request resends the whole conversation, so three finished tasks get re-read on each turn of the fourth. Clear the session between unrelated tasks; it costs nothing, and check your usage breakdown first.",
+  "tryIt": "Run /usage to see where your usage goes. Type /clear between unrelated tasks (/clear oauth-migration names the session so you can return). Or /compact keep the API changes and the test commands.",
+  "thin": false
+ },
+ {
+  "id": "fn27",
+  "headline": "Install the drama-writing skills that won blind tests",
+  "body": "awesome-short-drama-skills tested script skills against writing with no skill, judged blind by Opus and GPT. Four, like zenstory-ai/drama-skills, beat the no-skill scripts in all 3 tries with both judges.",
+  "tryIt": "npx skills add UnderleveledBuilder/awesome-short-drama-skills, then ask your agent which short drama skill to install for your project.",
+  "thin": false
+ },
+ {
+  "id": "fn28",
+  "headline": "Find a product idea in reviews and comments",
+  "body": "Paste YouTube comments and Amazon review snippets on a popular topic into Claude and ask what people still need. In one test, 41 comments and 10 snippets became a 12-page printable workbook.",
+  "tryIt": "Pick a popular book and video on your topic. Paste the book's Amazon review snippets and the video's comments into one Claude chat, ask what readers still want help with, then have Claude build it.",
+  "thin": false
+ },
+ {
+  "id": "fn29",
+  "headline": "Stop re-explaining yourself to Claude Code every session",
+  "body": "compound-memory reads your Claude Code and Codex sessions each night and loads your preferences, decisions and open threads into every new session. It reads all your logs and spends model budget.",
+  "tryIt": "/plugin marketplace add Protocol-zero-0/compound-memory, then /plugin install compound-memory@compound-memory. Run cm distill --dry first to preview.",
+  "thin": false
+ },
+ {
+  "id": "fn30",
+  "headline": "Free meeting notes that stay on your computer",
+  "body": "Yogurt is a free, open-source alternative to Granola. It records calls, writes transcripts and summaries, and runs the AI on your computer, offline, with no account and no bot joining the call.",
+  "tryIt": "Download Yogurt for Mac, Windows or Linux at yogurt.so. To use notes in your assistant: Settings → AI apps, turn on access, copy the helper command, add it as a local MCP server.",
+  "thin": false
+ },
+ {
+  "id": "fn31",
+  "headline": "Run your own NotebookLM on your own server",
+  "body": "SourceWeft is an open-source ChatGPT and NotebookLM alternative you host yourself. Bring in PDFs, web pages, Drive or Notion, and get answers you can trace back to the source, using your own models and keys.",
+  "tryIt": "Download the macOS (Apple Silicon), Windows or Linux client from the badges on the SourceWeft GitHub page, then add your own model API keys.",
+  "thin": false
+ },
+ {
+  "id": "fn32",
+  "headline": "Track AI memory research in one updated list",
+  "body": "Awesome-AI-Memory collects papers, tools and benchmarks on how AI models and agents remember across sessions, sorted by type and updated every few days. Useful if you build agents that need long-term memory.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn33",
+  "headline": "Cheaper Copilot coding at near top-model quality",
+  "body": "Gemini 4 Neon is now in GitHub Copilot. Google says it comes close to Gemini 4 Carbon at a lower token cost per task, starts faster, and makes fewer code changes you didn't ask for.",
+  "tryIt": "Pick Gemini 4 Neon in the Copilot model picker (VS Code, Copilot CLI, github.com, JetBrains and more). Needs Copilot Pro+, Max, Business or Enterprise. Rollout is gradual.",
+  "thin": false
+ },
+ {
+  "id": "fn34",
+  "headline": "Run a 27B AI model without a GPU",
+  "body": "openset-llm runs a 27B model on an 8-core CPU with 8 GB of RAM, about 4x faster than the next engine tested, with no per-token fee. Apps that use the OpenAI API connect unchanged.",
+  "tryIt": "Needs Linux or WSL2, 8 GB free RAM and an AVX-512 CPU (Xeon Ice Lake+ or AMD Zen 4+). On Ubuntu: sudo apt install -y build-essential cmake git. First run downloads the 7.3 GB model.",
+  "thin": false
+ },
+ {
+  "id": "fn35",
+  "headline": "Your coding agent finds code without rereading files",
+  "body": "codebase-memory-mcp builds a local map of how your code, docs and config connect, so your agent sees callers and what a change affects instead of rereading files. It runs on your machine with no API key.",
+  "tryIt": "",
+  "thin": true
+ },
+ {
+  "id": "fn36",
+  "headline": "Rewrite AI video scripts into your own voice",
+  "body": "Taishang Laojun is a skill for Douyin and Xiaohongshu creators. Give it an AI draft plus one real detail, like 300 free-range hens, and it cuts vague claims and opens with what viewers doubt.",
+  "tryIt": "Install it in Claude Code, Codex or Cursor, then tell your AI: 用炼丹炉，我想拍视频但不知道拍什么 (use the furnace, I want to make a video but don't know what to shoot).",
+  "thin": false
+ },
+ {
+  "id": "fn37",
+  "headline": "Write MCP servers in Rust with less boilerplate",
+  "body": "rmcp is the official Rust SDK for MCP, the standard that lets AI apps call your tools. Mark a function as a tool and its macros do the wiring and build the input schema from your fields.",
+  "tryIt": "Add the rmcp crate with cargo, then use the #[tool] macro on your functions.",
+  "thin": true
+ },
+ {
+  "id": "fn38",
+  "headline": "ChatGPT can now read your screen and act",
+  "body": "GPT-6.1 Terra reads images and screens, then acts on what it finds across your browser, desktop and apps. It writes results first, in plain language. It's on Plus, Pro, Business, Enterprise and Edu.",
+  "tryIt": "In the ChatGPT desktop app or ChatGPT Work on the web, open Advanced and choose GPT-6.1 Terra from the model list. It isn't available in Chat.",
+  "thin": true
+ },
+ {
+  "id": "fn39",
+  "headline": "Stop risky agent actions before they run",
+  "body": "Tracekit checks every tool call your agent makes and holds risky ones for your approval. In tests it stopped 1,065 of 1,065 harmful calls with 1 false alarm in 1,015, adding under 1 ms per call.",
+  "tryIt": "Point Tracekit at your Claude Code sessions to see every call it would have blocked or held. No install, no account, and nothing leaves your machine.",
+  "thin": false
+ },
+ {
+  "id": "fn40",
+  "headline": "Route Claude Code sign-in through your company proxy",
+  "body": "If your company runs a Claude apps gateway behind a proxy and sets NO_PROXY, a new setting still sends sign-in requests for an https identity provider to the proxy by hostname.",
+  "tryIt": "Update to Claude Code 2.1.331 and set CLAUDE_GATEWAY_IDP_CONNECT_BY_HOSTNAME=1 with oidc.use_proxy: true.",
+  "thin": true
+ }
+]

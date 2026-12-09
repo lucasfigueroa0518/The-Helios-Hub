@@ -2,7 +2,6 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 
-import { BackToHub } from '@/components/content-type/BackToHub';
 import { SeedButton } from '@/components/content-type/SeedButton';
 import type { PoolPageData } from '@/components/content-type/pool/pool-data';
 import { PoolScreen } from '@/components/content-type/pool/PoolScreen';
@@ -53,15 +52,14 @@ export function TypeHub({ model, title, headerActions, progress, nav, make, gene
     ? ({ disabled }: { disabled: boolean }) => <SeedButton vertical={model.vertical} label={`Seed ${/^[aeiou]/i.test(config.pool.noun.one) ? 'an' : 'a'} ${config.pool.noun.one}`} disabled={disabled} buttonClass="pl-btn" />
     : undefined;
   return (
-    <div className="rh">
+    <div className="rh hx hx-type">
       <div className="rh__inner">
         {nav}
         <header className="rh__head">
           <div>
-            <BackToHub href={fullPostBase} />
             <h1 className="rh__title pl-title">
-              <span className="pl-title__dot" style={{ '--pl-dot': `var(${info.colorVar}, #737373)` } as CSSProperties} aria-hidden="true" />
-              {title} <span className="rh-beta">Beta</span>
+              <span className="pl-title__dot" style={{ '--pl-dot': `var(--hx-type-hue-${model.vertical.replace(/_/g, '-')})` } as CSSProperties} aria-hidden="true" />
+              {title}
             </h1>
           </div>
           <div className="rh__head-actions">{headerActions}</div>
