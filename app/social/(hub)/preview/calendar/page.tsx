@@ -11,6 +11,7 @@ import { datedWeek, lfdWeekdays, mondayOf, standardByWeekday } from '@/lib/socia
 import { FIXTURE_NOW, previewDataset } from '@/tests/fixtures/social-hub/preview-dataset';
 
 import '@/app/social/(hub)/hub-calendar.css';
+import '@/app/social/(hub)/hub-calendar-hx.css';
 
 export const dynamic = 'force-dynamic';
 

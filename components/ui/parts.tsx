@@ -5,7 +5,7 @@
 import clsx from 'clsx';
 import { CircleAlert, CircleCheck, Clock, Hand, Inbox, LoaderCircle, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import type { CSSProperties, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import type { CSSProperties, InputHTMLAttributes, LiHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
 
 import { tokens } from '@/brand/tokens';
 
@@ -72,7 +72,7 @@ export function ListRow({ pos, title, meta, state, actions, next, titleIcon: Tit
   /** The whole row opens this page; actions then hold only its arrow. */
   href?: string;
   'data-state'?: string;
-}) {
+} & Omit<LiHTMLAttributes<HTMLLIElement>, 'title'>) {
   const cls = clsx('hx-row', next && 'hx-row--next', pos == null && 'hx-row--nopos', href && 'hx-row--link');
   const body = (
     <>

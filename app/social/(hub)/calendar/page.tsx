@@ -20,6 +20,7 @@ import { datedWeek, lfdWeekdays, mondayOf, standardByWeekday, weekFromOverrides 
 import { getSession } from '@/lib/session';
 
 import '@/app/social/(hub)/hub-calendar.css';
+import '@/app/social/(hub)/hub-calendar-hx.css';
 
 export const dynamic = 'force-dynamic';
 

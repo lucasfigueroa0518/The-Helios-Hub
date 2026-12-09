@@ -1,7 +1,7 @@
 'use client';
 
 import { useHubParams } from '@/components/social-hub/nav/HubNav';
-import { TYPE_ICON, typeStyle } from '@/components/social-hub/ui/marks';
+import { typeStyle } from '@/components/social-hub/ui/marks';
 import { VERTICALS } from '@/lib/social-hub/verticals';
 import type { Vertical } from '@/lib/social-hub/types';
 
@@ -15,14 +15,12 @@ export function TypeToggles({ shown }: { shown: Vertical[] }) {
     set({ types: next.length === 0 || next.length === VERTICALS.length ? null : VERTICALS.filter((x) => next.includes(x.id)).map((x) => x.id).join(',') });
   };
   return (
-    <div className="sh-pills" role="group" aria-label="Content types shown">
-      <button type="button" className="sh-pill" aria-pressed={all} onClick={() => set({ types: null })}>All types</button>
+    <div className="sh-types" role="group" aria-label="Content types shown">
+      <button type="button" className="sh-types__opt" aria-pressed={all} onClick={() => set({ types: null })}>All types</button>
       {VERTICALS.map((v) => {
-        const Icon = TYPE_ICON[v.id];
         return (
-          <button key={v.id} type="button" className="sh-pill" aria-pressed={!all && shown.includes(v.id)} onClick={() => toggle(v.id)} style={typeStyle(v.id)}>
-            <span className="sh-type__dot" aria-hidden="true" />
-            <Icon size={13} aria-hidden="true" />
+          <button key={v.id} type="button" className="sh-types__opt" aria-pressed={!all && shown.includes(v.id)} onClick={() => toggle(v.id)} style={typeStyle(v.id)}>
+            <span className="sh-board__dot" aria-hidden="true" />
             <span className="sh-pill__full">{v.label}</span>
             <span className="sh-pill__short">{v.short}</span>
           </button>

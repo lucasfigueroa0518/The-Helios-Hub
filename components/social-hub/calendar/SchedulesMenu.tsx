@@ -200,7 +200,7 @@ export function SchedulesMenu({ schedules, caps, editable, sandbox, legacy = fal
         <button
           ref={trigger}
           type="button"
-          className="sh-btn sh-menu__trigger"
+          className="hx-btn hx-btn--sm sh-menu__trigger"
           aria-haspopup="menu"
           aria-expanded={list}
           aria-controls={list ? listId : undefined}
