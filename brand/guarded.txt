@@ -16,3 +16,10 @@ components/social-hub/post/PostScreen.tsx
 components/social-hub/post/PostView.tsx
 components/social-hub/post/RevisionBox.tsx
 app/social/(hub)/post-view.css
+components/social-hub/content/ContentScreen.tsx
+components/social-hub/content/TodayStrip.tsx
+components/social-hub/content/CardMedia.tsx
+components/social-hub/content/MakeItButton.tsx
+components/social-hub/post/badge-of.ts
+components/ui/MediaFrame.tsx
+app/social/(hub)/hub-home.css

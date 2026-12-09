@@ -121,7 +121,7 @@ function Media({ post, making, failed }: { post: HubPost; making: boolean; faile
   const media = fromHubMedia(m, { making, failed });
   return (
     <>
-      <div className="pl-media"><MediaSpread media={media} shape={post.format === 'feed' ? 'feed' : 'tall'} title={displayName(post)} height={360} /></div>
+      <div className="pl-media"><MediaSpread media={media} shape={post.format === 'feed' ? 'feed' : 'tall'} title={displayName(post)} height={360} ghostLabel="No preview" /></div>
       {m.kind === 'none' && m.note ? <p className="pl-meta">{m.note}</p> : null}
     </>
   );

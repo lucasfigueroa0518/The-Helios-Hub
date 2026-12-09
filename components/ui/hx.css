@@ -74,7 +74,8 @@
   color: var(--hx-color-muted); transition: color var(--hx-motion-fast) var(--hx-motion-ease), background-color var(--hx-motion-fast) var(--hx-motion-ease);
 }
 .hx-seg__opt:hover, .hx-seg__opt[data-state='hover'] { color: var(--hx-color-ink); }
-.hx-seg__opt[aria-pressed='true'] { background: var(--hx-color-ink); color: var(--hx-color-inverse); }
+a.hx-seg__opt { text-decoration: none; }
+.hx-seg__opt:is([aria-pressed='true'], [aria-current='page']) { background: var(--hx-color-ink); color: var(--hx-color-inverse); }
 .hx-seg--accent .hx-seg__opt[aria-pressed='true'] { background: var(--hx-color-orange); }
 .hx-seg__n { font-variant-numeric: tabular-nums; color: var(--hx-color-subtle); }
 .hx-seg__opt[aria-pressed='true'] .hx-seg__n { color: inherit; opacity: 0.85; }
@@ -98,6 +99,16 @@
   transition: box-shadow var(--hx-motion-fast) var(--hx-motion-ease);
 }
 .hx-row:hover, .hx-row[data-state='hover'] { box-shadow: var(--hx-shadow-panel), inset 0 0 0 999px var(--hx-color-hover); }
+.hx-row--nopos { grid-template-columns: minmax(0, 1fr) auto auto; }
+.hx-row--link { color: inherit; text-decoration: none; }
+.hx-row--link .hx-row__acts { color: var(--hx-color-subtle); }
+.hx-row--link .hx-row__acts svg { width: 16px; height: 16px; }
+.hx-row__title .hx-mark { font: inherit; color: inherit; }
+.hx-row__pos svg { width: 16px; height: 16px; vertical-align: middle; color: var(--hx-color-muted); }
+/* A quiet line in a row's state slot ("Refilled 9 h ago"); failed tone when something stopped. */
+.hx-row__note { display: inline-flex; align-items: center; gap: 5px; font-size: var(--hx-size-label); color: var(--hx-color-subtle); white-space: nowrap; }
+.hx-row__note svg { width: 13px; height: 13px; }
+.hx-row__note--failed { color: var(--hx-color-failed); }
 .hx-row__pos { text-align: right; font-weight: var(--hx-weight-medium); font-variant-numeric: tabular-nums; color: var(--hx-color-subtle); }
 .hx-row--next .hx-row__pos { color: var(--hx-color-orange-ink); font-weight: var(--hx-weight-semibold); }
 .hx-row__text { min-width: 0; }
@@ -333,6 +344,7 @@ textarea.hx-input { height: auto; min-height: 84px; padding: 9px 12px; resize: v
 @media (max-width: 640px) {
   .hx-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .hx-row { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: 'pos text acts' '. state acts'; row-gap: 4px; padding: 10px 8px 10px 10px; }
+  .hx-row--nopos { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'text acts' 'state acts'; }
   .hx-row > .hx-row__pos { grid-area: pos; align-self: start; padding-top: 1px; }
   .hx-row > .hx-row__text { grid-area: text; }
   .hx-row > .hx-row__state { grid-area: state; }

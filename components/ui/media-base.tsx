@@ -41,18 +41,20 @@ export const GHOST: Record<MediaState, { icon: LucideIcon; label: string }> = {
   failed: { icon: CircleAlert, label: 'Failed' },
 };
 
-export function Ghost({ state, title }: { state: MediaState; title?: string }) {
+/** `label` replaces the state's word in the pill ("Not made", a run's miss). */
+export function Ghost({ state, title, label }: { state: MediaState; title?: string; label?: string }) {
   const g = GHOST[state];
   return (
     <span className={`hx-ghost hx-ghost--${state}`}>
       <span className="hx-ghost__title">{title}</span>
-      <span className="hx-ghost__state"><g.icon className={state === 'making' ? 'hx-spin' : undefined} aria-hidden="true" />{g.label}</span>
+      <span className="hx-ghost__state"><g.icon className={state === 'making' ? 'hx-spin' : undefined} aria-hidden="true" />{label ?? g.label}</span>
     </span>
   );
 }
 
 /* ---------- Opened post (side by side) ---------- */
-export function MediaSpread({ media, shape, title, height = 420 }: { media: HxMedia; shape: Shape; title: string; height?: number }) {
+/** `ghostLabel`: the pill's word when there is no media and nothing is making it (a made post with none stored: "No preview"). */
+export function MediaSpread({ media, shape, title, height = 420, ghostLabel }: { media: HxMedia; shape: Shape; title: string; height?: number; ghostLabel?: string }) {
   const style = { '--hx-spread-h': `${height}px` } as CSSProperties;
   const cls = shape === 'feed' ? 'hx-spread hx-spread--feed' : 'hx-spread';
   if (media.kind === 'series') {
@@ -71,7 +73,7 @@ export function MediaSpread({ media, shape, title, height = 420 }: { media: HxMe
     <div className={cls} style={style}>
       <div className="hx-spread__item">
         {media.kind === 'video' && media.src ? <video src={media.src} poster={media.poster ?? undefined} controls playsInline preload="none" aria-label={`${title}, video`} />
-          : media.kind === 'none' ? <Ghost state={media.state} title={title} />
+          : media.kind === 'none' ? <Ghost state={media.state} title={title} label={media.state === 'idle' ? ghostLabel : undefined} />
           : img(media.kind === 'video' ? media.poster ?? null : media.src, media.kind === 'image' ? media.remote : false, title)}
       </div>
     </div>

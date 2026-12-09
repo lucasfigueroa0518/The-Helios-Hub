@@ -4,7 +4,8 @@ import { ActionBar } from '@/components/social-hub/house/ActionBar';
 import { MetricChart } from '@/components/social-hub/MetricChart';
 import { RevisionBox } from '@/components/social-hub/post/RevisionBox';
 import { fromHubMedia, MediaSpread } from '@/components/ui/media-base';
-import { Badge, type BadgeState, TypeMark } from '@/components/ui/parts';
+import { badgeOf } from '@/components/social-hub/post/badge-of';
+import { Badge, TypeMark } from '@/components/ui/parts';
 import { lockReason, revisionRefs } from '@/lib/revisions/box-state';
 import { formatUsd, perDollar } from '@/lib/social-hub/cost';
 import type { HubDataset } from '@/lib/social-hub/dataset';
@@ -14,7 +15,6 @@ import { sourceDomain } from '@/lib/social-hub/sources';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { displayName, when, whenInline } from '@/lib/social-hub/views/format';
 import type { Offerer } from '@/lib/social-hub/views/offer';
-import type { PostState } from '@/lib/social-hub/views/state';
 import { typicalCurve, vsTypical } from '@/lib/social-hub/views/typical';
 import type { HubPost, MetaGroup, MetricKey } from '@/lib/social-hub/types';
 
@@ -28,16 +28,6 @@ const KEY_METRICS: Record<HubPost['format'], MetricKey[]> = {
 };
 
 const EMPTY = new Set(['', '—', '-', 'n/a', 'null', 'undefined']);
-
-/** The hub's post state → the badge part: loud only for Needs you and Failed (pick 11, F); the rest quiet. */
-function badgeOf(state: PostState): BadgeState {
-  if (state.tone === 'needs') return 'needs';
-  if (state.tone === 'failed') return 'failed';
-  if (state.id === 'in_production' || state.id === 'posting') return 'making';
-  if (state.id === 'scheduled' || state.id === 'slot_booked') return 'scheduled';
-  if (state.id === 'published') return 'published';
-  return 'idea';
-}
 
 /**
  * One post (BRIEFS.md §4), as the drawer and the side panel show it: its
@@ -89,7 +79,7 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
 
       <div className="sh-post__body">
       <section className="sh-post__media" aria-label="Media">
-        <MediaSpread media={fromHubMedia(post.media, { making: state.id === 'in_production', failed: state.tone === 'failed' })} shape={post.format === 'feed' ? 'feed' : 'tall'} title={displayName(post)} />
+        <MediaSpread media={fromHubMedia(post.media, { making: state.id === 'in_production', failed: state.tone === 'failed' })} shape={post.format === 'feed' ? 'feed' : 'tall'} title={displayName(post)} ghostLabel="No preview" />
         {post.media.kind === 'slides' && post.media.slides.some((sl) => !sl.src) ? <p className="sh-subtle">Slide outline from the stored post.</p> : null}
         {post.media.kind === 'none' && post.media.note ? <p className="sh-subtle">{post.media.note}</p> : null}
       </section>

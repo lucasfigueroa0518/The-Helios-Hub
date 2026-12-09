@@ -1,0 +1,22 @@
+/* Social Hub home (migration 4): layout only. Every look comes from components/ui (hx.css). */
+/* The page's sections stay direct children of the hub column, so its gap still spaces them; the class only carries `hx`. */
+.sh-home { display: contents; }
+.sh-home__days { align-self: flex-start; margin: -4px 0 20px; }
+/* Today's Content: the cards share one row; below ~170px each the row scrolls sideways, and one or two cards keep
+   their size (capped at 220px) instead of stretching across the page. */
+.sh-home__cards {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 220px); justify-content: start; gap: 12px;
+  margin: 0; padding: 2px 2px 12px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain;
+}
+/* Buttons sit at the foot of every card, level across the row. */
+.sh-home__cards > .hx-card { grid-template-rows: auto 1fr auto; }
+.sh-home__cards .hx-card__meta { align-content: start; }
+.sh-home__cards .hx-card__title { color: inherit; text-decoration: none; }
+.sh-home__cards a.hx-card__title:hover { text-decoration: underline; }
+/* Idea pools: one line each, the type big and its idea count in grey beside it. */
+.sh-home__pools .hx-row__title { font-size: var(--hx-size-section); }
+.sh-home__pools .hx-row__title > span { display: inline-flex; align-items: baseline; min-width: 0; }
+.sh-home__count { margin-left: 8px; font-weight: var(--hx-weight-regular); color: var(--hx-color-muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .sh-home__cards { grid-auto-columns: minmax(160px, 70%); margin: 0 -16px; padding: 2px 16px 12px; }
+}

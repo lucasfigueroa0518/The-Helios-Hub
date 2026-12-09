@@ -1,9 +1,9 @@
 'use client';
 
-import { Loader } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import { useHubRefresh } from '@/components/social-hub/nav/useHubRefresh';
+import { Button } from '@/components/ui/Button';
 import { makeItStep, type PlanStep, type RunPlan } from '@/lib/social-hub/run-today';
 import type { Vertical } from '@/lib/social-hub/types';
 
@@ -65,18 +65,17 @@ export function MakeItButton({ vertical, target }: { vertical: Vertical; target:
   return (
     <div className="sh-actions sh-actions--card">
       <div className="sh-actions__row">
-        <button type="button" className="sh-btn sh-btn--primary" disabled={busy || pending} data-busy={busy || pending ? '' : undefined} onClick={() => void open()}>
-          {busy || pending ? <Loader size={14} aria-hidden="true" /> : null}
+        <Button variant="primary" loading={busy || pending} disabled={busy || pending} data-busy={busy || pending ? '' : undefined} onClick={() => void open()}>
           Make it
-        </button>
+        </Button>
       </div>
       {note ? <p className={`sh-actions__note${note.ok ? '' : ' sh-actions__note--failed'}`} role="status">{note.text}</p> : null}
       <dialog ref={dialog} className="sh-confirm" aria-labelledby={titleId} onClose={() => setStep(null)}>
         <h2 id={titleId}>Make it?</h2>
         <p>{step?.note} Up to {usd(step?.estimateUsd ?? 0)}. Your click approves this spend.</p>
         <div className="sh-confirm__actions">
-          <button type="button" className="sh-btn" onClick={() => dialog.current?.close()}>Cancel</button>
-          <button type="button" className="sh-btn sh-btn--primary" disabled={busy || pending} onClick={() => void run()}>Make it (up to {usd(step?.estimateUsd ?? 0)})</button>
+          <Button onClick={() => dialog.current?.close()}>Cancel</Button>
+          <Button variant="primary" disabled={busy || pending} onClick={() => void run()}>Make it (up to {usd(step?.estimateUsd ?? 0)})</Button>
         </div>
       </dialog>
     </div>

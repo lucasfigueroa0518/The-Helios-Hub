@@ -4,6 +4,7 @@
  */
 import clsx from 'clsx';
 import { CircleAlert, CircleCheck, Clock, Hand, Inbox, LoaderCircle, type LucideIcon } from 'lucide-react';
+import Link from 'next/link';
 import type { CSSProperties, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
 
 import { tokens } from '@/brand/tokens';
@@ -58,8 +59,9 @@ export function Panel({ label, action, className, children }: { label?: ReactNod
 }
 
 /* ---------- List row (separate cards) ---------- */
-export function ListRow({ pos, title, meta, state, actions, next, titleIcon: TitleIcon, ...rest }: {
-  pos?: number;
+export function ListRow({ pos, title, meta, state, actions, next, titleIcon: TitleIcon, href, ...rest }: {
+  /** The row's number, or a quiet icon. Left out, the column goes. */
+  pos?: ReactNode;
   title: ReactNode;
   meta?: ReactNode;
   state?: ReactNode;
@@ -67,19 +69,24 @@ export function ListRow({ pos, title, meta, state, actions, next, titleIcon: Tit
   /** Up next: the position turns orange. */
   next?: boolean;
   titleIcon?: LucideIcon;
+  /** The whole row opens this page; actions then hold only its arrow. */
+  href?: string;
   'data-state'?: string;
 }) {
-  return (
-    <li className={clsx('hx-row', next && 'hx-row--next')} {...rest}>
-      <span className="hx-row__pos">{pos ?? ''}</span>
+  const cls = clsx('hx-row', next && 'hx-row--next', pos == null && 'hx-row--nopos', href && 'hx-row--link');
+  const body = (
+    <>
+      {pos != null ? <span className="hx-row__pos">{pos}</span> : null}
       <div className="hx-row__text">
         <div className="hx-row__title">{TitleIcon ? <TitleIcon aria-hidden="true" /> : null}<span>{title}</span></div>
         {meta ? <div className="hx-row__meta">{meta}</div> : null}
       </div>
       <span className="hx-row__state">{state}</span>
       <span className="hx-row__acts">{actions}</span>
-    </li>
+    </>
   );
+  if (href) return <li className="hx-list__item" {...rest}><Link href={href} className={cls}>{body}</Link></li>;
+  return <li className={cls} {...rest}>{body}</li>;
 }
 
 /* ---------- Number tile (label first) + sparkline ---------- */
