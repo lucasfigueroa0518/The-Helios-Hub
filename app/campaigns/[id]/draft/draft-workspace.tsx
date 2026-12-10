@@ -16,7 +16,7 @@ import { EmailReview } from '@/app/campaigns/[id]/draft/email-review';
 import { ExportPanel, type ExportPulse } from '@/app/campaigns/[id]/draft/export-panel';
 import { LeadsTable } from '@/app/campaigns/[id]/draft/leads-table';
 import type { DraftingSnapshot, SenderProfile } from '@/app/campaigns/[id]/draft/types';
-import { MessageComposer } from '@/app/components/message-composer';
+import { MessageComposer, usePreloadMessageComposer } from '@/app/components/message-composer-lazy';
 import { inferIdentitySlug, type SenderIdentitySlug } from '@/lib/agentmail-inboxes';
 import { buildSignatureHtml, resolveEmailSignature } from '@/lib/drafting/email-signature';
 import { parseMessageTemplate, parseSubjectTemplate } from '@/lib/drafting/message-template';
@@ -102,6 +102,7 @@ export function DraftWorkspace({
   expansionStep?: number;
   senderIdentitySlug?: SenderIdentitySlug | null;
 }) {
+  usePreloadMessageComposer();
   const [snapshot, setSnapshot] = useState<DraftingSnapshot | null>(null);
   const [launching, setLaunching] = useState(() => readDraftingLaunch(campaignId));
   const [mode, setMode] = useState<WorkspaceMode>('email');

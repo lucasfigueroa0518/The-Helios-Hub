@@ -5,7 +5,7 @@ import { startTransition, useCallback, useEffect, useId, useRef, useState } from
 import { ChevronLeft, ChevronRight, Download, LoaderCircle, Pencil, RotateCcw, Send, X } from 'lucide-react';
 
 import type { DraftingItemRow, SenderProfile } from '@/app/campaigns/[id]/draft/types';
-import { MessageComposer } from '@/app/components/message-composer';
+import { MessageComposer } from '@/app/components/message-composer-lazy';
 import { SENDER_IDENTITY_LABELS, type SenderIdentitySlug } from '@/lib/agentmail-inboxes';
 import {
   composerHtmlToTemplate,

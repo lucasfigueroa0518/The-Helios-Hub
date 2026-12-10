@@ -8,9 +8,14 @@ import {
   DraftingLaunchOverlay,
   markDraftingLaunch,
 } from '@/app/campaigns/[id]/draft/drafting-launch-overlay';
-import { SenderSetupModal } from '@/app/campaigns/[id]/draft/sender-setup-modal';
 import type { SenderProfile } from '@/app/campaigns/[id]/draft/types';
 import { isSenderProfileSignatureReady } from '@/lib/drafting/email-signature';
+import dynamic from 'next/dynamic';
+// Opens on a click only (renders nothing while closed): its own chunk, as on the prospect page.
+const SenderSetupModal = dynamic(
+  () => import('@/app/campaigns/[id]/draft/sender-setup-modal').then((m) => m.SenderSetupModal),
+  { ssr: false },
+);
 
 function idempotencyStorageKey(campaignId: string) {
   return `drafting-idempotency-${campaignId}`;

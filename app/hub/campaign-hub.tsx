@@ -23,7 +23,7 @@ import { LivePulse } from '@/app/components/live-pulse';
 import { TagBadge } from '@/app/components/tag-badge';
 import { TagInputPopover } from '@/app/components/tag-input-popover';
 import type { TagWithColor } from '@/lib/campaigns';
-import { MessageComposer } from '@/app/components/message-composer';
+import { MessageComposer, usePreloadMessageComposer } from '@/app/components/message-composer-lazy';
 import { buildSignatureHtml, resolveEmailSignature } from '@/lib/drafting/email-signature';
 import { parseMessageTemplate, parseSubjectTemplate } from '@/lib/drafting/message-template';
 import { isLiveAutoCampaign } from '@/lib/auto-campaigns/status';
@@ -75,6 +75,7 @@ function formatDate(value: string | null) {
 }
 
 export function CampaignHub({ email, initialCampaigns }: { email: string; initialCampaigns?: Promise<Campaign[] | null> }) {
+  usePreloadMessageComposer();
   const router = useRouter();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
