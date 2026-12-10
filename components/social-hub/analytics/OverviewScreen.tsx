@@ -14,7 +14,7 @@ import { formatUsd } from '@/lib/social-hub/cost';
 import type { HubDataset } from '@/lib/social-hub/dataset';
 import { hubHref, withParams, type HubParams } from '@/lib/social-hub/links';
 import { formatMetric, formatMetricKey, metricSpec, metricsFor } from '@/lib/social-hub/metrics';
-import { rangeLabel } from '@/lib/social-hub/time';
+import { nyDateOf, rangeLabel } from '@/lib/social-hub/time';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { ANALYTICS_TOP_POSTS, overviewKpis, parseQuery, trendSeries, typeRows } from '@/lib/social-hub/views/analytics';
 
@@ -35,7 +35,7 @@ export function OverviewScreen({ dataset, base, params, now }: { dataset: HubDat
   return (
     <div className="hx sh-ax">
       <PageHead title="Analytics" aside={rangeLabel(q.range)} meta={`${posts.length.toLocaleString('en-US')} posts went out · compared with the ${q.range.id === 'all' ? 'whole history' : 'same span just before'}`} />
-      <Toolbar range={q.range.id} from={q.range.from} to={q.range.to} metric={q.metric} metrics={metrics} />
+      <Toolbar range={q.range.id} from={q.range.from} to={q.range.to} today={nyDateOf(now)!} metric={q.metric} metrics={metrics} />
       <DataNotes dataset={dataset} cost />
 
       <KpiStrip kpis={kpis} emphasis={q.metric} />

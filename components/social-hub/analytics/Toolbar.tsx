@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { useHubParams } from '@/components/social-hub/nav/HubNav';
 import { Menu } from '@/components/social-hub/ui/Menu';
+import { addDays } from '@/lib/social-hub/time';
 import { shortDate } from '@/lib/social-hub/views/format';
 
 const RANGES = [
@@ -19,18 +20,29 @@ const RANGES = [
  * the range as a track, a custom range in a popover, the metric that ranks things.
  * Every change keeps the scroll position and starts the table at page 1.
  */
-export function Toolbar({ range, from, to, metric, metrics, extra }: {
+export function Toolbar({ range, from, to, today, metric, metrics, extra }: {
   range: string;
   from: string | null;
   to: string;
+  /** The last day there can be data for: the end can't go past it. */
+  today: string;
   metric: string;
   metrics: Array<{ value: string; label: string }>;
   extra?: React.ReactNode;
 }) {
   const { set } = useHubParams();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState(from ?? '');
+  // Prefilled from the range on screen (All has no start: the end's 30 days stand in).
+  const [f, setF] = useState(from ?? addDays(to, -29));
   const [t, setT] = useState(to);
+  const sent = useRef(false);
+  useEffect(() => {
+    // Each time the popover opens it starts from the range on screen, and can send once.
+    if (!open) return;
+    sent.current = false;
+    setF(from ?? addDays(to, -29));
+    setT(to);
+  }, [open, from, to]);
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
 
@@ -48,7 +60,7 @@ export function Toolbar({ range, from, to, metric, metrics, extra }: {
     };
   }, [open]);
 
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t) && f <= t;
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t) && f <= t && t <= today;
 
   return (
     <div className="sh-toolbar sh-ax-toolbar">
@@ -69,24 +81,26 @@ export function Toolbar({ range, from, to, metric, metrics, extra }: {
             <div className="hx-menu sh-ax-popover" role="dialog" aria-label="Custom range">
               <div className="hx-field">
                 <label className="hx-field__label" htmlFor={`${id}-from`}>From</label>
-                <input id={`${id}-from`} className="hx-input" type="date" value={f} max={t} onChange={(e) => setF(e.target.value)} />
+                <input id={`${id}-from`} className="hx-input" type="date" value={f} max={t || today} onChange={(e) => setF(e.target.value)} />
               </div>
               <div className="hx-field">
                 <label className="hx-field__label" htmlFor={`${id}-to`}>To</label>
-                <input id={`${id}-to`} className="hx-input" type="date" value={t} min={f || undefined} onChange={(e) => setT(e.target.value)} />
+                <input id={`${id}-to`} className="hx-input" type="date" value={t} min={f || undefined} max={today} onChange={(e) => setT(e.target.value)} />
               </div>
               <button
                 type="button"
                 className="hx-btn hx-btn--primary"
                 disabled={!valid}
                 onClick={() => {
+                  if (sent.current) return;
+                  sent.current = true;
                   setOpen(false);
                   set({ range: 'custom', from: f, to: t, page: null });
                 }}
               >
                 Show this range
               </button>
-              {!valid && f ? <span className="hx-field__hint">The start has to be on or before the end.</span> : null}
+              {!valid && f ? <span className="hx-field__hint">{t > today ? `The end can be ${shortDate(today)} at the latest.` : 'The start has to be on or before the end.'}</span> : null}
             </div>
           ) : null}
         </div>

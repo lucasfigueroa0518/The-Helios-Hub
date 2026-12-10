@@ -258,6 +258,7 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
 
       {day ? (
         <DaySheet
+          day={day}
           title={dayLabel(day)}
           sub={daySub(day)}
           prevHref={href({ day: addDays(day, -1), month: null })}

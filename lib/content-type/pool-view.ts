@@ -8,6 +8,7 @@ import { addDays, nyDateOf, nyDayStart, weekdayOf } from '@/lib/social-hub/time'
 import type { HubIdea, HubPost, Vertical } from '@/lib/social-hub/types';
 import { ideaOwns, type DayQuotas } from '@/lib/social-hub/views/day-rank';
 import type { IdeaAdjustment } from '@/lib/social-hub/views/moves';
+import { ideasListKeeps, WHOLE_LIST_TYPES } from '@/lib/social-hub/views/pools';
 import { capacityWindows, type PlanWindow } from '@/lib/social-hub/views/plan';
 import { isRejected, postState } from '@/lib/social-hub/views/state';
 
@@ -131,8 +132,6 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00
 /** Today, a weekday within the week ahead, else the weekday and date (two Thursdays never read the same). */
 const dayShort = (date: string, today: string) => (date === today ? 'Today' : daysBetween(today, date) >= 7 ? `${weekdayName(date)} ${dayLabelOf(date)}` : weekdayName(date));
 
-/** Ideas whose posts are built from the whole list (each post uses many), so no one idea fills a slot. */
-const WHOLE_LIST_TYPES: ReadonlySet<Vertical> = new Set(['last_few_days', 'ai_events']);
 
 const IDEA_STATES: ReadonlySet<PoolRowState> = new Set(['idea', 'making', 'failed']);
 /** Statuses that put a post on a board slot. Failed, cancelled and skipped give the slot back. */
@@ -165,20 +164,16 @@ export function makesText(vertical: Vertical, slotDate: string, today: string, g
   return `makes ${weekdayName(addDays(runDay, -1))} night`;
 }
 
-/** Post statuses that mean the idea is made: it has content (ready), is booked, posting or posted. */
-const MADE_STATUSES: ReadonlySet<string> = new Set(['ready', 'scheduled', 'publishing', 'published']);
 
 /** The Ideas list before slots are attached: open, unarchived ideas in the model's queue order. */
 function ideaBase(model: TypeHubModel, now: Date, source?: PoolSource): Array<Omit<PoolIdeaRow, 'upNext' | 'slot' | 'meta' | 'position' | 'number'>> {
-  const archived = new Set((source?.adjustments ?? []).filter((a) => a.vertical === model.vertical && a.kind === 'archive').map((a) => a.ideaId));
+  const keeps = ideasListKeeps(model.vertical, postsOf(model, source), source?.adjustments ?? []);
   const today = model.today;
   // Ideas lists only what is not made yet: an idea that owns a made post (ready, booked, posting or posted) lives on the board and in Made.
   // Last Few Days and AI Events build each post from the whole list: an item in the post stays listed (pin, drag, archive, Rebuild).
   const wholeList = WHOLE_LIST_TYPES.has(model.vertical);
-  const made = wholeList ? [] : postsOf(model, source).filter((p) => MADE_STATUSES.has(p.status) && !isRejected(p));
-  const hasMade = (idea: HubIdea) => made.some((p) => ideaOwns(idea, p));
   return model.bench
-    .filter((b) => !b.card && !archived.has(b.idea.id) && b.idea.hold !== 'excluded' && b.idea.state !== 'retired' && b.idea.state !== 'skipped' && !hasMade(b.idea))
+    .filter((b) => !b.card && keeps(b.idea))
     .map((b) => {
       let state = poolRowState(b.idea);
       if (wholeList && (state === 'ready' || state === 'scheduled')) state = 'idea';

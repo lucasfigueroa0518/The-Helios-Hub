@@ -90,6 +90,10 @@ export function ScoreSection({ idea }: { idea: HubIdea }) {
 export function SidePanel({ title, label, onClose, foot, children }: { title: ReactNode; label: string; onClose: () => void; foot?: ReactNode; children: ReactNode }) {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, []);
+  useEffect(() => {
     close.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);

@@ -68,8 +68,7 @@ export function ComparePick({ id, name }: { id: string; name: string }) {
   const full = !on && ctx.picked.length >= MAX;
   return (
     <label className="sh-ax-pick" title={full ? `Up to ${MAX} posts` : undefined}>
-      <input type="checkbox" checked={on} disabled={full} onChange={() => ctx.toggle({ id, name })} />
-      <span className="sh-sr">Compare {name}</span>
+      <input type="checkbox" aria-label={`Compare ${name}`} checked={on} disabled={full} onChange={() => ctx.toggle({ id, name })} />
     </label>
   );
 }

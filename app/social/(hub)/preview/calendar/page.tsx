@@ -15,7 +15,7 @@ import '@/app/social/(hub)/hub-calendar-hx.css';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Preview · Calendar · Social Hub', robots: { index: false, follow: false } };
+export const metadata = { title: 'Calendar · Preview · Social Hub', robots: { index: false, follow: false } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   assertPreviewAllowed();

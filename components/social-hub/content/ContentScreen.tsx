@@ -83,7 +83,8 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
         ))}
       </nav>
       <DataNotes dataset={dataset} />
-      <RunsRefresh active={inFlight} known={inFlightKey(runs)} runs={inFlightRuns(runs)} />
+      {/* The preview reads fixtures: nothing to poll, and the API would answer 401. */}
+      {controls ? <RunsRefresh active={inFlight} known={inFlightKey(runs)} runs={inFlightRuns(runs)} /> : null}
 
       <section className="sh-section" aria-labelledby="today-strip">
         <div className="sh-section__head">
@@ -109,7 +110,7 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
           <h2 className="sh-title" id="pools">Idea pools</h2>
         </div>
         <ul className="hx-list sh-home__pools">
-          {poolSummaries(dataset.ideas).map((p) => <PoolRow key={p.vertical} pool={p} base={base} now={now} running={runs[p.vertical as keyof AllProgress] ?? []} />)}
+          {poolSummaries(dataset.ideas, dataset.posts, dataset.adjustments).map((p) => <PoolRow key={p.vertical} pool={p} base={base} now={now} running={runs[p.vertical as keyof AllProgress] ?? []} />)}
         </ul>
       </section>
 

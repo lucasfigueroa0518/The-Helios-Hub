@@ -6,7 +6,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 import { createHistory, undoChunks, type Command, type Tab } from '@/components/social-hub/calendar/history';
 import { useHubRefresh } from '@/components/social-hub/nav/useHubRefresh';
 import { DayAgenda } from '@/components/social-hub/calendar/DayAgenda';
-import { DayTimePicker, Floating, SlotCard, SlotPanel, TIME_OPTIONS, type SlimPost } from '@/components/social-hub/calendar/SlotCard';
+import { DayTimePicker, Floating, SlotCard, TIME_OPTIONS, type SlimPost } from '@/components/social-hub/calendar/SlotCard';
+import dynamic from 'next/dynamic';
 import { Menu } from '@/components/social-hub/ui/Menu';
 import { sourceSeries, sourceVertical, useBoardDrag, type DragSource } from '@/components/social-hub/calendar/useBoardDrag';
 import { ToastSlot } from '@/components/social-hub/calendar/toast-slot';
@@ -28,6 +29,10 @@ import {
   batchToast, bookedHits, clockOf, readyTakenAt, dayCtx, dayName, defaultPlaceMinute, dropState, nameOf, openMinutes, readyMinutes, planBatch, planEdit, planReady, planReset, syncSelection, TAKEN, toastText, WEEKDAY_LONG, type Selection,
   type BatchAction, type BoardState, type Drop, type Edit, type Hit,
 } from '@/lib/social-hub/views/week-edit';
+
+// The detail panel only shows after a click; its chunk is fetched once the board has mounted, so the first click doesn't wait.
+const loadSlotPanel = () => import('@/components/social-hub/calendar/SlotPanel');
+const SlotPanel = dynamic(loadSlotPanel, { ssr: false });
 
 /**
  * The week board (spec 2026-10-20-calendar-week-board-redesign): seven day
@@ -131,6 +136,8 @@ export function WeekBoard(props: {
 
   // The server's board; a fresh one (after a save refreshes the page) replaces what's on screen.
   const base = useMemo<BoardState<SlimPost>>(() => ({ days: props.days, standard: props.standard, posts: props.posts }), [props.days, props.standard, props.posts]);
+  // Warm the detail panel's chunk after the board mounts (first click opens it without a fetch).
+  useEffect(() => { void loadSlotPanel(); }, []);
   const [seen, setSeen] = useState(base);
   const [state, setState] = useState(base);
   const [ready, setReady] = useState(props.ready);

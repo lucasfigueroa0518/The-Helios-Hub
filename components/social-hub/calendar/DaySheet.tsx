@@ -12,11 +12,13 @@ import { HubLink, useHubParams } from '@/components/social-hub/nav/HubNav';
  * behind it. Opened in the app, closing goes back; opened from a link, it
  * removes the day from the URL.
  */
-export function DaySheet({ title, sub, prevHref, nextHref, children }: { title: string; sub: ReactNode; prevHref: string; nextHref: string; children: ReactNode }) {
+export function DaySheet({ day, title, sub, prevHref, nextHref, children }: { day: string; title: string; sub: ReactNode; prevHref: string; nextHref: string; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const router = useRouter();
   const { hrefWith } = useHubParams();
+  const shownDay = useRef(day);
+  shownDay.current = day;
 
   useEffect(() => {
     // A ref survives StrictMode's second run, which would otherwise record the sheet's own Close button.
@@ -27,7 +29,9 @@ export function DaySheet({ title, sub, prevHref, nextHref, children }: { title: 
       el.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     }
     return () => {
-      const back = opener.current;
+      // After stepping days, land on the day last shown, not the one first opened.
+      const cell = document.querySelector<HTMLElement>(`[data-day="${shownDay.current}"]`);
+      const back = cell ?? opener.current;
       if (back?.isConnected) back.focus({ preventScroll: true });
     };
   }, []);

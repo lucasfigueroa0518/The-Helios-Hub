@@ -13,7 +13,7 @@ import { sourceRows } from '@/lib/social-hub/house';
 import { withParams, type HubParams } from '@/lib/social-hub/links';
 import { formatMetricKey, metricSpec, metricsFor } from '@/lib/social-hub/metrics';
 import { sourceDomain } from '@/lib/social-hub/sources';
-import { rangeLabel } from '@/lib/social-hub/time';
+import { nyDateOf, rangeLabel } from '@/lib/social-hub/time';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { filterOptions, overviewKpis, parseQuery, whatsWorking, workingVerdict } from '@/lib/social-hub/views/analytics';
 import { factorGloss } from '@/lib/social-hub/views/factor-gloss';
@@ -51,7 +51,7 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
       <Toolbar
         range={q.range.id}
         from={q.range.from}
-        to={q.range.to}
+        to={q.range.to} today={nyDateOf(now)!}
         metric={q.metric}
         metrics={metrics}
         extra={<Filters options={options.map((o) => ({ factor: o.factor, values: o.values }))} active={q.filters} />}

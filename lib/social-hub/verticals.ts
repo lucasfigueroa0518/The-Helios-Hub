@@ -56,6 +56,8 @@ export const TYPE_PAGE_IDS: readonly Vertical[] = ['reels', 'explainers', 'carou
 
 /** A content type's own page (its `href`): /reels, /carousels, /morning-download, /ai-trivia, /real-or-ai, /explainers, /last-few-days, /ai-events, /field-notes and /reel-ai-drama. */
 export function typeHref(vertical: Vertical, base = '/social'): string {
-  // The fixture preview has its own mirror of the hub-hosted pages; Text on Screen is a separate app page.
-  return base === '/social/preview' && vertical !== 'reels' ? `${base}/type/${vertical}` : verticalInfo(vertical).href;
+  // The fixture preview has its own mirror of the hub-hosted pages. Text on Screen is a separate app page (login), so in
+  // the preview it goes to its preview analytics instead: preview links never leave the preview.
+  if (base === '/social/preview') return vertical === 'reels' ? `${base}/analytics/reels` : `${base}/type/${vertical}`;
+  return verticalInfo(vertical).href;
 }

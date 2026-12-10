@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { poolPageData } from '@/components/content-type/pool/pool-data';
 import { FieldNotesReadOnlyHub } from '@/components/content-type/FieldNotesReadOnlyHub';
@@ -7,7 +7,7 @@ import { TypeHub } from '@/components/content-type/TypeHub';
 import { typeHubModel } from '@/lib/content-type/model';
 import { PREVIEW_BASE } from '@/lib/social-hub/links';
 import { assertPreviewAllowed } from '@/lib/social-hub/preview';
-import { isVertical, verticalInfo } from '@/lib/social-hub/verticals';
+import { isVertical, typeHref, verticalInfo } from '@/lib/social-hub/verticals';
 import { FIXTURE_NOW, previewDataset, previewDatasetWithAiEvents, previewDatasetWithFieldNotes } from '@/tests/fixtures/social-hub/preview-dataset';
 
 import '@/components/content-type/type-base.css';
@@ -17,13 +17,15 @@ import '@/components/content-type/type-page.css';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Preview · Content type · Social Hub', robots: { index: false, follow: false } };
+export const metadata = { title: 'Content type · Preview · Social Hub', robots: { index: false, follow: false } };
 
 /** The fixture mirror of a content type's page (development only): the pool screen and its panels, read-only (no buttons that write). */
 export default async function Page({ params }: { params: Promise<{ type: string }> }) {
   assertPreviewAllowed();
   const { type } = await params;
-  if (!isVertical(type) || type === 'reels') notFound();
+  if (!isVertical(type)) notFound();
+  // Text on Screen has no hub-hosted page to mirror (typeHref sends the preview to its analytics).
+  if (type === 'reels') redirect(typeHref('reels', PREVIEW_BASE));
   // AI Events has its own fixture (its post and weekly pool) so the other preview screens' counts stay put.
   const dataset = type === 'ai_events' ? previewDatasetWithAiEvents() : type === 'field_notes' ? previewDatasetWithFieldNotes() : previewDataset();
   if (type === 'field_notes') {
