@@ -45,14 +45,12 @@ export async function getDashboardData(
   const project = await findProjectByAccessToken(token);
   if (!project) return null;
 
-  const { rows: clientRows } = await dbQuery<{ id: string; name: string }>(
-    `SELECT id, name FROM dashboards.clients WHERE id = $1`,
-    [project.clientId],
-  );
-  const client = clientRows[0];
-  if (!client) return null;
-
-  const [latestUpdateResult, recentCommitsResult] = await Promise.all([
+  // The client row and the project's updates and commits are independent: one round trip, not two.
+  const [{ rows: clientRows }, latestUpdateResult, recentCommitsResult] = await Promise.all([
+    dbQuery<{ id: string; name: string }>(
+      `SELECT id, name FROM dashboards.clients WHERE id = $1`,
+      [project.clientId],
+    ),
     dbQuery<{
       id: string;
       project_id: string;
@@ -80,6 +78,8 @@ export async function getDashboardData(
       [project.id, RECENT_COMMIT_LIMIT],
     ),
   ]);
+  const client = clientRows[0];
+  if (!client) return null;
 
   const latestUpdate = latestUpdateResult.rows[0] ?? null;
   const recentCommits = recentCommitsResult.rows.map(toRepoEvent);

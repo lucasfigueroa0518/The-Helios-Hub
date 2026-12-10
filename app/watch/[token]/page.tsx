@@ -17,8 +17,10 @@ export const metadata = {
 
 export default async function WatchPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  if (!(await reviewTokenMatches(decodeURIComponent(token)))) notFound();
-  if (!(await reviewFeedOpen())) {
+  // Two independent settings reads, run together; the clips still wait for a matching token.
+  const [matches, open] = await Promise.all([reviewTokenMatches(decodeURIComponent(token)), reviewFeedOpen()]);
+  if (!matches) notFound();
+  if (!open) {
     return (
       <main className="ig-missing">
         <p>{REVIEW_PAUSED_COPY}</p>

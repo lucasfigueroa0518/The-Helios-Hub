@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
     '@tesseract.js-data/eng',
     '@electric-sql/pglite',
   ],
+  // Old public client links (/d/[token]) answer at the edge instead of rendering a page that only redirects.
+  async redirects() {
+    return [{ source: '/d/:token', destination: '/dashboards/d/:token', permanent: true }];
+  },
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,
