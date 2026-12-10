@@ -13,16 +13,16 @@ export default async function TokensPage({
   const tokens = await listGithubTokenMeta();
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div className="dashboards-page-head">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-fg-1">
-          GitHub tokens
-        </h1>
-        <p className="mt-1 text-sm font-light text-fg-3">
-          Per-owner PATs, encrypted at rest. Sync resolves the token from the
-          repo owner handle.
-        </p>
-      </div>
+    <div className="hx dbx dbx--narrow">
+      <header className="dbx-head">
+        <div>
+          <h1 className="hx-title">GitHub tokens</h1>
+          <p>
+            Per-owner PATs, encrypted at rest. Sync resolves the token from the
+            repo owner handle.
+          </p>
+        </div>
+      </header>
 
       <AddTokenForm prefillHandle={prefill ?? ''} />
 

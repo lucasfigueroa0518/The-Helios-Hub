@@ -1,42 +1,26 @@
+import { Panel } from '@/components/ui/parts';
+
 type Tone = 'ok' | 'wait' | 'error' | 'paused' | 'run';
 
-const TONE: Record<Tone, { dot: string; wrap: string; label: string }> = {
-  ok: { dot: 'bg-[#138510]', wrap: 'text-[#138510]', label: 'Healthy' },
-  wait: { dot: 'bg-fg-muted', wrap: 'text-fg-3', label: 'Waiting' },
-  error: { dot: 'bg-red-500', wrap: 'text-red-700', label: 'Needs attention' },
-  paused: { dot: 'bg-amber-500', wrap: 'text-amber-700', label: 'Paused' },
-  run: { dot: 'bg-[#138510]', wrap: 'text-[#138510]', label: 'Running' },
+const LABEL: Record<Tone, string> = {
+  ok: 'Healthy',
+  wait: 'Waiting',
+  error: 'Needs attention',
+  paused: 'Paused',
+  run: 'Running',
 };
 
-function StatusRow({
-  title,
-  tone,
-  detail,
-}: {
-  title: string;
-  tone: Tone;
-  detail: string;
-}) {
-  const t = TONE[tone];
+function StatusRow({ title, tone, detail }: { title: string; tone: Tone; detail: string }) {
   return (
-    <div className="rounded-xl border border-border bg-white p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-fg-1">{title}</h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-fg-3">{detail}</p>
-        </div>
-        <span className={`inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold ${t.wrap}`}>
-          {tone === 'run' ? (
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#138510] opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#138510]" />
-            </span>
-          ) : (
-            <span className={`h-2 w-2 rounded-full ${t.dot}`} />
-          )}
-          {t.label}
-        </span>
+    <div className="dbx-split">
+      <div>
+        <p className="dbx-split__title">{title}</p>
+        <p className="dbx-split__note">{detail}</p>
       </div>
+      <span className={`dbx-state dbx-state--${tone === 'run' ? 'ok' : tone}`}>
+        <i aria-hidden="true" />
+        {LABEL[tone]}
+      </span>
     </div>
   );
 }
@@ -106,12 +90,12 @@ export default function BackgroundHealth({
   }
 
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-fg-muted">
+    <Panel>
+      <p className="dbx-note">
         GitHub sync and AI summaries run on the always-on cloud worker. They are not triggered from this page.
       </p>
       <StatusRow title="GitHub sync" tone={syncTone} detail={syncDetail} />
       <StatusRow title="AI context update" tone={aiTone} detail={aiDetail} />
-    </div>
+    </Panel>
   );
 }

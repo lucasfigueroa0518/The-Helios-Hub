@@ -15,14 +15,20 @@ export async function ensureDashboardTokens() {
   const tokenCount = await countTokensForUser(session.userId);
   if (tokenCount > 0) return null;
   return (
-    <div className="dashboards-pat-gate">
-      <h1>Connect GitHub</h1>
-      <p>
-        Before managing dashboards, add a GitHub personal access token. Sync
-        uses your encrypted PAT for repos you own — the token is never shown
-        again after you save it.
-      </p>
-      <Link href="/dashboards/tokens">Add GitHub PAT</Link>
+    <div className="hx dbx dbx--narrow">
+      <header className="dbx-head">
+        <div>
+          <h1 className="hx-title">Connect GitHub</h1>
+          <p>
+            Before managing dashboards, add a GitHub personal access token. Sync
+            uses your encrypted PAT for repos you own — the token is never shown
+            again after you save it.
+          </p>
+        </div>
+      </header>
+      <div className="dbx-acts">
+        <Link href="/dashboards/tokens" className="hx-btn hx-btn--primary">Add GitHub PAT</Link>
+      </div>
     </div>
   );
 }
