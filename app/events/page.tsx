@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-import { NetworkingCalendar, type EventsResponse } from '@/app/events/networking-calendar';
+import { NetworkingCalendar, type CalendarEvent, type EventsResponse } from '@/app/events/networking-calendar';
 import { internalEventsFilter } from '@/lib/networking/internal-filter';
 import { eventCounts, latestIngestRun, listKeptEvents } from '@/lib/networking/repository';
 import { getSession } from '@/lib/session';
@@ -25,7 +25,13 @@ async function readDefaultView(): Promise<EventsResponse | null> {
       latestIngestRun(),
     ]);
     // Same JSON shape the browser gets from /api/networking/events.
-    return JSON.parse(JSON.stringify({ events, counts, ingest })) as EventsResponse;
+    // Only the fields the calendar reads go to the browser (hosts, signals, organizer stats... stay here).
+    const slim = events.map((e) => ({
+      id: e.id, title: e.title, description: e.description, canonicalUrl: e.canonicalUrl, listingUrls: e.listingUrls,
+      startAt: e.startAt, venueName: e.venueName, address: e.address, city: e.city, metro: e.metro, access: e.access,
+      accessEvidence: e.accessEvidence, bucket: e.bucket, industries: e.industries, hostName: e.hostName,
+    } satisfies CalendarEvent));
+    return JSON.parse(JSON.stringify({ events: slim, counts, ingest })) as EventsResponse;
   } catch {
     return null; // the client falls back to its own fetch and shows the error there
   }

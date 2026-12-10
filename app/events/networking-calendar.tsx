@@ -51,8 +51,11 @@ type Counts = {
   inviteOnly: number;
 };
 
+/** The event fields the calendar reads. The page sends only these on first load (app/events/page.tsx). */
+export type CalendarEvent = Pick<StoredNetworkingEvent, 'id' | 'title' | 'description' | 'canonicalUrl' | 'listingUrls' | 'startAt' | 'venueName' | 'address' | 'city' | 'metro' | 'access' | 'accessEvidence' | 'bucket' | 'industries' | 'hostName'>;
+
 export type EventsResponse = {
-  events: StoredNetworkingEvent[];
+  events: CalendarEvent[];
   counts: Counts;
   ingest: IngestRunSummary | null;
 };
@@ -132,11 +135,11 @@ function industryLabel(slug: string): string {
   return INDUSTRIES.find((item) => item.slug === slug)?.label || slug;
 }
 
-function eventDayKey(event: StoredNetworkingEvent): string {
+function eventDayKey(event: CalendarEvent): string {
   return format(new Date(event.startAt), 'yyyy-MM-dd');
 }
 
-function placeLines(event: StoredNetworkingEvent): { primary: string; secondary?: string } {
+function placeLines(event: CalendarEvent): { primary: string; secondary?: string } {
   const venue = event.venueName?.trim() || '';
   const city = event.city?.trim() || '';
   const address = event.address?.trim() || '';
@@ -155,7 +158,7 @@ function windowRange(days: WindowFilter): { from: string; to: string } {
   return { from: from.toISOString(), to: to.toISOString() };
 }
 
-function cellPreview(events: StoredNetworkingEvent[]) {
+function cellPreview(events: CalendarEvent[]) {
   if (events.length <= CELL_PREVIEW) return { preview: events, overflow: 0 };
   return {
     preview: events.slice(0, CELL_PREVIEW - 1),
@@ -235,7 +238,7 @@ export function NetworkingCalendar({ initial }: { initial?: EventsResponse | nul
   const [data, setData] = useState<EventsResponse | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!initial);
-  const [selected, setSelected] = useState<StoredNetworkingEvent | null>(null);
+  const [selected, setSelected] = useState<CalendarEvent | null>(null);
   const [importUrl, setImportUrl] = useState('');
   const [importBusy, setImportBusy] = useState(false);
   const [ingestBusy, setIngestBusy] = useState(false);
@@ -306,7 +309,7 @@ export function NetworkingCalendar({ initial }: { initial?: EventsResponse | nul
   }, [selected, menuOpen]);
 
   const eventsByDay = useMemo(() => {
-    const map = new Map<string, StoredNetworkingEvent[]>();
+    const map = new Map<string, CalendarEvent[]>();
     for (const event of data?.events ?? []) {
       const key = eventDayKey(event);
       const list = map.get(key) ?? [];
@@ -715,8 +718,8 @@ function Pagination({ page, pageCount, total, onPage }: {
 }
 
 function EventAgendaList({ events, onOpen, empty, showDate = false }: {
-  events: StoredNetworkingEvent[];
-  onOpen: (event: StoredNetworkingEvent) => void;
+  events: CalendarEvent[];
+  onOpen: (event: CalendarEvent) => void;
   empty: string;
   showDate?: boolean;
 }) {
@@ -747,7 +750,7 @@ function EventAgendaList({ events, onOpen, empty, showDate = false }: {
   );
 }
 
-function EventDetailDialog({ event, onClose }: { event: StoredNetworkingEvent; onClose: () => void }) {
+function EventDetailDialog({ event, onClose }: { event: CalendarEvent; onClose: () => void }) {
   const extraUrls = event.listingUrls.filter((url) => url !== event.canonicalUrl);
   const place = placeLines(event);
   const start = new Date(event.startAt);
