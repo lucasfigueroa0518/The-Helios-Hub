@@ -209,7 +209,7 @@ export function WorkspaceSettingsDialog({
                 animate={{ opacity: 1, x: "-50%", y: "-50%", scale: 1 }}
                 exit={{ opacity: 0, x: "-50%", y: "calc(-50% + 4px)", scale: 0.99 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[520px] overflow-hidden rounded-[14px] surface-modal shadow-modal"
+                className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[520px] overflow-hidden rounded-[14px] hx tr-hx surface-modal shadow-modal"
               >
                 <div className="flex items-start justify-between px-5 pt-5 pb-3">
                   <div className="min-w-0 flex-1">

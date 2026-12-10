@@ -1,5 +1,6 @@
 "use client";
 
+import { boardTileArt } from "@/lib/trello/swatches";
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -187,7 +188,7 @@ export function HomeView({
   }
 
   return (
-    <div className="h-full min-h-0 flex-1 overflow-y-auto bg-white">
+    <div className="h-full min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-8 sm:pb-24 sm:pt-14">
         <DndContext
           id="trello-home"
@@ -223,7 +224,7 @@ export function HomeView({
               <button
                 type="button"
                 onClick={() => setNewWorkspaceOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[13px] text-ink-low transition-colors hover:text-ink-hi"
+                className="hx-btn hx-btn--ghost hx-btn--sm"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New workspace
@@ -488,16 +489,7 @@ function NewBoardTile({ onClick }: { onClick: () => void }) {
   );
 }
 
-function boardArt(accent: string) {
-  // Give every tile a warm gradient composition. If the board defines its
-  // own accent, use it as the base and blend toward the DS sunset stops
-  // for continuity across tiles. Otherwise fall back to the canonical
-  // sunset gradient.
-  const stops = accent && accent.startsWith("#")
-    ? `${accent}, #FF5E1A`
-    : `#FFB347, #FF5E1A, #E03C1A`;
-  return `linear-gradient(135deg, ${stops})`;
-}
+const boardArt = boardTileArt;
 
 function workspaceInitial(name: string) {
   const first = name.trim().charAt(0).toUpperCase();

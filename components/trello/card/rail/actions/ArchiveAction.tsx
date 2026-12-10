@@ -45,7 +45,7 @@ export function ArchiveAction({ onArchive }: { onArchive: () => void }) {
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.98, y: 8 }}
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-[min(380px,92vw)] rounded-[12px] surface-modal shadow-modal p-5 pointer-events-auto"
+                  className="w-[min(380px,92vw)] rounded-[12px] hx tr-hx surface-modal shadow-modal p-5 pointer-events-auto"
                 >
                   <Dialog.Title className="text-[15px] font-semibold text-ink-hi">
                     Archive this card?

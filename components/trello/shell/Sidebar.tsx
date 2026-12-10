@@ -166,7 +166,7 @@ export function Sidebar({
                 side="bottom"
                 align="start"
                 sideOffset={6}
-                className="z-[60] w-64 overflow-hidden rounded-[10px] surface-modal p-1.5 shadow-modal outline-none focus-visible:ring-2 focus-visible:ring-helios-500/40"
+                className="z-[60] w-64 overflow-hidden rounded-[10px] hx tr-hx surface-modal p-1.5 shadow-modal outline-none focus-visible:ring-2 focus-visible:ring-helios-500/40"
               >
                 <motion.div
                   initial={{ opacity: 0, y: -2 }}

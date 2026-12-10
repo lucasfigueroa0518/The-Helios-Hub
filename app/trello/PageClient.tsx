@@ -91,7 +91,7 @@ export default function PageClient({ initial }: { initial: LoadedWorkspace }) {
   const rootThemeClass = activeBoard?.theme === "dark" ? "dark" : "";
 
   return (
-    <div className={`relative flex h-full bg-white dark:bg-neutral-950 ${rootThemeClass}`}>
+    <div className={`relative flex h-full bg-[var(--hx-color-ground)] dark:bg-neutral-950 ${rootThemeClass}`}>
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
           boards={s.boards}

@@ -1,9 +1,11 @@
 "use client";
 
+import { BOARD_ACCENTS } from "@/lib/trello/swatches";
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
+import * as Popover from "@radix-ui/react-popover";
+import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/trello/utils";
 import type { Workspace } from "@/lib/trello/types";
 
@@ -14,13 +16,7 @@ import type { Workspace } from "@/lib/trello/types";
  * avoid boards trending toward Trello-rainbow: two brand colors, plus
  * three neutral shades for boards that want to fade back.
  */
-const ACCENTS = [
-  { value: "#FF5E1A", label: "Orange" },
-  { value: "#38B368", label: "Green" },
-  { value: "#5B7185", label: "Slate" },
-  { value: "#7F7B72", label: "Warm gray" },
-  { value: "#2A2A2A", label: "Ink" },
-] as const;
+const ACCENTS = BOARD_ACCENTS;
 
 type Props = {
   open: boolean;
@@ -54,9 +50,16 @@ export function NewBoardDialog({
     }
   }, [open, defaultWorkspaceId]);
 
+  // A second click while the dialog animates out must not create a second board.
+  const committed = useRef(false);
+  useEffect(() => {
+    if (open) committed.current = false;
+  }, [open]);
+
   function commit() {
     const t = name.trim();
-    if (!t) return;
+    if (!t || committed.current) return;
+    committed.current = true;
     onCreate(t, workspaceId, accent);
     onOpenChange(false);
   }
@@ -81,7 +84,7 @@ export function NewBoardDialog({
                 animate={{ opacity: 1, x: "-50%", y: "-50%", scale: 1 }}
                 exit={{ opacity: 0, x: "-50%", y: "calc(-50% + 4px)", scale: 0.99 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="fixed left-1/2 top-1/2 z-50 w-[420px] surface-modal rounded-[14px] shadow-modal"
+                className="fixed left-1/2 top-1/2 z-50 w-[420px] hx tr-hx surface-modal rounded-[14px] shadow-modal"
               >
                 <div className="flex items-start justify-between px-5 pt-5 pb-2">
                   <div>
@@ -124,22 +127,31 @@ export function NewBoardDialog({
                   </label>
 
                   {/* Workspace picker */}
-                  <label className="mb-3 block">
+                  <div className="mb-3 block">
                     <span className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-mute">
                       Workspace
                     </span>
-                    <select
-                      value={workspaceId}
-                      onChange={(e) => setWorkspaceId(e.target.value)}
-                      className="w-full rounded-[8px] border border-neutral-200 bg-white px-2.5 py-2 text-[13.5px] text-ink-hi outline-none focus:border-helios-500/60"
-                    >
-                      {workspaces.map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    <Popover.Root>
+                      <Popover.Trigger className="hx-btn w-full justify-between" aria-label="Workspace">
+                        <span className="truncate">{workspaces.find((w) => w.id === workspaceId)?.name ?? "Choose a workspace"}</span>
+                        <ChevronDown aria-hidden="true" />
+                      </Popover.Trigger>
+                      <Popover.Portal>
+                        <Popover.Content align="start" sideOffset={4} className="hx tr-hx z-[60] w-[var(--radix-popover-trigger-width)]">
+                          <div className="hx-menu" role="menu" aria-label="Workspace">
+                            {workspaces.map((w) => (
+                              <Popover.Close asChild key={w.id}>
+                                <button type="button" role="menuitem" className="hx-menu__item" onClick={() => setWorkspaceId(w.id)}>
+                                  <span className="truncate">{w.name}</span>
+                                  {w.id === workspaceId && <Check aria-hidden="true" className="ml-auto" />}
+                                </button>
+                              </Popover.Close>
+                            ))}
+                          </div>
+                        </Popover.Content>
+                      </Popover.Portal>
+                    </Popover.Root>
+                  </div>
 
                   {/* Accent swatches */}
                   <div className="mb-4">
@@ -168,14 +180,14 @@ export function NewBoardDialog({
 
                   <div className="flex items-center justify-end gap-2">
                     <Dialog.Close asChild>
-                      <button className="rounded-full px-3.5 py-1.5 text-[12.5px] text-ink-mid hover:bg-neutral-50 hover:text-ink-hi transition-colors">
+                      <button className="hx-btn hx-btn--ghost hx-btn--sm">
                         Cancel
                       </button>
                     </Dialog.Close>
                     <button
                       onClick={commit}
                       disabled={!name.trim()}
-                      className="rounded-full bg-helios-500 px-4 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-helios-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="hx-btn hx-btn--primary hx-btn--sm"
                     >
                       Create board
                     </button>

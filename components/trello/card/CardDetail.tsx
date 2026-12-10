@@ -1,5 +1,6 @@
 "use client";
 
+import { attachmentColor } from "@/lib/trello/swatches";
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -118,7 +119,7 @@ export function CardDetail({
             exit={{ opacity: 0, scale: 0.98, y: 8 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              "pointer-events-auto flex flex-col overflow-hidden surface-modal shadow-modal",
+              "pointer-events-auto flex flex-col overflow-hidden hx tr-hx surface-modal shadow-modal",
               // Mobile: full-screen sheet — no rounded corners, no
               // margins, use every viewport pixel. Above sm the modal
               // recovers its floating desktop shape.
@@ -661,21 +662,7 @@ function AttachmentChip({
   onDelete: () => void;
 }) {
   const isLink = mime === "link";
-  const color = isLink
-    ? "#5B7185"
-    : mime.includes("image") || mime === "png" || mime === "jpg"
-      ? "#B9A2FF"
-      : mime === "pdf"
-        ? "#F87168"
-        : mime === "figma"
-          ? "#FF5E1A"
-          : mime === "video"
-            ? "#5CD5FF"
-            : mime === "doc"
-              ? "#579DFF"
-              : mime === "sheet"
-                ? "#33CF2D"
-                : "#8A7A70";
+  const color = attachmentColor(mime);
   const ext = isLink
     ? "LINK"
     : (name.split(".").pop() || mime).slice(0, 4).toUpperCase();
@@ -773,7 +760,7 @@ function CommentComposer({ onSubmit }: { onSubmit: (body: string) => void }) {
         <button
           onClick={submit}
           disabled={!body.trim()}
-          className="inline-flex items-center gap-1.5 rounded-[6px] bg-helios-500 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-helios-600 disabled:opacity-40 disabled:pointer-events-none"
+          className="hx-btn hx-btn--primary hx-btn--sm"
         >
           <Send className="h-3.5 w-3.5" />
           Send

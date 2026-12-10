@@ -126,7 +126,7 @@ export function LabelsPicker({
           align="start"
           sideOffset={6}
           className={cn(
-            "z-[60] w-72 overflow-hidden rounded-[10px] surface-modal p-2 shadow-modal outline-none",
+            "z-[60] w-72 overflow-hidden rounded-[10px] hx tr-hx surface-modal p-2 shadow-modal outline-none",
             "focus-visible:ring-2 focus-visible:ring-helios-500/40",
           )}
           onOpenAutoFocus={(e) => e.preventDefault()}

@@ -1,0 +1,32 @@
+/* Trello's dark board theme (a user-picked theme, not hub chrome), kept outside the brand guard (migration 11).
+ Lists and cards stay legible on any canvas; shell text and tints remap inside `.dark`. Popovers and dialogs
+ portal outside `.dark`, so they stay light. Same selectors and values as before the move. */
+.dark .surface-list {
+  /* Solid dark tones so lists + cards stay legible regardless of the
+     picked canvas color — a translucent white panel disappears
+     against a white canvas (dark theme on a white canvas is a valid
+     user choice, even if unusual). Canvas color still shows in the
+     gutters between lists. */
+  background: #1a1f2a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.dark .surface-card {
+  background: #232a38;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.dark .text-ink-hi { color: #f4f4f5; }
+.dark .text-ink-mid { color: #d4d4d8; }
+.dark .text-ink-low { color: #a1a1aa; }
+.dark .text-ink-mute { color: #71717a; }
+.dark .text-ink-faint { color: #52525b; }
+.dark .hover\:text-ink-hi:hover { color: #f4f4f5; }
+.dark .hover\:text-ink-mid:hover { color: #d4d4d8; }
+
+.dark .bg-neutral-50 { background-color: rgba(255, 255, 255, 0.04); }
+.dark .bg-neutral-100 { background-color: rgba(255, 255, 255, 0.08); }
+.dark .hover\:bg-neutral-50:hover { background-color: rgba(255, 255, 255, 0.05); }
+.dark .hover\:bg-neutral-100:hover { background-color: rgba(255, 255, 255, 0.1); }
+
+.dark .border-neutral-200 { border-color: rgba(255, 255, 255, 0.1); }
+.dark .border-neutral-100 { border-color: rgba(255, 255, 255, 0.06); }
