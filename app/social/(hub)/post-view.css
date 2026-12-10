@@ -103,7 +103,9 @@
 .sh-review__foot .sh-actions__row > .hx-btn--primary { flex: 1; }
 .sh-revise--dock > .sh-post__h, .sh-revise--dock .sh-revise__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sh-revise--dock .sh-revise__text { min-height: 40px; resize: none; field-sizing: content; max-height: 140px; }
-.sh-revise--dock .sh-revise__form { display: flex; gap: 8px; align-items: flex-end; }
+.sh-revise--dock .sh-revise__form { display: flex; flex-direction: row; gap: 8px; align-items: flex-end; }
 .sh-revise--dock .sh-revise__form > .sh-revise__text { flex: 1; }
 .sh-revise--dock .sh-revise__bar { flex: none; }
 .sh-revise--dock .sh-revise__can, .sh-revise--dock .sh-revise__count { display: none; }
+/* The ⋯ menu sits in the pinned footer, so it opens upward, over the caption. */
+.sh-review__foot .hx-pop > .hx-menu { top: auto; bottom: calc(100% + 6px); }
