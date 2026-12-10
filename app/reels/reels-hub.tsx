@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -17,7 +18,6 @@ import {
 
 import { BackToHub } from '@/components/content-type/BackToHub';
 import type { PoolPageData } from '@/components/content-type/pool/pool-data';
-import { SettingsTab } from '@/components/content-type/pool/SettingsTab';
 import { TypeHub } from '@/components/content-type/TypeHub';
 import { ReelVideo, Section } from '@/app/reels/ui';
 import { requestJson } from '@/lib/client-request';
@@ -34,6 +34,9 @@ import type { StoredScore, StoredSlate } from '@/lib/reels/scoring/store';
 import type { StoredFrame } from '@/lib/reels/visual/run';
 import type { StoredVideo } from '@/lib/reels/visual/video-run';
 import { usePoll } from '@/lib/use-poll';
+
+// Settings only render on the Settings tab (or after a failed hub read): their own chunk, still server-rendered.
+const SettingsTab = dynamic(() => import('@/components/content-type/pool/SettingsTab').then((m) => m.SettingsTab));
 
 /* ------------------------------------------------------------------ labels */
 
