@@ -5,9 +5,12 @@ import { getAllClients } from '@/lib/dashboards/admin-data';
 export const maxDuration = 60;
 
 export default async function NewProjectPage() {
+  // The clients read starts with the token check; nothing renders until the check passes.
+  const clientsLoad = getAllClients();
+  clientsLoad.catch(() => undefined);
   const blocked = await ensureDashboardTokens();
   if (blocked) return blocked;
-  const clients = await getAllClients();
+  const clients = await clientsLoad;
   return (
     <div className="hx dbx dbx--narrow">
       <header className="dbx-head">

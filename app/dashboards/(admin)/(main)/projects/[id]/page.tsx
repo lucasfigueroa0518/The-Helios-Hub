@@ -18,14 +18,14 @@ export default async function EditProjectPage({
   const blocked = await ensureDashboardTokens();
   if (blocked) return blocked;
   const { id } = await params;
-  const [project, clients] = await Promise.all([
+  // The last update time only needs the id, so it runs with the project and clients reads.
+  const [project, clients, lastUpdateAt] = await Promise.all([
     getAdminProject(id),
     getAllClients(),
+    latestUpdateGeneratedAt(id),
   ]);
 
   if (!project) notFound();
-
-  const lastUpdateAt = await latestUpdateGeneratedAt(project.id);
 
   return (
     <div className="hx dbx dbx--narrow">
