@@ -23,6 +23,7 @@ type Busy = null | 'submit' | 'reply' | 'continue' | `undo:${string}` | `restore
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
 export type RevisionBoxViewProps = {
+  dock?: boolean;
   state: BoxState;
   busy: Busy;
   note: Note | null;
@@ -47,7 +48,7 @@ export type RevisionBoxViewProps = {
  * system's question, lets a person allow more spend when a change pauses, and undoes. The states
  * come from revisionBoxState (lib/revisions/box-state.ts); this file only draws them and posts.
  */
-export function RevisionBox({ vertical, refs, lock, initialRows = null }: { vertical: Vertical; refs: Record<string, string>; lock: string | null; /** Tests and the first paint. */ initialRows?: BoxRow[] | null }) {
+export function RevisionBox({ vertical, refs, lock, initialRows = null, dock = false }: { vertical: Vertical; refs: Record<string, string>; lock: string | null; /** Tests and the first paint. */ initialRows?: BoxRow[] | null; /** Pinned in the review drawer's footer: one line that grows, no heading. */ dock?: boolean }) {
   const { refresh } = useHubRefresh();
   const [rows, setRows] = useState<BoxRow[]>(initialRows ?? []);
   const [loaded, setLoaded] = useState(initialRows != null);
@@ -176,7 +177,7 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null }: { vert
 
   if (!loaded && !lock) {
     return (
-      <section className="sh-revise" aria-label="Revise this post">
+      <section className={`sh-revise${dock ? ' sh-revise--dock' : ''}`} aria-label="Revise this post">
         <h3 className="sh-post__h">Revise</h3>
         <p className="sh-muted">Loading changes…</p>
       </section>
@@ -185,6 +186,7 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null }: { vert
 
   return (
     <RevisionBoxView
+      dock={dock}
       state={state}
       busy={busy}
       note={note}
@@ -314,7 +316,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
   }
 
   return (
-    <section className="sh-revise" aria-labelledby={`${id}-h`} data-disabled={disabled ? '' : undefined}>
+    <section className={`sh-revise${p.dock ? ' sh-revise--dock' : ''}`} aria-labelledby={`${id}-h`} data-disabled={disabled ? '' : undefined}>
       <h3 className="sh-post__h" id={`${id}-h`}>Revise</h3>
       {disabled ? (
         <p className="sh-muted">{state.lock}</p>
@@ -334,7 +336,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
               <textarea
                 id={textId}
                 className="hx-input sh-revise__text"
-                rows={3}
+                rows={p.dock ? 1 : 3}
                 maxLength={INSTRUCTION_MAX_CHARS}
                 value={p.text}
                 placeholder={`For example: ${state.example}`}

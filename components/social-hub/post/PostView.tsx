@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { ActionBar } from '@/components/social-hub/house/ActionBar';
 import { MetricChart } from '@/components/social-hub/MetricChart';
 import { RevisionBox } from '@/components/social-hub/post/RevisionBox';
+import { CaptionMore } from '@/components/social-hub/post/CaptionMore';
 import { fromHubMedia, MediaSpread } from '@/components/ui/media-base';
 import { badgeOf } from '@/components/social-hub/post/badge-of';
 import { Badge, TypeMark } from '@/components/ui/parts';
@@ -55,6 +56,32 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
     display: m.display,
     typical: typicalCurve(dataset.posts, post.vertical, m.key, o.now, post.history.length),
   }));
+
+  // Not posted yet: the review layout (drawer option 1, 2026-12-10). Preview, caption, then Revise and Approve pinned
+  // at the bottom; every other action (Archive, Regenerate, scheduling) sits in the ⋯ menu.
+  if (!posted) {
+    const reviewMenu = { primary: menu.primary, secondary: [], more: [...menu.secondary, ...menu.more], links: [], offNote: menu.offNote };
+    return (
+      <article className="hx sh-post sh-review" aria-labelledby={`post-${post.id}`}>
+        <h2 className="sh-review__title" id={`post-${post.id}`}>{displayName(post)}</h2>
+        <p className="sh-review__type">
+          <TypeMark type={post.vertical} label={info.label} />
+          <span>{time ? whenInline(time, o.now) : post.slot ? post.slot.label : 'No slot yet'}</span>
+        </p>
+        <section className="sh-review__media" aria-label="Media">
+          <MediaSpread media={fromHubMedia(post.media, { making: state.id === 'in_production', failed: state.tone === 'failed' })} shape={post.format === 'feed' ? 'feed' : 'tall'} title={displayName(post)} ghostLabel="No preview" />
+        </section>
+        {post.description ? <CaptionMore text={post.description} /> : <p className="sh-muted">No caption.</p>}
+        {state.line ? <p className={`sh-post__state${state.tone === 'failed' ? ' sh-post__state--failed' : ''}`}>{state.line}</p> : null}
+        <div className="sh-review__foot">
+          {actionEnabled('revise') && reviseRefs ? (
+            <RevisionBox key={post.id} vertical={post.vertical} refs={reviseRefs} lock={lockReason({ status: post.status, stateId: state.id })} dock />
+          ) : null}
+          <ActionBar menu={reviewMenu} align="start" />
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article className="hx sh-post" aria-labelledby={`post-${post.id}`}>

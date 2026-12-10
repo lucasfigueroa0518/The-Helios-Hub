@@ -15,6 +15,10 @@ type PostPlan = Extract<ActionPlan, { kind: 'post' }>;
 export type CardActions = { primary: OfferedAction | null; grid: OfferedAction[] };
 
 const APPROVE = new Set<PostPlan['action']>(['approveCarousel', 'approveTrialReel', 'approveContent']);
+/** True for the Approve plans (the one action a Today's Content card keeps, 2026-12-10). */
+export function isApproveAction(a: OfferedAction): boolean {
+  return a.plan.kind === 'post' && APPROVE.has(a.plan.action);
+}
 const NEEDS: ReadonlySet<StateId> = new Set(['needs_you', 'slot_booked', 'ready', 'approved']);
 const BOOKED: ReadonlySet<StateId> = new Set(['scheduled', 'late']);
 

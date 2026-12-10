@@ -89,3 +89,21 @@
   .sh-meta { grid-template-columns: minmax(0, 1fr); }
   .sh-meta__list div { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 }
+
+/* Review drawer (option 1, 2026-12-10): preview, caption, then Revise and Approve pinned at the bottom. */
+.sh-review { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+.sh-review__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sh-review__type { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--hx-color-muted); font-size: var(--hx-size-small); }
+.sh-review__media { display: flex; justify-content: center; }
+.sh-review__cap { margin: 0; font-size: var(--hx-size-body); line-height: 1.5; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; position: relative; }
+.sh-review__cap.is-open { display: block; }
+.sh-review__more { position: absolute; right: 0; bottom: 0; padding: 0 0 0 24px; border: 0; background: linear-gradient(to right, transparent, var(--hx-color-surface) 20px); color: var(--hx-color-subtle); font: inherit; cursor: pointer; }
+.sh-review__foot { position: sticky; bottom: 0; margin-top: auto; display: grid; gap: 8px; padding: 12px 0 4px; background: var(--hx-color-surface); box-shadow: 0 -1px 0 var(--hx-color-line); }
+.sh-review__foot .sh-actions__row { display: flex; gap: 8px; }
+.sh-review__foot .sh-actions__row > .hx-btn--primary { flex: 1; }
+.sh-revise--dock > .sh-post__h, .sh-revise--dock .sh-revise__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sh-revise--dock .sh-revise__text { min-height: 40px; resize: none; field-sizing: content; max-height: 140px; }
+.sh-revise--dock .sh-revise__form { display: flex; gap: 8px; align-items: flex-end; }
+.sh-revise--dock .sh-revise__form > .sh-revise__text { flex: 1; }
+.sh-revise--dock .sh-revise__bar { flex: none; }
+.sh-revise--dock .sh-revise__can, .sh-revise--dock .sh-revise__count { display: none; }

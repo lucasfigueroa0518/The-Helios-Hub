@@ -1,5 +1,6 @@
+import { BoardFace } from '@/components/ui/BoardFace';
 import Link from 'next/link';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Badge, TypeMark } from '@/components/ui';
 import { Ghost, type HxMedia } from '@/components/ui/media-base';
@@ -52,17 +53,9 @@ function Cover({ media, title }: { media: HxMedia; title: string }) {
 }
 
 function BoardThumb({ board }: { board: HomeBoard }) {
-  const lists = board.lists ?? [];
   return (
-    <Link href={`/trello?board=${board.id}`} className="hub-home-board">
-      <span className="hub-home-board__face" style={{ '--board-bg': board.accent } as CSSProperties}>
-        {lists.length === 0 ? <span className="hub-home-board__none">No lists yet</span> : lists.map((l, i) => (
-          <span key={`${l.name}-${i}`} className="hub-home-board__list">
-            {Array.from({ length: Math.min(l.count, 3) }, (_, j) => <i key={j} />)}
-          </span>
-        ))}
-      </span>
-      <span className="hub-home-board__name">{board.name}</span>
+    <Link href={`/trello?board=${board.id}`} className="hub-home-board" aria-label={board.name}>
+      <BoardFace name={board.name} accent={board.accent} counts={(board.lists ?? []).map((l) => l.count)} />
     </Link>
   );
 }

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Review drawer v3</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#f6f6f7;--tint:rgba(17,17,26,.05);--line:rgba(17,17,26,.08);--ink:#0e0e12;--mu:#5a5a66;--su:#8b8b96;--or:#ff5e1a;--ori:#b8410c;--orw:#ffece3;--red:#b42318;--media:#151517;
+--sh:0 0 0 1px rgba(17,17,26,.06),0 10px 28px -14px rgba(17,17,26,.14);--shf:0 0 0 1px rgba(17,17,26,.07),0 14px 36px -10px rgba(17,17,26,.2);--ctl:0 0 0 1px rgba(17,17,26,.1),0 1px 2px rgba(17,17,26,.06)}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--g)}
+.wrap{max-width:1100px;margin:0 auto;padding:36px 24px 120px}h1{font-size:24px;margin:0 0 4px;letter-spacing:-.02em}.lede{color:var(--mu);margin:0 0 10px}
+.opt{background:#fff;border-radius:16px;box-shadow:var(--sh);padding:20px;margin:16px 0;cursor:pointer;border:2px solid transparent}.opt.on{border-color:var(--or)}
+.hd{display:flex;gap:10px;align-items:baseline;margin-bottom:14px}.k{font-weight:700;font-size:13px;color:var(--ori);background:var(--orw);border-radius:999px;padding:2px 10px}.t{font-weight:600;font-size:16px}.s{color:var(--mu);font-size:13px}.p{margin-left:auto;font-size:12px;font-weight:600;color:var(--su)}.on .p{color:var(--or)}
+.pair{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.lbl{font-size:11px;font-weight:600;color:var(--su);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+/* frames */
+.desk{width:440px;height:560px;background:#fff;border-radius:12px;box-shadow:var(--shf);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.phone{width:300px;height:600px;border-radius:34px;background:#fff;box-shadow:0 0 0 8px #1b1b1f,var(--shf);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.top{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}.top .ty{font-size:12.5px;color:var(--mu);flex:1}
+.ic{width:30px;height:30px;border-radius:8px;border:0;background:none;color:var(--mu);font-size:15px}
+.body{flex:1;overflow:hidden;padding:14px}
+.media{background:var(--media);border-radius:10px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.55);font-size:12px;position:relative}
+.cap{font-size:13.5px;line-height:1.5;margin:12px 0 0}.cap .more{color:var(--su)}
+.foot{padding:10px 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;align-items:center}
+.btn{font:600 13.5px Inter;border:0;border-radius:9px;padding:10px 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.pri{background:var(--or);color:#fff}.sec{background:#fff;color:var(--ink);box-shadow:var(--ctl)}.gh{background:none;color:var(--mu)}.red{color:var(--red)}
+.f1{flex:1}
+.comp{display:flex;gap:6px;align-items:center;border-radius:10px;box-shadow:var(--ctl);padding:5px 5px 5px 12px}.comp span{flex:1;color:var(--su);font-size:13px}.send{width:32px;height:32px;border-radius:8px;border:0;background:var(--ink);color:#fff}
+.round{width:46px;height:46px;border-radius:50%;border:0;background:var(--or);color:#fff;font-size:19px;flex:none;box-shadow:0 6px 14px -5px rgba(255,94,26,.6)}
+.grab{width:36px;height:4px;border-radius:2px;background:rgba(17,17,26,.18);margin:8px auto 0}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px -10px rgba(0,0,0,.25);padding:0 14px 14px}
+.chg{font-size:12px;color:var(--mu);display:flex;gap:6px;align-items:center;margin-top:10px}.chg b{color:var(--ink);font-weight:600}.chg a{color:var(--ori);margin-left:auto;font-weight:600}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;background:linear-gradient(transparent 45%,rgba(0,0,0,.65));color:#fff;border-radius:inherit}
+.over .cap{color:#fff;margin:0 0 10px;font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);box-shadow:0 -1px 0 var(--line);padding:12px 24px;display:flex;gap:12px;align-items:center}.bar b{color:var(--ori)}
+.bar textarea{flex:1;font:13px Inter;border:0;box-shadow:var(--ctl);border-radius:8px;padding:8px 10px;height:36px;resize:none}
+</style></head><body><div class="wrap">
+<h1>Review drawer</h1>
+<p class="lede">It holds only the preview, the caption, Approve, Revise and Archive. Each option is shown on desktop and phone.</p>
+
+<div class="opt" data-k="1" data-t="Stacked"><div class="hd"><span class="k">1</span><span class="t">Stacked</span><span class="s">Preview, then caption. Revise box and Approve pinned at the bottom.</span><span class="p">Pick</span></div>
+<div class="pair">
+<div><div class="lbl">Desktop</div><div class="desk"><div class="top"><span class="ty">Explainer reel</span><button class="ic">⋯</button><button class="ic">✕</button></div>
+<div class="body"><div class="media" style="height:270px">▶</div><p class="cap">Ever wonder how ChatGPT seems to know everything? It's guessing the next word, really well. <span class="more">more</span></p></div>
+<div class="foot"><div class="comp"><span>What should change?</span><button class="send">↑</button></div><button class="btn pri">Approve</button></div></div></div>
+<div><div class="lbl">Phone</div><div class="phone"><div class="top"><button class="ic">‹</button><span class="ty">Explainer reel</span><button class="ic">⋯</button></div>
+<div class="body"><div class="media" style="height:300px">▶</div><p class="cap">Ever wonder how ChatGPT seems to know everything? <span class="more">more</span></p></div>
+<div class="foot"><div class="comp"><span>What should change?</span><button class="send">↑</button></div><button class="btn pri">Approve</button></div></div></div>
+</div><p class="s" style="margin:10px 0 0">Archive is in ⋯.</p></div>
+
+<div class="opt" data-k="2" data-t="Three buttons"><div class="hd"><span class="k">2</span><span class="t">Three buttons</span><span class="s">Approve, Revise, Archive side by side. Revise opens a box in place.</span><span class="p">Pick</span></div>
+<div class="pair">
+<div><div class="lbl">Desktop</div><div class="desk"><div class="top"><span class="ty">Explainer reel</span><button class="ic">✕</button></div>
+<div class="body"><div class="media" style="height:290px">▶</div><p class="cap">Ever wonder how ChatGPT seems to know everything? It's guessing the next word, really well. <span class="more">more</span></p></div>
+<div class="foot"><div class="row"><button class="btn pri f1">Approve</button><button class="btn sec f1">Revise</button><button class="btn gh red">Archive</button></div></div></div></div>
+<div><div class="lbl">Phone · Revise open</div><div class="phone"><div class="top"><button class="ic">‹</button><span class="ty">Explainer reel</span></div>
+<div class="body"><div class="media" style="height:250px">▶</div><p class="cap">Ever wonder how ChatGPT seems to know everything? <span class="more">more</span></p></div>
+<div class="foot"><div class="comp"><span>What should change?</span><button class="send">↑</button></div><div class="row"><button class="btn pri f1">Approve</button><button class="btn sec f1" style="box-shadow:0 0 0 2px var(--or)">Revise</button><button class="btn gh red">Archive</button></div></div></div></div>
+</div></div>
+
+<div class="opt" data-k="3" data-t="Full-bleed"><div class="hd"><span class="k">3</span><span class="t">Full-bleed</span><span class="s">The post fills the drawer like Instagram. Caption over the bottom; the round check approves.</span><span class="p">Pick</span></div>
+<div class="pair">
+<div><div class="lbl">Desktop</div><div class="desk" style="background:var(--media)"><div class="media" style="flex:1;border-radius:0">▶<div class="over"><div class="row" style="position:absolute;top:10px;right:10px"><button class="ic" style="color:#fff">⋯</button><button class="ic" style="color:#fff">✕</button></div><p class="cap">Ever wonder how ChatGPT seems to know everything? It's guessing the next word… <span style="opacity:.7">more</span></p><div class="row"><div class="comp f1" style="background:rgba(255,255,255,.14);box-shadow:none"><span style="color:rgba(255,255,255,.7)">What should change?</span><button class="send" style="background:#fff;color:#000">↑</button></div><button class="round">✓</button></div></div></div></div></div>
+<div><div class="lbl">Phone</div><div class="phone" style="background:var(--media)"><div class="media" style="flex:1;border-radius:0">▶<div class="over"><div class="row" style="position:absolute;top:12px;left:10px;right:10px"><button class="ic" style="color:#fff">‹</button><span style="flex:1"></span><button class="ic" style="color:#fff">⋯</button></div><p class="cap">Ever wonder how ChatGPT seems to know everything? <span style="opacity:.7">more</span></p><div class="row"><div class="comp f1" style="background:rgba(255,255,255,.14);box-shadow:none"><span style="color:rgba(255,255,255,.7)">Change…</span><button class="send" style="background:#fff;color:#000">↑</button></div><button class="round">✓</button></div></div></div></div></div>
+</div><p class="s" style="margin:10px 0 0">Archive is in ⋯.</p></div>
+
+<div class="opt" data-k="4" data-t="Bottom sheet"><div class="hd"><span class="k">4</span><span class="t">Bottom sheet</span><span class="s">Preview on top; a sheet holds caption and actions. Drag it up for the full caption.</span><span class="p">Pick</span></div>
+<div class="pair">
+<div><div class="lbl">Desktop</div><div class="desk"><div class="top"><span class="ty">Explainer reel</span><button class="ic">✕</button></div>
+<div class="body"><div class="media" style="height:250px">▶</div></div>
+<div class="sheet" style="position:relative;box-shadow:0 -1px 0 var(--line);border-radius:0"><p class="cap">Ever wonder how ChatGPT seems to know everything? It's guessing the next word, really well. <span class="more">more</span></p><div class="row" style="margin-top:12px"><button class="btn pri f1">Approve</button><button class="btn sec f1">Revise</button><button class="ic red" title="Archive">🗑</button></div></div></div></div>
+<div><div class="lbl">Phone</div><div class="phone"><div class="media" style="flex:1;border-radius:0">▶</div>
+<div class="sheet"><div class="grab"></div><p class="cap">Ever wonder how ChatGPT seems to know everything? <span class="more">more</span></p><div class="row" style="margin-top:12px"><button class="btn pri f1">Approve</button><button class="btn sec f1">Revise</button><button class="ic red" title="Archive">🗑</button></div></div></div></div>
+</div></div>
+
+<div class="opt" data-k="5" data-t="Caption first"><div class="hd"><span class="k">5</span><span class="t">Caption first</span><span class="s">Smaller preview beside the full caption, so you read it all without tapping. Revise box always open.</span><span class="p">Pick</span></div>
+<div class="pair">
+<div><div class="lbl">Desktop</div><div class="desk"><div class="top"><span class="ty">Explainer reel</span><button class="ic">⋯</button><button class="ic">✕</button></div>
+<div class="body"><div class="row" style="align-items:flex-start;gap:14px"><div class="media" style="width:150px;height:266px;flex:none">▶</div><p class="cap" style="margin:0">Ever wonder how ChatGPT seems to know everything? It's guessing the next word, really well. Here's the trick in 30 seconds.<br><br>#AI #LLM</p></div>
+<div class="chg"><b>✓ Opener</b> made shorter<a>Undo</a></div></div>
+<div class="foot"><div class="row"><div class="comp f1"><span>What should change?</span><button class="send">↑</button></div><button class="round">✓</button></div></div></div></div>
+<div><div class="lbl">Phone</div><div class="phone"><div class="top"><button class="ic">‹</button><span class="ty">Explainer reel</span><button class="ic">⋯</button></div>
+<div class="body"><div class="row" style="align-items:flex-start;gap:10px"><div class="media" style="width:110px;height:196px;flex:none">▶</div><p class="cap" style="margin:0;font-size:13px">Ever wonder how ChatGPT seems to know everything? It's guessing the next word, really well.<br><br>#AI #LLM</p></div>
+<div class="chg"><b>✓ Opener</b> made shorter<a>Undo</a></div></div>
+<div class="foot"><div class="row"><div class="comp f1"><span>Change…</span><button class="send">↑</button></div><button class="round">✓</button></div></div></div></div>
+</div><p class="s" style="margin:10px 0 0">Archive is in ⋯.</p></div>
+</div>
+<div class="bar"><span>Pick: <b id="s">none</b></span><textarea id="n" placeholder="Notes (optional)"></textarea><button class="btn pri" id="c">Copy</button></div>
+<script>
+let pick=null;document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{document.querySelectorAll('.opt').forEach(x=>{x.classList.remove('on');x.querySelector('.p').textContent='Pick'});o.classList.add('on');o.querySelector('.p').textContent='✓ Picked';pick=o.dataset.k+' ('+o.dataset.t+')';document.getElementById('s').textContent=pick});
+document.getElementById('c').onclick=()=>navigator.clipboard.writeText('Drawer: '+(pick||'none')+'.'+(document.getElementById('n').value.trim()?' Notes: '+document.getElementById('n').value.trim():''));
+</script></body></html>

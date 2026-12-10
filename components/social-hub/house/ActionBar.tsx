@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, MoreHorizontal } from 'lucide-react';
+import { ArrowUpRight, Check, MoreHorizontal } from 'lucide-react';
 import { lazy, Suspense, useCallback, useRef, useState, type CSSProperties } from 'react';
 
 import type { MenuSide } from '@/components/social-hub/house/menu-side';
@@ -26,7 +26,7 @@ const Picker = lazy(() => loadLayer().then((m) => ({ default: m.Picker })));
  * refreshes (the route revalidates the shared read). Parts: components/ui
  * (Button, Menu, ConfirmCard); the slot picker stays a dialog (a choice, not a yes/no).
  */
-export function ActionBar({ menu, compact = false, showOffNote = true, variant = 'bar', readOnly = false, align = variant === 'card' ? 'start' : 'end' }: { menu: ActionMenu; compact?: boolean; showOffNote?: boolean; /** `card`: Today's Content, primary full width over a 2-column grid. */ variant?: 'bar' | 'card'; /** Shown but not clickable (the preview page). */ readOnly?: boolean; /** Which edge the confirm card lines up with: the bar's own alignment. */ align?: 'start' | 'end' }) {
+export function ActionBar({ menu, compact = false, showOffNote = true, variant = 'bar', readOnly = false, align = variant === 'card' ? 'start' : 'end' }: { menu: ActionMenu; compact?: boolean; showOffNote?: boolean; /** `card`: Today's Content, primary full width over a 2-column grid. */ variant?: 'bar' | 'card' | 'check'; /** Shown but not clickable (the preview page). */ readOnly?: boolean; /** Which edge the confirm card lines up with: the bar's own alignment. */ align?: 'start' | 'end' }) {
   const { pending, refresh } = useHubRefresh();
   const held = useRef<string | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
@@ -72,7 +72,21 @@ export function ActionBar({ menu, compact = false, showOffNote = true, variant =
   else if (!pending) held.current = null;
   const mark = busy ?? (pending ? held.current : null);
 
-  const button = (action: OfferedAction, primary: boolean) => (
+  const button = (action: OfferedAction, primary: boolean) => variant === 'check' ? (
+    <Button
+      key={action.key}
+      variant="primary"
+      size="icon"
+      icon={Check}
+      className="sh-check"
+      aria-label={action.label}
+      title={action.label}
+      disabled={readOnly || Boolean(action.disabled) || (mark != null && mark !== action.key)}
+      loading={mark === action.key}
+      aria-expanded={action.plan.confirm ? confirming?.key === action.key : undefined}
+      onClick={() => start(action)}
+    />
+  ) : (
     <Button
       key={action.key}
       variant={primary ? 'primary' : 'secondary'}
@@ -91,7 +105,7 @@ export function ActionBar({ menu, compact = false, showOffNote = true, variant =
   if (!hasButtons && !(showOffNote && menu.offNote) && menu.links.length === 0) return null;
 
   return (
-    <div className={`hx sh-actions${compact ? ' sh-actions--compact' : ''}${variant === 'card' ? ' sh-actions--card' : ''}`} onPointerEnter={loadLayer} onPointerDown={loadLayer} onFocus={loadLayer}>
+    <div className={`hx sh-actions${compact ? ' sh-actions--compact' : ''}${variant === 'card' ? ' sh-actions--card' : ''}${variant === 'check' ? ' sh-actions--check' : ''}`} onPointerEnter={loadLayer} onPointerDown={loadLayer} onFocus={loadLayer}>
       <div ref={anchor} className={`hx-confirm-anchor sh-actions__anchor${align === 'end' ? ' hx-confirm-anchor--end' : ''}${float ? ' hx-confirm-anchor--float' : ''}`} style={float ?? undefined}>
         <div className="sh-actions__row">
           {menu.primary ? button(menu.primary, true) : null}

@@ -8,6 +8,7 @@ import { MakeItButton } from '@/components/social-hub/content/MakeItButton';
 import { ActionBar } from '@/components/social-hub/house/ActionBar';
 import { PostCard } from '@/components/social-hub/nav/PostCard';
 import { PostLink } from '@/components/social-hub/nav/PostLink';
+import { isApproveAction } from '@/lib/social-hub/views/card-actions';
 import { badgeOf } from '@/components/social-hub/post/badge-of';
 import { Ghost, type MediaState } from '@/components/ui/media-base';
 import { Badge, TypeMark } from '@/components/ui/parts';
@@ -75,22 +76,24 @@ export function TodayStrip({ candidates, o, runs, now, misses = NO_MISSES, contr
 
 function Made({ post, o, now, run, controls }: { post: HubPost; o: Offerer; now: Date; run: ProgressItem | null; controls: boolean }) {
   const offer = o.offer(post);
-  const { primary, grid } = offer.card;
+  const approve = offer.card.primary && isApproveAction(offer.card.primary) ? offer.card.primary : null;
+  // Caption strip (2026-12-10): the card shows the type, its state and one round Approve. The title, slot and every
+  // other action live in the post drawer, which the card opens.
   return (
-    <PostCard id={post.id} className="hx-card">
+    <PostCard id={post.id} className="hx-card sh-strip-card">
       <CardMedia post={post} />
-      <div className="hx-card__meta">
-        <Mark vertical={post.vertical} />
-        <span className="hx-card__time">{cardTimeLine(post, now)}</span>
-        <PostLink id={post.id} className="hx-card__title">{displayName(post)}</PostLink>
-        {run ? <RunChip run={run} /> : <Badge state={badgeOf(offer.state)}>{offer.state.label}</Badge>}
-        {post.status === 'published' && post.permalink ? (
-          <a className="sh-out" href={post.permalink} target="_blank" rel="noreferrer">Open on Instagram <ArrowUpRight size={14} aria-hidden="true" /></a>
+      <div className="sh-strip">
+        <div className="sh-strip__l">
+          <Mark vertical={post.vertical} />
+          {run ? <RunChip run={run} /> : <Badge state={badgeOf(offer.state)}>{offer.state.label}</Badge>}
+          <PostLink id={post.id} className="sh-strip__name">{displayName(post)}, {cardTimeLine(post, now)}</PostLink>
+        </div>
+        {!run && approve ? (
+          <ActionBar menu={{ primary: approve, secondary: [], more: [], links: [], offNote: null }} variant="check" showOffNote={false} readOnly={!controls} />
+        ) : post.status === 'published' && post.permalink ? (
+          <a className="sh-out" href={post.permalink} target="_blank" rel="noreferrer" aria-label="Open on Instagram"><ArrowUpRight size={16} aria-hidden="true" /></a>
         ) : null}
       </div>
-      {!run && (primary || grid.length) ? (
-        <ActionBar menu={{ primary, secondary: grid, more: [], links: [], offNote: null }} variant="card" showOffNote={false} readOnly={!controls} />
-      ) : null}
     </PostCard>
   );
 }

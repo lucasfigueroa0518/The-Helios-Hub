@@ -122,3 +122,13 @@
   .sh-pager { padding: 12px 16px; flex-wrap: wrap; }
   .sh-toolbar { align-items: flex-start; }
 }
+
+/* Caption strip (2026-12-10): under the preview, the type and state on the left, one round Approve on the right. */
+.sh-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px 0; min-width: 0; }
+.sh-strip__l { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.sh-strip__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sh-strip-card { position: relative; }
+.sh-actions--check { width: auto; flex: none; }
+.sh-actions--check .sh-actions__why, .sh-actions--check .sh-actions__note { max-width: 160px; }
+.hx-btn.sh-check { width: 36px; height: 36px; border-radius: var(--hx-radius-pill); box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--hx-color-orange) 60%, transparent); }
+.hx-btn.sh-check svg { width: 18px; height: 18px; }
