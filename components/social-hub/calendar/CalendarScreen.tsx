@@ -86,10 +86,10 @@ export function calendarView(params: HubParams): 'week' | 'month' {
 function ViewToggle({ path, view }: { path: string; view: 'week' | 'month' }) {
   if (!SOCIAL_HUB_FLAGS.views.calendarWeek) return null;
   return (
-    <div className="sh-pills" role="group" aria-label="View">
-      <HubLink className="sh-pill" href={path} aria-current={view === 'week' ? 'page' : undefined} history="replace">Week</HubLink>
-      <HubLink className="sh-pill" href={`${path}?view=month`} aria-current={view === 'month' ? 'page' : undefined} history="replace">Month</HubLink>
-    </div>
+    <nav className="hx-seg" aria-label="View">
+      <HubLink className="hx-seg__opt" href={path} aria-current={view === 'week' ? 'page' : undefined} history="replace">Week</HubLink>
+      <HubLink className="hx-seg__opt" href={`${path}?view=month`} aria-current={view === 'month' ? 'page' : undefined} history="replace">Month</HubLink>
+    </nav>
   );
 }
 
@@ -147,7 +147,7 @@ function WeekScreen({ dataset, base, params, now, week }: { dataset: HubDataset;
     dim,
   };
   const screen = (
-    <>
+    <div className="hx sh-week">
       <PageHead
         title={weekLabel(week.monday)}
         actions={
@@ -155,9 +155,9 @@ function WeekScreen({ dataset, base, params, now, week }: { dataset: HubDataset;
             <ViewToggle path={path} view="week" />
             {week.schedules ? <SchedulesMenu schedules={week.schedules} caps={week.caps} editable={editable} sandbox={sandbox} legacy={legacy} readOnlyReason={!actionEnabled('editSlots') ? 'off' : week.readOnly ? 'unread' : null} /> : null}
             <div className="sh-pills" role="group" aria-label="Week">
-              <HubLink className="sh-btn sh-btn--icon" href={href({ week: addDays(week.monday, -7) })} aria-label="Previous week" history="replace"><ChevronLeft size={16} aria-hidden="true" /></HubLink>
-              <HubLink className="sh-btn" href={href({ week: null })} aria-current={week.monday === thisMonday ? 'page' : undefined} history="replace">Today</HubLink>
-              <HubLink className="sh-btn sh-btn--icon" href={href({ week: addDays(week.monday, 7) })} aria-label="Next week" history="replace"><ChevronRight size={16} aria-hidden="true" /></HubLink>
+              <HubLink className="hx-btn hx-btn--icon" href={href({ week: addDays(week.monday, -7) })} aria-label="Previous week" history="replace"><ChevronLeft aria-hidden="true" /></HubLink>
+              <HubLink className="hx-btn hx-btn--sm" href={href({ week: null })} aria-current={week.monday === thisMonday ? 'page' : undefined} history="replace">Today</HubLink>
+              <HubLink className="hx-btn hx-btn--icon" href={href({ week: addDays(week.monday, 7) })} aria-label="Next week" history="replace"><ChevronRight aria-hidden="true" /></HubLink>
             </div>
           </>
         }
@@ -171,7 +171,7 @@ function WeekScreen({ dataset, base, params, now, week }: { dataset: HubDataset;
       ) : null}
       {sandbox && week.template ? <SandboxWeekBoard {...boardProps} /> : <WeekBoard {...boardProps} />}
       <ToastHosts />
-    </>
+    </div>
   );
   // The preview holds its standing week on screen, so a Schedules save there moves the board's cards.
   return sandbox && week.template ? <ScheduleSandbox template={week.template}>{screen}</ScheduleSandbox> : screen;
@@ -203,16 +203,16 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
   };
 
   return (
-    <>
+    <div className="hx sh-week">
       <PageHead
         title={monthLabel(month)}
         actions={
           <>
           <ViewToggle path={path} view="month" />
           <div className="sh-pills" role="group" aria-label="Month">
-            <HubLink className="sh-btn sh-btn--icon" href={href({ month: shiftMonth(month, -1), day: null })} aria-label="Previous month" history="replace"><ChevronLeft size={16} aria-hidden="true" /></HubLink>
-            <HubLink className="sh-btn" href={href({ month: null, day: null })} aria-current={month === today.slice(0, 7) ? 'page' : undefined} history="replace">Today</HubLink>
-            <HubLink className="sh-btn sh-btn--icon" href={href({ month: shiftMonth(month, 1), day: null })} aria-label="Next month" history="replace"><ChevronRight size={16} aria-hidden="true" /></HubLink>
+            <HubLink className="hx-btn hx-btn--icon" href={href({ month: shiftMonth(month, -1), day: null })} aria-label="Previous month" history="replace"><ChevronLeft aria-hidden="true" /></HubLink>
+            <HubLink className="hx-btn hx-btn--sm" href={href({ month: null, day: null })} aria-current={month === today.slice(0, 7) ? 'page' : undefined} history="replace">Today</HubLink>
+            <HubLink className="hx-btn hx-btn--icon" href={href({ month: shiftMonth(month, 1), day: null })} aria-label="Next month" history="replace"><ChevronRight aria-hidden="true" /></HubLink>
           </div>
           </>
         }
@@ -238,7 +238,7 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
 
       <div className="sh-toolbar">
         <TypeToggles shown={shown.length === VERTICAL_IDS.length ? [...VERTICAL_IDS] : shown} />
-        <Menu label="Day totals" value={metric} options={METRICS.map((k) => ({ value: k, label: metricSpec(k).label, href: href({ metric: k === 'views' ? null : k }) }))} />
+        <Menu label="Day totals" trigger="hx-btn hx-btn--sm" value={metric} options={METRICS.map((k) => ({ value: k, label: metricSpec(k).label, href: href({ metric: k === 'views' ? null : k }) }))} />
       </div>
 
       <MonthGrid label={monthLabel(month)}>
@@ -263,11 +263,11 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
           <li><span className="sh-cell__needs" aria-hidden="true"><Hand size={11} />1</span>needs you</li>
           <li><span className="sh-key__heat" aria-hidden="true" />darker day, more {metricLabel}</li>
         </ul>
-        <p className="sh-subtle">Dots run in type order: Text on Screen, Explainer Reels, Carousels, then the story types. Day totals add up {metricLabel} across what posted that day.</p>
       </div>
 
       {day ? (
         <DaySheet
+          day={day}
           title={dayLabel(day)}
           sub={daySub(day)}
           prevHref={href({ day: addDays(day, -1), month: null })}
@@ -276,7 +276,7 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
           <DayList posts={dataset.posts} day={day} types={types} now={now} o={o} base={base} carouselOff={dataset.dayQuotas?.lfdDays ?? []} slots={dataset.dayQuotas?.slots ?? null} />
         </DaySheet>
       ) : null}
-    </>
+    </div>
   );
 }
 

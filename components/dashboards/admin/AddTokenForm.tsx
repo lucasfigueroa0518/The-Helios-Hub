@@ -1,9 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useIsMobile } from '@/app/components/mobile-filter-menu';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Panel } from '@/components/ui/parts';
+import { Segmented } from '@/components/ui/Segmented';
 
 type CreatedMeta = {
   id: string;
@@ -11,11 +14,7 @@ type CreatedMeta = {
   tokenSuffix: string;
 };
 
-export default function AddTokenForm({
-  prefillHandle = '',
-}: {
-  prefillHandle?: string;
-}) {
+export default function AddTokenForm({ prefillHandle = '' }: { prefillHandle?: string }) {
   const router = useRouter();
   const isMobile = useIsMobile();
   const [handle, setHandle] = useState(prefillHandle);
@@ -26,9 +25,12 @@ export default function AddTokenForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedMeta | null>(null);
+  const busy = useRef(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     setPending(true);
     setError(null);
     setCreated(null);
@@ -52,139 +54,97 @@ export default function AddTokenForm({
         setError(data.error ?? 'Failed to save token.');
         return;
       }
-      setCreated({
-        id: data.id!,
-        githubHandle: data.githubHandle!,
-        tokenSuffix: data.tokenSuffix!,
-      });
+      setCreated({ id: data.id!, githubHandle: data.githubHandle!, tokenSuffix: data.tokenSuffix! });
       setToken('');
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save token.');
     } finally {
+      busy.current = false;
       setPending(false);
     }
   }
 
   return (
-    <details className="dashboards-mobile-acc" open={!isMobile}>
+    <details className="dbx-fold" open={!isMobile}>
       <summary>Add GitHub PAT</summary>
-    <form
-      onSubmit={onSubmit}
-      className="space-y-4 rounded-xl border border-border bg-white p-5"
-    >
-      <h2 className="text-sm font-semibold text-fg-1">Add GitHub PAT</h2>
-      <p className="text-xs font-light text-fg-3">
-        Classic PAT with <code className="font-mono">repo</code> scope. The full
-        token is encrypted at rest and never shown again.
-      </p>
-
-      {created && (
-        <div className="space-y-2 rounded-lg bg-[#E8F5E8] px-4 py-3 text-sm text-[#138510]">
-          <p>
-            Added @{created.githubHandle}. Token ends in{' '}
-            <span className="font-mono">{created.tokenSuffix}</span>. You won&apos;t
-            see the full token again.
+      <Panel label="Add GitHub PAT">
+        <form onSubmit={onSubmit} className="dbx-stack">
+          <p className="dbx-note">
+            Classic PAT with <code className="dbx-mono">repo</code> scope. The full token is encrypted at rest and never
+            shown again.
           </p>
-          <a href="/dashboards" className="font-semibold underline underline-offset-2">
-            Continue to projects →
-          </a>
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
 
-      <div>
-        <label className="mb-1.5 block text-sm font-medium text-fg-1">
-          GitHub handle
-        </label>
-        <input
-          value={handle}
-          onChange={(e) => setHandle(e.target.value)}
-          required
-          autoComplete="off"
-          placeholder="your-github-username"
-          className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-fg-1 outline-none focus:ring-2 focus:ring-[#FF5E1A]/30"
-        />
-      </div>
+          {created && (
+            <p className="dbx-ok" role="status">
+              Added @{created.githubHandle}. Token ends in <span className="dbx-mono">{created.tokenSuffix}</span>. You
+              won&apos;t see the full token again.{' '}
+              <a href="/dashboards" className="dbx-link">Continue to projects</a>
+            </p>
+          )}
+          {error && <p className="dbx-err" role="alert">{error}</p>}
 
-      <div>
-        <label className="mb-1.5 block text-sm font-medium text-fg-1">
-          Personal access token
-        </label>
-        <div className="flex gap-2">
-          <input
-            type={show ? 'text' : 'password'}
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            required
-            autoComplete="off"
-            placeholder="github_pat_… or ghp_…"
-            className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-fg-1 outline-none focus:ring-2 focus:ring-[#FF5E1A]/30"
-          />
-          <button
-            type="button"
-            onClick={() => setShow((v) => !v)}
-            className="shrink-0 rounded-lg border border-border px-3 py-2 text-xs font-medium text-fg-2 hover:bg-bg-alt"
-          >
-            {show ? 'Hide' : 'Show'}
-          </button>
-        </div>
-      </div>
+          <Field label="GitHub handle" id="pat-handle">
+            <Input
+              id="pat-handle"
+              value={handle}
+              onChange={(e) => setHandle(e.target.value)}
+              required
+              autoComplete="off"
+              placeholder="your-github-username"
+            />
+          </Field>
 
-      <div className="dashboards-expiry">
-        <span className="dashboards-expiry__label" id="pat-expiry-label">
-          Expires
-        </span>
-        <div
-          className="dashboards-segmented"
-          role="radiogroup"
-          aria-labelledby="pat-expiry-label"
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={neverExpires}
-            className={`dashboards-segmented__item${neverExpires ? ' is-active' : ''}`}
-            onClick={() => {
-              setNeverExpires(true);
-              setExpiresAt('');
-            }}
-          >
-            Never expires
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!neverExpires}
-            className={`dashboards-segmented__item${!neverExpires ? ' is-active' : ''}`}
-            onClick={() => setNeverExpires(false)}
-          >
-            Set a date
-          </button>
-        </div>
-        {!neverExpires && (
-          <input
-            type="date"
-            value={expiresAt}
-            onChange={(e) => setExpiresAt(e.target.value)}
-            required
-            className="dashboards-expiry__date"
-          />
-        )}
-      </div>
+          <Field label="Personal access token" id="pat-token">
+            <div className="dbx-acts dbx-acts--nowrap">
+              <Input
+                id="pat-token"
+                type={show ? 'text' : 'password'}
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                required
+                autoComplete="off"
+                placeholder="github_pat_… or ghp_…"
+              />
+              <Button size="sm" onClick={() => setShow((v) => !v)}>{show ? 'Hide' : 'Show'}</Button>
+            </div>
+          </Field>
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-pill bg-[#FF5E1A] px-5 py-2.5 text-sm font-semibold text-white shadow-cta-glow hover:bg-[#E54E0F] disabled:opacity-60 transition-colors"
-      >
-        {pending ? 'Saving…' : 'Save token'}
-      </button>
-    </form>
+          <div className="hx-field">
+            <span className="hx-field__label">Expires</span>
+            <div className="dbx-acts">
+              <Segmented
+                label="Expires"
+                options={[
+                  { value: 'never', label: 'Never expires' },
+                  { value: 'date', label: 'Set a date' },
+                ]}
+                value={neverExpires ? 'never' : 'date'}
+                onChange={(v) => {
+                  setNeverExpires(v === 'never');
+                  if (v === 'never') setExpiresAt('');
+                }}
+              />
+              {!neverExpires && (
+                <Input
+                  type="date"
+                  aria-label="Expiry date"
+                  className="dbx-date"
+                  value={expiresAt}
+                  onChange={(e) => setExpiresAt(e.target.value)}
+                  required
+                />
+              )}
+            </div>
+          </div>
+
+          <div className="dbx-acts">
+            <Button type="submit" variant="primary" loading={pending}>
+              {pending ? 'Saving…' : 'Save token'}
+            </Button>
+          </div>
+        </form>
+      </Panel>
     </details>
   );
 }

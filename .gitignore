@@ -103,3 +103,6 @@ explainers/design/sfx/inbox/*
 explainers/design/sfx/dropins
 explainers/design/sfx/.ingest-cache.json
 explainers/design/sfx/tools/*/
+
+# design-system screenshots (npm run brand:snap)
+/brand/snapshots/

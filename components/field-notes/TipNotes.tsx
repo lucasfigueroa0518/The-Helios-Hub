@@ -3,7 +3,7 @@ import type { TipNote } from '@/lib/social-hub/types';
 /**
  * A Field Notes post's tips under its slides in the post panel (UI-REWORK-CONTRACT C5): per tip, the tool's name in
  * bold and how to try it (both go to the caption, not the slide), then its kind, want and know-how as small chips; an
- * untagged one says so. Nothing for a post with no tips. Styled in components/content-type/pool/pool.css (`.pl-tips`).
+ * untagged one says so. Nothing for a post with no tips. Styled in components/content-type/type-base.css (`.pl-tips`).
  */
 export function TipNotes({ notes }: { notes: TipNote[] }) {
   if (!notes.length) return null;

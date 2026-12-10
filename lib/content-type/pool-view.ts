@@ -9,6 +9,7 @@ import { addDays, nyDateOf, nyDayStart, weekdayOf } from '@/lib/social-hub/time'
 import type { HubIdea, HubPost, Vertical } from '@/lib/social-hub/types';
 import { ideaOwns, ownsIdeaId, type DayQuotas } from '@/lib/social-hub/views/day-rank';
 import type { IdeaAdjustment } from '@/lib/social-hub/views/moves';
+import { WHOLE_LIST_TYPES } from '@/lib/social-hub/views/pools';
 import { capacityWindows, type PlanWindow } from '@/lib/social-hub/views/plan';
 import { isRejected, postState } from '@/lib/social-hub/views/state';
 
@@ -173,8 +174,6 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00
 /** Today, a weekday within the week ahead, else the weekday and date (two Thursdays never read the same). */
 const dayShort = (date: string, today: string) => (date === today ? 'Today' : daysBetween(today, date) >= 7 ? `${weekdayName(date)} ${dayLabelOf(date)}` : weekdayName(date));
 
-/** Ideas whose posts are built from the whole list (each post uses many), so no one idea fills a slot. */
-const WHOLE_LIST_TYPES: ReadonlySet<Vertical> = new Set(['last_few_days', 'ai_events']);
 
 const IDEA_STATES: ReadonlySet<PoolRowState> = new Set(['idea', 'making', 'failed']);
 /** Statuses that put a post on a board slot. Failed, cancelled and skipped give the slot back. */

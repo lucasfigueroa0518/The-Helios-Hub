@@ -15,21 +15,19 @@ import {
 import {
   Briefcase,
   Building2,
-  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
-  List,
   MapPin,
   Plus,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 
-import { HeliosMenu } from '@/app/components/helios-menu';
-import { HubLoadingSpinner } from '@/app/hub/hub-loading';
+import { Menu, MenuItem } from '@/components/ui/Menu';
+import { Segmented } from '@/components/ui/Segmented';
 import { requestJson } from '@/lib/client-request';
 import { INDUSTRIES } from '@/lib/networking/taxonomy';
 import {
@@ -53,8 +51,11 @@ type Counts = {
   inviteOnly: number;
 };
 
-type EventsResponse = {
-  events: StoredNetworkingEvent[];
+/** The event fields the calendar reads. The page sends only these on first load (app/events/page.tsx). */
+export type CalendarEvent = Pick<StoredNetworkingEvent, 'id' | 'title' | 'description' | 'canonicalUrl' | 'listingUrls' | 'startAt' | 'venueName' | 'address' | 'city' | 'metro' | 'access' | 'accessEvidence' | 'bucket' | 'industries' | 'hostName'>;
+
+export type EventsResponse = {
+  events: CalendarEvent[];
   counts: Counts;
   ingest: IngestRunSummary | null;
 };
@@ -134,11 +135,11 @@ function industryLabel(slug: string): string {
   return INDUSTRIES.find((item) => item.slug === slug)?.label || slug;
 }
 
-function eventDayKey(event: StoredNetworkingEvent): string {
+function eventDayKey(event: CalendarEvent): string {
   return format(new Date(event.startAt), 'yyyy-MM-dd');
 }
 
-function placeLines(event: StoredNetworkingEvent): { primary: string; secondary?: string } {
+function placeLines(event: CalendarEvent): { primary: string; secondary?: string } {
   const venue = event.venueName?.trim() || '';
   const city = event.city?.trim() || '';
   const address = event.address?.trim() || '';
@@ -157,7 +158,7 @@ function windowRange(days: WindowFilter): { from: string; to: string } {
   return { from: from.toISOString(), to: to.toISOString() };
 }
 
-function cellPreview(events: StoredNetworkingEvent[]) {
+function cellPreview(events: CalendarEvent[]) {
   if (events.length <= CELL_PREVIEW) return { preview: events, overflow: 0 };
   return {
     preview: events.slice(0, CELL_PREVIEW - 1),
@@ -171,18 +172,58 @@ function metroLabel(metro: MetroFilter): string {
 
 function BucketDots({ bucket }: { bucket: Bucket }) {
   return (
-    <span className="networking-bucket-dots" aria-hidden="true">
-      {bucket === 'tech' || bucket === 'both' ? (
-        <span className="networking-bucket-dot networking-bucket-dot--tech" />
-      ) : null}
-      {bucket === 'vertical' || bucket === 'both' ? (
-        <span className="networking-bucket-dot networking-bucket-dot--vertical" />
-      ) : null}
+    <span className="nw-dots" aria-hidden="true">
+      {(bucket === 'tech' || bucket === 'both') && <span className="nw-dot nw-dot--tech" />}
+      {(bucket === 'vertical' || bucket === 'both') && <span className="nw-dot nw-dot--vertical" />}
     </span>
   );
 }
 
-export function NetworkingCalendar() {
+/** A tinted button that opens the hub Menu; closes on pick, outside click or Escape. */
+function PickMenu({ label, value, options, onChange }: {
+  label: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  const current = options.find((o) => o.value === value)?.label ?? label;
+  return (
+    <div className="hx-pop nw-pick" ref={ref}>
+      <button type="button" className="hx-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${current}`} onClick={() => setOpen((v) => !v)}>
+        {current}
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {open ? (
+        <Menu label={label}>
+          {options.map((o) => (
+            <MenuItem key={o.value || 'all'} aria-checked={o.value === value} data-state={o.value === value ? 'selected' : undefined} onClick={() => { onChange(o.value); setOpen(false); }}>
+              {o.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      ) : null}
+    </div>
+  );
+}
+
+export function NetworkingCalendar({ initial }: { initial?: EventsResponse | null }) {
   const [metro, setMetro] = useState<MetroFilter>('all');
   const [bucket, setBucket] = useState<'' | Bucket>('');
   const [industry, setIndustry] = useState('');
@@ -194,22 +235,28 @@ export function NetworkingCalendar() {
   const [page, setPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [openSection, setOpenSection] = useState<MenuSection | null>(null);
-  const [data, setData] = useState<EventsResponse | null>(null);
+  const [data, setData] = useState<EventsResponse | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<StoredNetworkingEvent | null>(null);
+  const [loading, setLoading] = useState(!initial);
+  const [selected, setSelected] = useState<CalendarEvent | null>(null);
   const [importUrl, setImportUrl] = useState('');
   const [importBusy, setImportBusy] = useState(false);
   const [ingestBusy, setIngestBusy] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishNote, setPublishNote] = useState<string | null>(null);
   const agendaRef = useRef<HTMLElement | null>(null);
+  /** Write guards: state only disables after a re-render, so two clicks in one frame would both send. */
+  const inFlight = useRef({ import: false, ingest: false, publish: false });
+  /** Only the newest load may write data (fast filter clicks used to let an older reply win). */
+  const loadSeq = useRef(0);
+  const skipFirstLoad = useRef(Boolean(initial));
 
   useEffect(() => {
     if (window.matchMedia('(max-width: 767px)').matches) setView('list');
   }, []);
 
   async function load() {
+    const seq = ++loadSeq.current;
     setError(null);
     const range = windowRange(windowDays);
     const params = new URLSearchParams({ from: range.from, to: range.to });
@@ -218,10 +265,14 @@ export function NetworkingCalendar() {
     if (industry) params.set('industry', industry);
     if (access) params.set('access', access);
     const payload = await requestJson<EventsResponse>(`/api/networking/events?${params}`);
-    setData(payload);
+    if (seq === loadSeq.current) setData(payload);
   }
 
   useEffect(() => {
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false;
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     load()
@@ -234,6 +285,7 @@ export function NetworkingCalendar() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metro, bucket, industry, access, windowDays]);
 
   useEffect(() => {
@@ -257,7 +309,7 @@ export function NetworkingCalendar() {
   }, [selected, menuOpen]);
 
   const eventsByDay = useMemo(() => {
-    const map = new Map<string, StoredNetworkingEvent[]>();
+    const map = new Map<string, CalendarEvent[]>();
     for (const event of data?.events ?? []) {
       const key = eventDayKey(event);
       const list = map.get(key) ?? [];
@@ -316,7 +368,8 @@ export function NetworkingCalendar() {
 
   async function onImport(event: FormEvent) {
     event.preventDefault();
-    if (!importUrl.trim()) return;
+    if (!importUrl.trim() || inFlight.current.import) return;
+    inFlight.current.import = true;
     setImportBusy(true);
     setError(null);
     try {
@@ -330,11 +383,14 @@ export function NetworkingCalendar() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Import failed');
     } finally {
+      inFlight.current.import = false;
       setImportBusy(false);
     }
   }
 
   async function onRunIngest() {
+    if (inFlight.current.ingest) return;
+    inFlight.current.ingest = true;
     setIngestBusy(true);
     setError(null);
     try {
@@ -342,11 +398,14 @@ export function NetworkingCalendar() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not queue ingest');
     } finally {
+      inFlight.current.ingest = false;
       setIngestBusy(false);
     }
   }
 
   async function onPublish() {
+    if (inFlight.current.publish) return;
+    inFlight.current.publish = true;
     setPublishBusy(true);
     setPublishNote(null);
     try {
@@ -355,11 +414,10 @@ export function NetworkingCalendar() {
     } catch (err) {
       setPublishNote(`Publish failed: ${err instanceof Error ? err.message : 'unknown error'}`);
     } finally {
+      inFlight.current.publish = false;
       setPublishBusy(false);
     }
   }
-
-  if (loading && !data) return <HubLoadingSpinner label="Loading networking calendar" />;
 
   const counts = data?.counts;
   const industryValue = industry ? industryLabel(industry) : 'All industries';
@@ -367,392 +425,232 @@ export function NetworkingCalendar() {
   const roomsValue = bucket ? `${BUCKET_LABEL[bucket]} rooms` : 'All rooms';
   const viewValue = view === 'list' ? 'List' : 'Calendar';
   const mobileSummary = [metroLabel(metro), `${windowDays} days`, roomsValue, viewValue].join(' · ');
+  const ingestLine = data?.ingest
+    ? `Last ingest ${format(new Date(data.ingest.startedAt), 'MMM d, yyyy p')} · kept ${data.ingest.keptCount} · rejected ${data.ingest.rejectedCount}${data.ingest.status === 'running' ? ' · running' : ''}`
+    : 'No ingest has run yet. Queue one to populate the calendar.';
 
   const importForm = (
-    <form className="networking-import" onSubmit={onImport}>
+    <form className="nw-import" onSubmit={onImport}>
       <input
+        className="hx-input"
         type="url"
         value={importUrl}
         onChange={(e) => setImportUrl(e.target.value)}
         placeholder="Paste a Luma, Meetup, or Eventbrite URL"
         aria-label="Event URL"
       />
-      <button className="btn btn--primary" type="submit" disabled={importBusy}>
+      <button className="hx-btn hx-btn--primary" type="submit" disabled={importBusy}>
         {importBusy ? 'Adding…' : 'Add event'}
       </button>
-      <button className="btn" type="button" onClick={onRunIngest} disabled={ingestBusy}>
-        {ingestBusy ? 'Queued…' : 'Run weekly ingest'}
+      <button className="hx-btn" type="button" onClick={onRunIngest} disabled={ingestBusy}>
+        {ingestBusy ? 'Queueing…' : 'Run ingest'}
       </button>
-      <button className="btn" type="button" onClick={onPublish} disabled={publishBusy}>
-        {publishBusy ? 'Publishing…' : 'Publish to website'}
+      <button className="hx-btn" type="button" onClick={onPublish} disabled={publishBusy}>
+        {publishBusy ? 'Publishing…' : 'Publish'}
       </button>
     </form>
   );
 
   return (
-    <main className="app-shell networking-page">
-      <section className="card">
-        <div className="card__header">
-          <div>
-            <h1 className="card__title">Networking</h1>
-            <p className="card__subtitle">
-              In-person events in Boston and Miami metros, next {windowDays} days.
-            </p>
+    <main className="nw">
+      <header className="hx-glow nw-head">
+        <h1 className="hx-title">Networking</h1>
+        <p className="nw-sub">In-person events in Boston and Miami metros, next {windowDays} days.</p>
+      </header>
+
+      <div className="nw-desk">
+        <div className="hx-tiles nw-tiles">
+          <div className="hx-tile">
+            <div className="hx-tile__label"><span>Upcoming</span></div>
+            <div className="hx-tile__value">{loading && !data ? '…' : counts?.total ?? 0}</div>
           </div>
         </div>
-        <div className="card__body networking-page__body">
-          <div className="networking-desktop-controls">
-            <div className="networking-stats">
-              <button type="button" className={`stat-tile networking-stat--upcoming${metro === 'all' ? ' stat-tile--active' : ''}`} onClick={() => setMetro('all')}>
-                <span className="stat-tile__label">Upcoming</span>
-                <span className="stat-tile__value">{counts?.total ?? 0}</span>
-              </button>
-              <button type="button" className={`stat-tile networking-stat--boston${metro === 'boston' ? ' stat-tile--active' : ''}`} onClick={() => setMetro(metro === 'boston' ? 'all' : 'boston')}>
-                <span className="stat-tile__label">Boston</span>
-                <span className="stat-tile__value">{counts?.boston ?? 0}</span>
-              </button>
-              <button type="button" className={`stat-tile networking-stat--miami${metro === 'miami' ? ' stat-tile--active' : ''}`} onClick={() => setMetro(metro === 'miami' ? 'all' : 'miami')}>
-                <span className="stat-tile__label">Miami</span>
-                <span className="stat-tile__value">{counts?.miami ?? 0}</span>
-              </button>
-              <button type="button" className={`stat-tile networking-stat--tech${bucket === 'tech' ? ' stat-tile--active' : ''}`} onClick={() => setBucket(bucket === 'tech' ? '' : 'tech')}>
-                <span className="stat-tile__label">Tech rooms</span>
-                <span className="stat-tile__value">{counts?.tech ?? 0}</span>
-              </button>
-              <button type="button" className={`stat-tile networking-stat--vertical${bucket === 'vertical' ? ' stat-tile--active' : ''}`} onClick={() => setBucket(bucket === 'vertical' ? '' : 'vertical')}>
-                <span className="stat-tile__label">Vertical rooms</span>
-                <span className="stat-tile__value">{counts?.vertical ?? 0}</span>
-              </button>
-            </div>
 
-            <div className="networking-toolbar">
-              <div className="segmented" role="tablist" aria-label="Location">
-                {(['all', ...INTERNAL_METROS] as const).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`segmented__item${metro === id ? ' segmented__item--active' : ''}`}
-                    onClick={() => setMetro(id)}
-                  >
-                    {id === 'all' ? 'Both' : METRO_LABEL[id]}
-                  </button>
-                ))}
-              </div>
-              <div className="segmented" role="tablist" aria-label="Duration">
-                {(['30', '90'] as const).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`segmented__item${windowDays === id ? ' segmented__item--active' : ''}`}
-                    onClick={() => setWindowDays(id)}
-                  >
-                    {id} days
-                  </button>
-                ))}
-              </div>
-              <div className="segmented" role="tablist" aria-label="View">
-                <button type="button" className={`segmented__item${view === 'calendar' ? ' segmented__item--active' : ''}`} onClick={() => setView('calendar')}>
-                  <CalendarDays size={14} /> Calendar
-                </button>
-                <button type="button" className={`segmented__item${view === 'list' ? ' segmented__item--active' : ''}`} onClick={() => setView('list')}>
-                  <List size={14} /> List
-                </button>
-              </div>
-              <HeliosMenu
-                label="Access"
-                value={access}
-                options={accessOptions}
-                onChange={(val) => setAccess(val as '' | AccessType)}
-              />
-              <HeliosMenu
-                label="Industry"
-                value={industry}
-                options={industryOptions}
-                onChange={(val) => setIndustry(val)}
-              />
-            </div>
+        <div className="nw-bar">
+          <Segmented
+            label="Location"
+            value={metro}
+            onChange={setMetro}
+            options={(['all', ...INTERNAL_METROS] as const).map((id) => ({ value: id, label: id === 'all' ? 'Both' : METRO_LABEL[id] }))}
+          />
+          <Segmented
+            label="Duration"
+            value={windowDays}
+            onChange={setWindowDays}
+            options={[{ value: '30', label: '30 days' }, { value: '90', label: '90 days' }]}
+          />
+          <Segmented
+            label="View"
+            value={view}
+            onChange={setView}
+            options={[{ value: 'calendar', label: 'Calendar' }, { value: 'list', label: 'List' }]}
+          />
+          <PickMenu label="Access" value={access} options={accessOptions} onChange={(val) => setAccess(val as '' | AccessType)} />
+          <PickMenu label="Industry" value={industry} options={industryOptions} onChange={setIndustry} />
+        </div>
 
-            {importForm}
+        {importForm}
+        <p className="nw-note">{ingestLine}</p>
+        {publishNote ? <p className="nw-note">{publishNote}</p> : null}
+      </div>
 
-            <p className="networking-health">
-              {data?.ingest
-                ? `Last ingest ${format(new Date(data.ingest.startedAt), 'MMM d, yyyy p')} · kept ${data.ingest.keptCount} · rejected ${data.ingest.rejectedCount}${data.ingest.status === 'running' ? ' · running' : ''}`
-                : 'No ingest has run yet. Queue one to populate the calendar.'}
-            </p>
-            {publishNote ? <p className="networking-health">{publishNote}</p> : null}
+      <button type="button" className="nw-mbar" onClick={() => setMenuOpen(true)}>
+        <SlidersHorizontal aria-hidden="true" />
+        <span className="nw-mbar__copy">
+          <strong>Filters & add</strong>
+          <span>{mobileSummary}</span>
+        </span>
+        <ChevronDown aria-hidden="true" />
+      </button>
+
+      {error && <p className="nw-error" role="alert">{error}</p>}
+
+      {view === 'calendar' ? (
+        <div className="nw-cal" aria-busy={loading}>
+          <div className="nw-cal__nav">
+            <button type="button" className="hx-btn hx-btn--icon" onClick={() => setMonth((current) => addMonths(current, -1))} aria-label="Previous month">
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <h2 className="hx-section-title">{format(month, 'MMMM yyyy')}</h2>
+            <button type="button" className="hx-btn hx-btn--icon" onClick={() => setMonth((current) => addMonths(current, 1))} aria-label="Next month">
+              <ChevronRight aria-hidden="true" />
+            </button>
           </div>
-
-          <button type="button" className="networking-mobile-bar" onClick={() => setMenuOpen(true)}>
-            <SlidersHorizontal size={18} aria-hidden="true" />
-            <span className="networking-mobile-bar__copy">
-              <strong>Filters & add</strong>
-              <span>{mobileSummary}</span>
-            </span>
-            <ChevronDown size={18} aria-hidden="true" />
-          </button>
-
-          {error && <p className="networking-error">{error}</p>}
-
-          {view === 'calendar' ? (
-            <div className="networking-calendar">
-              <div className="networking-calendar__nav">
-                <button
-                  type="button"
-                  className="networking-calendar__nav-btn"
-                  onClick={() => setMonth((current) => addMonths(current, -1))}
-                  aria-label="Previous month"
+          <div className="nw-cal__weekdays" aria-hidden="true">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label) => (
+              <div key={label}>{label}</div>
+            ))}
+          </div>
+          <div className="nw-cal__grid">
+            {days.map((day) => {
+              const key = format(day, 'yyyy-MM-dd');
+              const dayEvents = eventsByDay.get(key) ?? [];
+              const { preview, overflow } = cellPreview(dayEvents);
+              const isSelected = isSameDay(day, selectedDay);
+              return (
+                <div
+                  key={key}
+                  className={`nw-cell${isSameMonth(day, month) ? '' : ' is-muted'}${isSameDay(day, new Date()) ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
                 >
-                  <ChevronLeft size={20} />
-                </button>
-                <h2>{format(month, 'MMMM yyyy')}</h2>
-                <button
-                  type="button"
-                  className="networking-calendar__nav-btn"
-                  onClick={() => setMonth((current) => addMonths(current, 1))}
-                  aria-label="Next month"
-                >
-                  <ChevronRight size={20} />
-                </button>
-              </div>
-              <div className="networking-calendar__weekdays">
-                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label) => (
-                  <div key={label}>{label}</div>
-                ))}
-              </div>
-              <div className="networking-calendar__grid">
-                {days.map((day) => {
-                  const key = format(day, 'yyyy-MM-dd');
-                  const dayEvents = eventsByDay.get(key) ?? [];
-                  const { preview, overflow } = cellPreview(dayEvents);
-                  const isSelected = isSameDay(day, selectedDay);
-                  return (
-                    <div
-                      key={key}
-                      className={`networking-calendar__cell${isSameMonth(day, month) ? '' : ' is-muted'}${isSameDay(day, new Date()) ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        className="networking-calendar__day-hit"
-                        onClick={() => showDay(day)}
-                        aria-pressed={isSelected}
-                        aria-label={`${format(day, 'EEEE, MMMM d')}${dayEvents.length ? `, ${dayEvents.length} events` : ''}`}
-                      >
-                        <span className="networking-calendar__date">{format(day, 'd')}</span>
-                        <span className="networking-calendar__dots" aria-hidden="true">
-                          {dayEvents.slice(0, 3).map((item) => (
-                            <span key={item.id} className="networking-calendar__dot-cluster">
-                              {(item.bucket === 'tech' || item.bucket === 'both') && (
-                                <span className="networking-calendar__dot networking-calendar__dot--tech" />
-                              )}
-                              {(item.bucket === 'vertical' || item.bucket === 'both') && (
-                                <span className="networking-calendar__dot networking-calendar__dot--vertical" />
-                              )}
-                            </span>
-                          ))}
-                          {dayEvents.length > 3 ? <span className="networking-calendar__dot-more" /> : null}
-                        </span>
-                      </button>
-                      {preview.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`networking-calendar__event networking-event--${item.bucket}`}
-                          onClick={() => setSelected(item)}
-                        >
-                          <BucketDots bucket={item.bucket} />
-                          {item.title}
-                        </button>
-                      ))}
-                      {overflow > 0 && (
-                        <button
-                          type="button"
-                          className="networking-calendar__more"
-                          onClick={() => showDay(day)}
-                        >
-                          +{overflow} more
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <section className="networking-agenda" ref={agendaRef} aria-live="polite">
-                <div className="networking-agenda__header">
-                  <h3>{format(selectedDay, 'EEEE, MMMM d')}</h3>
-                  <span className="networking-agenda__count">
-                    {selectedDayEvents.length === 1
-                      ? '1 event'
-                      : `${selectedDayEvents.length} events`}
-                  </span>
+                  <button
+                    type="button"
+                    className="nw-cell__hit"
+                    onClick={() => showDay(day)}
+                    aria-pressed={isSelected}
+                    aria-label={`${format(day, 'EEEE, MMMM d')}${dayEvents.length ? `, ${dayEvents.length} events` : ''}`}
+                  >
+                    <span className="nw-cell__date">{format(day, 'd')}</span>
+                    <span className="nw-cell__dots" aria-hidden="true">
+                      {dayEvents.slice(0, 3).map((item) => <BucketDots key={item.id} bucket={item.bucket} />)}
+                      {dayEvents.length > 3 ? <span className="nw-dot nw-dot--more" /> : null}
+                    </span>
+                  </button>
+                  {preview.map((item) => (
+                    <button key={item.id} type="button" className="nw-chip" onClick={() => setSelected(item)}>
+                      <BucketDots bucket={item.bucket} />
+                      <span>{item.title}</span>
+                    </button>
+                  ))}
+                  {overflow > 0 && (
+                    <button type="button" className="nw-more" onClick={() => showDay(day)}>
+                      +{overflow} more
+                    </button>
+                  )}
                 </div>
-                <EventAgendaList events={selectedDayEvents} onOpen={setSelected} empty="No events this day." />
-              </section>
+              );
+            })}
+          </div>
+
+          <section className="nw-agenda" ref={agendaRef} aria-live="polite">
+            <div className="nw-agenda__head">
+              <h2 className="hx-section-title">{format(selectedDay, 'EEEE, MMMM d')}</h2>
+              <span className="nw-count">{selectedDayEvents.length === 1 ? '1 event' : `${selectedDayEvents.length} events`}</span>
             </div>
-          ) : (
-            <>
-              <EventAgendaList
-                events={pageEvents}
-                onOpen={setSelected}
-                empty="No events match these filters."
-                showDate
-              />
-              <Pagination
-                page={safePage}
-                pageCount={pageCount}
-                total={listEvents.length}
-                onPage={setPage}
-              />
-            </>
-          )}
+            <EventAgendaList events={selectedDayEvents} onOpen={setSelected} empty="No events this day." />
+          </section>
         </div>
-      </section>
+      ) : (
+        <div aria-busy={loading}>
+          <EventAgendaList events={pageEvents} onOpen={setSelected} empty={loading && !data ? 'Loading events…' : 'No events match these filters.'} showDate />
+          <Pagination page={safePage} pageCount={pageCount} total={listEvents.length} onPage={setPage} />
+        </div>
+      )}
 
       {menuOpen && (
-        <div className="networking-menu" role="dialog" aria-modal="true" aria-labelledby="networking-menu-title">
-          <div className="networking-menu__top">
-            <div>
-              <h2 id="networking-menu-title">Calendar controls</h2>
-              <p>Location, duration, filters, view, and add event.</p>
+        <div className="nw-scrim" role="presentation" onClick={() => setMenuOpen(false)}>
+          <div className="nw-sheet nw-sheet--menu" role="dialog" aria-modal="true" aria-labelledby="nw-menu-title" onClick={(e) => e.stopPropagation()}>
+            <div className="nw-sheet__head">
+              <div>
+                <h2 id="nw-menu-title" className="nw-sheet__title">Calendar controls</h2>
+                <p className="nw-sheet__sub">Location, duration, filters, view, and add event.</p>
+              </div>
+              <button type="button" className="hx-btn hx-btn--icon hx-btn--ghost" onClick={() => setMenuOpen(false)} aria-label="Close">
+                <X aria-hidden="true" />
+              </button>
             </div>
-            <button type="button" className="drawer__close" onClick={() => setMenuOpen(false)} aria-label="Close">
-              <X size={16} />
-            </button>
-          </div>
-          <div className="networking-menu__body">
-            <FilterAccordion
-              label="Location"
-              value={metroLabel(metro)}
-              open={openSection === 'location'}
-              onToggle={() => toggleSection('location')}
-            >
-              <ChoiceList
-                options={[
-                  { id: 'all', label: 'Both cities' },
-                  ...INTERNAL_METROS.map((id) => ({ id, label: METRO_LABEL[id] })),
-                ]}
-                value={metro}
-                onChange={(id) => setMetro(id as MetroFilter)}
-              />
-            </FilterAccordion>
-            <FilterAccordion
-              label="Duration"
-              value={`${windowDays} days`}
-              open={openSection === 'duration'}
-              onToggle={() => toggleSection('duration')}
-            >
-              <ChoiceList
-                options={[
-                  { id: '30', label: 'Next 30 days' },
-                  { id: '90', label: 'Next 90 days' },
-                ]}
-                value={windowDays}
-                onChange={(id) => setWindowDays(id as WindowFilter)}
-              />
-            </FilterAccordion>
-            <FilterAccordion
-              label="Rooms"
-              value={roomsValue}
-              open={openSection === 'rooms'}
-              onToggle={() => toggleSection('rooms')}
-            >
-              <ChoiceList
-                options={[
-                  { id: '', label: 'All rooms' },
-                  { id: 'tech', label: 'Tech rooms' },
-                  { id: 'vertical', label: 'Vertical rooms' },
-                  { id: 'both', label: 'Both' },
-                ]}
-                value={bucket}
-                onChange={(id) => setBucket(id as '' | Bucket)}
-              />
-            </FilterAccordion>
-            <FilterAccordion
-              label="Access"
-              value={accessValue}
-              open={openSection === 'access'}
-              onToggle={() => toggleSection('access')}
-            >
-              <ChoiceList
-                options={[
-                  { id: '', label: 'All access' },
-                  { id: 'open', label: 'Open' },
-                  { id: 'paid', label: 'Paid' },
-                  { id: 'invite_only', label: 'Invite-only' },
-                ]}
-                value={access}
-                onChange={(id) => setAccess(id as '' | AccessType)}
-              />
-            </FilterAccordion>
-            <FilterAccordion
-              label="Industry"
-              value={industryValue}
-              open={openSection === 'industry'}
-              onToggle={() => toggleSection('industry')}
-            >
-              <ChoiceList
-                options={[
-                  { id: '', label: 'All industries' },
-                  ...INDUSTRIES.map((item) => ({ id: item.slug, label: item.label })),
-                ]}
-                value={industry}
-                onChange={setIndustry}
-              />
-            </FilterAccordion>
-            <FilterAccordion
-              label="View"
-              value={viewValue}
-              open={openSection === 'view'}
-              onToggle={() => toggleSection('view')}
-            >
-              <ChoiceList
-                options={[
-                  { id: 'list', label: 'List' },
-                  { id: 'calendar', label: 'Calendar' },
-                ]}
-                value={view}
-                onChange={(id) => setView(id as ViewMode)}
-              />
-            </FilterAccordion>
-            <FilterAccordion
-              label="Add event"
-              value="Paste a URL"
-              open={openSection === 'add'}
-              onToggle={() => toggleSection('add')}
-              icon={<Plus size={16} />}
-            >
-              {importForm}
-              <p className="networking-health">
-                {data?.ingest
-                  ? `Last ingest ${format(new Date(data.ingest.startedAt), 'MMM d, yyyy p')} · kept ${data.ingest.keptCount} · rejected ${data.ingest.rejectedCount}`
-                  : 'No ingest has run yet.'}
-              </p>
-              {publishNote ? <p className="networking-health">{publishNote}</p> : null}
-            </FilterAccordion>
-          </div>
-          <div className="networking-menu__footer">
-            <button type="button" className="btn btn--primary" onClick={() => setMenuOpen(false)}>
-              Done
-            </button>
+            <div className="nw-sheet__body">
+              <FilterAccordion label="Location" value={metroLabel(metro)} open={openSection === 'location'} onToggle={() => toggleSection('location')}>
+                <ChoiceList
+                  options={[{ id: 'all', label: 'Both cities' }, ...INTERNAL_METROS.map((id) => ({ id, label: METRO_LABEL[id] }))]}
+                  value={metro}
+                  onChange={(id) => setMetro(id as MetroFilter)}
+                />
+              </FilterAccordion>
+              <FilterAccordion label="Duration" value={`${windowDays} days`} open={openSection === 'duration'} onToggle={() => toggleSection('duration')}>
+                <ChoiceList
+                  options={[{ id: '30', label: 'Next 30 days' }, { id: '90', label: 'Next 90 days' }]}
+                  value={windowDays}
+                  onChange={(id) => setWindowDays(id as WindowFilter)}
+                />
+              </FilterAccordion>
+              <FilterAccordion label="Rooms" value={roomsValue} open={openSection === 'rooms'} onToggle={() => toggleSection('rooms')}>
+                <ChoiceList
+                  options={[
+                    { id: '', label: 'All rooms' },
+                    { id: 'tech', label: 'Tech rooms' },
+                    { id: 'vertical', label: 'Vertical rooms' },
+                    { id: 'both', label: 'Both' },
+                  ]}
+                  value={bucket}
+                  onChange={(id) => setBucket(id as '' | Bucket)}
+                />
+              </FilterAccordion>
+              <FilterAccordion label="Access" value={accessValue} open={openSection === 'access'} onToggle={() => toggleSection('access')}>
+                <ChoiceList
+                  options={accessOptions.map((o) => ({ id: o.value, label: o.label }))}
+                  value={access}
+                  onChange={(id) => setAccess(id as '' | AccessType)}
+                />
+              </FilterAccordion>
+              <FilterAccordion label="Industry" value={industryValue} open={openSection === 'industry'} onToggle={() => toggleSection('industry')}>
+                <ChoiceList options={industryOptions.map((o) => ({ id: o.value, label: o.label }))} value={industry} onChange={setIndustry} />
+              </FilterAccordion>
+              <FilterAccordion label="View" value={viewValue} open={openSection === 'view'} onToggle={() => toggleSection('view')}>
+                <ChoiceList
+                  options={[{ id: 'list', label: 'List' }, { id: 'calendar', label: 'Calendar' }]}
+                  value={view}
+                  onChange={(id) => setView(id as ViewMode)}
+                />
+              </FilterAccordion>
+              <FilterAccordion label="Add event" value="Paste a URL" open={openSection === 'add'} onToggle={() => toggleSection('add')} icon={<Plus aria-hidden="true" />}>
+                {importForm}
+                <p className="nw-note">{ingestLine}</p>
+                {publishNote ? <p className="nw-note">{publishNote}</p> : null}
+              </FilterAccordion>
+            </div>
+            <div className="nw-sheet__foot">
+              <button type="button" className="hx-btn hx-btn--primary" onClick={() => setMenuOpen(false)}>Done</button>
+            </div>
           </div>
         </div>
       )}
 
-      {selected && (
-        <EventDetailDialog event={selected} onClose={() => setSelected(null)} />
-      )}
+      {selected && <EventDetailDialog event={selected} onClose={() => setSelected(null)} />}
     </main>
   );
 }
 
-function FilterAccordion({
-  label,
-  value,
-  open,
-  onToggle,
-  children,
-  icon,
-}: {
+function FilterAccordion({ label, value, open, onToggle, children, icon }: {
   label: string;
   value: string;
   open: boolean;
@@ -761,37 +659,33 @@ function FilterAccordion({
   icon?: ReactNode;
 }) {
   return (
-    <div className={`networking-acc${open ? ' is-open' : ''}`}>
-      <button type="button" className="networking-acc__head" onClick={onToggle} aria-expanded={open}>
-        <span className="networking-acc__copy">
-          <span className="networking-acc__label">{icon}{label}</span>
-          <span className="networking-acc__value">{value}</span>
+    <div className={`nw-acc${open ? ' is-open' : ''}`}>
+      <button type="button" className="nw-acc__head" onClick={onToggle} aria-expanded={open}>
+        <span className="nw-acc__copy">
+          <span className="nw-acc__label">{icon}{label}</span>
+          <span className="nw-acc__value">{value}</span>
         </span>
-        <ChevronDown size={18} aria-hidden="true" />
+        <ChevronDown aria-hidden="true" />
       </button>
-      {open ? <div className="networking-acc__body">{children}</div> : null}
+      {open ? <div className="nw-acc__body">{children}</div> : null}
     </div>
   );
 }
 
-function ChoiceList({
-  options,
-  value,
-  onChange,
-}: {
+function ChoiceList({ options, value, onChange }: {
   options: Array<{ id: string; label: string }>;
   value: string;
   onChange: (id: string) => void;
 }) {
   return (
-    <div className="networking-choices" role="listbox">
+    <div className="nw-choices" role="listbox">
       {options.map((option) => (
         <button
           key={option.id || 'all'}
           type="button"
           role="option"
           aria-selected={value === option.id}
-          className={`networking-choice${value === option.id ? ' is-selected' : ''}`}
+          className="nw-choice"
           onClick={() => onChange(option.id)}
         >
           {option.label}
@@ -801,12 +695,7 @@ function ChoiceList({
   );
 }
 
-function Pagination({
-  page,
-  pageCount,
-  total,
-  onPage,
-}: {
+function Pagination({ page, pageCount, total, onPage }: {
   page: number;
   pageCount: number;
   total: number;
@@ -816,59 +705,43 @@ function Pagination({
   const from = (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(page * PAGE_SIZE, total);
   return (
-    <div className="networking-pager">
-      <button type="button" className="btn" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+    <div className="nw-pager">
+      <button type="button" className="hx-btn hx-btn--sm" disabled={page <= 1} onClick={() => onPage(Math.max(1, page - 1))}>
         Previous
       </button>
       <span>{from}–{to} of {total}</span>
-      <button type="button" className="btn" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>
+      <button type="button" className="hx-btn hx-btn--sm" disabled={page >= pageCount} onClick={() => onPage(Math.min(pageCount, page + 1))}>
         Next
       </button>
     </div>
   );
 }
 
-function EventAgendaList({
-  events,
-  onOpen,
-  empty,
-  showDate = false,
-}: {
-  events: StoredNetworkingEvent[];
-  onOpen: (event: StoredNetworkingEvent) => void;
+function EventAgendaList({ events, onOpen, empty, showDate = false }: {
+  events: CalendarEvent[];
+  onOpen: (event: CalendarEvent) => void;
   empty: string;
   showDate?: boolean;
 }) {
-  if (events.length === 0) {
-    return <p className="networking-empty">{empty}</p>;
-  }
+  if (events.length === 0) return <p className="hx-empty">{empty}</p>;
   return (
-    <ul className="networking-list">
+    <ul className="hx-list nw-list">
       {events.map((item) => {
         const place = placeLines(item);
         const start = new Date(item.startAt);
         return (
-          <li key={item.id}>
-            <button
-              type="button"
-              className={`networking-agenda-row networking-event--${item.bucket}`}
-              onClick={() => onOpen(item)}
-            >
-              <BucketDots bucket={item.bucket} />
-              <time className="networking-agenda-row__time" dateTime={item.startAt}>
-                {showDate ? <span className="networking-agenda-row__day">{format(start, 'MMM d')}</span> : null}
-                {format(start, 'p')}
-              </time>
-              <span className="networking-agenda-row__body">
-                <span className="list-row__title">{item.title}</span>
-                <span className="list-row__meta">
-                  {place.primary}
+          <li key={item.id} className="hx-list__item">
+            <button type="button" className="hx-row hx-row--nopos hx-row--link nw-row" onClick={() => onOpen(item)}>
+              <span className="hx-row__text">
+                <span className="hx-row__title"><span>{item.title}</span></span>
+                <span className="hx-row__meta">
+                  <time dateTime={item.startAt}>{showDate ? `${format(start, 'MMM d')} · ` : ''}{format(start, 'p')}</time>
+                  {' · '}{place.primary}
                   {item.city && item.city !== place.primary ? ` · ${item.city}` : ''}
                 </span>
               </span>
-              <span className={`chip networking-detail__pill chip--${item.bucket}`}>
-                {BUCKET_LABEL[item.bucket]}
-              </span>
+              <span className="hx-row__state nw-room"><BucketDots bucket={item.bucket} />{BUCKET_LABEL[item.bucket]}</span>
+              <span className="hx-row__acts" />
             </button>
           </li>
         );
@@ -877,92 +750,63 @@ function EventAgendaList({
   );
 }
 
-function EventDetailDialog({
-  event,
-  onClose,
-}: {
-  event: StoredNetworkingEvent;
-  onClose: () => void;
-}) {
+function EventDetailDialog({ event, onClose }: { event: CalendarEvent; onClose: () => void }) {
   const extraUrls = event.listingUrls.filter((url) => url !== event.canonicalUrl);
   const place = placeLines(event);
   const start = new Date(event.startAt);
 
   return (
-    <div className="networking-dialog-overlay" role="presentation" onClick={onClose}>
-      <div
-        className="networking-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="networking-event-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="drawer__header">
-          <div>
-            <h2 id="networking-event-title">{event.title}</h2>
-          </div>
-          <button type="button" className="drawer__close" onClick={onClose} aria-label="Close">
-            <X size={16} />
+    <div className="nw-scrim" role="presentation" onClick={onClose}>
+      <div className="nw-sheet" role="dialog" aria-modal="true" aria-labelledby="nw-event-title" onClick={(e) => e.stopPropagation()}>
+        <div className="nw-sheet__head">
+          <h2 id="nw-event-title" className="nw-sheet__title">{event.title}</h2>
+          <button type="button" className="hx-btn hx-btn--icon hx-btn--ghost" onClick={onClose} aria-label="Close">
+            <X aria-hidden="true" />
           </button>
         </div>
-        <div className="drawer__body networking-detail">
-          <a
-            className="btn btn--primary networking-detail__cta"
-            href={event.canonicalUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <ExternalLink size={16} aria-hidden="true" />
+        <div className="nw-sheet__body nw-detail">
+          <a className="hx-btn hx-btn--primary nw-detail__cta" href={event.canonicalUrl} target="_blank" rel="noreferrer">
+            <ExternalLink aria-hidden="true" />
             Open event
           </a>
           {extraUrls.length > 0 && (
-            <div className="networking-detail__more-links">
+            <div className="nw-detail__links">
               {extraUrls.map((url) => (
                 <a key={url} href={url} target="_blank" rel="noreferrer">{url}</a>
               ))}
             </div>
           )}
 
-          <div className="networking-detail__pills">
-            <span className={`chip networking-detail__pill networking-detail__pill--${event.access}`}>
-              {ACCESS_LABEL[event.access]}
-            </span>
-            {event.accessEvidence && (
-              <span className="chip networking-detail__pill">
-                {titleCaseAccess(event.accessEvidence)}
-              </span>
-            )}
-            <span className={`chip networking-detail__pill chip--${event.bucket}`}>
-              {BUCKET_LABEL[event.bucket]}
-            </span>
+          <div className="nw-detail__pills">
+            <span className="nw-pill">{ACCESS_LABEL[event.access]}</span>
+            {event.accessEvidence && <span className="nw-pill">{titleCaseAccess(event.accessEvidence)}</span>}
+            <span className="nw-pill"><BucketDots bucket={event.bucket} />{BUCKET_LABEL[event.bucket]}</span>
           </div>
 
-          <dl className="networking-detail__facts">
-            <div className="networking-detail__fact">
-              <span className="networking-detail__fact-icon" aria-hidden="true"><Clock size={16} /></span>
+          <dl className="nw-facts">
+            <div className="nw-fact">
+              <Clock aria-hidden="true" />
               <div>
                 <dt>When</dt>
                 <dd>
                   {format(start, 'EEEE, MMM d, yyyy')}
-                  <span className="networking-detail__fact-sub">{format(start, 'p')}</span>
+                  <span className="nw-fact__sub">{format(start, 'p')}</span>
                 </dd>
               </div>
             </div>
-            <div className="networking-detail__fact">
-              <span className="networking-detail__fact-icon" aria-hidden="true"><MapPin size={16} /></span>
+            <div className="nw-fact">
+              <MapPin aria-hidden="true" />
               <div>
                 <dt>Where</dt>
                 <dd>
                   {place.primary}
-                  {place.secondary ? (
-                    <span className="networking-detail__fact-sub">{place.secondary}</span>
-                  ) : null}
+                  {place.secondary ? <span className="nw-fact__sub">{place.secondary}</span> : null}
                 </dd>
               </div>
             </div>
             {event.industries.length > 0 && (
-              <div className="networking-detail__fact">
-                <span className="networking-detail__fact-icon" aria-hidden="true"><Briefcase size={16} /></span>
+              <div className="nw-fact">
+                <Briefcase aria-hidden="true" />
                 <div>
                   <dt>Industry</dt>
                   <dd>{event.industries.map(industryLabel).join(', ')}</dd>
@@ -970,8 +814,8 @@ function EventDetailDialog({
               </div>
             )}
             {event.hostName && (
-              <div className="networking-detail__fact">
-                <span className="networking-detail__fact-icon" aria-hidden="true"><Building2 size={16} /></span>
+              <div className="nw-fact">
+                <Building2 aria-hidden="true" />
                 <div>
                   <dt>Host</dt>
                   <dd>{event.hostName}</dd>
@@ -981,7 +825,7 @@ function EventDetailDialog({
           </dl>
 
           {event.description && (
-            <div className="networking-detail__notes" tabIndex={0}>
+            <div className="nw-notes" tabIndex={0}>
               {event.description}
             </div>
           )}

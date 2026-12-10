@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, ImageIcon, Loader2, Music2, TriangleAlert } from 'lucide-react';
+import { ArrowRight, ImageIcon, Music2, TriangleAlert } from 'lucide-react';
 
 import { RunsRefresh } from '@/components/social-hub/content/RunsRefresh';
 import { RunTodayButton } from '@/components/social-hub/content/HubControls';
@@ -7,7 +7,7 @@ import { TodayStrip } from '@/components/social-hub/content/TodayStrip';
 import { DataNotes } from '@/components/social-hub/DataNotes';
 import { HubLink } from '@/components/social-hub/nav/HubNav';
 import { PageHead } from '@/components/social-hub/ui/PageHead';
-import { TypeMark } from '@/components/social-hub/ui/marks';
+import { Badge, EmptyState, ListRow, TypeMark } from '@/components/ui/parts';
 import type { AllProgress } from '@/lib/content-type/progress';
 import type { RunMisses } from '@/lib/content-type/run-misses';
 import type { HubDataset } from '@/lib/social-hub/dataset';
@@ -63,7 +63,7 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
   const tabs = Array.from({ length: AHEAD_DAYS + 1 }, (_, i) => ({ i, label: i === 0 ? 'Today' : dayWord(addDays(m.today, i), now) }));
 
   return (
-    <>
+    <div className="hx sh-home">
       <PageHead
         title={dayName}
         aside={todayLabel}
@@ -77,13 +77,14 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
           </>
         )}
       />
-      <nav className="sh-pills sh-day-tabs" aria-label="Day">
+      <nav className="hx-seg sh-home__days" aria-label="Day">
         {tabs.map((t) => (
-          <HubLink key={t.i} className="sh-pill" href={t.i ? `${base}?ahead=${t.i}` : base} aria-current={t.i === ahead ? 'page' : undefined} history="replace">{t.label}</HubLink>
+          <HubLink key={t.i} className="hx-seg__opt" href={t.i ? `${base}?ahead=${t.i}` : base} aria-current={t.i === ahead ? 'page' : undefined} history="replace">{t.label}</HubLink>
         ))}
       </nav>
       <DataNotes dataset={dataset} />
-      <RunsRefresh active={inFlight} known={inFlightKey(runs)} runs={inFlightRuns(runs)} />
+      {/* The preview reads fixtures: nothing to poll, and the API would answer 401. */}
+      {controls ? <RunsRefresh active={inFlight} known={inFlightKey(runs)} runs={inFlightRuns(runs)} /> : null}
 
       <section className="sh-section" aria-labelledby="today-strip">
         <div className="sh-section__head">
@@ -92,16 +93,12 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
         </div>
         {today.length === 0 ? (
           later ? (
-            <div className="sh-panel sh-empty">
-              <strong>No slots on {dateLabel(day)}</strong>
-              The calendar has nothing scheduled that day.
-            </div>
+            <EmptyState title={`No slots on ${dateLabel(day)}`}>The calendar has nothing scheduled that day.</EmptyState>
           ) : (
-            <div className="sh-panel sh-empty">
-              <strong>No candidates for today yet</strong>
+            <EmptyState title="No candidates for today yet">
               {m.next ? <>Next post: {when(m.next.publishAt, now)}. </> : null}
               {controls ? 'Run now makes what today’s quotas still need.' : null}
-            </div>
+            </EmptyState>
           )
         ) : (
           <TodayStrip candidates={today} o={o} now={now} runs={runs} misses={misses} controls={controls} day={later ? day : undefined} label={stripTitle} />
@@ -112,20 +109,19 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
         <div className="sh-section__head">
           <h2 className="sh-title" id="pools">Idea pools</h2>
         </div>
-        <div className="sh-pools">
-          {poolSummaries(dataset.ideas).map((p) => <PoolPanel key={p.vertical} pool={p} base={base} now={now} running={runs[p.vertical as keyof AllProgress] ?? []} />)}
-        </div>
+        <ul className="hx-list sh-home__pools">
+          {poolSummaries(dataset.ideas, dataset.posts, dataset.adjustments).map((p) => <PoolRow key={p.vertical} pool={p} base={base} now={now} running={runs[p.vertical as keyof AllProgress] ?? []} />)}
+        </ul>
       </section>
 
       <section className="sh-section" aria-labelledby="libraries">
         <div className="sh-section__head">
           <h2 className="sh-title" id="libraries">Libraries</h2>
         </div>
-        <div className="sh-panel">
-          <ul className="sh-list">
-            <LibraryRow
+        <ul className="hx-list">
+          <LibraryRow
               href={`${base}/content/library/music`}
-              icon={<Music2 size={18} aria-hidden="true" />}
+              icon={<Music2 aria-hidden="true" />}
               title="Music pool"
               line={libraries.music.present
                 ? `${plural(libraries.music.songs.length, 'trending sound')} for Text on Screen${libraries.music.lastIngest?.finishedAt ? ` · refreshed ${relative(libraries.music.lastIngest.finishedAt, now)}` : ''}`
@@ -133,64 +129,40 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
             />
             <LibraryRow
               href={`${base}/content/library/photos`}
-              icon={<ImageIcon size={18} aria-hidden="true" />}
+              icon={<ImageIcon aria-hidden="true" />}
               title="Photo bank"
               line={libraries.photos.present
                 ? `${plural(libraries.photos.stored, 'photo')} · ${libraries.photos.reusable.toLocaleString('en-US')} reusable · +${libraries.photos.addedLast7d} this week`
                 : 'Starts filling once photo capture is switched on.'}
             />
-          </ul>
-        </div>
+        </ul>
       </section>
-    </>
+    </div>
   );
 }
 
-function PoolPanel({ pool, base, now, running }: { pool: PoolSummary; base: string; now: Date; running: NonNullable<AllProgress[keyof AllProgress]> }) {
+/** One pool as a one-line row card (pick 14): its type, big, with the idea count in grey; the refill line on the right, failed-toned once refills stop. */
+function PoolRow({ pool, base, now, running }: { pool: PoolSummary; base: string; now: Date; running: NonNullable<AllProgress[keyof AllProgress]> }) {
   const info = verticalInfo(pool.vertical);
   return (
-    <Link href={typeHref(pool.vertical, base)} className="sh-panel sh-pool">
-      <span className="sh-pool__head">
-        <TypeMark vertical={pool.vertical} />
-        {running.length ? (
-          <span className="sh-run-chip" role="status"><Loader2 size={13} className="sh-spin" aria-hidden="true" />{running.some((r) => r.state === 'running') ? 'Running' : 'Queued'}{running.length > 1 ? ` · ${running.length}` : ''}</span>
-        ) : null}
-        <ArrowRight size={14} aria-hidden="true" />
-      </span>
-      <span className="sh-pool__depth">
-        <strong>{pool.open}</strong> {pool.open === 1 ? 'idea' : 'ideas'}
-        {pool.ready ? <span className="sh-muted"> · {pool.ready} with content ready</span> : null}
-      </span>
-      {pool.next.length ? (
-        <ol className="sh-pool__next" aria-label={`Next up for ${info.label}`}>
-          {pool.next.map((idea) => <li key={idea.id} title={idea.title}>{idea.title}</li>)}
-        </ol>
+    <ListRow
+      href={typeHref(pool.vertical, base)}
+      title={<><TypeMark type={pool.vertical} label={info.label} /><span className="sh-home__count">{plural(pool.open, 'idea')}</span></>}
+      state={running.length ? (
+        <span role="status"><Badge state="making">{running.some((r) => r.state === 'running') ? 'Running' : 'Queued'}{running.length > 1 ? ` · ${running.length}` : ''}</Badge></span>
+      ) : poolStale(pool.lastRefill, now, pool.vertical) ? (
+        // A pool that stopped refilling is a pipeline problem: say so in the failed tone, not quiet grey (critique 2026-10-08).
+        <span className="hx-row__note hx-row__note--failed"><TriangleAlert aria-hidden="true" />No refill in {relative(pool.lastRefill, now).replace(/ ago$/, '')}</span>
       ) : (
-        <span className="sh-muted">The pool is empty.</span>
+        <span className="hx-row__note">{pool.lastRefill ? `Refilled ${relative(pool.lastRefill, now)}` : 'No refill recorded'}</span>
       )}
-      {/* A pool that stopped refilling is a pipeline problem: say so in the failed tone, not quiet gray (critique 2026-10-08). */}
-      {poolStale(pool.lastRefill, now, pool.vertical) ? (
-        <span className="sh-pool__stale"><TriangleAlert size={13} aria-hidden="true" />No refill in {relative(pool.lastRefill, now).replace(/ ago$/, '')}</span>
-      ) : (
-        <span className="sh-subtle">{pool.lastRefill ? `Refilled ${relative(pool.lastRefill, now)}` : 'No refill recorded'}</span>
-      )}
-    </Link>
+      actions={<ArrowRight aria-hidden="true" />}
+    />
   );
 }
 
 function LibraryRow({ href, icon, title, line }: { href: string; icon: React.ReactNode; title: string; line: string }) {
-  return (
-    <li className="sh-libitem">
-      <Link href={href} className="sh-libitem__link">
-        <span className="sh-libitem__icon">{icon}</span>
-        <span className="sh-libitem__text">
-          <span className="sh-libitem__title">{title}</span>
-          <span className="sh-muted">{line}</span>
-        </span>
-        <ArrowRight size={16} aria-hidden="true" />
-      </Link>
-    </li>
-  );
+  return <ListRow href={href} pos={icon} title={title} meta={line} actions={<ArrowRight aria-hidden="true" />} />;
 }
 
 /** The Monday that starts `nyDate`'s calendar week (the calendar's `?week=`). */

@@ -1,26 +1,14 @@
-'use client';
-
-import { useEffect, useState } from 'react';
+import { BoardFace } from '@/components/ui/BoardFace';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
-import { format } from 'date-fns';
+import type { ReactNode } from 'react';
 
-import { campaignHref } from '@/lib/home/campaignHref';
-import type { HomePayload } from '@/lib/home/loadHome';
+import { Badge, TypeMark } from '@/components/ui';
+import { Ghost, type HxMedia } from '@/components/ui/media-base';
+import { WelcomeClock } from '@/components/hub-home/WelcomeClock';
+import type { HomeBoard, HomePayload } from '@/lib/home/loadHome';
+import type { SocialHome } from '@/lib/home/loadSocialHome';
 
-function tileArt(accent: string) {
-  const stops = accent && accent.startsWith('#')
-    ? `${accent}, #FF5E1A`
-    : '#FFB347, #FF5E1A, #E03C1A';
-  return `linear-gradient(135deg, ${stops})`;
-}
-
-export function formatWelcomeDateTime(date: Date): string {
-  const dayOfWeek = format(date, 'EEEE');
-  const monthDate = format(date, 'MMMM d');
-  const timeAmPm = format(date, 'h:mm a');
-  return `The day is ${dayOfWeek}, ${monthDate}. It is ${timeAmPm}`;
-}
+export { formatWelcomeDateTime } from '@/components/hub-home/welcome-time';
 
 export const HOME_UNAVAILABLE_COPY = {
   boards: 'Boards could not be loaded. Refresh to try again.',
@@ -28,176 +16,194 @@ export const HOME_UNAVAILABLE_COPY = {
   campaigns: 'Campaigns could not be loaded. Refresh to try again.',
 } as const;
 
+const SOCIAL_UNAVAILABLE = 'The Social Hub could not be loaded. Refresh to try again.';
+
 export function homeSectionStatus(count: number, unavailable: boolean): 'ready' | 'empty' | 'unavailable' {
   if (unavailable) return 'unavailable';
   return count === 0 ? 'empty' : 'ready';
 }
 
-export function HubHome({ data }: { data: HomePayload }) {
-  const [dateTimeText, setDateTimeText] = useState<string>('');
+function Head({ title, href, action }: { title: string; href: string; action: string }) {
+  return (
+    <header className="hub-home__head">
+      <h2 className="hx-section-title">{title}</h2>
+      <Link href={href} className="hx-btn hx-btn--sm">{action}</Link>
+    </header>
+  );
+}
+
+/** The cover's still image, if it has one. Videos without a poster stay a ghost: Home never loads video. */
+function coverSrc(media: HxMedia): string | null {
+  if (media.kind === 'image') return media.src;
+  if (media.kind === 'video') return media.poster ?? null;
+  if (media.kind === 'series') return media.frames.find((f) => f.src)?.src ?? null;
+  return null;
+}
+
+/** A still cover drawn as a background over the faint title, so a picture that isn't rendered yet (404) leaves the
+ *  title showing instead of a broken image. No client code. */
+function Cover({ media, title }: { media: HxMedia; title: string }) {
+  const src = coverSrc(media);
+  return (
+    <>
+      <Ghost state={media.kind === 'none' ? media.state : 'idle'} title={title} />
+      {src ? <span className="hub-home-cover__img" style={{ backgroundImage: `url("${src.replace(/"/g, '%22')}")` }} /> : null}
+    </>
+  );
+}
+
+function BoardThumb({ board }: { board: HomeBoard }) {
+  return (
+    <Link href={`/trello?board=${board.id}`} className="hub-home-board" aria-label={board.name}>
+      <BoardFace name={board.name} accent={board.accent} counts={(board.lists ?? []).map((l) => l.count)} />
+    </Link>
+  );
+}
+
+const DEFAULT_ACCENT = 'var(--hx-color-orange)';
+
+export function HubHome({ data, social }: { data: HomePayload; social?: SocialHome }) {
   const boardsStatus = homeSectionStatus(data.boards.length, data.unavailable?.boards === true);
   const dashboardsStatus = homeSectionStatus(data.projects.length, data.unavailable?.projects === true);
-  const outreachStatus = homeSectionStatus(
-    (data.outreachStats?.liveCampaignsCount ?? 0) + (data.outreachStats?.totalSent ?? 0),
-    data.unavailable?.campaigns === true,
-  );
-  const boardsEmpty = boardsStatus !== 'ready';
-  const dashboardsEmpty = dashboardsStatus !== 'ready';
-  const outreachEmpty = outreachStatus !== 'ready';
+  const stats = data.outreachStats;
+  const outreachStatus = homeSectionStatus((stats?.liveCampaignsCount ?? 0) + (stats?.totalSent ?? 0), data.unavailable?.campaigns === true);
+  const approvals = social?.approvals;
+  const performance = social?.performance;
+  const today = social?.today;
+  const hasAside = Boolean(performance || today);
 
-  useEffect(() => {
-    setDateTimeText(formatWelcomeDateTime(new Date()));
-    // The text has minute resolution; re-rendering the whole home every second bought nothing.
-    const timer = setInterval(() => {
-      setDateTimeText(formatWelcomeDateTime(new Date()));
-    }, 10_000);
-    return () => clearInterval(timer);
-  }, []);
+  let sideNote: ReactNode = null;
+  if (social?.unavailable) sideNote = <p className="hub-home__empty">{SOCIAL_UNAVAILABLE}</p>;
 
   return (
-    <div className="hub-home">
-      <div className="hub-home__glow hub-home__glow--green" aria-hidden="true" />
-      <div className="hub-home__glow hub-home__glow--orange" aria-hidden="true" />
-      <div className="hub-home__inner">
-        <header className="hub-home__welcome">
-          <p className="hub-home__welcome-kicker">Helios Hub</p>
-          <h1 className="hub-home__welcome-title">Welcome, {data.displayName}</h1>
-          {dateTimeText && (
-            <p className="hub-home__welcome-subtitle">{dateTimeText}</p>
-          )}
+    <div className={`hub-home hx${hasAside ? ' hub-home--aside' : ''}`}>
+      <div className="hub-home__wall-col">
+        <header className="hub-home__welcome hx-glow">
+          <h1 className="hx-title">Welcome, {data.displayName}</h1>
+          <WelcomeClock />
         </header>
+        {sideNote}
 
-        <section className={`hub-home__section${boardsEmpty ? ' hub-home__section--empty' : ''}`}>
-          <div className="hub-home__section-head">
-            <div className="hub-home__eyebrow">My Boards</div>
-            <Link href="/trello" className="hub-home__action">Open Trello</Link>
-          </div>
+        {approvals ? (
+          <section className="hub-home__section">
+            <Head title="Needs your approval" href="/social" action={approvals.total > 0 ? `Open Content · ${approvals.total}` : 'Open Content'} />
+            {approvals.items.length === 0 ? (
+              <p className="hub-home__empty">Nothing waiting on you</p>
+            ) : (
+              <ul className="hub-home__wall">
+                {approvals.items.map((p) => (
+                  <li key={p.id}>
+                    <Link href={p.href} className="hub-home-cover">
+                      <span className={`hub-home-cover__media${p.feed ? ' is-feed' : ''}`}>
+                        <Cover media={p.media} title={p.title} />
+                        <span className="hub-home-cover__badge"><Badge state="needs">Needs you</Badge></span>
+                      </span>
+                      <span className="hub-home-cover__title">{p.title}</span>
+                      <span className="hub-home-cover__meta"><TypeMark type={p.vertical} label={p.typeLabel} />{p.when ? <span> · {p.when}</span> : null}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
+
+        <section className={`hub-home__section${boardsStatus !== 'ready' ? ' hub-home__section--empty' : ''}`}>
+          <Head title="My boards" href="/trello" action="Open Trello" />
           {boardsStatus === 'unavailable' ? (
             <p className="hub-home__empty">{HOME_UNAVAILABLE_COPY.boards}</p>
-          ) : boardsEmpty ? (
+          ) : boardsStatus === 'empty' ? (
             <p className="hub-home__empty">No boards yet</p>
           ) : (
-            <div className="hub-home__carousel">
-              {data.boards.map((board) => (
-                <Link
-                  key={board.id}
-                  href={`/trello?board=${board.id}`}
-                  className="hub-home-tile"
-                  style={{ background: tileArt(board.accent) }}
-                >
-                  <span className="hub-home-tile__name">{board.name}</span>
-                </Link>
-              ))}
+            <div className="hub-home__boards">
+              {data.boards.map((board) => <BoardThumb key={board.id} board={board} />)}
             </div>
           )}
         </section>
 
-        <section className={`hub-home__section${dashboardsEmpty ? ' hub-home__section--empty' : ''}`}>
-          <div className="hub-home__section-head">
-            <Link href="/dashboards" className="hub-home__eyebrow">My Client Dashboards</Link>
-            <Link href="/dashboards" className="hub-home__action">Open dashboards</Link>
-          </div>
+        <section className={`hub-home__section${dashboardsStatus !== 'ready' ? ' hub-home__section--empty' : ''}`}>
+          <Head title="My client dashboards" href="/dashboards" action="Open dashboards" />
           {dashboardsStatus === 'unavailable' ? (
             <p className="hub-home__empty">{HOME_UNAVAILABLE_COPY.projects}</p>
-          ) : dashboardsEmpty ? (
+          ) : dashboardsStatus === 'empty' ? (
             <p className="hub-home__empty">No Active Dashboards</p>
           ) : (
-            <div className="hub-home__carousel">
+            <div className="hub-home__chips">
               {data.projects.map((project) => (
-                <Link
-                  key={project.id}
-                  href={`/dashboards/projects/${project.id}`}
-                  className="hub-home-tile"
-                  style={{ background: tileArt('#FF5E1A') }}
-                >
-                  <span className="hub-home-tile__name">{project.name}</span>
+                <Link key={project.id} href={`/dashboards/projects/${project.id}`} className="hub-home-chip">
+                  <i aria-hidden="true" style={{ background: DEFAULT_ACCENT }} />{project.name}
                 </Link>
               ))}
-              <Link href="/dashboards/projects/new" className="hub-home-tile hub-home-tile--new">
-                <Plus size={16} />
-                <span>New</span>
-              </Link>
+              <Link href="/dashboards/projects/new" className="hub-home-chip hub-home-chip--new">+ New</Link>
             </div>
-          )}
-        </section>
-
-        <section className={`hub-home__section${outreachEmpty ? ' hub-home__section--empty' : ''}`}>
-          <div className="hub-home__section-head">
-            <Link href="/hub" className="hub-home__eyebrow">My Outreach</Link>
-            <Link href="/hub" className="hub-home__action">Outreach Hub</Link>
-          </div>
-          {outreachStatus === 'unavailable' ? (
-            <p className="hub-home__empty">{HOME_UNAVAILABLE_COPY.campaigns}</p>
-          ) : outreachEmpty ? (
-            <p className="hub-home__empty">No active campaigns</p>
-          ) : (
-            <Link href="/hub" className="hub-home-outreach-bar">
-              <div className="hub-home-outreach-bar__stats">
-                <div className="hub-home-outreach-stat">
-                  <span className="hub-home-outreach-stat__label">Live Campaigns</span>
-                  <div className="hub-home-outreach-stat__val-group">
-                    <span className="hub-home-outreach-stat__value">
-                      {data.outreachStats?.liveCampaignsCount ?? 0}
-                    </span>
-                    {(data.outreachStats?.takingActionCampaignsCount ?? 0) > 0 && (
-                      <span className="hub-home-outreach-stat__badge" title="Active campaigns taking action">
-                        <span className="hub-home-outreach-stat__pulse-dot" />
-                        {data.outreachStats.takingActionCampaignsCount} taking action
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="hub-home-outreach-stat__divider" />
-
-                <div className="hub-home-outreach-stat">
-                  <span className="hub-home-outreach-stat__label">All-time emails sent</span>
-                  <span className="hub-home-outreach-stat__value">
-                    {(data.outreachStats?.totalSent ?? 0).toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="hub-home-outreach-stat__divider" />
-
-                <div className="hub-home-outreach-stat">
-                  <span className="hub-home-outreach-stat__label">All-time delivery rate</span>
-                  <span className="hub-home-outreach-stat__value hub-home-outreach-stat__value--green">
-                    {data.outreachStats?.deliveryRate != null
-                      ? `${(data.outreachStats.deliveryRate * 100).toFixed(1)}%`
-                      : '—'}
-                  </span>
-                </div>
-
-                <div className="hub-home-outreach-stat__divider" />
-
-                <div className="hub-home-outreach-stat">
-                  <span className="hub-home-outreach-stat__label">Emails This Week</span>
-                  <div className="hub-home-outreach-stat__val-group">
-                    <span className="hub-home-outreach-stat__value">
-                      {(data.outreachStats?.emailsThisWeek ?? 0).toLocaleString()}
-                    </span>
-                    <span className="hub-home-outreach-stat__subtext">Sent + queued + held</span>
-                  </div>
-                </div>
-              </div>
-
-              {(data.outreachStats?.activeCampaignNames ?? []).length > 0 && (
-                <div className="hub-home-outreach-bar__action-strip">
-                  <span className="hub-home-outreach-bar__action-label">Currently taking action:</span>
-                  <div className="hub-home-outreach-bar__pills">
-                    {data.outreachStats.activeCampaignNames.map((name) => (
-                      <span key={name} className="hub-home-outreach-pill">
-                        <span className="hub-home-outreach-pill__dot" />
-                        {name}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </Link>
           )}
         </section>
       </div>
+
+      <aside className="hub-home__aside">
+        {performance ? (
+          <section>
+            <Head title="Last 7 days" href="/social/analytics" action="Analytics" />
+            <div className="hub-home__stats">
+              {performance.kpis.map((k) => (
+                <div key={k.label}>
+                  <span className="hx-muted">{k.label}</span>
+                  <b className="hx-num">{k.value}</b>
+                  <span className="hub-home__delta">{k.delta}</span>
+                </div>
+              ))}
+            </div>
+            {performance.top.length === 0 ? (
+              <p className="hub-home__empty">No posts in the last 7 days</p>
+            ) : (
+              <ul className="hub-home__top">
+                {performance.top.map((p) => (
+                  <li key={p.id}>
+                    <Link href={p.href}>
+                      <span className="hub-home__top-thumb"><Cover media={p.media} title="" /></span>
+                      <span className="hub-home__top-title">{p.title}</span>
+                      <span className="hx-num">{p.views}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
+
+        {today ? (
+          <section>
+            <Head title="Today" href="/social/calendar" action="Calendar" />
+            {today.length === 0 ? <p className="hub-home__empty">Nothing posts today</p> : (
+              <ol className="hub-home__today">
+                {today.map((t) => (
+                  <li key={t.id} className={t.next ? 'is-next' : t.done ? 'is-done' : undefined}>
+                    {t.next ? <span className="hx-pulse" aria-hidden="true" /> : <i aria-hidden="true" />}
+                    <Link href={t.href}><b className="hx-num">{t.next ? `Up next ${t.time}` : t.time}</b> · {t.typeLabel}</Link>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        ) : null}
+
+        <section className={`hub-home__outreach${outreachStatus !== 'ready' ? ' is-quiet' : ''}`}>
+          <span className="hub-home__outreach-name">Outreach</span>
+          {outreachStatus === 'unavailable' ? (
+            <span>{HOME_UNAVAILABLE_COPY.campaigns}</span>
+          ) : outreachStatus === 'empty' ? (
+            <span>No active campaigns</span>
+          ) : (
+            <>
+              <span><b className="hx-num">{stats.liveCampaignsCount}</b> live</span>
+              {stats.takingActionCampaignsCount > 0 ? <span><b className="hx-num">{stats.takingActionCampaignsCount}</b> taking action</span> : null}
+              <span><b className="hx-num">{(stats.emailsThisWeek ?? 0).toLocaleString()}</b> this week</span>
+              <span><b className="hx-num">{stats.totalSent.toLocaleString()}</b> sent</span>
+            </>
+          )}
+          <Link href="/hub" className="hx-btn hx-btn--sm">Open</Link>
+        </section>
+      </aside>
     </div>
   );
 }

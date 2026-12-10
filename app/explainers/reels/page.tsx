@@ -1,3 +1,5 @@
+import '@/app/reels/reels.css';
+import '@/app/explainers/explainers.css';
 import { redirect } from 'next/navigation';
 
 import { explainersDb } from '@/lib/explainers/connection';
@@ -14,12 +16,13 @@ export const metadata = {
 };
 
 export default async function ExplainersReelsPage() {
-  const session = await getSession();
-  if (!session) redirect('/');
-
-  const loaded = await explainersDb()
+  // Started with the session check (not after it); nothing renders until the session passes.
+  const loading = explainersDb()
     .then((db) => loadReelsView(db))
     .catch((error) => ({ error: error instanceof Error ? error.message : String(error) }));
+  const session = await getSession();
+  if (!session) redirect('/');
+  const loaded = await loading;
 
   return (
     <div className="rh-shell">

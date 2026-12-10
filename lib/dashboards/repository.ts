@@ -115,7 +115,7 @@ function mapProject(row: ProjectRow): ProjectRecord {
   };
 }
 
-function mapTokenMeta(row: TokenRow): GithubTokenMeta {
+function mapTokenMeta(row: Omit<TokenRow, 'encrypted_token' | 'iv' | 'auth_tag'>): GithubTokenMeta {
   return {
     id: row.id,
     githubHandle: row.github_handle,
@@ -521,8 +521,9 @@ export async function countTokensForUser(userId: string): Promise<number> {
 }
 
 export async function listGithubTokenMeta(): Promise<GithubTokenMeta[]> {
-  const { rows } = await dbQuery<TokenRow>(
-    `SELECT id, github_handle, encrypted_token, iv, auth_tag, token_suffix,
+  // The list shows metadata only, so the ciphertext, IV and tag stay in the database.
+  const { rows } = await dbQuery<Omit<TokenRow, 'encrypted_token' | 'iv' | 'auth_tag'>>(
+    `SELECT id, github_handle, token_suffix,
             added_by_user_id::text, added_by_email, last_used_at, expires_at,
             created_at, updated_at
      FROM dashboards.github_tokens

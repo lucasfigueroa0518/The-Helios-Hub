@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Check, Plus, X } from "lucide-react";
 import { cn } from "@/lib/trello/utils";
 import type { Checklist } from "@/lib/trello/types";

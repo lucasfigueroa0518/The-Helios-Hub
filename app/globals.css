@@ -194,11 +194,6 @@ a { color: var(--color-primary); }
   flex-direction: column;
   gap: var(--space-5);
 }
-.app-shell--centered {
-  min-height: 100vh;
-  justify-content: center;
-  align-items: center;
-}
 .text-muted { color: var(--color-text-muted); font-size: var(--font-size-sm); }
 
 .helios-skel { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--color-surface-2), var(--color-surface-hover), var(--color-surface-2)); background-size: 200% 100%; animation: helios-skel 1.2s linear infinite; }

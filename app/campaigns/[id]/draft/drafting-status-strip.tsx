@@ -1,5 +1,7 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
+
 import { DraftingProgressPlane } from '@/app/components/plane-flight';
 import type { DraftingSnapshot } from '@/app/campaigns/[id]/draft/types';
 
@@ -95,80 +97,78 @@ export function DraftingStatusStrip({
 
   return (
     <div
-      className={`drafting-status-strip${running ? ' drafting-status-strip--active' : ''}${launching ? ' drafting-status-strip--launching' : ''}`}
+      className={`ox-dstrip${running ? ' ox-dstrip--active' : ''}`}
       role="status"
       aria-live="polite"
       aria-busy={running || Boolean(rescueBusy)}
     >
       {showPlane ? <DraftingProgressPlane /> : null}
 
-      <div className="drafting-status-strip__content">
-      <div className="drafting-status-strip__head">
-        {running ? (
-          <span className="drafting-status-strip__spinner loading-spinner" aria-hidden="true" />
-        ) : null}
-        <p className="drafting-status-strip__sentence">{sentence}</p>
+      <div className="ox-dstrip__head">
+        {running ? <LoaderCircle className="hx-spin ox-icon" aria-hidden="true" /> : null}
+        <p className="ox-dstrip__sentence">{sentence}</p>
       </div>
 
-      <div className="drafting-animation-stage">
-        <div className={`drafting-progress${running ? ' drafting-progress--active' : ''}`}>
-          {progressMax === 0 ? (
-            <>
-              {running ? (
-                <div className="drafting-progress__track drafting-progress__track--indeterminate" aria-hidden="true">
-                  <div className="drafting-progress__fill drafting-progress__fill--indeterminate" />
-                </div>
-              ) : null}
-              <span className="drafting-progress__label">
-                {launching || running ? 'Queueing mailbox-valid leads…' : 'No mailbox-verified valid emails yet'}
-              </span>
-            </>
-          ) : (
-            <>
-              <div
-                className="drafting-progress__track"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={progressMax}
-                aria-valuenow={progressValue}
-                aria-valuetext={`${progressValue} of ${progressMax} valid emails drafted`}
-              >
-                <div
-                  className="drafting-progress__fill"
-                  style={{ width: `${Math.min(100, (progressValue / progressMax) * 100)}%` }}
-                />
+      <div className="ox-dprogress">
+        {progressMax === 0 ? (
+          <>
+            {running ? (
+              <div className="ox-dprogress__track" aria-hidden="true">
+                <div className="ox-dprogress__fill ox-dprogress__fill--indeterminate" />
               </div>
-              <span className="drafting-progress__label">
-                {progressValue} of {progressMax} valid emails drafted
-              </span>
-            </>
-          )}
-        </div>
-
-        {showTiles ? (
-          <div className="drafting-count-tiles">
-            <button type="button" className="stat-tile" onClick={onSelectEmail}>
-              <span className="stat-tile__label">Generated</span>
-              <span className="stat-tile__value">{snapshot?.counts.generated ?? '—'}</span>
-            </button>
-            <button type="button" className="stat-tile stat-tile--positive" onClick={onSelectEmail}>
-              <span className="stat-tile__label">Downloaded</span>
-              <span className="stat-tile__value">{snapshot?.counts.approved ?? '—'}</span>
-            </button>
-            <button type="button" className="stat-tile stat-tile--warning" onClick={onSelectLeads}>
-              <span className="stat-tile__label">Need Review</span>
-              <span className="stat-tile__value">{snapshot ? leadsAttention : '—'}</span>
-            </button>
-          </div>
-        ) : null}
+            ) : null}
+            <span className="ox-dprogress__label">
+              {launching || running ? 'Queueing mailbox-valid leads…' : 'No mailbox-verified valid emails yet'}
+            </span>
+          </>
+        ) : (
+          <>
+            <div
+              className="ox-dprogress__track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={progressMax}
+              aria-valuenow={progressValue}
+              aria-valuetext={`${progressValue} of ${progressMax} valid emails drafted`}
+            >
+              <div
+                className="ox-dprogress__fill"
+                style={{ width: `${Math.min(100, (progressValue / progressMax) * 100)}%` }}
+              />
+            </div>
+            <span className="ox-dprogress__label">
+              {progressValue} of {progressMax} valid emails drafted
+            </span>
+          </>
+        )}
       </div>
+
+      {showTiles ? (
+        <div className="hx-tiles ox-dtiles">
+          <button type="button" className="hx-tile ox-dtile" onClick={onSelectEmail}>
+            <span className="hx-tile__label">Generated</span>
+            <span className="hx-tile__value">{snapshot?.counts.generated ?? '—'}</span>
+          </button>
+          <button type="button" className="hx-tile ox-dtile" onClick={onSelectEmail}>
+            <span className="hx-tile__label">Downloaded</span>
+            <span className="hx-tile__value">{snapshot?.counts.approved ?? '—'}</span>
+          </button>
+          <button type="button" className="hx-tile ox-dtile" onClick={onSelectLeads}>
+            <span className="hx-tile__label">
+              Need review
+              {snapshot && leadsAttention > 0 ? <span className="hx-badge hx-badge--needs">Needs you</span> : null}
+            </span>
+            <span className="hx-tile__value">{snapshot ? leadsAttention : '—'}</span>
+          </button>
+        </div>
+      ) : null}
 
       {showRescue ? (
-        <div className="drafting-rescue-notice" role="alert">
+        <div className="ox-dnotice" role="alert">
           <span>{rescue?.message || 'Drafting looks stuck.'}</span>
           <button
             type="button"
-            className="btn btn--primary drafting-rescue-btn"
+            className="hx-btn hx-btn--primary"
             disabled={rescueBusy}
             onClick={onRescue}
           >
@@ -178,13 +178,13 @@ export function DraftingStatusStrip({
       ) : null}
 
       {workspacePaused ? (
-        <div className="drafting-rescue-notice drafting-rescue-notice--paused" role="status">
+        <div className="ox-dnotice" role="status">
           <span>Drafting is paused. Item progress is saved — resume when you are ready, or cancel the run to start over from Review.</span>
-          <div className="drafting-paused-actions">
+          <div className="ox-dacts">
             {showResume ? (
               <button
                 type="button"
-                className="btn btn--primary drafting-rescue-btn"
+                className="hx-btn hx-btn--primary"
                 disabled={resumeBusy || cancelRunBusy}
                 onClick={onResume}
               >
@@ -194,11 +194,11 @@ export function DraftingStatusStrip({
             {onCancelRun ? (
               <button
                 type="button"
-                className="btn btn--secondary drafting-cancel-run-btn"
+                className="hx-btn"
                 disabled={cancelRunBusy || resumeBusy}
                 onClick={onCancelRun}
               >
-                {cancelRunBusy ? 'Cancelling…' : 'Cancel Run'}
+                {cancelRunBusy ? 'Cancelling…' : 'Cancel run'}
               </button>
             ) : null}
           </div>
@@ -206,10 +206,10 @@ export function DraftingStatusStrip({
       ) : null}
 
       {showPause ? (
-        <div className="drafting-pause-actions">
+        <div className="ox-dacts">
           <button
             type="button"
-            className="btn btn--secondary drafting-pause-btn"
+            className="hx-btn"
             disabled={pauseBusy}
             onClick={onPause}
           >
@@ -218,30 +218,21 @@ export function DraftingStatusStrip({
         </div>
       ) : null}
 
-      {pauseNotice ? (
-        <div className="drafting-rescue-success" role="status">
-          {pauseNotice}
-        </div>
-      ) : null}
+      {pauseNotice ? <p className="ox-dnote" role="status">{pauseNotice}</p> : null}
 
-      {rescueNotice ? (
-        <div className="drafting-rescue-success" role="status">
-          {rescueNotice}
-        </div>
-      ) : null}
+      {rescueNotice ? <p className="ox-dnote" role="status">{rescueNotice}</p> : null}
 
       {pollError ? (
-        <div className="drafting-poll-notice">
+        <div className="ox-dnotice">
           <span>{pollError}</span>
-          <button type="button" className="drafting-link-btn" onClick={onRetryPoll}>
+          <button type="button" className="hx-btn hx-btn--ghost hx-btn--sm" onClick={onRetryPoll}>
             Retry
           </button>
         </div>
       ) : null}
       {decisionsMade > 0 ? (
-        <span className="drafting-decisions-pulse">{decisionsMade} decisions made this session</span>
+        <span className="ox-dnote">{decisionsMade} decisions made this session</span>
       ) : null}
-      </div>
     </div>
   );
 }

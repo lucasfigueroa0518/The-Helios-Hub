@@ -14,12 +14,14 @@ export const metadata = {
 };
 
 export default async function HealthPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
-  const session = await getSession();
-  if (!session) redirect('/');
+  // Started with the session check (not after it); nothing renders until the session passes.
   const params = await searchParams;
-  const loaded = await loadHealthPage(params.days === '30' ? 30 : 7).catch((error) => ({
+  const loading = loadHealthPage(params.days === '30' ? 30 : 7).catch((error) => ({
     error: error instanceof Error ? error.message : String(error),
   }));
+  const session = await getSession();
+  if (!session) redirect('/');
+  const loaded = await loading;
 
   return (
     <div className="rh">

@@ -1,15 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 
-import {
-  regenerateToken,
-  updateProject,
-  type ActionState,
-} from '@/app/dashboards/(admin)/(main)/projects/actions';
+import { regenerateToken, updateProject, type ActionState } from '@/app/dashboards/(admin)/(main)/projects/actions';
 import ClientCombobox from '@/components/dashboards/admin/ClientCombobox';
 import DeckUploadZone from '@/components/dashboards/admin/DeckUploadZone';
+import { StatusTrack, SwitchRow } from '@/components/dashboards/admin/form-bits';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Panel, Textarea } from '@/components/ui/parts';
 import { formatDate } from '@/lib/dashboards/utils';
 
 type Client = { id: string; name: string };
@@ -31,324 +30,156 @@ type Project = {
   client: Client;
 };
 
-const inputCls = (err?: string) =>
-  'w-full rounded-lg border px-3 py-2 text-sm text-fg-1 outline-none focus:ring-2 focus:ring-[#FF5E1A]/30 transition ' +
-  (err ? 'border-red-400 bg-red-50' : 'border-border bg-white');
+type SaveState = ActionState & { savedAt?: number };
 
-export default function EditProjectForm({
-  project,
-  clients,
-}: {
-  project: Project;
-  clients: Client[];
-}) {
-  const updateWithId = updateProject.bind(null, project.id);
-  const [state, action, isPending] = useActionState<ActionState, FormData>(
-    updateWithId,
-    {},
-  );
+export default function EditProjectForm({ project, clients }: { project: Project; clients: Client[] }) {
+  // "Changes saved." only after a save that worked (it used to show after failed saves too).
+  const [state, action, isPending] = useActionState<SaveState, FormData>(async (prev, fd) => {
+    const r = await updateProject(project.id, prev, fd);
+    return r.error || r.fieldErrors ? r : { savedAt: Date.now() };
+  }, {});
   const [saved, setSaved] = useState(false);
   const [urlCopied, setUrlCopied] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [tokenRegenPending, setTokenRegenPending] = useState(false);
   const [currentToken, setCurrentToken] = useState(project.accessToken);
+  // The origin is read after mount: reading window during render broke hydration.
+  const [origin, setOrigin] = useState('');
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => {
+    if (!state.savedAt) return;
+    setSaved(true);
+    const t = setTimeout(() => setSaved(false), 3000);
+    return () => clearTimeout(t);
+  }, [state.savedAt]);
 
   const fe = state?.fieldErrors ?? {};
-
-  async function handleFormAction(formData: FormData) {
-    setSaved(false);
-    await action(formData);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
-  }
+  const bad = (e?: string) => (e ? true : undefined);
 
   async function handleRegenerate() {
+    if (tokenRegenPending) return;
     setTokenRegenPending(true);
     setShowConfirm(false);
-    const result = await regenerateToken(project.id);
-    setCurrentToken(result.newToken);
-    setTokenRegenPending(false);
+    try {
+      const result = await regenerateToken(project.id);
+      setCurrentToken(result.newToken);
+    } finally {
+      setTokenRegenPending(false);
+    }
   }
 
   async function copyUrl() {
-    await navigator.clipboard.writeText(
-      `${window.location.origin}/d/${currentToken}`,
-    );
+    await navigator.clipboard.writeText(`${window.location.origin}/d/${currentToken}`);
     setUrlCopied(true);
-    setTimeout(() => setUrlCopied(false), 2000);
+    clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setUrlCopied(false), 2000);
   }
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-white p-5">
-        <h2 className="mb-3 text-sm font-semibold text-fg-1">Dashboard URL</h2>
-        <div className="flex items-center gap-2">
-          <code className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-lg bg-bg-alt px-3 py-2 text-xs text-fg-2">
-            {typeof window !== 'undefined'
-              ? `${window.location.origin}/d/${currentToken}`
-              : `/d/${currentToken}`}
-          </code>
-          <button
-            type="button"
-            onClick={copyUrl}
-            className="shrink-0 rounded-lg border border-border px-3 py-2 text-xs font-medium text-fg-2 hover:bg-bg-alt transition-colors"
-          >
-            {urlCopied ? 'Copied!' : 'Copy'}
-          </button>
+    <div className="dbx-stack">
+      <Panel label="Dashboard URL">
+        <div className="dbx-acts dbx-acts--nowrap">
+          <code className="dbx-url">{`${origin}/d/${currentToken}`}</code>
+          <Button size="sm" onClick={() => void copyUrl()}>{urlCopied ? 'Copied!' : 'Copy'}</Button>
         </div>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="dbx-acts">
           {showConfirm ? (
             <>
-              <span className="text-xs text-fg-3">
-                Rotating the token will invalidate the current URL.
-              </span>
-              <button
-                type="button"
-                onClick={handleRegenerate}
-                disabled={tokenRegenPending}
-                className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
-              >
-                {tokenRegenPending ? 'Rotating…' : 'Yes, rotate'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowConfirm(false)}
-                className="text-xs text-fg-muted hover:text-fg-2"
-              >
+              <span className="dbx-note">Rotating the token will invalidate the current URL.</span>
+              <Button size="sm" className="dbx-danger" onClick={() => void handleRegenerate()} disabled={tokenRegenPending}>
+                Yes, rotate
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setShowConfirm(false)}>
                 Cancel
-              </button>
+              </Button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => setShowConfirm(true)}
-              className="text-xs text-fg-3 hover:text-fg-1 underline-offset-2 hover:underline transition-colors"
-            >
-              Regenerate token
-            </button>
+            <Button size="sm" variant="ghost" onClick={() => setShowConfirm(true)} loading={tokenRegenPending}>
+              {tokenRegenPending ? 'Rotating…' : 'Regenerate token'}
+            </Button>
           )}
         </div>
-      </div>
+      </Panel>
 
-      <form
-        action={handleFormAction}
-        className="space-y-6"
-      >
-        <div className="dashboards-about-card">
-          <h2>
-            About this project <span className="text-red-400">*</span>
-          </h2>
-          <p>
-            Client-facing copy on the dashboard. Save changes to update it.
-          </p>
-          <label className="sr-only" htmlFor="aboutText">
-            About this project
-          </label>
-          <textarea
+      <form action={action} className="dbx-stack">
+        <Panel label="About this project *">
+          <p className="dbx-note">Client-facing copy on the dashboard. Save changes to update it.</p>
+          <Textarea
             id="aboutText"
             name="aboutText"
+            aria-label="About this project"
             required
             rows={8}
             defaultValue={project.aboutText ?? ''}
             placeholder="What we're building, who it's for, and what success looks like."
-            className={`${inputCls(fe.aboutText)} dashboards-about-field`}
+            aria-invalid={bad(fe.aboutText)}
           />
-          {fe.aboutText ? (
-            <p className="mt-1 text-xs text-red-500">{fe.aboutText}</p>
-          ) : null}
-        </div>
+          {fe.aboutText ? <p className="dbx-err">{fe.aboutText}</p> : null}
+        </Panel>
 
-        <div className="rounded-xl border border-border bg-white p-5">
-          <h2 className="mb-1 text-sm font-semibold text-fg-1">Project deck (PDF)</h2>
-          <p className="mb-3 text-xs text-fg-3">
-            Optional. If uploaded, clients can download the original proposal from About this project.
-          </p>
+        <Panel label="Project deck (PDF)">
+          <p className="dbx-note">Optional. If uploaded, clients can download the original proposal from About this project.</p>
           <DeckUploadZone projectId={project.id} currentUrl={project.deckPdfUrl} />
-        </div>
+        </Panel>
 
-        <div className="space-y-5 rounded-xl border border-border bg-white p-6">
-        <h2 className="text-sm font-semibold text-fg-1">Project details</h2>
+        <Panel label="Project details">
+          {state?.error && <p className="dbx-err" role="alert">{state.error}</p>}
+          {saved && <p className="dbx-ok" role="status">Changes saved.</p>}
 
-        {state?.error && (
-          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-            {state.error}
-          </div>
-        )}
-        {saved && (
-          <div className="rounded-lg bg-[#E8F5E8] px-4 py-3 text-sm text-[#138510]">
-            Changes saved.
-          </div>
-        )}
+          <Field label="Project name *" id="name" error={fe.name}>
+            <Input id="name" name="name" type="text" required defaultValue={project.name} aria-invalid={bad(fe.name)} />
+          </Field>
 
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-fg-1">
-            Project name <span className="text-red-400">*</span>
-          </label>
-          <input
-            name="name"
-            type="text"
-            required
-            defaultValue={project.name}
-            className={inputCls(fe.name)}
-          />
-          {fe.name && <p className="mt-1 text-xs text-red-500">{fe.name}</p>}
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-fg-1">
-            Client <span className="text-red-400">*</span>
-          </label>
-          <ClientCombobox
-            clients={clients}
-            defaultClientId={project.client.id}
-            defaultClientName={project.client.name}
-            error={fe.clientId}
-          />
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-fg-1">
-            GitHub repo
-          </label>
-          <input
-            name="githubRepo"
-            type="text"
-            defaultValue={project.githubRepo}
-            placeholder="owner/repo"
-            className={inputCls(fe.githubRepo)}
-          />
-          {fe.githubRepo && (
-            <p className="mt-1 text-xs text-red-500">{fe.githubRepo}</p>
-          )}
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-fg-1">
-            Default branch
-          </label>
-          <input
-            name="githubBranch"
-            type="text"
-            defaultValue={project.githubBranch}
-            placeholder="main"
-            className={inputCls(fe.githubBranch)}
-          />
-        </div>
-
-        <div className="dashboards-date-grid grid grid-cols-2 gap-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-fg-1">
-              Start date <span className="text-red-400">*</span>
-            </label>
-            <input
-              name="startDate"
-              type="date"
-              required
-              defaultValue={formatDate(project.startDate)}
-              className={inputCls(fe.startDate)}
+          <Field label="Client *" id="clientName" error={fe.clientId}>
+            <ClientCombobox
+              clients={clients}
+              defaultClientId={project.client.id}
+              defaultClientName={project.client.name}
+              error={fe.clientId}
             />
-            {fe.startDate && (
-              <p className="mt-1 text-xs text-red-500">{fe.startDate}</p>
-            )}
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-fg-1">
-              Target end date <span className="text-red-400">*</span>
-            </label>
-            <input
-              name="targetEndDate"
-              type="date"
-              required
-              defaultValue={formatDate(project.targetEndDate)}
-              className={inputCls(fe.targetEndDate)}
-            />
-            {fe.targetEndDate && (
-              <p className="mt-1 text-xs text-red-500">{fe.targetEndDate}</p>
-            )}
-          </div>
-        </div>
+          </Field>
 
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-fg-1">Status</label>
-          <select name="status" defaultValue={project.status} className={inputCls()}>
-            <option value="ACTIVE">Active</option>
-            <option value="PAUSED">Paused</option>
-            <option value="COMPLETE">Complete</option>
-            <option value="ARCHIVED">Archived</option>
-          </select>
-        </div>
+          <Field label="GitHub repo" id="githubRepo" error={fe.githubRepo}>
+            <Input id="githubRepo" name="githubRepo" type="text" defaultValue={project.githubRepo} placeholder="owner/repo" aria-invalid={bad(fe.githubRepo)} />
+          </Field>
 
-        <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-          <div>
-            <p className="text-sm font-medium text-fg-1">AI update cron</p>
-            <p className="mt-0.5 text-xs text-fg-3">
-              Generate updates automatically on schedule
-            </p>
+          <Field label="Default branch" id="githubBranch" error={fe.githubBranch}>
+            <Input id="githubBranch" name="githubBranch" type="text" defaultValue={project.githubBranch} placeholder="main" aria-invalid={bad(fe.githubBranch)} />
+          </Field>
+
+          <div className="dbx-pair">
+            <Field label="Start date *" id="startDate" error={fe.startDate}>
+              <Input id="startDate" name="startDate" type="date" required defaultValue={formatDate(project.startDate)} aria-invalid={bad(fe.startDate)} />
+            </Field>
+            <Field label="Target end date *" id="targetEndDate" error={fe.targetEndDate}>
+              <Input id="targetEndDate" name="targetEndDate" type="date" required defaultValue={formatDate(project.targetEndDate)} aria-invalid={bad(fe.targetEndDate)} />
+            </Field>
           </div>
-          <label className="relative inline-block h-5 w-9 shrink-0 cursor-pointer">
-            <input
-              type="checkbox"
-              name="cronEnabled"
-              defaultChecked={project.cronEnabled}
-              className="peer sr-only"
-            />
-            <span className="block h-full w-full cursor-pointer rounded-full bg-neutral-200 transition-colors peer-checked:bg-[#FF5E1A]" />
-            <span className="pointer-events-none absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-4" />
-          </label>
-        </div>
 
-        <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-          <div>
-            <p className="text-sm font-medium text-fg-1">MVP Delivered</p>
-            <p className="mt-0.5 text-xs text-fg-3">
-              When on, replaces the countdown with “MVP Delivered” + “Continuous
-              improvements ongoing”.
-            </p>
-          </div>
-          <label className="relative inline-block h-5 w-9 shrink-0 cursor-pointer">
-            <input
-              type="checkbox"
-              name="mvpDelivered"
-              defaultChecked={project.mvpDelivered}
-              className="peer sr-only"
-            />
-            <span className="block h-full w-full cursor-pointer rounded-full bg-neutral-200 transition-colors peer-checked:bg-[#FF5E1A]" />
-            <span className="pointer-events-none absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-4" />
-          </label>
-        </div>
+          <StatusTrack defaultValue={project.status} />
 
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-fg-1">
-            Completed on{' '}
-            <span className="text-xs font-normal text-fg-muted">
-              (when status is Complete)
-            </span>
-          </label>
-          <input
-            name="completedAt"
-            type="date"
-            defaultValue={
-              project.completedAt ? formatDate(project.completedAt) : ''
-            }
-            className={inputCls()}
+          <SwitchRow name="cronEnabled" title="AI update cron" note="Generate updates automatically on schedule" defaultChecked={project.cronEnabled} />
+          <SwitchRow
+            name="mvpDelivered"
+            title="MVP Delivered"
+            note="When on, replaces the countdown with “MVP Delivered” + “Continuous improvements ongoing”."
+            defaultChecked={project.mvpDelivered}
           />
-        </div>
 
-        <div className="flex items-center gap-3 border-t border-border-soft pt-4">
-          <button
-            type="submit"
-            disabled={isPending}
-            className="rounded-pill bg-[#FF5E1A] px-5 py-2.5 text-sm font-semibold text-white shadow-cta-glow hover:bg-[#E54E0F] disabled:opacity-60 transition-colors"
-          >
+          <Field label="Completed on (when status is Complete)" id="completedAt">
+            <Input id="completedAt" name="completedAt" type="date" defaultValue={project.completedAt ? formatDate(project.completedAt) : ''} />
+          </Field>
+        </Panel>
+
+        <div className="dbx-acts">
+          <Button type="submit" variant="primary" loading={isPending}>
             {isPending ? 'Saving…' : 'Save changes'}
-          </button>
-          <Link
-            href="/dashboards"
-            className="text-sm font-medium text-fg-3 hover:text-fg-1 transition-colors"
-          >
+          </Button>
+          <Link href="/dashboards" className="hx-btn hx-btn--ghost">
             Back to projects
           </Link>
-        </div>
         </div>
       </form>
     </div>

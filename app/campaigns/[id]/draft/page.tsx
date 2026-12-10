@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 import { CampaignCapacityControl } from '@/app/campaigns/[id]/campaign-capacity';
 import { CampaignTabs } from '@/app/campaigns/[id]/campaign-tabs';
@@ -27,35 +27,37 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   ]);
 
   return (
-    <main className="app-shell" key={id}>
-      <section className="card">
-        <div className="card__header">
-          <div>
-            <Link href="/hub" className="back-link"><ArrowLeft size={14} /> Outreach Hub</Link>
-            <CampaignTitle
-              name={campaign.name}
-              senderIdentitySlug={campaign.kind === 'auto' ? campaign.sender_identity_slug : null}
-            />
-            <div className="card__subtitle">
-              {[
-                campaign.delivery_settings.capacity_pct != null
-                  ? `${campaign.delivery_settings.capacity_pct}% of inbox capacity${campaign.kind === 'auto' && campaign.emails_per_day ? ` · about ${campaign.emails_per_day} today` : ''}`
-                  : campaign.kind === 'auto'
-                    ? `${campaign.emails_per_day ?? 0} emails/day`
-                    : null,
-                campaign.kind === 'auto' ? null : `${campaign.lead_count} leads`,
-                campaign.last_run_at ? `last run ${new Date(campaign.last_run_at).toLocaleDateString()}` : null,
-              ].filter(Boolean).join(' · ')}
-            </div>
-          </div>
+    <main className="ox-page" key={id}>
+      <header className="hx-glow ox-head">
+        <div className="ox-head__main">
+          <nav className="ox-crumbs" aria-label="Breadcrumb">
+            <Link href="/hub">Outreach Hub</Link>
+            <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+            <Link href={`/campaigns/${id}`}>{campaign.name}</Link>
+          </nav>
+          <CampaignTitle
+            name={campaign.name}
+            senderIdentitySlug={campaign.kind === 'auto' ? campaign.sender_identity_slug : null}
+          />
+          <p className="ox-meta">
+            {[
+              campaign.delivery_settings.capacity_pct != null
+                ? `${campaign.delivery_settings.capacity_pct}% of inbox capacity${campaign.kind === 'auto' && campaign.emails_per_day ? ` · about ${campaign.emails_per_day} today` : ''}`
+                : campaign.kind === 'auto'
+                  ? `${campaign.emails_per_day ?? 0} emails/day`
+                  : null,
+              campaign.kind === 'auto' ? null : `${campaign.lead_count} leads`,
+              campaign.last_run_at ? `last run ${new Date(campaign.last_run_at).toLocaleDateString()}` : null,
+            ].filter(Boolean).join(' · ')}
+          </p>
+        </div>
           <CampaignCapacityControl
             campaignId={campaign.id}
             senderIdentitySlug={campaign.sender_identity_slug}
             initialPct={campaign.delivery_settings.capacity_pct}
             legacyDailyCount={campaign.delivery_settings.max_new_leads_per_day ?? campaign.emails_per_day}
           />
-        </div>
-        <div className="card__body">
+      </header>
           <CampaignTabs
             key={`tabs-${id}`}
             campaignId={id}
@@ -77,8 +79,6 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
             expansionStep={campaign.expansion_step}
             senderIdentitySlug={campaign.sender_identity_slug}
           />
-        </div>
-      </section>
     </main>
   );
 }

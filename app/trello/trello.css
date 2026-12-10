@@ -11,30 +11,27 @@
     --font-roboto: "Roboto", "Helvetica Neue", Helvetica, Arial, sans-serif;
   }
 
+  /* Hub design system (migration 11): brand ground and Inter at 400. Tokens come from the `.hx` class beside it. */
   .trello-root {
     height: 100%;
-    background: #ffffff;
-    color: #171717;
-    font-family: var(--font-roboto), "Helvetica Neue", Helvetica, Arial, sans-serif;
-    font-weight: 300;
+    background: var(--hx-color-ground);
+    color: var(--hx-color-ink);
+    font-family: var(--hx-font-body);
+    font-weight: 400;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
   .trello-root * {
-    border-color: #e5e5e5;
+    border-color: var(--hx-color-line);
   }
 
   /* Dialogs and popovers portal onto document.body, outside `.trello-root`, so
      they miss the body weight above. Declared in the base layer so Tailwind
      font-weight utilities inside them still win. */
   .surface-modal {
-    font-weight: 300;
-  }
-
-  .trello-root ::selection {
-    background: #ff5e1a;
-    color: #ffffff;
+    font-family: var(--hx-font-body);
+    font-weight: 400;
   }
 
   /* Display type — Pragmatica Extended Bold, Helios brand headline face. */
@@ -45,19 +42,19 @@
   }
 
   /* DS scrollbars — quiet, neutral on white. */
-  ::-webkit-scrollbar {
+  .tr-hx ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
-  ::-webkit-scrollbar-track {
+  .tr-hx ::-webkit-scrollbar-track {
     background: transparent;
   }
-  ::-webkit-scrollbar-thumb {
-    background: #e5e5e5;
+  .tr-hx ::-webkit-scrollbar-thumb {
+    background: var(--hx-color-line-strong);
     border-radius: 999px;
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background: #d4d4d4;
+  .tr-hx ::-webkit-scrollbar-thumb:hover {
+    background: var(--hx-color-subtle);
   }
 }
 
@@ -68,33 +65,19 @@
      Cards then sit as slightly-lighter raised chips inside that panel
      (Trello-style relationship). */
   .surface-list {
-    background: #fafafa;
-    border: 1px solid #e5e5e5;
-  }
-  .dark .surface-list {
-    /* Solid dark tones so lists + cards stay legible regardless of the
-       picked canvas color — a translucent white panel disappears
-       against a white canvas (dark theme on a white canvas is a valid
-       user choice, even if unusual). Canvas color still shows in the
-       gutters between lists. */
-    background: #1a1f2a;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--hx-color-ground);
+    border: 1px solid var(--hx-color-line);
   }
 
   /* Card surface — white with a subtle border. */
   .surface-card {
-    background: #ffffff;
-    border: 1px solid #e5e5e5;
-  }
-  .dark .surface-card {
-    background: #232a38;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    background: var(--hx-color-surface);
+    border: 1px solid var(--hx-color-line);
   }
 
   .surface-modal {
-    background: #ffffff;
-    border: 1px solid #e5e5e5;
+    background: var(--hx-color-surface);
+    border: 1px solid var(--hx-color-line);
   }
 
   /* ── Dark-mode chrome remap ──────────────────────────────────
@@ -104,43 +87,44 @@
      and keeps the shell coherent with the board when a dark theme is
      active. Popovers, modals, and the sign-in page portal outside
      the .dark root, so they stay light. */
-  .dark .text-ink-hi { color: #f4f4f5; }
-  .dark .text-ink-mid { color: #d4d4d8; }
-  .dark .text-ink-low { color: #a1a1aa; }
-  .dark .text-ink-mute { color: #71717a; }
-  .dark .text-ink-faint { color: #52525b; }
-  .dark .hover\:text-ink-hi:hover { color: #f4f4f5; }
-  .dark .hover\:text-ink-mid:hover { color: #d4d4d8; }
-
-  .dark .bg-neutral-50 { background-color: rgba(255, 255, 255, 0.04); }
-  .dark .bg-neutral-100 { background-color: rgba(255, 255, 255, 0.08); }
-  .dark .hover\:bg-neutral-50:hover { background-color: rgba(255, 255, 255, 0.05); }
-  .dark .hover\:bg-neutral-100:hover { background-color: rgba(255, 255, 255, 0.1); }
-
-  .dark .border-neutral-200 { border-color: rgba(255, 255, 255, 0.1); }
-  .dark .border-neutral-100 { border-color: rgba(255, 255, 255, 0.06); }
+  /* Dark board theme: app/trello/trello-dark-theme.css */
 
   .hairline {
-    border-color: #e5e5e5;
+    border-color: var(--hx-color-line);
   }
 
-  /* Eyebrow label — Helios DS content pattern beat 1 of 4.
-     Roboto Bold, 13px, uppercase, wide tracking. Green is DS default;
-     .eyebrow-orange for CTA-side labels, .eyebrow-ink for headings. */
+  /* Former eyebrows: a quiet sentence-case label now (brand/style.md: no eyebrows, no all-caps). */
   .eyebrow {
-    font-family: var(--font-roboto), "Helvetica Neue", Helvetica, Arial, sans-serif;
-    font-size: 13px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-    line-height: 1;
-    color: #138510; /* --helios-green — DS default eyebrow */
-  }
-  .eyebrow-orange {
-    color: #ff5e1a;
-  }
-  .eyebrow-ink {
-    color: #171717;
+    font-family: var(--hx-font-body);
+    font-size: var(--hx-size-label);
+    font-weight: var(--hx-weight-medium);
+    line-height: 1.2;
+    color: var(--hx-color-muted);
   }
 }
 
+
+/* ── Design-system remap (migration 11) ─────────────────────────────
+   Trello keeps its Tailwind markup; these rules move it onto brand tokens. `.tr-hx` marks the page and every
+   portaled popover/dialog (each also carries `.hx` for the tokens). `.helios-ui` lifts specificity over the
+   Tailwind utilities (tailwind.config `important`). Dark board themes keep their own look (`:not(.dark *)`). */
+
+/* No all-caps chrome. Typed capitals (list and board names) are content and stay. */
+.helios-ui .tr-hx .uppercase { text-transform: none; letter-spacing: 0; }
+.helios-ui .tr-hx .uppercase.text-ink-mute { font-size: var(--hx-size-label); font-weight: var(--hx-weight-medium); color: var(--hx-color-muted); }
+
+/* Grey borders become the ring + soft shadow; dividers become hairlines. */
+.helios-ui .tr-hx :is(.surface-card, .surface-list):not(.dark *) { border-color: transparent; box-shadow: var(--hx-shadow-panel); }
+.helios-ui .tr-hx.surface-modal { border-color: transparent; box-shadow: var(--hx-shadow-float); }
+.helios-ui .tr-hx :is(.border-neutral-100, .border-neutral-200, .border-neutral-300):not(.dark *) { border-color: var(--hx-color-line); }
+
+/* Text fields are sunken wells that turn white with an orange ring while typing. */
+.helios-ui .tr-hx :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), textarea):not(.dark *) {
+  background: var(--hx-color-well); border-color: transparent; box-shadow: var(--hx-shadow-well);
+}
+.helios-ui .tr-hx :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), textarea):not(.dark *):focus {
+  background: var(--hx-color-surface); box-shadow: var(--hx-shadow-well-focus);
+}
+
+/* Keyboard focus is the orange glow from hx.css; Tailwind's rings step aside. */
+.helios-ui .tr-hx :focus-visible { --tw-ring-color: transparent; --tw-ring-offset-width: 0px; }

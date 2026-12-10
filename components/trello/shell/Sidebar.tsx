@@ -9,7 +9,7 @@ import { Avatar } from "@/components/trello/ui/Avatar";
 import { CalendarDays, Activity, User as UserIcon, Plus, PanelLeftClose, Archive, LogOut, ChevronDown, Check, Settings } from "lucide-react";
 import type { ActiveView } from "@/lib/trello/useBoardState";
 import type { Workspace, WorkspaceMember } from "@/lib/trello/types";
-import { motion, LayoutGroup } from "framer-motion";
+import { m as motion, LayoutGroup } from "framer-motion";
 import { signOut } from "next-auth/react";
 import { NewWorkspaceDialog } from "./NewWorkspaceDialog";
 import { WorkspaceSettingsDialog } from "./WorkspaceSettingsDialog";
@@ -166,7 +166,7 @@ export function Sidebar({
                 side="bottom"
                 align="start"
                 sideOffset={6}
-                className="z-[60] w-64 overflow-hidden rounded-[10px] surface-modal p-1.5 shadow-modal outline-none focus-visible:ring-2 focus-visible:ring-helios-500/40"
+                className="z-[60] w-64 overflow-hidden rounded-[10px] hx tr-hx surface-modal p-1.5 shadow-modal outline-none focus-visible:ring-2 focus-visible:ring-helios-500/40"
               >
                 <motion.div
                   initial={{ opacity: 0, y: -2 }}

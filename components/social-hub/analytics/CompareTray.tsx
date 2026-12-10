@@ -67,9 +67,8 @@ export function ComparePick({ id, name }: { id: string; name: string }) {
   const on = ctx.picked.some((p) => p.id === id);
   const full = !on && ctx.picked.length >= MAX;
   return (
-    <label className="sh-pick" title={full ? `Up to ${MAX} posts` : undefined}>
-      <input type="checkbox" checked={on} disabled={full} onChange={() => ctx.toggle({ id, name })} />
-      <span className="sh-sr">Compare {name}</span>
+    <label className="sh-ax-pick" title={full ? `Up to ${MAX} posts` : undefined}>
+      <input type="checkbox" aria-label={`Compare ${name}`} checked={on} disabled={full} onChange={() => ctx.toggle({ id, name })} />
     </label>
   );
 }
@@ -81,16 +80,16 @@ function Tray() {
   const base = hubBaseOf(path);
   const ready = ctx.picked.length >= 2;
   return (
-    <div className="sh-tray" role="region" aria-label="Posts to compare">
-      <span className="sh-tray__count"><strong>{ctx.picked.length}</strong> selected</span>
-      <span className="sh-tray__names">{ctx.picked.map((p) => p.name).join(' · ')}</span>
-      <button type="button" className="sh-btn sh-btn--quiet" onClick={ctx.clear}><X size={14} aria-hidden="true" />Clear</button>
+    <div className="hx sh-ax-tray" role="region" aria-label="Posts to compare">
+      <span className="sh-ax-tray__count"><strong>{ctx.picked.length}</strong> selected</span>
+      <span className="sh-ax-tray__names">{ctx.picked.map((p) => p.name).join(' · ')}</span>
+      <button type="button" className="hx-btn hx-btn--sm hx-btn--ghost" onClick={ctx.clear}><X aria-hidden="true" />Clear</button>
       {ready ? (
-        <HubLink className="sh-btn sh-btn--primary" href={`${base}/analytics/compare?ids=${encodeURIComponent(ctx.picked.map((p) => p.id).join(','))}`}>
-          <GitCompare size={14} aria-hidden="true" />Compare
+        <HubLink className="hx-btn hx-btn--sm hx-btn--primary" href={`${base}/analytics/compare?ids=${encodeURIComponent(ctx.picked.map((p) => p.id).join(','))}`}>
+          <GitCompare aria-hidden="true" />Compare
         </HubLink>
       ) : (
-        <span className="sh-subtle">Pick one more to compare</span>
+        <span className="hx-muted">Pick one more to compare</span>
       )}
     </div>
   );

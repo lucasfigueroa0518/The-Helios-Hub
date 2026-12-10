@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { shortDate } from '@/components/resource-tracker/short-date';
+
 /**
  * The Resource Tracker's one chart (dataviz skill): bars, stacked bars or lines over days, one y axis, recessive
  * grid, 4px rounded bar ends on the baseline, 2px lines, a 2px surface gap between stacked segments, a legend for
@@ -19,8 +21,8 @@ type Props = {
   /** A fixed top for the y axis (e.g. 5 for scores); otherwise a nice max from the data. */
   yMax?: number;
   format?: (n: number) => string;
-  /** More rows for the tooltip and table, per day index. */
-  extra?: (i: number) => Array<[string, string]>;
+  /** More rows for the tooltip and table, per day index (plain data, so the server page can pass it). */
+  extra?: Array<Array<[string, string]>>;
   emptyText?: string;
   height?: number;
 };
@@ -28,9 +30,7 @@ type Props = {
 const PAD = { top: 12, right: 12, bottom: 26, left: 40 };
 const fmtDefault = (n: number) => (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(1));
 
-export function shortDate(date: string): string {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
+export { shortDate };
 
 function niceMax(v: number): number {
   if (v <= 0) return 1;
@@ -77,23 +77,23 @@ export function TrackerChart({ title, subtitle, dates, series, kind, yMax, forma
 
   const y = (v: number) => PAD.top + plotH - (Math.min(v, top) / top) * plotH;
   const xMid = (i: number) => PAD.left + band * i + band / 2;
-  const hasData = series.some((s) => s.values.some((v) => v !== null && v > 0));
+  const hasData = series.some((s) => s.values.some((v) => v != null && v > 0));
   const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 64))));
   const barW = Math.max(2, Math.min(28, band * 0.62));
 
   const tipRows = (i: number): Array<[string, string, string | null]> => [
-    ...series.map((s): [string, string, string | null] => [s.label, s.values[i] === null ? '—' : format(s.values[i]!), s.color]),
-    ...(extra ? extra(i).map(([k, v]): [string, string, string | null] => [k, v, null]) : []),
+    ...series.map((s): [string, string, string | null] => [s.label, s.values[i] == null ? '—' : format(s.values[i]!), s.color]),
+    ...(extra?.[i] ? extra[i]!.map(([k, v]): [string, string, string | null] => [k, v, null]) : []),
   ];
 
   return (
-    <section className="rt-chart" aria-label={title}>
-      <header className="rt-chart__head">
+    <section className="rt-sec" aria-label={title}>
+      <header className="rt-head">
         <div>
-          <h3 className="rt-chart__title">{title}</h3>
-          {subtitle ? <p className="rt-chart__sub">{subtitle}</p> : null}
+          <h3 className="rt-head__title">{title}</h3>
+          {subtitle ? <p className="rt-head__sub">{subtitle}</p> : null}
         </div>
-        <div className="rt-chart__tools">
+        <div className="rt-head__tools">
           {series.length > 1 ? (
             <ul className="rt-legend">
               {series.map((s) => (
@@ -101,12 +101,13 @@ export function TrackerChart({ title, subtitle, dates, series, kind, yMax, forma
               ))}
             </ul>
           ) : null}
-          <button type="button" className="rt-linkbtn" onClick={() => setTable((t) => !t)} aria-pressed={table}>
+          <button type="button" className="hx-btn hx-btn--sm hx-btn--ghost" onClick={() => setTable((t) => !t)} aria-pressed={table}>
             {table ? 'Chart' : 'Table'}
           </button>
         </div>
       </header>
 
+      <div className="rt-sheet rt-sheet--chart">
       {table ? (
         <div className="rt-tablewrap">
           <table className="rt-table">
@@ -156,14 +157,14 @@ export function TrackerChart({ title, subtitle, dates, series, kind, yMax, forma
                   );
                 })
               : series.map((s) => {
-                  const pts = s.values.map((v, i) => (v === null ? null : [xMid(i), y(v)] as const));
+                  const pts = s.values.map((v, i) => (v == null ? null : [xMid(i), y(v)] as const));
                   const d = pts.reduce((acc, p, i) => (p ? `${acc}${acc && pts[i - 1] ? 'L' : 'M'}${p[0]},${p[1]}` : acc), '');
                   const lastIdx = pts.map(Boolean).lastIndexOf(true);
                   return (
                     <g key={s.key}>
                       <path d={d} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
                       {pts.map((p, i) => (p && (n <= 31 || i === hover) ? (
-                        <circle key={i} cx={p[0]} cy={p[1]} r={hover === i ? 5 : 4} fill={s.color} stroke="var(--color-surface)" strokeWidth={2} />
+                        <circle key={i} cx={p[0]} cy={p[1]} r={hover === i ? 5 : 4} fill={s.color} stroke="var(--hx-color-surface)" strokeWidth={2} />
                       ) : null))}
                       {series.length > 1 && lastIdx >= 0 ? (
                         <text x={pts[lastIdx]![0] + 10} y={pts[lastIdx]![1]} dy="0.32em" className="rt-endlabel">{s.label}</text>
@@ -188,6 +189,7 @@ export function TrackerChart({ title, subtitle, dates, series, kind, yMax, forma
           ) : null}
         </div>
       )}
+      </div>
     </section>
   );
 }

@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { SegmentedNav } from '@/components/hub-shell/SegmentedNav';
 
@@ -16,41 +16,35 @@ function tabIdFromPath(pathname: string) {
   return 'projects';
 }
 
-export default function AdminHeader({
-  email,
-  children,
-}: {
-  email: string;
-  children: ReactNode;
-}) {
+/** Projects | Tokens, then the page on the ground (no card around it). Email and Sign out are one quiet line. */
+export default function AdminHeader({ email, children }: { email: string; children: ReactNode }) {
   const pathname = usePathname() || '/dashboards';
+  const [leaving, setLeaving] = useState(false);
 
   return (
     <div className="hub-shell">
       <nav className="hub-nav-row" aria-label="Dashboards sections">
-        <SegmentedNav
-          tabs={TABS}
-          activeId={tabIdFromPath(pathname)}
-          ariaLabel="Dashboards sections"
-        />
+        <SegmentedNav tabs={TABS} activeId={tabIdFromPath(pathname)} ariaLabel="Dashboards sections" />
       </nav>
       <main className="app-shell">
-        <section className="card dashboards-admin">
-          <div className="card__header">
-            <div>
-              <div className="card__title">Client Dashboards</div>
-              <div className="card__subtitle">{email}</div>
-            </div>
+        <div className="hx dbx-bar">
+          <span />
+          <span className="dbx-who">
+            <span>{email}</span>
             <button
               type="button"
-              className="btn btn--secondary"
-              onClick={() => void signOut({ callbackUrl: '/' })}
+              className="hx-btn hx-btn--ghost hx-btn--sm"
+              disabled={leaving}
+              onClick={() => {
+                setLeaving(true);
+                void signOut({ callbackUrl: '/' });
+              }}
             >
               Sign out
             </button>
-          </div>
-          <div className="card__body">{children}</div>
-        </section>
+          </span>
+        </div>
+        {children}
       </main>
     </div>
   );

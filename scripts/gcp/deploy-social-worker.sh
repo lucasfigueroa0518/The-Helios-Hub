@@ -230,7 +230,11 @@ gcloud compute ssh ${IAP} "${INSTANCE}" --zone="${ZONE}" --project="${PROJECT}" 
   \${AS_HELIOS} helios_text_engine/.venv/bin/pip install -q pillow numpy librosa
   \${AS_HELIOS} npm ci
   # Headless Chromium for carousel slides and story frames: system libs as root, the browser as helios.
-  sudo npx --no-install playwright install-deps chromium
+  # Never fatal: the workers are already stopped and the app replaced, so an exit here leaves every worker down.
+  # On 2026-12-09 the Ubuntu mirror returned 404 for dbus/cups security updates (even after an update) and did
+  # exactly that; the libs from earlier installs were present and Chromium launched fine.
+  sudo apt-get update -qq || true
+  sudo npx --no-install playwright install-deps chromium || echo 'WARNING: playwright install-deps failed (apt); keeping the system libs already installed. Check that Chromium launches.' >&2
   \${AS_HELIOS} npx --no-install playwright install chromium
   # Explainer Reels: pinned HyperFrames CLI + Agent SDK, Chrome for renders, the agent sandbox.
   command -v bwrap >/dev/null && command -v socat >/dev/null && command -v unzip >/dev/null || sudo apt-get install -y -qq bubblewrap socat unzip

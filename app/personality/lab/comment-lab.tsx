@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { CommentResult, Decision } from '@/lib/personality/lab';
 import { SILENT_ROUTES } from '@/lib/personality/prompts';
 import { LAB_SAMPLE_COMMENTS } from '@/lib/personality/sample-comments';
-import { LAB_POST_TYPES, postsOfType, postTitle, type LabPost, type LabPostType } from '@/lib/personality/posts';
+import { LAB_POST_TYPES, postTitle, type LabPost, type LabPostType } from '@/lib/personality/post-types';
 
 const ROUTE_LABEL: Record<Decision['route'], string> = {
   no_point: 'No point, ignored',
@@ -82,7 +82,9 @@ function Reply({ x, busy, onRetry }: { x: Exchange; busy: boolean; onRetry: () =
   );
 }
 
-export function CommentLab({ soul }: { soul: string }) {
+export function CommentLab({ soul, posts }: { soul: string; posts: readonly LabPost[] }) {
+  // The posts come from the server page, so their JSON stays out of this bundle.
+  const postsOfType = (t: LabPostType) => posts.filter((p) => p.type === t);
   const [type, setType] = useState<LabPostType>(LAB_POST_TYPES[0]);
   const [post, setPost] = useState<LabPost>(postsOfType(LAB_POST_TYPES[0])[0]!);
   const [comment, setComment] = useState('');

@@ -4,7 +4,7 @@ import { Avatar } from "@/components/trello/ui/Avatar";
 import { cn } from "@/lib/trello/utils";
 import type { Board, Card, List, User } from "@/lib/trello/types";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 
 /**
  * Compact single-row card representation for the views (My Cards,

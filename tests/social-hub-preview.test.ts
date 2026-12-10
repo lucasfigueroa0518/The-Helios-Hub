@@ -66,6 +66,10 @@ test('the Calendar preview renders the Schedules dropdown and imports no databas
     assert.ok(!reached.has(db), `the preview must not import ${db}`);
   }
 
+  // The page imports its stylesheets (the design-system migration); Node can't load CSS, so a stylesheet is empty here.
+  const { createRequire } = await import('node:module');
+  const exts = (createRequire(import.meta.url) as unknown as { extensions: Record<string, (m: { exports: unknown }) => void> }).extensions;
+  exts['.css'] = (m) => { m.exports = {}; };
   const React = await import('react');
   (globalThis as { React?: unknown }).React = React;
   const { renderToStaticMarkup } = await import('react-dom/server');

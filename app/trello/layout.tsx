@@ -3,7 +3,9 @@ import { redirect } from 'next/navigation';
 
 import { getSession } from '@/lib/session';
 
+import '@/components/ui/hx.css';
 import './trello.css';
+import './trello-dark-theme.css';
 
 export const metadata: Metadata = {
   title: 'Trello',
@@ -18,5 +20,5 @@ export default async function TrelloLayout({
   const session = await getSession();
   if (!session) redirect('/');
 
-  return <div className="trello-root">{children}</div>;
+  return <div className="trello-root hx tr-hx">{children}</div>;
 }

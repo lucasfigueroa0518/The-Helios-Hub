@@ -17,9 +17,10 @@ import type { RoaQuestionData, RoaRevealData, SubjectRect } from '@/lib/stories/
  *             No tells and no pen circle.
  *             a set's last reveal also carries the web game's call to action (`cta`, the "Challenge" design Lucas picked
  *             2026-12-01) at the bottom, over a dark fade: "Think you'd get all 5?" in white boxes, the site's Real or AI?
- *             mark (a blue REAL card and a sunset AI card) with the wordmark, and an orange pill with the CTA and a 🔗
- *             (drawn, so it needs no emoji font on the worker). Code places it from the subject (ctaLayout): when the
- *             space is short the dare goes first, then the mark; the pill always stays.
+ *             mark (a blue REAL card and a sunset AI card) with the wordmark, and an orange pill with the CTA and Apple's 🔗
+ *             (an image of the glyph; the worker has no Apple emoji font). Code places it from the subject (ctaLayout): when the
+ *             space is short only the dare goes; the mark and the pill always stay (Lucas, 2026-12-09), over the
+ *             subject's lower edge if they must.
  *
  * Text never covers the subject (RA-28): with a `subject` (layout.ts), each stack carries `data-avoid` and the renderer
  * moves it into the empty space (lib/stories/render/avoid.ts). The question and the verdict prefer the top, the call to
@@ -48,26 +49,27 @@ const BAND_BOTTOM = FRAME_H - SAFE_BOTTOM - 12;
 const PAD = 24;
 const GAP = 30;
 const VERDICT_H = 300;
-export const CTA_H = { full: 560, brand: 300, pill: 130 } as const;
+export const CTA_H = { full: 560, brand: 300 } as const;
 export type CtaFit = keyof typeof CTA_H;
 export type CtaLayout = { verdictTop: number; cta: CtaFit; ctaBottom: number };
 
 /**
  * Where the verdict goes and how much of the call to action fits. The verdict sits at the top when there is room above
  * the subject, else just below it; the CTA always sits at the bottom of the band, as much of it as the space left holds
- * (the dare, the mark and the pill; the mark and the pill; the pill alone). With no subject: verdict top, all of the CTA.
+ * (the dare, the mark and the pill; else the mark and the pill). The mark and the pill always stay, even where that
+ * means sitting over the bottom of the subject: the reveal has already been seen. With no subject: verdict top, all of it.
  */
 export function ctaLayout(subject: SubjectRect | undefined): CtaLayout {
   const ctaBottom = FRAME_H - BAND_BOTTOM;
   if (!subject) return { verdictTop: BAND_TOP, cta: 'full', ctaBottom };
   const above = subject.top - PAD - BAND_TOP;
   const below = BAND_BOTTOM - (subject.bottom + PAD);
-  const fit = (room: number): CtaFit => (room >= CTA_H.full ? 'full' : room >= CTA_H.brand ? 'brand' : 'pill');
+  const fit = (room: number): CtaFit => (room >= CTA_H.full ? 'full' : 'brand');
   // Room above the subject for the verdict: it stays on top.
   if (above >= VERDICT_H) return { verdictTop: BAND_TOP, cta: fit(below), ctaBottom };
-  if (below >= VERDICT_H + GAP + CTA_H.pill) return { verdictTop: subject.bottom + PAD, cta: fit(below - VERDICT_H - GAP), ctaBottom };
-  // No room anywhere (the intake check makes this rare): the verdict on top, the pill alone.
-  return { verdictTop: BAND_TOP, cta: 'pill', ctaBottom };
+  if (below >= VERDICT_H + GAP + CTA_H.brand) return { verdictTop: subject.bottom + PAD, cta: fit(below - VERDICT_H - GAP), ctaBottom };
+  // No room anywhere (the intake check makes this rare): the verdict on top, the mark and the pill at the bottom.
+  return { verdictTop: BAND_TOP, cta: 'brand', ctaBottom };
 }
 
 export type RoaSlideData = RoaQuestionData | RoaRevealData;
@@ -126,29 +128,8 @@ function Mark() {
   );
 }
 
-/** 🔗, drawn: two linked chain links. The worker's Chromium has no emoji font, so a typed emoji would be a box. */
-function LinkEmoji() {
-  return (
-    <span className="rs-link" aria-hidden="true">
-      <svg viewBox="0 0 64 64" width="100%" height="100%">
-        <defs>
-          <linearGradient id="rs-link-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#E9EEF3" />
-            <stop offset="1" stopColor="#7C8A97" />
-          </linearGradient>
-        </defs>
-        <g transform="rotate(-45 32 32)" fill="none" strokeLinecap="round">
-          <rect x="2" y="20" width="34" height="24" rx="12" stroke="#2F3A45" strokeWidth="12" />
-          <rect x="2" y="20" width="34" height="24" rx="12" stroke="url(#rs-link-g)" strokeWidth="6.5" />
-          <rect x="28" y="20" width="34" height="24" rx="12" stroke="#2F3A45" strokeWidth="12" />
-          <rect x="28" y="20" width="34" height="24" rx="12" stroke="url(#rs-link-g)" strokeWidth="6.5" />
-          <path d="M 36 20 A 12 12 0 0 1 36 44" stroke="#2F3A45" strokeWidth="12" />
-          <path d="M 36 20 A 12 12 0 0 1 36 44" stroke="url(#rs-link-g)" strokeWidth="6.5" />
-        </g>
-      </svg>
-    </span>
-  );
-}
+/** 🔗, Apple's own glyph: the renderer swaps it for the bundled image (emoji-1f517.png), as it does for homemade frames. */
+const LINK_EMOJI = '🔗';
 
 function Reveal({ data }: { data: RoaRevealData }) {
   const cta = data.cta?.trim();
@@ -180,16 +161,14 @@ function Reveal({ data }: { data: RoaRevealData }) {
               </span>
             </div>
           ) : null}
-          {at.cta !== 'pill' ? (
-            <div className="rs-brand" data-el="brand" data-safe="true">
-              <Mark />
-              <span className="rs-word tv-text" data-ink="#FFFFFF">Real or <em>AI?</em></span>
-            </div>
-          ) : null}
+          <div className="rs-brand" data-el="brand" data-safe="true">
+            <Mark />
+            <span className="rs-word tv-text" data-ink="#FFFFFF">Real or <em>AI?</em></span>
+          </div>
           <div className="tv-line rs-cta" data-el="cta" data-safe="true" data-fit-min={34}>
             <span className="rs-pill tv-text" data-ink="#FFFFFF">
               {cta}
-              <LinkEmoji />
+              <span className="rs-link">{LINK_EMOJI}</span>
             </span>
           </div>
         </div>

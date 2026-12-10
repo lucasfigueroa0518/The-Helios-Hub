@@ -18,27 +18,27 @@ export default async function EditProjectPage({
   const blocked = await ensureDashboardTokens();
   if (blocked) return blocked;
   const { id } = await params;
-  const [project, clients] = await Promise.all([
+  // The last update time only needs the id, so it runs with the project and clients reads.
+  const [project, clients, lastUpdateAt] = await Promise.all([
     getAdminProject(id),
     getAllClients(),
+    latestUpdateGeneratedAt(id),
   ]);
 
   if (!project) notFound();
 
-  const lastUpdateAt = await latestUpdateGeneratedAt(project.id);
-
   return (
-    <div className="max-w-2xl">
-      <div className="mb-6">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-fg-1">
-          {project.name}
-        </h1>
-        <p className="mt-1 text-sm font-light text-fg-3">{project.client.name}</p>
-      </div>
-      <div className="space-y-6">
-        <details className="dashboards-mobile-acc" open>
+    <div className="hx dbx dbx--narrow">
+      <header className="dbx-head">
+        <div>
+          <h1 className="hx-title">{project.name}</h1>
+          <p>{project.client.name}</p>
+        </div>
+      </header>
+      <div className="dbx-stack">
+        <details className="dbx-fold" open>
           <summary>Background updates</summary>
-          <div className="space-y-4">
+          <div className="dbx-stack">
             <BackgroundHealth
               githubRepo={project.githubRepo}
               githubLastSyncAt={project.githubLastSyncAt}

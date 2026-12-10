@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Plus, RefreshCw, X } from 'lucide-react';
+import type { CSSProperties } from 'react';
+
+import { Menu, MenuItem } from '@/components/ui/Menu';
+import { Segmented } from '@/components/ui/Segmented';
 
 import { hubGetJson, invalidateHubCache } from '@/app/hub/hub-data';
 import { HubLoadingSpinner } from '@/app/hub/hub-loading';
@@ -119,7 +123,7 @@ function InboxHealthNumber({ inbox }: { inbox: RosterInbox }) {
   const health = healthFor(inbox);
   return (
     <span
-      className={`inbox-health-num inbox-health-num--${health.tone}`}
+      className={`ox-in-health-num ox-in-health-num--${health.tone}`}
       title={health.detail}
     >
       {health.score ?? '—'}
@@ -133,7 +137,7 @@ function stageChangeNotice(
   smartlead: 'applied' | 'already_matching' | undefined,
   warnings: string[],
 ): string {
-  const moved = `${email} → ${STAGE_LABELS[to] ?? to}`;
+  const moved = `${email} moved to ${STAGE_LABELS[to] ?? to}`;
   const warmup = smartlead === 'applied'
     ? 'Smartlead was updated just now.'
     : smartlead === 'already_matching'
@@ -179,6 +183,9 @@ export function InboxesHub() {
   const [detail, setDetail] = useState<RosterInbox | null>(null);
   const [adding, setAdding] = useState(false);
   const [stageFilter, setStageFilter] = useState<string | null>(null);
+  // Ref locks: two clicks in the same frame send one request.
+  const actLock = useRef(false);
+  const stageLock = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -198,6 +205,8 @@ export function InboxesHub() {
   }, [load]);
 
   const act = useCallback(async (run: () => Promise<unknown>, message: string) => {
+    if (actLock.current) return false;
+    actLock.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -210,6 +219,7 @@ export function InboxesHub() {
       setError(err instanceof Error ? err.message : 'Action failed');
       return false;
     } finally {
+      actLock.current = false;
       setBusy(false);
     }
   }, [load]);
@@ -219,7 +229,11 @@ export function InboxesHub() {
     stage: string,
     force = false,
   ) => {
+    // The forced retry runs inside the first call, which already holds the lock.
+    const owns = !stageLock.current;
+    if (!owns && !force) return;
     if (!force && !confirmStageChange(inbox.email, inbox.lifecycle_stage, stage)) return;
+    if (owns) stageLock.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -255,6 +269,7 @@ export function InboxesHub() {
         setError(err instanceof Error ? err.message : 'Action failed');
       }
     } finally {
+      if (owns) stageLock.current = false;
       setBusy(false);
     }
   }, [load]);
@@ -275,29 +290,27 @@ export function InboxesHub() {
   if (loading && !roster) return <HubLoadingSpinner label="Loading inboxes" />;
   if (!roster) {
     return (
-      <main className="app-shell">
-        <section className="card"><div className="card__body">
-          <p className="field__error">{error ?? 'Unable to load inboxes'}</p>
-        </div></section>
+      <main className="ox-qi-page">
+        <p className="ox-qi-error">{error ?? 'Unable to load inboxes'}</p>
       </main>
     );
   }
 
   return (
-    <main className="app-shell">
-      <section className="card">
-        <div className="card__header">
+    <main className="ox-qi-page">
+      <section className="ox-in">
+        <header className="ox-qi-head ox-qi-head--split">
           <div>
-            <div className="card__title">Inboxes</div>
-            <div className="card__subtitle">
+            <h1 className="hx-title">Inboxes</h1>
+            <p className="ox-qi-sub">
               Sending mailboxes, their lifecycle stage, and what Smartlead and Gmail say
               about them.
-            </div>
+            </p>
           </div>
-          <div className="inbox-hub__actions">
+          <div className="ox-in-hub__actions">
             <button
               type="button"
-              className="btn btn--secondary"
+              className="hx-btn"
               disabled={busy}
               title="Match hub mailboxes to Smartlead accounts, then pull signatures, usage, and warmup."
               onClick={() => void act(
@@ -305,26 +318,26 @@ export function InboxesHub() {
                 'Matched mailboxes against Smartlead.',
               )}
             >
-              <RefreshCw size={14} /> Sync now
+              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" /> Sync now
             </button>
-            <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}>
-              <Plus size={14} /> Add address
+            <button type="button" className="hx-btn hx-btn--primary" onClick={() => setAdding(true)}>
+              <Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Add address
             </button>
           </div>
-        </div>
+        </header>
 
-        <div className="card__body">
+        <div className="ox-in__body">
           <FleetStrip
             roster={roster}
             stageFilter={stageFilter}
             onFilter={(stage) => setStageFilter((current) => (current === stage ? null : stage))}
           />
 
-          {error ? <p className="field__error">{error}</p> : null}
-          {notice ? <p className="muted">{notice}</p> : null}
+          {error ? <p className="ox-qi-error">{error}</p> : null}
+          {notice ? <p className="ox-qi-note">{notice}</p> : null}
 
           {roster.unassigned.length > 0 ? (
-            <p className="muted">
+            <p className="ox-qi-note">
               {roster.unassigned.length} Smartlead{' '}
               {roster.unassigned.length === 1 ? 'account is' : 'accounts are'} not matched to a
               mailbox here: {roster.unassigned.map((a) => a.from_email).join(', ')}. Open a
@@ -332,8 +345,8 @@ export function InboxesHub() {
             </p>
           ) : null}
 
-          <div className="table-wrap">
-            <table className="data-table">
+          <div className="hx-panel ox-qi-table-wrap">
+            <table className="ox-qi-table">
               <thead>
                 <tr>
                   <th>Mailbox</th>
@@ -347,34 +360,34 @@ export function InboxesHub() {
                 {ordered.map((inbox) => (
                   <tr
                     key={inbox.id}
-                    className="inbox-hub__row"
+                    className="ox-in-hub__row"
                     onClick={() => setDetail(inbox)}
                   >
                     <td>
                       <strong>{inbox.email}</strong>
-                      <div className="muted">
+                      <div className="ox-qi-muted">
                         {inbox.identity_slug === 'lucas' ? 'Lucas' : 'Tommy'}
                         {inbox.smartlead.account_id ? '' : ' · not in Smartlead yet'}
                       </div>
                     </td>
                     <td>
-                      <span className={`inbox-stage-pill inbox-stage-pill--${inbox.lifecycle_stage}`}>
+                      <span className={`ox-in-stage-pill ox-in-stage-pill--${inbox.lifecycle_stage}`}>
                         {STAGE_LABELS[inbox.lifecycle_stage] ?? inbox.lifecycle_stage}
                       </span>
-                      <div className="muted">{inbox.days_in_stage}d</div>
+                      <div className="ox-qi-muted">{inbox.days_in_stage}d</div>
                     </td>
                     <td>
                       <InboxHealthNumber inbox={inbox} />
                     </td>
-                    <td style={{ maxWidth: '16rem' }}>
+                    <td className="ox-in-hub__progress">
                       {inbox.exit_unmet.length === 0 ? (
-                        <span className="muted">
+                        <span className="ox-qi-muted">
                           {inbox.next_stage
                             ? `Ready for ${STAGE_LABELS[inbox.next_stage] ?? inbox.next_stage}`
                             : '—'}
                         </span>
                       ) : (
-                        <span className="muted">{explainUnmet(inbox.exit_unmet[0])}</span>
+                        <span className="ox-qi-muted">{explainUnmet(inbox.exit_unmet[0])}</span>
                       )}
                     </td>
                     <td>{inbox.capacity_7d_total}</td>
@@ -449,9 +462,9 @@ function FleetStrip(props: {
   const limit = props.roster.monthly.limit;
 
   return (
-    <div className="inbox-fleet">
+    <div className="ox-in-fleet">
       <div
-        className="inbox-fleet__bar"
+        className="ox-in-fleet__bar"
         role="img"
         aria-label="Inbox stages by share of the fleet"
       >
@@ -459,18 +472,18 @@ function FleetStrip(props: {
           <button
             key={stage}
             type="button"
-            className={`inbox-fleet__slice inbox-fleet__slice--${stage}${props.stageFilter === stage ? ' is-on' : ''}`}
+            className={`ox-in-fleet__slice ox-in-fleet__slice--${stage}${props.stageFilter === stage ? ' is-on' : ''}`}
             style={{ flexGrow: counts[stage] }}
             title={`${STAGE_LABELS[stage]} · ${counts[stage]}`}
             onClick={() => props.onFilter(stage)}
           />
         ))}
       </div>
-      <div className="inbox-fleet__meta">
-        <div className="inbox-fleet__legend">
+      <div className="ox-in-fleet__meta">
+        <div className="ox-in-fleet__legend">
           <button
             type="button"
-            className={`inbox-fleet__all${props.stageFilter === null ? ' is-on' : ''}`}
+            className={`ox-in-fleet__all${props.stageFilter === null ? ' is-on' : ''}`}
             onClick={() => props.onFilter(null)}
           >
             {props.roster.inboxes.length} inboxes
@@ -479,16 +492,16 @@ function FleetStrip(props: {
             <button
               key={stage}
               type="button"
-              className={`inbox-fleet__key inbox-fleet__key--${stage}${props.stageFilter === stage ? ' is-on' : ''}`}
+              className={`ox-in-fleet__key ox-in-fleet__key--${stage}${props.stageFilter === stage ? ' is-on' : ''}`}
               onClick={() => props.onFilter(stage)}
             >
-              <span className="inbox-fleet__dot" />
+              <span className="ox-in-fleet__dot" />
               {STAGE_LABELS[stage]}
               <strong>{counts[stage]}</strong>
             </button>
           ))}
         </div>
-        <div className="inbox-fleet__gauges">
+        <div className="ox-in-fleet__gauges">
           <MiniGauge
             label="Today"
             value={`${todayCap.toLocaleString()} / day`}
@@ -518,13 +531,14 @@ function MiniGauge(props: {
     ? null
     : `${Math.min(100, Math.max(0, props.fill * 100))}%`;
   return (
-    <div className="inbox-mini" title={props.title}>
-      <span className="inbox-mini__label">{props.label}</span>
-      <span className="inbox-mini__value">{props.value}</span>
+    <div className="hx-meter ox-in-gauge" title={props.title}>
+      <span>{props.label}: <span className="ox-in-gauge__value">{props.value}</span></span>
       {width !== null ? (
-        <span className="inbox-mini__track" aria-hidden="true">
-          <span className="inbox-mini__fill" style={{ width }} />
-        </span>
+        <span
+          className="hx-meter__bar"
+          aria-hidden="true"
+          style={{ '--hx-meter-spent': width, '--hx-meter-cost': '0%' } as CSSProperties}
+        />
       ) : null}
     </div>
   );
@@ -588,22 +602,22 @@ function InboxDrawer(props: {
   }, [inbox.id]);
 
   return (
-    <div className="drawer-overlay" role="presentation" onClick={props.onClose}>
+    <div className="ox-qi-scrim" role="presentation" onClick={props.onClose}>
       <div
-        className="drawer inbox-drawer"
+        className="ox-qi-sheet ox-in-drawer"
         role="dialog"
         aria-label="Inbox detail"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="drawer__header">
+        <div className="ox-qi-sheet__head">
           <div>
-            <div className="card__title">{inbox.email}</div>
-            <div className="card__subtitle inbox-drawer__subtitle">
-              <span className={`inbox-stage-pill inbox-stage-pill--${inbox.lifecycle_stage}`}>
+            <div className="ox-qi-sheet__title">{inbox.email}</div>
+            <div className="ox-qi-sub ox-in-drawer__subtitle">
+              <span className={`ox-in-stage-pill ox-in-stage-pill--${inbox.lifecycle_stage}`}>
                 {STAGE_LABELS[inbox.lifecycle_stage]}
               </span>
               {status ? (
-                <span className={`inbox-drawer__status${inbox.smartlead.warmup_enabled ? ' inbox-drawer__status--active' : ''}`}>
+                <span className={`ox-in-drawer__status${inbox.smartlead.warmup_enabled ? ' ox-in-drawer__status--active' : ''}`}>
                   {status}
                 </span>
               ) : null}
@@ -612,60 +626,49 @@ function InboxDrawer(props: {
               {inbox.rest_reason ? ` · resting: ${inbox.rest_reason}` : ''}
             </div>
           </div>
-          <button type="button" className="drawer__close" aria-label="Close" onClick={props.onClose}>
-            <X size={16} />
+          <button type="button" className="hx-btn hx-btn--icon hx-btn--ghost" aria-label="Close" onClick={props.onClose}>
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="inbox-drawer__tabs">
-          <div className="segmented" role="tablist" aria-label="Inbox drawer">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pane === 'analytics'}
-              className={`segmented__item${pane === 'analytics' ? ' segmented__item--active' : ''}`}
-              onClick={() => setPane('analytics')}
-            >
-              Analytics
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pane === 'actions'}
-              className={`segmented__item${pane === 'actions' ? ' segmented__item--active' : ''}`}
-              onClick={() => setPane('actions')}
-            >
-              Actions
-            </button>
-          </div>
+        <div className="ox-in-drawer__tabs">
+          <Segmented
+            label="Inbox drawer"
+            value={pane}
+            options={[
+              { value: 'analytics', label: 'Analytics' },
+              { value: 'actions', label: 'Actions' },
+            ]}
+            onChange={setPane}
+          />
         </div>
 
-        <div className="drawer__body inbox-drawer__body">
+        <div className="ox-qi-sheet__body ox-in-drawer__body">
           {pane === 'actions' ? (
             <>
           {inbox.exit_unmet.length > 0 ? (
-            <section className="inbox-drawer__section inbox-drawer__section--secondary">
-              <h3 className="inbox-drawer__heading">
+            <section className="ox-in-drawer__section ox-in-drawer__section--secondary">
+              <h3 className="ox-in-drawer__heading">
                 {inbox.next_stage
                   ? `To reach ${STAGE_LABELS[inbox.next_stage] ?? inbox.next_stage}`
                   : STAGE_AHEAD[inbox.lifecycle_stage]
                     ? `To reach ${STAGE_AHEAD[inbox.lifecycle_stage]}`
                     : 'Before the next stage'}
               </h3>
-              <ul className="inbox-drawer__list">
+              <ul className="ox-in-drawer__list">
                 {inbox.exit_unmet.map((code) => <li key={code}>{explainUnmet(code)}</li>)}
               </ul>
             </section>
           ) : null}
 
-          <section className="inbox-drawer__section">
-            <h3 className="inbox-drawer__heading">Move stage</h3>
-            <div className="inbox-stage-actions">
+          <section className="ox-in-drawer__section">
+            <h3 className="ox-in-drawer__heading">Move stage</h3>
+            <div className="ox-in-stage-actions">
               {actions.map((action) => (
                 <button
                   key={action.stage}
                   type="button"
-                  className={`inbox-stage-action inbox-stage-action--${action.tone}`}
+                  className={`ox-in-stage-action ox-in-stage-action--${action.tone}`}
                   disabled={props.busy}
                   onClick={() => props.onStage(action.stage)}
                 >
@@ -676,13 +679,13 @@ function InboxDrawer(props: {
           </section>
 
           {!linked && props.roster.unassigned.length > 0 ? (
-            <section className="inbox-drawer__section">
-              <h3 className="inbox-drawer__heading">Claim Smartlead account</h3>
-              <p className="inbox-drawer__copy">
+            <section className="ox-in-drawer__section">
+              <h3 className="ox-in-drawer__heading">Claim Smartlead account</h3>
+              <p className="ox-in-drawer__copy">
                 This mailbox is not linked. Pick the unmatched Smartlead account that already
                 sends as a different from-address, then claim it.
               </p>
-              <div className="inbox-drawer__claim">
+              <div className="ox-in-drawer__claim">
                 <HubSelect
                   value={claimId}
                   placeholder="Choose an unmatched Smartlead account"
@@ -695,7 +698,7 @@ function InboxDrawer(props: {
                 />
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="hx-btn"
                   disabled={props.busy || !claimId}
                   onClick={() => void props.onPatch(
                     { smartlead_email_account_id: Number(claimId) },
@@ -708,7 +711,7 @@ function InboxDrawer(props: {
             </section>
           ) : null}
 
-          <section className="inbox-drawer__section">
+          <section className="ox-in-drawer__section">
             <RangeField
               label="Warming days"
               value={warmingDays}
@@ -739,7 +742,7 @@ function InboxDrawer(props: {
             />
             <button
               type="button"
-              className="btn btn--secondary inbox-timeline-apply"
+              className="hx-btn ox-in-timeline-apply"
               disabled={props.busy}
               onClick={() => {
                 const plan = timelinePatch(warmingDays, rampingDays, productionCap, restingDays);
@@ -756,18 +759,18 @@ function InboxDrawer(props: {
             </button>
           </section>
 
-          <section className="inbox-drawer__section">
-            <div className="field">
-              <span className="field__label">From name</span>
-              <span className="field__hint">{fromNameSource(inbox)}</span>
+          <section className="ox-in-drawer__section">
+            <div className="hx-field">
+              <span className="hx-field__label">From name</span>
+              <span className="hx-field__hint">{fromNameSource(inbox)}</span>
               <input
-                className="field__input"
+                className="hx-input"
                 value={fromName}
                 onChange={(e) => setFromName(e.target.value)}
               />
             </div>
-            <div className="field">
-              <span className="field__label">Identity</span>
+            <div className="hx-field">
+              <span className="hx-field__label">Identity</span>
               <HubSelect
                 value={identity}
                 options={[
@@ -777,35 +780,35 @@ function InboxDrawer(props: {
                 onChange={(value) => setIdentity(value as RosterInbox['identity_slug'])}
               />
             </div>
-            <div className="inbox-signature-head">
+            <div className="ox-in-signature-head">
               <div>
-                <h3 className="inbox-drawer__heading">Signature</h3>
-                <p className="field__hint">{signatureSource(inbox)}</p>
+                <h3 className="ox-in-drawer__heading">Signature</h3>
+                <p className="hx-field__hint">{signatureSource(inbox)}</p>
               </div>
               <button
                 type="button"
-                className="btn btn--secondary"
+                className="hx-btn"
                 onClick={() => setSignature(heliosIdentitySignatureHtml(identity))}
               >
                 Use Helios signature
               </button>
             </div>
-            <div className="inbox-signature-preview" aria-label="Signature preview">
+            <div className="ox-in-signature-preview" aria-label="Signature preview">
               {signature.trim() ? (
                 <iframe
-                  className="inbox-signature-preview__frame"
+                  className="ox-in-signature-preview__frame"
                   title="Signature as Smartlead will send it"
                   sandbox=""
                   srcDoc={signature}
                 />
               ) : (
-                <p className="muted" style={{ margin: 0 }}>No signature in Smartlead yet.</p>
+                <p className="ox-qi-note">No signature in Smartlead yet.</p>
               )}
             </div>
-            <label className="field">
-              <span className="field__label">HTML written to Smartlead</span>
+            <label className="hx-field">
+              <span className="hx-field__label">HTML written to Smartlead</span>
               <textarea
-                className="field__input inbox-signature-html"
+                className="hx-input ox-in-signature-html"
                 rows={6}
                 value={signature}
                 onChange={(e) => setSignature(e.target.value)}
@@ -823,10 +826,10 @@ function InboxDrawer(props: {
         </div>
 
         {pane === 'actions' ? (
-        <div className="drawer__footer">
+        <div className="ox-qi-sheet__foot">
           <button
             type="button"
-            className="btn btn--primary inbox-drawer__save"
+            className="hx-btn hx-btn--primary ox-in-drawer__save"
             disabled={props.busy}
             onClick={() => void props.onPatch(
               {
@@ -871,11 +874,11 @@ function RangeField(props: {
   onChange: (value: number) => void;
 }) {
   return (
-    <div className="inbox-range">
-      <span className="field__label">{props.label}</span>
-      <div className="inbox-range__row">
+    <div className="ox-in-range">
+      <span className="hx-field__label">{props.label}</span>
+      <div className="ox-in-range__row">
         <input
-          className="inbox-range__box"
+          className="ox-in-range__box"
           type="number"
           min={props.min}
           max={props.max}
@@ -883,7 +886,7 @@ function RangeField(props: {
           onChange={(e) => props.onChange(clampInt(Number(e.target.value), props.min, props.max))}
         />
         <input
-          className="inbox-range__slider"
+          className="ox-in-range__slider"
           type="range"
           min={props.min}
           max={props.max}
@@ -922,41 +925,39 @@ function HubSelect(props: {
   }, [open]);
 
   return (
-    <div className="inbox-select" ref={rootRef}>
+    <div className="hx-pop hx-pop--left ox-in-select" ref={rootRef}>
       <button
         type="button"
-        className={`inbox-select__trigger${open ? ' is-open' : ''}`}
-        aria-haspopup="listbox"
+        className="hx-btn ox-in-select__trigger"
+        aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className={selected ? undefined : 'muted'}>
+        <span className={selected ? undefined : 'ox-qi-muted'}>
           {selected?.label ?? props.placeholder ?? 'Select…'}
         </span>
-        <ChevronDown size={14} />
+        <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {open ? (
-        <div className="inbox-select__menu" role="listbox">
+        <Menu label={props.placeholder ?? 'Choose'}>
           {props.options.map((option) => (
-            <button
+            <MenuItem
               key={option.value}
-              type="button"
-              role="option"
-              aria-selected={option.value === props.value}
-              className={`inbox-select__option${option.value === props.value ? ' is-active' : ''}`}
+              aria-checked={option.value === props.value}
+              data-state={option.value === props.value ? 'selected' : undefined}
               onClick={() => {
                 props.onChange(option.value);
                 setOpen(false);
               }}
             >
-              <span>
+              <span className="ox-in-select__label">
                 {option.label}
-                {option.hint ? <span className="inbox-select__hint">{option.hint}</span> : null}
+                {option.hint ? <span className="ox-in-select__hint">{option.hint}</span> : null}
               </span>
-              {option.value === props.value ? <Check size={14} /> : null}
-            </button>
+              {option.value === props.value ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : null}
+            </MenuItem>
           ))}
-        </div>
+        </Menu>
       ) : null}
     </div>
   );
@@ -990,15 +991,15 @@ function InboxAnalyticsPane(props: {
   const enabledLabel = formatWarmupStarted(program?.started_at ?? inbox.stage_entered_at);
 
   if (props.loading && !health) {
-    return <p className="inbox-drawer__copy">Loading Smartlead warmup…</p>;
+    return <p className="ox-in-drawer__copy">Loading Smartlead warmup…</p>;
   }
 
   return (
     <>
-      <section className="inbox-drawer__section">
-        <h3 className="inbox-drawer__heading">Warmup overview</h3>
-        <p className="inbox-drawer__copy">Last 7 days · healthbound mail only</p>
-        <div className="inbox-kpi-grid">
+      <section className="ox-in-drawer__section">
+        <h3 className="ox-in-drawer__heading">Warmup overview</h3>
+        <p className="ox-in-drawer__copy">Last 7 days · healthbound mail only</p>
+        <div className="ox-in-kpi-grid">
           <KpiTile tone="default" label="Warmup emails sent" value={formatCount(warmup.sent)} />
           <KpiTile tone="good" label="Landed in inbox" value={formatCount(warmup.inbox)} />
           <KpiTile tone="poor" label="Saved from spam" value={formatCount(warmup.spam)} />
@@ -1006,46 +1007,46 @@ function InboxAnalyticsPane(props: {
         </div>
       </section>
 
-      <div className="inbox-overview-split">
-        <section className={`inbox-perf inbox-perf--${grade.tone}`}>
-          <h3 className="inbox-drawer__heading">Email performance</h3>
-          <p className="inbox-perf__grade">{grade.label}</p>
-          <p className="inbox-perf__copy">{grade.copy}</p>
+      <div className="ox-in-overview-split">
+        <section className={`ox-in-perf ox-in-perf--${grade.tone}`}>
+          <h3 className="ox-in-drawer__heading">Email performance</h3>
+          <p className="ox-in-perf__grade">{grade.label}</p>
+          <p className="ox-in-perf__copy">{grade.copy}</p>
         </section>
-        <section className="inbox-outbound">
-          <h3 className="inbox-drawer__heading">Outbound mix</h3>
-          <div className="inbox-outbound__track" role="img" aria-label="Warmup versus campaign volume">
-            <span className="inbox-outbound__warmup" style={{ width: `${Math.round(warmupShare * 100)}%` }} />
+        <section className="ox-in-outbound">
+          <h3 className="ox-in-drawer__heading">Outbound mix</h3>
+          <div className="ox-in-outbound__track" role="img" aria-label="Warmup versus campaign volume">
+            <span className="ox-in-outbound__warmup" style={{ width: `${Math.round(warmupShare * 100)}%` }} />
           </div>
-          <div className="inbox-outbound__legend">
+          <div className="ox-in-outbound__legend">
             <span>Warmup {formatCount(warmup.sent)}</span>
             <span>Campaign {formatCount(campaignSent)}</span>
           </div>
-          <p className="inbox-drawer__copy">
+          <p className="ox-in-drawer__copy">
             {program?.enabled ? `Warmup on · ${enabledLabel}` : `Warmup off · ${enabledLabel}`}
           </p>
         </section>
       </div>
 
-      <div className="inbox-overview-split inbox-overview-split--charts">
+      <div className="ox-in-overview-split ox-in-overview-split--charts">
         <InboxSpamDonut inbox={warmup.inbox} spam={warmup.spam} sent={warmup.sent} />
         <WarmupBarChart days={warmup.by_date} />
       </div>
 
-      <section className="inbox-drawer__section">
-        <h3 className="inbox-drawer__heading">Campaign 7d</h3>
-        <p className="inbox-drawer__copy">Real outbound, not warmup. Empty while this mailbox is still warming.</p>
-        <div className="inbox-health-facts">
+      <section className="ox-in-drawer__section">
+        <h3 className="ox-in-drawer__heading">Campaign 7d</h3>
+        <p className="ox-in-drawer__copy">Real outbound, not warmup. Empty while this mailbox is still warming.</p>
+        <div className="ox-in-health-facts">
           {campaignTiles(campaign).map((fact) => (
-            <div key={fact.label} className="inbox-health-fact" title={fact.hint}>
-              <span className="inbox-health-fact__label">{fact.label}</span>
-              <span className="inbox-health-fact__value">{fact.value}</span>
+            <div key={fact.label} className="ox-in-health-fact" title={fact.hint}>
+              <span className="ox-in-health-fact__label">{fact.label}</span>
+              <span className="ox-in-health-fact__value">{fact.value}</span>
             </div>
           ))}
         </div>
       </section>
 
-      <p className="inbox-drawer__copy">
+      <p className="ox-in-drawer__copy">
         {connection && !connection.healthy
           ? [
               connection.suspended ? 'Account suspended.' : null,
@@ -1064,9 +1065,9 @@ function InboxAnalyticsPane(props: {
 
 function KpiTile(props: { tone: 'default' | 'good' | 'poor' | 'warning'; label: string; value: string }) {
   return (
-    <div className={`inbox-kpi inbox-kpi--${props.tone}`}>
-      <span className="inbox-kpi__value">{props.value}</span>
-      <span className="inbox-kpi__label">{props.label}</span>
+    <div className={`ox-in-kpi ox-in-kpi--${props.tone}`}>
+      <span className="ox-in-kpi__value">{props.value}</span>
+      <span className="ox-in-kpi__label">{props.label}</span>
     </div>
   );
 }
@@ -1079,16 +1080,16 @@ function InboxSpamDonut(props: { inbox: number; spam: number; sent: number }) {
   const inboxLen = inboxPct * c;
   const spamLen = spamPct * c;
   return (
-    <section className="inbox-drawer__section">
-      <h3 className="inbox-drawer__heading">Inbox vs spam</h3>
-      <div className="inbox-donut">
-        <svg viewBox="0 0 96 96" className="inbox-donut__svg" role="img" aria-label="Inbox versus spam">
-          <circle cx="48" cy="48" r={r} className="inbox-donut__track" />
+    <section className="ox-in-drawer__section">
+      <h3 className="ox-in-drawer__heading">Inbox vs spam</h3>
+      <div className="ox-in-donut">
+        <svg viewBox="0 0 96 96" className="ox-in-donut__svg" role="img" aria-label="Inbox versus spam">
+          <circle cx="48" cy="48" r={r} className="ox-in-donut__track" />
           <circle
             cx="48"
             cy="48"
             r={r}
-            className="inbox-donut__inbox"
+            className="ox-in-donut__inbox"
             strokeDasharray={`${inboxLen} ${c - inboxLen}`}
             strokeDashoffset={c / 4}
           />
@@ -1096,14 +1097,14 @@ function InboxSpamDonut(props: { inbox: number; spam: number; sent: number }) {
             cx="48"
             cy="48"
             r={r}
-            className="inbox-donut__spam"
+            className="ox-in-donut__spam"
             strokeDasharray={`${spamLen} ${c - spamLen}`}
             strokeDashoffset={c / 4 - inboxLen}
           />
         </svg>
-        <ul className="inbox-donut__legend">
-          <li><span className="inbox-swatch inbox-swatch--inbox" /> {Math.round(inboxPct * 100)}% inbox ({formatCount(props.inbox)})</li>
-          <li><span className="inbox-swatch inbox-swatch--spam" /> {Math.round(spamPct * 100)}% spam ({formatCount(props.spam)})</li>
+        <ul className="ox-in-donut__legend">
+          <li><span className="ox-in-swatch ox-in-swatch--inbox" /> {Math.round(inboxPct * 100)}% inbox ({formatCount(props.inbox)})</li>
+          <li><span className="ox-in-swatch ox-in-swatch--spam" /> {Math.round(spamPct * 100)}% spam ({formatCount(props.spam)})</li>
         </ul>
       </div>
     </section>
@@ -1113,30 +1114,30 @@ function InboxSpamDonut(props: { inbox: number; spam: number; sent: number }) {
 function WarmupBarChart({ days }: { days: WarmupDay[] }) {
   if (!days.length) {
     return (
-      <section className="inbox-drawer__section">
-        <h3 className="inbox-drawer__heading">Warmup email sent</h3>
-        <p className="inbox-drawer__copy">No daily warmup counts yet.</p>
+      <section className="ox-in-drawer__section">
+        <h3 className="ox-in-drawer__heading">Warmup email sent</h3>
+        <p className="ox-in-drawer__copy">No daily warmup counts yet.</p>
       </section>
     );
   }
   const max = Math.max(1, ...days.map((day) => day.sent + day.replies));
   return (
-    <section className="inbox-drawer__section">
-      <h3 className="inbox-drawer__heading">Warmup email sent</h3>
-      <div className="inbox-bars__legend">
-        <span><i className="inbox-swatch inbox-swatch--sent" /> Sent</span>
-        <span><i className="inbox-swatch inbox-swatch--replied" /> Replied</span>
-        <span><i className="inbox-swatch inbox-swatch--spam" /> Saved from spam</span>
+    <section className="ox-in-drawer__section">
+      <h3 className="ox-in-drawer__heading">Warmup email sent</h3>
+      <div className="ox-in-bars__legend">
+        <span><i className="ox-in-swatch ox-in-swatch--sent" /> Sent</span>
+        <span><i className="ox-in-swatch ox-in-swatch--replied" /> Replied</span>
+        <span><i className="ox-in-swatch ox-in-swatch--spam" /> Saved from spam</span>
       </div>
-      <div className="inbox-bars" role="img" aria-label="Warmup sent, replies, and spam by day">
+      <div className="ox-in-bars" role="img" aria-label="Warmup sent, replies, and spam by day">
         {days.map((day) => (
-          <div key={day.date} className="inbox-bars__col" title={`${shortSeriesDate(day.date)} · sent ${day.sent} · replies ${day.replies} · spam ${day.spam}`}>
-            <div className="inbox-bars__stack" style={{ height: `${((day.sent + day.replies) / max) * 100}%` }}>
-              {day.sent > 0 ? <span className="inbox-bars__sent" style={{ flexGrow: day.sent }} /> : null}
-              {day.replies > 0 ? <span className="inbox-bars__replied" style={{ flexGrow: day.replies }} /> : null}
-              {day.spam > 0 ? <span className="inbox-bars__spam" style={{ flexGrow: day.spam }} /> : null}
+          <div key={day.date} className="ox-in-bars__col" title={`${shortSeriesDate(day.date)} · sent ${day.sent} · replies ${day.replies} · spam ${day.spam}`}>
+            <div className="ox-in-bars__stack" style={{ height: `${((day.sent + day.replies) / max) * 100}%` }}>
+              {day.sent > 0 ? <span className="ox-in-bars__sent" style={{ flexGrow: day.sent }} /> : null}
+              {day.replies > 0 ? <span className="ox-in-bars__replied" style={{ flexGrow: day.replies }} /> : null}
+              {day.spam > 0 ? <span className="ox-in-bars__spam" style={{ flexGrow: day.spam }} /> : null}
             </div>
-            <span className="inbox-bars__label">{shortSeriesDay(day.date)}</span>
+            <span className="ox-in-bars__label">{shortSeriesDay(day.date)}</span>
           </div>
         ))}
       </div>
@@ -1200,31 +1201,31 @@ function AddInboxDialog(props: {
   const [fromName, setFromName] = useState('');
 
   return (
-    <div className="drawer-overlay" role="presentation" onClick={props.onClose}>
+    <div className="ox-qi-scrim" role="presentation" onClick={props.onClose}>
       <div
-        className="drawer inbox-drawer"
+        className="ox-qi-sheet ox-in-drawer"
         role="dialog"
         aria-label="Add mailbox"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="drawer__header">
-          <div className="card__title">Add a sending address</div>
-          <button type="button" className="drawer__close" aria-label="Close" onClick={props.onClose}>
-            <X size={16} />
+        <div className="ox-qi-sheet__head">
+          <div className="ox-qi-sheet__title">Add a sending address</div>
+          <button type="button" className="hx-btn hx-btn--icon hx-btn--ghost" aria-label="Close" onClick={props.onClose}>
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
-        <div className="drawer__body inbox-drawer__body">
-          <label className="field">
-            <span className="field__label">Email address</span>
+        <div className="ox-qi-sheet__body ox-in-drawer__body">
+          <label className="hx-field">
+            <span className="hx-field__label">Email address</span>
             <input
-              className="field__input"
+              className="hx-input"
               value={email}
               placeholder="name@heliosgroup.me"
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <div className="field">
-            <span className="field__label">Identity</span>
+          <div className="hx-field">
+            <span className="hx-field__label">Identity</span>
             <HubSelect
               value={identity}
               options={[
@@ -1234,20 +1235,20 @@ function AddInboxDialog(props: {
               onChange={setIdentity}
             />
           </div>
-          <label className="field">
-            <span className="field__label">From name (optional)</span>
-            <input className="field__input" value={fromName} onChange={(e) => setFromName(e.target.value)} />
+          <label className="hx-field">
+            <span className="hx-field__label">From name (optional)</span>
+            <input className="hx-input" value={fromName} onChange={(e) => setFromName(e.target.value)} />
           </label>
-          <p className="inbox-drawer__copy">
+          <p className="ox-in-drawer__copy">
             The mailbox starts at Provisioning. Connect it in Smartlead with Microsoft OAuth;
             the next sync detects it, writes the from-name and signature, and starts the
             14-day warmup clock.
           </p>
         </div>
-        <div className="drawer__footer">
+        <div className="ox-qi-sheet__foot">
           <button
             type="button"
-            className="btn btn--primary inbox-drawer__save"
+            className="hx-btn hx-btn--primary ox-in-drawer__save"
             disabled={props.busy || !email.includes('@')}
             onClick={() => props.onSubmit({
               email: email.trim(),

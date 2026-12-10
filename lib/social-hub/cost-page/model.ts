@@ -1,4 +1,4 @@
-import { cacheCovered } from '@/lib/social-hub/cost-page/caching';
+import { cacheCovered } from '@/lib/social-hub/cost-page/cache-covered';
 import { VENDOR_META, STAGE_META, type Stage, type VendorGroup } from '@/lib/social-hub/cost-page/normalize';
 import type { CostRow } from '@/lib/social-hub/cost-page/rows';
 import type { Waste } from '@/lib/social-hub/cost-page/waste';

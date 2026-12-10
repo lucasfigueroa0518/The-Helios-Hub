@@ -6,6 +6,8 @@ import { timeHub, withHubTiming } from '@/lib/social-hub/server-timing';
 import { signOpenedPost } from '@/lib/social-hub/views/story-frames';
 import { getSession } from '@/lib/session';
 
+import '@/app/social/(hub)/post-view.css';
+
 export const dynamic = 'force-dynamic';
 
 /** A post opened from any hub list: drawn over that list (intercepted route, REVISIONS G10). */

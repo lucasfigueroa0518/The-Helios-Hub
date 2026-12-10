@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { LabData, LabPitch } from '@/lib/reel-ai-drama/lab';
 
@@ -334,9 +334,10 @@ function SettingsPanel({ onSaved }: { onSaved: (note: string) => void }) {
   );
 }
 
-export function ReelAiDramaLab({ initialTab }: { initialTab?: string } = {}) {
+export function ReelAiDramaLab({ initialTab, initial = null }: { initialTab?: string; initial?: unknown } = {}) {
   const [tab, setTab] = useState<Tab>(TABS.some(([key]) => key === initialTab) ? (initialTab as Tab) : 'pool');
-  const [data, setData] = useState<LabView | null>(null);
+  const [data, setData] = useState<LabView | null>(initial as LabView | null);
+  const skipFirstLoad = useRef(initial !== null);
   /** Only the lab's own load failing, or a click the server refused; run failures come from the data. */
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -354,6 +355,7 @@ export function ReelAiDramaLab({ initialTab }: { initialTab?: string } = {}) {
     }
   }, []);
   useEffect(() => {
+    if (skipFirstLoad.current) { skipFirstLoad.current = false; return; }
     void load();
   }, [load]);
 

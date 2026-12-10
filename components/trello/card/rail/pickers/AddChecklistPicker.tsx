@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { cn } from "@/lib/trello/utils";
 
 /**
@@ -51,7 +51,7 @@ export function AddChecklistPicker({ children, onAdd }: Props) {
           align="start"
           sideOffset={6}
           className={cn(
-            "z-[60] w-60 overflow-hidden rounded-[10px] surface-modal p-3 shadow-modal outline-none",
+            "z-[60] w-60 overflow-hidden rounded-[10px] hx tr-hx surface-modal p-3 shadow-modal outline-none",
             "focus-visible:ring-2 focus-visible:ring-helios-500/40"
           )}
           onOpenAutoFocus={(e) => e.preventDefault()}

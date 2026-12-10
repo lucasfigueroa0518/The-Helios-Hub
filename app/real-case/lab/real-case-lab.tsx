@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { LabData, LabStory } from '@/lib/real-case/lab';
 
@@ -150,8 +150,9 @@ function StoryCard({ story, onMake, busy }: { story: LabStory; onMake?: (s: LabS
   );
 }
 
-export function RealCaseLab() {
-  const [data, setData] = useState<LabData | null>(null);
+export function RealCaseLab({ initial = null }: { initial?: LabData | null }) {
+  const [data, setData] = useState<LabData | null>(initial);
+  const skipFirstLoad = useRef(initial !== null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('pool');
@@ -171,6 +172,7 @@ export function RealCaseLab() {
   }, []);
 
   useEffect(() => {
+    if (skipFirstLoad.current) { skipFirstLoad.current = false; return; }
     void load();
   }, [load]);
 

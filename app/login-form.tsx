@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 
+import './login.css';
+
 function errorMessage(code: string | null): string | null {
   if (!code) return null;
   if (code === 'AccessDenied') {

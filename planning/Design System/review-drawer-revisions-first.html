@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Review drawer: revisions first</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#f6f6f7;--surface:#fff;--tint:rgba(17,17,26,.045);--line:rgba(17,17,26,.07);--line2:rgba(17,17,26,.12);--ink:#0e0e12;--muted:#5a5a66;--subtle:#8b8b96;
+--or:#ff5e1a;--or-h:#e54e0f;--or-ink:#b8410c;--or-wash:#ffece3;--green:#138510;--green-wash:#e7f3e7;--failed:#b42318;--media:#151517;
+--sh:0 0 0 1px rgba(17,17,26,.06),0 1px 2px rgba(17,17,26,.04),0 10px 28px -14px rgba(17,17,26,.12);--shf:0 0 0 1px rgba(17,17,26,.07),0 14px 36px -10px rgba(17,17,26,.18);--ctl:0 0 0 1px rgba(17,17,26,.10),0 1px 2px rgba(17,17,26,.06)}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--ground)}
+.wrap{max-width:1240px;margin:0 auto;padding:40px 28px 140px}h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}.lede{color:var(--muted);max-width:800px;margin:0 0 8px}
+.opt{background:var(--surface);border-radius:16px;box-shadow:var(--sh);padding:22px;margin:18px 0;cursor:pointer;border:2px solid transparent}.opt:hover{border-color:var(--line2)}.opt.on{border-color:var(--or)}
+.hd{display:flex;gap:12px;align-items:baseline}.k{font-weight:700;font-size:13px;color:var(--or-ink);background:var(--or-wash);border-radius:999px;padding:2px 10px}.t{font-weight:600;font-size:16px}.p{margin-left:auto;font-size:12px;font-weight:600;color:var(--subtle)}.on .p{color:var(--or)}
+.d{color:var(--muted);font-size:13px;margin:4px 0 14px;max-width:860px}.notes{font-size:12px;color:var(--muted);margin-top:10px;display:flex;gap:18px;flex-wrap:wrap}.notes b{color:var(--ink)}
+.stage{background:var(--ground);border-radius:12px;height:600px;position:relative;overflow:hidden}
+.stage .bg{position:absolute;inset:0;padding:20px;display:grid;grid-template-columns:repeat(4,150px);gap:14px;opacity:.5}.stage .bg i{height:220px;background:#fff;border-radius:12px}
+.scrim{position:absolute;inset:0;background:rgba(10,10,12,.18)}
+.dr{position:absolute;top:0;right:0;bottom:0;width:460px;background:#fff;box-shadow:var(--shf);display:flex;flex-direction:column}
+.dh{padding:16px 20px 12px;border-bottom:1px solid var(--line)}.row{display:flex;gap:8px;align-items:center}
+.ti{font-size:16px;font-weight:650;margin:0;flex:1;line-height:1.25}.mt{font-size:12.5px;color:var(--muted);margin-top:3px}
+.x{width:28px;height:28px;border:0;background:none;border-radius:7px;color:var(--muted);font-size:15px}
+.db{flex:1;overflow:auto;padding:14px 20px}.df{border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:8px;flex-direction:column}
+.media{background:var(--media);border-radius:10px;height:200px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.6);font-size:12px;position:relative}
+.sec{font-size:11.5px;font-weight:600;color:var(--subtle);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 6px}
+.cap{font-size:13px;margin:0}
+.btn{font:600 13px Inter;border:0;border-radius:7px;padding:8px 14px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap}
+.pri{background:var(--or);color:#fff}.sec2{background:#fff;color:var(--ink);box-shadow:var(--ctl)}.gh{background:none;color:var(--muted)}.sm{padding:6px 10px;font-size:12.5px}.dang{color:var(--failed)}
+.round{width:34px;height:34px;border-radius:50%;background:var(--or);color:#fff;border:0;font-size:15px;box-shadow:0 4px 12px -4px rgba(255,94,26,.6)}
+.comp{border-radius:10px;box-shadow:var(--ctl);background:#fff;padding:10px 12px}
+.comp textarea{width:100%;border:0;font:13.5px Inter;resize:none;outline:none;height:48px;color:var(--ink)}
+.comp .ft{display:flex;align-items:center;gap:8px;margin-top:4px}.comp .ft .h{font-size:11.5px;color:var(--subtle);flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{font-size:12px;border-radius:999px;padding:4px 10px;background:var(--tint);color:var(--muted)}
+.chip.on{background:var(--or-wash);color:var(--or-ink);font-weight:600}
+.chg{list-style:none;margin:0;padding:0;font-size:12.5px}.chg li{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.chg li span{flex:1;color:var(--muted)}.chg b{color:var(--ink);font-weight:600}
+.ok{color:var(--green);font-weight:700}
+.msg{max-width:85%;padding:8px 11px;border-radius:12px;font-size:13px;margin:6px 0}.me{background:var(--or-wash);color:var(--ink);margin-left:auto;border-bottom-right-radius:4px}.ai{background:var(--tint);border-bottom-left-radius:4px}
+.ver{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin:8px 0}.ver .vt{width:28px;height:44px;border-radius:5px;background:var(--media)}
+.hot{position:absolute;border:2px dashed rgba(255,255,255,.55);border-radius:6px;color:#fff;font-size:10.5px;font-weight:600;padding:2px 5px}
+.hot.on{border:2px solid var(--or);background:rgba(255,94,26,.25)}
+.part{display:flex;gap:6px;flex-wrap:wrap}.part span{font-size:12px;padding:4px 9px;border-radius:7px;box-shadow:var(--ctl);background:#fff}.part span.on{box-shadow:0 0 0 2px var(--or);color:var(--or-ink);font-weight:600}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);box-shadow:0 -1px 0 var(--line2);padding:14px 28px;display:flex;gap:14px;align-items:center}.bar b{color:var(--or-ink)}
+.bar textarea{flex:1;font:13px Inter;border:0;box-shadow:var(--ctl);border-radius:8px;padding:8px 10px;height:38px;resize:none}
+</style></head><body><div class="wrap">
+<h1>Review drawer: revisions first</h1>
+<p class="lede">In every option, revising is as easy to reach as approving. It uses the revisions feature that's already live: you describe a change in your own words, it fixes that part, and each change can be undone or sent back to the original. Regenerate and Archive sit one step back, and so do the title and slot.</p>
+<p class="lede" style="font-size:13px">Today the review drawer has no revisions at all; they only exist on the full post page. Every option below brings them into the drawer.</p>
+
+<div class="opt" data-k="1"><div class="hd"><span class="k">1</span><span class="t">Two front doors</span><span class="p">Pick</span></div>
+<p class="d">The footer gives Approve and Revise equal weight. Clicking Revise opens the box in place, and quick-start chips like "Hook", "Caption" and "Music" help you aim the change. Changes you've made sit under the preview with Undo. Regenerate and Archive live in the ⋯ menu.</p>
+<div class="stage"><div class="bg"><i></i><i></i><i></i><i></i></div><div class="scrim"></div><div class="dr">
+<div class="dh"><div class="row"><p class="ti">What is a large language model?</p><button class="x">⋯</button><button class="x">✕</button></div><div class="mt">Explainer reel · No slot yet</div></div>
+<div class="db"><div class="media">▶ reel preview</div><div class="sec">Changes made</div><ul class="chg"><li><span class="ok">✓</span><span><b>Opener</b> made shorter</span><button class="btn gh sm">Undo</button></li></ul><div class="sec">Caption</div><p class="cap">Ever wonder how ChatGPT seems to know everything?</p></div>
+<div class="df"><div class="comp"><textarea placeholder="What should change? e.g. the analogy feels forced, use a library instead"></textarea><div class="chips"><span class="chip on">Hook</span><span class="chip">Analogy</span><span class="chip">Caption</span><span class="chip">Music</span><span class="chip">Pacing</span></div><div class="ft"><span class="h">Fixes just that part · about $0.10</span><button class="btn sec2 sm">Send</button></div></div>
+<div class="row"><button class="btn pri" style="flex:1">✓ Approve</button><button class="btn sec2" style="flex:1">✎ Revise</button></div></div></div></div>
+<div class="notes"><span><b>Revise:</b> one click, opens in place</span><span><b>Approve:</b> the same size, side by side</span><span><b>Feel:</b> a decision between two options</span></div></div>
+
+<div class="opt" data-k="2"><div class="hd"><span class="k">2</span><span class="t">Always-open revise box</span><span class="p">Pick</span></div>
+<p class="d">The revise box is always open, right under the preview. You watch, then type, with no button in between. The round Approve check sits in the header. Changes made stack below the box, each with Undo and Restore original.</p>
+<div class="stage"><div class="bg"><i></i><i></i><i></i><i></i></div><div class="scrim"></div><div class="dr">
+<div class="dh"><div class="row"><p class="ti">What is a large language model?</p><button class="round" title="Approve">✓</button><button class="x">⋯</button><button class="x">✕</button></div><div class="mt">Explainer reel · No slot yet</div></div>
+<div class="db"><div class="media">▶ reel preview</div><div style="margin-top:12px" class="comp"><textarea placeholder="Anything to change? Say it in your own words."></textarea><div class="ft"><span class="h">⌘↵ to send · fixes only that part</span><button class="btn pri sm">Revise</button></div></div>
+<div class="sec">Changes made</div><ul class="chg"><li><span class="ok">✓</span><span><b>Opener</b> made shorter · 2 min ago</span><button class="btn gh sm">Undo</button></li><li><span class="ok">✓</span><span><b>Caption</b> dropped the emoji</span><button class="btn gh sm">Undo</button></li></ul><div class="sec">Caption</div><p class="cap">Ever wonder how ChatGPT seems to know everything?</p></div></div></div>
+<div class="notes"><span><b>Revise:</b> zero clicks, just type</span><span><b>Approve:</b> the round check, matching the card</span><span><b>Feel:</b> a writer's notes margin</span></div></div>
+
+<div class="opt" data-k="3"><div class="hd"><span class="k">3</span><span class="t">Conversation</span><span class="p">Pick</span></div>
+<p class="d">The drawer reads like a chat with the post. Your asks, the system's questions (the "asking" state that's live today), and each new version appear as a thread, with the composer pinned at the bottom. The whole history of how the post got here is in one place.</p>
+<div class="stage"><div class="bg"><i></i><i></i><i></i><i></i></div><div class="scrim"></div><div class="dr">
+<div class="dh"><div class="row"><p class="ti">What is a large language model?</p><button class="round" title="Approve">✓</button><button class="x">⋯</button><button class="x">✕</button></div><div class="mt">Explainer reel · v3 · No slot yet</div></div>
+<div class="db"><div class="media" style="height:170px">▶ v3 preview</div>
+<div class="msg me">The analogy feels forced. Try something everyday.</div>
+<div class="msg ai">Should I keep the "autocomplete" idea and change only the scene, or pick a new comparison?</div>
+<div class="msg me">Keep autocomplete, new scene.</div>
+<div class="ver"><span class="vt"></span><span><b style="color:var(--ink)">v3 ready</b> · analogy scene rewritten · <a style="color:var(--or-ink)">Undo</a></span></div></div>
+<div class="df"><div class="comp"><textarea placeholder="Reply or ask for another change…"></textarea><div class="ft"><span class="h">about $0.10 per change</span><button class="btn pri sm">Send</button></div></div></div></div></div>
+<div class="notes"><span><b>Revise:</b> the main thing in the drawer</span><span><b>History:</b> visible, with every version</span><span><b>Feel:</b> working with an editor</span></div></div>
+
+<div class="opt" data-k="4"><div class="hd"><span class="k">4</span><span class="t">Point at the part</span><span class="p">Pick</span></div>
+<p class="d">Pick what to change first: tap a part (Hook, Frame 3, Caption, Voice, Music) or a frame on the preview, and the box opens already aimed at it. This fits how revisions work, since each one fixes one part. Approve sits in the footer.</p>
+<div class="stage"><div class="bg"><i></i><i></i><i></i><i></i></div><div class="scrim"></div><div class="dr">
+<div class="dh"><div class="row"><p class="ti">What is a large language model?</p><button class="x">⋯</button><button class="x">✕</button></div><div class="mt">Explainer reel · No slot yet</div></div>
+<div class="db"><div class="media" style="height:220px">▶ reel preview<span class="hot" style="left:14px;top:14px">Hook</span><span class="hot on" style="left:14px;bottom:40px">Frame 3 · analogy</span><span class="hot" style="right:14px;bottom:14px">Music</span></div>
+<div class="sec">What do you want to change?</div><div class="part"><span>Hook</span><span class="on">Frame 3 · analogy</span><span>Caption</span><span>Voice</span><span>Music</span><span>Close</span></div>
+<div class="comp" style="margin-top:10px"><textarea placeholder="Frame 3: what should it be instead?"></textarea><div class="ft"><span class="h">Changes only Frame 3</span><button class="btn sec2 sm">Revise</button></div></div></div>
+<div class="df"><div class="row"><button class="btn pri" style="flex:1">✓ Approve</button></div></div></div></div>
+<div class="notes"><span><b>Revise:</b> aimed before you type, so the request is precise</span><span><b>Fit:</b> matches the one-part-at-a-time model</span><span><b>New UX:</b> the targets on the preview are new</span></div></div>
+
+<div class="opt" data-k="5"><div class="hd"><span class="k">5</span><span class="t">Wide studio</span><span class="p">Pick</span></div>
+<p class="d">A wide drawer, about 760 px. The preview runs full height on the left. The right column is all revising: the box, the changes made with Undo, and a before/after toggle so you can compare against the last version. Approve sits at the top right, with Regenerate and Archive behind ⋯.</p>
+<div class="stage"><div class="bg"><i></i><i></i><i></i><i></i></div><div class="scrim"></div><div class="dr" style="width:760px;flex-direction:row">
+<div style="width:290px;background:var(--media);color:rgba(255,255,255,.6);font-size:12px;display:flex;align-items:center;justify-content:center;position:relative">▶ reel, full height<div style="position:absolute;top:12px;left:12px;background:rgba(255,255,255,.14);border-radius:7px;padding:3px;display:flex;gap:2px;font-size:11.5px;font-weight:600"><span style="background:#fff;color:#000;border-radius:5px;padding:3px 8px">After</span><span style="padding:3px 8px;color:#fff">Before</span></div></div>
+<div style="flex:1;display:flex;flex-direction:column"><div class="dh" style="border:0"><div class="row"><p class="ti">What is a large language model?</p><button class="btn pri sm">✓ Approve</button><button class="x">⋯</button><button class="x">✕</button></div><div class="mt">Explainer reel · No slot yet</div></div>
+<div class="db" style="padding-top:0"><div class="comp"><textarea placeholder="What should change?"></textarea><div class="chips"><span class="chip">Hook</span><span class="chip">Analogy</span><span class="chip">Caption</span><span class="chip">Music</span></div><div class="ft"><span class="h">Fixes just that part</span><button class="btn pri sm">Revise</button></div></div>
+<div class="sec">Changes made</div><ul class="chg"><li><span class="ok">✓</span><span><b>Opener</b> made shorter</span><button class="btn gh sm">Undo</button></li><li><span class="ok">✓</span><span><b>Music</b> swapped to groovier track</span><button class="btn gh sm">Undo</button></li></ul><div class="sec">Caption</div><p class="cap">Ever wonder how ChatGPT seems to know everything?</p></div></div></div></div>
+<div class="notes"><span><b>Revise:</b> half the drawer</span><span><b>Compare:</b> before/after on the preview</span><span><b>Feel:</b> an editing suite</span></div></div>
+</div>
+<div class="bar"><span>Drawer: <b id="s">none</b></span><textarea id="n" placeholder="Notes (optional), e.g. “2 but with the chips from 1”"></textarea><button class="btn pri" id="c">Copy my pick</button></div>
+<script>
+let pick=null;document.querySelectorAll('.opt').forEach(o=>o.onclick=e=>{if(e.target.closest('button,textarea'))return;document.querySelectorAll('.opt').forEach(x=>{x.classList.remove('on');x.querySelector('.p').textContent='Pick'});o.classList.add('on');o.querySelector('.p').textContent='✓ Picked';pick=o.dataset.k+' ('+o.querySelector('.t').textContent+')';document.getElementById('s').textContent=pick});
+document.getElementById('c').onclick=()=>navigator.clipboard.writeText('Review drawer: '+(pick||'none')+'.'+(document.getElementById('n').value.trim()?' Notes: '+document.getElementById('n').value.trim():''));
+</script></body></html>

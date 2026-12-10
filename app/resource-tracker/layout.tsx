@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import '@/brand/tokens.css';
+import '@/components/ui/hx.css';
 import './resource-tracker.css';
 
 export const metadata = {

@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
-import { HeliosMenu } from '@/app/components/helios-menu';
+import { WhMenu } from '@/app/seo/wh-menu';
 import { HubLoadingSpinner } from '@/app/hub/hub-loading';
 import { requestJson } from '@/lib/client-request';
 import {
@@ -76,11 +76,11 @@ function formatRange(range: { from: string; to: string } | undefined): string | 
 
 function Delta({ value }: { value: number | null }) {
   const label = formatDeltaPercent(value);
-  if (!label) return <span className="stat-tile__delta">—</span>;
-  const direction = (value ?? 0) > 0 ? 'up' : (value ?? 0) < 0 ? 'down' : 'flat';
+  if (!label) return <span className="hx-tile__delta">—</span>;
+  const direction = (value ?? 0) > 0 ? 'is-up' : (value ?? 0) < 0 ? 'is-down' : '';
   return (
-    <span className={`stat-tile__delta${direction === 'flat' ? '' : ` stat-tile__delta--${direction}`}`}>
-      {label}
+    <span className="hx-tile__delta">
+      <b className={direction || undefined}>{label}</b>
     </span>
   );
 }
@@ -98,10 +98,10 @@ function TrafficBarList({
 }) {
   const max = Math.max(0, ...rows.map((row) => row.visitors));
   if (!rows.length) {
-    return <p className="traffic-empty">No rows in this range.</p>;
+    return <p className="wh-empty">No rows in this range.</p>;
   }
   return (
-    <ul className="traffic-bars">
+    <ul className="wh-bars">
       {rows.map((row) => {
         const width = max > 0 ? (row.visitors / max) * 100 : 0;
         const share = totalVisitors > 0 ? (row.visitors / totalVisitors) * 100 : 0;
@@ -110,13 +110,13 @@ function TrafficBarList({
           <li key={row.key || row.label}>
             <button
               type="button"
-              className="traffic-bar list-row"
+              className="wh-bar-row"
               disabled={!clickable}
               onClick={() => { if (clickable) onSelect(row); }}
             >
-              <span className="traffic-bar__fill" style={{ width: `${width}%` }} aria-hidden="true" />
-              <span className="traffic-bar__label" title={row.key || row.label}>{row.label}</span>
-              <span className="traffic-bar__value">
+              <span className="wh-bar-row__fill" style={{ width: `${width}%` }} aria-hidden="true" />
+              <span className="wh-bar-row__label" title={row.key || row.label}>{row.label}</span>
+              <span className="wh-bar-row__value">
                 {display === 'share' ? `${Math.round(share)}%` : formatCompactNumber(row.visitors)}
               </span>
             </button>
@@ -137,14 +137,15 @@ function PanelTabs({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="segmented traffic-panel__tabs" role="tablist">
+    <div className="hx-seg" role="tablist">
       {tabs.map(([id, label]) => (
         <button
           key={id}
           type="button"
           role="tab"
           aria-selected={value === id}
-          className={value === id ? 'segmented__item segmented__item--active' : 'segmented__item'}
+          aria-pressed={value === id}
+          className="hx-seg__opt"
           onClick={() => onChange(id)}
         >
           {label}
@@ -154,7 +155,12 @@ function PanelTabs({
   );
 }
 
-export function TrafficPerformance() {
+/**
+ * `initialSummary`: the default view (7 days, production, no filters), started on the server with the page so the
+ * first numbers don't wait for hydration and then a fetch. Null (or a failure) falls back to the usual fetch.
+ */
+export function TrafficPerformance({ initialSummary }: { initialSummary?: Promise<TrafficSummaryResponse | null> } = {}) {
+  const initialSummaryRef = useRef(initialSummary);
   const [period, setPeriod] = useState<TrafficPeriod>('7d');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -227,7 +233,11 @@ export function TrafficPerformance() {
     if (!rangeReady) return;
     let cancelled = false;
     setLoading(true);
-    void requestJson<TrafficSummaryResponse>(`/api/traffic/summary?${query.toString()}`)
+    // The first run is always the default view, which the server already started.
+    const first = initialSummaryRef.current;
+    initialSummaryRef.current = undefined;
+    const url = `/api/traffic/summary?${query.toString()}`;
+    void (first ? first.then((data) => data ?? requestJson<TrafficSummaryResponse>(url)) : requestJson<TrafficSummaryResponse>(url))
       .then((data) => {
         if (cancelled) return;
         setSummary(data);
@@ -277,239 +287,153 @@ export function TrafficPerformance() {
     : (breakdowns?.referrerHostname ?? []);
   const sourceDimension: TrafficDimension = sourceTab === 'utm' ? utmDimension : 'referrerHostname';
 
+  const panel = (head: ReactNode, body: ReactNode, sub?: ReactNode) => (
+    <div className="hx-panel">
+      <div className="hx-panel__body">
+        <div className="wh-panel__head">
+          {head}
+          <span className="wh-quiet">Visitors</span>
+        </div>
+        {sub}
+        {body}
+      </div>
+    </div>
+  );
+
   return (
-    <main className="app-shell">
-      <section className="card">
-        <div className="card__header">
-          <div>
-            <div className="card__title">Traffic</div>
-            <div className="card__subtitle">heliosgroup.ai · Vercel Web Analytics</div>
-          </div>
-          <div className="traffic-hub__meta">
-            <span className="traffic-hub__sync">
-              <i className="traffic-hub__sync-dot traffic-hub__sync-dot--live" aria-hidden="true" />
-              Live from Vercel
-            </span>
-          </div>
+    <main className="app-shell hx wh">
+      <header className="hx-glow wh-head">
+        <div>
+          <h1 className="hx-title">Traffic</h1>
+          <p className="wh-head__sub">heliosgroup.ai · Vercel Web Analytics</p>
         </div>
+        <span className="wh-quiet">Live from Vercel</span>
+      </header>
 
-        <div className="card__body traffic-hub">
-          {error && <p className="field__error">{error}</p>}
-          {summary && !summary.configured && (
-            <p className="traffic-empty">
-              Add VERCEL_ANALYTICS_TOKEN, VERCEL_ANALYTICS_TEAM_ID, and
-              VERCEL_ANALYTICS_PROJECT_ID for heliosmarketingwebsite. Do not reuse
-              Vercel’s reserved VERCEL_PROJECT_ID / VERCEL_ORG_ID — those are this Hub.
-            </p>
-          )}
+      {error && <p className="wh-error">{error}</p>}
+      {summary && !summary.configured && (
+        <p className="wh-quiet">
+          Add VERCEL_ANALYTICS_TOKEN, VERCEL_ANALYTICS_TEAM_ID, and
+          VERCEL_ANALYTICS_PROJECT_ID for heliosmarketingwebsite. Do not reuse
+          Vercel’s reserved VERCEL_PROJECT_ID / VERCEL_ORG_ID — those are this Hub.
+        </p>
+      )}
 
-          <div className="traffic-hub__toolbar">
-            <div className="traffic-hub__field">
-              <span>Date range</span>
-              <div className="segmented">
-                {PERIODS.map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={period === value ? 'segmented__item segmented__item--active' : 'segmented__item'}
-                    onClick={() => setPeriod(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {period === 'custom' && (
-              <div className="traffic-hub__field">
-                <span>Custom bounds</span>
-                <div className="traffic-hub__dates">
-                  <input
-                    className="helios-field-input"
-                    type="date"
-                    min={customFromMin}
-                    max={customFromMax}
-                    value={customFrom}
-                    onChange={(event) => setClampedCustomFrom(event.target.value)}
-                  />
-                  <span>to</span>
-                  <input
-                    className="helios-field-input"
-                    type="date"
-                    min={customToMin}
-                    max={customToMax}
-                    value={customTo}
-                    onChange={(event) => setClampedCustomTo(event.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-
-            <HeliosMenu
-              label="Environment"
-              value={environment}
-              options={ENV_OPTIONS}
-              onChange={(next) => setEnvironment(next as TrafficEnvironment)}
+      <div className="wh-bar">
+        <div className="hx-seg" role="group" aria-label="Date range">
+          {PERIODS.map(([value, label]) => (
+            <button key={value} type="button" className="hx-seg__opt" aria-pressed={period === value} onClick={() => setPeriod(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {period === 'custom' && (
+          <div className="wh-dates">
+            <input
+              className="hx-input"
+              type="date"
+              aria-label="From"
+              min={customFromMin}
+              max={customFromMax}
+              value={customFrom}
+              onChange={(event) => setClampedCustomFrom(event.target.value)}
             />
-
-            {rangeLabel && <span className="traffic-hub__range">{rangeLabel}</span>}
+            <span className="wh-quiet">to</span>
+            <input
+              className="hx-input"
+              type="date"
+              aria-label="To"
+              min={customToMin}
+              max={customToMax}
+              value={customTo}
+              onChange={(event) => setClampedCustomTo(event.target.value)}
+            />
           </div>
+        )}
+        <WhMenu
+          label="Environment"
+          value={environment}
+          options={ENV_OPTIONS}
+          onChange={(next) => setEnvironment(next as TrafficEnvironment)}
+        />
+        {rangeLabel && <span className="wh-quiet wh-bar__end">{rangeLabel}</span>}
+      </div>
 
-          {filters.length > 0 && (
-            <div className="traffic-hub__chips">
-              {filters.map((filter) => (
-                <button
-                  key={`${filter.dimension}:${filter.value}`}
-                  type="button"
-                  className="traffic-chip"
-                  onClick={() => removeFilter(filter.dimension)}
-                >
-                  <span>{FILTER_LABEL[filter.dimension]}: {filter.value}</span>
-                  <X size={12} aria-hidden="true" />
-                </button>
-              ))}
-              <button type="button" className="traffic-chip traffic-chip--clear" onClick={() => setFilters([])}>
-                Clear filters
-              </button>
-            </div>
-          )}
-
-          <div className="traffic-hub__kpis">
+      {filters.length > 0 && (
+        <div className="wh-chips">
+          {filters.map((filter) => (
             <button
+              key={`${filter.dimension}:${filter.value}`}
               type="button"
-              className={`stat-tile traffic-metric-tile traffic-metric-tile--visitors${enabled.visitors ? '' : ' traffic-metric-tile--off'}`}
-              aria-pressed={enabled.visitors}
-              onClick={() => toggleMetric('visitors')}
+              className="hx-btn hx-btn--sm"
+              aria-label={`Remove filter ${FILTER_LABEL[filter.dimension]}: ${filter.value}`}
+              onClick={() => removeFilter(filter.dimension)}
             >
-              <span className="traffic-metric-tile__head">
-                <i className="traffic-metric-tile__dot" aria-hidden="true" />
-                <span className="stat-tile__label">Visitors</span>
-              </span>
-              <span className="traffic-metric-tile__value-row">
-                <span className="stat-tile__value">{formatCompactNumber(totals.visitors)}</span>
-                <Delta value={deltas.visitors} />
-              </span>
+              {FILTER_LABEL[filter.dimension]}: {filter.value}
+              <X aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              className={`stat-tile traffic-metric-tile traffic-metric-tile--pageviews${enabled.pageviews ? '' : ' traffic-metric-tile--off'}`}
-              aria-pressed={enabled.pageviews}
-              onClick={() => toggleMetric('pageviews')}
-            >
-              <span className="traffic-metric-tile__head">
-                <i className="traffic-metric-tile__dot" aria-hidden="true" />
-                <span className="stat-tile__label">Page views</span>
-              </span>
-              <span className="traffic-metric-tile__value-row">
-                <span className="stat-tile__value">{formatCompactNumber(totals.pageviews)}</span>
-                <Delta value={deltas.pageviews} />
-              </span>
-            </button>
-            <div className="stat-tile traffic-metric-tile traffic-metric-tile--engagement">
-              <span className="traffic-metric-tile__head">
-                <i className="traffic-metric-tile__dot" aria-hidden="true" />
-                <span className="stat-tile__label">Pages / visitor</span>
-              </span>
-              <span className="traffic-metric-tile__value-row">
-                <span className="stat-tile__value">{formatPagesPerVisitor(totals.pagesPerVisitor)}</span>
-                <Delta value={deltas.pagesPerVisitor} />
-              </span>
-            </div>
-          </div>
-
-          <TrafficChart series={summary?.series ?? []} enabled={enabled} />
-
-          <div className="traffic-hub__panels">
-            <section className="traffic-panel">
-              <header className="traffic-panel__head">
-                <PanelTabs
-                  tabs={[['requestPath', 'Pages'], ['route', 'Routes']]}
-                  value={pathTab}
-                  onChange={(next) => setPathTab(next as 'requestPath' | 'route')}
-                />
-                <span className="traffic-panel__metric">Visitors</span>
-              </header>
-              <TrafficBarList
-                rows={breakdowns?.[pathTab] ?? []}
-                totalVisitors={totals.visitors}
-                display="count"
-                onSelect={(row) => setFilter(pathTab, row)}
-              />
-            </section>
-
-            <section className="traffic-panel">
-              <header className="traffic-panel__head">
-                <PanelTabs
-                  tabs={[['referrerHostname', 'Referrers'], ['utm', 'UTM']]}
-                  value={sourceTab}
-                  onChange={(next) => setSourceTab(next as 'referrerHostname' | 'utm')}
-                />
-                <span className="traffic-panel__metric">Visitors</span>
-              </header>
-              {sourceTab === 'utm' && (
-                <div className="traffic-panel__sub">
-                  <PanelTabs
-                    tabs={UTM_OPTIONS}
-                    value={utmDimension}
-                    onChange={(next) => setUtmDimension(next as TrafficDimension)}
-                  />
-                </div>
-              )}
-              <TrafficBarList
-                rows={sourceRows}
-                totalVisitors={totals.visitors}
-                display="count"
-                onSelect={(row) => setFilter(sourceDimension, row)}
-              />
-            </section>
-          </div>
-
-          <div className="traffic-hub__panels traffic-hub__panels--trio">
-            <section className="traffic-panel">
-              <header className="traffic-panel__head">
-                <span className="traffic-panel__title">Countries</span>
-                <span className="traffic-panel__metric">Visitors</span>
-              </header>
-              <TrafficBarList
-                rows={breakdowns?.country ?? []}
-                totalVisitors={totals.visitors}
-                display="share"
-                onSelect={(row) => setFilter('country', row)}
-              />
-            </section>
-
-            <section className="traffic-panel">
-              <header className="traffic-panel__head">
-                <PanelTabs
-                  tabs={[['deviceType', 'Devices'], ['browserName', 'Browsers']]}
-                  value={deviceTab}
-                  onChange={(next) => setDeviceTab(next as 'deviceType' | 'browserName')}
-                />
-                <span className="traffic-panel__metric">Visitors</span>
-              </header>
-              <TrafficBarList
-                rows={breakdowns?.[deviceTab] ?? []}
-                totalVisitors={totals.visitors}
-                display="share"
-                onSelect={(row) => setFilter(deviceTab, row)}
-              />
-            </section>
-
-            <section className="traffic-panel">
-              <header className="traffic-panel__head">
-                <span className="traffic-panel__title">Operating Systems</span>
-                <span className="traffic-panel__metric">Visitors</span>
-              </header>
-              <TrafficBarList
-                rows={breakdowns?.osName ?? []}
-                totalVisitors={totals.visitors}
-                display="share"
-                onSelect={(row) => setFilter('osName', row)}
-              />
-            </section>
-          </div>
+          ))}
+          <button type="button" className="hx-btn hx-btn--sm hx-btn--ghost" onClick={() => setFilters([])}>
+            Clear filters
+          </button>
         </div>
-      </section>
+      )}
+
+      <div className="hx-tiles">
+        {([['visitors', 'Visitors', formatCompactNumber(totals.visitors), deltas.visitors], ['pageviews', 'Page views', formatCompactNumber(totals.pageviews), deltas.pageviews]] as const).map(([metric, label, value, delta]) => (
+          <button
+            key={metric}
+            type="button"
+            className={`hx-tile wh-m--${metric}${enabled[metric] ? '' : ' wh-tile--off'}`}
+            aria-pressed={enabled[metric]}
+            onClick={() => toggleMetric(metric)}
+          >
+            <span className="hx-tile__label wh-tile__label"><span><i className="wh-dot" aria-hidden="true" />{label}</span></span>
+            <span className="hx-tile__value" style={{ display: 'block' }}>{value}</span>
+            <Delta value={delta} />
+          </button>
+        ))}
+        <div className="hx-tile">
+          <div className="hx-tile__label">Pages / visitor</div>
+          <div className="hx-tile__value">{formatPagesPerVisitor(totals.pagesPerVisitor)}</div>
+          <Delta value={deltas.pagesPerVisitor} />
+        </div>
+      </div>
+
+      <div className="hx-panel">
+        <div className="hx-panel__body">
+          <TrafficChart series={summary?.series ?? []} enabled={enabled} />
+        </div>
+      </div>
+
+      <div className="wh-panels">
+        {panel(
+          <PanelTabs tabs={[['requestPath', 'Pages'], ['route', 'Routes']]} value={pathTab} onChange={(next) => setPathTab(next as 'requestPath' | 'route')} />,
+          <TrafficBarList rows={breakdowns?.[pathTab] ?? []} totalVisitors={totals.visitors} display="count" onSelect={(row) => setFilter(pathTab, row)} />,
+        )}
+        {panel(
+          <PanelTabs tabs={[['referrerHostname', 'Referrers'], ['utm', 'UTM']]} value={sourceTab} onChange={(next) => setSourceTab(next as 'referrerHostname' | 'utm')} />,
+          <TrafficBarList rows={sourceRows} totalVisitors={totals.visitors} display="count" onSelect={(row) => setFilter(sourceDimension, row)} />,
+          sourceTab === 'utm' ? (
+            <PanelTabs tabs={UTM_OPTIONS} value={utmDimension} onChange={(next) => setUtmDimension(next as TrafficDimension)} />
+          ) : null,
+        )}
+      </div>
+
+      <div className="wh-panels wh-panels--trio">
+        {panel(
+          <span className="wh-panel__title">Countries</span>,
+          <TrafficBarList rows={breakdowns?.country ?? []} totalVisitors={totals.visitors} display="share" onSelect={(row) => setFilter('country', row)} />,
+        )}
+        {panel(
+          <PanelTabs tabs={[['deviceType', 'Devices'], ['browserName', 'Browsers']]} value={deviceTab} onChange={(next) => setDeviceTab(next as 'deviceType' | 'browserName')} />,
+          <TrafficBarList rows={breakdowns?.[deviceTab] ?? []} totalVisitors={totals.visitors} display="share" onSelect={(row) => setFilter(deviceTab, row)} />,
+        )}
+        {panel(
+          <span className="wh-panel__title">Operating systems</span>,
+          <TrafficBarList rows={breakdowns?.osName ?? []} totalVisitors={totals.visitors} display="share" onSelect={(row) => setFilter('osName', row)} />,
+        )}
+      </div>
     </main>
   );
 }

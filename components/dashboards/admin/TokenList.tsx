@@ -2,9 +2,9 @@
 
 import { formatDistanceToNow } from 'date-fns';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-import { RowActions } from '@/components/dashboards/admin/RowActions';
+import { EmptyState, ListRow } from '@/components/ui/parts';
 
 export type TokenListItem = {
   id: string;
@@ -16,21 +16,26 @@ export type TokenListItem = {
   createdAt: string;
 };
 
+const ago = (iso: string) => formatDistanceToNow(new Date(iso), { addSuffix: true });
+
 export default function TokenList({ tokens }: { tokens: TokenListItem[] }) {
   const router = useRouter();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
 
   async function onDelete(id: string) {
+    if (busy.current) return;
     if (!confirm('Delete this GitHub PAT? Sync for repos owned by that handle will stop until a new token is added.')) {
       return;
     }
+    busy.current = true;
     setDeletingId(id);
     setError(null);
     try {
       const res = await fetch(`/api/dashboards/tokens/${id}`, { method: 'DELETE' });
       if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
         setError(data.error ?? 'Delete failed.');
         return;
       }
@@ -38,125 +43,50 @@ export default function TokenList({ tokens }: { tokens: TokenListItem[] }) {
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Delete failed.');
     } finally {
+      busy.current = false;
       setDeletingId(null);
     }
   }
 
   if (tokens.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-white py-12 text-center">
-        <p className="text-sm font-medium text-fg-2">No tokens stored yet</p>
-        <p className="mt-1 text-xs text-fg-muted">
-          Add your GitHub PAT above to enable project sync.
-        </p>
-      </div>
-    );
-  }
-
-  function deleteButton(id: string) {
-    return (
-      <button
-        type="button"
-        onClick={() => void onDelete(id)}
-        disabled={deletingId === id}
-        className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-      >
-        {deletingId === id ? 'Deleting…' : 'Delete'}
-      </button>
+      <EmptyState title="No tokens stored yet">Add your GitHub PAT above to enable project sync.</EmptyState>
     );
   }
 
   return (
-    <div>
-      {error && (
-        <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700">
-          {error}
-        </div>
-      )}
-      <div className="dashboards-desktop-table overflow-hidden rounded-xl border border-border bg-white">
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b border-border bg-bg-alt">
-            <th className="px-4 py-3 font-semibold text-fg-2">GitHub</th>
-            <th className="px-4 py-3 font-semibold text-fg-2">Token</th>
-            <th className="hidden px-4 py-3 font-semibold text-fg-2 md:table-cell">
-              Added by
-            </th>
-            <th className="hidden px-4 py-3 font-semibold text-fg-2 lg:table-cell">
-              Last used
-            </th>
-            <th className="hidden px-4 py-3 font-semibold text-fg-2 md:table-cell">
-              Expires
-            </th>
-            <th className="px-4 py-3 font-semibold text-fg-2">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border-soft">
-          {tokens.map((t) => (
-            <tr key={t.id} className="hover:bg-bg-alt transition-colors">
-              <td className="px-4 py-3">
-                <a
-                  href={`https://github.com/${t.githubHandle}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-fg-1 hover:text-accent"
-                >
-                  @{t.githubHandle}
-                </a>
-              </td>
-              <td className="px-4 py-3 font-mono text-xs text-fg-3">
-                github_pat_••••{t.tokenSuffix}
-              </td>
-              <td className="hidden px-4 py-3 text-fg-3 md:table-cell">
-                {t.addedByEmail}
-              </td>
-              <td className="hidden px-4 py-3 text-fg-3 lg:table-cell">
-                {t.lastUsedAt
-                  ? formatDistanceToNow(new Date(t.lastUsedAt), { addSuffix: true })
-                  : 'Never'}
-              </td>
-              <td className="hidden px-4 py-3 text-fg-3 md:table-cell">
-                {t.expiresAt
-                  ? formatDistanceToNow(new Date(t.expiresAt), { addSuffix: true })
-                  : 'Never'}
-              </td>
-              <td className="px-4 py-3">
-                {deleteButton(t.id)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      </div>
-      <div className="dashboards-mobile-list">
+    <div className="dbx-stack">
+      {error ? <p className="dbx-err" role="alert">{error}</p> : null}
+      <ul className="hx-list">
         {tokens.map((t) => (
-          <article key={t.id} className="dashboards-mobile-card">
-            <div className="dashboards-mobile-card__top">
-              <a
-                href={`https://github.com/${t.githubHandle}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+          <ListRow
+            key={t.id}
+            title={
+              <a href={`https://github.com/${t.githubHandle}`} target="_blank" rel="noopener noreferrer" className="dbx-row-title">
                 @{t.githubHandle}
               </a>
-              <RowActions>
-                {deleteButton(t.id)}
-              </RowActions>
-            </div>
-            <p className="dashboards-mobile-card__meta dashboards-mobile-card__meta--mono">
-              github_pat_••••{t.tokenSuffix}
-            </p>
-            <p className="dashboards-mobile-card__meta">
-              {t.lastUsedAt
-                ? `Used ${formatDistanceToNow(new Date(t.lastUsedAt), { addSuffix: true })}`
-                : 'Never used'}
-              {t.expiresAt
-                ? ` · expires ${formatDistanceToNow(new Date(t.expiresAt), { addSuffix: true })}`
-                : ''}
-            </p>
-          </article>
+            }
+            meta={
+              <>
+                <span className="dbx-mono">github_pat_••••{t.tokenSuffix}</span>
+                {` · added by ${t.addedByEmail} · ${t.lastUsedAt ? `used ${ago(t.lastUsedAt)}` : 'never used'} · ${
+                  t.expiresAt ? `expires ${ago(t.expiresAt)}` : 'never expires'
+                }`}
+              </>
+            }
+            actions={
+              <button
+                type="button"
+                className="hx-btn hx-btn--sm dbx-danger"
+                onClick={() => void onDelete(t.id)}
+                disabled={deletingId !== null}
+              >
+                {deletingId === t.id ? 'Deleting…' : 'Delete'}
+              </button>
+            }
+          />
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

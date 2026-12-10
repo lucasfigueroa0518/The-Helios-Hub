@@ -45,12 +45,13 @@ export function RefillTotal() {
   }
 
   return (
-    <div className="sh-cost-refill">
-      <label htmlFor="sh-refill-total">Nightly refill total</label>{' '}
-      <span>
-        $
+    <div className="hx-field sh-cost-refill">
+      <label className="hx-field__label" htmlFor="sh-refill-total">Nightly refill total</label>
+      <div className="sh-cost-refill__row">
+        <span aria-hidden="true">$</span>
         <input
           id="sh-refill-total"
+          className="hx-input"
           type="text"
           inputMode="decimal"
           size={6}
@@ -60,21 +61,21 @@ export function RefillTotal() {
           onChange={(e) => { setDraft(e.target.value); setNote(null); }}
           onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setDraft(null); }}
         />
-      </span>{' '}
-      {draft !== null ? (
-        <>
-          <button type="button" disabled={busy || !valid} onClick={() => void save()}>Save</button>{' '}
-          <button type="button" onClick={() => setDraft(null)}>Cancel</button>
-        </>
-      ) : null}
-      {data?.spentUsd != null ? <span className="sh-ops-sub"> · tonight so far ${data.spentUsd.toFixed(2)}</span> : null}
-      <p className="sh-ops-sub">
+        {draft !== null ? (
+          <>
+            <button type="button" className="hx-btn hx-btn--primary hx-btn--sm" disabled={busy || !valid} onClick={() => void save()}>Save</button>
+            <button type="button" className="hx-btn hx-btn--sm" onClick={() => setDraft(null)}>Cancel</button>
+          </>
+        ) : null}
+        {data?.spentUsd != null ? <span className="sh-ops-meta">tonight so far ${data.spentUsd.toFixed(2)}</span> : null}
+      </div>
+      {draft !== null && !valid ? <span className="hx-field__hint hx-field__hint--error" role="alert">A dollar amount above $0 and at most $50.</span> : null}
+      {error ? <span className="hx-field__hint hx-field__hint--error" role="alert">{error}</span> : null}
+      {note ? <span className="hx-field__hint" role="status">{note}</span> : null}
+      <span className="hx-field__hint">
         All types&apos; idea-pool refills share this each night, on top of each type&apos;s own refill cap. Once it is reached, the
         rest of the night&apos;s refills wait for the next night. Making posts isn&apos;t counted.
-      </p>
-      {draft !== null && !valid ? <p role="alert">A dollar amount above $0 and at most $50.</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
-      {note ? <p role="status">{note}</p> : null}
+      </span>
     </div>
   );
 }

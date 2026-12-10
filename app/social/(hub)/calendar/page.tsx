@@ -19,6 +19,9 @@ import type { HubPost } from '@/lib/social-hub/types';
 import { datedWeek, lfdWeekdays, mondayOf, standardByWeekday, weekFromOverrides } from '@/lib/social-hub/views/week';
 import { getSession } from '@/lib/session';
 
+import '@/app/social/(hub)/hub-calendar.css';
+import '@/app/social/(hub)/hub-calendar-hx.css';
+
 export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Calendar · Social Hub', robots: { index: false, follow: false } };
@@ -36,13 +39,19 @@ async function lfdPaused(): Promise<boolean> {
 
 /** The week view's slots: the template, the live calendar, or (before the switch) today's pattern, read only. */
 async function loadWeek(params: HubParams, now: Date): Promise<CalendarWeek> {
-  const source = await readSlotSource(q);
   const monday = mondayOf(isDayKey(params.week) ? params.week : nyDateOf(now)!);
+  // Every read starts at once (one round trip, not three); the source then picks which results count. Reads it
+  // doesn't use are dropped, their errors included (a no-op catch marks them handled; awaiting still rejects).
+  const template = readTemplate(q);
+  const seedInputs = readSeedInputs(q);
+  const overridesRead = readOverrides(q, monday, addDays(monday, 6));
+  for (const p of [template, seedInputs, overridesRead]) p.catch(() => {});
+  const [source, paused, caps] = await Promise.all([readSlotSource(q), lfdPaused(), readCaps(q)]);
   // In legacy mode an unreadable template is null (unknown), so the confirm doesn't promise "copied in" on a guess.
-  const [read, paused, caps] = await Promise.all([source === 'template' ? readTemplate(q) : readTemplate(q).catch(() => null), lfdPaused(), readCaps(q)]);
+  const read = source === 'template' ? await template : await template.catch(() => null);
   const saved = read ?? [];
   // Legacy shows today's pattern; switching on brings back a saved template, or copies today's pattern into an empty one.
-  const shown = source === 'template' ? saved : seedTemplate(await readSeedInputs(q));
+  const shown = source === 'template' ? saved : seedTemplate(await seedInputs);
   const standard = standardByWeekday(shown);
   const switchFacts = { templateEmpty: read ? read.length === 0 : null, lfdPaused: paused, lfdDays: lfdWeekdays(saved.length ? saved : shown) };
   // Each type's schedule from the template the board shows (today's pattern before the switch, where the form is read-only).
@@ -50,7 +59,7 @@ async function loadWeek(params: HubParams, now: Date): Promise<CalendarWeek> {
   const common = { monday, source, standard, caps, switchFacts, schedules };
   if (source === 'template') {
     // The overrides' set_by marks the person's own edits: "Edited" and Reset day follow them.
-    const overrides = await readOverrides(q, monday, addDays(monday, 6));
+    const overrides = await overridesRead;
     return { days: weekFromOverrides(saved, overrides, monday), ...common };
   }
   // Legacy: show today's pattern so the view isn't empty before the switch; editing waits for it.

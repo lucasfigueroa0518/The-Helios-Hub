@@ -3,6 +3,8 @@ import { PREVIEW_BASE, type RawSearchParams } from '@/lib/social-hub/links';
 import { assertPreviewAllowed } from '@/lib/social-hub/preview';
 import { FIXTURE_NOW, previewDataset } from '@/tests/fixtures/social-hub/preview-dataset';
 
+import '@/app/social/(hub)/post-view.css';
+
 export const dynamic = 'force-dynamic';
 
 /** Fixture mirror of the post drawer (development only; no database, no session). */

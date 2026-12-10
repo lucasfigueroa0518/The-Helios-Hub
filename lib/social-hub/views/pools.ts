@@ -4,6 +4,10 @@ import type { HubIdea, IdeaState, Vertical } from '@/lib/social-hub/types';
 import { capQueued } from '@/lib/social-hub/queue';
 import { curriculumLead, ringQueue } from '@/lib/social-hub/ring';
 import { movesFor, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
+import type { HubPost } from '@/lib/social-hub/types';
+import { ideaOwns } from '@/lib/social-hub/views/day-rank';
+import { isRejected } from '@/lib/social-hub/views/state';
+import { poolRowState } from '@/lib/content-type/pool-rules';
 
 /**
  * Idea pools (BRIEFS.md §1, REVISIONS C6): how full each type's tank is and
@@ -56,9 +60,34 @@ export function rankIdeas(ideas: readonly HubIdea[]): HubIdea[] {
   return [...ideas].sort((a, b) => madeOpen(b) - madeOpen(a) || rankOf(a) - rankOf(b) || (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.title.localeCompare(b.title));
 }
 
-export function poolSummary(ideas: readonly HubIdea[], vertical: Vertical): PoolSummary {
+/** Ideas whose posts are built from the whole list (each post uses many), so no one idea fills a slot. */
+export const WHOLE_LIST_TYPES: ReadonlySet<Vertical> = new Set(['last_few_days', 'ai_events']);
+
+/** Post statuses that mean the idea is made: it has content (ready), is booked, posting or posted. */
+export const MADE_STATUSES: ReadonlySet<string> = new Set(['ready', 'scheduled', 'publishing', 'published']);
+
+/**
+ * The one definition of "an idea on the Ideas list" (the type page's Ideas tab and the home card count both use it):
+ * not archived, not held out, not retired or skipped, and not owning a made post (ready, booked, posting or posted,
+ * not rejected). Last Few Days and AI Events build each post from the whole list, so their made items stay listed.
+ */
+export function ideasListKeeps(vertical: Vertical, posts: readonly HubPost[] = [], adjustments: readonly IdeaAdjustment[] = []): (idea: HubIdea) => boolean {
+  const archived = new Set(adjustments.filter((a) => a.vertical === vertical && a.kind === 'archive').map((a) => a.ideaId));
+  const wholeList = WHOLE_LIST_TYPES.has(vertical);
+  const made = wholeList ? [] : posts.filter((p) => p.vertical === vertical && MADE_STATUSES.has(p.status) && !isRejected(p));
+  return (idea) => {
+    if (archived.has(idea.id) || idea.hold === 'excluded' || idea.state === 'retired' || idea.state === 'skipped') return false;
+    if (made.some((p) => ideaOwns(idea, p))) return false;
+    const row = poolRowState(idea);
+    return row === 'idea' || row === 'making' || row === 'failed' || (wholeList && (row === 'ready' || row === 'scheduled'));
+  };
+}
+
+/** A type's pool for the home card: counted with the Ideas tab's definition (ideasListKeeps) when posts are passed. */
+export function poolSummary(ideas: readonly HubIdea[], vertical: Vertical, posts?: readonly HubPost[], adjustments?: readonly IdeaAdjustment[]): PoolSummary {
   const mine = ideas.filter((i) => i.vertical === vertical);
-  const open = rankIdeas(mine.filter((i) => OPEN.has(i.state)));
+  const keeps = posts ? ideasListKeeps(vertical, posts, adjustments) : () => true;
+  const open = rankIdeas(mine.filter((i) => OPEN.has(i.state) && keeps(i)));
   const lastRefill = mine.map((i) => i.createdAt ?? i.generatedAt).filter((d): d is string => Boolean(d)).sort().at(-1) ?? null;
   return {
     vertical,
@@ -84,8 +113,8 @@ export const REFILL_CADENCE: Record<Vertical, string> = {
   reel_ai_drama: 'every night at 10 PM while fewer than five pitches wait',
 };
 
-export function poolSummaries(ideas: readonly HubIdea[]): PoolSummary[] {
-  return VERTICAL_IDS.map((v) => poolSummary(ideas, v));
+export function poolSummaries(ideas: readonly HubIdea[], posts?: readonly HubPost[], adjustments?: readonly IdeaAdjustment[]): PoolSummary[] {
+  return VERTICAL_IDS.map((v) => poolSummary(ideas, v, posts, adjustments));
 }
 
 export type PoolFilter = 'open' | 'ready' | 'all';

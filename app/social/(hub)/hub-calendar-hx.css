@@ -1,0 +1,166 @@
+/* Calendar on the design system (migration 5): brand tokens only. The board's overlays (details panel,
+   picker, toast, drag ghost), the numbers row and the month key still live in hub-calendar.css. */
+
+.sh-week { display: contents; }
+
+/* The drag row: tinted type pills on the page, no box. A dashed outline shows only while dragging a slot back. */
+.sh-board__tray {
+  display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 0 -8px; padding: 6px 8px;
+  border-radius: var(--hx-radius-menu); outline: 2px dashed transparent; outline-offset: 2px;
+}
+.sh-board__tray-label { color: var(--hx-color-muted); font-size: var(--hx-size-small); font-weight: var(--hx-weight-medium); }
+.sh-board__chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sh-board__chip, .sh-types__opt {
+  display: inline-flex; align-items: center; gap: 7px; height: var(--hx-space-control-sm); padding: 0 12px;
+  border-radius: var(--hx-radius-pill); background: var(--hx-color-tint); color: var(--hx-color-ink);
+  font: var(--hx-weight-medium) var(--hx-size-small)/1 var(--hx-font-body); cursor: grab; user-select: none;
+  transition: background-color var(--hx-motion-fast) var(--hx-motion-ease);
+}
+.sh-board__chip:hover, .sh-types__opt:hover { background: var(--hx-color-tint-strong); }
+.sh-board__chip:active { cursor: grabbing; }
+.sh-board__remove-hint { display: none; margin-left: auto; color: var(--hx-color-failed); font-size: var(--hx-size-small); font-weight: var(--hx-weight-semibold); }
+.sh-board__tray[data-remove='true'] { outline-color: var(--hx-color-dash); }
+.sh-board__tray[data-remove='true'] .sh-board__remove-hint { display: inline; }
+.sh-board__tray[data-over='true'] { outline-color: var(--hx-color-failed); background: var(--hx-color-failed-wash); }
+
+/* Select */
+.sh-board__selectbar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.sh-board__select[aria-pressed='true'], .sh-types__opt[aria-pressed='true'] { background: var(--hx-color-ink); color: var(--hx-color-inverse); }
+.sh-board__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; font-size: var(--hx-size-small); }
+.sh-board__selcount { font-weight: var(--hx-weight-semibold); font-variant-numeric: tabular-nums; }
+.sh-board__remove { color: var(--hx-color-failed); }
+
+/* The sideways scroller clips; room on top keeps the columns' ring and today's glow whole. Days that scroll
+   under the sticky hours stop on a day's edge (44px hours + 6px gap), never half under them. */
+.sh-board__scroll { max-width: 100%; margin-top: -12px; padding: 12px 0 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-left: 50px; }
+.sh-board__gutter { box-shadow: 1px 0 0 var(--hx-color-line); }
+
+/* Days: white sheets; today glows (brand/style.md), a past day is a quiet outline. */
+.sh-board__day {
+  position: relative; display: flex; flex-direction: column; min-width: 0; scroll-snap-align: start;
+  padding-bottom: calc(var(--sh-card-h) + var(--sh-axis-h) * var(--sh-stack-over, 0));
+}
+/* White sheets: a day, a phone row, a month day. Past and other-month days are a quiet outline. */
+.sh-board__day, .sh-agenda__row, .sh-cell { border-radius: var(--hx-radius-menu); background: var(--hx-color-surface); box-shadow: var(--hx-shadow-panel); }
+.sh-board__day.is-past, .sh-agenda__row[data-status='empty'], .sh-cell--out { background: transparent; box-shadow: inset 0 0 0 1px var(--hx-color-line); }
+.sh-board__day.is-today { box-shadow: var(--hx-shadow-today); }
+.sh-board__badge--today { background: var(--hx-color-orange); color: var(--hx-color-inverse); }
+.sh-board__line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--hx-color-line); pointer-events: none; }
+.sh-board__line.is-noon { border-top-color: var(--hx-color-line-strong); }
+.sh-board__now { position: absolute; left: 0; right: 0; z-index: 2; border-top: 2px solid var(--hx-color-orange); pointer-events: none; }
+.sh-board__now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: var(--hx-radius-pill); background: var(--hx-color-orange); }
+
+/* A slot: a white chip with a ring; the type shows only in its dot. */
+.sh-board__card {
+  position: absolute; z-index: 1; display: flex; align-items: center; min-width: 0;
+  border-radius: 9px; background: var(--hx-color-surface); box-shadow: var(--hx-shadow-panel);
+  transition: box-shadow var(--hx-motion-fast) var(--hx-motion-ease), opacity var(--hx-motion-fast) var(--hx-motion-ease);
+  cursor: grab; user-select: none;
+}
+.sh-board__card:hover { z-index: 3; box-shadow: var(--hx-shadow-panel), inset 0 0 0 999px var(--hx-color-hover); }
+.sh-board__card[data-locked='true'] { box-shadow: inset 0 0 0 1px var(--hx-color-line); }
+.sh-board__card[data-status='posted'] { background: var(--hx-color-well); box-shadow: none; cursor: pointer; }
+.sh-board__card[data-status='posted']:hover { box-shadow: inset 0 0 0 999px var(--hx-color-hover); }
+.sh-board__card[data-status='posted'] :is(.sh-board__time, .sh-board__short) { color: var(--hx-color-muted); }
+.sh-board__card[data-over-cap='true'] { box-shadow: none; outline: 1px dashed var(--hx-color-dash); outline-offset: -1px; }
+.sh-board__card[data-open='true'] { z-index: 4; box-shadow: 0 0 0 2px var(--hx-color-ink); }
+.sh-board__card[data-selected='true'] { z-index: 3; box-shadow: 0 0 0 2px var(--hx-color-orange-ink); background: var(--hx-color-orange-wash); }
+.sh-board__check { flex: none; margin-right: -2px; color: var(--hx-color-orange-ink); }
+
+/* Trial / Main: quiet grey words, still a button. */
+.sh-board__tag {
+  flex: none; margin-right: 4px; padding: 2px 6px; border: 0; border-radius: var(--hx-radius-control); background: none;
+  color: var(--hx-color-subtle); font: var(--hx-weight-medium) var(--hx-size-label)/1.3 var(--hx-font-body); cursor: pointer;
+}
+.sh-board__tag[data-mode='main'] { color: var(--hx-color-muted); }
+.sh-board__tag:hover:not(:disabled) { background: var(--hx-color-hover); color: var(--hx-color-ink); }
+.sh-board__tag--key { padding: 0; }
+.sh-board__card[draggable='false'], .sh-board__tag:disabled, .sh-board__tag--key { cursor: default; }
+
+/* Ready to place, Gaps and warnings: the panel's title outside, one row card per item. */
+.sh-board__below { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; margin-top: 12px; }
+.sh-board__n { margin-left: 6px; color: var(--hx-color-subtle); font-weight: var(--hx-weight-regular); font-variant-numeric: tabular-nums; }
+.sh-board__sub { margin: -4px 4px 2px; color: var(--hx-color-muted); font-size: var(--hx-size-small); }
+.sh-board__ready .hx-row { cursor: grab; }
+.sh-board__ready .hx-row__title, .sh-board__gaps .hx-row__title { white-space: normal; }
+.sh-board__ready .hx-row__title > span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sh-board__ready .hx-row__meta { display: flex; align-items: center; gap: 6px; }
+:is(.sh-board__chip, .sh-board__ready, .sh-types__opt) .sh-board__dot { width: 7px; height: 7px; }
+.sh-board__warn {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--hx-radius-pill);
+  background: var(--hx-color-amber-wash); color: var(--hx-color-amber); font-size: var(--hx-size-chip); font-weight: var(--hx-weight-semibold);
+}
+.sh-board__none { margin: 0; padding: 4px; color: var(--hx-color-muted); font-size: var(--hx-size-small); }
+.sh-board[data-busy='true'] :is(.sh-board__chip, .sh-board__card, .sh-board__ready .hx-row) { cursor: progress; }
+
+/* Phone: the day strip is the segmented control; slots are row cards, an open one a ghost. */
+.sh-agenda__strip.hx-seg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.sh-agenda__day.hx-seg__opt { flex-direction: column; justify-content: center; gap: 1px; height: auto; min-height: 56px; padding: 6px 0; color: var(--hx-color-ink); }
+.sh-agenda__day[data-past='true'] { color: var(--hx-color-muted); }
+.sh-agenda__day[data-today='true'] .sh-agenda__dn { color: var(--hx-color-orange-ink); }
+.sh-agenda__day[aria-selected='true'] { background: var(--hx-color-ink); color: var(--hx-color-inverse); }
+.sh-agenda__day[aria-selected='true'] .sh-agenda__dn { color: inherit; }
+.sh-agenda__row { display: flex; align-items: center; min-height: 56px; }
+.sh-agenda__row[data-status='posted'] { background: var(--hx-color-well); box-shadow: none; }
+.sh-agenda__row[data-dimmed='true'] { opacity: 0.4; }
+
+/* Calendar plan D2, D7, D10: a past card (posted or not) and today's passed-and-missed card are dimmed; a missed one is
+   also see-through with a dashed edge, and says so. Hover or focus brings it back to full strength; a click opens the post. */
+.sh-board__posted { align-self: center; color: var(--hx-color-muted); }
+.sh-board__day.is-past .sh-board__card:not([data-dimmed='true']), .sh-board__card[data-status='missed']:not([data-dimmed='true']) { opacity: 0.62; }
+.sh-board__day.is-past .sh-board__card:hover, .sh-board__day.is-past .sh-board__card:focus-within,
+.sh-board__card[data-status='missed']:hover, .sh-board__card[data-status='missed']:focus-within { opacity: 1; }
+.sh-board__card[data-status='missed'] { background: transparent; box-shadow: none; outline: 1px dashed var(--hx-color-dash); outline-offset: -1px; cursor: pointer; }
+.sh-board__card[data-status='missed'] :is(.sh-board__time, .sh-board__short) { color: var(--hx-color-muted); }
+.sh-board__card[data-status='missed']:hover { background: var(--hx-color-hover); box-shadow: none; }
+.sh-board__missed { flex: none; margin-left: auto; padding-right: 4px; color: var(--hx-color-muted); font-size: var(--hx-size-label); white-space: nowrap; }
+.sh-agenda__row[data-past='true'], .sh-agenda__row[data-status='missed'] { opacity: 0.62; }
+.sh-agenda__row[data-status='missed'] { background: transparent; box-shadow: none; outline: 1px dashed var(--hx-color-dash); outline-offset: -1px; }
+
+/* The drag row and Select are desktop tools (a phone looks and taps). */
+@media (max-width: 640px) {
+  .sh-board__tray, .sh-board__selectbar { display: none; }
+}
+
+/* ---------- Month: type filter, grid. */
+.sh-types { display: flex; flex-wrap: wrap; gap: 6px; }
+.sh-types__opt { border: 0; cursor: pointer; }
+
+/* Days are separate white cells; a busier past day is shaded darker. */
+.sh-month { display: flex; flex-direction: column; gap: 6px; }
+.sh-month__key { margin: -8px 0 0; }
+.sh-month__head, .sh-month__week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.sh-month__head.has-weeks, .sh-month__week.has-weeks { grid-template-columns: 28px repeat(7, minmax(0, 1fr)); }
+/* Week numbers: each opens that week. */
+.sh-month__wk { display: grid; place-items: center; border-radius: var(--hx-radius-menu); color: var(--hx-color-subtle); font-size: var(--hx-size-label); text-decoration: none; }
+.sh-month__wk:hover { background: var(--hx-color-hover); color: var(--hx-color-ink); }
+.sh-month__wk:focus-visible { outline: 0; box-shadow: var(--hx-shadow-focus); }
+.sh-month__head > span { padding: 0 10px; color: var(--hx-color-muted); font-size: var(--hx-size-label); font-weight: var(--hx-weight-medium); }
+.sh-cell {
+  --sh-heat: 0;
+  position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 104px; padding: 8px 10px;
+  color: var(--hx-color-ink); text-decoration: none;
+}
+.sh-cell--heat { background: color-mix(in srgb, var(--hx-color-ink) calc(var(--sh-heat) * 100%), var(--hx-color-surface)); }
+.sh-cell:hover { background: var(--hx-color-hover); }
+/* Another month: fade only the marks (faded text fell to ~2.1:1, critique R3). */
+.sh-cell--out { background: transparent; color: var(--hx-color-subtle); }
+.sh-cell--out .sh-cell__marks { opacity: 0.5; }
+.sh-key__heat { width: 16px; height: 12px; background: linear-gradient(90deg, var(--hx-color-surface), color-mix(in srgb, var(--hx-color-ink) 10%, var(--hx-color-surface))); box-shadow: var(--hx-shadow-panel); }
+.sh-cell__top { display: flex; align-items: center; gap: 6px; }
+.sh-cell__num { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-right: auto; padding: 0 4px; border-radius: var(--hx-radius-pill); font-weight: var(--hx-weight-semibold); font-variant-numeric: tabular-nums; }
+.sh-cell--today .sh-cell__num { background: var(--hx-color-orange); color: var(--hx-color-inverse); }
+.sh-cell__needs { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; border-radius: var(--hx-radius-pill); background: var(--hx-color-orange-wash); color: var(--hx-color-orange-ink); font-size: var(--hx-size-label); font-weight: var(--hx-weight-semibold); font-variant-numeric: tabular-nums; }
+.sh-cell__failed { color: var(--hx-color-failed); }
+.sh-cell__total { font-size: var(--hx-size-section); font-weight: var(--hx-weight-semibold); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.sh-cell__marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+@media (max-width: 720px) {
+  .sh-month__head > span { padding: 0; text-align: center; }
+  .sh-month__head.has-weeks, .sh-month__week.has-weeks { grid-template-columns: 20px repeat(7, minmax(0, 1fr)); }
+  .sh-month__wd-rest { display: none; }
+  .sh-cell { min-height: 64px; padding: 6px 2px; align-items: center; gap: 3px; border-radius: var(--hx-radius-control); }
+  .sh-cell__top { flex-direction: column; gap: 2px; }
+  .sh-cell__num { margin: 0; }
+  .sh-cell__total { font-size: var(--hx-size-label); font-weight: var(--hx-weight-medium); }
+  .sh-cell__marks { justify-content: center; gap: 2px; }
+}

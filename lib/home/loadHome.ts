@@ -1,9 +1,7 @@
 import { listCampaigns } from '@/lib/campaigns';
 import { dbQuery, isDbConnectTimeout } from '@/lib/db';
 import { logInfo } from '@/lib/observability/log-event';
-import { getAdminProjects } from '@/lib/dashboards/admin-data';
 import type { Campaign } from '@/lib/campaigns';
-import type { AdminProject } from '@/lib/dashboards/types';
 import { displayNameFromEmail } from '@/lib/login-policy';
 import {
   computeOutreachStats,
@@ -15,10 +13,16 @@ import { listSendQueue } from '@/lib/drafting/send-queue';
 
 export { getCurrentWeekBounds, computeOutreachStats } from '@/lib/home/outreach-stats';
 
+export type HomeProject = { id: string; name: string };
+
+export type HomeBoardList = { name: string; count: number; cards: string[] };
+
 export type HomeBoard = {
   id: string;
   name: string;
   accent: string;
+  /** The board's first lists with their first card titles, for Home's board thumbnail (migration 8). */
+  lists?: HomeBoardList[];
 };
 
 export type OutreachHomeStats = {
@@ -38,7 +42,8 @@ export type OutreachHomeStats = {
 export type HomePayload = {
   displayName: string;
   boards: HomeBoard[];
-  projects: AdminProject[];
+  /** Active dashboards projects, newest first: Home shows their names as links. */
+  projects: HomeProject[];
   campaigns: Campaign[];
   outreachStats: OutreachHomeStats;
   /** A section whose read timed out. An empty list here is a failed load, not "nothing yet". */
@@ -75,9 +80,9 @@ export async function loadHome(userId: string, email: string): Promise<HomePaylo
   const unavailable: NonNullable<HomePayload['unavailable']> = {};
   const [boards, projects, campaigns, displayName, weekStats] = await Promise.all([
     listHomeBoards(userId, unavailable),
-    getAdminProjects().catch((error: unknown) => {
+    listActiveProjects().catch((error: unknown) => {
       if (isDbConnectTimeout(error)) unavailable.projects = true;
-      return [] as AdminProject[];
+      return [] as HomeProject[];
     }),
     listCampaigns(userId).catch((error: unknown) => {
       if (isDbConnectTimeout(error)) unavailable.campaigns = true;
@@ -93,7 +98,7 @@ export async function loadHome(userId: string, email: string): Promise<HomePaylo
   const payload = {
     displayName,
     boards,
-    projects: projects.filter((project) => project.status === 'ACTIVE'),
+    projects,
     campaigns: activeCampaigns,
     outreachStats,
     unavailable,
@@ -108,6 +113,17 @@ export async function loadHome(userId: string, email: string): Promise<HomePaylo
     unavailable: payload.unavailable,
   });
   return payload;
+}
+
+/**
+ * Home only links active projects by name. The admin list's query reads every column (readme, about text...) of
+ * every project plus a per-project subquery; this reads two columns of the active ones, in the same order.
+ */
+async function listActiveProjects(): Promise<HomeProject[]> {
+  const { rows } = await dbQuery<HomeProject>(
+    `SELECT id, name FROM dashboards.projects WHERE status = 'ACTIVE' ORDER BY created_at DESC`,
+  );
+  return rows;
 }
 
 async function loadDisplayName(userId: string, email: string): Promise<string> {
@@ -142,8 +158,21 @@ async function listHomeBoards(
       id: string;
       name: string;
       background: string | null;
+      lists: HomeBoardList[] | null;
     }>(
-      `SELECT b.id, b.name, b.background
+      `SELECT b.id, b.name, b.background,
+              (SELECT json_agg(l ORDER BY l.position)
+                 FROM (
+                   SELECT bl.position, bl.name,
+                          (SELECT count(*)::int FROM boards.cards c WHERE c.list_id = bl.id AND COALESCE(c.archived, false) = false) AS count,
+                          COALESCE((SELECT json_agg(c2.title ORDER BY c2.position)
+                                      FROM (SELECT c.title, c.position FROM boards.cards c
+                                             WHERE c.list_id = bl.id AND COALESCE(c.archived, false) = false
+                                             ORDER BY c.position LIMIT 3) c2), '[]'::json) AS cards
+                     FROM boards.lists bl
+                    WHERE bl.board_id = b.id AND COALESCE(bl.archived, false) = false
+                    ORDER BY bl.position LIMIT 4
+                 ) l) AS lists
          FROM boards.boards b
         WHERE COALESCE(b.archived, false) = false
           AND (
@@ -163,6 +192,7 @@ async function listHomeBoards(
       id: row.id,
       name: row.name,
       accent: row.background ?? '#FF5E1A',
+      lists: (row.lists ?? []).map((l) => ({ name: l.name, count: l.count, cards: l.cards ?? [] })),
     }));
   } catch (error) {
     if (isDbConnectTimeout(error)) unavailable.boards = true;

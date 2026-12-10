@@ -76,7 +76,7 @@ export function MetricChart({ history, options, initial, accent }: { history: Me
           <span className="sh-chart__key" style={{ background: accent }} aria-hidden="true" />This post
           {lastTypical ? <><span className="sh-chart__key sh-chart__key--typical" aria-hidden="true" />Typical for its type</> : null}
         </span>
-        {usable.length > 1 ? <Menu label="Metric" value={key} options={usable.map((o) => ({ value: o.key, label: o.label }))} onSelect={setKey} /> : null}
+        {usable.length > 1 ? <Menu label="Metric" trigger="hx-btn hx-btn--sm" value={key} options={usable.map((o) => ({ value: o.key, label: o.label }))} onSelect={setKey} /> : null}
       </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}

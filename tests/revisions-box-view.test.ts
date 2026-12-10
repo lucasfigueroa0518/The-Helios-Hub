@@ -114,7 +114,7 @@ test('paused at the ceiling: the note, the notification line, and Keep going nee
   const empty = view([row({ status: 'paused_at_ceiling', note, ceilingUsd: 1.5 })]);
   assert.match(empty, /data-state="paused-ceiling"/);
   assert.match(empty, /A notification was sent\./);
-  assert.match(empty, /<button type="button" class="sh-btn sh-btn--primary" disabled="">Keep going<\/button>/);
+  assert.match(empty, /<button type="button" class="hx-btn hx-btn--primary" disabled="">Keep going<\/button>/);
   const typed = view([row({ status: 'paused_at_ceiling', note, ceilingUsd: 1.5 })], { amount: '3' });
   assert.match(typed, />Keep going, up to \$3\.00<\/button>/);
   const zero = view([row({ status: 'paused_at_ceiling', note, ceilingUsd: 1.5 })], { amount: '0' });
@@ -172,12 +172,12 @@ test('keep going at the ceiling says why a too-small amount can\'t be used', () 
   const note = 'Paused at the $1.50 ceiling for carousels after spending $1.52. Nothing was changed; you can keep going.';
   const html = view([row({ status: 'paused_at_ceiling', note, ceilingUsd: 1.5 })], { amount: '1.5' });
   assert.match(html, /more than \$1\.50/);
-  assert.match(html, /<button type="button" class="sh-btn sh-btn--primary" disabled="">/);
+  assert.match(html, /<button type="button" class="hx-btn hx-btn--primary" disabled="">/);
 });
 
 test('keep going after an earlier allowance refuses an amount at or below it', () => {
   const note = 'Paused at the $3.00 ceiling for carousels after spending $3.02. Nothing was changed; you can keep going.';
   const html = view([row({ status: 'paused_at_ceiling', note, ceilingUsd: 1.5, overrideUsd: 3 })], { amount: '2.50' });
   assert.match(html, /Allow more than \$3\.00/);
-  assert.match(html, /<button type="button" class="sh-btn sh-btn--primary" disabled="">/);
+  assert.match(html, /<button type="button" class="hx-btn hx-btn--primary" disabled="">/);
 });

@@ -1,6 +1,8 @@
+import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 
-import { CopyBrief } from '@/components/social-hub/health/ProblemsList';
+import { CopyBrief } from '@/components/social-hub/health/CopyBrief';
+import { hue, ToneWord } from '@/components/social-hub/health/hx';
 import { Breadcrumbs } from '@/components/social-hub/nav/Breadcrumbs';
 import { PageHead } from '@/components/social-hub/ui/PageHead';
 import { REASON_LABEL, stageLabel } from '@/lib/social-hub/health/reasons';
@@ -23,7 +25,7 @@ export function NightDetail({ report, history, base }: { report: StoredReport; h
   const seen = nightRecurrence(report.night, history.some((h) => h.night === report.night) ? history : [...history, report]);
   const v = report.verdict;
   return (
-    <div className="sh-ops">
+    <div className="hx sh-ops">
       <Breadcrumbs crumbs={crumbsFor(base, `${base}/health/night/${report.night}`)} />
       <PageHead
         title={`Night of ${eyebrowDay(report.night)}`}
@@ -37,11 +39,12 @@ export function NightDetail({ report, history, base }: { report: StoredReport; h
         const broken = r.funnel.find((step) => r.failures.some((f) => f.stage === step.stage && f.severity === 'failed'))?.stage
           ?? r.funnel.find((step) => r.failures.some((f) => f.stage === step.stage))?.stage;
         return (
-          <section key={info.id} className="sh-ops-panel sh-ops-type" aria-labelledby={`n-${info.id}`}>
-            <div className="sh-ops-type__head">
-              <h2 id={`n-${info.id}`}><i className="sh-ops-mark" style={{ background: `var(${info.colorVar})` }} aria-hidden />{info.label}</h2>
-              <span className={`sh-ops-pill is-${tone}`}>{WORD[tone]}</span>
-            </div>
+          <section key={info.id} className="hx-panel sh-ops-type" aria-labelledby={`n-${info.id}`}>
+            <header className="hx-panel__head">
+              <h2 id={`n-${info.id}`} className="hx-section-title sh-ops-typename"><span className="hx-mark" style={hue(info.id)}><i aria-hidden="true" />{info.label}</span></h2>
+              <ToneWord tone={tone}>{WORD[tone]}</ToneWord>
+            </header>
+            <div className="hx-panel__body">
             {t?.cause ? <p className="sh-ops-meta">{t.cause}</p> : null}
             {t?.checks.length ? (
               <dl className="sh-ops-checks">
@@ -54,13 +57,14 @@ export function NightDetail({ report, history, base }: { report: StoredReport; h
               </dl>
             ) : null}
             {r.funnel.length > 0 && (
-              <ol className="sh-ops-funnel" aria-label="Funnel">
-                {r.funnel.map((step) => (
-                  <li key={step.stage} className={step.stage === broken ? 'is-failed' : undefined}>
-                    {stageLabel(step.stage)} <b>{step.in} → {step.out}</b>
-                  </li>
+              <p className="sh-ops-funnel" aria-label="Funnel">
+                {r.funnel.map((step, i) => (
+                  <span key={step.stage}>
+                    {i > 0 ? <span aria-hidden="true"> · </span> : null}
+                    <span className={step.stage === broken ? 'is-failed' : undefined}>{stageLabel(step.stage)} <b>{step.in} → {step.out}</b></span>
+                  </span>
                 ))}
-              </ol>
+              </p>
             )}
             {r.failures.length > 0 && (
               <ul className="sh-ops-failures">
@@ -90,8 +94,8 @@ export function NightDetail({ report, history, base }: { report: StoredReport; h
                         </p>
                       ) : null}
                       {f.rawError ? (
-                        <details className="sh-more">
-                          <summary>Raw error</summary>
+                        <details className="sh-ops-more">
+                          <summary>Raw error <ChevronDown aria-hidden="true" /></summary>
                           <pre className="sh-ops-raw">{f.rawError}</pre>
                         </details>
                       ) : null}
@@ -101,6 +105,7 @@ export function NightDetail({ report, history, base }: { report: StoredReport; h
               </ul>
             )}
             {r.reportError ? <p className="sh-ops-meta">Couldn&apos;t read this type&apos;s data: {r.reportError}</p> : null}
+            </div>
           </section>
         );
       })}

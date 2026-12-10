@@ -70,9 +70,16 @@ export function rangeBounds(range: DateRange): { start: Date | null; end: Date }
   return { start: range.from ? nyDayStart(range.from) : null, end: nyDayStart(addDays(range.to, 1)) };
 }
 
+const DAY_LABEL = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/** "Oct 8, 2026" for a New York day key (a day key is already a calendar day, so it is read at noon UTC). */
+function dayLabelOf(day: string | null): string {
+  return day ? DAY_LABEL.format(new Date(`${day}T12:00:00Z`)) : '';
+}
+
 export function rangeLabel(range: DateRange): string {
   if (range.id === 'all') return 'All time';
-  if (range.id === 'custom') return `${range.from} – ${range.to}`;
+  if (range.id === 'custom') return `${dayLabelOf(range.from)} – ${dayLabelOf(range.to)}`;
   return RANGE_OPTIONS.find((r) => r.id === range.id)?.label ?? range.id;
 }
 

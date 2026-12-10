@@ -1,12 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 
 import { clearOldHold } from '@/components/content-type/AiEventsPoolButtons';
 import { GenerateConfirm } from '@/components/content-type/GenerateConfirm';
-import { PoolQueue } from '@/components/content-type/PoolQueue';
 import { postQueue } from '@/components/content-type/queue-post';
 import { useRunProgress } from '@/components/content-type/run-progress';
 import { ownRun, panelRun, runForPost, useTicking } from '@/components/content-type/pool/bits';
@@ -21,13 +21,19 @@ import { TYPE_CONFIG } from '@/lib/content-type/config';
 import type { TypeBenchItem, TypeCard, TypeHubModel } from '@/lib/content-type/model';
 import { madeRowState, seedPoolFull, type PoolRowState } from '@/lib/content-type/pool-rules';
 import { poolBoard, poolMade, poolRowKey, poolRows, poolRunway, poolSlotsPerDay, poolWaiting, type PoolIdeaRow, type PoolPostRow, type PoolRow } from '@/lib/content-type/pool-view';
+import type { DaySpend } from '@/lib/content-type/day-spend';
+import { fetchDaySpend } from '@/lib/content-type/day-spend-client';
+import { hasDaySpend } from '@/lib/content-type/day-spend-types';
 import type { GenerateIdea } from '@/lib/content-type/queue-client';
 import { refreshHubPage } from '@/lib/content-type/refresh-client';
-import { formatUsd } from '@/lib/social-hub/cost';
 import { POOL_CAP } from '@/lib/social-hub/queue';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
 import type { HubIdea, HubPost } from '@/lib/social-hub/types';
 import { displayName } from '@/lib/social-hub/views/format';
+
+// The draggable queue carries dnd-kit (~14 KB gz). It is still server-rendered, so the list paints exactly as before;
+// its code loads as its own chunk instead of blocking the page's first-load JS. Dragging needs a held press, by then it is in.
+const PoolQueue = dynamic(() => import('@/components/content-type/PoolQueue').then((m) => m.PoolQueue));
 
 /**
  * The pool screen (pool UI contract §5, mock docs/superpowers/specs/mocks/2026-11-15-pool-screen.html): the header
@@ -40,8 +46,8 @@ import { displayName } from '@/lib/social-hub/views/format';
  * (queue-post.ts, PoolQueue), Make it through the make function the page hands in. Archive takes effect on screen at
  * once and is written when its 5-second Undo runs out (the queue has no unarchive), so Undo is real.
  *
- * Styles: components/content-type/pool/pool.css, imported by the pages that draw it (ContentTypePage, the reels page,
- * the preview), so this file stays importable where CSS is not (the page tests).
+ * Styles: components/content-type/type-base.css (type pages, the preview) or app/reels/reels-page.css (/reels), imported
+ * by the pages that draw it, so this file stays importable where CSS is not (the page tests).
  */
 
 const UNDO_MS = 5000;
@@ -123,6 +129,17 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   const [leaving, setLeaving] = useState<string | null>(null);
   const [making, setMaking] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Today's spend for the Make it card. Read only when the card opens, never on page load (perf budgets):
+  // the sum over cost events is not something every visit should wait for.
+  const [daySpend, setDaySpend] = useState<DaySpend | null>(null);
+  const spendOpen = confirming != null && hasDaySpend(model.vertical);
+  useEffect(() => {
+    if (!spendOpen) return undefined;
+    const controller = new AbortController();
+    setDaySpend(null);
+    fetchDaySpend(model.vertical, controller.signal).then(setDaySpend).catch(() => undefined);
+    return () => controller.abort();
+  }, [spendOpen, confirming, model.vertical]);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [ask, setAsk] = useState<Ask>(null);
@@ -314,9 +331,6 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   }
 
   const costUsd = data?.costPerPostMicros != null ? data.costPerPostMicros / 1e6 : null;
-  const costText = data?.costPerPostMicros != null
-    ? `Make this now? It spends about ${formatUsd(data.costPerPostMicros)}; the day’s spend cap still applies.`
-    : `Make this now? It makes live model calls for this one ${noun.one}; the day’s spend cap still applies.`;
 
   // ── Panels ──
   const ticking = open != null && live.some((item) => item.state !== 'failed');
@@ -331,6 +345,19 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
     for (const list of Object.values(model.versions)) for (const c of list) add(c);
     return map;
   }, [cards, model]);
+  // A post's own address lands here with `?post=<id>` (migration 3, lib/social-hub/views/post-landing.ts):
+  // open its side panel once, and take the parameter off the address.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current) return;
+    landed.current = true;
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get('post');
+    if (!id) return;
+    url.searchParams.delete('post');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
+    if (allCards.has(id)) setOpen({ kind: 'post', id });
+  }, [allCards]);
   const cardRecord = useMemo(() => Object.fromEntries(allCards), [allCards]);
   const ideaOf = (post: HubPost): HubIdea | null => {
     const ref = post.idea?.id;
@@ -487,7 +514,9 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
                       moves={moves}
                       readOnly={readOnly}
                       confirming={confirming === id}
-                      costText={costText}
+                      cost={costUsd}
+                      daySpend={daySpend}
+                      unknownCost={`Live model calls for this one ${noun.one}`}
                       busy={busy === id}
                       flash={flashes[id]}
                       pop={pops[id] === true}
@@ -546,8 +575,6 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
           idea={ideaOf(shownPost.post)}
           run={runForPost(shownPost.post, model.bench.map((b) => b.idea), live)}
           now={tick}
-          fullPostBase={fullPostBase}
-          fromPath={fromPath}
           readOnly={readOnly}
           extras={postExtras?.(shownPost.post)}
           onClose={closePanel}
