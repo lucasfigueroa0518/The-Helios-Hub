@@ -1,6 +1,7 @@
 import '@/app/reels/reels.css';
 import { redirect } from 'next/navigation';
 
+import { labRoute } from '@/lib/reel-ai-drama/production/routes';
 import { getSession } from '@/lib/session';
 
 import { ReelAiDramaLab } from './reel-ai-drama-lab';
@@ -13,5 +14,10 @@ export const metadata = { title: 'Reel AI Drama lab', robots: { index: false, fo
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   if (process.env.NODE_ENV !== 'development' && !(await getSession())) redirect('/');
   const { tab } = await searchParams;
-  return <ReelAiDramaLab initialTab={tab} />;
+  // The first data starts here with the page, through the same handler GET /api/reel-ai-drama/lab uses.
+  // If it fails, the lab fetches as before.
+  const initial = await labRoute()
+    .then((res) => (res.ok ? (res.json() as Promise<unknown>) : null))
+    .catch(() => null);
+  return <ReelAiDramaLab initialTab={tab} initial={initial} />;
 }
