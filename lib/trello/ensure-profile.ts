@@ -14,6 +14,12 @@ function splitDisplayName(displayName: string, email: string): { first: string; 
 
 /** Create a Trello profile + personal workspace on first visit, then join Helios Group. */
 export async function ensureTrelloProfile(userId: string, email: string): Promise<void> {
+  // Independent: run together. The usual visit (profile exists) is one round trip each, side by side,
+  // instead of three in a row (profile check, then the shared workspace look-up, then its insert).
+  await Promise.all([ensureOwnProfile(userId, email), ensureSharedWorkspaceMembership(userId)]);
+}
+
+async function ensureOwnProfile(userId: string, email: string): Promise<void> {
   const existing = await dbQuery<{ id: string }>(
     'SELECT id FROM boards.user_profiles WHERE user_id = $1 LIMIT 1',
     [userId],
@@ -55,21 +61,18 @@ export async function ensureTrelloProfile(userId: string, email: string): Promis
       }
     });
   }
-
-  await ensureSharedWorkspaceMembership(userId);
 }
 
 /** Every Hub user belongs to the shared Helios Group workspace when it exists. */
 export async function ensureSharedWorkspaceMembership(userId: string): Promise<void> {
-  const workspace = await dbQuery<{ id: string }>(
-    `SELECT id FROM boards.workspaces WHERE lower(name) = lower($1) LIMIT 1`,
-    [SHARED_WORKSPACE_NAME],
-  );
-  if (!workspace.rows[0]) return;
+  // One statement: no row is inserted when the workspace doesn't exist.
   await dbQuery(
     `INSERT INTO boards.workspace_members (workspace_id, user_id, role)
-     VALUES ($1, $2, 'member')
+     SELECT w.id, $2, 'member'
+       FROM boards.workspaces w
+      WHERE lower(w.name) = lower($1)
+      LIMIT 1
      ON CONFLICT (workspace_id, user_id) DO NOTHING`,
-    [workspace.rows[0].id, userId],
+    [SHARED_WORKSPACE_NAME, userId],
   );
 }
