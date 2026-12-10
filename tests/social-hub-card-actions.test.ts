@@ -121,3 +121,14 @@ for (const vertical of ['carousels', 'reels'] as const) {
     assert.ok(!actionsFor(post, { quota: null, typicalCostLabel: null }).some((p) => p.kind === 'post' && (p.action === 'place' || p.action === 'reject')));
   });
 }
+
+test('a scheduled Explainer or AI Drama reel still waiting on approval gets Approve, and keeps its slot', () => {
+  const base = find((p) => p.vertical === 'explainers');
+  for (const vertical of ['explainers', 'reel_ai_drama'] as const) {
+    const post: HubPost = { ...base, vertical, status: 'scheduled', refs: { ...base.refs, jobId: 'job-1' }, approval: { ...base.approval, required: true, approvedAt: null, note: null } };
+    const approve = actionsFor(post, { quota: null, typicalCostLabel: null }).find((p) => p.kind === 'post' && p.action === 'approveContent');
+    assert.ok(approve, vertical);
+    const approved: HubPost = { ...post, approval: { ...post.approval, approvedAt: '2026-10-09T12:00:00Z' } };
+    assert.ok(!actionsFor(approved, { quota: null, typicalCostLabel: null }).some((p) => p.kind === 'post' && p.action === 'approveContent'));
+  }
+});

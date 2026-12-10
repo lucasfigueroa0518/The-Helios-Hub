@@ -248,8 +248,10 @@ export function actionsFor(post: HubPost, ctx: { quota: Quota | null; typicalCos
           confirm: 'It won’t post, and its slot opens for something else.',
         });
   }
-  if ((post.vertical === 'explainers' || post.vertical === 'reel_ai_drama' || isStoryVertical(post.vertical)) && post.status === 'ready' && !post.approval.approvedAt) {
-    const byJob = post.vertical === 'explainers' || post.vertical === 'reel_ai_drama';
+  const byJob = post.vertical === 'explainers' || post.vertical === 'reel_ai_drama';
+  // A scheduled reel still waiting on approval (Approval mode) is approved where it is: approve keeps its slot (2026-12-10).
+  const waitingSlot = byJob && post.status === 'scheduled' && post.approval.required && !rejected;
+  if ((byJob || isStoryVertical(post.vertical)) && (post.status === 'ready' || waitingSlot) && !post.approval.approvedAt) {
     const ref = byJob ? post.refs.jobId : post.refs.setId;
     plans.push({
       kind: 'post', action: 'approveContent', label: 'Approve', endpoint: '/api/social-hub/actions/approve-content',
