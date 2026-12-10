@@ -52,11 +52,12 @@ const STAGES: Record<string, string> = { lfd: 'Running Last Few Days', tags: 'Ta
 const FACTOR_LABELS: Record<string, string> = { irony: 'Built-in irony', launch: 'Product launch', tension: 'Irony or a launch', numberStory: 'The point is a number', shortHeadline: 'Headline ≤ 70 characters', conflict: 'Two parties in conflict' };
 const live = (s: { status: string }) => s.status === 'requested' || s.status === 'running';
 
-export function LfdLab() {
+export function LfdLab({ initial = null }: { initial?: { sims: unknown[]; estimateUsd: number } | null }) {
   const [tab, setTab] = useState<'sims' | 'stats'>('sims');
-  const [sims, setSims] = useState<Sim[]>([]);
-  const [estimate, setEstimate] = useState(1);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [sims, setSims] = useState<Sim[]>((initial?.sims as Sim[] | undefined) ?? []);
+  const [estimate, setEstimate] = useState(initial?.estimateUsd ?? 1);
+  const [openId, setOpenId] = useState<string | null>((initial?.sims[0] as Sim | undefined)?.id ?? null);
+  const skipFirstLoad = useRef(initial !== null);
   const [detail, setDetail] = useState<SimDetail | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -70,6 +71,7 @@ export function LfdLab() {
   const loadDetail = useCallback(async (id: string) => setDetail(await api<SimDetail>(`/api/memes/lfd-sims/${id}`)), []);
 
   useEffect(() => {
+    if (skipFirstLoad.current) { skipFirstLoad.current = false; return; }
     loadSims().catch((e) => setErr(String(e)));
   }, [loadSims]);
   useEffect(() => {
