@@ -7,7 +7,30 @@
  * The risers a reel may play, by library id. Empty = not chosen yet: the library's riser menu stands (kit/sound.mjs bank
  * risers plus the capped drop-in menu). Lucas picks the set; until then RISER_SHORTLIST_PROPOSED is only a proposal.
  */
-export const RISER_SHORTLIST: readonly string[] = [];
+/** Approved by Lucas 2026-12-10: all 12 proposed risers, plus 8 short ones (about 1-1.6 s) for quick builds. */
+export const RISER_SHORTLIST: readonly string[] = [
+  'pixabay/riser',
+  'inbox/risers-sound-fx/cinematic-riser',
+  'inbox/risers-sound-fx/cinematic-riser-fast',
+  'inbox/risers-sound-fx/cinematic-slow-build-riser',
+  'inbox/risers-sound-fx/low-cinematic-riser',
+  'inbox/risers-sound-fx/straight-cinematic-riser',
+  'inbox/risers-sound-fx/intense-short-riser',
+  'inbox/risers-sound-fx/bass-riser',
+  'inbox/risers-sound-fx/deep-sci-fi-riser',
+  'inbox/risers-sound-fx/string-riser',
+  'inbox/risers-sound-fx/reverse-riser',
+  'inbox/ultimate-whooshes-sound-fx/whoosh-cinematic-tension',
+  // Short builds, for tight gaps before a hit.
+  'inbox/risers-sound-fx/short-fast-riser',
+  'inbox/risers-sound-fx/short-fast-standard-riser',
+  'inbox/risers-sound-fx/transition-riser',
+  'inbox/risers-sound-fx/fast-deep-riser',
+  'inbox/risers-sound-fx/subtle-riser',
+  'inbox/risers-sound-fx/sweep-riser',
+  'inbox/risers-sound-fx/deep-whoosh-riser',
+  'inbox/risers-sound-fx/short-riser',
+];
 
 /** Proposed 2026-12-10 from the measured catalog (crest 1.6–4.4 s, cinematic, dark or tense); awaits Lucas's ear. */
 export const RISER_SHORTLIST_PROPOSED: readonly string[] = [
