@@ -21,12 +21,13 @@ export const metadata = {
  * keeps the short list (TAB_KEYS); the tab's State owns auto-render and the Calendar owns how many a day.
  */
 export default async function ExplainersAdvancedSettingsPage() {
-  const session = await getSession();
-  if (!session) redirect('/');
-
-  const loaded = await explainersDb()
+  // Started with the session check (not after it); nothing renders until the session passes.
+  const loading = explainersDb()
     .then(loadSettingsView)
     .catch((error) => ({ error: error instanceof Error ? error.message : String(error) }));
+  const session = await getSession();
+  if (!session) redirect('/');
+  const loaded = await loading;
 
   return (
     <div className="rh">
