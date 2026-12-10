@@ -4,9 +4,9 @@
  */
 import posted from './posted-posts.json';
 
-export const LAB_POST_TYPES = ['Reels', 'Morning Download', 'Explainers', 'Carousels', 'Samples'] as const;
-export type LabPostType = (typeof LAB_POST_TYPES)[number];
-export type LabPost = { id: string; type: LabPostType; date: string; permalink: string | null; caption: string; copy: string };
+import { LAB_POST_TYPES, postTitle, type LabPost, type LabPostType } from './post-types';
+
+export { LAB_POST_TYPES, postTitle, type LabPost, type LabPostType };
 
 /** An explainer's script carries stage directions, and the spoken lines are the indented ones. */
 const spokenLines = (script: string) => script.split('\n').filter((l) => l.startsWith('    ')).map((l) => l.trim()).join('\n');
@@ -23,4 +23,3 @@ export const LAB_POSTS: readonly LabPost[] = [
 ];
 
 export const postsOfType = (type: LabPostType) => LAB_POSTS.filter((p) => p.type === type);
-export const postTitle = (post: LabPost) => post.copy.split('\n')[0]!.slice(0, 90);
