@@ -233,16 +233,16 @@ export function SeoChart({
   // empty ranges.
   if (series.length === 0) {
     return (
-      <div className="seo-chart" ref={containerRef}>
-        <p className="seo-chart__empty">No daily totals in this range yet.</p>
+      <div className="wh-chart" ref={containerRef}>
+        <p className="wh-chart__empty">No daily totals in this range yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="seo-chart" ref={containerRef}>
+    <div className="wh-chart" ref={containerRef}>
       <div
-        className="seo-chart__plot"
+        className="wh-chart__plot"
         tabIndex={0}
         role="group"
         aria-label="Search performance over time. Use the left and right arrow keys to step through days."
@@ -271,8 +271,8 @@ export function SeoChart({
                 x2={width - pad.right}
                 y2={0}
               >
-                <stop offset="0%" className={`seo-chart__stroke-stop--${metric}-soft`} />
-                <stop offset="100%" className={`seo-chart__stroke-stop--${metric}`} />
+                <stop offset="0%" className={`wh-chart__stroke-stop--${metric}-soft`} />
+                <stop offset="100%" className={`wh-chart__stroke-stop--${metric}`} />
               </linearGradient>
             ))}
             {CHART_METRICS.filter((metric) => METRICS[metric].area).map((metric) => (
@@ -290,7 +290,7 @@ export function SeoChart({
                     key={offset}
                     offset={offset}
                     stopOpacity={opacity}
-                    className={`seo-chart__area-stop--${metric}`}
+                    className={`wh-chart__area-stop--${metric}`}
                   />
                 ))}
               </linearGradient>
@@ -303,9 +303,9 @@ export function SeoChart({
               x2={0}
               y2={baseY}
             >
-              <stop offset="0%" className="seo-chart__crosshair-stop" stopOpacity="0" />
-              <stop offset="22%" className="seo-chart__crosshair-stop" stopOpacity="1" />
-              <stop offset="100%" className="seo-chart__crosshair-stop" stopOpacity="1" />
+              <stop offset="0%" className="wh-chart__crosshair-stop" stopOpacity="0" />
+              <stop offset="22%" className="wh-chart__crosshair-stop" stopOpacity="1" />
+              <stop offset="100%" className="wh-chart__crosshair-stop" stopOpacity="1" />
             </linearGradient>
           </defs>
 
@@ -318,12 +318,12 @@ export function SeoChart({
                   x2={width - pad.right}
                   y1={y}
                   y2={y}
-                  className={fraction === 0 ? 'seo-chart__axis' : 'seo-chart__grid'}
+                  className={fraction === 0 ? 'wh-chart__axis' : 'wh-chart__grid'}
                 />
                 <text
                   x={pad.left - 10}
                   y={y + 3}
-                  className={`seo-chart__tick seo-chart__tick--${leftMetric} seo-chart__tick--right`}
+                  className={`wh-chart__tick wh-chart__tick--${leftMetric} wh-chart__tick--right`}
                 >
                   {METRICS[leftMetric].format(valueAt(domains[leftMetric], fraction))}
                 </text>
@@ -331,7 +331,7 @@ export function SeoChart({
                   <text
                     x={width - pad.right + 10}
                     y={y + 3}
-                    className={`seo-chart__tick seo-chart__tick--${rightMetric}`}
+                    className={`wh-chart__tick wh-chart__tick--${rightMetric}`}
                   >
                     {METRICS[rightMetric].format(valueAt(domains[rightMetric], fraction))}
                   </text>
@@ -345,7 +345,7 @@ export function SeoChart({
               key={series[index].date}
               x={xs[index]}
               y={height - 8}
-              className={`seo-chart__tick${order === 0 ? ' seo-chart__tick--left' : ''}${order === tickIndexes.length - 1 ? ' seo-chart__tick--right' : ''}${hover === index ? ' seo-chart__tick--current' : ''}`}
+              className={`wh-chart__tick${order === 0 ? ' wh-chart__tick--left' : ''}${order === tickIndexes.length - 1 ? ' wh-chart__tick--right' : ''}${hover === index ? ' wh-chart__tick--current' : ''}`}
             >
               {shortDate(series[index].date)}
             </text>
@@ -358,7 +358,7 @@ export function SeoChart({
               y1={pad.top}
               y2={baseY}
               stroke={`url(#${uid}-crosshair)`}
-              className="seo-chart__crosshair"
+              className="wh-chart__crosshair"
             />
           )}
 
@@ -373,7 +373,7 @@ export function SeoChart({
             return (
               <g
                 key={metric}
-                className={`seo-chart__series${enabled[metric] ? '' : ' seo-chart__series--off'}`}
+                className={`wh-chart__series${enabled[metric] ? '' : ' wh-chart__series--off'}`}
                 style={{ transformOrigin: `0px ${baseY}px` }}
               >
                 {METRICS[metric].area && shape.area && (
@@ -384,22 +384,22 @@ export function SeoChart({
                   fill="none"
                   stroke={`url(#${uid}-stroke-${metric})`}
                   vectorEffect="non-scaling-stroke"
-                  className="seo-chart__line"
+                  className="wh-chart__line"
                 />
-                <path d={endDot} vectorEffect="non-scaling-stroke" className="seo-chart__end-halo" />
+                <path d={endDot} vectorEffect="non-scaling-stroke" className="wh-chart__end-halo" />
                 <path
                   d={endDot}
                   vectorEffect="non-scaling-stroke"
-                  className={`seo-chart__end-dot seo-chart__end-dot--${metric}`}
+                  className={`wh-chart__end-dot wh-chart__end-dot--${metric}`}
                 />
               </g>
             );
           })}
 
           {hovered && activeMetrics.map((metric) => (
-            <g key={metric} className={`seo-chart__marker seo-chart__marker--${metric}`}>
-              <circle cx={xs[hover as number]} cy={shapes[metric].ys[hover as number]} r="8" className="seo-chart__marker-halo" />
-              <circle cx={xs[hover as number]} cy={shapes[metric].ys[hover as number]} r="3.5" className="seo-chart__marker-core" />
+            <g key={metric} className={`wh-chart__marker wh-chart__marker--${metric}`}>
+              <circle cx={xs[hover as number]} cy={shapes[metric].ys[hover as number]} r="8" className="wh-chart__marker-halo" />
+              <circle cx={xs[hover as number]} cy={shapes[metric].ys[hover as number]} r="3.5" className="wh-chart__marker-core" />
             </g>
           ))}
 
@@ -408,16 +408,16 @@ export function SeoChart({
             y={0}
             width={width}
             height={height}
-            className="seo-chart__hit"
+            className="wh-chart__hit"
           />
         </svg>
 
         {hovered && (
-          <div className="seo-chart__tooltip" style={{ left: `${tooltipX}px` }} role="status">
-            <div className="seo-chart__tooltip-date">{longDate(hovered.date)}</div>
-            <dl className="seo-chart__tooltip-rows">
+          <div className="wh-chart__tooltip" style={{ left: `${tooltipX}px` }} role="status">
+            <div className="wh-chart__tooltip-date">{longDate(hovered.date)}</div>
+            <dl className="wh-chart__tooltip-rows">
               {activeMetrics.map((metric) => (
-                <div key={metric} className={`seo-chart__tooltip-row seo-chart__tooltip-row--${metric}`}>
+                <div key={metric} className={`wh-chart__tooltip-row wh-chart__tooltip-row--${metric}`}>
                   <dt>
                     <i aria-hidden="true" />
                     {METRICS[metric].label}
