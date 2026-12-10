@@ -92,5 +92,9 @@ qualitative reading of research output as acceptance.
   Carousels, Explainers, IG Stories) run on `helios-social-worker` instead:
   redeploy with `./scripts/gcp/deploy-social-worker.sh` (clock and contract:
   `docs/social-overnight.md`).
+- **Capability and look notes:** every making tool has a `capability.ts` beside its code, and
+  every pillar with its own look has a `<name>.look.ts` (registry `lib/capabilities/`). Changing what a
+  tool can make, how well, or its limits, or what a look is, what marks it or what breaks it,
+  means updating its note in the same change; a new tool or look gets a note. A hook reminds you.
 - **Prompt caching:** Prefer cache hits over paying full input on every lead.
   See the standing rule above and `docs/prompt-caching.md`.

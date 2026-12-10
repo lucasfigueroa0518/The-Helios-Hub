@@ -1,0 +1,577 @@
+<title>Wild Card System Map v2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a left-to-right night conveyor (sources → trend → ideator → making), shared inputs below, a slide-in detail panel. */
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --sunk: #e9ebef;
+  --ink: #15171c;
+  --muted: #5b6270;
+  --line: #d3d7de;
+  --accent: #d9581a;
+  --accent-soft: #fbe5d8;
+  --live: #2c7a4b;
+  --live-soft: #dcefe3;
+  --shadow: 0 1px 2px rgba(21, 23, 28, .06), 0 8px 24px rgba(21, 23, 28, .08);
+  --display: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111317; --surface: #191c22; --sunk: #20242b; --ink: #e9ebef; --muted: #9aa1ad; --line: #30353e;
+    --accent: #f07a3a; --accent-soft: #3a2316; --live: #55b880; --live-soft: #17301f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111317; --surface: #191c22; --sunk: #20242b; --ink: #e9ebef; --muted: #9aa1ad; --line: #30353e;
+  --accent: #f07a3a; --accent-soft: #3a2316; --live: #55b880; --live-soft: #17301f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -.01em; }
+h1 { font-size: clamp(26px, 3.2vw, 36px); font-weight: 700; }
+h2 { font-size: 19px; font-weight: 650; }
+.eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--muted); max-width: 68ch; margin: 6px 0 0; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* header */
+.top { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: end; justify-content: space-between; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.seg { display: inline-flex; background: var(--sunk); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; cursor: pointer; font-weight: 550; font-size: 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* status dots */
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+.dot.live { background: var(--live); }
+.dot.built { border: 2px solid var(--live); }
+.dot.planned { border: 1.5px dashed var(--muted); }
+.dot.later { background: var(--line); }
+
+/* night banner */
+.banner { display: none; background: var(--accent-soft); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; }
+body.night .banner { display: block; }
+.banner b { font-weight: 650; }
+.banner .num { font-family: var(--mono); font-size: 13.5px; }
+
+/* diagram */
+.diagram-wrap { overflow-x: auto; }
+.diagram { display: grid; grid-template-columns: minmax(190px, 1fr) 70px minmax(220px, 1.15fr) 70px minmax(220px, 1.1fr) 70px minmax(200px, 1fr); align-items: start; }
+.stage { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stage-head { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 4px; border-bottom: 2px solid var(--ink); }
+.stage-head h2 { font-size: 17px; }
+.stage-head .note { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.steps { display: flex; flex-direction: column; gap: 12px; }
+.step { position: relative; text-align: left; width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px 11px; cursor: pointer; display: grid; grid-template-columns: auto 1fr; column-gap: 9px; row-gap: 2px; transition: border-color .15s, opacity .15s, box-shadow .15s, transform .15s; }
+.step:hover { border-color: var(--muted); }
+.steps > .step + .step::before { content: ""; position: absolute; top: -13px; left: 16px; height: 12px; border-left: 1.5px solid var(--line); }
+.step .dot { margin-top: 6px; grid-row: 1 / span 2; }
+.step .t { font-weight: 650; font-size: 14.5px; line-height: 1.3; }
+.step .s { grid-column: 2; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.step .meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; }
+.chip { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--sunk); color: var(--muted); white-space: nowrap; }
+.chip.ai { background: var(--accent-soft); color: var(--ink); }
+.count { display: none; font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--ink); background: var(--live-soft); padding: 2px 7px; border-radius: 6px; }
+body.night .count { display: inline-block; }
+.step.planned { border-style: dashed; background: transparent; }
+.step.later { border-style: dotted; background: transparent; opacity: .8; }
+.step.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.step.r-read { border-color: var(--accent); }
+.step.r-write { border-color: var(--accent); background: var(--accent-soft); }
+.has-sel .step:not(.sel):not(.r-read):not(.r-write) { opacity: .38; }
+
+.hand { align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; text-align: center; }
+.hand svg { width: 52px; height: 14px; color: var(--muted); }
+.hand .ht { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+.hand .hn { display: none; font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--ink); }
+body.night .hand .ht { display: none; }
+body.night .hand .hn { display: block; }
+
+/* you row */
+.you { display: flex; flex-direction: column; gap: 10px; }
+.you .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.you .steps > .step + .step::before { display: none; }
+
+/* inputs */
+.inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.igroup { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.igroup h3 { font-size: 13px; font-family: var(--mono); font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ilist { display: flex; flex-direction: column; gap: 6px; }
+.inp { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; transition: border-color .15s, opacity .15s; }
+.inp:hover { border-color: var(--muted); }
+.inp .t { font-weight: 600; font-size: 13.5px; }
+.inp .s { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.inp.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.inp.r-read { border-color: var(--accent); }
+.inp.r-write { border-color: var(--accent); background: var(--accent-soft); }
+.has-sel .inp:not(.sel):not(.r-read):not(.r-write) { opacity: .38; }
+.keyline { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.keyline i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; border: 1.5px solid var(--accent); vertical-align: -1px; margin-right: 5px; }
+.keyline i.w { background: var(--accent-soft); }
+
+/* lower sections */
+.lower { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.funnel { display: flex; flex-direction: column; gap: 5px; }
+.frow { display: grid; grid-template-columns: 158px minmax(0, 1fr) 56px; gap: 10px; align-items: center; font-size: 13px; }
+.frow .fl { color: var(--muted); text-align: right; }
+.frow .bar { height: 14px; background: var(--sunk); border-radius: 4px; overflow: hidden; }
+.frow .bar span { display: block; height: 100%; background: var(--live); border-radius: 4px; }
+.frow.ideator .bar span { background: var(--accent); }
+.frow .fn { font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; }
+.small { font-size: 12.5px; color: var(--muted); margin: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.n { font-family: var(--mono); font-size: 12.5px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 650; border-bottom: 0; }
+details.decisions { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+details.decisions summary { cursor: pointer; font-family: var(--display); font-weight: 650; font-size: 16px; }
+details.decisions ol { margin: 12px 0 0; padding-left: 26px; columns: 2 360px; column-gap: 32px; font-size: 13.5px; }
+details.decisions li { break-inside: avoid; margin-bottom: 6px; }
+details.decisions li b { font-weight: 600; }
+
+/* panel */
+.panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 94vw); background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow); transform: translateX(105%); transition: transform .22s ease; z-index: 20; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.panel.open { transform: translateX(0); }
+.panel-inner { overflow-y: auto; padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 14px; }
+.panel-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.close { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; flex: none; font-size: 18px; line-height: 1; }
+.panel h2 { font-size: 22px; }
+.panel .sub { color: var(--muted); font-size: 13.5px; margin: 2px 0 0; }
+.pchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pchips .chip { font-size: 11.5px; padding: 3px 8px; display: inline-flex; gap: 6px; align-items: center; }
+.nightbox { background: var(--live-soft); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; }
+.nightbox .eyebrow { color: var(--ink); opacity: .7; margin-bottom: 2px; }
+.psec h3 { font-size: 12px; font-family: var(--mono); font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.psec ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+.psec .q { font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; }
+.links button { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 3px 8px; font-size: 12.5px; cursor: pointer; }
+.links button:hover { border-color: var(--accent); }
+.files { font-family: var(--mono); font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+
+@media (max-width: 1180px) {
+  .diagram { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .steps > .step + .step::before { display: none; }
+  .hand { flex-direction: row; padding: 6px 0; }
+  .hand svg { transform: rotate(90deg); width: 30px; }
+  .you .steps { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .lower { grid-template-columns: minmax(0, 1fr); }
+  .inputs { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+}
+@media (max-width: 640px) {
+  .panel { top: auto; left: 0; width: 100%; max-height: 80vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; transform: translateY(105%); padding-left: env(safe-area-inset-left, 0px); }
+  .panel.open { transform: translateY(0); }
+  .frow { grid-template-columns: 110px minmax(0, 1fr) 46px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap" id="app">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Helios · Wild Card content agent</div>
+      <h1>Wild Card System Map v2</h1>
+      <p class="lede">How one original Instagram post a night gets made: outside posts teach it how to say things, the hub and the web give it what to say, and you approve what ships. Click any step or input to see what it reads, what it decides and what is still open.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="View">
+        <button type="button" id="v-how" aria-pressed="true">How it works</button>
+        <button type="button" id="v-night" aria-pressed="false">Night of 12-04</button>
+      </div>
+      <div class="legend" aria-label="Status key">
+        <span><i class="dot live"></i>Live</span>
+        <span><i class="dot built"></i>Built, not run live</span>
+        <span><i class="dot planned"></i>Not built</span>
+        <span><i class="dot later"></i>Later</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="banner" role="status">
+    <b>Night of 12-04, the first full live night.</b>
+    <span class="num">1,610</span> new posts → <span class="num">50</span> judged → <span class="num">10</span> cards in the pool → <span class="num">4</span> pitches → <span class="num">1</span> brief, "Spot the mistakes in a land-area infographic". The ideator cost <span class="num">$0.56</span>; the post itself isn't made yet because the generator isn't built.
+  </div>
+
+  <section aria-label="The nightly flow">
+    <div class="diagram-wrap"><div class="diagram" id="diagram"></div></div>
+  </section>
+
+  <section class="you" aria-label="Where you come in">
+    <div class="stage-head"><h2>Where you come in</h2><span class="note">Your topics, your thumbs, your photos and takes, and later our own results</span></div>
+    <div class="steps" id="you"></div>
+  </section>
+
+  <section aria-label="Inputs and stores" style="display:flex;flex-direction:column;gap:12px">
+    <div class="stage-head"><h2>What the steps read and write</h2><span class="note">Select a step to light up what it uses, or an input to see who uses it</span></div>
+    <div class="keyline"><span><i></i>Reads it</span><span><i class="w"></i>Writes it</span></div>
+    <div class="inputs" id="inputs"></div>
+  </section>
+
+  <section class="lower">
+    <div class="card">
+      <div><div class="eyebrow">Night of 12-04</div><h2>From 1,624 posts to 1 brief</h2></div>
+      <div class="funnel" id="funnel"></div>
+      <p class="small">Bar length is on a log scale so the last steps stay visible. Green steps are the Trend &amp; Strategy node; orange steps are the ideator.</p>
+    </div>
+    <div class="card">
+      <div><div class="eyebrow">Money</div><h2>What a night costs</h2></div>
+      <table>
+        <thead><tr><th>Step</th><th>12-04, measured</th><th style="text-align:right">Cost</th></tr></thead>
+        <tbody>
+          <tr><td>Collect</td><td>118 ScrapeCreators credits (about $47 per 25,000)</td><td class="n">≈ $0.22</td></tr>
+          <tr><td>Usability judge</td><td>Haiku on 50 posts</td><td class="n">$0.06</td></tr>
+          <tr><td>Card writer</td><td>Opus cards across the night's re-runs, $0.06–0.09 each. A normal night writes at most 10.</td><td class="n">$1.77</td></tr>
+          <tr><td>Ideator</td><td>Brainstorm $0.25 · critic $0.07 · brief $0.23, with 8 of 10 web searches</td><td class="n">$0.56</td></tr>
+          <tr><td>Post generator</td><td>Not built</td><td class="n">n/a</td></tr>
+          <tr class="total"><td>A normal night, estimated</td><td>Everything before making, with up to 10 new cards</td><td class="n">≈ $0.85–1.75</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Budget: $5 a night all in, making included. A seeded night has its own $5 cap. No live run starts without your go-ahead and a cap.</p>
+    </div>
+  </section>
+
+  <details class="decisions">
+    <summary>The 20 ideator decisions behind this</summary>
+    <ol>
+      <li><b>Ideas start from a card's trick.</b> What the post says can come from anywhere, not only the hub.</li>
+      <li><b>Hub content is read only on demand,</b> through lookups.</li>
+      <li><b>A separate critic picks the idea,</b> not the brainstorm grading its own.</li>
+      <li><b>The brief fixes</b> the idea, format, borrowed trick, hook and CTA. The generator decides the look and the other words.</li>
+      <li><b>The brainstorm sees one line per card</b> and opens full cards only for what it builds on.</li>
+      <li><b>A card's "Borrow, how" draft</b> may be used as it is.</li>
+      <li><b>Overlap check</b> against 14 days of pillar titles.</li>
+      <li><b>At most 10 web searches</b> a night.</li>
+      <li><b>CTA:</b> the one action that fits. Never Helios or a sale.</li>
+      <li><b>The ideator owns the facts.</b></li>
+      <li><b>Seeded nights</b> with their own $5 cap.</li>
+      <li><b>No idea backlog.</b> The card pool does that job.</li>
+      <li><b>The critic is Sonnet.</b></li>
+      <li><b>The critic reads the judge's lenient rule wording</b> and cuts only when certain.</li>
+      <li><b>Certain-only cuts</b> apply to all seven rules.</li>
+      <li><b>Hub lookups are read-only;</b> tests use stand-ins.</li>
+      <li><b>The pool lives in the local trend store</b> for now.</li>
+      <li><b>Opus only on the idea being made:</b> the fact check and brief.</li>
+      <li><b>The ideator sets the exact hook.</b> The brainstorm writes it, Opus sharpens it, the generator uses it as written.</li>
+      <li><b>The brief sees the post's images</b> (from the next night on).</li>
+    </ol>
+  </details>
+</div>
+
+<aside class="panel" id="panel" role="dialog" aria-modal="false" aria-labelledby="p-title" hidden>
+  <div class="panel-inner" id="panel-inner"></div>
+</aside>
+
+<script>
+const STATUS = { live: 'Live', built: 'Built, not run live', planned: 'Not built', later: 'Later' };
+
+const STAGES = [
+  { id: 'sources', t: 'Sources', note: 'Where outside posts come from', st: 'live' },
+  { id: 'trend', t: 'Trend & Strategy', note: 'Live since 12-04', st: 'live' },
+  { id: 'ideator', t: 'Ideator', note: 'First live night 12-04', st: 'live' },
+  { id: 'making', t: 'Making & review', note: 'Not built yet', st: 'planned' },
+];
+const ORDER = {
+  sources: ['watchlist', 'hashtags', 'trending', 'roundups'],
+  trend: ['collect', 'rules', 'score', 'judge', 'rank', 'admit', 'cards'],
+  ideator: ['brainstorm', 'critic', 'brief'],
+  making: ['generator', 'reviewer', 'queue'],
+  you: ['seeded', 'thumbs', 'askus', 'analytics'],
+};
+const HAND = [
+  { t: 'posts, captions, media and comments', n: '1,610 new posts' },
+  { t: 'cards in the pool', n: '10 cards' },
+  { t: 'one brief', n: '1 brief' },
+];
+
+const N = {
+  watchlist: { stage: 'Sources', t: 'Watchlist pages', s: 'Meta Business Discovery · free', st: 'live', model: 'Code', cost: 'Free', night: '54 pages · 54 calls',
+    writes: ['media'],
+    does: ['Pulls the latest 25 posts from each of the 54 pages you picked: AI, tech, science, humor, brands with a voice, builders.', 'Every format: photos, carousels (each slide), videos and reels, with caption, likes, comments and date.'],
+    decided: ['Your 5 love pages get +5 points at scoring.', 'A page with nothing useful for 30 days is dropped and flagged to you.'],
+    files: 'lib/wild-card/trend/sources/meta.ts · watchlist.ts · watchlist-picks.md' },
+  hashtags: { stage: 'Sources', t: 'Hashtags', s: 'Meta top posts (free) + ScrapeCreators search', st: 'live', model: 'Code', cost: 'Free + credits', night: '30 hashtag lanes',
+    writes: ['media'],
+    does: ['AI, tech, science and work hashtags through Meta\'s free top-posts search, which allows 30 different hashtags per 7 days.', 'Broad hashtags (#memes, #relatable, #didyouknow, #infographic and more) through ScrapeCreators, so the agent sees trends outside our niche.'],
+    decided: ['20 fixed hashtags plus 10 that rotate through what trends in the pool.'],
+    files: 'lib/wild-card/trend/sources/meta.ts · scrapecreators.ts' },
+  trending: { stage: 'Sources', t: 'Trending reels + keywords', s: 'ScrapeCreators · paid', st: 'live', model: 'Code', cost: 'Credits', night: '35 credits to collect',
+    writes: ['media'],
+    does: ['Trending reels from the last 7 days, for formats and sounds.', 'Keyword searches such as "ChatGPT tips", "AI tool" and "AI meme".'],
+    decided: ['Credits cost about $47 per 25,000.'],
+    files: 'lib/wild-card/trend/sources/scrapecreators.ts' },
+  roundups: { stage: 'Sources', t: 'Trend roundups + memes', s: 'Later, Ramdam, Imgflip, Know Your Meme · free', st: 'planned', model: 'Code', cost: 'Free',
+    does: ['Weekly write-ups of what trends on Instagram, with example posts and audio.', 'The month\'s most-used meme templates.'],
+    open: [['Not built yet', 'Planned: roundups weekly, memes daily.']] },
+
+  collect: { stage: 'Trend & Strategy', t: 'Collect', s: 'Pull, de-duplicate, save media', st: 'live', model: 'Code', cost: 'Credits', night: '1,624 fetched → 1,610 new',
+    writes: ['media'],
+    does: ['Pulls every lane once a night and drops posts it has already seen.', 'Saves media files at once, because Instagram\'s file links expire, plus the top ~20 comments: the best evidence for why a post worked.'],
+    decided: ['Runs overnight so a finished post can be in your queue by morning.'],
+    files: 'lib/wild-card/trend/collect.ts · media.ts' },
+  rules: { stage: 'Trend & Strategy', t: 'Free rules', s: 'What we could never make, in code', st: 'live', model: 'Code', cost: 'Free', night: '737 passed · 198 wait a night',
+    does: ['Reels over 10 seconds are out, and video slides inside carousels follow the same rule.', 'Paid partnerships and ads are out.', 'Posts under 24 hours old wait a night so their numbers settle; nothing older than 30 days.'],
+    decided: ['Runs before scoring because it costs nothing.'],
+    files: 'lib/wild-card/trend/rules.ts · feasibility-filter.md' },
+  score: { stage: 'Trend & Strategy', t: 'Score', s: 'Free math against each page\'s own normal', st: 'live', model: 'Code', cost: 'Free', night: '345 above their median → top 50',
+    does: ['Engagement is likes + 3× comments, measured against the page\'s own last ~25 posts, or a 30-day pool for each search lane.', 'Log scale and a robust z-score, turned into a percentile, with a freshness bonus for the last 7 days and +5 for your love pages.', 'Keeps the top 50 that have images for the judge.'],
+    decided: ['No hard 2× bar: the floor is the page\'s own median.', 'A big multiple on a tiny page can still rank high (the 12-04 winner did 49.8× a usual of about 5).'],
+    files: 'lib/wild-card/trend/score.ts · scoring.md' },
+  judge: { stage: 'Trend & Strategy', t: 'Usability judge', s: 'Can we borrow from it and make our version?', st: 'live', model: 'Haiku 5.5', cost: '≈ $0.0012 a post', night: '50 judged · $0.06',
+    reads: ['media', 'strategy', 'capability', 'rules'],
+    does: ['Looks at each post\'s images, caption, top comments and a fact sheet of its numbers.', 'Scores what carried it: what it says, how it is arranged, how it is executed, or who posted it and luck.', 'Answers whether we can take it, whether we can make it, its overall usefulness from 1 to 10, and the rule checks.'],
+    decided: ['Haiku is the judge: on 12-04 you rated its list of 15 better than Jev\'s.', 'The private-person and repost rules are very weak bars: code cuts only at 95% certainty.'],
+    files: 'lib/wild-card/trend/judge/ · usability-judge.md' },
+  rank: { stage: 'Trend & Strategy', t: 'Rank', s: 'Gates, then usefulness at the post\'s age', st: 'live', model: 'Code', cost: 'Free', night: '41 passed · 36 main, 5 Ask us',
+    does: ['Applies the rule gates and ranks by usefulness at each post\'s age.', 'Posts that work because of the creator personally go to the Ask us lane instead of the pool.'],
+    files: 'lib/wild-card/trend/rank.ts' },
+  admit: { stage: 'Trend & Strategy', t: 'Pool admission', s: 'Keeps the best 30 cards', st: 'live', model: 'Code', cost: 'Free', night: '10 admitted · 0 left',
+    reads: ['pool', 'archive'], writes: ['pool', 'archive'],
+    does: ['Re-scores every card in the pool at today\'s age.', 'Up to 10 new cards a night, each only by beating the weakest card already in; at most 3 from one page.', 'A card leaves when beaten, when its moment passes, when a brief uses it, or on a thumbs-down. Leaving cards go to the archive.'],
+    decided: ['Thumbs-up cards sit outside the cap of 30.', 'When the judge\'s questions change, the pool is re-judged so strengths compare fairly.'],
+    files: 'lib/wild-card/ideator/pool.ts' },
+  cards: { stage: 'Trend & Strategy', t: 'Card writer', s: 'Why it worked and what to borrow', st: 'live', model: 'Opus 5.5', cost: '≈ $0.06–0.09 a card', night: '10 written · $0.89 in the final pass',
+    reads: ['media'], writes: ['pool'],
+    does: ['Writes a card only for posts admitted to the pool: format, the hook (exact words and type), skeleton, look, tone, why it worked, what to borrow and a draft of how.', 'Every field must point at something concrete in the post; empty or generic cards are rejected by code.'],
+    decided: ['A resumed run never pays for the same card twice.'],
+    files: 'lib/wild-card/trend/interpret.ts · interpret.md' },
+
+  brainstorm: { stage: 'Ideator', t: 'Brainstorm', s: '3 to 5 pitches from the pool\'s tricks', st: 'live', model: 'Sonnet 5.5', cost: '≈ $0.25', night: '4 pitches · 4 searches · $0.25',
+    reads: ['pool', 'archive', 'strategy', 'rules', 'capability', 'looks', 'shortcopy', 'hub', 'web', 'media'],
+    does: ['Reads one line per card. ★ marks your thumbs-up cards; a "Don\'t copy" list holds tricks you rejected.', 'Opens up to 5 full cards with their images, and looks up hub content or the web only when an idea needs it (at most 6 searches).', 'Writes 3 to 5 pitches: the card and trick it borrows, what the post says and where that comes from, format, tools, the exact hook, the CTA and every fact it would state.'],
+    decided: ['Ideas start from a card\'s trick; what the post says can come from anywhere (1).', 'The hook is the first words on screen and follows the short-copy checklist (19).'],
+    open: [['How strongly must each post be about AI?', 'The content strategy says "Yes, lightly". On 12-04 that let a geography game win with a single AI slide.']],
+    files: 'lib/wild-card/ideator/brainstorm.ts · prompts.ts' },
+  critic: { stage: 'Ideator', t: 'Critic', s: 'Cuts only when certain, then picks one', st: 'live', model: 'Sonnet 5.5', cost: '≈ $0.07', night: '0 cut · 1 winner · $0.07',
+    reads: ['rules', 'strategy', 'capability', 'looks', 'pillars', 'brieflog'],
+    does: ['A separate call that never sees the brainstorm\'s reasoning.', 'Cuts an idea only when certain: it overlaps a pillar\'s last 14 days, our tools can\'t make it, or it breaks a rule.', 'Ranks the rest by whether our audience would stop, engage and want more from us, and picks one with a reason.'],
+    decided: ['Reads the same lenient rule wording as the judge, so it can\'t repeat the lab\'s over-strict cuts (14, 15).', 'Overlap is checked against titles posted, scheduled or pooled in the last 14 days, plus our own briefs (7).'],
+    files: 'lib/wild-card/ideator/critic.ts' },
+  brief: { stage: 'Ideator', t: 'Fact check + brief', s: 'The one idea being made', st: 'live', model: 'Opus 5.5', cost: '≈ $0.23', night: 'Stood first try · 9 facts kept, 3 dropped · $0.23',
+    reads: ['media', 'strategy', 'capability', 'looks', 'shortcopy', 'web', 'pool'], writes: ['pool', 'archive', 'brieflog'],
+    does: ['Reads the winning idea with its card, caption and up to 4 images of the post.', 'Checks every fact the post would state and drops any it can\'t confirm, never softening one.', 'Sharpens the hook\'s words while keeping the opening the critic chose.', 'Writes the brief. If the idea doesn\'t stand without its dropped facts, the runner-up gets one try.', 'Marks the card used and logs the brief for future overlap checks.'],
+    decided: ['Opus runs only here, on the one idea being made (18).', 'The ideator sets the exact hook (19). The brief sees the post\'s images (20).'],
+    files: 'lib/wild-card/ideator/brief.ts · night.ts · run.ts' },
+
+  generator: { stage: 'Making & review', t: 'Post generator', s: 'Makes the post from scratch', st: 'planned', model: 'Not chosen',
+    reads: ['capability', 'looks', 'shortcopy', 'captionvoice'],
+    does: ['Makes the post the brief describes, in any format, with the hub\'s tools.', 'Uses the hook as written and adds no facts of its own.', 'Order of thought: borrow the trick that carried the post, serve our post\'s own job, lend the closest pillar look, and fall back to the Helios design system.', 'Humanizing in proportion: the short-copy checklist for on-image lines, a separate humanizer pass for prose, the shared caption voice for captions, borrowed voices left alone.'],
+    decided: ['No routing to existing pipelines (carousels, trial reels, LFD, MD, Explainers, Drama). Tools yes, pipelines no.'],
+    open: [['What can v1 make well?', 'Defined when we build this step: formats, tools, and what it must never attempt.']],
+    files: 'planning/Wild Card/making.md' },
+  reviewer: { stage: 'Making & review', t: 'Reviewer', s: 'The safety net', st: 'planned', model: 'Not chosen',
+    does: ['Checks the finished post and fixes what slipped through before it reaches you.'],
+    open: [['Block or fix?', 'Proposed: fix once, then send it on with the problem flagged. Never drop the night\'s post.']] },
+  queue: { stage: 'Making & review', t: 'Review queue', s: 'Social Hub · you approve', st: 'planned', model: 'You',
+    does: ['The same review queue the other formats use. Approved posts go to Instagram.'],
+    decided: ['Nothing posts without your approval.'],
+    open: [['Not wired yet', 'The queue exists for the other formats; Wild Card isn\'t connected to it.']] },
+
+  seeded: { stage: 'You', t: 'Seeded night', s: '"Make a post about X"', st: 'built', model: 'Same three calls', cost: 'Own $5 cap',
+    does: ['Builds the night around your topic. Pitches may have no card when nothing in the pool fits.'],
+    decided: ['Its own $5 cap on top of the nightly budget (11).', 'Format chosen by you or the agent.'],
+    files: 'scripts/wild_card_ideator.ts --seed' },
+  thumbs: { stage: 'You', t: 'Thumbs on cards', s: 'Keep a card, or teach it what not to copy', st: 'built', model: 'Free',
+    writes: ['pool', 'archive'],
+    does: ['Up: the card stays outside the cap and the brainstorm sees it starred.', 'Down: the card leaves and its trick joins the "Don\'t copy" list.', 'An optional note travels with the card.'],
+    open: [['A hub tab for this?', 'Built as a command for now; a Taste bank tab in the hub is planned.']],
+    files: 'scripts/wild_card_ideator.ts --thumb-up / --thumb-down / --note' },
+  askus: { stage: 'You', t: 'Ask us lane', s: 'Photos, clips and takes from you and Tommy', st: 'planned', model: 'You', night: '5 posts ranked into it',
+    does: ['When a post works because of a person, the agent asks you or Tommy for a photo, a short clip, a voice note or a take.'],
+    decided: ['Its own track: the nightly post never waits on it. At most 2 open requests, each expiring after about 5 days.'],
+    open: [['Requests aren\'t built yet', 'Ranking already sorts these posts into their own lane.']] },
+  analytics: { stage: 'You', t: 'Our analytics', s: 'Once we post', st: 'later', model: 'Code',
+    does: ['How our own posts perform, fed back into scoring after 2 to 3 weeks of posting.'] },
+};
+
+const I = {
+  strategy: { g: 0, t: 'What we want', s: 'content-strategy.md', d: 'Audience, promise, the AI lens, voice and off-limits topics. One card that the judge and every ideator call read.' },
+  rules: { g: 0, t: 'Rule questions', s: 'judge/questions.ts', d: 'The seven off-limits and repost rules in lenient wording. The judge, the brainstorm and the critic read the same text.' },
+  capability: { g: 0, t: 'What the hub can make', s: '19 tool notes', d: 'A capability note beside each tool\'s code: what it can make, how well, and its limits.' },
+  looks: { g: 0, t: 'How our posts look', s: '13 look notes', d: 'Each pillar\'s look, what marks it and what breaks it. A Wild Card post of the same kind borrows that look.' },
+  shortcopy: { g: 0, t: 'Short-copy checklist', s: 'copy/short-copy.ts', d: 'The humanizer tells that can happen in a line or two. The hook follows it now; the generator\'s on-image copy will too.' },
+  captionvoice: { g: 0, t: 'Caption voice', s: 'lib/social/captions', d: 'The page\'s shared caption voice. Wild Card doesn\'t get its own.' },
+  hub: { g: 1, t: 'Hub content', s: '5 read-only sources', d: 'News, Field Notes tips, the AI Drama story bank, trivia and events, looked up only when an idea needs them. The hub\'s pipelines never run.' },
+  web: { g: 1, t: 'Web search', s: '≤ 10 a night', d: 'Up to 6 for the brainstorm; the brief gets the rest for its fact check.' },
+  pillars: { g: 1, t: 'Pillar titles', s: 'last 14 days', d: 'Titles posted, scheduled or pooled across the pillars, for the critic\'s overlap check. The newest recorded publish is 10-28, so it mostly sees queued and pooled titles.' },
+  media: { g: 2, t: 'Saved posts', s: 'media + comments', d: 'Images, frames and the top comments, saved in each run\'s folder at collect time.' },
+  pool: { g: 2, t: 'Card pool', s: 'pools.json', d: 'The best 30 cards plus thumbs-up cards. 9 cards after the 12-04 night.' },
+  archive: { g: 2, t: 'Card archive', s: 'card-archive.jsonl', d: 'Every card that left the pool and why: beaten, moment passed, used, or thumbs-down.' },
+  brieflog: { g: 2, t: 'Brief log', s: '30 days', d: 'Each night\'s brief title, so the critic treats Wild Card as one more pillar. 1 brief so far.' },
+};
+const GROUPS = ['Read on every call', 'Looked up on demand', 'Stores'];
+
+const FUNNEL = [
+  ['Fetched', 1624], ['New posts', 1610], ['Passed free rules', 737], ['Above their median', 345], ['Judged by Haiku', 50],
+  ['Passed the rules', 41], ['Main lane', 36], ['Cards in the pool', 10, 1], ['Pitches', 4, 1], ['Winner', 1, 1], ['Brief', 1, 1],
+];
+
+const el = (tag, attrs = {}, kids = []) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const k of [].concat(kids)) if (k) n.append(k);
+  return n;
+};
+
+function stepButton(id) {
+  const d = N[id];
+  const meta = el('span', { class: 'meta' }, [
+    el('span', { class: 'chip' + (/Opus|Sonnet|Haiku/.test(d.model) ? ' ai' : ''), text: d.model }),
+    d.night ? el('span', { class: 'count', text: d.night }) : null,
+  ]);
+  return el('button', { type: 'button', class: 'step ' + d.st, 'data-id': id, 'aria-label': d.t + ', ' + STATUS[d.st] }, [
+    el('span', { class: 'dot ' + d.st }), el('span', { class: 't', text: d.t }), el('span', { class: 's', text: d.s }), meta,
+  ]);
+}
+
+function arrow() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 52 14'); svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<line x1="2" y1="7" x2="44" y2="7" stroke="currentColor" stroke-width="1.5"/><polygon points="44,2 51,7 44,12" fill="currentColor"/>';
+  return svg;
+}
+
+const diagram = document.getElementById('diagram');
+STAGES.forEach((s, i) => {
+  const col = el('div', { class: 'stage' }, [
+    el('div', { class: 'stage-head' }, [el('h2', { text: s.t }), el('span', { class: 'note' }, [el('i', { class: 'dot ' + s.st }), s.note])]),
+    el('div', { class: 'steps' }, ORDER[s.id].map(stepButton)),
+  ]);
+  diagram.append(col);
+  if (i < HAND.length) diagram.append(el('div', { class: 'hand' }, [arrow(), el('span', { class: 'ht', text: HAND[i].t }), el('span', { class: 'hn', text: HAND[i].n })]));
+});
+ORDER.you.forEach((id) => document.getElementById('you').append(stepButton(id)));
+
+const inputsBox = document.getElementById('inputs');
+GROUPS.forEach((g, gi) => {
+  const list = el('div', { class: 'ilist' });
+  Object.entries(I).filter(([, v]) => v.g === gi).forEach(([id, v]) => {
+    list.append(el('button', { type: 'button', class: 'inp', 'data-in': id }, [el('span', { class: 't', text: v.t }), el('span', { class: 's', text: v.s })]));
+  });
+  inputsBox.append(el('div', { class: 'igroup' }, [el('h3', { text: g }), list]));
+});
+
+const max = Math.log10(FUNNEL[0][1] + 1);
+const funnel = document.getElementById('funnel');
+FUNNEL.forEach(([label, n, ideator]) => {
+  const bar = el('span'); bar.style.width = (Math.log10(n + 1) / max * 100).toFixed(1) + '%';
+  funnel.append(el('div', { class: 'frow' + (ideator ? ' ideator' : '') }, [
+    el('span', { class: 'fl', text: label }), el('span', { class: 'bar' }, [bar]), el('span', { class: 'fn', text: n.toLocaleString('en-US') }),
+  ]));
+});
+
+// ---------- selection ----------
+const app = document.getElementById('app');
+const panel = document.getElementById('panel');
+const inner = document.getElementById('panel-inner');
+let current = null;
+
+function clearMarks() {
+  document.querySelectorAll('.sel, .r-read, .r-write').forEach((n) => n.classList.remove('sel', 'r-read', 'r-write'));
+}
+function section(title, items) {
+  if (!items || !items.length) return null;
+  return el('div', { class: 'psec' }, [el('h3', { text: title }), el('ul', {}, items.map((x) => Array.isArray(x)
+    ? el('li', {}, [el('span', { class: 'q', text: x[0] + ' ' }), x[1]])
+    : el('li', { text: x })))]);
+}
+function linkRow(title, ids, kind) {
+  if (!ids.length) return null;
+  return el('div', { class: 'psec' }, [el('h3', { text: title }), el('div', { class: 'links' }, ids.map((id) => {
+    const b = el('button', { type: 'button', text: kind === 'in' ? I[id].t : N[id].t });
+    b.addEventListener('click', () => select(id));
+    return b;
+  }))]);
+}
+function head(eyebrow, title, sub) {
+  const close = el('button', { type: 'button', class: 'close', 'aria-label': 'Close details', text: '×' });
+  close.addEventListener('click', closePanel);
+  return el('div', { class: 'panel-head' }, [el('div', {}, [el('div', { class: 'eyebrow', text: eyebrow }), el('h2', { id: 'p-title', text: title }), el('p', { class: 'sub', text: sub })]), close]);
+}
+
+function select(id) {
+  clearMarks();
+  current = id;
+  app.classList.add('has-sel');
+  inner.replaceChildren();
+  if (N[id]) {
+    const d = N[id];
+    document.querySelectorAll(`[data-id="${id}"]`).forEach((n) => n.classList.add('sel'));
+    (d.reads || []).forEach((r) => document.querySelector(`[data-in="${r}"]`).classList.add('r-read'));
+    (d.writes || []).forEach((w) => document.querySelector(`[data-in="${w}"]`).classList.add('r-write'));
+    const chips = el('div', { class: 'pchips' }, [
+      el('span', { class: 'chip' }, [el('i', { class: 'dot ' + d.st }), STATUS[d.st]]),
+      el('span', { class: 'chip' + (/Opus|Sonnet|Haiku/.test(d.model) ? ' ai' : ''), text: d.model }),
+      d.cost ? el('span', { class: 'chip', text: d.cost }) : null,
+    ]);
+    const night = d.night ? el('div', { class: 'nightbox' }, [el('div', { class: 'eyebrow', text: 'Night of 12-04' }), d.night]) : null;
+    inner.append(head(d.stage, d.t, d.s), chips, night,
+      section('What it does', d.does), linkRow('Reads', d.reads || [], 'in'), linkRow('Writes', d.writes || [], 'in'),
+      section('Decided', d.decided), section('Still open', d.open),
+      d.files ? el('div', { class: 'files', text: d.files }) : null);
+  } else if (I[id]) {
+    const v = I[id];
+    document.querySelectorAll(`[data-in="${id}"]`).forEach((n) => n.classList.add('sel'));
+    const readers = Object.keys(N).filter((k) => (N[k].reads || []).includes(id));
+    const writers = Object.keys(N).filter((k) => (N[k].writes || []).includes(id));
+    readers.forEach((k) => document.querySelector(`[data-id="${k}"]`).classList.add('r-read'));
+    writers.forEach((k) => document.querySelector(`[data-id="${k}"]`).classList.add('r-write'));
+    inner.append(head(GROUPS[v.g], v.t, v.s), el('p', { style: 'margin:0', text: v.d }),
+      linkRow('Read by', readers, 'node'), linkRow('Written by', writers, 'node'));
+  } else return;
+  panel.hidden = false;
+  requestAnimationFrame(() => panel.classList.add('open'));
+  try { history.replaceState(null, '', '#' + id); } catch (e) { /* hash is a convenience */ }
+}
+function closePanel() {
+  clearMarks();
+  current = null;
+  app.classList.remove('has-sel');
+  panel.classList.remove('open');
+  setTimeout(() => { if (!current) panel.hidden = true; }, 240);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+}
+
+document.addEventListener('click', (e) => {
+  const step = e.target.closest('[data-id]');
+  const inp = e.target.closest('[data-in]');
+  if (step) select(step.dataset.id);
+  else if (inp) select(inp.dataset.in);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) closePanel(); });
+
+// ---------- view toggle ----------
+const vHow = document.getElementById('v-how');
+const vNight = document.getElementById('v-night');
+function setView(night) {
+  document.body.classList.toggle('night', night);
+  vHow.setAttribute('aria-pressed', String(!night));
+  vNight.setAttribute('aria-pressed', String(night));
+  try { localStorage.setItem('wc-map-view', night ? 'night' : 'how'); } catch (e) { /* optional */ }
+}
+vHow.addEventListener('click', () => setView(false));
+vNight.addEventListener('click', () => setView(true));
+try { if (localStorage.getItem('wc-map-view') === 'night') setView(true); } catch (e) { /* optional */ }
+
+const start = (location.hash || '').slice(1);
+if (N[start] || I[start]) select(start);
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (N[h] || I[h]) select(h); });
+</script>
