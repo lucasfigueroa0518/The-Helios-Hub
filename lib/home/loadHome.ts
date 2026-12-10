@@ -15,10 +15,14 @@ import { listSendQueue } from '@/lib/drafting/send-queue';
 
 export { getCurrentWeekBounds, computeOutreachStats } from '@/lib/home/outreach-stats';
 
+export type HomeBoardList = { name: string; count: number; cards: string[] };
+
 export type HomeBoard = {
   id: string;
   name: string;
   accent: string;
+  /** The board's first lists with their first card titles, for Home's board thumbnail (migration 8). */
+  lists?: HomeBoardList[];
 };
 
 export type OutreachHomeStats = {
@@ -142,8 +146,21 @@ async function listHomeBoards(
       id: string;
       name: string;
       background: string | null;
+      lists: HomeBoardList[] | null;
     }>(
-      `SELECT b.id, b.name, b.background
+      `SELECT b.id, b.name, b.background,
+              (SELECT json_agg(l ORDER BY l.position)
+                 FROM (
+                   SELECT bl.position, bl.name,
+                          (SELECT count(*)::int FROM boards.cards c WHERE c.list_id = bl.id AND COALESCE(c.archived, false) = false) AS count,
+                          COALESCE((SELECT json_agg(c2.title ORDER BY c2.position)
+                                      FROM (SELECT c.title, c.position FROM boards.cards c
+                                             WHERE c.list_id = bl.id AND COALESCE(c.archived, false) = false
+                                             ORDER BY c.position LIMIT 3) c2), '[]'::json) AS cards
+                     FROM boards.lists bl
+                    WHERE bl.board_id = b.id AND COALESCE(bl.archived, false) = false
+                    ORDER BY bl.position LIMIT 4
+                 ) l) AS lists
          FROM boards.boards b
         WHERE COALESCE(b.archived, false) = false
           AND (
@@ -163,6 +180,7 @@ async function listHomeBoards(
       id: row.id,
       name: row.name,
       accent: row.background ?? '#FF5E1A',
+      lists: (row.lists ?? []).map((l) => ({ name: l.name, count: l.count, cards: l.cards ?? [] })),
     }));
   } catch (error) {
     if (isDbConnectTimeout(error)) unavailable.boards = true;

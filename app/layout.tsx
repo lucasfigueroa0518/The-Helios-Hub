@@ -4,6 +4,7 @@ import localFont from 'next/font/local';
 import { HubChrome } from '@/components/hub-shell/HubChrome';
 import { getSession } from '@/lib/session';
 
+import '@/brand/tokens.css';
 import './globals.css';
 import './components.css';
 import './hub-shell.css';
@@ -13,10 +14,12 @@ const roboto = Roboto({
   weight: ['300', '400', '500', '700'],
   variable: '--font-roboto',
   display: 'swap',
+  // Pages not yet on the design system still render Roboto; the shell and migrated pages use Inter.
+  preload: false,
 });
 
-// The design system's body face (brand/style.md). Only pages inside `.hx` use it; others keep Roboto.
-const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-inter', display: 'swap', preload: false });
+// The design system's body face (brand/style.md): the shell and every `.hx` page render it, so it preloads.
+const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-inter', display: 'swap' });
 
 const pragmatica = localFont({
   src: './fonts/PragmaticaExtended-Bold.woff2',
