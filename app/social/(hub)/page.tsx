@@ -14,6 +14,8 @@ import { loadHubDataset } from '@/lib/social-hub/views/cached-dataset';
 import { NO_MISSES } from '@/lib/content-type/run-misses';
 import { getSession } from '@/lib/session';
 
+import '@/app/social/(hub)/hub-home.css';
+
 export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Today · Social Hub', robots: { index: false, follow: false } };

@@ -5,8 +5,8 @@ import { HubTabs } from '@/components/social-hub/nav/HubTabs';
 
 import '../../social-hub.css';
 import './hub-content.css';
-import './hub-home.css';
 import './hub-post.css';
+// hub-home.css (Today's cards) loads with the two Content pages that draw them (page.tsx, preview/page.tsx).
 // The design system's parts (ActionBar is on them everywhere, migration 2). Analytics, Calendar, Health/Cost and the
 // opened post load their own stylesheets (hub-analytics-hx.css, hub-calendar(-hx).css, hub-ops-hx.css, post-view.css), so no
 // page pays for another's.
