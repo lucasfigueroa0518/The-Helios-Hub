@@ -8,9 +8,14 @@ import {
   DraftingLaunchOverlay,
   markDraftingLaunch,
 } from '@/app/campaigns/[id]/draft/drafting-launch-overlay';
-import { SenderSetupModal } from '@/app/campaigns/[id]/draft/sender-setup-modal';
 import type { SenderProfile } from '@/app/campaigns/[id]/draft/types';
 import { isSenderProfileSignatureReady } from '@/lib/drafting/email-signature';
+import dynamic from 'next/dynamic';
+// Opens on a click only (renders nothing while closed): its own chunk, as on the prospect page.
+const SenderSetupModal = dynamic(
+  () => import('@/app/campaigns/[id]/draft/sender-setup-modal').then((m) => m.SenderSetupModal),
+  { ssr: false },
+);
 
 function idempotencyStorageKey(campaignId: string) {
   return `drafting-idempotency-${campaignId}`;
@@ -49,6 +54,7 @@ export function GoToDraftingButton({
   const [readiness, setReadiness] = useState<RuntimeReadiness | null>(null);
   const [senderModalOpen, setSenderModalOpen] = useState(false);
   const resumeAfterSender = useRef(false);
+  const launchLock = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,6 +79,7 @@ export function GoToDraftingButton({
   }, [campaignId]);
 
   const cancelLaunch = useCallback(() => {
+    launchLock.current = false;
     clearDraftingLaunch(campaignId);
     setPending(false);
   }, [campaignId]);
@@ -111,7 +118,8 @@ export function GoToDraftingButton({
   const runtimeBlocked = Boolean(readiness && !readiness.ready);
 
   async function ensureProfileAndStart() {
-    if (pending || runtimeBlocked) return;
+    if (launchLock.current || pending || runtimeBlocked) return;
+    launchLock.current = true;
     beginLaunch();
 
     try {
@@ -139,8 +147,9 @@ export function GoToDraftingButton({
 
   function onSenderSaved(_profile: SenderProfile) {
     setSenderModalOpen(false);
-    if (resumeAfterSender.current) {
+    if (resumeAfterSender.current && !launchLock.current) {
       resumeAfterSender.current = false;
+      launchLock.current = true;
       beginLaunch();
       void startDrafting();
     }
@@ -149,10 +158,10 @@ export function GoToDraftingButton({
   return (
     <>
       {pending ? <DraftingLaunchOverlay campaignName={campaignName} /> : null}
-      <div className="go-to-drafting">
+      <div className="ox-go">
         <button
           type="button"
-          className={`btn btn--primary${pending ? ' btn--pending' : ''}`}
+          className="hx-btn hx-btn--primary"
           disabled={pending || runtimeBlocked}
           aria-busy={pending}
           onClick={() => void ensureProfileAndStart()}
@@ -160,9 +169,9 @@ export function GoToDraftingButton({
           {pending ? 'Starting drafting…' : 'Go to Drafting'}
         </button>
         {runtimeBlocked && readiness?.blockers?.length ? (
-          <p className="field__error" role="alert">{readiness.blockers.join(' · ')}</p>
+          <p className="ox-error" role="alert">{readiness.blockers.join(' · ')}</p>
         ) : null}
-        {error ? <p className="field__error" role="alert">{error}</p> : null}
+        {error ? <p className="ox-error" role="alert">{error}</p> : null}
       </div>
       <SenderSetupModal
         defaultDisplayName={defaultDisplayName}

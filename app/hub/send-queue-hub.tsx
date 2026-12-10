@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { PERF_QUEUE_CV } from '@/lib/perf/flags';
-import { ChevronLeft, ChevronRight, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { Menu, MenuItem } from '@/components/ui/Menu';
+import { Segmented } from '@/components/ui/Segmented';
 
 import {
   ChoiceList,
@@ -39,11 +41,11 @@ function QueueMetric({
   tip: string;
 }) {
   return (
-    <span className="queue-metric" tabIndex={0}>
-      <span className="queue-metric__label">{label}</span>
-      <strong className="queue-metric__value">{value}</strong>
-      <span className="queue-metric__tip" role="tooltip">{tip}</span>
-    </span>
+    <div className="hx-tile ox-q-metric" tabIndex={0}>
+      <div className="hx-tile__label"><span>{label}</span></div>
+      <div className="hx-tile__value">{value}</div>
+      <span className="ox-q-metric__tip" role="tooltip">{tip}</span>
+    </div>
   );
 }
 
@@ -65,11 +67,53 @@ const WAITING_LABELS: Record<string, string> = {
 };
 
 function deliveryChipClass(status: QueueListItem['delivery_status']): string {
-  if (status === 'sent' || status === 'replied') return 'drafting-status-chip drafting-status-chip--approved';
-  if (status === 'bounced' || status === 'failed') return 'drafting-status-chip drafting-status-chip--failed';
-  if (status === 'cancelled') return 'drafting-status-chip drafting-status-chip--failed';
-  if (status === 'held') return 'drafting-status-chip drafting-status-chip--attention';
-  return 'drafting-status-chip drafting-status-chip--queued';
+  if (status === 'bounced' || status === 'failed' || status === 'cancelled') return 'hx-badge hx-badge--failed';
+  if (status === 'held') return 'hx-badge hx-badge--needs';
+  return 'hx-badge';
+}
+
+/** A tinted button that opens the hub Menu; closes on pick, outside click or Escape. */
+function PickMenu({ label, value, options, onChange }: {
+  label: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  const current = options.find((o) => o.value === value)?.label ?? label;
+  return (
+    <div className="hx-pop hx-pop--left ox-qi-pick" ref={ref}>
+      <button type="button" className="hx-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${current}`} onClick={() => setOpen((v) => !v)}>
+        {current}
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {open ? (
+        <Menu label={label}>
+          {options.map((o) => (
+            <MenuItem key={o.value || 'all'} aria-checked={o.value === value} data-state={o.value === value ? 'selected' : undefined} onClick={() => { onChange(o.value); setOpen(false); }}>
+              {o.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      ) : null}
+    </div>
+  );
 }
 
 export function SendQueueHub() {
@@ -82,6 +126,7 @@ export function SendQueueHub() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const actLock = useRef(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [detail, setDetail] = useState<QueueListItem | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -135,6 +180,8 @@ export function SendQueueHub() {
     run: () => Promise<unknown>,
     message: string,
   ) => {
+    if (actLock.current) return;
+    actLock.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -146,6 +193,7 @@ export function SendQueueHub() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed');
     } finally {
+      actLock.current = false;
       setBusy(false);
     }
   }, [load]);
@@ -198,10 +246,8 @@ export function SendQueueHub() {
   if (loading && !board) return <HubLoadingSpinner label="Loading queue" />;
   if (!board) {
     return (
-      <main className="app-shell send-queue-page">
-        <section className="card"><div className="card__body">
-          <p className="field__error">{error ?? 'Unable to load the queue'}</p>
-        </div></section>
+      <main className="ox-qi-page">
+        <p className="ox-qi-error">{error ?? 'Unable to load the queue'}</p>
       </main>
     );
   }
@@ -224,18 +270,14 @@ export function SendQueueHub() {
     && weekCapacity > 0;
 
   return (
-    <main className="app-shell send-queue-page">
-      <section className="card">
-        <div className="card__header">
-          <div>
-            <div className="card__title">Send queue</div>
-            <div className="card__subtitle">
-              America/New_York · drag to move by day
-            </div>
-          </div>
-        </div>
+    <main className="ox-qi-page">
+      <section className="ox-q">
+        <header className="ox-qi-head">
+          <h1 className="hx-title">Send queue</h1>
+          <p className="ox-qi-sub">America/New_York · drag to move by day</p>
+        </header>
 
-        <div className="card__body">
+        <div className="ox-q__body">
           <MobileFilterBar
             title="Filters"
             summary={[
@@ -245,9 +287,9 @@ export function SendQueueHub() {
             onOpen={() => setMenuOpen(true)}
           />
 
-          <div className="send-queue-layout">
-          <div className="send-queue-toolbar hub-desktop-toolbar">
-            <div className="send-queue-toolbar__stats">
+          <div className="ox-q__layout">
+          <div className="ox-q__toolbar hub-desktop-toolbar">
+            <div className="hx-tiles ox-q__tiles">
               <QueueMetric
                 label="Sending today"
                 value={sendingToday}
@@ -268,66 +310,64 @@ export function SendQueueHub() {
                 tip="Campaign emails these mailboxes can send over the next 7 days, including today. Each ramping mailbox adds one campaign email per weekday."
               />
             </div>
-            <label className="send-queue-filter">
-              <span>Campaign</span>
-              <select className="field__input" value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
-                <option value="">All campaigns</option>
-                {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </label>
-            <label className="send-queue-filter">
-              <span>Identity</span>
-              <select className="field__input" value={identity} onChange={(e) => setIdentity(e.target.value)}>
-                <option value="">Both</option>
-                {board.identities.map((slug) => (
-                  <option key={slug} value={slug}>{slug === 'lucas' ? 'Lucas' : 'Tommy'}</option>
-                ))}
-              </select>
-            </label>
-            <label className="send-queue-filter">
-              <span>Mailbox</span>
-              <select className="field__input" value={inboxEmail} onChange={(e) => setInboxEmail(e.target.value)}>
-                <option value="">All mailboxes</option>
-                {board.inboxes.map((inbox) => (
-                  <option key={inbox.id} value={inbox.email}>{inbox.email}</option>
-                ))}
-              </select>
-            </label>
+            <div className="ox-q__filters">
+              <PickMenu
+                label="Campaign"
+                value={campaignId}
+                options={[{ value: '', label: 'All campaigns' }, ...campaigns.map((c) => ({ value: c.id, label: c.name }))]}
+                onChange={setCampaignId}
+              />
+              <Segmented
+                label="Identity"
+                value={identity}
+                options={[
+                  { value: '', label: 'Both' },
+                  ...board.identities.map((slug) => ({ value: slug, label: slug === 'lucas' ? 'Lucas' : 'Tommy' })),
+                ]}
+                onChange={setIdentity}
+              />
+              <PickMenu
+                label="Mailbox"
+                value={inboxEmail}
+                options={[{ value: '', label: 'All mailboxes' }, ...board.inboxes.map((inbox) => ({ value: inbox.email, label: inbox.email }))]}
+                onChange={setInboxEmail}
+              />
+            </div>
           </div>
 
-          {error ? <p className="field__error">{error}</p> : null}
-          {notice ? <p className="muted">{notice}</p> : null}
+          {error ? <p className="ox-qi-error">{error}</p> : null}
+          {notice ? <p className="ox-qi-note">{notice}</p> : null}
 
           {unassigned > 0 ? (
-            <p className="muted" style={{ marginTop: 0 }}>
+            <p className="ox-qi-note">
               {unassigned} approved {unassigned === 1 ? 'draft has' : 'drafts have'} no handoff day
               yet. Check the lane status and mailbox capacity below.
             </p>
           ) : null}
 
           {ids.length > 0 ? (
-            <div className="send-queue-selection">
+            <div className="ox-q__selection">
               <strong>{ids.length} selected</strong>
-              <button type="button" className="button" disabled={busy} onClick={() => void sendNow()}>
-                <Send size={14} /> Send now
+              <button type="button" className="hx-btn hx-btn--primary hx-btn--sm" disabled={busy} onClick={() => void sendNow()}>
+                <Send size={14} strokeWidth={1.75} aria-hidden="true" /> Send now
               </button>
-              <button type="button" className="button button--ghost" disabled={busy} onClick={() => void retry()}>
-                <RotateCcw size={14} /> Retry failed
+              <button type="button" className="hx-btn hx-btn--sm" disabled={busy} onClick={() => void retry()}>
+                <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> Retry failed
               </button>
-              <button type="button" className="button button--ghost" disabled={busy} onClick={() => void cancel()}>
-                <Trash2 size={14} /> Cancel
+              <button type="button" className="hx-btn hx-btn--sm" disabled={busy} onClick={() => void cancel()}>
+                <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Cancel
               </button>
-              <button type="button" className="button button--ghost" onClick={() => setSelected(new Set())}>
+              <button type="button" className="hx-btn hx-btn--ghost hx-btn--sm" onClick={() => setSelected(new Set())}>
                 Clear
               </button>
             </div>
           ) : null}
 
-          <div className="send-queue-board-wrap">
-            <button type="button" className="send-queue-board-wrap__nav" aria-label="Scroll left" onClick={() => scrollBy(-1)}>
-              <ChevronLeft size={16} />
+          <div className="ox-q__board">
+            <button type="button" className="hx-btn hx-btn--icon" aria-label="Scroll left" onClick={() => scrollBy(-1)}>
+              <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
-            <div className={`send-queue-board-scroller${PERF_QUEUE_CV ? ' send-queue-board-scroller--cv' : ''}`} ref={scrollerRef}>
+            <div className={`ox-q__scroller${PERF_QUEUE_CV ? ' ox-q__scroller--cv' : ''}`} ref={scrollerRef}>
               {board.days.map((day) => (
                 <DayColumn
                   key={day.date}
@@ -346,13 +386,13 @@ export function SendQueueHub() {
                 />
               ))}
             </div>
-            <button type="button" className="send-queue-board-wrap__nav" aria-label="Scroll right" onClick={() => scrollBy(1)}>
-              <ChevronRight size={16} />
+            <button type="button" className="hx-btn hx-btn--icon" aria-label="Scroll right" onClick={() => scrollBy(1)}>
+              <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
           </div>
 
-          <p className="muted" style={{ marginTop: '0.75rem', fontSize: '0.85rem' }}>
+          <p className="ox-qi-note">
             {board.forecast_note}
           </p>
         </div>
@@ -430,29 +470,22 @@ function DayColumn(props: {
 
   return (
     <div
-      className="send-queue-day-panel"
+      className={['ox-q-day', isToday && 'is-today', weekend && 'is-weekend', isPast && 'is-past'].filter(Boolean).join(' ')}
       data-today={isToday ? 'true' : undefined}
       onDragOver={(event: DragEvent) => event.preventDefault()}
       onDrop={() => props.onDrop(day.date)}
-      style={{
-        border: `1px solid ${isToday ? 'var(--color-accent, #2f6feb)' : 'var(--color-border, #d8dee8)'}`,
-        borderRadius: '10px',
-        padding: '0.75rem',
-        background: weekend ? 'var(--color-surface-muted, #f5f7fa)' : 'var(--color-surface, #fff)',
-        opacity: isPast ? 0.75 : 1,
-      }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+      <div className="ox-q-day__head">
         <strong>{formatNyDateLabel(day.date)}</strong>
-        <span className="muted">{formatNyWeekday(day.date)}{isToday ? ' · today' : ''}</span>
+        <span className="ox-qi-muted">{formatNyWeekday(day.date)}{isToday ? ' · today' : ''}</span>
       </div>
 
-      <div className="muted" style={{ fontSize: '0.8rem', margin: '0.35rem 0 0.6rem' }}>
+      <div className="ox-q-day__summary">
         {daySummary(day)}
       </div>
 
       {day.campaigns.length > 0 ? (
-        <div style={{ marginBottom: '0.6rem' }}>
+        <div className="ox-q-day__group">
           {day.campaigns.map((campaign) => (
             <CampaignRow key={campaign.campaign_id} campaign={campaign} />
           ))}
@@ -460,8 +493,8 @@ function DayColumn(props: {
       ) : null}
 
       {day.mailboxes.some((mailbox) => mailbox.cap > 0 || mailbox.actual > 0) ? (
-        <details style={{ marginBottom: '0.6rem' }}>
-          <summary className="muted" style={{ fontSize: '0.8rem', cursor: 'pointer' }}>
+        <details className="ox-q-day__group">
+          <summary className="ox-q-day__summary ox-q-day__toggle">
             Mailboxes
           </summary>
           {day.mailboxes
@@ -470,33 +503,27 @@ function DayColumn(props: {
         </details>
       ) : null}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+      <div className="ox-q-day__items">
         {day.campaigns.filter((campaign) => campaign.held > 0).map((campaign) => (
           <div
             key={`held-${campaign.campaign_id}`}
-            style={{
-              textAlign: 'left',
-              border: '1px dashed var(--color-border, #e3e8ef)',
-              borderLeft: `4px solid ${campaign.queue_color ?? 'var(--color-border, #e3e8ef)'}`,
-              borderRadius: '6px',
-              padding: '0.4rem 0.55rem',
-              background: 'var(--color-surface, #fff)',
-            }}
+            className="ox-q-card ox-q-card--held"
+            style={campaign.queue_color ? ({ '--ox-lane': campaign.queue_color } as CSSProperties) : undefined}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-              <span style={{ fontWeight: 500 }}>
+            <div className="ox-q-card__top">
+              <span className="ox-q-card__name">
                 {campaign.held} {campaign.held === 1 ? 'email' : 'emails'}
               </span>
               <span className={deliveryChipClass('held')}>{DELIVERY_LABELS.held}</span>
             </div>
-            <div className="muted" style={{ fontSize: '0.78rem' }}>{campaign.name}</div>
-            <div className="muted" style={{ fontSize: '0.75rem' }}>
+            <div className="ox-q-card__meta">{campaign.name}</div>
+            <div className="ox-q-card__meta">
               Forecast. These seats move if the day&apos;s capacity changes.
             </div>
           </div>
         ))}
         {day.items.length === 0 && day.campaigns.every((campaign) => campaign.held === 0) ? (
-          <span className="muted" style={{ fontSize: '0.8rem' }}>Nothing scheduled.</span>
+          <span className="ox-q-day__summary">Nothing scheduled.</span>
         ) : null}
         {day.items.map((item) => (
           <button
@@ -508,30 +535,23 @@ function DayColumn(props: {
               if (event.metaKey || event.ctrlKey || event.shiftKey) props.onToggle(item.id);
               else props.onOpen(item);
             }}
-            style={{
-              textAlign: 'left',
-              border: `1px solid ${props.selected.has(item.id) ? 'var(--color-accent, #2f6feb)' : 'var(--color-border, #e3e8ef)'}`,
-              borderLeft: `4px solid ${item.queue_color ?? 'var(--color-border, #e3e8ef)'}`,
-              borderRadius: '6px',
-              padding: '0.4rem 0.55rem',
-              background: 'var(--color-surface, #fff)',
-              cursor: 'pointer',
-            }}
+            className={props.selected.has(item.id) ? 'ox-q-card is-selected' : 'ox-q-card'}
+            style={item.queue_color ? ({ '--ox-lane': item.queue_color } as CSSProperties) : undefined}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-              <span style={{ fontWeight: 500 }}>{item.recipient_name || item.to_email}</span>
+            <div className="ox-q-card__top">
+              <span className="ox-q-card__name">{item.recipient_name || item.to_email}</span>
               <span className={deliveryChipClass(item.delivery_status)}>
                 {DELIVERY_LABELS[item.delivery_status]}
               </span>
             </div>
-            <div className="muted" style={{ fontSize: '0.78rem' }}>{item.campaign_name}</div>
+            <div className="ox-q-card__meta">{item.campaign_name}</div>
             {item.waiting_reason ? (
-              <div className="muted" style={{ fontSize: '0.75rem' }}>
+              <div className="ox-q-card__meta">
                 {WAITING_LABELS[item.waiting_reason] ?? item.waiting_reason}
               </div>
             ) : null}
             {item.overdue ? (
-              <div className="muted" style={{ fontSize: '0.75rem' }}>Past its handoff day.</div>
+              <div className="ox-q-card__meta">Past its handoff day.</div>
             ) : null}
           </button>
         ))}
@@ -565,38 +585,32 @@ function campaignStateLabel(campaign: QueueCampaignDayStat): string {
 
 function CampaignRow({ campaign }: { campaign: QueueCampaignDayStat }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.8rem' }}>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+    <div className="ox-q-day__line">
+      <span className="ox-q-day__clip">
         <span
           aria-hidden
-          style={{
-            display: 'inline-block',
-            width: '0.5rem',
-            height: '0.5rem',
-            borderRadius: '50%',
-            marginRight: '0.35rem',
-            background: campaign.queue_color ?? 'var(--color-border, #d8dee8)',
-          }}
+          className="ox-q-lane"
+          style={campaign.queue_color ? ({ '--ox-lane': campaign.queue_color } as CSSProperties) : undefined}
         />
         {campaign.name}
         {campaign.lane_status && campaign.lane_status !== 'ready' ? (
-          <span className="muted"> · lane {campaign.lane_status}</span>
+          <span className="ox-qi-muted"> · lane {campaign.lane_status}</span>
         ) : null}
       </span>
-      <span className="muted">{campaignStateLabel(campaign)}</span>
+      <span className="ox-qi-muted">{campaignStateLabel(campaign)}</span>
     </div>
   );
 }
 
 function MailboxRow({ mailbox }: { mailbox: QueueMailboxDayStat }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.78rem' }}>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+    <div className="ox-q-day__line">
+      <span className="ox-q-day__clip">
         {mailbox.email}
-        <span className="muted"> · {mailbox.stage}</span>
-        {mailbox.variance_flag ? <span className="muted"> · under plan</span> : null}
+        <span className="ox-qi-muted"> · {mailbox.stage}</span>
+        {mailbox.variance_flag ? <span className="ox-qi-muted"> · under plan</span> : null}
       </span>
-      <span className="muted" title="Estimated share / actual / cap">
+      <span className="ox-qi-muted" title="Estimated share / actual / cap">
         {mailbox.planned}/{mailbox.actual}/{mailbox.cap}
       </span>
     </div>
@@ -605,18 +619,18 @@ function MailboxRow({ mailbox }: { mailbox: QueueMailboxDayStat }) {
 
 function QueueDetailDrawer({ item, onClose }: { item: QueueListItem; onClose: () => void }) {
   return (
-    <div className="drawer-overlay" role="presentation" onClick={onClose}>
-      <div className="drawer" role="dialog" aria-label="Queued draft" onClick={(e) => e.stopPropagation()}>
-        <div className="drawer__header">
+    <div className="ox-qi-scrim" role="presentation" onClick={onClose}>
+      <div className="ox-qi-sheet" role="dialog" aria-label="Queued draft" onClick={(e) => e.stopPropagation()}>
+        <div className="ox-qi-sheet__head">
           <div>
-            <div className="card__title">{item.recipient_name || item.to_email}</div>
-            <div className="card__subtitle">{item.campaign_name}</div>
+            <div className="ox-qi-sheet__title">{item.recipient_name || item.to_email}</div>
+            <div className="ox-qi-sub">{item.campaign_name}</div>
           </div>
-          <button type="button" className="drawer__close" aria-label="Close" onClick={onClose}>
-            <X size={16} />
+          <button type="button" className="hx-btn hx-btn--icon hx-btn--ghost" aria-label="Close" onClick={onClose}>
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
-        <div className="drawer__body" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+        <div className="ox-qi-sheet__body">
           <Field label="To">{item.to_email}</Field>
           <Field label="Subject">{item.subject}</Field>
           <Field label="Status">{DELIVERY_LABELS[item.delivery_status]}</Field>
@@ -637,7 +651,7 @@ function QueueDetailDrawer({ item, onClose }: { item: QueueListItem; onClose: ()
             </Field>
           ) : null}
           {item.error_message ? <Field label="Error">{item.error_message}</Field> : null}
-          <p className="muted" style={{ fontSize: '0.8rem', margin: 0 }}>
+          <p className="ox-qi-note">
             Smartlead chooses the sending mailbox and the exact minute inside the campaign
             schedule. The hub controls only which day this is handed over.
           </p>
@@ -650,9 +664,7 @@ function QueueDetailDrawer({ item, onClose }: { item: QueueListItem; onClose: ()
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-        {label}
-      </div>
+      <div className="ox-qi-kv__label">{label}</div>
       <div>{children}</div>
     </div>
   );

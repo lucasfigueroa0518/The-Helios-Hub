@@ -1,0 +1,126 @@
+/* GENERATED from brand/tokens.json by scripts/brand/build-tokens.ts. Do not edit by hand. */
+/* Helios Hub · Porcelain · v1.0.0 */
+.hx {
+  /* color */
+  --hx-color-ground: #f6f6f7;
+  --hx-color-surface: #ffffff;
+  --hx-color-surface-float: #ffffff;
+  --hx-color-well: #ebebed;
+  --hx-color-hover: rgba(17, 17, 26, 0.028);
+  --hx-color-tint: rgba(17, 17, 26, 0.045);
+  --hx-color-tint-strong: rgba(17, 17, 26, 0.075);
+  --hx-color-track: #ebebee;
+  --hx-color-line: rgba(17, 17, 26, 0.07);
+  --hx-color-line-strong: rgba(17, 17, 26, 0.12);
+  --hx-color-dash: rgba(17, 17, 26, 0.17);
+  --hx-color-ink: #0e0e12;
+  --hx-color-muted: #5a5a66;
+  --hx-color-subtle: #8b8b96;
+  --hx-color-inverse: #ffffff;
+  --hx-color-orange: #ff5e1a;
+  --hx-color-orange-hover: #e54e0f;
+  --hx-color-orange-ink: #b8410c;
+  --hx-color-orange-wash: #ffece3;
+  --hx-color-green: #138510;
+  --hx-color-green-wash: #e7f3e7;
+  --hx-color-failed: #b42318;
+  --hx-color-failed-solid: #d93a2b;
+  --hx-color-failed-wash: #fdeceb;
+  --hx-color-amber: #a15c07;
+  --hx-color-amber-wash: #fdf3e1;
+  --hx-color-toast: #141416;
+  --hx-color-toast-ink: #ececee;
+  --hx-color-toast-action: #ff8a50;
+  --hx-color-media-ground: #151517;
+  --hx-color-scrim: rgba(10, 10, 12, 0.55);
+  --hx-color-sun-gold: #fdc60f;
+  --hx-color-sun-orange: #f48c3f;
+  --hx-color-sun-red: #ea3c3a;
+  /* type-hue */
+  --hx-type-hue-reels: #14b8c4;
+  --hx-type-hue-explainers: #4169e1;
+  --hx-type-hue-carousels: #138510;
+  --hx-type-hue-stories: #c377e0;
+  --hx-type-hue-last-few-days: #e0529c;
+  --hx-type-hue-ai-events: #b8860b;
+  --hx-type-hue-field-notes: #6b7a3a;
+  --hx-type-hue-reel-ai-drama: #d1495b;
+  --hx-type-hue-ai-trivia: #7c5cd6;
+  --hx-type-hue-real-or-ai: #5d6d8a;
+  /* chart */
+  --hx-chart-1: #ff5e1a;
+  --hx-chart-2: #0079bf;
+  --hx-chart-3: #138510;
+  --hx-chart-4: #c377e0;
+  --hx-chart-5: #e0529c;
+  --hx-chart-6: #14b8c4;
+  --hx-chart-grid: rgba(17, 17, 26, 0.06);
+  --hx-chart-axis: #8b8b96;
+  /* font */
+  --hx-font-display: "Pragmatica Extended", var(--font-pragmatica), "Arial Black", sans-serif;
+  --hx-font-body: var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --hx-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* tracking */
+  --hx-tracking-body: -0.011em;
+  --hx-tracking-display: -0.02em;
+  --hx-tracking-numbers: -0.02em;
+  /* size */
+  --hx-size-chip: 10px;
+  --hx-size-label: 12px;
+  --hx-size-small: 13px;
+  --hx-size-body: 14px;
+  --hx-size-section: 16px;
+  --hx-size-title: 24px;
+  --hx-size-kpi: 28px;
+  /* weight */
+  --hx-weight-regular: 400;
+  --hx-weight-medium: 500;
+  --hx-weight-semibold: 600;
+  --hx-weight-display: 700;
+  /* space */
+  --hx-space-1: 4px;
+  --hx-space-2: 8px;
+  --hx-space-3: 12px;
+  --hx-space-4: 16px;
+  --hx-space-5: 20px;
+  --hx-space-6: 24px;
+  --hx-space-8: 32px;
+  --hx-space-10: 40px;
+  --hx-space-12: 48px;
+  --hx-space-16: 64px;
+  --hx-space-gutter: 24px;
+  --hx-space-row: 54px;
+  --hx-space-control: 32px;
+  --hx-space-control-sm: 28px;
+  --hx-space-field: 36px;
+  /* radius */
+  --hx-radius-thumb: 6px;
+  --hx-radius-control: 7px;
+  --hx-radius-media: 10px;
+  --hx-radius-menu: 12px;
+  --hx-radius-panel: 16px;
+  --hx-radius-pill: 999px;
+  /* shadow */
+  --hx-shadow-panel: 0 0 0 1px rgba(17, 17, 26, 0.06), 0 1px 2px rgba(17, 17, 26, 0.04), 0 10px 28px -14px rgba(17, 17, 26, 0.12);
+  --hx-shadow-float: 0 0 0 1px rgba(17, 17, 26, 0.07), 0 14px 36px -10px rgba(17, 17, 26, 0.18), 0 2px 6px rgba(17, 17, 26, 0.05);
+  --hx-shadow-control: 0 0 0 1px rgba(17, 17, 26, 0.10), 0 1px 2px rgba(17, 17, 26, 0.06);
+  --hx-shadow-toast: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 34px -10px rgba(0, 0, 0, 0.45);
+  --hx-shadow-well: inset 0 1px 2px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(17, 17, 26, 0.07);
+  --hx-shadow-well-focus: inset 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px #ff5e1a;
+  --hx-shadow-today: 0 0 0 1px rgba(255, 94, 26, 0.22), 0 0 12px rgba(242, 169, 59, 0.45), 0 0 30px rgba(234, 60, 58, 0.16);
+  --hx-shadow-media: 0 18px 40px -18px rgba(0, 0, 0, 0.5);
+  --hx-shadow-focus: 0 0 0 1px rgba(255, 94, 26, 0.55), 0 0 16px 2px rgba(255, 94, 26, 0.32);
+  /* glow */
+  --hx-glow-sun: radial-gradient(520px 200px at 88% -24%, rgba(253, 198, 15, 0.20), transparent 70%), radial-gradient(520px 240px at 104% 2%, rgba(234, 60, 58, 0.11), transparent 70%), radial-gradient(460px 220px at 66% -14%, rgba(255, 94, 26, 0.13), transparent 70%);
+  /* motion */
+  --hx-motion-fast: 150ms;
+  --hx-motion-base: 200ms;
+  --hx-motion-slide: 350ms;
+  --hx-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* media */
+  --hx-media-reel: 9 / 16;
+  --hx-media-story: 9 / 16;
+  --hx-media-carousel: 4 / 5;
+  --hx-media-image: 4 / 5;
+  --hx-media-thumb-height: 52px;
+}

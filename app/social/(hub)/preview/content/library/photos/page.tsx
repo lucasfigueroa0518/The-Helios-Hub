@@ -9,7 +9,7 @@ import '@/components/social-hub/library/field-notes-photos.css';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Preview · Photo bank · Social Hub', robots: { index: false, follow: false } };
+export const metadata = { title: 'Photo bank · Preview · Social Hub', robots: { index: false, follow: false } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   assertPreviewAllowed();

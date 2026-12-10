@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 
 type Props = {
@@ -67,7 +67,7 @@ export function NewWorkspaceDialog({ open, onOpenChange, onCreate }: Props) {
                 animate={{ opacity: 1, x: "-50%", y: "-50%", scale: 1 }}
                 exit={{ opacity: 0, x: "-50%", y: "calc(-50% + 4px)", scale: 0.99 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="fixed left-1/2 top-1/2 z-50 w-[420px] surface-modal rounded-[14px] shadow-modal"
+                className="fixed left-1/2 top-1/2 z-50 w-[420px] hx tr-hx surface-modal rounded-[14px] shadow-modal"
               >
                 <div className="flex items-start justify-between px-5 pt-5 pb-2">
                   <div>

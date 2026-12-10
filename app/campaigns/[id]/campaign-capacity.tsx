@@ -43,6 +43,7 @@ export function CampaignCapacityControl({
   const [roster, setRoster] = useState<InboxRoster | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const saveLock = useRef(false);
   const identity = senderIdentitySlug || 'lucas';
   const dirty = savedPct !== pct;
 
@@ -78,6 +79,8 @@ export function CampaignCapacityControl({
   }
 
   async function save() {
+    if (saveLock.current) return;
+    saveLock.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -101,16 +104,17 @@ export function CampaignCapacityControl({
       setError(err instanceof Error ? err.message : 'Unable to save the capacity share');
     } finally {
       setSaving(false);
+      saveLock.current = false;
     }
   }
 
   const label = savedPct == null ? 'Set capacity' : `${savedPct}% capacity`;
 
   return (
-    <div className="capacity-menu" ref={rootRef}>
+    <div className="hx-pop ox-cap" ref={rootRef}>
       <button
         type="button"
-        className={`btn btn--secondary capacity-menu__button${open ? ' is-on' : ''}`}
+        className="hx-btn"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => (open ? close() : setOpen(true))}
@@ -118,9 +122,9 @@ export function CampaignCapacityControl({
         {label}
       </button>
       {open ? (
-        <div className="capacity-menu__panel" id={panelId} role="dialog" aria-label="Daily capacity">
+        <div className="ox-cap__panel" id={panelId} role="dialog" aria-label="Daily capacity">
           {savedPct == null ? (
-            <p className="capacity-menu__hint">
+            <p className="ox-note">
               {legacyDailyCount
                 ? `This campaign still sends a fixed ${legacyDailyCount} emails a day. Saving applies this share of live inbox capacity, and the number moves as mailboxes ramp.`
                 : 'This campaign does not have a capacity share yet. Saving applies this percentage of live inbox capacity.'}
@@ -131,16 +135,16 @@ export function CampaignCapacityControl({
             onChange={setPct}
             days={senderDays(roster, identity)}
           />
-          <div className="capacity-menu__actions">
+          <div className="ox-cap__actions">
             <button
               type="button"
-              className="btn btn--primary"
+              className="hx-btn hx-btn--primary"
               disabled={!dirty || saving || pct < 1 || pct > 100}
               onClick={() => void save()}
             >
               {saving ? 'Saving…' : 'Save'}
             </button>
-            {error ? <span className="field__error">{error}</span> : null}
+            {error ? <span className="ox-error">{error}</span> : null}
           </div>
         </div>
       ) : null}

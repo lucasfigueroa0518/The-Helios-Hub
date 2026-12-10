@@ -1,5 +1,7 @@
 'use client';
 
+import { Input } from '@/components/ui/parts';
+import { Segmented } from '@/components/ui/Segmented';
 import { shareOfCapacity } from '@/lib/inboxes/capacity';
 import { formatNyDateLabel } from '@/lib/drafting/send-queue-schedule';
 
@@ -15,16 +17,16 @@ export function ChoiceCards<T extends string>({
   options: Array<{ id: T; title: string; detail: string }>;
 }) {
   return (
-    <fieldset className="setup-choice">
-      <legend className="setup-choice__legend">{legend}</legend>
-      <div className="setup-choice__grid">
+    <fieldset className="ox-choice">
+      <legend className="hx-field__label ox-choice__legend">{legend}</legend>
+      <div className="ox-choice__grid">
         {options.map((option) => {
           const on = value === option.id;
           return (
             <button
               key={option.id}
               type="button"
-              className={`setup-choice__card${on ? ' is-on' : ''}`}
+              className="ox-choice__card"
               aria-pressed={on}
               onClick={() => onChange(option.id)}
             >
@@ -38,8 +40,9 @@ export function ChoiceCards<T extends string>({
   );
 }
 
-const SHARE_PRESETS = [25, 50, 75, 100] as const;
+const SHARE_PRESETS = ['25', '50', '75', '100'] as const;
 
+/** Built from hx parts only: it also renders on /campaigns/[id], which does not load the Outreach Hub CSS. */
 export function CapacityShareField({
   pct,
   onChange,
@@ -66,25 +69,19 @@ export function CapacityShareField({
   }
 
   return (
-    <div className="capacity-share">
-      <span className="setup-choice__legend">Daily volume</span>
-      <div className="capacity-share__presets" role="group" aria-label="Share of inbox capacity">
-        {SHARE_PRESETS.map((preset) => (
-          <button
-            key={preset}
-            type="button"
-            className={`capacity-share__preset${pct === preset ? ' is-on' : ''}`}
-            aria-pressed={pct === preset}
-            onClick={() => onChange(preset)}
-          >
-            {preset}%
-          </button>
-        ))}
+    <div className="hx-field">
+      <span className="hx-field__label">Daily volume</span>
+      <div>
+        <Segmented
+          label="Share of inbox capacity"
+          value={String(pct)}
+          onChange={(preset) => onChange(Number(preset))}
+          options={SHARE_PRESETS.map((preset) => ({ value: preset, label: `${preset}%` }))}
+        />
       </div>
-      <label className="field capacity-share__custom">
-        <span className="field__label">Percent</span>
-        <input
-          className="field__input"
+      <label className="hx-field ox-cap__pct">
+        <span className="hx-field__label">Percent</span>
+        <Input
           inputMode="numeric"
           value={String(pct)}
           onChange={(event) => {
@@ -97,7 +94,7 @@ export function CapacityShareField({
           }}
         />
       </label>
-      <p className="capacity-share__readout">{readout}</p>
+      <span className="hx-field__hint">{readout}</span>
     </div>
   );
 }

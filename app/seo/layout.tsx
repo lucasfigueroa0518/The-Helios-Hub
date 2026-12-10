@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
-import './seo-hub.css';
+import '@/brand/tokens.css';
+import '@/components/ui/hx.css';
+import '@/app/website-hub-hx.css';
 
 export const metadata = {
   title: 'SEO Hub',

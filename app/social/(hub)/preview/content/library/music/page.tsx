@@ -6,7 +6,7 @@ import { previewLibraries } from '@/tests/fixtures/social-hub/preview-libraries'
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Preview · Music pool · Social Hub', robots: { index: false, follow: false } };
+export const metadata = { title: 'Music pool · Preview · Social Hub', robots: { index: false, follow: false } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   assertPreviewAllowed();

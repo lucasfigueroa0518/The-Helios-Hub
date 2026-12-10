@@ -12,9 +12,9 @@ export function CampaignTitle({
 }) {
   const sender = senderIdentitySlug ? SENDER_IDENTITY_LABELS[senderIdentitySlug] : null;
   return (
-    <div className="card__title">
+    <h1 className="hx-title ox-title">
       {name}
-      {sender ? <span className="card__title-meta">{sender}</span> : null}
-    </div>
+      {sender ? <span className="ox-title__meta">{sender}</span> : null}
+    </h1>
   );
 }

@@ -6,11 +6,13 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 import { createHistory, undoChunks, type Command, type Tab } from '@/components/social-hub/calendar/history';
 import { useHubRefresh } from '@/components/social-hub/nav/useHubRefresh';
 import { DayAgenda } from '@/components/social-hub/calendar/DayAgenda';
-import { DayTimePicker, Floating, SlotCard, SlotPanel, TIME_OPTIONS, type SlimPost } from '@/components/social-hub/calendar/SlotCard';
+import { DayTimePicker, Floating, SlotCard, TIME_OPTIONS, type SlimPost } from '@/components/social-hub/calendar/SlotCard';
+import dynamic from 'next/dynamic';
 import { Menu } from '@/components/social-hub/ui/Menu';
 import { sourceSeries, sourceVertical, useBoardDrag, type DragSource } from '@/components/social-hub/calendar/useBoardDrag';
 import { ToastSlot } from '@/components/social-hub/calendar/toast-slot';
 import { typeStyle } from '@/components/social-hub/ui/marks';
+import { ListRow } from '@/components/ui/parts';
 import { gapsFor, PAST_DAY } from '@/lib/social-hub/slots/rules';
 import { scheduleDays, scheduleStandardDay, type ScheduleChange } from '@/lib/social-hub/views/schedule-week';
 import { clockLabel, SERIES_NAME, USUAL } from '@/lib/social-hub/slots/times';
@@ -27,6 +29,10 @@ import {
   batchToast, bookedHits, clockOf, readyTakenAt, dayCtx, dayName, defaultPlaceMinute, dropState, nameOf, openMinutes, readyMinutes, planBatch, planEdit, planReady, planReset, syncSelection, TAKEN, toastText, WEEKDAY_LONG, type Selection,
   type BatchAction, type BoardState, type Drop, type Edit, type Hit,
 } from '@/lib/social-hub/views/week-edit';
+
+// The detail panel only shows after a click; its chunk is fetched once the board has mounted, so the first click doesn't wait.
+const loadSlotPanel = () => import('@/components/social-hub/calendar/SlotPanel');
+const SlotPanel = dynamic(loadSlotPanel, { ssr: false });
 
 /**
  * The week board (spec 2026-10-20-calendar-week-board-redesign): seven day
@@ -130,6 +136,8 @@ export function WeekBoard(props: {
 
   // The server's board; a fresh one (after a save refreshes the page) replaces what's on screen.
   const base = useMemo<BoardState<SlimPost>>(() => ({ days: props.days, standard: props.standard, posts: props.posts }), [props.days, props.standard, props.posts]);
+  // Warm the detail panel's chunk after the board mounts (first click opens it without a fetch).
+  useEffect(() => { void loadSlotPanel(); }, []);
   const [seen, setSeen] = useState(base);
   const [state, setState] = useState(base);
   const [ready, setReady] = useState(props.ready);
@@ -521,14 +529,28 @@ export function WeekBoard(props: {
   const ghost = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
-  // A narrow screen (a phone) shows two days at a time: open on today, with the past one swipe to the right away.
-  // A board that fits needs no scroll; another week opens at its start.
+  // A board wider than the window scrolls a day at a time (days snap to the hours' edge). A little room at the
+  // end lets the last stop land on a day's edge too, so no day ever peeks out from under the hours. It opens on
+  // today, or on the last stop that still fills the right side; another week opens at its start.
   useEffect(() => {
     const s = scroller.current;
-    const today = s?.querySelector<HTMLElement>('.sh-board__day.is-today');
-    if (!s || s.scrollWidth <= s.clientWidth) return;
-    const gutter = s.querySelector<HTMLElement>('.sh-board__gutter')?.offsetWidth ?? 0;
-    s.scrollLeft = today ? Math.max(0, today.offsetLeft - gutter - 6) : 0;
+    const g = grid.current;
+    if (!s || !g) return;
+    const days = [...s.querySelectorAll<HTMLElement>('.sh-board__day')];
+    const stop = (d: HTMLElement) => d.offsetLeft - (days[0]?.offsetLeft ?? 0);
+    // Measured without the room already added, so a resize never pulls the scroll back first.
+    const fit = () => {
+      const max = s.scrollWidth - s.clientWidth - (parseFloat(g.style.paddingRight) || 0);
+      const stops = days.map(stop);
+      g.style.paddingRight = max > 0 ? `${(stops.find((x) => x >= max) ?? max) - max}px` : '';
+      return max > 0 ? stops.filter((x) => x <= max).pop() ?? 0 : 0;
+    };
+    const full = fit();
+    const today = days.find((d) => d.classList.contains('is-today'));
+    if (s.scrollWidth > s.clientWidth) s.scrollLeft = today ? Math.min(stop(today), full) : 0;
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(s);
+    return () => ro.disconnect();
   }, [props.monday]);
 
   const preview = useCallback((source: DragSource, day: number, raw: number, prev: Drop | null): Drop | null => {
@@ -663,24 +685,24 @@ export function WeekBoard(props: {
 
       {editable ? (
         <div className="sh-board__selectbar" data-on={selecting ? 'true' : undefined}>
-          <button type="button" className="sh-btn sh-board__select" aria-pressed={selecting} onClick={toggleSelect}>
-            <CheckSquare size={14} aria-hidden="true" />Select
+          <button type="button" className="hx-btn hx-btn--sm sh-board__select" aria-pressed={selecting} onClick={toggleSelect}>
+            <CheckSquare aria-hidden="true" />Select
           </button>
           {selecting ? (
             <div className="sh-board__actions" role="toolbar" aria-label="Selected slots">
               <span className="sh-board__selcount" role="status">{chosen.length} selected</span>
               {chosen.length ? (
                 <>
-                  <Menu label="Set time" value="Pick" align="left" options={TIME_OPTIONS.map((m) => ({ value: String(m), label: clockLabel(m) }))} onSelect={(v) => runBatch({ op: 'time', minute: Number(v) })} />
+                  <Menu label="Set time" value="Pick" align="left" trigger="hx-btn hx-btn--sm" options={TIME_OPTIONS.map((m) => ({ value: String(m), label: clockLabel(m) }))} onSelect={(v) => runBatch({ op: 'time', minute: Number(v) })} />
                   <span className="sh-pills" role="group" aria-label="Trial / Main">
                     {(['trial', 'main'] as FeedMode[]).map((m) => (
-                      <button key={m} type="button" className="sh-pill" onClick={() => runBatch({ op: 'mode', feedMode: m })}>{m === 'trial' ? 'Trial' : 'Main'}</button>
+                      <button key={m} type="button" className="hx-btn hx-btn--sm" onClick={() => runBatch({ op: 'mode', feedMode: m })}>{m === 'trial' ? 'Trial' : 'Main'}</button>
                     ))}
                   </span>
-                  <button type="button" className="sh-btn sh-btn--danger" onClick={() => runBatch({ op: 'remove' })}>Remove</button>
-                  <button type="button" className="sh-btn sh-btn--quiet" onClick={() => setPicked([])}>Clear</button>
+                  <button type="button" className="hx-btn hx-btn--sm sh-board__remove" onClick={() => runBatch({ op: 'remove' })}>Remove</button>
+                  <button type="button" className="hx-btn hx-btn--ghost hx-btn--sm" onClick={() => setPicked([])}>Clear</button>
                 </>
-              ) : <span className="sh-subtle">Click slots to select them. Esc to stop.</span>}
+              ) : <span className="hx-muted">Click slots to select them. Esc to stop.</span>}
             </div>
           ) : null}
         </div>
@@ -794,49 +816,46 @@ export function WeekBoard(props: {
         <li><span className="sh-board__tag sh-board__tag--key" data-mode="trial">Trial</span> / <span className="sh-board__tag sh-board__tag--key" data-mode="main">Main</span> click to switch</li>
         <li><span className="sh-board__mark" aria-hidden="true" />a post is booked</li>
         <li><span className="sh-board__badge sh-board__badge--edited">Edited</span>you changed this date</li>
-        <li>{editable ? 'Click a slot for details · drag to move · drag back onto the row above to remove · Select changes several at once' : 'Click a slot for details'}</li>
         <li>Past posts stay on their slot, posted or not · click one to open it · go back a week, or pick one in Month, to look further</li>
         <li>Times are New York.</li>
       </ul>
 
       {editable ? (
         <div className="sh-board__below">
-          <section className="sh-panel sh-board__section" aria-labelledby="sh-board-ready">
-            <h2 className="sh-title" id="sh-board-ready">Ready to place <span className="sh-count">{ready.length}</span></h2>
-            <p className="sh-subtle">Made, with no slot yet. Drag one onto a day and time, or use Place….</p>
+          <section className="hx-panel" aria-labelledby="sh-board-ready">
+            <header className="hx-panel__head">
+              <h2 className="hx-panel__label" id="sh-board-ready">Ready to place <span className="sh-board__n">{ready.length}</span></h2>
+            </header>
+            <p className="sh-board__sub">Made, with no slot yet. Drag one onto a day and time, or use Place….</p>
             {ready.length ? (
-              <ul className="sh-board__ready">
+              <ul className="hx-list sh-board__ready">
                 {ready.map((r) => (
-                  <li key={r.id} className="sh-board__rcard" style={typeStyle(r.vertical)} {...drag.sourceProps({ kind: 'ready', id: r.id, vertical: r.vertical, series: r.series, label: r.name }, !busy)}>
-                    <span className="sh-board__dot" aria-hidden="true" />
-                    <span className="sh-board__rmain">
-                      <span className="sh-board__rname">{r.name}</span>
-                      <span className="sh-subtle">{r.series ? SERIES_NAME[r.series].one : verticalInfo(r.vertical).label} · {r.made}</span>
-                    </span>
-                    <button
-                      type="button"
-                      className="sh-btn sh-btn--quiet"
-                      data-pick=""
-                      onClick={(e) => readyPick(e.currentTarget, r)}
-                    >
-                      Place…
-                    </button>
-                  </li>
+                  <ListRow
+                    key={r.id}
+                    style={typeStyle(r.vertical)}
+                    {...drag.sourceProps({ kind: 'ready', id: r.id, vertical: r.vertical, series: r.series, label: r.name }, !busy)}
+                    title={r.name}
+                    meta={<><span className="sh-board__dot" aria-hidden="true" />{r.series ? SERIES_NAME[r.series].one : verticalInfo(r.vertical).label} · {r.made}</>}
+                    state={<button type="button" className="hx-btn hx-btn--sm" data-pick="" onClick={(e) => readyPick(e.currentTarget, r)}>Place…</button>}
+                  />
                 ))}
               </ul>
             ) : <p className="sh-board__none">Nothing waiting. Everything made has a slot.</p>}
           </section>
-          <section className="sh-panel sh-board__section" aria-labelledby="sh-board-gaps">
-            <h2 className="sh-title" id="sh-board-gaps">Gaps and warnings <span className="sh-count">{gaps.length}</span></h2>
-            <p className="sh-subtle">Things worth a look before the week runs.</p>
+          <section className="hx-panel" aria-labelledby="sh-board-gaps">
+            <header className="hx-panel__head">
+              <h2 className="hx-panel__label" id="sh-board-gaps">Gaps and warnings <span className="sh-board__n">{gaps.length}</span></h2>
+            </header>
+            <p className="sh-board__sub">Things worth a look before the week runs.</p>
             {gaps.length ? (
-              <ul className="sh-board__gaps">
+              <ul className="hx-list sh-board__gaps">
                 {gaps.map((g, j) => (
-                  <li key={`${g.day}-${g.kind}-${j}`}>
-                    <span className="sh-board__warn" aria-hidden="true">!</span>
-                    <span className="sh-board__gtext">{gapText(g)}</span>
-                    {g.fix ? <button type="button" className="sh-btn" onClick={() => fixGap(g)}>{fixLabel(g)}</button> : null}
-                  </li>
+                  <ListRow
+                    key={`${g.day}-${g.kind}-${j}`}
+                    pos={<span className="sh-board__warn" aria-hidden="true">!</span>}
+                    title={gapText(g)}
+                    state={g.fix ? <button type="button" className="hx-btn hx-btn--sm" onClick={() => fixGap(g)}>{fixLabel(g)}</button> : null}
+                  />
                 ))}
               </ul>
             ) : <p className="sh-board__none">No gaps. The week looks complete.</p>}
@@ -996,7 +1015,7 @@ export function SourceSwitch({ source, readOnly = false, facts }: { source: Slot
   }
 
   const button = (
-    <button ref={trigger} type="button" className={on ? 'sh-btn sh-btn--quiet' : 'sh-btn sh-btn--primary'} disabled={readOnly} onClick={() => { setNote(null); dialog.current?.showModal(); }}>
+    <button ref={trigger} type="button" className={on ? 'hx-btn hx-btn--ghost hx-btn--sm' : 'hx-btn hx-btn--primary'} disabled={readOnly} onClick={() => { setNote(null); dialog.current?.showModal(); }}>
       {on ? 'Switch back to type settings' : 'Switch on'}
     </button>
   );

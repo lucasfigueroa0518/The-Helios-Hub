@@ -1,3 +1,4 @@
+import { MAX_CAP, TYPE_MAX_CAP } from '@/lib/content-type/caps';
 import type { Vertical } from '@/lib/social-hub/types';
 
 /**
@@ -67,7 +68,8 @@ export type TypeConfig = {
 };
 
 /** slots/write.ts writeCaps takes 0–10. */
-export const DEFAULT_MAX_CAP = 10;
+/** The numbers live in caps.ts (the Calendar's browser code reads them there). */
+export const DEFAULT_MAX_CAP = MAX_CAP;
 
 /** The types a settings drawer, a live switch and a run list exist for (Text on Screen's posting settings included). */
 export type ContentTypeId = Vertical;
@@ -79,7 +81,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
   reels: {
     title: 'Text on Screen',
     benchNote: null,
-    maxCap: DEFAULT_MAX_CAP,
+    maxCap: TYPE_MAX_CAP.reels,
     seedable: true,
     postsNoun: 'reels',
     generate: null,
@@ -94,7 +96,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
   explainers: {
     title: 'Explainers',
     benchNote: 'Topics waiting to be rendered, best score first. Generate renders one reel. Hold and drag any topic to move it.',
-    maxCap: DEFAULT_MAX_CAP,
+    maxCap: TYPE_MAX_CAP.explainers,
     seedable: true,
     postsNoun: 'explainers',
     generate: null,
@@ -109,7 +111,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
   carousels: {
     title: 'Carousels',
     benchNote: 'Stories the 3:00 AM run shortlisted, best first. The top two become carousels. Hold and drag any story to move it.',
-    maxCap: DEFAULT_MAX_CAP,
+    maxCap: TYPE_MAX_CAP.carousels,
     seedable: true,
     postsNoun: 'carousels',
     generate: null,
@@ -125,7 +127,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
   stories: {
     title: 'Morning Download',
     benchNote: 'Ideas drawn from the other pools: the morning’s news, ranked by the news score. Hold and drag an idea to move it.',
-    maxCap: DEFAULT_MAX_CAP, // Morning Download keeps its two-a-day slots (R25); only Trivia and Real or AI? post once a day
+    maxCap: TYPE_MAX_CAP.stories, // Morning Download keeps its two-a-day slots (R25); only Trivia and Real or AI? post once a day
     seedable: true,
     postsNoun: 'Morning Download sets',
     generate: null,
@@ -140,7 +142,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
   ai_trivia: {
     title: 'Are you smarter than AI?',
     benchNote: 'The questions written for “Are you smarter than AI?”. Hold and drag a question to move it.',
-    maxCap: 1, // SS-24: a Stories-format type posts at most once a day
+    maxCap: TYPE_MAX_CAP.ai_trivia, // SS-24: a Stories-format type posts at most once a day
     seedable: true,
     postsNoun: 'Are you smarter than AI? sets',
     generate: {
@@ -159,7 +161,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
   real_or_ai: {
     title: 'Real or AI?',
     benchNote: 'Rounds of a real photo and an AI image, from the pool the engine screens. Hold and drag a round to move it.',
-    maxCap: 1, // SS-24: a Stories-format type posts at most once a day
+    maxCap: TYPE_MAX_CAP.real_or_ai, // SS-24: a Stories-format type posts at most once a day
     seedable: true,
     postsNoun: 'Real or AI? sets',
     generate: {
@@ -181,7 +183,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     title: 'Last Few Days',
     benchNote:
       'The latest run’s queue: the stories in its post, the ones it dropped and why, and what was next in line. Major headlines lead; Text on Screen ideas fill the rest.',
-    maxCap: 1,
+    maxCap: TYPE_MAX_CAP.last_few_days,
     seedable: true,
     postsNoun: 'Last Few Days posts',
     generate: {
@@ -202,7 +204,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     title: 'AI Events This Week',
     benchNote:
       'The week’s ranked events, city by city: each city’s top 10 is badged on the site and the post teases from it. Gated and excluded events stay listed with the reason. Open a row to see where its score comes from.',
-    maxCap: 2,
+    maxCap: TYPE_MAX_CAP.ai_events,
     seedable: false,
     postsNoun: 'AI Events posts',
     generate: {
@@ -222,7 +224,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     title: 'Field Notes',
     benchNote:
       'Tips waiting for a post, newest first: from vendor docs, GitHub, Hacker News, RSS and the ones you seed. Generate picks one, pairs it with photos from the pool and renders the carousel. A tip that already made a post shows that post.',
-    maxCap: 1,
+    maxCap: TYPE_MAX_CAP.field_notes,
     seedable: true,
     postsNoun: 'Field Notes posts',
     generate: {
@@ -243,7 +245,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
   reel_ai_drama: {
     title: 'AI Drama Reels',
     benchNote: 'Story pitches waiting to be made, best rank first. Make it produces one reel. Hold and drag any pitch to move it.',
-    maxCap: 3,
+    maxCap: TYPE_MAX_CAP.reel_ai_drama,
     seedable: true,
     postsNoun: 'AI Drama reels',
     generate: {

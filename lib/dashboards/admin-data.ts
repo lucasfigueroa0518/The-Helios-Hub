@@ -13,38 +13,24 @@ export async function getAllClients(): Promise<AdminClient[]> {
   return listClients();
 }
 
-export async function getAdminProjects(): Promise<AdminProject[]> {
+/** A row of the admin project list: only what /dashboards shows (no readme, about text, deck or sync columns). */
+export type AdminProjectListItem = Pick<AdminProject, 'id' | 'name' | 'status' | 'accessToken' | 'githubRepo' | 'daysRemaining' | 'lastUpdateAt'> & {
+  client: Pick<AdminClient, 'name'>;
+};
+
+export async function getAdminProjects(): Promise<AdminProjectListItem[]> {
   const { rows } = await dbQuery<{
     id: string;
-    client_id: string;
     name: string;
     status: ProjectStatus;
-    start_date: Date;
     target_end_date: Date;
-    completed_at: Date | null;
     access_token: string;
     github_repo: string;
-    github_branch: string;
-    github_last_sync_at: Date | null;
-    last_sync_error: string | null;
-    readme_markdown: string | null;
-    about_text: string | null;
-    deck_pdf_url: string | null;
-    deck_storage_path: string | null;
-    cron_enabled: boolean;
-    cron_status: string;
-    mvp_delivered: boolean;
-    created_at: Date;
-    updated_at: Date;
     client_name: string;
-    client_contact_email: string | null;
-    client_created_at: Date;
     last_update_at: Date | null;
   }>(
-    `SELECT p.*,
+    `SELECT p.id, p.name, p.status, p.target_end_date, p.access_token, p.github_repo,
             c.name AS client_name,
-            c.contact_email AS client_contact_email,
-            c.created_at AS client_created_at,
             (
               SELECT cu.generated_at
               FROM dashboards.context_updates cu
@@ -59,32 +45,11 @@ export async function getAdminProjects(): Promise<AdminProject[]> {
 
   return rows.map((p) => ({
     id: p.id,
-    clientId: p.client_id,
     name: p.name,
     status: p.status,
-    startDate: p.start_date,
-    targetEndDate: p.target_end_date,
-    completedAt: p.completed_at,
     accessToken: p.access_token,
     githubRepo: p.github_repo,
-    githubBranch: p.github_branch,
-    githubLastSyncAt: p.github_last_sync_at,
-    lastSyncError: p.last_sync_error,
-    readmeMarkdown: p.readme_markdown,
-    aboutText: p.about_text,
-    deckPdfUrl: p.deck_pdf_url ?? (p.deck_storage_path ? `/api/dashboards/deck/${p.access_token}` : null),
-    deckStoragePath: p.deck_storage_path,
-    cronEnabled: p.cron_enabled,
-    cronStatus: p.cron_status,
-    mvpDelivered: p.mvp_delivered,
-    createdAt: p.created_at,
-    updatedAt: p.updated_at,
-    client: {
-      id: p.client_id,
-      name: p.client_name,
-      contactEmail: p.client_contact_email,
-      createdAt: p.client_created_at,
-    },
+    client: { name: p.client_name },
     daysRemaining: differenceInCalendarDays(p.target_end_date, new Date()),
     lastUpdateAt: p.last_update_at,
   }));

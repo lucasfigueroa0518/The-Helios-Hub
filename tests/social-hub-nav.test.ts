@@ -99,3 +99,15 @@ test('links into force-dynamic Health night pages and the Cost page never prefet
   const detail = readFileSync('components/social-hub/health/NightDetail.tsx', 'utf8');
   assert.match(detail, /health\/night\/\$\{n\}`\} prefetch=\{false\}/);
 });
+
+test('fast clicks: a click made while another is in flight is folded into the pending URL', async () => {
+  const { mergeIntoPending } = await import('@/components/social-hub/nav/HubNav');
+  const base = '/social/preview/analytics/cost';
+  // Second click built from the stale (committed) URL keeps the first click's change.
+  assert.equal(mergeIntoPending(`${base}?range=7d`, base, `${base}?type=carousels`), `${base}?type=carousels&range=7d`);
+  assert.equal(mergeIntoPending(`${base}?mode=development`, base, `${base}?type=carousels&range=7d`), `${base}?type=carousels&range=7d&mode=development`);
+  // Removing a param still removes it; nothing pending passes the href through; another page is never merged.
+  assert.equal(mergeIntoPending(base, `${base}?type=x`, `${base}?type=x&range=7d`), `${base}?range=7d`);
+  assert.equal(mergeIntoPending(`${base}?a=1`, base, null), `${base}?a=1`);
+  assert.equal(mergeIntoPending('/social/preview/health', base, `${base}?a=1`), '/social/preview/health');
+});

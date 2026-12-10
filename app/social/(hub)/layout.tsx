@@ -5,10 +5,13 @@ import { HubTabs } from '@/components/social-hub/nav/HubTabs';
 
 import '../../social-hub.css';
 import './hub-content.css';
-import './hub-analytics.css';
 import './hub-post.css';
-import './hub-calendar.css';
-import './hub-ops.css';
+// hub-home.css (Today's cards) loads with the two Content pages that draw them (page.tsx, preview/page.tsx).
+// The design system's parts (ActionBar is on them everywhere, migration 2). Analytics, Calendar, Health/Cost and the
+// opened post load their own stylesheets (hub-analytics-hx.css, hub-calendar(-hx).css, hub-ops-hx.css, post-view.css), so no
+// page pays for another's.
+import '@/brand/tokens.css';
+import '@/components/ui/hx.css';
 
 /** Social Hub shell: four places (Content · Calendar · Analytics · Health), pending-aware navigation. Route group, so `/social/render` stays outside it (SH-57). */
 export default function SocialHubLayout({ children, drawer }: { children: ReactNode; drawer: ReactNode }) {

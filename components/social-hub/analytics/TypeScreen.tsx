@@ -11,9 +11,9 @@ import { formatUsd } from '@/lib/social-hub/cost';
 import type { HubDataset } from '@/lib/social-hub/dataset';
 import { sourceRows } from '@/lib/social-hub/house';
 import { withParams, type HubParams } from '@/lib/social-hub/links';
-import { formatMetricKey, formatMetrics, metricSpec, metricsFor } from '@/lib/social-hub/metrics';
+import { formatMetricKey, metricSpec, metricsFor } from '@/lib/social-hub/metrics';
 import { sourceDomain } from '@/lib/social-hub/sources';
-import { rangeLabel } from '@/lib/social-hub/time';
+import { nyDateOf, rangeLabel } from '@/lib/social-hub/time';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { filterOptions, overviewKpis, parseQuery, whatsWorking, workingVerdict } from '@/lib/social-hub/views/analytics';
 import { factorGloss } from '@/lib/social-hub/views/factor-gloss';
@@ -45,13 +45,13 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
   const href = (changes: Record<string, string | null>) => withParams(path, '', params, changes);
 
   return (
-    <>
+    <div className="hx sh-ax">
       <Breadcrumbs crumbs={crumbsFor(base, path)} />
       <PageHead title={info.label} aside={rangeLabel(q.range)} meta={`${posts.length.toLocaleString('en-US')} posts went out${Object.keys(q.filters).length ? ' with these filters' : ''}`} />
       <Toolbar
         range={q.range.id}
         from={q.range.from}
-        to={q.range.to}
+        to={q.range.to} today={nyDateOf(now)!}
         metric={q.metric}
         metrics={metrics}
         extra={<Filters options={options.map((o) => ({ factor: o.factor, values: o.values }))} active={q.filters} />}
@@ -66,12 +66,13 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
             <h2 className="sh-title" id="working">What’s working</h2>
             <Menu
               label="Grouped by"
+              trigger="hx-btn hx-btn--sm"
               value={work.factor}
               options={work.factors.map((f) => ({ value: f.id, label: f.label, href: href({ factor: f.id }) }))}
             />
           </div>
           <p className="sh-lead">{verdict.sentence}</p>
-          <div className="sh-panel">
+          <div className="hx-panel__body sh-ax-sheet">
             <div className="sh-table-wrap">
               <table className="sh-table sh-table--stack">
                 <thead>
@@ -94,19 +95,19 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
                       <tr key={g.key}>
                         <td className="sh-stack-lead">
                           <HubLink href={href({ [`f.${work.factor}`]: g.key, page: null })} history="replace" className="sh-link">{g.label}</HubLink>
-                          {g.thin ? <span className="sh-chip sh-chip--quiet" title="Fewer than 3 posts: read with care">few posts</span> : null}
+                          {g.thin ? <> <span className="hx-muted" title="Fewer than 3 posts: read with care">few posts</span></> : null}
                         </td>
                         <td className="sh-num" data-label={g.count === 1 ? 'post' : 'posts'}>{g.count}</td>
                         <td className="sh-num" data-label={`average ${spec.label.toLowerCase()}`}>{formatMetricKey(value, q.metric)}</td>
                         <td>
                           <span className="sh-vs">
-                            <span className="sh-bar sh-bar--median" aria-hidden="true"><span style={{ width: `${share * 100}%`, background: `var(--sh-v-${vertical})` }} /></span>
-                            <span className={better != null && Math.abs(better) >= 0.1 && !g.thin ? 'sh-vs__pct sh-vs__pct--strong' : 'sh-vs__pct sh-muted'}>
+                            <span className="sh-bar sh-bar--median" aria-hidden="true"><span style={{ width: `${share * 100}%`, background: `var(--hx-type-hue-${vertical.replace(/_/g, '-')})` }} /></span>
+                            <span className={better != null && Math.abs(better) >= 0.1 && !g.thin ? 'sh-vs__pct sh-vs__pct--strong' : 'sh-vs__pct hx-muted'}>
                               {signed ? `${signed} vs median` : '—'}
                             </span>
                           </span>
                         </td>
-                        <td className="sh-num sh-muted" data-label="a post">{formatUsd(g.costMicros)}</td>
+                        <td className="sh-num hx-muted" data-label="a post">{formatUsd(g.costMicros)}</td>
                       </tr>
                     );
                   })}
@@ -116,7 +117,7 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
           </div>
           <p className="sh-subtle">
             {gloss ? <>{factorLabel}: {gloss} </> : null}
-            The tick on each bar is the type’s median. Descriptive, not causal: a group with few posts can swing on one result. Click a group to see its posts.
+            The tick on each bar is the type’s median. Descriptive, not causal: a group with few posts can swing on one result.
           </p>
         </section>
       ) : null}
@@ -132,7 +133,7 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
       {sources.length ? (
         <section className="sh-section" aria-labelledby="sources">
           <div className="sh-section__head"><h2 className="sh-title" id="sources">Sources it drew on</h2></div>
-          <div className="sh-panel">
+          <div className="hx-panel__body sh-ax-sheet">
             <table className="sh-table sh-table--stack">
               <thead><tr><th scope="col">Source</th><th scope="col" className="sh-num">Used</th><th scope="col" className="sh-num">Average {spec.label.toLowerCase()}</th></tr></thead>
               <tbody>
@@ -148,7 +149,6 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
           </div>
         </section>
       ) : null}
-      <p className="sh-subtle">{formatMetrics(info.format).length} metrics are tracked for {info.label.toLowerCase()}; pick any under “Ranked by”.</p>
-    </>
+    </div>
   );
 }

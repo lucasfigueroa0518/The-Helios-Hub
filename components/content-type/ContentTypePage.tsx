@@ -13,12 +13,10 @@ import { typeHubModel } from '@/lib/content-type/model';
 import { loadForPage } from '@/lib/social-hub/live';
 import { getSession } from '@/lib/session';
 
-import '@/app/reels/reels.css';
-import '@/app/explainers/explainers.css';
-import '@/app/social-hub.css';
-import '@/app/social/(hub)/hub-content.css';
-import './type-hub.css';
-import './pool/pool.css';
+import './type-base.css';
+import '@/brand/tokens.css';
+import '@/components/ui/hx.css';
+import './type-page.css';
 
 /**
  * A content type's page (Carousels, Stories, Explainers, Last Few Days, AI Events, Field Notes, AI Drama): title and

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/trello/ui/Button";
 

@@ -1,25 +1,13 @@
 import type { Metadata } from 'next';
 
-import './dashboards.css';
-
+/* The client view's look (Roboto, dashboards.css) loads in d/layout.tsx only; admin pages are on the hub design
+   system (migration 10), so they no longer pay for either. */
 export const metadata: Metadata = {
   title: 'Helios Dashboards',
   robots: { index: false, follow: false },
   icons: { icon: '/icon.png', apple: '/icon.png' },
 };
 
-export default function DashboardsRootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap"
-        rel="stylesheet"
-      />
-      <div className="dashboards-root">{children}</div>
-    </>
-  );
+export default function DashboardsRootLayout({ children }: { children: React.ReactNode }) {
+  return children;
 }

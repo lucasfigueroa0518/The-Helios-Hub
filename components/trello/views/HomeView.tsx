@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { createContext, useContext, useMemo, useState } from "react";
+import { BoardFace } from "@/components/ui/BoardFace";
+import { m as motion } from "framer-motion";
 import {
   DndContext,
   DragOverlay,
@@ -19,9 +20,11 @@ import type { Workspace, WorkspaceMember } from "@/lib/trello/types";
 import type { UserProfile } from "@/lib/trello/types";
 import { cn } from "@/lib/trello/utils";
 import { heliosEnter } from "@/lib/trello/motion";
-import { Plus, Settings, Star } from "lucide-react";
-import { NewWorkspaceDialog } from "@/components/trello/shell/NewWorkspaceDialog";
-import { WorkspaceSettingsDialog } from "@/components/trello/shell/WorkspaceSettingsDialog";
+import { Plus, Settings } from "lucide-react";
+import dynamic from "next/dynamic";
+// Both dialogs open on a click only: their own chunks, prefetched when idle (PageClient).
+const NewWorkspaceDialog = dynamic(() => import("@/components/trello/shell/NewWorkspaceDialog").then((m) => m.NewWorkspaceDialog));
+const WorkspaceSettingsDialog = dynamic(() => import("@/components/trello/shell/WorkspaceSettingsDialog").then((m) => m.WorkspaceSettingsDialog));
 import { lastActivityBy } from "@/lib/trello/card-details";
 
 /**
@@ -75,6 +78,7 @@ export function HomeView({
   members,
   boards,
   cards,
+  lists,
   favoriteBoardIds,
   onEnterBoard,
   onNewBoardInWorkspace,
@@ -113,6 +117,19 @@ export function HomeView({
       new Set(members.filter((m) => m.userId === me.id).map((m) => m.workspaceId)),
     [members, me.id],
   );
+
+  // Open cards per list, first lists first, for each board's thumbnail (BoardFace).
+  const countsByBoard = useMemo(() => {
+    const perList = new Map<string, number>();
+    for (const c of cards) perList.set(c.listId, (perList.get(c.listId) ?? 0) + 1);
+    const out = new Map<string, number[]>();
+    for (const l of lists) {
+      const arr = out.get(l.boardId) ?? [];
+      arr.push(perList.get(l.id) ?? 0);
+      out.set(l.boardId, arr);
+    }
+    return out;
+  }, [cards, lists]);
 
   // Boards this user has touched, sorted by their most-recent activity.
   // Favorites bubble to the top of the recent list.
@@ -187,7 +204,8 @@ export function HomeView({
   }
 
   return (
-    <div className="h-full min-h-0 flex-1 overflow-y-auto bg-white">
+    <BoardCounts.Provider value={countsByBoard}>
+    <div className="h-full min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-8 sm:pb-24 sm:pt-14">
         <DndContext
           id="trello-home"
@@ -223,7 +241,7 @@ export function HomeView({
               <button
                 type="button"
                 onClick={() => setNewWorkspaceOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[13px] text-ink-low transition-colors hover:text-ink-hi"
+                className="hx-btn hx-btn--ghost hx-btn--sm"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New workspace
@@ -308,6 +326,7 @@ export function HomeView({
         />
       )}
     </div>
+    </BoardCounts.Provider>
   );
 }
 
@@ -420,6 +439,9 @@ function DraggableBoardTile({
   );
 }
 
+/** Open cards per list for every board, so each tile draws its lists (BoardFace). */
+const BoardCounts = createContext<Map<string, number[]>>(new Map());
+
 function BoardTile({
   board,
   starred,
@@ -432,35 +454,21 @@ function BoardTile({
   /** DragOverlay wants a slightly lifted variant. */
   overlay?: boolean;
 }) {
-  const art = boardArt(board.accent);
+  const counts = useContext(BoardCounts).get(board.id) ?? [];
   return (
     <motion.button
       onClick={onClick}
       whileHover={overlay ? undefined : { y: -2 }}
       whileTap={overlay ? undefined : { scale: 0.99 }}
       transition={{ type: "spring", stiffness: 480, damping: 30 }}
+      aria-label={board.name}
       className={cn(
-        "group relative flex h-[128px] w-full flex-col justify-between overflow-hidden rounded-[12px]",
-        "text-left text-white outline-none transition-shadow duration-200",
-        overlay ? "shadow-card-lift cursor-grabbing" : "shadow-card hover:shadow-card-lift",
+        "group block w-full rounded-[16px] text-left outline-none",
+        overlay ? "cursor-grabbing" : "",
         "focus-visible:ring-2 focus-visible:ring-helios-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white",
       )}
-      style={{ background: art }}
     >
-      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-black/0 to-black/0" />
-      {starred && (
-        <span className="relative z-10 self-end p-2.5">
-          <Star className="h-3.5 w-3.5 fill-white text-white drop-shadow" />
-        </span>
-      )}
-      <span
-        className={cn(
-          "relative z-10 p-3 font-display text-[15px] uppercase tracking-[-0.005em]",
-          !starred && "mt-auto",
-        )}
-      >
-        {board.name}
-      </span>
+      <BoardFace name={board.name} accent={board.accent} counts={counts} starred={starred} />
     </motion.button>
   );
 }
@@ -488,16 +496,6 @@ function NewBoardTile({ onClick }: { onClick: () => void }) {
   );
 }
 
-function boardArt(accent: string) {
-  // Give every tile a warm gradient composition. If the board defines its
-  // own accent, use it as the base and blend toward the DS sunset stops
-  // for continuity across tiles. Otherwise fall back to the canonical
-  // sunset gradient.
-  const stops = accent && accent.startsWith("#")
-    ? `${accent}, #FF5E1A`
-    : `#FFB347, #FF5E1A, #E03C1A`;
-  return `linear-gradient(135deg, ${stops})`;
-}
 
 function workspaceInitial(name: string) {
   const first = name.trim().charAt(0).toUpperCase();

@@ -1,6 +1,6 @@
 /** The shell for a Social Hub place, shown while its data renders. Uses the hub's shimmer. */
-export function HubPageLoading({ kind }: { kind: 'content' | 'calendar' | 'analytics' | 'health' | 'post' }) {
-  const label = kind === 'content' ? 'Loading today’s content' : kind === 'calendar' ? 'Loading the calendar' : kind === 'analytics' ? 'Loading analytics' : kind === 'health' ? 'Loading health' : 'Loading the post';
+export function HubPageLoading({ kind }: { kind: 'content' | 'calendar' | 'analytics' | 'health' }) {
+  const label = kind === 'content' ? 'Loading today’s content' : kind === 'calendar' ? 'Loading the calendar' : kind === 'analytics' ? 'Loading analytics' : 'Loading health';
   return (
     <div className="sh-page-loading" role="status" aria-live="polite" aria-busy="true">
       <div className="sh-page-loading__head">
@@ -32,13 +32,6 @@ export function HubPageLoading({ kind }: { kind: 'content' | 'calendar' | 'analy
         <div className="sh-page-loading__list">
           {Array.from({ length: 8 }, (_, i) => <span key={i} className="sh-skel sh-skel--stat" />)}
         </div>
-      ) : null}
-      {kind === 'post' ? (
-        <>
-          <span className="sh-skel sh-skel--block" />
-          <span className="sh-skel sh-skel--row" />
-          <span className="sh-skel sh-skel--row" />
-        </>
       ) : null}
       <span className="sh-sr">{label}</span>
     </div>

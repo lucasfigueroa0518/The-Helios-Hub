@@ -6,6 +6,8 @@ import { assertPreviewAllowed } from '@/lib/social-hub/preview';
 import { previewCost } from '@/tests/fixtures/social-hub/cost-fixture';
 import { FIXTURE_NOW } from '@/tests/fixtures/social-hub/preview-dataset';
 
+import '@/app/social/(hub)/hub-ops-hx.css';
+
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Cost · Preview · Social Hub', robots: { index: false, follow: false } };
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type Story = {
   id: string; title: string; status: string; createdAt: string; group: 'post' | 'candidate';
@@ -95,15 +95,17 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 type Tab = 'stories' | 'preview' | 'results';
 type Gen = 'single' | 'spread' | 'landscape';
 
-export function MemeLab({ reasonTags, workedTags, capUsd, briefCapUsd = 0.5 }: { reasonTags: TagSet; workedTags: TagSet; capUsd: number; briefCapUsd?: number }) {
+export function MemeLab({ reasonTags, workedTags, capUsd, briefCapUsd = 0.5, initialStories = null, initialRuns = null }: { reasonTags: TagSet; workedTags: TagSet; capUsd: number; briefCapUsd?: number; initialStories?: unknown[] | null; initialRuns?: unknown[] | null }) {
   const [page, setPage] = useState<Tab>('stories');
   const [blind, setBlind] = useState(false);
   useEffect(() => setBlind(readBlind()), []);
   const [gen, setGen] = useState<Gen>('single');
-  const [stories, setStories] = useState<Story[] | null>(null);
+  const [stories, setStories] = useState<Story[] | null>(initialStories as Story[] | null);
   const [storyError, setStoryError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
-  const [runs, setRuns] = useState<Run[]>([]);
+  const [runs, setRuns] = useState<Run[]>((initialRuns as Run[] | null) ?? []);
+  // What the server already started is not fetched again on mount.
+  const started = useRef({ stories: initialStories !== null, runs: initialRuns !== null });
   const [openRun, setOpenRun] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -129,8 +131,9 @@ export function MemeLab({ reasonTags, workedTags, capUsd, briefCapUsd = 0.5 }: {
   }, []);
 
   useEffect(() => {
-    void loadStories();
-    void loadRuns();
+    if (!started.current.stories) void loadStories();
+    if (!started.current.runs) void loadRuns();
+    started.current = { stories: false, runs: false };
   }, [loadStories, loadRuns]);
 
   const loadDetail = useCallback(async (id: string) => {

@@ -145,7 +145,7 @@ export function BoardMenu({ board, shareCandidates, onRename, onSetAccent, onSet
           side="bottom"
           align="start"
           sideOffset={6}
-          className="z-[60] w-72 rounded-[10px] surface-modal p-1.5 shadow-modal"
+          className="z-[60] w-72 rounded-[10px] hx tr-hx surface-modal p-1.5 shadow-modal"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           {mode === "root" && (
@@ -523,7 +523,7 @@ function CanvasMode({
               side="right"
               align="start"
               sideOffset={10}
-              className="z-[70] rounded-[10px] surface-modal p-3 shadow-modal outline-none focus-visible:ring-2 focus-visible:ring-helios-500/40"
+              className="z-[70] rounded-[10px] hx tr-hx surface-modal p-3 shadow-modal outline-none focus-visible:ring-2 focus-visible:ring-helios-500/40"
               onOpenAutoFocus={(e) => e.preventDefault()}
             >
               <div className="w-[188px]">

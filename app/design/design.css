@@ -1,0 +1,48 @@
+/* /design gallery layout only. Parts come from components/ui/hx.css. */
+.ds { min-height: 100%; background: var(--hx-color-ground); }
+.ds-wrap { max-width: 1240px; margin: 0 auto; padding: 0 var(--hx-space-8) var(--hx-space-16); }
+.ds-head { padding: var(--hx-space-10) var(--hx-space-8) var(--hx-space-8); margin: 0 calc(var(--hx-space-8) * -1) var(--hx-space-4); }
+.ds-head p { max-width: 62ch; margin: 10px 0 0; color: var(--hx-color-muted); }
+.ds-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--hx-space-4); }
+.ds-nav a { display: inline-flex; align-items: center; height: var(--hx-space-control-sm); padding: 0 12px; border-radius: var(--hx-radius-pill); background: var(--hx-color-surface); box-shadow: var(--hx-shadow-control); color: var(--hx-color-ink); font-size: var(--hx-size-small); font-weight: var(--hx-weight-medium); text-decoration: none; }
+.ds-sec { padding-top: var(--hx-space-10); scroll-margin-top: var(--hx-space-4); }
+.ds-sec > .hx-title { margin-bottom: 6px; }
+.ds-sec > p { margin: 0 0 var(--hx-space-5); max-width: 70ch; color: var(--hx-color-muted); }
+.ds-block { margin-top: var(--hx-space-6); }
+.ds-block > h3 { margin: 0 0 4px; }
+.ds-block > p { margin: 0 0 var(--hx-space-3); max-width: 70ch; font-size: var(--hx-size-small); color: var(--hx-color-muted); }
+.ds-stage { padding: var(--hx-space-5); border-radius: var(--hx-radius-panel); background: var(--hx-color-surface); box-shadow: var(--hx-shadow-panel); }
+.ds-stage--ground { background: var(--hx-color-ground); box-shadow: inset 0 0 0 1px var(--hx-color-line); }
+.ds-grid { display: grid; gap: var(--hx-space-4); grid-template-columns: repeat(auto-fill, minmax(var(--ds-min, 180px), 1fr)); align-items: start; }
+.ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hx-space-3); }
+.ds-cell { display: grid; gap: 8px; align-content: start; justify-items: start; min-width: 0; }
+.ds-cap { font-size: var(--hx-size-label); color: var(--hx-color-subtle); }
+.ds-matrix { display: grid; grid-template-columns: 110px repeat(6, max-content); gap: 12px 18px; align-items: center; overflow-x: auto; padding-bottom: 4px; }
+.ds-matrix .ds-cap { white-space: nowrap; }
+.ds-swatch { display: grid; gap: 6px; }
+.ds-swatch i { display: block; height: 52px; border-radius: var(--hx-radius-menu); box-shadow: inset 0 0 0 1px var(--hx-color-line); }
+.ds-swatch b { font-size: var(--hx-size-small); font-weight: var(--hx-weight-medium); }
+.ds-swatch code { font: var(--hx-size-label)/1.2 var(--hx-font-mono); color: var(--hx-color-muted); }
+.ds-type { display: grid; gap: 14px; }
+.ds-type > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: baseline; }
+.ds-depth { display: grid; gap: var(--hx-space-5); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ds-depth > div { display: grid; place-items: center; height: 96px; border-radius: var(--hx-radius-panel); background: var(--hx-color-surface); font-size: var(--hx-size-small); color: var(--hx-color-muted); }
+.ds-space { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; }
+.ds-space span { display: grid; gap: 6px; justify-items: center; font-size: var(--hx-size-label); color: var(--hx-color-muted); }
+.ds-space i { display: block; background: var(--hx-color-orange-wash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-color-orange) 35%, transparent); }
+.ds-thumbs { display: grid; gap: 6px; }
+.ds-thumbs > div { display: flex; align-items: center; gap: 12px; padding: 9px 12px; background: var(--hx-color-surface); border-radius: var(--hx-radius-menu); box-shadow: var(--hx-shadow-panel); }
+.ds-thumbs b { font-weight: var(--hx-weight-medium); font-size: var(--hx-size-small); }
+.ds-thumbs span.ds-cap { display: block; }
+.ds-cards { --ds-min: 190px; }
+.ds-frames { display: flex; flex-wrap: wrap; gap: var(--hx-space-4); align-items: start; }
+.ds-frames > .ds-cell { width: 170px; }
+.ds-frames .hx-media { width: 100%; }
+.ds-list { max-width: 720px; }
+.ds-fields { --ds-min: 240px; }
+.ds-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ds-stats span, .ds-stats small { display: block; font-size: var(--hx-size-label); color: var(--hx-color-muted); }
+.ds-stats small { color: var(--hx-color-subtle); }
+.ds-stats b { display: block; font: var(--hx-weight-semibold) 20px/1.15 var(--hx-font-body); font-variant-numeric: tabular-nums; }
+.ds-confirms { align-items: flex-start; gap: 32px; }
+.ds-confirms > .ds-cell { min-width: 300px; min-height: 190px; }

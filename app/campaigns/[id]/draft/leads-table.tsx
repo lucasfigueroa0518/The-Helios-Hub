@@ -140,6 +140,9 @@ export function LeadsTable({
   const [bulkError, setBulkError] = useState<string | null>(null);
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const latestRef = useRef<Record<string, LatestRow>>({});
+  const approveLockRef = useRef<Set<string>>(new Set());
+  const removeLockRef = useRef<Set<string>>(new Set());
+  const bulkLockRef = useRef(false);
 
   useEffect(() => {
     setRowDrafts((prev) => {
@@ -317,6 +320,16 @@ export function LeadsTable({
   }
 
   async function flushAndApprove(row: DraftingItemRow) {
+    if (approveLockRef.current.has(row.id)) return;
+    approveLockRef.current.add(row.id);
+    try {
+      await flushAndApproveUnlocked(row);
+    } finally {
+      approveLockRef.current.delete(row.id);
+    }
+  }
+
+  async function flushAndApproveUnlocked(row: DraftingItemRow) {
     const draft = rowDrafts[row.id];
     if (!draft) return;
     clearTimeout(debounceTimers.current[row.id]);
@@ -382,6 +395,16 @@ export function LeadsTable({
   }
 
   async function removeRow(row: DraftingItemRow) {
+    if (removeLockRef.current.has(row.id)) return;
+    removeLockRef.current.add(row.id);
+    try {
+      await removeRowUnlocked(row);
+    } finally {
+      removeLockRef.current.delete(row.id);
+    }
+  }
+
+  async function removeRowUnlocked(row: DraftingItemRow) {
     const draft = rowDrafts[row.id];
     if (!draft) return;
     const name = draft.fields.fullName || draft.fields.email || 'this lead';
@@ -424,7 +447,8 @@ export function LeadsTable({
       const draft = rowDrafts[row.id];
       return draft ? rowCanApprove(row, draft) : false;
     });
-    if (eligible.length === 0 || bulkApproving) return;
+    if (eligible.length === 0 || bulkApproving || bulkLockRef.current) return;
+    bulkLockRef.current = true;
 
     setBulkApproving(true);
     setBulkError(null);
@@ -459,31 +483,32 @@ export function LeadsTable({
       }
       setBulkError('Bulk approve failed');
     } finally {
+      bulkLockRef.current = false;
       setBulkApproving(false);
     }
   }
 
   if (!rows.length) {
     return (
-      <div className="empty-state">
-        <strong>No leads need correction</strong>
-        <span>Every campaign lead is mailbox-verified and profile-complete, or still generating drafts.</span>
+      <div className="hx-empty">
+        <strong className="hx-empty__title">No leads need correction</strong>
+        <span className="hx-muted">Every campaign lead is mailbox-verified and profile-complete, or still generating drafts.</span>
       </div>
     );
   }
 
   return (
-    <div className="drafting-leads">
-      <div className="drafting-leads__header">
+    <div className="ox-dleads">
+      <div className="ox-dleads__head">
         <div>
           <strong>{rows.length} lead{rows.length === 1 ? '' : 's'} require verification or correction</strong>
-          <p className="text-muted">Approve a complete row to verify its mailbox and queue drafting.</p>
-          {bulkError ? <p className="drafting-action-error" role="alert">{bulkError}</p> : null}
+          <p className="ox-dnote">Approve a complete row to verify its mailbox and queue drafting.</p>
+          {bulkError ? <p className="ox-derror" role="alert">{bulkError}</p> : null}
         </div>
-        <div className="drafting-leads__header-actions">
+        <div className="ox-dacts">
           <button
             type="button"
-            className="btn btn--primary"
+            className="hx-btn hx-btn--primary"
             disabled={bulkApproving || rows.every((row) => {
               const draft = rowDrafts[row.id];
               return !draft || !rowCanApprove(row, draft);
@@ -493,22 +518,22 @@ export function LeadsTable({
             {bulkApproving ? 'Queueing…' : 'Approve all eligible'}
           </button>
           <a
-            className="btn btn--secondary"
+            className="hx-btn"
             href={`/api/campaigns/${campaignId}/drafting/export?type=unverified`}
           >
             Download unverified leads CSV
           </a>
         </div>
       </div>
-      <div className="drafting-leads__table-wrap">
-        <table className="data-table drafting-leads__table">
+      <div className="hx-panel__body ox-dtable-wrap">
+        <table className="ox-dtable">
           <thead>
             <tr>
               <th>Name</th>
               <th>Email</th>
               <th>Company</th>
               <th>Title</th>
-              <th>LOCATION (OPTIONAL)</th>
+              <th>Location (optional)</th>
               <th>Verification</th>
               <th>Actions</th>
             </tr>
@@ -523,7 +548,8 @@ export function LeadsTable({
                   {(['fullName', 'email', 'company', 'title', 'workLocation'] as FieldKey[]).map((key) => (
                     <td key={key} data-label={FIELD_LABELS[key]}>
                       <input
-                        className={`drafting-leads__input${!draft.fields[key].trim() ? ' drafting-leads__input--missing' : ''}`}
+                        className="hx-input ox-dcell-input"
+                        data-state={!draft.fields[key].trim() ? 'missing' : undefined}
                         value={draft.fields[key]}
                         onChange={(event) => updateField(row, key, event.target.value)}
                         onBlur={() => {
@@ -539,16 +565,16 @@ export function LeadsTable({
                     </td>
                   ))}
                   <td data-label="Verification">
-                    <span className={`email-verify-chip email-verify-chip--${verification ?? 'unknown'}`}>
+                    <span className={verification === 'invalid' ? 'hx-badge hx-badge--failed' : 'hx-badge'}>
                       {verificationLabel(verification)}
                     </span>
-                    <div className="drafting-leads__row-status">{rowStatusText(row)}</div>
+                    <div className="ox-dnote">{rowStatusText(row)}</div>
                   </td>
                   <td data-label="Actions">
-                    <div className="drafting-leads__actions">
+                    <div className="ox-dacts">
                       <button
                         type="button"
-                        className="btn btn--primary"
+                        className="hx-btn hx-btn--primary hx-btn--sm"
                         disabled={!rowCanApprove(row, draft)}
                         onClick={() => void flushAndApprove(row)}
                       >
@@ -560,23 +586,23 @@ export function LeadsTable({
                       </button>
                       <button
                         type="button"
-                        className="drafting-icon-btn"
+                        className="hx-btn hx-btn--icon hx-btn--ghost"
                         disabled={draft.removing}
                         aria-label={`Remove ${draft.fields.fullName || draft.fields.email} from campaign`}
                         title="Remove from campaign"
                         onClick={() => void removeRow(row)}
                       >
-                        <X size={16} />
+                        <X size={16} strokeWidth={1.75} />
                       </button>
                     </div>
                     {draft.saveState === 'saving' ? (
-                      <span className="drafting-save-state">Saving…</span>
+                      <span className="ox-dnote">Saving…</span>
                     ) : null}
                     {draft.saveState === 'saved' && !draft.actionError ? (
-                      <span className="drafting-save-state drafting-save-state--saved">Saved</span>
+                      <span className="ox-dnote">Saved</span>
                     ) : null}
                     {draft.actionError ? (
-                      <span className="drafting-save-state drafting-save-state--error" role="alert">
+                      <span className="ox-derror" role="alert">
                         {draft.actionError}
                       </span>
                     ) : null}

@@ -7,12 +7,17 @@ const RANGE_DAYS: Record<Exclude<TrackerRange, 'all'>, number> = { '14d': 14, '3
 /** RSVP click-throughs from the public calendar (RT-2), by New York day, event and city. Bot hits are never counted. */
 export async function calendarStats(q: NetworkingQuery, range: TrackerRange, now: Date, opts: { views?: boolean } = {}): Promise<CalendarStats> {
   const to = nyDate(now);
-  const { rows: sinceRows } = await q<{ since: string | null }>(
+  const sinceQuery = q<{ since: string | null }>(
     `SELECT to_char(min(clicked_at) AT TIME ZONE 'America/New_York', 'YYYY-MM-DD') AS since FROM networking.rsvp_clicks WHERE NOT bot`,
   );
-  const trackingSince = sinceRows[0]?.since ?? null;
-  const from = range === 'all' ? (trackingSince && trackingSince < to ? trackingSince : addDays(to, -13)) : addDays(to, -(RANGE_DAYS[range] - 1));
+  // Only "all" needs the first click to know where the window starts. Every other range knows it now, so the
+  // reads below and the Vercel views call start together instead of one after another.
+  const fixedFrom = range === 'all' ? null : addDays(to, -(RANGE_DAYS[range] - 1));
+  if (fixedFrom) sinceQuery.catch(() => {}); // awaited below, after the window reads
+  const trackingSinceFirst = fixedFrom ? null : (await sinceQuery).rows[0]?.since ?? null;
+  const from = fixedFrom ?? (trackingSinceFirst && trackingSinceFirst < to ? trackingSinceFirst : addDays(to, -13));
   const window = [from, to];
+  const viewsLoad = opts.views === false ? Promise.resolve({ byDay: null, note: null }) : pageVisitorsByDay(CALENDAR_PATH, { from, to });
 
   const [byDay, events, metros, bots] = await Promise.all([
     q<{ date: string; clicks: number }>(
@@ -44,7 +49,7 @@ export async function calendarStats(q: NetworkingQuery, range: TrackerRange, now
     ),
   ]);
 
-  const views = opts.views === false ? { byDay: null, note: null } : await pageVisitorsByDay(CALENDAR_PATH, { from, to });
+  const [views, trackingSince] = await Promise.all([viewsLoad, fixedFrom ? sinceQuery.then((r) => r.rows[0]?.since ?? null) : trackingSinceFirst]);
   const clicks = new Map(byDay.rows.map((r) => [r.date, Number(r.clicks)]));
   const days = eachDate(from, to).map((date) => ({ date, clicks: clicks.get(date) ?? 0, visitors: views.byDay ? views.byDay[date] ?? 0 : null }));
   const totalClicks = days.reduce((n, d) => n + d.clicks, 0);

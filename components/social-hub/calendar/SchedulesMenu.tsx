@@ -3,7 +3,8 @@
 import { ChevronDown, Loader, Settings2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { ScheduleForm, type SaveOutcome } from '@/components/social-hub/calendar/ScheduleForm';
+import dynamic from 'next/dynamic';
+import type { SaveOutcome } from '@/components/social-hub/calendar/ScheduleForm';
 import { useHubRefresh } from '@/components/social-hub/nav/useHubRefresh';
 import { useScheduleSandbox } from '@/components/social-hub/calendar/schedule-sandbox';
 import { ToastSlot } from '@/components/social-hub/calendar/toast-slot';
@@ -53,6 +54,10 @@ const sameEntry = (a: Pick<ScheduleEntry, 'vertical' | 'series'>, b: Pick<Schedu
   a.vertical === b.vertical && a.series === b.series;
 const entryKey = (e: ScheduleEntry) => `${e.vertical}:${e.series ?? ''}`;
 
+// The form opens on click; its chunk is fetched once the menu has mounted, so opening it doesn't wait.
+const loadScheduleForm = () => import('@/components/social-hub/calendar/ScheduleForm').then((mod) => mod.ScheduleForm);
+const ScheduleForm = dynamic(loadScheduleForm, { ssr: false });
+
 export function SchedulesMenu({ schedules, caps, editable, sandbox, legacy = false, readOnlyReason = null, onSaved }: {
   /** Every entry's schedule as the page read it (merged when its days differ). */
   schedules: ScheduleView[];
@@ -68,6 +73,8 @@ export function SchedulesMenu({ schedules, caps, editable, sandbox, legacy = fal
   /** After a save went through (on screen or on the server). */
   onSaved?: (schedule: TypeSchedule) => void;
 }) {
+  // Warm the form's chunk after mount (the first open doesn't wait on a fetch).
+  useEffect(() => { void loadScheduleForm(); }, []);
   const { pending, refresh } = useHubRefresh();
   const box = useScheduleSandbox();
   const views: ScheduleView[] = sandbox && box ? SCHEDULE_ENTRIES.map((e) => scheduleFromTemplate(box.template, e)) : schedules;
@@ -200,7 +207,7 @@ export function SchedulesMenu({ schedules, caps, editable, sandbox, legacy = fal
         <button
           ref={trigger}
           type="button"
-          className="sh-btn sh-menu__trigger"
+          className="hx-btn hx-btn--sm sh-menu__trigger"
           aria-haspopup="menu"
           aria-expanded={list}
           aria-controls={list ? listId : undefined}

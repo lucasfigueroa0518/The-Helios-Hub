@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -309,7 +309,7 @@ function ListMenu({
           side="bottom"
           align="end"
           sideOffset={6}
-          className="z-[60] w-52 rounded-[10px] surface-modal p-1.5 shadow-modal"
+          className="z-[60] w-52 rounded-[10px] hx tr-hx surface-modal p-1.5 shadow-modal"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <MenuItem icon={<Plus className="h-3.5 w-3.5" />} onClick={fire(onAddCard)}>

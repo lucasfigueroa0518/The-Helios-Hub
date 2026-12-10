@@ -3,14 +3,16 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { ComparePick } from '@/components/social-hub/analytics/CompareTray';
 import { HubLink } from '@/components/social-hub/nav/HubNav';
 import { PostLink } from '@/components/social-hub/nav/PostLink';
-import { TypeMark } from '@/components/social-hub/ui/marks';
-import { Thumb } from '@/components/social-hub/ui/Thumb';
+import { Thumb } from '@/components/ui/Thumb';
+import { fromHubMedia } from '@/components/ui/media-base';
+import { EmptyState, TypeMark } from '@/components/ui/parts';
 import { formatUsd } from '@/lib/social-hub/cost';
 import { withParams, type HubParams } from '@/lib/social-hub/links';
 import { formatMetricKey, metricSpec, postMetric } from '@/lib/social-hub/metrics';
 import type { Query } from '@/lib/social-hub/views/analytics';
 import { analyticsTablePosts } from '@/lib/social-hub/views/analytics';
 import { displayName, shortDate } from '@/lib/social-hub/views/format';
+import { verticalInfo } from '@/lib/social-hub/verticals';
 import type { HubPost, MetricKey } from '@/lib/social-hub/types';
 
 /**
@@ -39,9 +41,9 @@ export function PostsTable({ posts, q, path, params, columns, showType, limit, m
       </th>
     );
   };
-  if (total === 0) return <div className="sh-panel sh-empty"><strong>No posts in this range</strong>Try a longer range, or clear a filter.</div>;
+  if (total === 0) return <div className="hx-panel__body"><EmptyState title="No posts in this range">Try a longer range, or clear a filter.</EmptyState></div>;
   return (
-    <div className="sh-panel">
+    <div className="hx-panel__body sh-ax-sheet">
       <div className="sh-table-wrap">
         <table className="sh-table sh-table--stack">
           <thead>
@@ -59,16 +61,16 @@ export function PostsTable({ posts, q, path, params, columns, showType, limit, m
                 <td className="sh-col-pick"><ComparePick id={post.id} name={displayName(post)} /></td>
                 <td className="sh-stack-lead">
                   <span className="sh-cell-post">
-                    <PostLink id={post.id} className="sh-item__thumb" decorative><Thumb post={post} /></PostLink>
+                    <PostLink id={post.id} className="sh-item__thumb" decorative><Thumb media={fromHubMedia(post.media)} shape={post.format === 'feed' ? 'feed' : 'tall'} /></PostLink>
                     <span className="sh-cell-post__text">
                       <PostLink id={post.id} className="sh-cell-post__name">{displayName(post)}</PostLink>
-                      {showType ? <TypeMark vertical={post.vertical} /> : null}
+                      {showType ? <TypeMark type={post.vertical} label={verticalInfo(post.vertical).label} /> : null}
                     </span>
                   </span>
                 </td>
-                <td className="sh-nowrap sh-muted">{shortDate(post.postedAt)}</td>
+                <td className="sh-nowrap hx-muted">{shortDate(post.postedAt)}</td>
                 {columns.map((c) => <td key={c} className={`sh-num${q.sort === c ? ' sh-num--on' : ''}`} data-label={metricSpec(c).label.toLowerCase()}>{formatMetricKey(postMetric(post, c), c)}</td>)}
-                <td className="sh-num sh-muted" data-label="cost">{formatUsd(post.costMicros)}</td>
+                <td className="sh-num hx-muted" data-label="cost">{formatUsd(post.costMicros)}</td>
               </tr>
             ))}
           </tbody>
@@ -77,16 +79,16 @@ export function PostsTable({ posts, q, path, params, columns, showType, limit, m
       <div className="sh-pager">
         {limit ? (
           <>
-            <span className="sh-subtle">Top {items.length} of {total.toLocaleString('en-US')} posts</span>
-            {moreHref && total > items.length ? <HubLink className="sh-pill" href={moreHref} history="replace">Show all {total.toLocaleString('en-US')}</HubLink> : null}
+            <span className="hx-muted">Top {items.length} of {total.toLocaleString('en-US')} posts</span>
+            {moreHref && total > items.length ? <HubLink className="hx-btn hx-btn--sm" href={moreHref} history="replace">Show all {total.toLocaleString('en-US')}</HubLink> : null}
           </>
         ) : (
-          <span className="sh-subtle">{(page - 1) * 25 + 1}–{Math.min(page * 25, total)} of {total.toLocaleString('en-US')} posts</span>
+          <span className="hx-muted">{(page - 1) * 25 + 1}–{Math.min(page * 25, total)} of {total.toLocaleString('en-US')} posts</span>
         )}
         {!limit && pageCount > 1 ? (
-          <span className="sh-pills">
-            {page > 1 ? <HubLink className="sh-pill" href={href({ page: page === 2 ? null : String(page - 1) })} history="replace">Previous</HubLink> : null}
-            {page < pageCount ? <HubLink className="sh-pill" href={href({ page: String(page + 1) })} history="replace">Next</HubLink> : null}
+          <span className="sh-toolbar__group">
+            {page > 1 ? <HubLink className="hx-btn hx-btn--sm" href={href({ page: page === 2 ? null : String(page - 1) })} history="replace">Previous</HubLink> : null}
+            {page < pageCount ? <HubLink className="hx-btn hx-btn--sm" href={href({ page: String(page + 1) })} history="replace">Next</HubLink> : null}
           </span>
         ) : null}
       </div>

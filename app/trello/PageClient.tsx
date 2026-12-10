@@ -3,13 +3,16 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, LazyMotion, m as motion } from "framer-motion";
 import { Topbar } from "@/components/trello/shell/Topbar";
 import { HomeView } from "@/components/trello/views/HomeView";
 import { useBoardState } from "@/lib/trello/useBoardState";
 import { parseTrelloSearch, trelloHref } from "@/lib/trello/viewUrl";
 import { usersInWorkspace, usersNotInWorkspace } from "@/lib/trello/workspace-access";
 import type { LoadedWorkspace } from "@/app/trello/actions/loadWorkspace";
+
+// Animation features (domMax keeps layout / layoutId) load as their own chunk, requested at hydration.
+const loadMotionFeatures = () => import("@/lib/trello/motion-features").then((m) => m.default);
 
 // Home is the default view and ships with the page. The other views, the card
 // detail and the new-board dialog load as their own chunks (still server-rendered
@@ -33,6 +36,9 @@ const PREFETCH = [
   () => import("@/components/trello/views/ActivityView"),
   () => import("@/components/trello/views/ArchivedBoardsView"),
   () => import("@/components/trello/views/ProfileView"),
+  () => import("@/components/trello/board/BoardMenu"),
+  () => import("@/components/trello/shell/NewWorkspaceDialog"),
+  () => import("@/components/trello/shell/WorkspaceSettingsDialog"),
 ];
 
 function usePrefetchWhenIdle(loaders: ReadonlyArray<() => Promise<unknown>>) {
@@ -91,7 +97,9 @@ export default function PageClient({ initial }: { initial: LoadedWorkspace }) {
   const rootThemeClass = activeBoard?.theme === "dark" ? "dark" : "";
 
   return (
-    <div className={`relative flex h-full bg-white dark:bg-neutral-950 ${rootThemeClass}`}>
+    // `m` + LazyMotion instead of `motion`: same animations, smaller first load.
+    <LazyMotion features={loadMotionFeatures}>
+    <div className={`relative flex h-full bg-[var(--hx-color-ground)] dark:bg-neutral-950 ${rootThemeClass}`}>
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
           boards={s.boards}
@@ -329,5 +337,6 @@ export default function PageClient({ initial }: { initial: LoadedWorkspace }) {
         }}
       />
     </div>
+    </LazyMotion>
   );
 }

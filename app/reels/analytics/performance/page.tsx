@@ -1,3 +1,4 @@
+import '@/app/reels/reels.css';
 import { redirect } from 'next/navigation';
 
 import { AnalyticsShell } from '@/app/reels/analytics/analytics-shell';

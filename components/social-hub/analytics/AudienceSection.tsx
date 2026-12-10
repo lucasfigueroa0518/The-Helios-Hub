@@ -27,12 +27,13 @@ export function AudienceSection({ summary }: { summary: AccountSummary }) {
         <h2 className="sh-title" id="audience">Audience</h2>
         <span className="sh-subtle">The whole account, from Instagram · {summary.days} days{summary.lastRefresh ? ` · updated ${relative(summary.lastRefresh, new Date())}` : ''}</span>
       </div>
-      <div className="sh-panel sh-panel__body sh-audience">
-        <dl className="sh-figures">
-          {figures.map((f) => (
-            <div key={f.label} className="sh-figure"><dt>{f.label}</dt><dd>{f.value}</dd></div>
-          ))}
-        </dl>
+      <div className="hx-tiles">
+        {figures.map((f) => (
+          <div key={f.label} className="hx-tile"><div className="hx-tile__label"><span>{f.label}</span></div><div className="hx-tile__value">{f.value}</div></div>
+        ))}
+      </div>
+      {summary.demographics.length || summary.online ? (
+      <div className="hx-panel__body sh-audience">
         {summary.demographics.length ? (
           <div className="sh-demo">
             {summary.demographics.map((d) => (
@@ -62,7 +63,7 @@ export function AudienceSection({ summary }: { summary: AccountSummary }) {
                     <tr key={w}>
                       <th scope="row">{WEEKDAY_SHORT[w]}</th>
                       {hours.map((v, h) => (
-                        <td key={h} style={{ background: `color-mix(in srgb, var(--color-text) ${Math.round((v / max) * 70)}%, var(--color-surface))` }}>
+                        <td key={h} style={{ background: `color-mix(in srgb, var(--hx-color-ink) ${Math.round((v / max) * 70)}%, var(--hx-color-surface))` }}>
                           <span className="sh-sr">{`${WEEKDAY_SHORT[w]} ${h}:00, ${Math.round(v)} online`}</span>
                         </td>
                       ))}
@@ -71,10 +72,11 @@ export function AudienceSection({ summary }: { summary: AccountSummary }) {
                 </tbody>
               </table>
             </div>
-            <p className="sh-subtle">Average followers online by hour, last 30 days, in the hours Instagram reports.</p>
+            <p className="hx-muted">Average followers online by hour, last 30 days, in the hours Instagram reports.</p>
           </details>
         ) : null}
       </div>
+      ) : null}
     </section>
   );
 }

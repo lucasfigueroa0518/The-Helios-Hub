@@ -1,9 +1,10 @@
 'use client';
 
+import { Info } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
-/** The ⓘ beside a section title (same pattern as Health's Problems): opens on click, closes on Escape or outside click. */
-export function InfoPop({ title, children }: { title: string; children: ReactNode }) {
+/** The ⓘ beside a section title on Health and Cost: opens on click, closes on Escape or outside click. */
+export function InfoPop({ title, label = `About ${title}`, children }: { title: string; label?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -27,7 +28,9 @@ export function InfoPop({ title, children }: { title: string; children: ReactNod
   }, [open]);
   return (
     <div ref={wrap} className={`sh-ops-info${open ? ' is-open' : ''}`}>
-      <button ref={button} type="button" aria-label={`About ${title}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>i</button>
+      <button ref={button} type="button" className="hx-btn hx-btn--ghost hx-btn--icon" aria-label={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+        <Info aria-hidden="true" />
+      </button>
       <div id={id} className="sh-ops-pop" role="region" aria-label={title}>
         <strong className="sh-ops-pop__title">{title}</strong>
         {children}

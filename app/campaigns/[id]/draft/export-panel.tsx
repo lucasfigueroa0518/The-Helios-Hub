@@ -48,95 +48,81 @@ export function ExportPanel({
   const generatedForReview = Math.max(counts.generated, exportReadyCount, 1);
   const exportPct = Math.min(100, Math.round((exportReadyCount / generatedForReview) * 100));
 
+  const disabledLink = { 'aria-disabled': true, tabIndex: -1 } as const;
+
   return (
     <section
-      className={`drafting-export card${pulseVisible ? ' drafting-export--pulse' : ''}`}
+      className={`hx-panel ox-dexport${pulseVisible ? ' ox-dexport--pulse' : ''}`}
       aria-labelledby="drafting-export-heading"
     >
-      <div className="card__header">
-        <div>
-          <div className="card__title" id="drafting-export-heading">
-            {exportState.available ? 'Ready to export' : 'Export queue'}
-          </div>
-          <div className="card__subtitle">
-            {exportReadyCount === 0
-              ? 'Downloaded drafts land here for CSV or Cowork export.'
-              : `${exportReadyCount} downloaded draft${exportReadyCount === 1 ? '' : 's'} ready to export.`}
-          </div>
-        </div>
-      </div>
-      <div className="card__body drafting-export__body">
-        <div className="drafting-export__queue" aria-live="polite">
-          <div className="drafting-export__queue-head">
-            <span className="drafting-export__queue-label">Downloaded</span>
-            <strong
-              key={`approved-${exportReadyCount}-${pulseKey}`}
-              className={`drafting-export__queue-count${pulseVisible ? ' drafting-export__queue-count--bump' : ''}`}
-            >
+      <header className="hx-panel__head">
+        <h3 className="hx-panel__label" id="drafting-export-heading">
+          {exportState.available ? 'Ready to export' : 'Export queue'}
+        </h3>
+      </header>
+      <div className="hx-panel__body">
+        <p className="ox-dnote">
+          {exportReadyCount === 0
+            ? 'Downloaded drafts land here for CSV or Cowork export.'
+            : `${exportReadyCount} downloaded draft${exportReadyCount === 1 ? '' : 's'} ready to export.`}
+        </p>
+        <div className="ox-dexport__queue" aria-live="polite">
+          <div className="ox-dexport__head">
+            <span className="hx-muted">Downloaded</span>
+            <strong key={`approved-${exportReadyCount}-${pulseKey}`} className="ox-dexport__count">
               {exportReadyCount}
             </strong>
-            <span className="drafting-export__queue-meta">
-              of {generatedForReview} generated
-            </span>
+            <span className="hx-muted">of {generatedForReview} generated</span>
           </div>
           <div
-            className="drafting-export__queue-track"
+            className="ox-dprogress__track"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={generatedForReview}
             aria-valuenow={exportReadyCount}
             aria-valuetext={`${exportReadyCount} of ${generatedForReview} drafts downloaded for export`}
           >
-            <div
-              className="drafting-export__queue-fill"
-              style={{ width: `${exportPct}%` }}
-            />
+            <div className="ox-dprogress__fill" style={{ width: `${exportPct}%` }} />
           </div>
           {pulseVisible && exportPulse ? (
-            <p key={pulseKey} className="drafting-export__toast" role="status">
-              <span className="drafting-export__toast-check" aria-hidden="true"><Check size={12} /></span>
+            <p key={pulseKey} className="ox-dnote ox-dexport__toast" role="status">
+              <Check size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>
                 <strong>{exportPulse.recipientLabel}</strong>
                 {' '}queued for export
               </span>
             </p>
           ) : (
-            <p className="drafting-export__queue-hint">
+            <p className="ox-dnote">
               Use Download on a draft to add it here, then export when you are ready.
             </p>
           )}
         </div>
 
         {unresolvedLeads > 0 ? (
-          <p className="drafting-export__leads-note">
+          <p className="ox-dnote">
             {unresolvedLeads} lead{unresolvedLeads === 1 ? '' : 's'} still need verification or correction.{' '}
-            <button type="button" className="drafting-link-btn" onClick={onSwitchToLeads}>
+            <button type="button" className="ox-dlink" onClick={onSwitchToLeads}>
               View in Leads mode
             </button>
           </p>
         ) : null}
 
-        <div className="drafting-export__actions">
-          <a
-            className={`btn btn--primary${exportState.available ? '' : ' btn--disabled-link'}`}
-            href={exportState.available ? `/api/campaigns/${campaignId}/drafting/export?type=mail` : undefined}
-            aria-disabled={!exportState.available}
-            onClick={(event) => {
-              if (!exportState.available) event.preventDefault();
-            }}
-          >
-            Export mail-ready CSV
-          </a>
-          <a
-            className={`btn btn--secondary${exportState.available ? '' : ' btn--disabled-link'}`}
-            href={exportState.available ? `/api/campaigns/${campaignId}/drafting/export?type=cowork` : undefined}
-            aria-disabled={!exportState.available}
-            onClick={(event) => {
-              if (!exportState.available) event.preventDefault();
-            }}
-          >
-            Export Claude Cowork prompt
-          </a>
+        <div className="ox-dacts">
+          {exportState.available ? (
+            <a className="hx-btn hx-btn--primary" href={`/api/campaigns/${campaignId}/drafting/export?type=mail`}>
+              Export mail-ready CSV
+            </a>
+          ) : (
+            <a className="hx-btn hx-btn--primary ox-dlink--off" {...disabledLink}>Export mail-ready CSV</a>
+          )}
+          {exportState.available ? (
+            <a className="hx-btn" href={`/api/campaigns/${campaignId}/drafting/export?type=cowork`}>
+              Export Claude Cowork prompt
+            </a>
+          ) : (
+            <a className="hx-btn ox-dlink--off" {...disabledLink}>Export Claude Cowork prompt</a>
+          )}
         </div>
       </div>
     </section>

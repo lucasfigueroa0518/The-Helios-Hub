@@ -1,0 +1,118 @@
+/* The opened post on the design system (planning/Design System/migration-02-opened-post.md): the drawer and
+   /social/post/[id]. Loaded only by those two routes; the bits other Social Hub pages share (collapsed sections,
+   key numbers, the chart, loading skeletons) stay in hub-post.css. Tokens only (brand/guarded.txt). */
+
+/* ---------- drawer */
+.sh-drawer--post { border-left: 0; background: var(--hx-color-surface); color: var(--hx-color-ink); box-shadow: var(--hx-shadow-float); }
+.sh-drawer--post::backdrop { background: var(--hx-color-scrim); }
+.sh-drawer--post .sh-drawer__bar { border-bottom-color: var(--hx-color-line); background: var(--hx-color-surface); }
+
+/* ---------- the post */
+.sh-post { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.sh-post__head { display: flex; flex-direction: column; gap: 8px; }
+.sh-post__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.sh-post__title { margin: 0; font: var(--hx-weight-display) var(--hx-size-title)/1.15 var(--hx-font-display); letter-spacing: var(--hx-tracking-display); overflow-wrap: anywhere; text-wrap: balance; }
+.sh-igrow { display: flex; flex-wrap: wrap; gap: 18px; margin: 0 0 14px; padding: 0; list-style: none; }
+.sh-igrow__item { display: inline-flex; align-items: center; gap: 6px; color: var(--hx-color-ink); font-weight: var(--hx-weight-semibold); font-variant-numeric: tabular-nums; }
+.sh-igrow__item svg { color: var(--hx-color-muted); }
+.sh-post__when, .sh-post__state { margin: 0; color: var(--hx-color-muted); font-variant-numeric: tabular-nums; }
+.sh-post__state--failed { color: var(--hx-color-failed); }
+.sh-post__head .sh-actions { margin-top: 4px; }
+.sh-post__links { display: flex; flex-wrap: wrap; gap: 16px; margin: 4px 0 0; }
+.sh-post__body { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.sh-post__h { margin: 0 0 12px; font: var(--hx-weight-display) var(--hx-size-section)/1.2 var(--hx-font-display); letter-spacing: var(--hx-tracking-display); }
+.sh-post .sh-subtle { margin: 8px 0 0; color: var(--hx-color-subtle); font-size: var(--hx-size-small); }
+
+
+/* Key numbers: number tiles, label first. */
+.sh-post .sh-figures:not(.sh-figures--small) { gap: 12px; }
+.sh-post .sh-figures:not(.sh-figures--small) .sh-figure { padding: 14px 16px; border-radius: var(--hx-radius-panel); background: var(--hx-color-surface); box-shadow: var(--hx-shadow-panel); }
+.sh-post .sh-figure dt, .sh-post .sh-figure__vs { color: var(--hx-color-muted); font-size: var(--hx-size-label); }
+.sh-post .sh-figure dd { font-size: var(--hx-size-title); font-weight: var(--hx-weight-semibold); letter-spacing: var(--hx-tracking-numbers); }
+.sh-post .sh-figures--small dd { font-size: var(--hx-size-section); }
+
+/* Collapsed sections: translucent hairlines, never grey borders. */
+.sh-post__more { display: flex; flex-direction: column; border-top: 1px solid var(--hx-color-line); }
+.sh-post .sh-more { border-bottom-color: var(--hx-color-line); }
+.sh-post .sh-figures + .sh-more { border-top-color: var(--hx-color-line); }
+.sh-post .sh-more > summary::after { border-color: var(--hx-color-muted); }
+.sh-post .sh-more .sh-count { color: var(--hx-color-subtle); }
+.sh-plain { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; color: var(--hx-color-muted); }
+.sh-plain strong { color: var(--hx-color-ink); font-weight: var(--hx-weight-medium); }
+.sh-plain .sh-chip { margin-left: 8px; }
+.sh-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 32px; }
+.sh-meta__list { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.sh-meta__list div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+.sh-meta__list dt { color: var(--hx-color-muted); }
+.sh-meta__list dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ---------- Targeted Revisions (components/social-hub/post/RevisionBox.tsx): fields are sunken wells */
+.sh-revise { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 4px; border-top: 1px solid var(--hx-color-line); }
+.sh-revise .sh-post__h { margin: 16px 0 0; }
+.sh-revise__form { display: flex; flex-direction: column; gap: 6px; }
+.sh-revise__label { color: var(--hx-color-muted); font-size: var(--hx-size-small); }
+.sh-revise__text { width: 100%; min-height: 76px; }
+.sh-revise__input { min-width: 0; }
+.sh-revise__input--amount { max-width: 140px; font-variant-numeric: tabular-nums; }
+.sh-revise__input[aria-invalid='true'] { box-shadow: var(--hx-shadow-well), 0 0 0 1px var(--hx-color-failed); }
+.sh-revise__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sh-revise__can { flex: 1 1 220px; min-width: 0; color: var(--hx-color-muted); font-size: var(--hx-size-small); text-wrap: pretty; }
+.sh-revise__count { color: var(--hx-color-subtle); font-size: var(--hx-size-small); font-variant-numeric: tabular-nums; }
+.sh-revise__inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sh-revise__inline .sh-revise__input:not(.sh-revise__input--amount) { flex: 1 1 220px; }
+.sh-revise__status { --sh-revise-ink: var(--hx-color-orange-ink); display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--hx-radius-control); background: var(--hx-color-orange-wash); }
+.sh-revise__status--done { --sh-revise-ink: var(--hx-color-green); background: var(--hx-color-green-wash); }
+.sh-revise__status--failed { --sh-revise-ink: var(--hx-color-failed); background: var(--hx-color-failed-wash); }
+.sh-revise__line { display: flex; align-items: flex-start; gap: 8px; margin: 0; overflow-wrap: anywhere; }
+.sh-revise__icon { flex: none; margin-top: 3px; color: var(--sh-revise-ink); }
+.sh-revise__status > .sh-revise__hint { padding-left: 24px; }
+.sh-revise__hint { margin: 0; color: var(--hx-color-muted); font-size: var(--hx-size-small); }
+.sh-revise__hint--failed { color: var(--hx-color-failed); }
+.sh-revise .sh-spin, .sh-revise .hx-btn[data-busy] svg { animation: hx-spin 1.1s linear infinite; }
+.sh-revise__changes { display: flex; flex-direction: column; gap: 4px; }
+.sh-revise__sub { margin: 0; font-size: var(--hx-size-body); font-weight: var(--hx-weight-semibold); }
+.sh-revise__parts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.sh-revise__part { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--hx-color-line); }
+.sh-revise__part-name { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
+.sh-revise__made { margin: 8px 0 4px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.sh-revise__made-item { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
+.sh-revise__made-item .sh-revise__tick { margin-top: 3px; }
+.sh-revise__made-item[data-state="undone"], .sh-revise__made-item[data-state="not_made"] { color: var(--hx-color-muted); }
+.sh-revise__tick { flex: none; margin-top: 3px; color: var(--hx-color-green); }
+.sh-revise__part-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sh-revise__part-last { color: var(--hx-color-muted); font-size: var(--hx-size-small); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sh-revise__part-tools { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-right: -10px; }
+.sh-revise .sh-actions__note { text-align: left; max-width: none; }
+.sh-revise__confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.sh-revise__confirm .sh-revise__part-tools { margin-right: 0; }
+
+@media (prefers-reduced-motion: reduce) { .sh-revise .sh-spin, .sh-revise .hx-btn[data-busy] svg { animation: none; } }
+
+/* ---------- Phones: same parts, nothing extra */
+@media (max-width: 720px) {
+  .sh-drawer--post .hx-btn { height: 40px; }
+  .sh-post .sh-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sh-post .sh-figure dd { font-size: var(--hx-size-section); }
+  .sh-meta { grid-template-columns: minmax(0, 1fr); }
+  .sh-meta__list div { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+}
+
+/* Review drawer (option 1, 2026-12-10): preview, caption, then Revise and Approve pinned at the bottom. */
+.sh-review { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+.sh-review__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sh-review__type { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--hx-color-muted); font-size: var(--hx-size-small); }
+.sh-review__media { display: flex; justify-content: center; }
+.sh-review__cap { margin: 0; font-size: var(--hx-size-body); line-height: 1.5; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; position: relative; }
+.sh-review__cap.is-open { display: block; }
+.sh-review__more { position: absolute; right: 0; bottom: 0; padding: 0 0 0 24px; border: 0; background: linear-gradient(to right, transparent, var(--hx-color-surface) 20px); color: var(--hx-color-subtle); font: inherit; cursor: pointer; }
+.sh-review__foot { position: sticky; bottom: 0; margin-top: auto; display: grid; gap: 8px; padding: 12px 0 4px; background: var(--hx-color-surface); box-shadow: 0 -1px 0 var(--hx-color-line); }
+.sh-review__foot .sh-actions__row { display: flex; gap: 8px; }
+.sh-review__foot .sh-actions__row > .hx-btn--primary { flex: 1; }
+.sh-revise--dock > .sh-post__h, .sh-revise--dock .sh-revise__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sh-revise--dock .sh-revise__text { min-height: 40px; resize: none; field-sizing: content; max-height: 140px; }
+.sh-revise--dock .sh-revise__form { display: flex; flex-direction: row; gap: 8px; align-items: flex-end; }
+.sh-revise--dock .sh-revise__form > .sh-revise__text { flex: 1; }
+.sh-revise--dock .sh-revise__bar { flex: none; }
+.sh-revise--dock .sh-revise__can, .sh-revise--dock .sh-revise__count { display: none; }
+/* The ⋯ menu sits in the pinned footer, so it opens upward, over the caption. */
+.sh-review__foot .hx-pop > .hx-menu { top: auto; bottom: calc(100% + 6px); }

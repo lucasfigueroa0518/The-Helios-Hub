@@ -63,13 +63,13 @@ export function DayAgenda({ columns, byDay, editable, dim, onOpen, onFlip }: {
 
   return (
     <div className="sh-agenda">
-      <div className="sh-agenda__strip" role="tablist" aria-label="Day">
+      <div className="hx-seg sh-agenda__strip" role="tablist" aria-label="Day">
         {columns.map((c, i) => (
           <button
             key={c.nyDate}
             type="button"
             role="tab"
-            className="sh-agenda__day"
+            className="hx-seg__opt sh-agenda__day"
             aria-selected={i === day}
             data-today={c.isToday ? 'true' : undefined}
             data-past={c.past ? 'true' : undefined}

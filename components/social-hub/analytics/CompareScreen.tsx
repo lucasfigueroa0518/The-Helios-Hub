@@ -1,15 +1,17 @@
 import { Breadcrumbs } from '@/components/social-hub/nav/Breadcrumbs';
 import { HubLink } from '@/components/social-hub/nav/HubNav';
 import { PostLink } from '@/components/social-hub/nav/PostLink';
-import { TypeMark } from '@/components/social-hub/ui/marks';
 import { PageHead } from '@/components/social-hub/ui/PageHead';
-import { Thumb } from '@/components/social-hub/ui/Thumb';
+import { Thumb } from '@/components/ui/Thumb';
+import { fromHubMedia } from '@/components/ui/media-base';
+import { EmptyState, TypeMark } from '@/components/ui/parts';
 import { comparePosts } from '@/lib/social-hub/analytics';
 import { formatUsd, perDollar } from '@/lib/social-hub/cost';
 import type { HubDataset } from '@/lib/social-hub/dataset';
 import { formatMetric, formatMetricKey, metricsFor, postMetric } from '@/lib/social-hub/metrics';
 import { displayName, shortDate } from '@/lib/social-hub/views/format';
 import { crumbsFor } from '@/lib/social-hub/views/nav';
+import { verticalInfo } from '@/lib/social-hub/verticals';
 import type { HubPost } from '@/lib/social-hub/types';
 
 type Row = { label: string; cells: string[]; best: number | null };
@@ -51,28 +53,29 @@ export function CompareScreen({ dataset, base, ids }: { dataset: HubDataset; bas
   ];
 
   return (
-    <>
+    <div className="hx sh-ax">
       <Breadcrumbs crumbs={crumbsFor(base, `${base}/analytics/compare`)} />
       <PageHead title="Compare" meta={posts.length ? `${posts.length} posts side by side · the best value in each row is marked` : undefined} />
       {posts.length < 2 ? (
-        <div className="sh-panel sh-empty">
-          <strong>{posts.length === 1 ? 'Pick one more post' : 'Pick at least two posts'}</strong>
-          {posts.length === 1 ? <>“{displayName(posts[0]!)}” is picked. Tick another in any Analytics table, then choose Compare in the tray at the bottom.</> : 'Tick posts in any Analytics table, then choose Compare in the tray at the bottom.'}
-          <HubLink className="sh-btn sh-btn--quiet" href={`${base}/analytics`}>Back to Analytics</HubLink>
+        <div className="hx-panel__body">
+          <EmptyState title={posts.length === 1 ? 'Pick one more post' : 'Pick at least two posts'}>
+          <p>{posts.length === 1 ? <>“{displayName(posts[0]!)}” is picked. Tick another in any Analytics table, then choose Compare in the tray at the bottom.</> : 'Tick posts in any Analytics table, then choose Compare in the tray at the bottom.'}</p>
+          <HubLink className="hx-btn hx-btn--sm" href={`${base}/analytics`}>Back to Analytics</HubLink>
+          </EmptyState>
         </div>
       ) : (
-        <div className="sh-panel">
+        <div className="hx-panel__body sh-ax-sheet">
           <div className="sh-table-wrap">
-            <table className="sh-table sh-compare">
+            <table className="sh-table sh-ax-compare">
               <thead>
                 <tr>
                   <th scope="col"><span className="sh-sr">Field</span></th>
                   {posts.map((p) => (
                     <th key={p.id} scope="col">
-                      <span className="sh-compare__post">
-                        <PostLink id={p.id} className="sh-item__thumb"><Thumb post={p} size="lg" /></PostLink>
+                      <span className="sh-ax-compare__post">
+                        <PostLink id={p.id} className="sh-item__thumb"><Thumb media={fromHubMedia(p.media)} shape={p.format === 'feed' ? 'feed' : 'tall'} /></PostLink>
                         <PostLink id={p.id} className="sh-cell-post__name">{displayName(p)}</PostLink>
-                        <TypeMark vertical={p.vertical} />
+                        <TypeMark type={p.vertical} label={verticalInfo(p.vertical).label} />
                       </span>
                     </th>
                   ))}
@@ -80,11 +83,11 @@ export function CompareScreen({ dataset, base, ids }: { dataset: HubDataset; bas
               </thead>
               {[{ id: 'Performance', rows: metricRows }, { id: 'Cost', rows: costRows }, { id: 'Details', rows: metaRows }].map((g) => (
                 <tbody key={g.id}>
-                  <tr className="sh-compare__group"><th scope="rowgroup" colSpan={posts.length + 1}>{g.id}</th></tr>
+                  <tr className="sh-ax-compare__group"><th scope="rowgroup" colSpan={posts.length + 1}>{g.id}</th></tr>
                   {g.rows.map((r) => (
                     <tr key={r.label}>
                       <th scope="row">{r.label}</th>
-                      {r.cells.map((c, i) => <td key={i} className={`sh-num${r.best === i ? ' sh-best' : ''}`}>{c}{r.best === i ? <span className="sh-sr"> (best)</span> : null}</td>)}
+                      {r.cells.map((c, i) => <td key={i} className={`sh-num${r.best === i ? ' sh-ax-best' : ''}`}>{c}{r.best === i ? <span className="sh-sr"> (best)</span> : null}</td>)}
                     </tr>
                   ))}
                 </tbody>
@@ -93,6 +96,6 @@ export function CompareScreen({ dataset, base, ids }: { dataset: HubDataset; bas
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

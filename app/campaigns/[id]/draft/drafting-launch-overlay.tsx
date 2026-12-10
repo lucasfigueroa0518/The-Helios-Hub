@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export function draftingLaunchStorageKey(campaignId: string) {
@@ -52,17 +53,17 @@ export function DraftingLaunchOverlay({
   }, [healthy]);
 
   return (
-    <div className="drafting-launch-overlay" role="status" aria-live="assertive" aria-busy="true">
-      <div className="drafting-launch-overlay__panel">
-        <span className="drafting-launch-overlay__spinner loading-spinner" aria-hidden="true" />
-        <strong className="drafting-launch-overlay__title">Starting drafting</strong>
-        <p className="drafting-launch-overlay__subtitle">
+    <div className="ox-dscrim" role="status" aria-live="assertive" aria-busy="true">
+      <div className="ox-dsheet ox-dlaunch">
+        <LoaderCircle className="hx-spin ox-icon" aria-hidden="true" />
+        <strong className="ox-dsheet__title">Starting drafting</strong>
+        <p className="ox-dnote">
           {campaignName ? `${campaignName} · ` : ''}
           {phaseLine?.trim()
             || 'Queueing research and opening your workspace…'}
         </p>
         {showPatience && healthy ? (
-          <p className="drafting-launch-overlay__patience">
+          <p className="ox-dnote">
             Be patient, your workspace will be ready soon.
           </p>
         ) : null}

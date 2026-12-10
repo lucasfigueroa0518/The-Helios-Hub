@@ -19,12 +19,14 @@ export default async function AnalyticsPage({
 }: {
   searchParams: Promise<{ period?: string; ledger?: string; from?: string; to?: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect('/');
+  // Started with the session check (not after it); nothing renders until the session passes.
   const params = await searchParams;
-  const loaded = await loadCostPage(params).catch((error) => ({
+  const loading = loadCostPage(params).catch((error) => ({
     error: error instanceof Error ? error.message : String(error),
   }));
+  const session = await getSession();
+  if (!session) redirect('/');
+  const loaded = await loading;
 
   return (
     <AnalyticsShell current="cost">

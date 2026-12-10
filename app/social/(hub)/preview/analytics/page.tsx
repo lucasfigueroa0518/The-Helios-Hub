@@ -8,7 +8,7 @@ import { FIXTURE_NOW, previewDataset, previewDatasetWithAccount } from '@/tests/
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Preview · Analytics · Social Hub', robots: { index: false, follow: false } };
+export const metadata = { title: 'Analytics · Preview · Social Hub', robots: { index: false, follow: false } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   assertPreviewAllowed();

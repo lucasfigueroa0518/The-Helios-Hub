@@ -59,6 +59,8 @@
     "verify:analytics": "tsx scripts/verify_analytics_hub.ts",
     "drafting:sync-manifest": "node scripts/sync_drafting_manifests.mjs",
     "test": "tsx --test tests/*.test.ts",
+    "brand:tokens": "tsx scripts/brand/build-tokens.ts",
+    "brand:snap": "tsx scripts/brand/snap.ts",
     "test:stories:render": "tsx --test tests/stories-render.integration.ts",
     "test:db:drafting-cost": "tsx tests/drafting-cost-persistence.integration.ts",
     "test:db:reels": "tsx tests/reels-pipeline.integration.ts",

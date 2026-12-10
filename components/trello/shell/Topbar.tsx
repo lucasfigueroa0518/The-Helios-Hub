@@ -8,9 +8,11 @@ import { cn } from "@/lib/trello/utils";
 import { Menu, Plus, Search, X } from "lucide-react";
 import type { ActiveView } from "@/lib/trello/useBoardState";
 import type { Notification } from "@/lib/trello/types";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { NotificationsPopover } from "./NotificationsPopover";
-import { BoardMenu } from "@/components/trello/board/BoardMenu";
+import dynamic from "next/dynamic";
+// Only the board view shows the menu (colour picker + popover): its own chunk, prefetched when idle (PageClient).
+const BoardMenu = dynamic(() => import("@/components/trello/board/BoardMenu").then((m) => m.BoardMenu));
 import { useMobileNav } from "@/components/hub-shell/MobileNavContext";
 
 const tapSpring = { type: "spring", stiffness: 500, damping: 26, mass: 0.55 } as const;

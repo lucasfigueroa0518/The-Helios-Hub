@@ -207,16 +207,16 @@ export function TrafficChart({
 
   if (series.length === 0) {
     return (
-      <div className="traffic-chart" ref={containerRef}>
-        <p className="traffic-chart__empty">No daily traffic in this range yet.</p>
+      <div className="wh-chart" ref={containerRef}>
+        <p className="wh-chart__empty">No daily traffic in this range yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="traffic-chart" ref={containerRef}>
+    <div className="wh-chart" ref={containerRef}>
       <div
-        className="traffic-chart__plot"
+        className="wh-chart__plot"
         tabIndex={0}
         role="group"
         aria-label="Site traffic over time. Use the left and right arrow keys to step through days."
@@ -243,8 +243,8 @@ export function TrafficChart({
                 x2={width - pad.right}
                 y2={0}
               >
-                <stop offset="0%" className={`traffic-chart__stroke-stop--${metric}-soft`} />
-                <stop offset="100%" className={`traffic-chart__stroke-stop--${metric}`} />
+                <stop offset="0%" className={`wh-chart__stroke-stop--${metric}-soft`} />
+                <stop offset="100%" className={`wh-chart__stroke-stop--${metric}`} />
               </linearGradient>
             ))}
             {CHART_METRICS.map((metric) => (
@@ -262,7 +262,7 @@ export function TrafficChart({
                     key={offset}
                     offset={offset}
                     stopOpacity={opacity}
-                    className={`traffic-chart__area-stop--${metric}`}
+                    className={`wh-chart__area-stop--${metric}`}
                   />
                 ))}
               </linearGradient>
@@ -275,9 +275,9 @@ export function TrafficChart({
               x2={0}
               y2={baseY}
             >
-              <stop offset="0%" className="traffic-chart__crosshair-stop" stopOpacity="0" />
-              <stop offset="22%" className="traffic-chart__crosshair-stop" stopOpacity="1" />
-              <stop offset="100%" className="traffic-chart__crosshair-stop" stopOpacity="1" />
+              <stop offset="0%" className="wh-chart__crosshair-stop" stopOpacity="0" />
+              <stop offset="22%" className="wh-chart__crosshair-stop" stopOpacity="1" />
+              <stop offset="100%" className="wh-chart__crosshair-stop" stopOpacity="1" />
             </linearGradient>
           </defs>
 
@@ -290,12 +290,12 @@ export function TrafficChart({
                   x2={width - pad.right}
                   y1={y}
                   y2={y}
-                  className={fraction === 0 ? 'traffic-chart__axis' : 'traffic-chart__grid'}
+                  className={fraction === 0 ? 'wh-chart__axis' : 'wh-chart__grid'}
                 />
                 <text
                   x={pad.left - 10}
                   y={y + 3}
-                  className={`traffic-chart__tick traffic-chart__tick--${leftMetric} traffic-chart__tick--right`}
+                  className={`wh-chart__tick wh-chart__tick--${leftMetric} wh-chart__tick--right`}
                 >
                   {METRICS[leftMetric].format(valueAt(domains[leftMetric], fraction))}
                 </text>
@@ -303,7 +303,7 @@ export function TrafficChart({
                   <text
                     x={width - pad.right + 10}
                     y={y + 3}
-                    className={`traffic-chart__tick traffic-chart__tick--${rightMetric}`}
+                    className={`wh-chart__tick wh-chart__tick--${rightMetric}`}
                   >
                     {METRICS[rightMetric].format(valueAt(domains[rightMetric], fraction))}
                   </text>
@@ -317,7 +317,7 @@ export function TrafficChart({
               key={series[index].date}
               x={xs[index]}
               y={height - 8}
-              className={`traffic-chart__tick${order === 0 ? ' traffic-chart__tick--left' : ''}${order === tickIndexes.length - 1 ? ' traffic-chart__tick--right' : ''}${hover === index ? ' traffic-chart__tick--current' : ''}`}
+              className={`wh-chart__tick${order === 0 ? ' wh-chart__tick--left' : ''}${order === tickIndexes.length - 1 ? ' wh-chart__tick--right' : ''}${hover === index ? ' wh-chart__tick--current' : ''}`}
             >
               {shortDate(series[index].date)}
             </text>
@@ -330,7 +330,7 @@ export function TrafficChart({
               y1={pad.top}
               y2={baseY}
               stroke={`url(#${uid}-crosshair)`}
-              className="traffic-chart__crosshair"
+              className="wh-chart__crosshair"
             />
           )}
 
@@ -342,7 +342,7 @@ export function TrafficChart({
             return (
               <g
                 key={metric}
-                className={`traffic-chart__series${enabled[metric] ? '' : ' traffic-chart__series--off'}`}
+                className={`wh-chart__series${enabled[metric] ? '' : ' wh-chart__series--off'}`}
                 style={{ transformOrigin: `0px ${baseY}px` }}
               >
                 {shape.area && (
@@ -353,22 +353,22 @@ export function TrafficChart({
                   fill="none"
                   stroke={`url(#${uid}-stroke-${metric})`}
                   vectorEffect="non-scaling-stroke"
-                  className="traffic-chart__line"
+                  className="wh-chart__line"
                 />
-                <path d={endDot} vectorEffect="non-scaling-stroke" className="traffic-chart__end-halo" />
+                <path d={endDot} vectorEffect="non-scaling-stroke" className="wh-chart__end-halo" />
                 <path
                   d={endDot}
                   vectorEffect="non-scaling-stroke"
-                  className={`traffic-chart__end-dot traffic-chart__end-dot--${metric}`}
+                  className={`wh-chart__end-dot wh-chart__end-dot--${metric}`}
                 />
               </g>
             );
           })}
 
           {hovered && activeMetrics.map((metric) => (
-            <g key={metric} className={`traffic-chart__marker traffic-chart__marker--${metric}`}>
-              <circle cx={xs[hover as number]} cy={shapes[metric].ys[hover as number]} r="8" className="traffic-chart__marker-halo" />
-              <circle cx={xs[hover as number]} cy={shapes[metric].ys[hover as number]} r="3.5" className="traffic-chart__marker-core" />
+            <g key={metric} className={`wh-chart__marker wh-chart__marker--${metric}`}>
+              <circle cx={xs[hover as number]} cy={shapes[metric].ys[hover as number]} r="8" className="wh-chart__marker-halo" />
+              <circle cx={xs[hover as number]} cy={shapes[metric].ys[hover as number]} r="3.5" className="wh-chart__marker-core" />
             </g>
           ))}
 
@@ -377,16 +377,16 @@ export function TrafficChart({
             y={0}
             width={width}
             height={height}
-            className="traffic-chart__hit"
+            className="wh-chart__hit"
           />
         </svg>
 
         {hovered && (
-          <div className="traffic-chart__tooltip" style={{ left: `${tooltipX}px` }} role="status">
-            <div className="traffic-chart__tooltip-date">{longDate(hovered.date)}</div>
-            <dl className="traffic-chart__tooltip-rows">
+          <div className="wh-chart__tooltip" style={{ left: `${tooltipX}px` }} role="status">
+            <div className="wh-chart__tooltip-date">{longDate(hovered.date)}</div>
+            <dl className="wh-chart__tooltip-rows">
               {activeMetrics.map((metric) => (
-                <div key={metric} className={`traffic-chart__tooltip-row traffic-chart__tooltip-row--${metric}`}>
+                <div key={metric} className={`wh-chart__tooltip-row wh-chart__tooltip-row--${metric}`}>
                   <dt>
                     <i aria-hidden="true" />
                     {METRICS[metric].label}

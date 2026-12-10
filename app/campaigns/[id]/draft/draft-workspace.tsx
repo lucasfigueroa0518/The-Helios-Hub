@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import { AutoOutreachBoard, type OutreachCarouselFocus } from '@/app/campaigns/[id]/draft/auto-outreach-board';
@@ -15,7 +16,7 @@ import { EmailReview } from '@/app/campaigns/[id]/draft/email-review';
 import { ExportPanel, type ExportPulse } from '@/app/campaigns/[id]/draft/export-panel';
 import { LeadsTable } from '@/app/campaigns/[id]/draft/leads-table';
 import type { DraftingSnapshot, SenderProfile } from '@/app/campaigns/[id]/draft/types';
-import { MessageComposer } from '@/app/components/message-composer';
+import { MessageComposer, usePreloadMessageComposer } from '@/app/components/message-composer-lazy';
 import { inferIdentitySlug, type SenderIdentitySlug } from '@/lib/agentmail-inboxes';
 import { buildSignatureHtml, resolveEmailSignature } from '@/lib/drafting/email-signature';
 import { parseMessageTemplate, parseSubjectTemplate } from '@/lib/drafting/message-template';
@@ -101,6 +102,7 @@ export function DraftWorkspace({
   expansionStep?: number;
   senderIdentitySlug?: SenderIdentitySlug | null;
 }) {
+  usePreloadMessageComposer();
   const [snapshot, setSnapshot] = useState<DraftingSnapshot | null>(null);
   const [launching, setLaunching] = useState(() => readDraftingLaunch(campaignId));
   const [mode, setMode] = useState<WorkspaceMode>('email');
@@ -130,6 +132,11 @@ export function DraftWorkspace({
   const defaultedMode = useRef(false);
   const exportPulseId = useRef(0);
   const snapshotRef = useRef(snapshot);
+  const rescueLockRef = useRef(false);
+  const pauseLockRef = useRef(false);
+  const resumeLockRef = useRef(false);
+  const cancelLockRef = useRef(false);
+  const messageLockRef = useRef(false);
   const sortModeRef = useRef(sortMode);
   snapshotRef.current = snapshot;
   sortModeRef.current = sortMode;
@@ -310,6 +317,8 @@ export function DraftWorkspace({
   }, [campaignId]);
 
   const rescueRun = useCallback(async () => {
+    if (rescueLockRef.current) return;
+    rescueLockRef.current = true;
     setRescueBusy(true);
     setRescueNotice(null);
     try {
@@ -330,11 +339,14 @@ export function DraftWorkspace({
       );
       await loadSnapshot();
     } finally {
+      rescueLockRef.current = false;
       setRescueBusy(false);
     }
   }, [campaignId, loadSnapshot]);
 
   const pauseRun = useCallback(async () => {
+    if (pauseLockRef.current) return;
+    pauseLockRef.current = true;
     setPauseBusy(true);
     setPauseNotice(null);
     try {
@@ -349,11 +361,14 @@ export function DraftWorkspace({
       setPauseNotice(data.already_paused ? 'Drafting is already paused' : 'Drafting paused');
       await loadSnapshot();
     } finally {
+      pauseLockRef.current = false;
       setPauseBusy(false);
     }
   }, [campaignId, loadSnapshot]);
 
   const resumeRun = useCallback(async () => {
+    if (resumeLockRef.current) return;
+    resumeLockRef.current = true;
     setResumeBusy(true);
     setRescueNotice(null);
     try {
@@ -372,6 +387,7 @@ export function DraftWorkspace({
       );
       await loadSnapshot();
     } finally {
+      resumeLockRef.current = false;
       setResumeBusy(false);
     }
   }, [campaignId, loadSnapshot]);
@@ -381,6 +397,8 @@ export function DraftWorkspace({
       'Cancel this drafting run? All in-progress drafts will be discarded and you will return to Review (before Go to Drafting).',
     );
     if (!confirmed) return;
+    if (cancelLockRef.current) return;
+    cancelLockRef.current = true;
 
     setCancelRunBusy(true);
     setRescueNotice(null);
@@ -400,6 +418,7 @@ export function DraftWorkspace({
       setLaunching(false);
       setLoading(false);
     } finally {
+      cancelLockRef.current = false;
       setCancelRunBusy(false);
     }
   }, [campaignId]);
@@ -712,6 +731,8 @@ export function DraftWorkspace({
       setMessageError(subject.errors[0]?.message ?? body.errors[0]?.message ?? 'Subject and body are required');
       return;
     }
+    if (messageLockRef.current) return;
+    messageLockRef.current = true;
     setMessageSaving(true);
     try {
       const response = await fetch(`/api/campaigns/${campaignId}`, {
@@ -733,6 +754,7 @@ export function DraftWorkspace({
     } catch (error) {
       setMessageError(error instanceof Error ? error.message : 'Could not save message');
     } finally {
+      messageLockRef.current = false;
       setMessageSaving(false);
     }
   }
@@ -765,17 +787,17 @@ export function DraftWorkspace({
   if (showLaunchShell) {
     if (autoMode) {
       return (
-        <div className="drafting-workspace drafting-workspace--launching">
+        <div className="ox-dwork">
           {outreachBoard}
           {snapshot ? <DraftingActivityPanel snapshot={snapshot} /> : null}
-          <div className="drafting-launch-shell" role="status">
+          <div className="ox-dnote" role="status">
             <p>Verified leads will land here as today’s list fills — drafts appear as they finish.</p>
           </div>
         </div>
       );
     }
     return (
-      <div className="drafting-workspace drafting-workspace--launching">
+      <div className="ox-dwork">
         <DraftingStatusStrip
           snapshot={snapshot}
           launching
@@ -797,7 +819,7 @@ export function DraftWorkspace({
           onSelectLeads={() => setMode('leads')}
         />
         {snapshot ? <DraftingActivityPanel snapshot={snapshot} /> : null}
-        <div className="drafting-launch-shell" role="status">
+        <div className="ox-dnote" role="status">
           <p>Setting up your drafting workspace — research jobs will appear here as they finish.</p>
         </div>
       </div>
@@ -807,9 +829,9 @@ export function DraftWorkspace({
   if (!snapshot?.workspace.id) {
     if (autoMode) {
       return (
-        <div className="drafting-workspace">
+        <div className="ox-dwork">
           {outreachBoard}
-          <div className="empty-state">
+          <div className="hx-empty ox-dempty">
             <strong>{pollError ? 'Couldn’t load drafts' : 'Waiting on today’s first drafts'}</strong>
             <span>
               {pollError
@@ -817,11 +839,11 @@ export function DraftWorkspace({
                 : 'Prospecting attaches verified emails, then this tab writes and queues them. Nothing to review yet.'}
             </span>
             {pollError ? (
-              <button type="button" className="btn btn--primary" onClick={() => void loadSnapshot()}>
+              <button type="button" className="hx-btn hx-btn--primary" onClick={() => void loadSnapshot()}>
                 Retry
               </button>
             ) : (
-              <Link href={`/campaigns/${campaignId}/prospect`} className="btn btn--secondary">
+              <Link href={`/campaigns/${campaignId}/prospect`} className="hx-btn">
                 Open Prospect
               </Link>
             )}
@@ -831,23 +853,23 @@ export function DraftWorkspace({
     }
     if (pollError) {
       return (
-        <div className="empty-state">
+        <div className="hx-empty ox-dempty">
           <strong>Couldn’t load this drafting workspace</strong>
           <span>{pollError}</span>
-          <button type="button" className="btn btn--primary" onClick={() => void loadSnapshot()}>
+          <button type="button" className="hx-btn hx-btn--primary" onClick={() => void loadSnapshot()}>
             Retry
           </button>
         </div>
       );
     }
     return (
-      <div className="empty-state">
+      <div className="hx-empty ox-dempty">
         <strong>Drafting has not started yet</strong>
         <span>
           Email drafts only exist after you click <strong>Go to Drafting</strong> on the Review tab
           (that creates this workspace).
         </span>
-        <Link href={`/campaigns/${campaignId}/review`} className="btn btn--primary">
+        <Link href={`/campaigns/${campaignId}/review`} className="hx-btn hx-btn--primary">
           Go to Review
         </Link>
       </div>
@@ -857,9 +879,9 @@ export function DraftWorkspace({
   if (snapshot.counts.total === 0) {
     if (autoMode) {
       return (
-        <div className="drafting-workspace">
+        <div className="ox-dwork">
           {outreachBoard}
-          <div className="empty-state">
+          <div className="hx-empty ox-dempty">
             <strong>No drafts yet</strong>
             <span>Today’s verified leads will show here as soon as the first email is written.</span>
           </div>
@@ -867,9 +889,9 @@ export function DraftWorkspace({
       );
     }
     return (
-      <div className="empty-state">
+      <div className="hx-empty ox-dempty">
         <strong>There are no reviewed leads to draft yet.</strong>
-        <Link href={`/campaigns/${campaignId}/review`} className="btn btn--primary">
+        <Link href={`/campaigns/${campaignId}/review`} className="hx-btn hx-btn--primary">
           Back to Review
         </Link>
       </div>
@@ -877,7 +899,7 @@ export function DraftWorkspace({
   }
 
   return (
-    <div className="drafting-workspace">
+    <div className="ox-dwork">
       {autoMode ? outreachBoard : (
         <DraftingStatusStrip
           snapshot={snapshot}
@@ -906,13 +928,14 @@ export function DraftWorkspace({
         ? <DraftingActivityPanel snapshot={snapshot} />
         : null}
 
-      <div className="drafting-mode-bar">
-        <div className="segmented drafting-mode-toggle" role="tablist" aria-label="Drafting mode">
+      <div className="ox-dmodebar">
+        <div className="hx-seg" role="tablist" aria-label="Drafting mode">
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'email'}
-            className={`segmented__item${mode === 'email' ? ' segmented__item--active' : ''}`}
+            className="hx-seg__opt"
+            aria-pressed={mode === 'email'}
             onClick={() => setMode('email')}
           >
             Email
@@ -921,29 +944,30 @@ export function DraftWorkspace({
             type="button"
             role="tab"
             aria-selected={mode === 'leads'}
-            className={`segmented__item${mode === 'leads' ? ' segmented__item--active' : ''}`}
+            className="hx-seg__opt"
+            aria-pressed={mode === 'leads'}
             onClick={() => setMode('leads')}
           >
             Leads
-            {leadsAttention > 0 ? <span className="drafting-attention-dot" aria-hidden="true" /> : null}
+            {leadsAttention > 0 ? <span className="ox-ddot" aria-hidden="true" /> : null}
           </button>
         </div>
         {autoMode && outreachFocus ? (
           <button
             type="button"
-            className="segmented__item segmented__item--active outreach-focus-chip"
+            className="hx-btn hx-btn--sm"
             onClick={() => setOutreachFocus(null)}
             title="Clear filter"
           >
             {outreachFocusLabel(outreachFocus)}
-            <span aria-hidden="true"> ×</span>
+            <X size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
         ) : null}
         {mode === 'email' ? (
-          <div className="segmented drafting-sort-toggle" role="group" aria-label="Sort drafts">
+          <div className="hx-seg" role="group" aria-label="Sort drafts">
             <button
               type="button"
-              className={`segmented__item${sortMode === 'review' ? ' segmented__item--active' : ''}`}
+              className="hx-seg__opt"
               aria-pressed={sortMode === 'review'}
               title="Unreviewed drafts first; downloaded or sent move to the back"
               onClick={() => applySortMode(
@@ -958,7 +982,7 @@ export function DraftWorkspace({
             </button>
             <button
               type="button"
-              className={`segmented__item${sortMode === 'recency' ? ' segmented__item--active' : ''}`}
+              className="hx-seg__opt"
               aria-pressed={sortMode === 'recency'}
               title="Newest drafts first"
               onClick={() => applySortMode(
@@ -976,14 +1000,14 @@ export function DraftWorkspace({
         {snapshot.campaign_message?.mode === 'custom' ? (
           <button
             type="button"
-            className="btn btn--quiet"
+            className="hx-btn hx-btn--ghost"
             onClick={openMessageDialog}
           >
             Edit campaign message
           </button>
         ) : null}
         {mode === 'email' && leadsAttention > 0 ? (
-          <p className="drafting-leads-helper" role="status">
+          <p className="ox-dnote" role="status">
             Leads require mailbox verification before drafting
           </p>
         ) : null}
@@ -1039,15 +1063,15 @@ export function DraftWorkspace({
       ) : null}
 
       {messageDialog ? (
-        <div className="dialog-overlay" role="presentation" onMouseDown={() => !messageSaving && setMessageDialog(false)}>
-          <section className="card dialog dialog--wide" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="card__header">
-              <div className="card__title">Edit campaign message</div>
-              <button type="button" className="dialog__close" onClick={() => setMessageDialog(false)} aria-label="Close dialog">×</button>
+        <div className="ox-dscrim" role="presentation" onMouseDown={() => !messageSaving && setMessageDialog(false)}>
+          <section className="ox-dsheet ox-dsheet--wide" role="dialog" aria-modal="true" aria-labelledby="campaign-message-title" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="ox-dsheet__head">
+              <h2 className="ox-dsheet__title" id="campaign-message-title">Edit campaign message</h2>
+              <button type="button" className="hx-btn hx-btn--icon hx-btn--ghost" onClick={() => setMessageDialog(false)} aria-label="Close dialog"><X size={16} strokeWidth={1.75} /></button>
             </div>
-            <div className="card__body">
-              <form className="login-form" onSubmit={(event) => void saveCampaignMessage(event)}>
-                <p className="field__hint" style={{ margin: 0 }}>
+            <div className="ox-dsheet__body">
+              <form className="ox-dform" onSubmit={(event) => void saveCampaignMessage(event)}>
+                <p className="ox-dnote">
                   Unsent, unedited drafts refill from this template. Sent mail and per-lead edits are kept.
                 </p>
                 <MessageComposer
@@ -1060,8 +1084,8 @@ export function DraftWorkspace({
                   signatureHtml={signaturePreviewHtml}
                   disabled={messageSaving}
                 />
-                {messageError ? <p className="drafting-action-error" role="alert">{messageError}</p> : null}
-                <button className="btn btn--primary" type="submit" disabled={messageSaving}>
+                {messageError ? <p className="ox-derror" role="alert">{messageError}</p> : null}
+                <button className="hx-btn hx-btn--primary" type="submit" disabled={messageSaving}>
                   {messageSaving ? 'Saving…' : 'Save message'}
                 </button>
               </form>

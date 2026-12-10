@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Check, Trash2 } from "lucide-react";
 import { cn } from "@/lib/trello/utils";
 
@@ -75,7 +75,7 @@ export function DatesPicker({
           align="start"
           sideOffset={6}
           className={cn(
-            "z-[60] w-72 overflow-hidden rounded-[10px] surface-modal p-3 shadow-modal outline-none",
+            "z-[60] w-72 overflow-hidden rounded-[10px] hx tr-hx surface-modal p-3 shadow-modal outline-none",
             "focus-visible:ring-2 focus-visible:ring-helios-500/40"
           )}
         >

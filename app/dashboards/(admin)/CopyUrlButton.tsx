@@ -1,22 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 export default function CopyUrlButton({ token }: { token: string }) {
   const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   async function copy() {
-    const url = `${window.location.origin}/d/${token}`;
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(`${window.location.origin}/d/${token}`);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2000);
   }
 
   return (
-    <button
-      onClick={copy}
-      className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-fg-2 hover:bg-bg-alt transition-colors"
-    >
+    <button type="button" onClick={() => void copy()} className="hx-btn hx-btn--sm">
       {copied ? 'Copied!' : 'Copy URL'}
     </button>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { LoaderCircle, X } from 'lucide-react';
 import { useMemo, useState, type CSSProperties } from 'react';
 
 import { LivePulse } from '@/app/components/live-pulse';
@@ -190,27 +191,25 @@ export function AutoOutreachBoard({
   }
 
   const boardClass = [
-    'outreach-board',
-    isLive && needsYou === 0 ? 'outreach-board--live' : '',
-    needsYou > 0 || status === 'error' ? 'outreach-board--attention' : '',
+    'ox-dboard',
   ].filter(Boolean).join(' ');
 
   return (
     <>
       <section className={boardClass} aria-label="Campaign outreach" aria-live="polite">
-        <header className="outreach-board__lede">
+        <header className="ox-dboard__lede">
           {isLive && status !== 'error' ? (
             <LivePulse live label="Live" />
           ) : (
-            <span className="outreach-board__status-pill">
+            <span className="hx-badge">
               {(status ?? 'off').replace(/_/g, ' ')}
             </span>
           )}
           <div>
-            <p className="outreach-board__sentence">{sentence}</p>
-            <p className="outreach-board__meta">
+            <p className="ox-dstrip__sentence">{sentence}</p>
+            <p className="ox-dnote">
               {queued > 0 && nextSendLabel ? (
-                <Link href="/hub/queue" className="outreach-board__meta-link">
+                <Link href="/hub/queue" className="ox-dlink">
                   Next send {nextSendLabel}
                 </Link>
               ) : nextCycleLabel ? (
@@ -228,19 +227,19 @@ export function AutoOutreachBoard({
           </div>
         </header>
 
-        <div className="outreach-board__tiles">
+        <div className="hx-tiles ox-dtiles">
           <button
             type="button"
-            className={`stat-tile${quota > 0 && attachedToday < quota ? ' stat-tile--warning' : quota > 0 && attachedToday >= quota ? ' stat-tile--positive' : ''}`}
+            className="hx-tile ox-dtile"
             onClick={() => setPaceOpen(true)}
             title="Today’s verified leads vs quota"
           >
-            <span className="stat-tile__label">Today</span>
-            <span className="stat-tile__value">
+            <span className="hx-tile__label">Today</span>
+            <span className="hx-tile__value">
               {stats ? attachedToday : '—'}
-              {quota > 0 ? <span className="outreach-board__quota">/{quota}</span> : null}
+              {quota > 0 ? <span className="ox-dtile__of">/{quota}</span> : null}
             </span>
-            <span className="stat-tile__sub">
+            <span className="hx-tile__delta">
               {quota > 0 && attachedToday < quota
                 ? `${quota - attachedToday} still coming`
                 : 'leads in today'}
@@ -249,16 +248,17 @@ export function AutoOutreachBoard({
 
           <button
             type="button"
-            className={`stat-tile${focus === 'drafting' ? ' stat-tile--active' : ''}`}
+            className="hx-tile ox-dtile"
+            aria-pressed={focus === 'drafting'}
             onClick={() => toggleFocus('drafting')}
             title="Unsent drafts"
           >
-            <span className="stat-tile__label">Drafting</span>
-            <span className="stat-tile__value">
+            <span className="hx-tile__label">Drafting</span>
+            <span className="hx-tile__value">
               {snapshot ? drafted : '—'}
-              {drafting ? <span className="outreach-board__tile-spin loading-spinner" aria-hidden="true" /> : null}
+              {drafting ? <LoaderCircle className="hx-spin ox-icon" aria-hidden="true" /> : null}
             </span>
-            <span className="stat-tile__sub">
+            <span className="hx-tile__delta">
               {snapshot
                 ? `of ${snapshot.progress.mailbox_valid_total || attachedToday || pulled} written`
                 : 'waiting'}
@@ -267,13 +267,14 @@ export function AutoOutreachBoard({
 
           <button
             type="button"
-            className={`stat-tile${focus === 'queued' ? ' stat-tile--active' : ''}`}
+            className="hx-tile ox-dtile"
+            aria-pressed={focus === 'queued'}
             onClick={() => toggleFocus('queued')}
             title="Emails waiting to go out"
           >
-            <span className="stat-tile__label">Queue</span>
-            <span className="stat-tile__value">{stats ? queued : '—'}</span>
-            <span className="stat-tile__sub">
+            <span className="hx-tile__label">Queue</span>
+            <span className="hx-tile__value">{stats ? queued : '—'}</span>
+            <span className="hx-tile__delta">
               {queued === 0
                 ? 'nothing scheduled'
                 : [queuedToday > 0 ? `${queuedToday} today` : null, nextSendLabel ? `next ${nextSendLabel}` : null]
@@ -284,13 +285,14 @@ export function AutoOutreachBoard({
 
           <button
             type="button"
-            className={`stat-tile stat-tile--positive${focus === 'sent' ? ' stat-tile--active' : ''}`}
+            className="hx-tile ox-dtile"
+            aria-pressed={focus === 'sent'}
             onClick={() => toggleFocus('sent')}
             title="Emails that actually left"
           >
-            <span className="stat-tile__label">Sent</span>
-            <span className="stat-tile__value">{stats ? sent : '—'}</span>
-            <span className="stat-tile__sub">
+            <span className="hx-tile__label">Sent</span>
+            <span className="hx-tile__value">{stats ? sent : '—'}</span>
+            <span className="hx-tile__delta">
               {sentTileSub({
                 sentToday,
                 replied,
@@ -305,13 +307,17 @@ export function AutoOutreachBoard({
 
           <button
             type="button"
-            className={`stat-tile${needsYou > 0 ? ' stat-tile--negative' : ''}${focus === 'attention' ? ' stat-tile--active' : ''}`}
+            className="hx-tile ox-dtile"
+            aria-pressed={focus === 'attention'}
             onClick={() => toggleFocus('attention')}
             title="Send failures, rewrites, bounces"
           >
-            <span className="stat-tile__label">Needs you</span>
-            <span className="stat-tile__value">{stats ? needsYou : '—'}</span>
-            <span className="stat-tile__sub">
+            <span className="hx-tile__label">
+              Needs you
+              {stats && needsYou > 0 ? <span className="hx-badge hx-badge--needs">Needs you</span> : null}
+            </span>
+            <span className="hx-tile__value">{stats ? needsYou : '—'}</span>
+            <span className="hx-tile__delta">
               {needsYou > 0
                 ? [failed ? `${failed} failed` : null, retrySuggested ? `${retrySuggested} rewrite` : null, bounced ? `${bounced} bounce` : null]
                   .filter(Boolean)
@@ -322,25 +328,25 @@ export function AutoOutreachBoard({
         </div>
 
         {quota > 0 ? (
-          <div className="outreach-quota" title={`${attachedToday} of ${quota} leads in today`}>
+          <div className="ox-dprogress" title={`${attachedToday} of ${quota} leads in today`}>
             <div
-              className="outreach-quota__track"
+              className="ox-dprogress__track"
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={quota}
               aria-valuenow={attachedToday}
               aria-label="Today’s verified leads"
             >
-              <div className="outreach-quota__fill" style={{ width: `${quotaPct}%` }} />
+              <div className="ox-dprogress__fill" style={{ width: `${quotaPct}%` }} />
             </div>
-            <span className="outreach-quota__label">
+            <span className="ox-dprogress__label">
               {attachedToday} of {quota} leads today
             </span>
           </div>
         ) : null}
 
         {days.length > 0 ? (
-          <div className="outreach-pace" role="list" aria-label="Sent by day">
+          <div className="ox-dpace" role="list" aria-label="Sent by day">
             {days.map((row) => {
               const height = Math.max(8, Math.round((row.sent / maxDaySent) * 100));
               const isToday = row.date === today;
@@ -349,14 +355,14 @@ export function AutoOutreachBoard({
                   type="button"
                   role="listitem"
                   key={row.date}
-                  className={`outreach-pace__day${isToday ? ' outreach-pace__day--today' : ''}${isWeekend(row.date) ? ' outreach-pace__day--weekend' : ''}`}
+                  className={`ox-dpace__day${isToday ? ' is-today' : ''}${isWeekend(row.date) ? ' is-weekend' : ''}`}
                   onClick={() => setPaceOpen(true)}
                   title={`${formatNyDateLabel(row.date)} · ${row.sent} sent · ${row.attached} leads`}
                 >
-                  <span className="outreach-pace__label">{weekdayLabel(row.date)}</span>
-                  <span className="outreach-pace__bar" aria-hidden="true">
+                  <span className="ox-dpace__label">{weekdayLabel(row.date)}</span>
+                  <span className="ox-dpace__bar" aria-hidden="true">
                     <span
-                      className="outreach-pace__fill"
+                      className="ox-dpace__fill"
                       style={{ '--bar-height': `${height}%` } as CSSProperties}
                     />
                   </span>
@@ -368,11 +374,11 @@ export function AutoOutreachBoard({
         ) : null}
 
         {showRescue ? (
-          <div className="drafting-rescue-notice" role="alert">
+          <div className="ox-dnotice" role="alert">
             <span>{rescue?.message || 'Drafting looks stuck.'}</span>
             <button
               type="button"
-              className="btn btn--primary drafting-rescue-btn"
+              className="hx-btn hx-btn--primary"
               disabled={rescueBusy}
               onClick={onRescue}
             >
@@ -382,12 +388,12 @@ export function AutoOutreachBoard({
         ) : null}
 
         {draftingPaused ? (
-          <div className="drafting-rescue-notice drafting-rescue-notice--paused" role="status">
+          <div className="ox-dnotice" role="status">
             <span>Drafting is paused. Resume when you are ready.</span>
             {showResume ? (
               <button
                 type="button"
-                className="btn btn--primary drafting-rescue-btn"
+                className="hx-btn hx-btn--primary"
                 disabled={resumeBusy}
                 onClick={onResume}
               >
@@ -397,62 +403,62 @@ export function AutoOutreachBoard({
           </div>
         ) : null}
 
-        <div className="outreach-board__foot">
+        <div className="ox-dacts">
           {showPause ? (
             <button
               type="button"
-              className="drafting-link-btn"
+              className="ox-dlink"
               disabled={pauseBusy}
               onClick={onPause}
             >
               {pauseBusy ? 'Pausing…' : 'Pause drafting'}
             </button>
           ) : null}
-          <Link href={`/campaigns/${campaignId}/prospect`} className="drafting-link-btn">
+          <Link href={`/campaigns/${campaignId}/prospect`} className="ox-dlink">
             Prospecting
           </Link>
-          <Link href="/hub/queue" className="drafting-link-btn">
+          <Link href="/hub/queue" className="ox-dlink">
             Send queue
           </Link>
         </div>
 
-        {pauseNotice ? <div className="drafting-rescue-success" role="status">{pauseNotice}</div> : null}
-        {rescueNotice ? <div className="drafting-rescue-success" role="status">{rescueNotice}</div> : null}
+        {pauseNotice ? <div className="ox-dnote" role="status">{pauseNotice}</div> : null}
+        {rescueNotice ? <div className="ox-dnote" role="status">{rescueNotice}</div> : null}
         {pollError ? (
-          <div className="drafting-poll-notice">
+          <div className="ox-dnotice">
             <span>{pollError}</span>
-            <button type="button" className="drafting-link-btn" onClick={onRetryPoll}>Retry</button>
+            <button type="button" className="ox-dlink" onClick={onRetryPoll}>Retry</button>
           </div>
         ) : null}
       </section>
 
       {paceOpen && stats ? (
-        <div className="dialog-overlay" role="presentation" onMouseDown={() => setPaceOpen(false)}>
-          <section className="card dialog" role="dialog" aria-modal="true" aria-labelledby="outreach-pace-title" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="card__header">
+        <div className="ox-dscrim" role="presentation" onMouseDown={() => setPaceOpen(false)}>
+          <section className="ox-dsheet" role="dialog" aria-modal="true" aria-labelledby="outreach-pace-title" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="ox-dsheet__head">
               <div>
-                <div className="card__title" id="outreach-pace-title">Daily pace</div>
-                <div className="card__subtitle">
+                <h2 className="ox-dsheet__title" id="outreach-pace-title">Daily pace</h2>
+                <p className="ox-dnote">
                   {capacityPct != null ? `${capacityPct}% of capacity` : `${quota}/day target`} · last two weeks
-                </div>
+                </p>
               </div>
-              <button type="button" className="dialog__close" onClick={() => setPaceOpen(false)} aria-label="Close">×</button>
+              <button type="button" className="hx-btn hx-btn--icon hx-btn--ghost" onClick={() => setPaceOpen(false)} aria-label="Close"><X size={16} strokeWidth={1.75} /></button>
             </div>
-            <div className="card__body">
-              <div className="auto-sent-bars">
+            <div className="ox-dsheet__body">
+              <div className="ox-dbars">
                 {stats.by_day.map((row) => (
-                  <div key={row.date} className="auto-sent-bars__row">
+                  <div key={row.date} className="ox-dbars__row">
                     <span>{formatNyDateLabel(row.date)}</span>
                     <span
-                      className="auto-sent-bars__fill"
+                      className="ox-dbars__fill"
                       style={{ '--bar-width': `${quota > 0 ? Math.min(100, (row.sent / quota) * 100) : 0}%` } as CSSProperties}
                     />
                     <strong>{row.sent} sent · {row.attached} in</strong>
                   </div>
                 ))}
               </div>
-              <p className="outreach-pace-dialog__foot">
-                <Link href={`/campaigns/${campaignId}/prospect`} className="btn btn--secondary">
+              <p className="ox-dacts">
+                <Link href={`/campaigns/${campaignId}/prospect`} className="hx-btn">
                   Open Prospect
                 </Link>
               </p>

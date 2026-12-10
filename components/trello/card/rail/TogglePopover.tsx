@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Check, Search } from "lucide-react";
 import { cn } from "@/lib/trello/utils";
 
@@ -87,7 +87,7 @@ export function TogglePopover<T>({
           align={align}
           sideOffset={6}
           className={cn(
-            "z-[60] w-64 overflow-hidden rounded-[10px] surface-modal p-2 shadow-modal outline-none",
+            "z-[60] w-64 overflow-hidden rounded-[10px] hx tr-hx surface-modal p-2 shadow-modal outline-none",
             "focus-visible:ring-2 focus-visible:ring-helios-500/40"
           )}
           onOpenAutoFocus={(e) => {

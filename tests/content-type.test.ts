@@ -77,7 +77,8 @@ test('type pages: Text on Screen keeps /reels; the others live at /<type>, or un
   assert.equal(typeHref('ai_trivia', '/social'), '/ai-trivia');
   assert.equal(typeHref('real_or_ai', '/social'), '/real-or-ai');
   assert.equal(typeHref('explainers', '/social/preview'), '/social/preview/type/explainers');
-  assert.equal(typeHref('reels', '/social/preview'), '/reels');
+  // Preview links never leave the preview (Text on Screen has no mirror; its preview analytics stands in).
+  assert.equal(typeHref('reels', '/social/preview'), '/social/preview/analytics/reels');
 });
 
 test('Supabase service headers: a legacy JWT goes in both headers; a secret key only in apikey (never as Bearer)', () => {

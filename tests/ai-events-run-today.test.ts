@@ -83,8 +83,8 @@ test('crumbs and from-links know the type page', () => {
   assert.deepEqual(crumbsFor('/social', '/ai-events'), [{ label: 'Content', href: '/social' }, { label: 'AI Events This Week', href: null }]);
   assert.equal(safeFrom('/social', '/ai-events'), '/ai-events');
   assert.equal(safeFrom('/social', '/ai_events'), null, 'the vertical id is not a page');
-  // The type page opens a post with its href, so the back link survives safeFrom (vertical.md §7).
-  assert.match(fs.readFileSync('components/content-type/TypeHub.tsx', 'utf8'), /fromPath=\{info\.href\}/);
+  // A post opens in the type page's side panel; its own address lands back on the type page (migration 3,
+  // lib/social-hub/views/post-landing.ts, tested in post-landing.test.ts), so there is no back link to pass.
 });
 
 test('Generate: no session is a 401 and queues nothing; the route runs only its own type', async () => {

@@ -1,0 +1,76 @@
+/* Client Dashboards admin on the design system (migration 10). Parts come from components/ui/hx.css;
+   this file only lays out the pages. Tokens only. */
+
+.dbx-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--hx-space-3); flex-wrap: wrap; }
+.dbx-who { display: inline-flex; align-items: center; gap: var(--hx-space-2); font-size: var(--hx-size-small); color: var(--hx-color-muted); min-width: 0; }
+.dbx-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.dbx { display: grid; gap: var(--hx-space-gutter); padding: var(--hx-space-6) 0 var(--hx-space-12); min-width: 0; }
+.dbx--narrow { max-width: 720px; }
+.dbx-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--hx-space-4); flex-wrap: wrap; }
+.dbx-head p { margin: 6px 0 0; max-width: 62ch; font-size: var(--hx-size-small); color: var(--hx-color-muted); }
+.dbx-stack { display: grid; gap: var(--hx-space-4); min-width: 0; }
+.dbx-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--hx-space-4); }
+.dbx-acts { display: flex; align-items: center; gap: var(--hx-space-2); flex-wrap: wrap; }
+.dbx-note { margin: 0; font-size: var(--hx-size-small); color: var(--hx-color-muted); }
+.dbx-ok { margin: 0; font-size: var(--hx-size-small); color: var(--hx-color-green); }
+.dbx-err { margin: 0; font-size: var(--hx-size-small); color: var(--hx-color-failed); }
+.dbx-mono { font-family: var(--hx-font-mono); }
+.dbx-link { color: var(--hx-color-muted); text-decoration: none; }
+.dbx-link:hover { color: var(--hx-color-ink); text-decoration: underline; text-underline-offset: 2px; }
+.dbx-row-title { color: inherit; text-decoration: none; }
+.dbx-row-title:hover { text-decoration: underline; text-underline-offset: 2px; }
+.dbx-split { display: flex; align-items: center; justify-content: space-between; gap: var(--hx-space-4); }
+.dbx-split + .dbx-split { padding-top: var(--hx-space-4); border-top: 1px solid var(--hx-color-line); }
+.dbx-split__title { margin: 0; font-weight: var(--hx-weight-medium); }
+.dbx-split__note { margin: 2px 0 0; font-size: var(--hx-size-small); color: var(--hx-color-muted); }
+.dbx-url { flex: 1; min-width: 0; padding: 9px 12px; border-radius: var(--hx-radius-control); background: var(--hx-color-well); box-shadow: var(--hx-shadow-well); font: var(--hx-size-small)/1.2 var(--hx-font-mono); color: var(--hx-color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* State word with its dot (background health). Still: no ping. */
+.dbx-state { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--hx-size-label); font-weight: var(--hx-weight-semibold); color: var(--hx-color-muted); }
+.dbx-state i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.dbx-state--ok { color: var(--hx-color-green); }
+.dbx-state--error { color: var(--hx-color-failed); }
+.dbx-state--paused { color: var(--hx-color-amber); }
+.dbx-state--wait i { background: var(--hx-color-subtle); }
+
+/* Toggle switch (no system part yet): tokens only, orange when on. */
+.dbx-switch { position: relative; flex: none; width: 36px; height: 20px; cursor: pointer; }
+.dbx-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.dbx-switch i { position: absolute; inset: 0; border-radius: var(--hx-radius-pill); background: var(--hx-color-track); transition: background var(--hx-motion-fast) var(--hx-motion-ease); pointer-events: none; }
+.dbx-switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--hx-color-surface); box-shadow: var(--hx-shadow-control); transition: transform var(--hx-motion-fast) var(--hx-motion-ease); }
+.dbx-switch input:checked + i { background: var(--hx-color-orange); }
+.dbx-switch input:checked + i::after { transform: translateX(16px); }
+.dbx-switch input:focus-visible + i { box-shadow: var(--hx-shadow-focus); }
+
+/* Deck drop zone: a sunken well. */
+.dbx-drop { display: grid; justify-items: center; gap: 4px; padding: var(--hx-space-8) var(--hx-space-4); border-radius: var(--hx-radius-panel); background: var(--hx-color-well); box-shadow: var(--hx-shadow-well); text-align: center; cursor: pointer; transition: background var(--hx-motion-fast) var(--hx-motion-ease); }
+.dbx-drop:hover { background: var(--hx-color-hover); }
+.dbx-drop.is-over { background: var(--hx-color-orange-wash); }
+.dbx-drop svg { width: 20px; height: 20px; color: var(--hx-color-subtle); }
+.dbx-drop b { font-weight: var(--hx-weight-medium); }
+.dbx-drop span { font-size: var(--hx-size-label); color: var(--hx-color-subtle); }
+
+/* Client search list floats. */
+.dbx-combo { position: relative; }
+.dbx-combo .hx-menu { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30; max-height: 260px; overflow-y: auto; }
+
+/* Phone: the add-token form folds behind its summary, as before. */
+.dbx-fold > summary { display: none; list-style: none; }
+.dbx-fold > summary::-webkit-details-marker { display: none; }
+
+@media (max-width: 720px) {
+  .dbx { padding-top: var(--hx-space-4); }
+  .dbx-pair { grid-template-columns: 1fr; }
+  .dbx-split { align-items: flex-start; }
+  .dbx-fold > summary { display: flex; align-items: center; height: 40px; padding: 0 var(--hx-space-4); border-radius: var(--hx-radius-panel); background: var(--hx-color-surface); box-shadow: var(--hx-shadow-panel); font-weight: var(--hx-weight-medium); cursor: pointer; }
+  .dbx-fold[open] > summary { margin-bottom: var(--hx-space-2); }
+  .dbx .hx-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .dbx .hx-row__title, .dbx .hx-row__meta { white-space: normal; }
+}
+.dbx-danger { color: var(--hx-color-failed); }
+.dbx-acts--nowrap { flex-wrap: nowrap; }
+.dbx-date { width: auto; }
+.dbx-min0 { min-width: 0; }
+.dbx-trunc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--hx-size-small); }
+.dbx-danger:not(:disabled) { color: var(--hx-color-failed); }

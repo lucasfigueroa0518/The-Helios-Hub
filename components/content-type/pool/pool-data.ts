@@ -29,15 +29,15 @@ export const BOARD_BACK_DAYS = 7;
 /** How far ahead the board's › steps: its last column is today + this. */
 export const BOARD_AHEAD_DAYS = 14;
 
-export function poolPageData(dataset: HubDataset, vertical: Vertical, now: Date, costPerPostMicros: number | null = null): PoolPageData {
+/** Whether a post shows on its type page: made in the Made window, or on the board's days. */
+export function onPoolPage(post: { generatedAt: string | null; nyDate: string | null }, now: Date): boolean {
   const today = nyDateOf(now)!;
-  const madeFrom = addDays(today, -MADE_WINDOW_DAYS);
-  const boardFrom = addDays(today, -BOARD_BACK_DAYS);
-  const posts = dataset.posts.filter((p) => {
-    if (p.vertical !== vertical) return false;
-    const made = nyDateOf(p.generatedAt);
-    return (made != null && made >= madeFrom) || (p.nyDate != null && p.nyDate >= boardFrom);
-  });
+  const made = nyDateOf(post.generatedAt);
+  return (made != null && made >= addDays(today, -MADE_WINDOW_DAYS)) || (post.nyDate != null && post.nyDate >= addDays(today, -BOARD_BACK_DAYS));
+}
+
+export function poolPageData(dataset: HubDataset, vertical: Vertical, now: Date, costPerPostMicros: number | null = null): PoolPageData {
+  const posts = dataset.posts.filter((p) => p.vertical === vertical && onPoolPage(p, now));
   const o = offerer(dataset, now);
   const cards: Record<string, TypeCard> = {};
   for (const post of posts) {

@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, ChevronLeft, ChevronRight, Download, ExternalLink, RefreshCw, Search, X } from 'lucide-react';
 
-import { HeliosMenu } from '@/app/components/helios-menu';
 import { HubLoadingSpinner } from '@/app/hub/hub-loading';
 import { requestJson } from '@/lib/client-request';
 import {
@@ -24,6 +23,7 @@ import type {
 import { SEO_SEARCH_TYPES } from '@/lib/seo/types';
 
 import { CHART_METRICS, SeoChart, type ChartMetric } from './seo-chart';
+import { WhMenu } from './wh-menu';
 
 const PERIODS: Array<[SeoPeriod, string]> = [
   ['24h', '24 hours'],
@@ -119,12 +119,12 @@ function prettyPath(url: string): string {
   }
 }
 
-export function SeoPerformance() {
+export function SeoPerformance({ initialSummary = null }: { initialSummary?: SeoSummaryResponse | null }) {
   const [period, setPeriod] = useState<SeoPeriod>('3m');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [searchType, setSearchType] = useState<SeoSearchType>('web');
-  const [property, setProperty] = useState('');
+  const [property, setProperty] = useState(initialSummary?.property?.site_url ?? '');
   const [tab, setTab] = useState<SeoBreakdownTab>('query');
   const [enabled, setEnabled] = useState<Record<ChartMetric, boolean>>({
     clicks: true,
@@ -138,11 +138,14 @@ export function SeoPerformance() {
   const [dir, setDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const [summary, setSummary] = useState<SeoSummaryResponse | null>(null);
+  const [summary, setSummary] = useState<SeoSummaryResponse | null>(initialSummary);
   const [rows, setRows] = useState<SeoRowsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialSummary);
+  // The server drew the default view (3 months, web, default property); skip refetching it once.
+  const skipFirstSummary = useRef(Boolean(initialSummary));
+  const syncingRef = useRef(false);
   const [syncing, setSyncing] = useState(false);
 
   const rangeReady = period !== 'custom' || (Boolean(customFrom) && Boolean(customTo));
@@ -164,6 +167,10 @@ export function SeoPerformance() {
 
   useEffect(() => {
     if (!rangeReady) return;
+    if (skipFirstSummary.current) {
+      skipFirstSummary.current = false;
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     void requestJson<SeoSummaryResponse>(`/api/seo/summary?${query.toString()}`)
@@ -221,6 +228,8 @@ export function SeoPerformance() {
   }, [tab, period, searchType, property, filterValue]);
 
   async function syncNow() {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
     setSyncing(true);
     setError(null);
     setNotice(null);
@@ -254,6 +263,7 @@ export function SeoPerformance() {
       setNotice(null);
       setError(err instanceof Error ? err.message : 'Unable to sync Search Console');
     } finally {
+      syncingRef.current = false;
       setSyncing(false);
     }
   }
@@ -301,16 +311,12 @@ export function SeoPerformance() {
     return (
       <button
         type="button"
-        className={`seo-sort${active ? ' seo-sort--active' : ''}`}
+        className={`wh-sort${active ? ' wh-sort--active' : ''}`}
         aria-label={`Sort by ${label}`}
         onClick={() => toggleSort(column)}
       >
         {label}
-        <ArrowUp
-          size={11}
-          aria-hidden="true"
-          className={`seo-sort__caret${active && dir === 'desc' ? ' seo-sort__caret--down' : ''}`}
-        />
+        <ArrowUp aria-hidden="true" className={active && dir === 'desc' ? 'wh-sort__down' : undefined} />
       </button>
     );
   }
@@ -325,210 +331,196 @@ export function SeoPerformance() {
   const visibleRows = rows?.rows ?? [];
 
   return (
-    <main className="app-shell">
-      <section className="card">
-        <div className="card__header">
-          <div>
-            <div className="card__title">SEO Performance</div>
-            <div className="card__subtitle">
-              {(summary?.properties.length ?? 0) > 1 ? (
-                <HeliosMenu
-                  value={property}
-                  options={(summary?.properties ?? []).map((item) => ({
-                    value: item.site_url,
-                    label: propertyLabel(item.site_url),
-                  }))}
-                  onChange={setProperty}
-                />
-              ) : (
-                propertyLabel(property || summary?.property?.site_url || 'heliosgroup.ai')
-              )}
+    <main className="app-shell hx wh">
+      <header className="hx-glow wh-head">
+        <div>
+          <h1 className="hx-title">SEO Performance</h1>
+          {(summary?.properties.length ?? 0) > 1 ? (
+            <div className="wh-head__sub">
+              <WhMenu
+                label="Property"
+                value={property}
+                options={(summary?.properties ?? []).map((item) => ({
+                  value: item.site_url,
+                  label: propertyLabel(item.site_url),
+                }))}
+                onChange={setProperty}
+              />
             </div>
-          </div>
-          <div className="seo-hub__meta">
-            <span className="seo-hub__sync">
-              <i className={`seo-hub__sync-dot${syncing ? ' seo-hub__sync-dot--live' : ''}`} aria-hidden="true" />
-              {syncing ? 'Syncing…' : relativeTime(summary?.lastSyncedAt ?? summary?.sync?.finished_at)}
-            </span>
-            <button type="button" className="seo-hub__action" onClick={() => void syncNow()} disabled={syncing}>
-              <RefreshCw size={13} className={syncing ? 'seo-hub__action-spin' : undefined} />
-              Sync now
-            </button>
-            <button type="button" className="seo-hub__action" onClick={exportCsv} disabled={!visibleRows.length}>
-              <Download size={13} />
-              Export
-            </button>
-          </div>
-        </div>
-
-        <div className="card__body seo-hub">
-          {error && <p className="field__error">{error}</p>}
-          {notice && <p className="field__notice">{notice}</p>}
-          {summary?.sync?.status === 'failed' && summary.sync.error && (
-            <p className="field__error">Last sync failed: {summary.sync.error}</p>
+          ) : (
+            <p className="wh-head__sub">{propertyLabel(property || summary?.property?.site_url || 'heliosgroup.ai')}</p>
           )}
-          {summary && !summary.property && (
-            <p className="seo-empty">
-              No Search Console properties in the warehouse yet. Click Sync now to pull
-              heliosgroup.ai.
+        </div>
+        <div className="wh-bar">
+          <span className="wh-quiet">
+            {syncing ? 'Syncing…' : relativeTime(summary?.lastSyncedAt ?? summary?.sync?.finished_at)}
+          </span>
+          <button type="button" className="hx-btn hx-btn--sm" onClick={() => void syncNow()} disabled={syncing} aria-busy={syncing}>
+            <RefreshCw className={syncing ? 'wh-spin' : undefined} aria-hidden="true" />
+            Sync now
+          </button>
+          <button type="button" className="hx-btn hx-btn--sm" onClick={exportCsv} disabled={!visibleRows.length}>
+            <Download aria-hidden="true" />
+            Export
+          </button>
+        </div>
+      </header>
+
+      {error && <p className="wh-error">{error}</p>}
+      {notice && <p className="wh-quiet">{notice}</p>}
+      {summary?.sync?.status === 'failed' && summary.sync.error && (
+        <p className="wh-error">Last sync failed: {summary.sync.error}</p>
+      )}
+      {summary && !summary.property && (
+        <p className="wh-quiet">
+          No Search Console properties in the warehouse yet. Click Sync now to pull heliosgroup.ai.
+        </p>
+      )}
+
+      <div className="wh-bar">
+        <div className="hx-seg" role="group" aria-label="Date range">
+          {PERIODS.map(([value, label]) => (
+            <button key={value} type="button" className="hx-seg__opt" aria-pressed={period === value} onClick={() => setPeriod(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {period === 'custom' && (
+          <div className="wh-dates">
+            <input className="hx-input" type="date" aria-label="From" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} />
+            <span className="wh-quiet">to</span>
+            <input className="hx-input" type="date" aria-label="To" value={customTo} onChange={(event) => setCustomTo(event.target.value)} />
+          </div>
+        )}
+        <WhMenu
+          label="Search type"
+          value={searchType}
+          options={SEARCH_TYPE_OPTIONS}
+          onChange={(next) => setSearchType(next as SeoSearchType)}
+        />
+        {rangeLabel && <span className="wh-quiet wh-bar__end">{rangeLabel}</span>}
+      </div>
+
+      <div className="hx-tiles">
+        {METRIC_TILES.map(({ metric, label }) => (
+          <button
+            key={metric}
+            type="button"
+            className={`hx-tile wh-m--${metric}${enabled[metric] ? '' : ' wh-tile--off'}`}
+            aria-pressed={enabled[metric]}
+            onClick={() => toggleMetric(metric)}
+          >
+            <span className="hx-tile__label wh-tile__label"><span><i className="wh-dot" aria-hidden="true" />{label}</span></span>
+            <span className="hx-tile__value" style={{ display: 'block' }}>{formatTotal(metric, totals)}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="hx-panel">
+        <div className="hx-panel__body">
+          <SeoChart series={summary?.series ?? []} enabled={enabled} />
+        </div>
+      </div>
+
+      <div className="wh-bar">
+        <div className="hx-seg" role="tablist" aria-label="Breakdown">
+          {TABS.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
+              aria-pressed={tab === value}
+              className="hx-seg__opt"
+              onClick={() => setTab(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="wh-search wh-bar__end">
+          <Search aria-hidden="true" />
+          <input
+            className="hx-input"
+            type="text"
+            aria-label={`Filter ${TAB_LABEL[tab].toLowerCase()}`}
+            placeholder={FILTER_PLACEHOLDER[tab]}
+            value={filterInput}
+            disabled={tab === 'date'}
+            onChange={(event) => setFilterInput(event.target.value)}
+          />
+          {filterInput && (
+            <button type="button" className="hx-btn hx-btn--ghost hx-btn--icon" aria-label="Clear filter" onClick={() => setFilterInput('')}>
+              <X aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="hx-panel">
+        <div className="hx-panel__body wh-sheet">
+          <table className="wh-table">
+            <thead>
+              <tr>
+                <th>{sortHeader('key', TAB_LABEL[tab])}</th>
+                <th className="wh-num">{sortHeader('clicks', 'Clicks')}</th>
+                <th className="wh-num">{sortHeader('impressions', 'Impressions')}</th>
+                <th className="wh-num">{sortHeader('ctr', 'CTR')}</th>
+                <th className="wh-num">{sortHeader('position', 'Position')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRows.map((row) => (
+                <tr key={row.key}>
+                  <td>
+                    {tab === 'page' ? (
+                      <a className="wh-link" href={row.key} target="_blank" rel="noreferrer" title={row.key}>
+                        {prettyPath(row.key)}
+                        <ExternalLink aria-hidden="true" />
+                      </a>
+                    ) : (
+                      row.label
+                    )}
+                  </td>
+                  <td className="wh-num">{Math.round(row.clicks)}</td>
+                  <td className="wh-num">{Math.round(row.impressions)}</td>
+                  <td className="wh-num">{formatCtr(row.ctr)}</td>
+                  <td className="wh-num">{formatPosition(row.position)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!visibleRows.length && (
+            <p className="wh-empty">
+              {filterValue
+                ? `No ${TAB_LABEL[tab].toLowerCase()} match “${filterValue}”.`
+                : tab === 'search_appearance'
+                  ? 'No search appearance types in this range.'
+                  : 'No rows for this breakdown yet.'}
             </p>
           )}
-
-          <div className="seo-hub__toolbar">
-            <div className="seo-hub__field">
-              <span>Date range</span>
-              <div className="segmented">
-                {PERIODS.map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={period === value ? 'segmented__item segmented__item--active' : 'segmented__item'}
-                    onClick={() => setPeriod(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {period === 'custom' && (
-              <div className="seo-hub__field">
-                <span>Custom bounds</span>
-                <div className="seo-hub__dates">
-                  <input className="helios-field-input" type="date" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} />
-                  <span>to</span>
-                  <input className="helios-field-input" type="date" value={customTo} onChange={(event) => setCustomTo(event.target.value)} />
-                </div>
-              </div>
-            )}
-
-            <HeliosMenu
-              label="Search type"
-              value={searchType}
-              options={SEARCH_TYPE_OPTIONS}
-              onChange={(next) => setSearchType(next as SeoSearchType)}
-            />
-
-            {rangeLabel && <span className="seo-hub__range">{rangeLabel}</span>}
-          </div>
-
-          <div className="seo-hub__kpis">
-            {METRIC_TILES.map(({ metric, label }) => (
-              <button
-                key={metric}
-                type="button"
-                className={`stat-tile seo-metric-tile seo-metric-tile--${metric}${enabled[metric] ? '' : ' seo-metric-tile--off'}`}
-                aria-pressed={enabled[metric]}
-                onClick={() => toggleMetric(metric)}
-              >
-                <span className="seo-metric-tile__head">
-                  <i className="seo-metric-tile__dot" aria-hidden="true" />
-                  <span className="stat-tile__label">{label}</span>
-                </span>
-                <span className="stat-tile__value">{formatTotal(metric, totals)}</span>
-              </button>
-            ))}
-          </div>
-
-          <SeoChart series={summary?.series ?? []} enabled={enabled} />
-
-          <div className="seo-hub__breakdown">
-            <div className="seo-tabs" role="tablist">
-              {TABS.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  className={tab === value ? 'is-active' : undefined}
-                  onClick={() => setTab(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className={`seo-search${filterInput ? ' seo-search--filled' : ''}`}>
-              <Search size={13} aria-hidden="true" />
-              <input
-                type="text"
-                aria-label={`Filter ${TAB_LABEL[tab].toLowerCase()}`}
-                placeholder={FILTER_PLACEHOLDER[tab]}
-                value={filterInput}
-                disabled={tab === 'date'}
-                onChange={(event) => setFilterInput(event.target.value)}
-              />
-              {filterInput && (
-                <button type="button" aria-label="Clear filter" onClick={() => setFilterInput('')}>
-                  <X size={13} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="seo-hub__table-wrap">
-            <table className="data-table seo-table">
-              <thead>
-                <tr>
-                  <th>{sortHeader('key', TAB_LABEL[tab])}</th>
-                  <th className="data-table__num">{sortHeader('clicks', 'Clicks')}</th>
-                  <th className="data-table__num">{sortHeader('impressions', 'Impressions')}</th>
-                  <th className="data-table__num">{sortHeader('ctr', 'CTR')}</th>
-                  <th className="data-table__num">{sortHeader('position', 'Position')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((row) => (
-                  <tr key={row.key} className="data-table__row">
-                    <td>
-                      {tab === 'page' ? (
-                        <a className="seo-table__link" href={row.key} target="_blank" rel="noreferrer" title={row.key}>
-                          {prettyPath(row.key)}
-                          <ExternalLink size={11} aria-hidden="true" />
-                        </a>
-                      ) : (
-                        row.label
-                      )}
-                    </td>
-                    <td className="data-table__num">{Math.round(row.clicks)}</td>
-                    <td className="data-table__num">{Math.round(row.impressions)}</td>
-                    <td className="data-table__num">{formatCtr(row.ctr)}</td>
-                    <td className="data-table__num">{formatPosition(row.position)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!visibleRows.length && (
-              <p className="seo-empty">
-                {filterValue
-                  ? `No ${TAB_LABEL[tab].toLowerCase()} match “${filterValue}”.`
-                  : tab === 'search_appearance'
-                    ? 'No search appearance types in this range.'
-                    : 'No rows for this breakdown yet.'}
-              </p>
-            )}
-          </div>
-
-          <div className="seo-pager">
-            <HeliosMenu
-              label="Rows per page"
-              value={String(pageSize)}
-              options={PAGE_SIZE_OPTIONS}
-              onChange={(next) => { setPageSize(Number(next)); setPage(0); }}
-            />
-            <span className="seo-pager__count">
-              {rows?.total
-                ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, rows.total)} of ${rows.total}`
-                : 'No rows'}
-            </span>
-            <button type="button" className="seo-pager__step" aria-label="Previous page" disabled={page <= 0} onClick={() => setPage((current) => current - 1)}>
-              <ChevronLeft size={14} aria-hidden="true" />
-            </button>
-            <button type="button" className="seo-pager__step" aria-label="Next page" disabled={page + 1 >= pageCount} onClick={() => setPage((current) => current + 1)}>
-              <ChevronRight size={14} aria-hidden="true" />
-            </button>
-          </div>
         </div>
-      </section>
+      </div>
+
+      <div className="wh-bar">
+        <WhMenu
+          label="Rows per page"
+          value={String(pageSize)}
+          options={PAGE_SIZE_OPTIONS}
+          onChange={(next) => { setPageSize(Number(next)); setPage(0); }}
+        />
+        <span className="wh-quiet wh-bar__end">
+          {rows?.total
+            ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, rows.total)} of ${rows.total}`
+            : 'No rows'}
+        </span>
+        <button type="button" className="hx-btn hx-btn--icon" aria-label="Previous page" disabled={page <= 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <button type="button" className="hx-btn hx-btn--icon" aria-label="Next page" disabled={page + 1 >= pageCount} onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      </div>
     </main>
   );
 }

@@ -30,8 +30,9 @@ const css = {
   muted: { color: '#666' },
 };
 
-export function NewsRankerLab() {
-  const [state, setState] = useState<LabState | null>(null);
+export function NewsRankerLab({ initial = null }: { initial?: LabState | null }) {
+  const [state, setState] = useState<LabState | null>(initial);
+  const skipFirstLoad = useRef(initial !== null);
   const [view, setView] = useState<View>('tag');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -48,7 +49,10 @@ export function NewsRankerLab() {
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [setId]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (skipFirstLoad.current) { skipFirstLoad.current = false; return; }
+    void load();
+  }, [load]);
 
   const act = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(label);

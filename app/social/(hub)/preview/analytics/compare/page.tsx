@@ -5,7 +5,7 @@ import { previewDataset } from '@/tests/fixtures/social-hub/preview-dataset';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Preview · Compare · Social Hub', robots: { index: false, follow: false } };
+export const metadata = { title: 'Compare · Preview · Social Hub', robots: { index: false, follow: false } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   assertPreviewAllowed();

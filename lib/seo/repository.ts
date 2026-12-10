@@ -42,6 +42,21 @@ export async function listProperties(): Promise<SeoProperty[]> {
   return rows;
 }
 
+/**
+ * Every property with its latest synced day, in one statement (the index on (property_id, date) answers each MAX).
+ * /seo's first view needs the list, the chosen property and its latest day: this replaces three round trips, two of
+ * them back to back, with one.
+ */
+export async function listPropertiesWithLatest(): Promise<Array<SeoProperty & { latest_date: string | null }>> {
+  const { rows } = await dbQuery<SeoProperty & { latest_date: string | null }>(
+    `SELECT p.id, p.site_url, p.permission_level, p.last_synced_at::text,
+            (SELECT MAX(d.date)::text FROM seo.daily_totals d WHERE d.property_id = p.id) AS latest_date
+       FROM seo.properties p
+      ORDER BY p.site_url`,
+  );
+  return rows;
+}
+
 export async function getPropertyByIdOrUrl(idOrUrl: string | null | undefined): Promise<SeoProperty | null> {
   if (!idOrUrl) {
     const properties = await listProperties();

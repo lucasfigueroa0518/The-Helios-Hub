@@ -9,6 +9,8 @@ import { NIGHT_LOOKBACK } from '@/lib/social-hub/health/view';
 import { isDayKey } from '@/lib/social-hub/time';
 import { previewHealth } from '@/tests/fixtures/social-hub/health-fixture';
 
+import '@/app/social/(hub)/hub-ops-hx.css';
+
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Night · Health · Preview · Social Hub', robots: { index: false, follow: false } };
 
