@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 import NextAuth from 'next-auth';
 
 import { authConfig } from '@/auth.config';
@@ -119,11 +119,8 @@ function isProtectedPage(pathname: string): boolean {
       && !(process.env.NODE_ENV !== 'production' && pathname.startsWith('/social/preview')));
 }
 
-export default auth((req) => {
+const authed = auth((req) => {
   const { pathname } = req.nextUrl;
-  if (isPublicPath(pathname)) {
-    return forwardRequest(req);
-  }
 
   // Edge config has no session callback — email presence means a valid Auth.js JWT.
   const signedIn = Boolean(req.auth?.user?.email);
@@ -142,6 +139,15 @@ export default auth((req) => {
 
   return forwardRequest(req);
 });
+
+/**
+ * Public paths (signed-out home, client dashboard links, /watch, webhooks, static files) never read the session, so they
+ * skip Auth.js and its JWT decrypt entirely. Everything else goes through `authed` exactly as before.
+ */
+export default function middleware(req: NextRequest, ev: NextFetchEvent) {
+  if (isPublicPath(req.nextUrl.pathname)) return forwardRequest(req);
+  return (authed as unknown as (r: NextRequest, e: NextFetchEvent) => ReturnType<typeof forwardRequest>)(req, ev);
+}
 
 /** Trace + start time for Vercel runtime logs; hub pages also get a Server-Timing id. */
 function forwardRequest(req: { headers: Headers; nextUrl: { pathname: string } }) {
