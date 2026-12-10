@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cache } from 'react';
 
 import { auth } from '@/auth';
 import {
@@ -20,15 +21,16 @@ export {
   loginEmailPolicyMessage,
 };
 
-/** Current Helios user from Auth.js (outreach.users.id + email). */
-export async function getSession(): Promise<SessionPayload | null> {
+/** Current Helios user from Auth.js (outreach.users.id + email). Memoized per request:
+ *  the root layout and the page both ask, and the second call reuses the first. */
+export const getSession = cache(async function getSession(): Promise<SessionPayload | null> {
   const session = await auth();
   const userId = session?.user?.id?.trim();
   const email = session?.user?.email?.trim().toLowerCase();
   if (!userId || !email) return null;
   if (!isAllowedLoginEmail(email)) return null;
   return { userId, email };
-}
+});
 
 /** Attach a 401 JSON response when no valid session exists. */
 export async function requireSession(): Promise<SessionPayload | NextResponse> {

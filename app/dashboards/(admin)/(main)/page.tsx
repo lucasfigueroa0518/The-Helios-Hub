@@ -17,9 +17,12 @@ const STATUS_WORD: Record<string, string> = {
 };
 
 export default async function AdminProjectsPage() {
+  // The token check and the project list don't depend on each other: run them together.
+  const projectsLoad = getAdminProjects();
+  projectsLoad.catch(() => {}); // a blocked visitor never awaits it
   const blocked = await ensureDashboardTokens();
   if (blocked) return blocked;
-  const projects = await getAdminProjects();
+  const projects = await projectsLoad;
 
   return (
     <div className="hx dbx">
