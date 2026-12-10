@@ -1,12 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 
 import { clearOldHold } from '@/components/content-type/AiEventsPoolButtons';
 import { GenerateConfirm } from '@/components/content-type/GenerateConfirm';
-import { PoolQueue } from '@/components/content-type/PoolQueue';
 import { postQueue } from '@/components/content-type/queue-post';
 import { useRunProgress } from '@/components/content-type/run-progress';
 import { ownRun, panelRun, runForPost, useTicking } from '@/components/content-type/pool/bits';
@@ -29,6 +29,10 @@ import { refreshHubPage } from '@/lib/content-type/refresh-client';
 import { POOL_CAP } from '@/lib/social-hub/queue';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
 import type { HubIdea, HubPost } from '@/lib/social-hub/types';
+
+// The draggable queue carries dnd-kit (~14 KB gz). It is still server-rendered, so the list paints exactly as before;
+// its code loads as its own chunk instead of blocking the page's first-load JS. Dragging needs a held press, by then it is in.
+const PoolQueue = dynamic(() => import('@/components/content-type/PoolQueue').then((m) => m.PoolQueue));
 
 /**
  * The pool screen (pool UI contract §5, mock docs/superpowers/specs/mocks/2026-11-15-pool-screen.html): the header
