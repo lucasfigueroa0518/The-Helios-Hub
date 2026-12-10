@@ -55,6 +55,18 @@ export function poolIdsFromUser(text: string): string[] {
 }
 
 const toolNames = (params: Anthropic.MessageCreateParamsNonStreaming) => (params.tools ?? []).map((t) => t.name);
+
+/**
+ * Canned working factors (submit_ideas' and submit_brief's snake_case shape): one kept, one translated
+ * that rests on a recognized image, one left with its reason. Slides stay within a one-slide card.
+ */
+export function stubFactorsInput(): Record<string, unknown>[] {
+  return [
+    { what: 'Three slides escalate one boss request at a time', effect: 'Each swipe raises the stakes, so the viewer keeps going', slide: 0, treatment: 'keep', why_leave: '', recognized: '' },
+    { what: 'A famous reaction image opens the post', effect: 'The viewer gets the joke before reading a word', slide: 1, treatment: 'translate', why_leave: '', recognized: 'Distracted boyfriend' },
+    { what: "The creator's own face in the corner of every slide", effect: 'Followers trust a face they know', slide: 0, treatment: 'leave', why_leave: "It is the creator's own face and reach, not ours to take", recognized: '' },
+  ];
+}
 const hasFormat = (params: Anthropic.MessageCreateParamsNonStreaming) =>
   Boolean((params as unknown as { output_config?: { format?: unknown } }).output_config?.format);
 
@@ -87,11 +99,12 @@ function brainstormTurn(params: Anthropic.MessageCreateParamsNonStreaming): Anth
     says: `Stub idea ${i + 1}: one concrete thing our audience can try with an AI assistant this week.`,
     source: 'The hub news lookup and one web search.',
     source_urls: ['https://example.com/ai-agents'],
-    format: (['carousel', 'photo', 'reel'] as const)[i],
+    format: (['carousel', 'photo', 'carousel'] as const)[i],
     tools,
-    hook: `Stub hook ${i + 1}`,
+    hook: [`Stub hook ${i + 1}`],
     cta: 'Save it for later',
     facts: i === 0 ? ['Stub fact: the tool is free to try'] : [],
+    factors: card(i) ? stubFactorsInput() : [],
     why_it_works: 'It shows a result people can copy tonight.',
   }));
   return stubMessage(params.model, [{ type: 'tool_use', id: 'toolu_stub_submit', name: 'submit_ideas', input: { ideas } }], 'tool_use', {
@@ -120,15 +133,21 @@ function criticAnswer(params: Anthropic.MessageCreateParamsNonStreaming): Anthro
 }
 
 function briefAnswer(params: Anthropic.MessageCreateParamsNonStreaming): Anthropic.Message {
+  // A brief with a card names why its post works; one from Lucas's topic has no post to read.
+  const hasCard = !firstUserText(params).includes("No card: the idea comes from Lucas's topic.");
   const input = {
     title: 'One AI assistant trick to try this week',
     idea: 'Point: one AI assistant habit saves real time this week.\nWe say, in order:\n- the habit, in one plain step\n- the result, side by side with the usual way\nStance: practical and calm; avoid hype.',
     format: 'carousel',
     tools: [capabilityNames()[0] ?? 'carousels'],
     borrowed_trick: "The card's escalating three-step structure",
-    hook: 'You are using it wrong',
+    factors: hasCard ? stubFactorsInput() : [],
+    hook: ['You are using it wrong'],
     cta: 'Save it for later',
     facts: [{ claim: 'The tool is free to try', source_url: 'https://example.com/ai-agents' }],
+    our_claim: '',
+    proof: 0,
+    cover: hasCard ? "Theirs: the app's screen as it really is. Ours: the assistant's screen as it really is." : '',
     dropped_facts: [],
     for_the_maker: '',
     stands: true,

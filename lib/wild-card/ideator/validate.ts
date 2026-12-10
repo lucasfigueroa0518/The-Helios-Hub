@@ -4,7 +4,22 @@
  * bookkeeping. Each returns the problems in plain words, which go back to the model once.
  */
 import type { Check } from './loop';
-import { CUT_REASONS, MAX_IDEAS, MIN_IDEAS, POST_FORMATS, type Brief, type CriticResult, type CutReason, type Idea, type PostFormat } from './types';
+import {
+  CUT_REASONS,
+  MAX_FACTORS,
+  MAX_IDEAS,
+  MIN_FACTORS,
+  MIN_IDEAS,
+  MAKEABLE_FORMATS,
+  TREATMENTS,
+  type Brief,
+  type CriticResult,
+  type CutReason,
+  type Idea,
+  type PostFormat,
+  type Treatment,
+  type WorkingFactor,
+} from './types';
 
 type Raw = Record<string, unknown>;
 
@@ -21,10 +36,22 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
+/** A link reduced to the page it names: host without www, path without a trailing slash, the query without tracking tags. */
+export function pageKey(url: string): string {
+  try {
+    const u = new URL(url.trim());
+    for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(k)) u.searchParams.delete(k);
+    const q = u.searchParams.toString();
+    return `${u.hostname.toLowerCase().replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}${q ? `?${q}` : ''}`;
+  } catch {
+    return url.trim();
+  }
+}
+
 function format(v: unknown, where: string, errors: string[]): PostFormat {
   const f = text(v);
-  if ((POST_FORMATS as readonly string[]).includes(f)) return f as PostFormat;
-  errors.push(`${where}format "${f}" is not one of: ${POST_FORMATS.join(', ')}`);
+  if ((MAKEABLE_FORMATS as readonly string[]).includes(f)) return f as PostFormat;
+  errors.push(`${where}format "${f}" is not one of: ${MAKEABLE_FORMATS.join(', ')}`);
   return 'photo';
 }
 
@@ -40,8 +67,69 @@ function required(r: Raw, key: string, where: string, errors: string[]): string 
   return v;
 }
 
-/** submit_ideas → ideas with ids idea-1… in submission order. */
-export function validateIdeas(input: unknown, a: { poolIds: ReadonlySet<string>; seeded: boolean }): Check<Idea[]> {
+/** A factor's what and effect are one line each (generator.md G19): at most this many words. */
+export const MAX_FACTOR_WORDS = 25;
+
+const wordCount = (s: string): number => s.split(/\s+/).filter(Boolean).length;
+
+/**
+ * submit_ideas' and submit_brief's `factors` (snake_case) → WorkingFactor[] (camelCase). True binary
+ * rules only: the count (MIN_FACTORS–MAX_FACTORS with a card, none without), at least one we carry,
+ * why_leave exactly on a leave, no recognized image on a leave, the slide within the card, and one-line
+ * what and effect. Whether a factor really is why the post works stays with the model.
+ */
+export function parseFactors(v: unknown, a: { hasCard: boolean; slides: number | null }, where: string, errors: string[]): WorkingFactor[] {
+  if (!Array.isArray(v)) {
+    errors.push(`${where}factors is missing; send ${a.hasCard ? `${MIN_FACTORS} to ${MAX_FACTORS} factors, strongest first` : 'an empty list (there is no inspiring post)'}`);
+    return [];
+  }
+  if (!a.hasCard) {
+    if (v.length) errors.push(`${where}factors has ${v.length}, but there is no inspiring post; send an empty list`);
+    return [];
+  }
+  if (v.length < MIN_FACTORS || v.length > MAX_FACTORS) errors.push(`${where}${v.length} factors; name ${MIN_FACTORS} to ${MAX_FACTORS}, strongest first`);
+  const factors = v.map((item, i): WorkingFactor => {
+    const at = `${where}factor ${i + 1}: `;
+    const r = isObject(item) ? item : {};
+    if (!isObject(item)) errors.push(`${at}not an object`);
+    const oneLine = (key: string): string => {
+      const s = text(r[key]);
+      if (!s) errors.push(`${at}${key} is empty; write one line`);
+      else if (wordCount(s) > MAX_FACTOR_WORDS) errors.push(`${at}${key} has ${wordCount(s)} words; keep it to one line of ${MAX_FACTOR_WORDS} or fewer`);
+      return s;
+    };
+    const what = oneLine('what');
+    const effect = oneLine('effect');
+    const slide = r.slide;
+    let slideN = 0;
+    if (typeof slide !== 'number' || !Number.isInteger(slide) || slide < 0) errors.push(`${at}slide ${JSON.stringify(slide ?? null)} is not a whole number 0 or more; give the slide (1-based) where it shows most, or 0 for the whole post`);
+    else if (a.slides !== null && slide > a.slides) errors.push(`${at}slide ${slide} is past the post's last slide (${a.slides}); give the slide where it shows most, or 0 for the whole post`);
+    else slideN = slide;
+    const t = text(r.treatment);
+    const treatment = (TREATMENTS as readonly string[]).includes(t) ? (t as Treatment) : null;
+    if (!treatment) errors.push(`${at}treatment "${t}" is not one of: ${TREATMENTS.join(', ')}`);
+    const whyLeave = text(r.why_leave);
+    const recognized = text(r.recognized);
+    if (treatment === 'leave') {
+      if (!whyLeave) errors.push(`${at}is left, so why_leave needs one line: why it isn't ours to take`);
+      if (recognized) errors.push(`${at}is left, so recognized must be empty: we don't carry an image we leave`);
+    } else if (treatment && whyLeave) errors.push(`${at}why_leave is set on a factor we ${treatment}; leave it empty (it is for leave only)`);
+    return { what, effect, slide: slideN, treatment: treatment ?? 'keep', whyLeave: treatment === 'leave' ? whyLeave : '', recognized: treatment === 'leave' ? '' : recognized };
+  });
+  if (factors.length && v.every((f) => isObject(f) && text(f.treatment) === 'leave')) {
+    errors.push(`${where}every factor is leave; carry at least one, or don't build on a post whose pull is all ours to leave`);
+  }
+  return factors;
+}
+
+/** A card's slide count for the factor check: its saved images; null when none were saved (unknown). */
+export const cardSlides = (card: { input: { images: { files: readonly string[] } } } | null | undefined): number | null => {
+  const n = card?.input.images.files.length ?? 0;
+  return n > 0 ? n : null;
+};
+
+/** submit_ideas → ideas with ids idea-1… in submission order. `slides`: each pool card's slide count, where known. */
+export function validateIdeas(input: unknown, a: { poolIds: ReadonlySet<string>; seeded: boolean; slides?: ReadonlyMap<string, number | null> }): Check<Idea[]> {
   const raw = isObject(input) && Array.isArray(input.ideas) ? input.ideas : null;
   if (!raw) return { ok: false, errors: ['ideas is missing'] };
   const errors: string[] = [];
@@ -66,13 +154,28 @@ export function validateIdeas(input: unknown, a: { poolIds: ReadonlySet<string>;
       sourceUrls: urls,
       format: format(r.format, where, errors),
       tools: tools(r.tools, where, errors),
-      hook: required(r, 'hook', where, errors),
+      hook: hookOf(r.hook, where, errors),
       cta: required(r, 'cta', where, errors),
       facts: texts(r.facts),
+      factors: parseFactors(r.factors, { hasCard: Boolean(card), slides: card ? (a.slides?.get(card) ?? null) : null }, where, errors),
       whyItWorks: required(r, 'why_it_works', where, errors),
     };
   });
   return errors.length ? { ok: false, errors } : { ok: true, value: ideas };
+}
+
+/**
+ * The hook (G44): every word on the first frame, sent as a list with one item per part in reading
+ * order, kept one part per line. An empty list means the first frame has no words.
+ */
+function hookOf(v: unknown, where: string, errors: string[]): string {
+  if (!Array.isArray(v)) {
+    errors.push(`${where}hook must be a list: the first frame's words, one item per part in reading order; an empty list when it has no words`);
+    return '';
+  }
+  const parts = v.map((p) => (typeof p === 'string' ? p.replace(/\s+/g, ' ').trim() : ''));
+  if (parts.some((p) => !p)) errors.push(`${where}hook has an empty part; drop it, or send an empty list when the first frame has no words`);
+  return parts.filter(Boolean).join('\n');
 }
 
 /** The critic's JSON → cuts, ranking and winner. Every idea appears exactly once across cuts and ranking. */
@@ -133,7 +236,11 @@ export const MAX_TITLE_WORDS = 12;
 /** The organized shape of a brief's idea (generator.md G5): its labelled lines, in order. */
 export const IDEA_LABELS = ['Point:', 'We say, in order:', 'Stance:'] as const;
 
-export function validateBrief(input: unknown, a: { night: string; seed: string | null; idea: Idea }): Check<Brief> {
+/**
+ * `slides`: the card's slide count when known (the brief's factors may not point past it).
+ * `searched`: every link the brief's web searches returned; the proof of our claim must link to one of them (G48).
+ */
+export function validateBrief(input: unknown, a: { night: string; seed: string | null; idea: Idea; slides?: number | null; searched?: ReadonlySet<string> }): Check<Brief> {
   if (!isObject(input)) return { ok: false, errors: ['the brief is not an object'] };
   const errors: string[] = [];
   const title = required(input, 'title', '', errors);
@@ -154,6 +261,18 @@ export function validateBrief(input: unknown, a: { night: string; seed: string |
     return { claim, why: text(r.why) };
   });
   if (typeof input.stands !== 'boolean') errors.push('stands is missing');
+  const ourClaim = text(input.our_claim);
+  const proof = input.proof === undefined ? 0 : Number.isInteger(input.proof) ? (input.proof as number) : -1;
+  const proofFact = proof > 0 ? facts[proof - 1] : undefined;
+  if (proof < 0) errors.push('proof is not a whole number; give the number of the fact that holds the study, or 0');
+  else if (!ourClaim && proof > 0) errors.push(`proof names fact ${proof} but our_claim is empty; name the claim, or give 0`);
+  else if (proof > 0 && !proofFact) errors.push(`proof names fact ${proof} but the brief has ${facts.length} facts`);
+  else if (proofFact && isHttpUrl(proofFact.sourceUrl)) {
+    const seen = new Set([...(a.searched ?? [])].map(pageKey));
+    if (!seen.has(pageKey(proofFact.sourceUrl))) errors.push(`fact ${proof}, the proof, links to ${proofFact.sourceUrl}, which none of your web searches returned; cite the study by a link your search returned, or set proof to 0 when no study you found fits`);
+  }
+  const cover = text(input.cover);
+  if (a.idea.cardPostId !== null && !cover) errors.push("cover is empty; name what meets the eye first on the inspiring post's cover and on ours");
   const idea = required(input, 'idea', '', errors);
   for (const label of IDEA_LABELS) if (idea && !idea.includes(label)) errors.push(`idea has no "${label}" line; write it as Point, We say in order, Stance`);
   const brief: Brief = {
@@ -167,11 +286,15 @@ export function validateBrief(input: unknown, a: { night: string; seed: string |
     format: format(input.format, '', errors),
     tools: tools(input.tools, '', errors),
     borrowedTrick: text(input.borrowed_trick),
-    hook: required(input, 'hook', '', errors),
+    hook: hookOf(input.hook, '', errors),
     cta: required(input, 'cta', '', errors),
     facts,
     droppedFacts,
     forTheMaker: text(input.for_the_maker),
+    factors: parseFactors(input.factors, { hasCard: a.idea.cardPostId !== null, slides: a.slides ?? null }, '', errors),
+    ourClaim,
+    proof: Math.max(proof, 0),
+    cover,
     stands: input.stands === true,
   };
   return errors.length ? { ok: false, errors } : { ok: true, value: brief };

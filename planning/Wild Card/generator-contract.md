@@ -4,6 +4,8 @@
 architect"). Every name, field and interface more than one owner touches. Decisions behind it:
 generator.md G1–G17. Code is the source of truth for field names; this page says who owns what.*
 
+> **Amended 2026-12-06 by `build-2-contract.md`** (post review 1, G19–G34): working factors, facts-only changes, mixed looks and materials, picture routes, recognized images, critter strips, no forced CTA or mark. Where the two disagree, build 2 wins.
+
 ## 1. Scope of this build
 
 The architect and the charter lab only (G2). The writing node, the asset makers' wiring, the

@@ -13,6 +13,7 @@ import path from 'node:path';
 import { esc, imageHref, labelFor, page, usd } from '@/lib/wild-card/trend/html';
 
 import { clip } from './card-text';
+import { hookLine } from './hook';
 import { ageDaysAt, strengthAt } from './pool';
 import type { AdmissionPlan, ArchivedCard, BriefResult, CallStats, Idea, IdeatorNight, LeaveReason, PoolCard, ToolCallLog } from './types';
 
@@ -203,8 +204,10 @@ export function renderIdeatorSection(n: IdeatorNight, pool: PoolCard[], reportDi
 <dt>Says</dt><dd style="white-space:pre-line">${esc(b.idea)}</dd>
 <dt>Format and tools</dt><dd>${esc(b.format)} · ${esc(b.tools.join(', '))}</dd>
 <dt>Borrowed trick</dt><dd>${esc(b.borrowedTrick)}<br>${cardRef(b.cardPostId, true)}</dd>
-<dt>Hook</dt><dd>“${esc(b.hook)}”</dd>
+<dt>Hook</dt><dd>${esc(hookLine(b.hook))}</dd>
 <dt>CTA</dt><dd>${esc(b.cta)}</dd>
+<dt>Our claim</dt><dd>${b.ourClaim ? `${esc(b.ourClaim)}${b.facts[b.proof - 1] ? `<br><span class="muted">Proof: ${esc(b.facts[b.proof - 1].claim)}</span>` : ''}` : '<span class="muted">none</span>'}</dd>
+<dt>Cover</dt><dd>${b.cover ? esc(b.cover) : '<span class="muted">none</span>'}</dd>
 <dt>Facts</dt><dd>${bulletList(facts, 'none stated')}</dd>
 <dt>Dropped facts</dt><dd>${bulletList(dropped)}</dd>
 <dt>For the maker</dt><dd style="white-space:pre-line">${b.forTheMaker ? esc(b.forTheMaker) : '<span class="muted">nothing</span>'}</dd>
@@ -267,7 +270,7 @@ export function renderIdeatorSection(n: IdeatorNight, pool: PoolCard[], reportDi
 <dt>Source</dt><dd>${esc(idea.source)}${sources.length ? bulletList(sources) : ''}</dd>
 <dt>Format</dt><dd>${esc(idea.format)}</dd>
 <dt>Tools</dt><dd>${esc(idea.tools.join(', '))}</dd>
-<dt>Hook</dt><dd>“${esc(idea.hook)}”</dd>
+<dt>Hook</dt><dd>${esc(hookLine(idea.hook))}</dd>
 <dt>CTA</dt><dd>${esc(idea.cta)}</dd>
 <dt>Facts</dt><dd>${bulletList(idea.facts.map((f) => esc(f)), 'none stated')}</dd>
 <dt>Why it works</dt><dd style="white-space:pre-line">${esc(idea.whyItWorks)}</dd>

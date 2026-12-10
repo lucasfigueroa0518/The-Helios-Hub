@@ -43,20 +43,20 @@ export const CRAFT_NOTES: readonly CraftNote[] = [
     name: 'Formula and tease instead of the thing',
     goesWrong: 'Lines copy one shape, hide the subject behind a teaser, or open a curiosity gap the viewer cannot name.',
     counter: 'State the main thing outright and let its most striking true detail colour it. One device at most. A gap creates curiosity only when the viewer knows exactly what they are missing.',
-    check: 'No line could sit on another post unchanged, and no two lines share a shape.',
+    check: 'No line could sit on another post unchanged, and no two lines share a shape unless a working factor gives them one.',
   },
   {
     key: 'V1',
     name: 'Too many things to look at at once',
     goesWrong: 'Each element seems justified alone, so a frame fills with equal weights, several mediums and no clear first look.',
-    counter: 'One focal point per frame; everything else quieter through light, value and size; one medium per frame. An element with no job goes.',
+    counter: 'One focal point per frame; everything else quieter through light, value and size; one medium per frame unless the frame is a planned composite. An element with no job goes.',
     check: 'Blur the frame: first, second and third are obvious, and the first is the point.',
   },
   {
     key: 'V2',
     name: 'Cards and labels standing in for the thing',
     goesWrong: 'A labelled box or text tile stands in for something the post could have shown, and labels repeat what the eye already gets.',
-    counter: 'Show the real thing doing the thing. Text names, never explains. Label only what the eye cannot get otherwise. A card is the last resort.',
+    counter: 'Show the real thing doing the thing. Text names, never explains. Label only what the eye cannot get otherwise. A text tile is the last resort.',
     check: 'With every card and label removed, the picture still shows what happens.',
   },
   {
@@ -77,8 +77,8 @@ export const CRAFT_NOTES: readonly CraftNote[] = [
     key: 'C1',
     name: 'Accent everywhere, palette drift',
     goesWrong: 'Accent colour is spread as energy, new colours creep in, a thing changes colour between frames, or colour alone carries meaning.',
-    counter: "Neutrals carry the frame. Our accent marks the one place the eye should land; our second colour gives structure. Other colours come only from the look, each with a fixed job. A thing keeps its colour across the post.",
-    check: "Every accent mark has a named job, and no colour falls outside the look's palette.",
+    counter: "Neutrals carry the frame. Our accent, when the post has one, marks the one place the eye should land; our second colour gives structure. Other colours come only from our looks, each with a fixed job. A thing keeps its colour across the post.",
+    check: "Every accent mark has a named job, and no colour we add falls outside our palette; pictures keep their own.",
   },
   {
     key: 'T1',
@@ -105,7 +105,7 @@ export const CRAFT_NOTES: readonly CraftNote[] = [
     key: 'S1',
     name: "The picture doesn't show the subject",
     goesWrong: 'The first match for a keyword is fitted to a box without checking that it shows this subject, whole and clear.',
-    counter: "Every picture shows this post's own subject, whole, large and clear. A logo names something; it never stands in for a scene.",
+    counter: "Every found picture shows what it stands for, whole, large and clear. A logo names something; it never stands in for a scene.",
     check: 'The image could not sit on another post unchanged, and its subject reads at phone size.',
   },
   {
@@ -126,7 +126,7 @@ export const CRAFT_NOTES: readonly CraftNote[] = [
     key: 'L2',
     name: 'The borrowed trick used wrong',
     goesWrong: "The surface of the inspiring post is copied instead of the reason it worked, or the format is used against its own logic.",
-    counter: 'Name why the inspiring post worked and keep that device faithful; make it carry our point on its own, with the link visible inside the post. Take the device, never the bait.',
+    counter: 'Carry each working factor faithfully, as the brief names it; make it carry our point on its own, with the link visible inside the post. Take the device, never the bait.',
     check: "Someone who never saw the inspiring post gets the point, and the format's own logic still holds.",
   },
   {

@@ -18,4 +18,4 @@ Say the thing plainly, in words a person would use. A line with any of these tel
 - Hedges and filler.
 - Em dashes and Title Case.
 
-When the line borrows the inspiring post's voice on purpose, keep that voice: what we borrowed is not a tell.`;
+When a line borrows the inspiring post's voice, or a mechanism a working factor names, on purpose, keep it: what we borrowed is not a tell.`;

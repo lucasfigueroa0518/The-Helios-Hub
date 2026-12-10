@@ -9,7 +9,7 @@ import { cardImages } from './lookups';
 import { runToolLoop, type ClientToolResult } from './loop';
 import { buildBriefSystem, renderBriefUser, submitBriefTool, webSearchTool } from './prompts';
 import { MAX_BRIEF_TURNS, type Brief, type BriefResult, type Idea, type PoolCard } from './types';
-import { validateBrief } from './validate';
+import { cardSlides, validateBrief } from './validate';
 
 export const BRIEF_MAX_TOKENS = 16_000;
 
@@ -47,7 +47,7 @@ export async function writeBrief(o: {
     firstUser: [{ type: 'text', text: user }, ...(shown?.images ?? [])],
     runClientTool: noClientTools,
     submitTool: 'submit_brief',
-    validateSubmit: (input) => validateBrief(input, { night: o.night, seed: o.seed, idea: o.idea }),
+    validateSubmit: (input, searched) => validateBrief(input, { night: o.night, seed: o.seed, idea: o.idea, slides: cardSlides(o.card), searched }),
     searchBudget,
     maxTurns: MAX_BRIEF_TURNS,
     maxTokens: BRIEF_MAX_TOKENS,

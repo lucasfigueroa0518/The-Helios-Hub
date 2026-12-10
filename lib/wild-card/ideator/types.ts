@@ -118,6 +118,36 @@ export interface IdeatorSources {
 
 export const POST_FORMATS = ['photo', 'carousel', 'reel'] as const;
 export type PostFormat = (typeof POST_FORMATS)[number];
+/** What the post generator makes for now (Lucas, 2026-12-05: photos and carousels only); briefs choose among these. */
+export const MAKEABLE_FORMATS = ['photo', 'carousel'] as const satisfies readonly PostFormat[];
+
+/** The tools the post generator runs today (generator/assets.ts routes each one); charters choose among these. */
+export const MAKEABLE_TOOLS = ['ai-images', 'cutouts-and-drawings', 'explainers-world-kit', 'feed-slides', 'logo-bank', 'news-photo-finder', 'page-screenshots', 'photo-bank', 'recognized-images', 'verified-photo-finder', 'wild-card-frame-kit', 'x-post-cards'] as const;
+
+/**
+ * Why the inspiring post works (generator.md G19, G25): the ideator names its working factors, and
+ * every later step carries them. keep = take it as it is (structure, format, density, the hook's
+ * shape); translate = rebuild it with our nearest means (a look, a material, a subject's imagery);
+ * leave = not ours to take (the creator's own face or reach, a bait device), with the reason.
+ */
+export const TREATMENTS = ['keep', 'translate', 'leave'] as const;
+export type Treatment = (typeof TREATMENTS)[number];
+export const MIN_FACTORS = 2;
+export const MAX_FACTORS = 4;
+
+export interface WorkingFactor {
+  /** What it is in the inspiring post: the material, structure or device, in one line. */
+  what: string;
+  /** What it does for the viewer, in one line. */
+  effect: string;
+  /** The inspiring post's slide (1-based) where it shows most; 0 when it runs through the whole post. */
+  slide: number;
+  treatment: Treatment;
+  /** Why we leave it, for 'leave' only; '' otherwise. */
+  whyLeave: string;
+  /** The common name of a recognized image the factor rests on (a known meme, a reaction image, an iconic picture); '' when none (G32). */
+  recognized: string;
+}
 
 export interface Idea {
   /** "idea-1"… in submission order (set by code). */
@@ -132,10 +162,13 @@ export interface Idea {
   format: PostFormat;
   /** Names from the capability card (CapabilityNote.name). */
   tools: string[];
+  /** Every word on the first frame, one part per line in reading order; empty when it has none (G44). */
   hook: string;
   cta: string;
   /** Every fact the post would state; [] when it states none. */
   facts: string[];
+  /** Why the inspiring post works, strongest first (MIN_FACTORS–MAX_FACTORS); [] only for an idea with no card. */
+  factors: WorkingFactor[];
   /** The brainstormer's case for it. Shown to Lucas; never shown to the critic. */
   whyItWorks: string;
 }
@@ -200,6 +233,7 @@ export interface Brief {
   format: PostFormat;
   tools: string[];
   borrowedTrick: string;
+  /** Every word on the first frame, one part per line in reading order; empty when it has none (G44). */
   hook: string;
   cta: string;
   /** Every fact the post may state, each confirmed, with its source. */
@@ -207,6 +241,14 @@ export interface Brief {
   droppedFacts: { claim: string; why: string }[];
   /** Anything else the generator must know that isn't the words or the look; '' when nothing. */
   forTheMaker: string;
+  /** Why the inspiring post works, strongest first, as the brief writer settled them; [] only for a brief with no card. Copied into the charter verbatim. */
+  factors: WorkingFactor[];
+  /** What our post asserts as true about how people or AI behave; '' when it reports, shows or jokes (G48). */
+  ourClaim: string;
+  /** The number of the fact (1 for the first) holding the study that proves ourClaim; 0 when there is none (G48). */
+  proof: number;
+  /** What meets the eye first on the inspiring post's cover and on ours (G49); '' only for a brief with no card. */
+  cover: string;
   /** False when the idea no longer works without its dropped facts. */
   stands: boolean;
 }
@@ -278,7 +320,10 @@ export const WEB_SEARCHES_PER_NIGHT = 10;
 /** The brainstorm's share; the brief gets what is left. */
 export const BRAINSTORM_SEARCHES = 6;
 export const MAX_OPEN_CARDS = 5;
-export const MAX_IMAGES_PER_CARD = 4;
+/** Every slide of a card is shown (the ideator, the architect and the reviewer read later slides too; G19 gap A). */
+export const MAX_IMAGES_PER_CARD = 10;
+/** Card images are downscaled to this long edge before they are sent, to keep ten slides cheap. */
+export const CARD_IMAGE_MAX_EDGE = 1024;
 export const MAX_BRAINSTORM_TURNS = 10;
 export const MAX_BRIEF_TURNS = 6;
 export const PILLAR_DAYS = 14;

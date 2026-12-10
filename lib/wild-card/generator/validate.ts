@@ -1,19 +1,25 @@
 /**
- * Code checks on submit_charter (generator-contract.md §4). The strict tool schema fixes the shape;
- * these check the true binary rules a schema can't: line lengths, caps, frame numbering, names that
- * exist, the hook's and the CTA's places, asset coverage, check prefixes, fact numbers and the change
- * note's bookkeeping. Meaning stays with the model. Every problem says exactly what to fix; the list
- * goes back to the model through the tool loop.
+ * Code checks on submit_charter (generator-contract.md §4, build-2-contract.md §4). The tool schema
+ * sketches the shape; these check the true binary rules a schema can't: line lengths, caps, frame
+ * numbering, names that exist, the hook's place, one carry per factor we keep or translate, material
+ * and look ids, asset coverage and blend inputs, check prefixes, fact numbers and the change note's
+ * bookkeeping. Meaning stays with the model. Every problem says exactly what to fix; the list goes
+ * back to the model through the tool loop.
  *
  * Input keys are snake_case (submitCharterTool); the result is the camelCase CharterDraft.
  */
-import { CAPABILITIES, LOOKS } from '@/lib/capabilities';
+import { LOOKS, toolNamesFor } from '@/lib/capabilities';
+import { hookParts } from '@/lib/wild-card/ideator/hook';
 import type { Check } from '@/lib/wild-card/ideator/loop';
-import { POST_FORMATS, type Brief, type PostFormat } from '@/lib/wild-card/ideator/types';
+import { MAKEABLE_TOOLS, type Brief, type PostFormat } from '@/lib/wild-card/ideator/types';
 import { isHttpUrl } from '@/lib/wild-card/ideator/validate';
+
+import { CRITTER_REFERENCE, critterBodyIn } from './critters';
+import { MATERIALS } from './materials';
 
 import {
   CHECK_PREFIX,
+  COMPOSER_TOOLS,
   DURABLE_ASSET_TOOL,
   ELEMENT_KINDS,
   JOB_TAGS,
@@ -22,6 +28,7 @@ import {
   MAX_ASSETS,
   MAX_CHECKS_PER_GROUP,
   MAX_ELEMENTS_PER_FRAME,
+  MAX_FALLBACK_MAKES,
   MAX_FRAMES,
   MAX_LIMITS,
   MAX_LIST_LINES,
@@ -30,10 +37,12 @@ import {
   REPLACEABLE,
   WORDS_SOURCES,
   type AssetRow,
+  type Carry,
   type ChangeNoteEntry,
   type CharterDraft,
   type Element,
   type ElementKind,
+  type FallbackMake,
   type Frame,
   type JobTag,
   type LimitKind,
@@ -56,11 +65,16 @@ export const wordCount = (s: string): number => s.split(/\s+/).filter(Boolean).l
 export const KINDS_NEEDING_ASSETS: readonly ElementKind[] = ['picture', 'mark', 'sound'];
 
 export interface ValidateCharterOptions {
-  /** Look ids direction.look may name (default: every house look). */
+  /** Look ids direction.looks may name (default: every house look). */
   lookIds?: readonly string[];
   /** Tools an asset row may name (default: every capability plus DURABLE_ASSET_TOOL). */
   toolNames?: readonly string[];
+  /** Material ids a carry may name (default: every id in MATERIALS). */
+  materialIds?: readonly string[];
 }
+
+/** Kinds a blended picture's input may name: a picture or a mark with its own asset row. */
+export const INPUT_KINDS: readonly ElementKind[] = ['picture', 'mark'];
 
 class Errors {
   readonly list: string[] = [];
@@ -100,20 +114,6 @@ class Errors {
   }
 }
 
-function replacement(v: unknown, key: string, briefValue: string, e: Errors): string | null {
-  if (v === null || v === undefined) return null;
-  const s = str(v);
-  if (!s) {
-    e.push(`replace.${key} is empty; use null to keep the brief's ${key.replace('_', ' ')}`);
-    return null;
-  }
-  if (s === briefValue.trim()) {
-    e.push(`replace.${key} is the brief's own ${key.replace('_', ' ')}; use null to keep it`);
-    return null;
-  }
-  return s;
-}
-
 function parseElement(v: unknown, where: string, e: Errors): Element {
   const r = obj(v);
   if (!isObject(v)) e.push(`${where} is not an object`);
@@ -139,7 +139,7 @@ function parseElement(v: unknown, where: string, e: Errors): Element {
   if (kind === 'words') {
     const t = str(r.text);
     if (!(WORDS_SOURCES as readonly string[]).includes(t)) {
-      e.push(`${label} is a words element, so text must be "hook" (the hook, verbatim) or "write" (the writing node writes it)`);
+      e.push(`${label} is a words element, so text must be "hook" (a part of the hook, verbatim, on frame 1) or "write" (the writing node writes it)`);
     } else text = t as WordsSource;
     if (text === 'write') {
       if (r.says === null || r.says === undefined || !str(r.says)) e.push(`${label} has text "write", so says needs one line: what these words must get across`);
@@ -160,7 +160,7 @@ function parseElement(v: unknown, where: string, e: Errors): Element {
   return { name, kind: kind ?? 'words', tags, what, text, says, room };
 }
 
-function parseFrames(v: unknown, format: PostFormat, e: Errors): CharterDraft['frames'] {
+function parseFrames(v: unknown, format: PostFormat, hookCount: number, e: Errors): CharterDraft['frames'] {
   const r = obj(v);
   const usesPost = e.line(r.uses_post, 'frames.uses_post');
   const raw = arr(r.frames);
@@ -208,15 +208,22 @@ function parseFrames(v: unknown, format: PostFormat, e: Errors): CharterDraft['f
     }
   }
 
-  // The hook: exactly one element carries it, in frame 1.
-  const hookCarriers = frames.flatMap((f) => f.elements.filter((el) => el.kind === 'words' && el.text === 'hook').map((el) => ({ f: f.n, name: el.name })));
-  if (hookCarriers.length === 0 && frames.length) e.push('no element carries the hook; put one words element with text "hook" in frame 1');
-  if (hookCarriers.length > 1) e.push(`${hookCarriers.length} elements carry the hook (${hookCarriers.map((h) => `"${h.name}" in frame ${h.f}`).join(', ')}); exactly one may, in frame 1`);
-  for (const h of hookCarriers) if (h.f !== 1) e.push(`"${h.name}" carries the hook in frame ${h.f}; the hook goes in frame 1`);
-
-  // The CTA lands on the last frame.
-  const last = frames[frames.length - 1];
-  if (last && !last.elements.some((el) => el.tags.includes('cta'))) e.push(`the last frame (${last.n}) has no element tagged cta; the call to action lands on the last frame`);
+  // The hook is every word on frame 1 (G44): one words element per part, listed in the hook's order,
+  // and no other words there; none when the hook is empty. No later frame carries it.
+  const first = frames[0];
+  if (first) {
+    const carriers = first.elements.filter((el) => el.kind === 'words' && el.text === 'hook');
+    for (const el of first.elements) {
+      if (el.kind === 'words' && el.text === 'write') e.push(`"${el.name}" in frame 1 has text "write"; frame 1's words are the hook's parts and nothing else, so move it to a later frame or drop it`);
+    }
+    const plural = (n: number) => (n === 1 ? '' : 's');
+    if (hookCount === 0 && carriers.length) e.push(`the hook is empty (the first frame has no words), so frame 1 has no words element; drop ${carriers.map((c) => `"${c.name}"`).join(', ')}`);
+    else if (carriers.length !== hookCount) e.push(`the hook has ${hookCount} part${plural(hookCount)}, so frame 1 needs ${hookCount} words element${plural(hookCount)} with text "hook", one per part in the hook's order (it has ${carriers.length})`);
+  }
+  for (const f of frames.slice(1)) {
+    for (const el of f.elements) if (el.kind === 'words' && el.text === 'hook') e.push(`"${el.name}" carries the hook in frame ${f.n}; the hook is the first frame's words, so it goes in frame 1`);
+  }
+  // No rule puts a call to action on the last frame: it appears on the post only when the inspiring post has one (G21).
 
   return { usesPost, frames };
 }
@@ -224,8 +231,17 @@ function parseFrames(v: unknown, format: PostFormat, e: Errors): CharterDraft['f
 function parseDirection(v: unknown, lookIds: readonly string[], e: Errors): CharterDraft['direction'] {
   const r = obj(v);
   const usesPost = e.line(r.uses_post, 'direction.uses_post');
-  const look = str(r.look);
-  if (!lookIds.includes(look)) e.push(`direction.look "${look}" is not a look id; use one of: ${lookIds.join(', ')}`);
+  if (r.look !== undefined && r.looks === undefined) e.push('direction.look is now direction.looks: send a list of the look ids the post draws from');
+  const looks: string[] = [];
+  if (!Array.isArray(r.looks)) e.push('direction.looks is missing; send a list of the look ids the post draws from');
+  else {
+    for (const l of r.looks) {
+      const id = str(l);
+      if (!lookIds.includes(id)) e.push(`direction.looks holds "${id}", which is not a look id; use ids from: ${lookIds.join(', ')}`);
+      else if (!looks.includes(id)) looks.push(id);
+    }
+    if (!r.looks.length) e.push('direction.looks is empty; name at least one look the post draws from');
+  }
   const color = e.lines(r.color, 'direction.color', MAX_LIST_LINES);
   const space = e.lines(r.space, 'direction.space', MAX_LIST_LINES);
   const rawText = arr(r.text);
@@ -243,7 +259,7 @@ function parseDirection(v: unknown, lookIds: readonly string[], e: Errors): Char
     return { asset: e.line(dr.asset, `${where} asset`), use: e.line(dr.use, `${where} use`) };
   });
   const readingOrder = e.lines(r.reading_order, 'direction.reading_order', MAX_LIST_LINES);
-  return { usesPost, look, color, space, text, durableAssets, readingOrder };
+  return { usesPost, looks, color, space, text, durableAssets, readingOrder };
 }
 
 function parseLimits(v: unknown, e: Errors): CharterDraft['limits'] {
@@ -267,6 +283,15 @@ function parseAssets(v: unknown, frames: Frame[], toolNames: readonly string[], 
   const raw = arr(r.rows);
   if (raw.length > MAX_ASSETS) e.push(`assets.rows has ${raw.length} rows; keep at most ${MAX_ASSETS}`);
   const elements = new Map(frames.flatMap((f) => f.elements).filter((el) => el.name).map((el) => [el.name.toLowerCase(), el]));
+  // G32: a fallback make uses a tool that makes a file: not one the composer draws, not a durable asset.
+  const composerNames = new Set(toolNamesFor(COMPOSER_TOOLS));
+  const fallbackTools = toolNames.filter((t) => t !== DURABLE_ASSET_TOOL && !composerNames.has(t));
+  // G51: a critter scene is drawn from lines that name each critter's body (the row's how, or the element's line on a frame); one naming none could only fall back.
+  const critterTools = new Set(toolNamesFor(['explainers-world-kit']));
+  const drawsCritters = (t: string, h: string) => critterTools.has(t) || (t === DURABLE_ASSET_TOOL && h.includes(CRITTER_REFERENCE));
+  const namesNoBody = (element: string, h: string) =>
+    ![h, ...frames.flatMap((f) => f.elements).filter((x) => x.name.toLowerCase() === element.toLowerCase()).map((x) => x.what)].some((l) => critterBodyIn(l));
+  const noBody = (at: string, element: string) => `${at} draws a critter scene, but neither its how nor the lines of "${element}" name a critter's body; name each critter's body as the critter card says`;
   const rows = raw.map((a, i): AssetRow => {
     const ar = obj(a);
     const where = `assets row ${i + 1}`;
@@ -277,10 +302,46 @@ function parseAssets(v: unknown, frames: Frame[], toolNames: readonly string[], 
     else if (el.kind === 'words') e.push(`${where} is for "${element}", a words element; words need no asset (the writing node writes them), so drop the row`);
     const tool = str(ar.tool);
     if (!toolNames.includes(tool)) e.push(`${where} tool "${tool}" is not one of our tools; use a tool name from the card, or "${DURABLE_ASSET_TOOL}"`);
+    // A blended picture's inputs: each a line; one that names an element names a picture or mark with its own row, never itself.
+    const inputs: string[] = [];
+    if (!Array.isArray(ar.inputs)) e.push(`${where} inputs is missing; send [] unless the picture is blended from others`);
+    else {
+      ar.inputs.forEach((inp, j) => {
+        const at = `${where} input ${j + 1}`;
+        const s = e.line(inp, at);
+        if (!s) return;
+        inputs.push(s);
+        const named = elements.get(s.toLowerCase());
+        if (!named) return; // a bank ref, resolved by the maker
+        if (element && named.name.toLowerCase() === element.toLowerCase()) e.push(`${at} names "${s}", the row's own element; a picture can't be made from itself`);
+        else if (!(INPUT_KINDS as readonly string[]).includes(named.kind)) e.push(`${at} names "${s}", a ${named.kind} element; an input is a picture or a mark with its own asset row, or a bank ref`);
+        else if (!raw.some((other) => str(obj(other).element).toLowerCase() === s.toLowerCase())) e.push(`${at} names "${s}", which has no asset row; give it a row so it exists before the blend`);
+      });
+    }
+    const how = e.line(ar.how, `${where} how`);
+    if (element && drawsCritters(tool, how) && namesNoBody(element, how)) e.push(noBody(where, element));
+    // G32: other makes, tried in order when the row's own make finds nothing.
+    const fallbackMakes: FallbackMake[] = [];
+    if (!Array.isArray(ar.fallback_makes)) e.push(`${where} fallback_makes is missing; send [] when no other make would do the job`);
+    else {
+      if (ar.fallback_makes.length > MAX_FALLBACK_MAKES) e.push(`${where} has ${ar.fallback_makes.length} fallback makes; keep at most ${MAX_FALLBACK_MAKES}, the likeliest to work first`);
+      ar.fallback_makes.forEach((m: unknown, j: number) => {
+        const at = `${where} fallback make ${j + 1}`;
+        const mo = obj(m);
+        const mt = str(mo.tool);
+        if (!fallbackTools.includes(mt)) e.push(`${at} tool "${mt}" makes no file; use one of: ${fallbackTools.join(', ')}`);
+        const mh = e.line(mo.how, `${at} how`);
+        if (mt === tool && mh && mh.toLowerCase() === how.toLowerCase()) e.push(`${at} repeats the row's own make; give another way, or drop it`);
+        else if (element && drawsCritters(mt, mh) && namesNoBody(element, mh)) e.push(noBody(at, element));
+        fallbackMakes.push({ tool: mt, how: mh });
+      });
+    }
     return {
       element,
       tool,
-      how: e.line(ar.how, `${where} how`),
+      how,
+      inputs,
+      fallbackMakes,
       fallback: e.line(ar.fallback, `${where} fallback`),
       usableWhen: e.line(ar.usable_when, `${where} usable_when`),
       okToShow: e.line(ar.ok_to_show, `${where} ok_to_show`),
@@ -300,30 +361,65 @@ function parseAssets(v: unknown, frames: Frame[], toolNames: readonly string[], 
 function parseChecks(v: unknown, e: Errors): CharterDraft['checks'] {
   const r = obj(v);
   const group = (key: string) => e.lines(r[key], `checks.${key}`, MAX_CHECKS_PER_GROUP, CHECK_PREFIX);
-  return { usesPost: e.line(r.uses_post, 'checks.uses_post'), weakSpots: group('weak_spots'), trick: group('trick'), facts: group('facts'), landing: group('landing') };
+  if (arr(r.trick).length) e.push('checks.trick is gone: code gives each working factor its own check; move anything else to weak_spots, or drop it');
+  return { usesPost: e.line(r.uses_post, 'checks.uses_post'), weakSpots: group('weak_spots'), facts: group('facts'), landing: group('landing') };
 }
 
-/** submit_charter → CharterDraft, or every problem in plain words. */
-export function validateCharter(input: unknown, brief: Brief, opts: ValidateCharterOptions = {}): Check<CharterDraft> {
+/** glance.carry: exactly one per factor the brief keeps or translates, by its 1-based number; none for a leave. */
+function parseCarry(v: unknown, brief: Brief, materialIds: readonly string[], e: Errors): Carry[] {
+  const factors = brief.factors ?? [];
+  if (!Array.isArray(v)) {
+    e.push('glance.carry is missing; send one entry per working factor the brief keeps or translates');
+    return [];
+  }
+  const seen = new Map<number, number>();
+  const carry = v.map((c, i): Carry => {
+    const cr = obj(c);
+    const where = `glance.carry ${i + 1}`;
+    const n = cr.factor;
+    let factor = 0;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > factors.length) {
+      e.push(factors.length ? `${where} factor ${JSON.stringify(n ?? null)} is not a factor number; the brief's factors run 1 to ${factors.length}` : `${where} names factor ${JSON.stringify(n ?? null)}, but the brief has no working factors; send an empty carry list`);
+    } else {
+      factor = n;
+      seen.set(n, (seen.get(n) ?? 0) + 1);
+      if (factors[n - 1]!.treatment === 'leave') e.push(`${where} carries factor ${n}, which the brief leaves; drop the entry`);
+    }
+    const materials: string[] = [];
+    if (!Array.isArray(cr.materials)) e.push(`${where} materials is missing; send the material ids that carry it, or []`);
+    else {
+      for (const m of cr.materials) {
+        const id = str(m);
+        if (!materialIds.includes(id)) e.push(`${where} material "${id}" is not on the materials card; use its ids (${materialIds.join(', ')})`);
+        else if (!materials.includes(id)) materials.push(id);
+      }
+    }
+    return { factor, how: e.line(cr.how, `${where} how`), materials };
+  });
+  factors.forEach((f, i) => {
+    const count = seen.get(i + 1) ?? 0;
+    if (f.treatment === 'leave') return;
+    if (count === 0) e.push(`factor ${i + 1} (${f.treatment}) has no carry; add one glance.carry entry saying how our post carries it`);
+    else if (count > 1) e.push(`factor ${i + 1} has ${count} carry entries; give it exactly one`);
+  });
+  return carry;
+}
+
+/**
+ * submit_charter → CharterDraft, or every problem in plain words. The third argument is the options,
+ * or just the material ids a carry may name (tests).
+ */
+export function validateCharter(input: unknown, brief: Brief, optsOrMaterialIds: ValidateCharterOptions | readonly string[] = {}): Check<CharterDraft> {
   if (!isObject(input)) return { ok: false, errors: ['the charter is missing; call submit_charter with the whole charter'] };
+  const opts: ValidateCharterOptions = Array.isArray(optsOrMaterialIds) ? { materialIds: optsOrMaterialIds } : (optsOrMaterialIds as ValidateCharterOptions);
   const e = new Errors();
   const lookIds = opts.lookIds ?? LOOKS.map((l) => l.id);
-  const toolNames = opts.toolNames ?? [...CAPABILITIES.map((c) => c.name), DURABLE_ASSET_TOOL];
+  const toolNames = opts.toolNames ?? [...toolNamesFor(MAKEABLE_TOOLS), DURABLE_ASSET_TOOL];
+  const materialIds = opts.materialIds ?? MATERIALS.map((m) => m.id);
 
-  // ---- replacements ----
-  const rep = obj(input.replace);
-  const hook = replacement(rep.hook, 'hook', brief.hook, e);
-  const borrowedTrick = replacement(rep.borrowed_trick, 'borrowed_trick', brief.borrowedTrick, e);
-  let format: PostFormat | null = null;
-  if (rep.format !== null && rep.format !== undefined) {
-    const f = str(rep.format);
-    if (!(POST_FORMATS as readonly string[]).includes(f)) e.push(`replace.format "${f}" is not one of: ${POST_FORMATS.join(', ')}; use null to keep the brief's`);
-    else if (f === brief.format) e.push(`replace.format is the brief's own format (${f}); use null to keep it`);
-    else format = f as PostFormat;
-  }
-  if (hook) e.words(hook, 'replace.hook');
-  if (borrowedTrick) e.words(borrowedTrick, 'replace.borrowed_trick');
-  const postFormat = format ?? brief.format;
+  // ---- the brief's hook, trick and format are fixed (G29) ----
+  if (input.replace !== undefined && input.replace !== null) e.push("replace is gone: the brief's hook, borrowed trick and format are fixed; only the facts may change");
+  const postFormat: PostFormat = brief.format;
 
   // ---- facts ----
   const facts = obj(input.facts);
@@ -334,6 +430,7 @@ export function validateCharter(input: unknown, brief: Brief, opts: ValidateChar
     } else if (keep.includes(k)) e.push(`facts.keep lists ${k} twice; list each fact once`);
     else keep.push(k);
   }
+  if (brief.proof > 0 && brief.proof <= brief.facts.length && !keep.includes(brief.proof)) e.push(`facts.keep drops fact ${brief.proof}, the study that proves our claim; keep it`);
   const rawAdded = arr(facts.added);
   if (rawAdded.length > MAX_ADDED_FACTS) e.push(`facts.added has ${rawAdded.length} facts; add at most ${MAX_ADDED_FACTS}`);
   const added = rawAdded.map((a, i) => {
@@ -352,8 +449,10 @@ export function validateCharter(input: unknown, brief: Brief, opts: ValidateChar
     useOfPost: e.lines(glanceRaw.use_of_post, 'glance.use_of_post', MAX_LIST_LINES),
     borrowed: e.lines(glanceRaw.borrowed, 'glance.borrowed', MAX_LIST_LINES),
     ours: e.lines(glanceRaw.ours, 'glance.ours', MAX_LIST_LINES),
+    carry: parseCarry(glanceRaw.carry, brief, materialIds, e),
+    captionCarries: e.lines(glanceRaw.caption_carries, 'glance.caption_carries', MAX_LIST_LINES),
   };
-  const frames = parseFrames(input.frames, postFormat, e);
+  const frames = parseFrames(input.frames, postFormat, hookParts(brief.hook).length, e);
   const direction = parseDirection(input.direction, lookIds, e);
   const limits = parseLimits(input.limits, e);
   const assets = parseAssets(input.assets, frames.frames, toolNames, e);
@@ -367,19 +466,13 @@ export function validateCharter(input: unknown, brief: Brief, opts: ValidateChar
     const where = `change_note entry ${i + 1}`;
     const field = str(cr.field);
     if (!(REPLACEABLE as readonly string[]).includes(field)) {
-      e.push(`${where} field "${field}" is not one of: ${REPLACEABLE.join(', ')}`);
+      e.push(`${where} field "${field}" is not one of: ${REPLACEABLE.join(', ')}; the brief's hook, borrowed trick and format are fixed, so only a change to the facts gets an entry`);
       return;
     }
     if (entryFor.has(field as Replaceable)) e.push(`change_note has two entries for ${field}; write one entry per field`);
     entryFor.set(field as Replaceable, i);
     changeNote.push({ field: field as Replaceable, change: e.line(cr.change, `${where} change`), why: e.line(cr.why, `${where} why`) });
   });
-  const replaced: Record<Exclude<Replaceable, 'facts'>, boolean> = { hook: hook !== null, borrowed_trick: borrowedTrick !== null, format: format !== null };
-  for (const [field, isReplaced] of Object.entries(replaced) as [Exclude<Replaceable, 'facts'>, boolean][]) {
-    const label = field.replace('_', ' ');
-    if (isReplaced && !entryFor.has(field)) e.push(`replace.${field} replaces the brief's ${label}, so change_note needs a "${field}" entry: what the charter does instead and why it is better for our audience`);
-    if (!isReplaced && entryFor.has(field) && rep[field] == null) e.push(`change_note has a "${field}" entry but replace.${field} is null; send the replacement, or drop the entry`);
-  }
   const dropped = brief.facts.map((_, i) => i + 1).filter((n) => !keep.includes(n));
   const factsChanged = dropped.length > 0 || added.length > 0;
   if (factsChanged && !entryFor.has('facts')) {
@@ -392,7 +485,6 @@ export function validateCharter(input: unknown, brief: Brief, opts: ValidateChar
   return {
     ok: true,
     value: {
-      replace: { hook, borrowedTrick, format },
       facts: { keep, added },
       glance,
       frames,

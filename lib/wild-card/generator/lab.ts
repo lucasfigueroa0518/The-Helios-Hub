@@ -11,10 +11,14 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { LOOKS } from '@/lib/capabilities';
+import { factorsHtml } from '@/lib/wild-card/ideator/lab';
 import type { Brief, PoolCard } from '@/lib/wild-card/ideator/types';
+import { hookLine } from '@/lib/wild-card/ideator/hook';
 import { esc, imageHref, inlineJson } from '@/lib/wild-card/trend/html';
 
-import { CHECK_PREFIX, DURABLE_ASSET_TOOL, type Charter, type CharterResult, type Element, type Held } from './types';
+import { factorChecks } from './maker-prompts';
+import { MATERIALS } from './materials';
+import { CHECK_PREFIX, DURABLE_ASSET_TOOL, type Charter, type CharterResult, type Element } from './types';
 
 export interface CharterLabItem {
   /** Review key: the brief's id. */
@@ -46,7 +50,12 @@ const para = (s: string | null | undefined): string =>
 const list = (items: readonly string[], cls = ''): string =>
   items.length ? `<ul${cls ? ` class="${cls}"` : ''}>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '<p class="muted">none</p>';
 const link = (url: string, text = 'source') => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
-const changedTag = '<span class="changed" title="The architect replaced the brief\'s value">changed</span>';
+const changedTag = '<span class="changed" title="The architect changed the brief\'s facts">changed</span>';
+/** A material id with its look and what it is, from the materials card. */
+const materialChip = (id: string): string => {
+  const m = MATERIALS.find((x) => x.id === id);
+  return `<span class="chip mat" title="${esc(m ? `${m.kind} · ${m.look}: ${m.what}` : 'not on the materials card')}"><code>${esc(id)}</code></span>`;
+};
 
 function mediaHtml(card: PoolCard, pageDir: string): { slides: string; count: number; thumb: string } {
   const post = card.input.post;
@@ -84,11 +93,14 @@ function briefHtml(b: Brief): string {
   return `<section class="block brief-src">
   <div class="eyebrow">The brief as written · ${esc(b.format)}</div>
   <h2>${esc(b.title)}</h2>
-  <div class="hook-label">Hook</div><div class="hook">${esc(b.hook)}</div>
+  <div class="hook-label">Hook</div><div class="hook">${esc(hookLine(b.hook))}</div>
   <dl class="grid">
     <dt>What it says</dt><dd>${para(b.idea)}</dd>
     <dt>Borrowed trick</dt><dd>${esc(b.borrowedTrick)}</dd>
+    <dt>Why the post works</dt><dd>${factorsHtml(b.factors)}</dd>
     <dt>CTA</dt><dd>${esc(b.cta)}</dd>
+    ${b.ourClaim ? `<dt>Our claim</dt><dd>${esc(b.ourClaim)}${b.facts[b.proof - 1] ? `<br><span class="muted">Proof: ${esc(b.facts[b.proof - 1].claim)}</span>` : ''}</dd>` : ''}
+    ${b.cover ? `<dt>Cover</dt><dd>${esc(b.cover)}</dd>` : ''}
     <dt>Tools</dt><dd>${esc(b.tools.join(', ') || 'none named')}</dd>
     <dt>Facts</dt><dd>${b.facts.length ? `<ol class="facts">${b.facts.map((f) => `<li>${esc(f.claim)} ${link(f.sourceUrl)}</li>`).join('')}</ol>` : '<p class="muted">none</p>'}</dd>
     ${b.forTheMaker.trim() ? `<dt>For the maker</dt><dd>${para(b.forTheMaker)}</dd>` : ''}
@@ -106,8 +118,22 @@ function sectionHtml(n: number, key: string, label: string, usesPost: string | n
 </section>`;
 }
 
-function heldHtml<T>(h: Held<T>, briefValue: T, render: (v: T) => string): string {
-  return h.replaced ? `${render(h.value)} ${changedTag}<div class="was">Brief had: ${render(briefValue)}</div>` : render(h.value);
+/** Each working factor with how our post carries it (and its materials), or that we leave it and why. */
+function carryHtml(c: Charter): string {
+  const g = c.glance;
+  if (!g.factors?.length) return '<p class="muted">No working factors: no inspiring post.</p>';
+  return `<ol class="carry">${g.factors
+    .map((f, i) => {
+      const k = (g.carry ?? []).filter((x) => x.factor === i + 1);
+      const how =
+        f.treatment === 'leave'
+          ? `<div class="c-how muted">Left: ${esc(f.whyLeave)}</div>`
+          : k.length
+            ? k.map((x) => `<div class="c-how">${esc(x.how)}${x.materials.length ? ` <span class="mats">${x.materials.map(materialChip).join(' ')}</span>` : ''}</div>`).join('')
+            : '<div class="c-how bad">No carry for this factor</div>';
+      return `<li class="tr-${esc(f.treatment)}"><div class="c-factor"><span class="tr">${esc(f.treatment)}</span> ${esc(f.what)}${f.recognized ? ` <span class="chip">recognized: ${esc(f.recognized)}</span>` : ''}</div>${how}</li>`;
+    })
+    .join('')}</ol>`;
 }
 
 function glanceHtml(c: Charter, b: Brief): string {
@@ -119,13 +145,17 @@ function glanceHtml(c: Charter, b: Brief): string {
     ? `<ol class="facts">${g.facts.map((f) => `<li>${esc(f.claim)} ${link(f.sourceUrl)}${f.from === 'architect' ? ' <span class="chip added">added</span>' : ''}</li>`).join('')}</ol>
        ${dropped.length ? `<div class="dropped"><span class="chip">dropped</span> ${dropped.map((f) => `<s>${esc(f.claim)}</s>`).join(' · ')}</div>` : ''}`
     : '<p class="muted">none</p>';
-  return `<div class="glance-hook"><div class="hook-label">Hook${g.hook.replaced ? ` ${changedTag}` : ''}</div><div class="hook">${esc(g.hook.value)}</div>${g.hook.replaced ? `<div class="was">Brief had: ${esc(b.hook)}</div>` : ''}</div>
+  return `<div class="glance-hook"><div class="hook-label">Hook</div><div class="hook">${esc(hookLine(g.hook))}</div></div>
   <dl class="grid">
     <dt>Title</dt><dd><b>${esc(g.title)}</b></dd>
     <dt>Idea</dt><dd>${para(g.idea)}</dd>
-    <dt>Borrowed trick</dt><dd>${heldHtml(g.borrowedTrick, b.borrowedTrick, esc)}</dd>
-    <dt>Format</dt><dd>${heldHtml(g.format, b.format, esc)}</dd>
+    <dt>Borrowed trick</dt><dd>${esc(g.borrowedTrick)}</dd>
+    <dt>Format</dt><dd>${esc(g.format)}</dd>
+    <dt>Carry</dt><dd>${carryHtml(c)}</dd>
+    <dt>The caption carries</dt><dd>${(g.captionCarries ?? []).length ? list(g.captionCarries) : '<p class="muted">nothing beyond the call to action</p>'}</dd>
     <dt>CTA</dt><dd>${esc(g.cta)}</dd>
+    ${g.ourClaim ? `<dt>Our claim</dt><dd>${esc(g.ourClaim)}${g.facts[g.proof - 1] ? `<br><span class="muted">Proof: ${esc(g.facts[g.proof - 1].claim)}</span>` : ''}</dd>` : ''}
+    ${g.cover ? `<dt>Cover</dt><dd>${esc(g.cover)}</dd>` : ''}
     <dt>Facts${factsChanged ? ` ${changedTag}` : ''}</dt><dd>${facts}</dd>
     <dt>Use of the post</dt><dd>${list(g.useOfPost)}</dd>
     ${g.forTheMaker.trim() ? `<dt>For the maker</dt><dd>${para(g.forTheMaker)}</dd>` : ''}
@@ -170,9 +200,9 @@ function table(head: string[], rows: string[][], cls = ''): string {
 
 function directionHtml(c: Charter): string {
   const d = c.direction;
-  const look = LOOKS.find((l) => l.id === d.look);
+  const looks = (d.looks ?? []).map((id) => `<b>${esc(LOOKS.find((l) => l.id === id)?.name ?? id)}</b> <code class="muted">${esc(id)}</code>`);
   return `<dl class="grid">
-    <dt>Look</dt><dd><b>${esc(look?.name ?? d.look)}</b> <code class="muted">${esc(d.look)}</code></dd>
+    <dt>Looks</dt><dd>${looks.length ? looks.join(' · ') : '<span class="muted">none</span>'}</dd>
   </dl>
   <div class="two">
     <div><div class="sub">Color</div>${list(d.color)}</div>
@@ -187,13 +217,21 @@ function directionHtml(c: Charter): string {
 }
 
 function limitsHtml(c: Charter): string {
-  return table(['Limit', 'Enforced by'], c.limits.lines.map((l) => [esc(l.text), `<span class="chip k-${esc(l.kind)}">${esc(l.kind)}</span>`]), 'limits');
+  return table(['Limit', 'Kind'], c.limits.lines.map((l) => [esc(l.text), `<span class="chip k-${esc(l.kind)}">${esc(l.kind)}</span>`]), 'limits');
 }
 
 function assetsHtml(c: Charter): string {
   return table(
-    ['Element', 'Tool', 'How', 'Fallback', 'Usable when', 'OK to show'],
-    c.assets.rows.map((a) => [`<code>${esc(a.element)}</code>`, a.tool === DURABLE_ASSET_TOOL ? `<i>${esc(a.tool)}</i>` : esc(a.tool), esc(a.how), esc(a.fallback), esc(a.usableWhen), esc(a.okToShow)]),
+    ['Element', 'Tool', 'How', 'Made from', 'Fallback', 'Usable when', 'OK to show'],
+    c.assets.rows.map((a) => [
+      `<code>${esc(a.element)}</code>`,
+      a.tool === DURABLE_ASSET_TOOL ? `<i>${esc(a.tool)}</i>` : esc(a.tool),
+      esc(a.how),
+      (a.inputs ?? []).length ? (a.inputs ?? []).map((x) => `<code>${esc(x)}</code>`).join(', ') : '<span class="muted">–</span>',
+      [...(a.fallbackMakes ?? []).map((m, i) => `${i + 1}. ${esc(m.tool)}: ${esc(m.how)}`), `Else: ${esc(a.fallback)}`].join('<br>'),
+      esc(a.usableWhen),
+      esc(a.okToShow),
+    ]),
     'assets',
   );
 }
@@ -204,8 +242,8 @@ function checkLine(s: string): string {
 
 function checksHtml(c: Charter): string {
   const groups: [string, string[]][] = [
+    ['Working factors (from code)', factorChecks(c)],
     ['Weak spots', c.checks.weakSpots],
-    ['Trick', c.checks.trick],
     ['Facts', c.checks.facts],
     ['Landing', c.checks.landing],
   ];
@@ -244,7 +282,7 @@ function itemHtml(item: CharterLabItem, i: number, pageDir: string): { html: str
     const c = r.charter;
     const s = r.stats;
     right = `<div class="charter-head">
-  <div class="eyebrow">Charter · ${esc(c.glance.format.value)} · ${c.frames.frames.length} frame${c.frames.frames.length === 1 ? '' : 's'}</div>
+  <div class="eyebrow">Charter · ${esc(c.glance.format)} · ${c.frames.frames.length} frame${c.frames.frames.length === 1 ? '' : 's'}</div>
   <h2>${esc(c.glance.title)}</h2>
   <div class="muted small">${esc(s.model)} · ${s.turns} requests · ${s.searches} searches · $${s.costUsd.toFixed(3)} · ${esc(c.id)}</div>
 </div>
@@ -282,6 +320,7 @@ h1{font-size:18px;margin:0;font-weight:650}.small{font-size:12.5px}.muted{color:
 .strip button[data-v=right] .st{background:var(--ok);border-color:var(--ok)}.strip button[data-v=partly] .st{background:var(--mid);border-color:var(--mid)}.strip button[data-v=wrong] .st{background:var(--bad);border-color:var(--bad)}
 main{padding:12px 20px 80px;max-width:1500px;margin:0 auto}
 .item{display:grid;grid-template-columns:minmax(280px,0.75fr) minmax(0,1.25fr);gap:24px;align-items:start}
+.item[hidden]{display:none}
 .left{position:sticky;top:76px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 90px);overflow-y:auto;padding-bottom:12px}
 .post{display:flex;flex-direction:column;gap:8px}
 .slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;background:var(--sunk);border-radius:12px;padding:8px}
@@ -310,6 +349,12 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}details[open] summ
 .chip.added{background:var(--blue-soft);color:var(--blue);border-color:var(--blue)}.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
 .chip.k-code{background:var(--teal-soft);color:var(--teal);border-color:var(--teal)}.chip.k-check{background:var(--violet-soft);color:var(--violet);border-color:var(--violet)}
 .dropped{font-size:13px;color:var(--muted);margin-top:6px}
+.factors,.carry{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.f-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tr{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:0 6px;background:var(--sunk)}
+.tr-keep .tr{background:var(--ok-soft);color:var(--ok)}.tr-translate .tr{background:var(--accent-soft);color:var(--accent)}.tr-leave .tr{color:var(--muted)}
+.slide-link{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:0 8px;font-size:12px}
+.f-what,.c-factor{font-weight:600;font-size:14px}.f-effect,.f-rec,.f-why,.c-how{font-size:13.5px}.f-why{color:var(--muted);font-style:italic}.c-how.bad{color:var(--bad)}
+.chip.mat{background:var(--teal-soft);color:var(--teal);border-color:var(--teal)}.chip.mat code{font-size:11.5px}
 .frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .frame{border:1px solid var(--line);border-radius:10px;background:var(--bg);display:flex;flex-direction:column}
 .frame-head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px 0}.frame-n{font-weight:700;font-size:14px}.secs{font-size:12px;font-variant-numeric:tabular-nums;background:var(--sunk);border-radius:4px;padding:0 6px}
@@ -388,6 +433,10 @@ function asText() {
     return [(i + 1) + '. ' + el.dataset.title + ' (' + el.dataset.id + ', ' + el.dataset.handle + ')', 'Verdict: ' + (WORD[r.verdict] || 'not reviewed'), 'Flagged sections: ' + (flags.join(', ') || 'none'), 'Note: ' + (r.note || ''), ''].join('\\n');
   })).join('\\n');
 }
+document.querySelectorAll('.slide-link').forEach((b) => b.addEventListener('click', () => {
+  const box = b.closest('.item').querySelector('.slides'); const cell = box && box.children[Number(b.dataset.slide) - 1];
+  if (cell) { box.scrollTo({ left: cell.offsetLeft - box.offsetLeft, behavior: 'smooth' }); box.scrollIntoView({ block: 'nearest' }); }
+}));
 thumbs.forEach((t, i) => t.addEventListener('click', () => show(i)));
 document.getElementById('prev').addEventListener('click', () => show(cur - 1));
 document.getElementById('next').addEventListener('click', () => show(cur + 1));

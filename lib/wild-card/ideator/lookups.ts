@@ -1,16 +1,18 @@
 /**
- * The brainstorm's client tools: open_card (the whole card, its caption and up to four images) and
- * hub_lookup (short rows from what the hub already holds). Read-only; the sources are injected.
+ * The brainstorm's client tools: open_card (the whole card, its caption and every slide, up to
+ * MAX_IMAGES_PER_CARD) and hub_lookup (short rows from what the hub already holds). Read-only; the
+ * sources are injected.
  */
 import path from 'node:path';
 
 import type Anthropic from '@anthropic-ai/sdk';
+import sharp from 'sharp';
 
 import { imageBlock, readImageFromDisk, resolveImagePath, type ReadImage } from '@/lib/wild-card/trend/llm';
 
 import { cardText } from './card-text';
 import { errorText, type ClientToolResult } from './loop';
-import { HUB_SOURCES, MAX_IMAGES_PER_CARD, MAX_OPEN_CARDS, type HubRow, type HubSource, type IdeatorSources, type PoolCard } from './types';
+import { CARD_IMAGE_MAX_EDGE, HUB_SOURCES, MAX_IMAGES_PER_CARD, MAX_OPEN_CARDS, type HubRow, type HubSource, type IdeatorSources, type PoolCard } from './types';
 
 export const HUB_LOOKUP_MAX_ROWS = 15;
 
@@ -30,8 +32,25 @@ export function hubRowLine(r: HubRow): string {
 }
 
 /**
- * A card's post images (up to MAX_IMAGES_PER_CARD, read from rootDir/runDir) and the note that goes
- * before them. open_card and the brief both read a card this way.
+ * An image with its long edge cut to `maxEdge` (aspect kept, EXIF rotation applied): JPEG, or PNG when
+ * it has transparency. An image already within the edge, or one sharp can't read, is returned as it is.
+ */
+export async function downscaleImage(bytes: Uint8Array, maxEdge = CARD_IMAGE_MAX_EDGE): Promise<Uint8Array> {
+  try {
+    const meta = await sharp(bytes).metadata();
+    if (!meta.width || !meta.height || Math.max(meta.width, meta.height) <= maxEdge) return bytes;
+    const resized = sharp(bytes).rotate().resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true });
+    const out = meta.hasAlpha ? await resized.png().toBuffer() : await resized.jpeg({ quality: 85 }).toBuffer();
+    return new Uint8Array(out);
+  } catch {
+    return bytes;
+  }
+}
+
+/**
+ * A card's post images (every slide up to MAX_IMAGES_PER_CARD, read from rootDir/runDir and downscaled
+ * to CARD_IMAGE_MAX_EDGE) and the note that goes before them. Every step that shows the inspiring post
+ * reads it this way: open_card, the brief, the architect, the writer, the composer and the reviewer.
  */
 export async function cardImages(
   card: PoolCard,
@@ -44,7 +63,7 @@ export async function cardImages(
   const skipped: number[] = [];
   for (const [i, file] of files.entries()) {
     try {
-      images.push(imageBlock(await read(resolveImagePath(file, baseDir))));
+      images.push(imageBlock(await downscaleImage(await read(resolveImagePath(file, baseDir)))));
     } catch {
       skipped.push(i + 1);
     }
@@ -52,6 +71,8 @@ export async function cardImages(
   const lines: string[] = [];
   if (images.length) lines.push(`${images.length} image${images.length === 1 ? '' : 's'} of the post follow, in order.`);
   if (skipped.length) lines.push(`Image${skipped.length === 1 ? '' : 's'} ${skipped.join(', ')} of the post could not be read and ${skipped.length === 1 ? 'is' : 'are'} left out.`);
+  const total = Math.max(card.input.images.files.length, card.input.facts?.slideCount ?? 0);
+  if (total > files.length) lines.push(`The post has ${total} slides; only the first ${files.length} are shown.`);
   return { images, skipped, lines };
 }
 

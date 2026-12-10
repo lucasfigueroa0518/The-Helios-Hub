@@ -12,7 +12,8 @@
  *   npx tsx scripts/wild_card_charter_lab.ts --render-only --out <lab dir>
  *
  * --from <inspiration lab dir> picks the briefs (its nights/*.json); --only <postIds> keeps the briefs
- * whose cardPostId is listed (comma-separated).
+ * whose cardPostId is listed (comma-separated). A brief written before working factors (build 2) is
+ * skipped: re-run the inspiration lab on its card first.
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -21,10 +22,9 @@ import { parseArgs } from 'node:util';
 
 import { loadEnvConfig } from '@next/env';
 
-import { writeCharter } from '@/lib/wild-card/generator/architect';
+import { architectSystem, writeCharter } from '@/lib/wild-card/generator/architect';
 import { type CharterLabItem, writeCharterLab } from '@/lib/wild-card/generator/lab';
 import { liveArchitectSources } from '@/lib/wild-card/generator/lookups';
-import { buildArchitectSystem } from '@/lib/wild-card/generator/prompts';
 import { stubArchitectCreate, stubArchitectSources } from '@/lib/wild-card/generator/stub';
 import { ARCHITECT_MODEL_DEFAULT, ARCHITECT_SEARCHES, type ArchitectSources, type CharterResult } from '@/lib/wild-card/generator/types';
 import { StepError } from '@/lib/wild-card/ideator/loop';
@@ -34,14 +34,16 @@ import { liveCreate } from '@/lib/wild-card/live-client';
 import { createSpendTally, SpendCapError } from '@/lib/wild-card/trend/llm';
 import { loadStore, nightOf } from '@/lib/wild-card/trend/store';
 
-/** Rough price of one charter: Opus with a long cached system prompt, up to 4 images, a few searches and a long submit. */
-const ARCHITECT_RUN_ESTIMATE_USD = 0.6;
+/** Rough price of one charter: Opus with a long cached system prompt, every slide (up to 10, downscaled), a few searches and a long submit. */
+const ARCHITECT_RUN_ESTIMATE_USD = 0.7;
 
 const { values: args } = parseArgs({
   options: {
     stub: { type: 'boolean', default: false },
     from: { type: 'string', default: '.wild-card/labs/inspiration-2026-12-05-v2' },
     store: { type: 'string' },
+    /** Held-out cards kept outside the store (a JSON array of pool cards), found after the pool and the archive. */
+    cards: { type: 'string' },
     out: { type: 'string' },
     only: { type: 'string' },
     concurrency: { type: 'string', default: '4' },
@@ -85,7 +87,13 @@ async function readBriefs(fromDir: string): Promise<Brief[]> {
   const briefs = new Map<string, Brief>();
   for (const f of (await readdir(dir)).filter((x) => x.endsWith('.json')).sort()) {
     const n = await readJson<IdeatorNight>(path.join(dir, f));
-    if (n?.brief && !briefs.has(n.brief.id)) briefs.set(n.brief.id, n.brief);
+    if (!n?.brief || briefs.has(n.brief.id)) continue;
+    // Briefs from before build 2 have no working factors; the architect can't carry what isn't named.
+    if (!Array.isArray(n.brief.factors)) {
+      log(`${n.brief.id}: written before working factors; skipped (re-run the inspiration lab on ${n.brief.cardPostId ?? 'its card'})`);
+      continue;
+    }
+    briefs.set(n.brief.id, n.brief);
   }
   return [...briefs.values()];
 }
@@ -96,10 +104,11 @@ async function main(): Promise<void> {
   const storePath = path.resolve(args.store ?? path.join('.wild-card', 'pools.json'));
   const store = await loadStore(storePath);
   const archive = await readArchive(archivePath(storePath));
-  // The pool's card wins; otherwise the archive's latest entry for the post.
+  const held: PoolCard[] = args.cards ? JSON.parse(await readFile(path.resolve(args.cards), 'utf8')) : [];
+  // The pool's card wins; otherwise the archive's latest entry for the post, then a held-out card.
   const cardOf = (postId: string | null): PoolCard | null => {
     if (!postId) return null;
-    return store.cardPool.find((c) => c.postId === postId) ?? [...archive].reverse().find((c) => c.postId === postId) ?? null;
+    return store.cardPool.find((c) => c.postId === postId) ?? [...archive].reverse().find((c) => c.postId === postId) ?? held.find((c) => c.postId === postId) ?? null;
   };
 
   const briefs = (await readBriefs(fromDir)).filter((b) => !only.size || (b.cardPostId !== null && only.has(b.cardPostId)));
@@ -122,8 +131,8 @@ async function main(): Promise<void> {
   await mkdir(path.join(outDir, 'charters'), { recursive: true });
   const sources: ArchitectSources = stub ? stubArchitectSources() : liveArchitectSources();
   const create = stub ? stubArchitectCreate() : todo.length ? liveCreate() : null;
-  // One system prompt for the whole run: every charter sends the same cached prefix.
-  const system = todo.length ? buildArchitectSystem() : '';
+  // One system prompt for the whole run (with the critter card): every charter sends the same cached prefix.
+  const system = todo.length ? await architectSystem() : '';
 
   let next = 0;
   let inFlight = 0;
@@ -153,8 +162,8 @@ async function main(): Promise<void> {
         });
         await writeFile(checkpoint(brief.id), JSON.stringify(r, null, 2));
         saved.set(brief.id, r);
-        const replaced = (['hook', 'borrowedTrick', 'format'] as const).filter((k) => r.charter.glance[k].replaced);
-        log(`${brief.id}: ${r.charter.frames.frames.length} frames, ${r.changeNote.entries.length} changes${replaced.length ? ` (replaced ${replaced.join(', ')})` : ''}, $${r.stats.costUsd.toFixed(3)}, ${r.stats.searches} searches`);
+        const g = r.charter.glance;
+        log(`${brief.id}: ${r.charter.frames.frames.length} frames, ${g.carry.length} of ${g.factors.length} factors carried, ${g.captionCarries.length} caption lines, looks ${r.charter.direction.looks.join('+')}, ${r.changeNote.entries.length ? 'facts changed' : 'facts kept'}, $${r.stats.costUsd.toFixed(3)}, ${r.stats.searches} searches`);
       } catch (e) {
         if (e instanceof SpendCapError) {
           stopped = `stopped at the spend cap: ${e.message}`;

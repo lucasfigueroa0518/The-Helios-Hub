@@ -1,15 +1,14 @@
 /**
- * Draft → Charter (generator-contract.md §5; generator.md G11, G13). Code copies what the brief
- * decided, word for word: the title, idea, CTA and notes for the maker always; the hook, borrowed
- * trick and format unless the draft replaced them (then `replaced: true`). Facts: the kept brief
- * facts in the brief's order, then the architect's added ones. Every other section comes from the
- * draft unchanged. The change note goes in its own object, never into the charter.
+ * Draft → Charter (generator-contract.md §5, build-2-contract.md §5; generator.md G11, G13, G29).
+ * Code copies what the brief decided, word for word: the title, idea, claim, cover line, hook, borrowed
+ * trick, format, working factors, CTA and notes for the maker; the claim's proof is renumbered to the
+ * charter's facts (G48, G49). Facts: the kept brief facts in the brief's order, then
+ * the architect's added ones. The carry, what the caption carries and every other section come from
+ * the draft unchanged. The change note goes in its own object, never into the charter.
  */
 import type { Brief } from '@/lib/wild-card/ideator/types';
 
-import type { ChangeNote, Charter, CharterDraft, CharterFact, Held } from './types';
-
-const held = <T>(briefValue: T, replacement: T | null): Held<T> => (replacement === null ? { value: briefValue, replaced: false } : { value: replacement, replaced: true });
+import type { ChangeNote, Charter, CharterDraft, CharterFact } from './types';
 
 export function assembleCharter(draft: CharterDraft, brief: Brief, meta: { createdAt: string; model: string }): { charter: Charter; changeNote: ChangeNote } {
   const id = `${brief.id}-charter`;
@@ -18,6 +17,7 @@ export function assembleCharter(draft: CharterDraft, brief: Brief, meta: { creat
     ...brief.facts.flatMap((f, i) => (keep.has(i + 1) ? [{ claim: f.claim, sourceUrl: f.sourceUrl, from: 'brief' as const }] : [])),
     ...draft.facts.added.map((f) => ({ claim: f.claim, sourceUrl: f.sourceUrl, from: 'architect' as const })),
   ];
+  const keptBrief = brief.facts.map((_, i) => i + 1).filter((n) => keep.has(n));
   const charter: Charter = {
     id,
     briefId: brief.id,
@@ -27,15 +27,21 @@ export function assembleCharter(draft: CharterDraft, brief: Brief, meta: { creat
     glance: {
       title: brief.title,
       idea: brief.idea,
-      hook: held(brief.hook, draft.replace.hook),
-      borrowedTrick: held(brief.borrowedTrick, draft.replace.borrowedTrick),
-      format: held(brief.format, draft.replace.format),
+      hook: brief.hook,
+      borrowedTrick: brief.borrowedTrick,
+      format: brief.format,
       cta: brief.cta,
       facts,
+      factors: (brief.factors ?? []).map((f) => ({ ...f })),
       useOfPost: draft.glance.useOfPost,
       borrowed: draft.glance.borrowed,
       ours: draft.glance.ours,
+      carry: draft.glance.carry,
+      captionCarries: draft.glance.captionCarries,
       forTheMaker: brief.forTheMaker ?? '',
+      ourClaim: brief.ourClaim ?? '',
+      proof: brief.proof ? keptBrief.indexOf(brief.proof) + 1 : 0,
+      cover: brief.cover ?? '',
     },
     frames: draft.frames,
     direction: draft.direction,

@@ -4,11 +4,12 @@
  * The architect reads one brief and its inspiring post and writes the post's charter: the one
  * source of truth every later step works from (generator.md G13). The model submits a
  * CharterDraft through submit_charter; code assembles the Charter, copying the brief's idea,
- * hook, trick, format, CTA and facts into it word for word unless the draft replaced one (G11).
- * The change note says what was replaced and why; it is saved beside the charter, shown on
+ * hook, trick, format, CTA, working factors and facts into it word for word (G11). The architect
+ * may change only the facts (G29); it decides how each working factor is carried (G25, G31).
+ * The change note says what changed in the facts and why; it is saved beside the charter, shown on
  * Lucas's grading page and never read by a later step (G15).
  */
-import type { CallStats, PoolCard, PostFormat, ToolCallLog } from '@/lib/wild-card/ideator/types';
+import type { CallStats, PoolCard, PostFormat, ToolCallLog, WorkingFactor } from '@/lib/wild-card/ideator/types';
 
 export const ARCHITECT_MODEL_DEFAULT = 'claude-opus-5-5';
 /** Requests in one architect call (pause_turn continuations count). */
@@ -22,11 +23,13 @@ export const ARCHITECT_MAX_TOKENS = 32_000;
 /** The prompt asks for about 15 words a line; a line over this many is rejected as a paragraph. */
 export const MAX_WORDS_PER_LINE = 25;
 export const MAX_FRAMES = 12;
-export const MAX_ELEMENTS_PER_FRAME = 6;
+/** Raised from 6 (G34): a comic panel or a layered composite can need more; the reviewer judges density against the original. */
+export const MAX_ELEMENTS_PER_FRAME = 12;
 export const MAX_LIST_LINES = 6;
 export const MAX_TEXT_ROLES = 6;
 export const MAX_LIMITS = 10;
-export const MAX_ASSETS = 12;
+/** A runaway guard only: G34 sets no picture count, and the per-post spend cap governs paid pictures. */
+export const MAX_ASSETS = 30;
 export const MAX_CHECKS_PER_GROUP = 5;
 export const MAX_ADDED_FACTS = 3;
 export const CHECK_PREFIX = 'Passes when ';
@@ -38,10 +41,13 @@ export type JobTag = (typeof JOB_TAGS)[number];
 /** What an element is made of. Words are written by the writing node; the rest come from assets or the composer. */
 export const ELEMENT_KINDS = ['words', 'picture', 'mark', 'shape', 'motion', 'sound'] as const;
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
+/** The kinds a photo or carousel uses; the charter tool offers only these (motion and sound stay for old charters). */
+export const STILL_ELEMENT_KINDS = ['words', 'picture', 'mark', 'shape'] as const satisfies readonly ElementKind[];
 
 /**
- * Where a words element's words come from: 'hook' = the charter's hook, verbatim; 'write' = the
- * writing node writes them from `says` within `room`. Null for every other kind.
+ * Where a words element's words come from: 'hook' = one part of the charter's hook, verbatim, on
+ * frame 1 only (G44); 'write' = the writing node writes them from `says` within `room`. Null for
+ * every other kind.
  */
 export const WORDS_SOURCES = ['hook', 'write'] as const;
 export type WordsSource = (typeof WORDS_SOURCES)[number];
@@ -49,8 +55,8 @@ export type WordsSource = (typeof WORDS_SOURCES)[number];
 export const LIMIT_KINDS = ['code', 'check'] as const;
 export type LimitKind = (typeof LIMIT_KINDS)[number];
 
-/** The brief fields the architect may replace (G11), each only with a reason in the change note. */
-export const REPLACEABLE = ['hook', 'borrowed_trick', 'format', 'facts'] as const;
+/** What the architect may change in the brief: only the facts (G29), with a reason in the change note. */
+export const REPLACEABLE = ['facts'] as const;
 export type Replaceable = (typeof REPLACEABLE)[number];
 
 /** The asset-row tool for a series' or the page's durable asset, used as its look note defines it. */
@@ -95,13 +101,30 @@ export interface LimitLine {
   kind: LimitKind;
 }
 
+/** The capability ids whose rows the composer draws in the frame's HTML: they never miss, so they take no fallback make. */
+export const COMPOSER_TOOLS = ['feed-slides', 'wild-card-frame-kit'] as const;
+
+/** At most this many fallback makes per asset row (G32). */
+export const MAX_FALLBACK_MAKES = 2;
+
+/** Another way to make a row's asset (G32), written like a row: a tool that makes a file, and its how. */
+export interface FallbackMake {
+  tool: string;
+  how: string;
+}
+
 export interface AssetRow {
   /** An element name from Frame by frame. */
   element: string;
   /** A capability name, or DURABLE_ASSET_TOOL. */
   tool: string;
-  /** The query, prompt or path that gets it. */
+  /** The query, prompt or path that gets it. A critter row names the critter here; each frame's element line gives its pose. */
   how: string;
+  /** A blended picture (G34): the element names or bank refs it is made from; [] otherwise. */
+  inputs: string[];
+  /** G32: other makes that do the same job, tried in order when the row's own make finds nothing; [] when none would (absent on old charters). */
+  fallbackMakes?: FallbackMake[];
+  /** What the composer draws in the asset's place when every make misses. */
   fallback: string;
   usableWhen: string;
   /** Materials and rights: why it's OK to show (IDEA row 30). */
@@ -116,13 +139,17 @@ export interface ChangeNoteEntry {
   why: string;
 }
 
+/** How our post carries one working factor (G19, G31). */
+export interface Carry {
+  /** 1-based number of the factor in glance.factors. */
+  factor: number;
+  /** One line: how our post carries it. */
+  how: string;
+  /** Ids from the materials card (materials.ts) that carry it, from any of our looks; [] when none is needed. */
+  materials: string[];
+}
+
 export interface CharterDraft {
-  /** null keeps the brief's. */
-  replace: {
-    hook: string | null;
-    borrowedTrick: string | null;
-    format: PostFormat | null;
-  };
   facts: {
     /** 1-based numbers of the brief's facts this post uses. */
     keep: number[];
@@ -134,12 +161,16 @@ export interface CharterDraft {
     useOfPost: string[];
     borrowed: string[];
     ours: string[];
+    /** One per working factor the brief keeps or translates, none for a factor it leaves. */
+    carry: Carry[];
+    /** What the caption carries that the post doesn't (G21, gap B): context, sources, statistics, commentary. Never its words. */
+    captionCarries: string[];
   };
   frames: { usesPost: string; frames: Frame[] };
   direction: {
     usesPost: string;
-    /** A look id from the house looks. */
-    look: string;
+    /** The house looks this post draws from, by id (G31); at least one. */
+    looks: string[];
     color: string[];
     space: string[];
     text: TextRole[];
@@ -151,21 +182,14 @@ export interface CharterDraft {
   checks: {
     usesPost: string;
     weakSpots: string[];
-    trick: string[];
     facts: string[];
     landing: string[];
   };
-  /** One entry per replaced field or changed fact set; empty when the charter keeps the brief whole. */
+  /** One entry when the fact set changed; empty when the charter keeps the brief's facts whole. */
   changeNote: ChangeNoteEntry[];
 }
 
 // ---------- what code assembles ----------
-
-/** A brief field as the charter holds it: the brief's words, or the architect's replacement. */
-export interface Held<T> {
-  value: T;
-  replaced: boolean;
-}
 
 export interface CharterFact {
   claim: string;
@@ -186,17 +210,28 @@ export interface Charter {
     title: string;
     /** The brief's idea, verbatim. */
     idea: string;
-    hook: Held<string>;
-    borrowedTrick: Held<string>;
-    format: Held<PostFormat>;
+    /** The brief's hook, borrowed trick and format, verbatim (G29). */
+    hook: string;
+    borrowedTrick: string;
+    format: PostFormat;
     /** The brief's CTA, verbatim. */
     cta: string;
     facts: CharterFact[];
+    /** The brief's working factors, verbatim, strongest first. */
+    factors: WorkingFactor[];
     useOfPost: string[];
     borrowed: string[];
     ours: string[];
+    carry: Carry[];
+    captionCarries: string[];
     /** The brief's notes for the maker, verbatim ('' when none). */
     forTheMaker: string;
+    /** The brief's claim, verbatim; '' when the post claims nothing (G48). */
+    ourClaim: string;
+    /** The number of the charter fact holding the study that proves the claim; 0 when there is none (G48). */
+    proof: number;
+    /** What meets the eye first on the inspiring post's cover and on ours, as the brief named it (G49). */
+    cover: string;
   };
   /** 2. Frame by frame (the purpose map). */
   frames: CharterDraft['frames'];

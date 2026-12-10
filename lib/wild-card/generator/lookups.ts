@@ -19,6 +19,7 @@ import { logoFor, missingLogos } from '@/lib/social-hub/logo-bank';
 import { clampLimit } from '@/lib/wild-card/ideator/lookups';
 import { errorText, type ClientToolResult } from '@/lib/wild-card/ideator/loop';
 
+import { bannedRecognized, readRecognizedBank } from './recognized';
 import type { ArchitectSources } from './types';
 
 export { clampLimit };
@@ -152,10 +153,17 @@ export function cutoutRows(query: string, limit: number, root: string = process.
   return rankByQuery([...people, ...objects], (r) => `${r.title} ${r.detail}`, query, limit);
 }
 
-export const LIVE_BANKS = ['logos', 'cutouts', 'photos'] as const;
+/** Recognized images we already hold (G32): a fallback names one we have before one we'd have to find. Banned templates never show. */
+export async function recognizedRows(query: string, limit: number, root: string = process.cwd()): Promise<BankRow[]> {
+  const held = (await readRecognizedBank(root)).filter((r) => !bannedRecognized(r.name));
+  const rows = held.map((r) => ({ title: r.name, detail: `recognized image we hold${r.fromPost ? `, first found for ${r.fromPost}` : ''}`, ref: r.slug }));
+  return rankByQuery(rows, (r) => `${r.title} ${r.detail}`, query, limit);
+}
+
+export const LIVE_BANKS = ['logos', 'cutouts', 'photos', 'recognized'] as const;
 
 /**
- * The live banks. logos and cutouts read local manifests. photos asks the photo bank's reader for
+ * The live banks. logos and cutouts read local manifests, recognized the recognized images we hold. photos asks the photo bank's reader for
  * cleared scene photos by tag (SELECT only, wrapped in selectOnly); it answers only while the bank is
  * switched on as a finder source, and says so when it isn't. `query` defaults to the hub's read helper.
  */
@@ -173,6 +181,7 @@ export function liveArchitectSources(o: { query?: Query; root?: string } = {}): 
     async bankLookup(bank, query, limit) {
       if (bank === 'logos') return logoRows(query, limit);
       if (bank === 'cutouts') return cutoutRows(query, limit, root);
+      if (bank === 'recognized') return recognizedRows(query, limit, root);
       if (bank === 'photos') {
         const r = await photoReader();
         if ((await r.mode()) === 'off') throw new Error('the photo bank is switched off as a finder source, so it serves no photos today');

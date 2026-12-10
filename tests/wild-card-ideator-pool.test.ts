@@ -436,6 +436,7 @@ function idea(n: number, over: Partial<Idea> = {}): Idea {
     hook: 'You do this every day',
     cta: 'Save it',
     facts: ['A fact'],
+    factors: [],
     whyItWorks: 'It names a habit.',
     ...over,
   };
@@ -459,6 +460,10 @@ function night(withBrief: boolean): IdeatorNight {
       facts: [{ claim: 'Context windows are finite', sourceUrl: 'https://example.com/fact' }],
       droppedFacts: [{ claim: 'A shaky number', why: 'no source' }],
       forTheMaker: '',
+      ourClaim: '',
+      proof: 0,
+      cover: '',
+      factors: [],
       stands: true,
     },
     calls: [{ name: 'web_search', input: { query: 'context window' }, ok: true, note: '5 results' }],

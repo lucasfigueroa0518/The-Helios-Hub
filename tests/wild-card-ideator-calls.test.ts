@@ -12,12 +12,14 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { critique } from '@/lib/wild-card/ideator/critic';
 import { lastTurnNote, runToolLoop, SEARCHES_USED_NOTE, StepError, type ToolLoopOptions } from '@/lib/wild-card/ideator/loop';
-import { hubRowLine, makeClientTools } from '@/lib/wild-card/ideator/lookups';
+import sharp from 'sharp';
+
+import { downscaleImage, hubRowLine, makeClientTools } from '@/lib/wild-card/ideator/lookups';
 import { capabilityNames, ruleKeys, webSearchTool } from '@/lib/wild-card/ideator/prompts';
 import { runIdeator } from '@/lib/wild-card/ideator/run';
-import { poolIdsFromUser, stubIdeatorCreate, stubIdeatorSources } from '@/lib/wild-card/ideator/stub';
-import { MAX_OPEN_CARDS, type Idea, type IdeatorOptions, type IdeatorSources, type PoolCard } from '@/lib/wild-card/ideator/types';
-import { validateBrief, validateCritic, validateIdeas } from '@/lib/wild-card/ideator/validate';
+import { poolIdsFromUser, stubFactorsInput, stubIdeatorCreate, stubIdeatorSources } from '@/lib/wild-card/ideator/stub';
+import { CARD_IMAGE_MAX_EDGE, MAX_IMAGES_PER_CARD, MAX_OPEN_CARDS, type Idea, type IdeatorOptions, type IdeatorSources, type PoolCard } from '@/lib/wild-card/ideator/types';
+import { parseFactors, validateBrief, validateCritic, validateIdeas } from '@/lib/wild-card/ideator/validate';
 import { claudeCostUsd, createSpendTally, SpendCapError, WEB_SEARCH_USD, type MessagesCreate } from '@/lib/wild-card/trend/llm';
 import type { Post } from '@/lib/wild-card/trend/types';
 
@@ -194,6 +196,9 @@ test('runIdeator: a full stubbed night brainstorms, critiques and writes a brief
   assert.equal(night.brief?.cardPostId, 'ig:A');
   assert.equal(night.brief?.stands, true);
   assert.equal(night.brief?.facts.length, 1);
+  assert.deepEqual(night.brief?.factors.map((f) => f.treatment), ['keep', 'translate', 'leave']);
+  assert.equal(night.brief?.factors[1]!.recognized, 'Distracted boyfriend');
+  assert.ok(night.brainstorm?.ideas.every((i) => i.factors.length === 3));
   assert.equal(night.searches, 1);
   assert.equal(rec.requests.length, 4); // brainstorm ×2, critic, brief
   // Opus only on the idea being made: the brief. The brainstorm and the critic stay on Sonnet.
@@ -344,6 +349,20 @@ test('loop: assistant content (thinking included) goes back unchanged and earlie
   assert.equal(results[0]!.tool_use_id, 't1');
 });
 
+test('loop: the submit check sees every link the searches returned so far (G48)', async () => {
+  let seen: string[] = [];
+  const s = scripted([msg([...search('srv_1'), echo('t1')], 'tool_use', 1), msg([submit('t2', 'good')], 'tool_use')]);
+  await runToolLoop(
+    loopOptions(s.create, {
+      validateSubmit: (_input, searched) => {
+        seen = [...searched];
+        return { ok: true, value: 'good' };
+      },
+    }),
+  );
+  assert.deepEqual(seen, ['https://example.com']);
+});
+
 test('loop: once the searches are used up, a note follows the tool results', async () => {
   const s = scripted([msg([...search('srv_1'), echo('t1')], 'tool_use', 1), msg([...search('srv_2'), echo('t2')], 'tool_use', 1), msg([submit('t3', 'good')], 'tool_use')]);
   await runToolLoop(loopOptions(s.create, { searchBudget: 2 }));
@@ -488,10 +507,11 @@ function stubIdeasInput(n = 3, card = 'ig:A') {
       source_urls: ['https://example.com/a'],
       format: 'carousel',
       tools: [TOOL],
-      hook: 'Hook',
+      hook: ['Hook'],
       cta: 'Save it',
       facts: ['A fact', '  '],
       why_it_works: 'Because.',
+      factors: card ? stubFactorsInput() : [],
     })),
   };
 }
@@ -521,30 +541,149 @@ test('validateBrief: title length, fact links, required fields, id', () => {
     format: 'photo',
     tools: [TOOL],
     borrowed_trick: 'x',
-    hook: 'h',
+    cover: 'Theirs: the product as it is. Ours: our subject as it is.',
+    hook: ['h'],
     cta: 'c',
     facts: [{ claim: 'c1', source_url: 'https://example.com/1' }],
     dropped_facts: [{ claim: 'd1', why: 'no source' }],
     for_the_maker: '',
+    factors: stubFactorsInput(),
     stands: true,
   };
   const ok = validateBrief(input, { night: NIGHT, seed: null, idea });
   assert.ok(ok.ok && ok.value.id === `${NIGHT}-idea-1` && ok.value.cardPostId === 'ig:A');
+  assert.equal(ok.value.factors.length, 3);
+  const noFactors = validateBrief({ ...input, factors: [] }, { night: NIGHT, seed: null, idea, slides: 3 });
+  assert.ok(!noFactors.ok && noFactors.errors.some((e) => /0 factors/.test(e)));
   const long = validateBrief({ ...input, title: 'one two three four five six seven eight nine ten eleven twelve thirteen' }, { night: NIGHT, seed: null, idea });
   assert.ok(!long.ok && /13 words/.test(long.errors[0]!));
   const badFact = validateBrief({ ...input, facts: [{ claim: 'c', source_url: 'example.com' }] }, { night: NIGHT, seed: null, idea });
   assert.ok(!badFact.ok && /source_url/.test(badFact.errors[0]!));
-  const noTools = validateBrief({ ...input, tools: [], hook: ' ' }, { night: NIGHT, seed: null, idea });
-  assert.ok(!noTools.ok && noTools.errors.some((e) => /tools is empty/.test(e)) && noTools.errors.some((e) => /hook is empty/.test(e)));
+  const noTools = validateBrief({ ...input, tools: [], hook: [' '] }, { night: NIGHT, seed: null, idea });
+  assert.ok(!noTools.ok && noTools.errors.some((e) => /tools is empty/.test(e)) && noTools.errors.some((e) => /hook has an empty part/.test(e)));
+  // The hook is every word on the first frame (G44): parts kept one per line; none when it has no words; never a bare string.
+  const parts = validateBrief({ ...input, hook: ['Top line', '  Bottom   line '] }, { night: NIGHT, seed: null, idea });
+  assert.ok(parts.ok && parts.value.hook === 'Top line\nBottom line');
+  const wordless = validateBrief({ ...input, hook: [] }, { night: NIGHT, seed: null, idea });
+  assert.ok(wordless.ok && wordless.value.hook === '');
+  const asText = validateBrief({ ...input, hook: 'h' }, { night: NIGHT, seed: null, idea });
+  assert.ok(!asText.ok && asText.errors.some((e) => /hook must be a list/.test(e)));
   const prose = validateBrief({ ...input, idea: 'What it says' }, { night: NIGHT, seed: null, idea });
   assert.ok(!prose.ok && prose.errors.some((e) => /"Point:"/.test(e)) && prose.errors.some((e) => /"Stance:"/.test(e)));
 });
 
+test('validateBrief: a claim is proved by a study its own searches returned; a brief with a card names its cover (G48, G49)', () => {
+  const idea = (validateIdeas(stubIdeasInput(), { poolIds: new Set(['ig:A']), seeded: false }) as { ok: true; value: Idea[] }).value[0]!;
+  const input = {
+    title: 'A plain title',
+    idea: 'Point: p\nWe say, in order:\n- a\nStance: s',
+    format: 'photo',
+    tools: [TOOL],
+    borrowed_trick: 'x',
+    cover: 'Theirs: the product as it is. Ours: our subject as it is.',
+    hook: ['h'],
+    cta: 'c',
+    facts: [{ claim: 'c1', source_url: 'https://example.com/1' }],
+    dropped_facts: [],
+    for_the_maker: '',
+    factors: stubFactorsInput(),
+    stands: true,
+  };
+  const at = { night: NIGHT, seed: null, idea };
+  const plain = validateBrief({ ...input, our_claim: '', proof: 0 }, at);
+  assert.ok(plain.ok && plain.value.ourClaim === '' && plain.value.proof === 0 && plain.value.cover === input.cover);
+  const study = { claim: 'A 2024 university study found x', source_url: 'https://www.example.org/study/?utm_source=feed' };
+  const claimed = { ...input, facts: [...input.facts, study], our_claim: 'x helps', proof: 2 };
+  const proved = validateBrief(claimed, { ...at, searched: new Set(['https://example.org/study']) });
+  assert.ok(proved.ok && proved.value.ourClaim === 'x helps' && proved.value.proof === 2, 'the same page, whatever its www, slash or tracking tags');
+  const unsearched = validateBrief(claimed, { ...at, searched: new Set(['https://example.org/other']) });
+  assert.ok(!unsearched.ok && unsearched.errors.some((e) => /none of your web searches returned/.test(e)));
+  assert.ok(!validateBrief(claimed, at).ok, 'no searches, no proof');
+  const unproved = validateBrief({ ...claimed, proof: 0 }, at);
+  assert.ok(unproved.ok && unproved.value.ourClaim === 'x helps' && unproved.value.proof === 0 && unproved.value.stands, 'no study fits: the claim stands without one, never forced (G56)');
+  const noClaim = validateBrief({ ...input, proof: 1 }, at);
+  assert.ok(!noClaim.ok && noClaim.errors.some((e) => /our_claim is empty/.test(e)));
+  const past = validateBrief({ ...claimed, proof: 3 }, at);
+  assert.ok(!past.ok && past.errors.some((e) => /has 2 facts/.test(e)));
+  const half = validateBrief({ ...claimed, proof: 1.5 }, at);
+  assert.ok(!half.ok && half.errors.some((e) => /not a whole number/.test(e)));
+  const noCover = validateBrief({ ...input, cover: '' }, at);
+  assert.ok(!noCover.ok && noCover.errors.some((e) => /cover is empty/.test(e)));
+});
+
+// ---------- working factors ----------
+
+function factor(over: Record<string, unknown> = {}) {
+  return { what: 'The punchline lands on the last slide', effect: 'You swipe to the end to get it', slide: 2, treatment: 'keep', why_leave: '', recognized: '', ...over };
+}
+
+function factorErrors(v: unknown, a: { hasCard: boolean; slides: number | null } = { hasCard: true, slides: 5 }) {
+  const errors: string[] = [];
+  const value = parseFactors(v, a, '', errors);
+  return { errors, value };
+}
+
+test('parseFactors: snake_case maps to camelCase and a good list passes', () => {
+  const { errors, value } = factorErrors([factor(), factor({ treatment: 'leave', why_leave: 'Their face is theirs', slide: 0 }), factor({ treatment: 'translate', recognized: 'Drake meme' })]);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(value[1], { what: 'The punchline lands on the last slide', effect: 'You swipe to the end to get it', slide: 0, treatment: 'leave', whyLeave: 'Their face is theirs', recognized: '' });
+  assert.equal(value[2]!.recognized, 'Drake meme');
+  assert.deepEqual(factorErrors([], { hasCard: false, slides: null }).errors, []);
+});
+
+test('parseFactors: one failure per rule', () => {
+  const has = (v: unknown, re: RegExp, a?: { hasCard: boolean; slides: number | null }) => {
+    const { errors } = factorErrors(v, a);
+    assert.ok(errors.some((e) => re.test(e)), `${re} not in ${JSON.stringify(errors)}`);
+  };
+  has(undefined, /factors is missing/);
+  has([factor()], /1 factors; name 2 to 4/);
+  has([factor(), factor(), factor(), factor(), factor()], /5 factors; name 2 to 4/);
+  has([factor(), factor()], /no inspiring post; send an empty list/, { hasCard: false, slides: null });
+  has([factor({ treatment: 'leave', why_leave: 'a' }), factor({ treatment: 'leave', why_leave: 'b' })], /every factor is leave/);
+  has([factor(), factor({ treatment: 'leave' })], /why_leave needs one line/);
+  has([factor(), factor({ why_leave: 'not ours' })], /why_leave is set on a factor we keep/);
+  has([factor(), factor({ treatment: 'leave', why_leave: 'x', recognized: 'Drake meme' })], /recognized must be empty/);
+  has([factor(), factor({ slide: 6 })], /slide 6 is past the post's last slide \(5\)/);
+  has([factor(), factor({ slide: 1.5 })], /slide 1.5 is not a whole number/);
+  has([factor(), factor({ slide: -1 })], /slide -1 is not a whole number/);
+  has([factor(), factor({ what: ' ' })], /what is empty/);
+  has([factor(), factor({ effect: Array.from({ length: 26 }, () => 'word').join(' ') })], /effect has 26 words/);
+  has([factor(), factor({ treatment: 'borrow' })], /treatment "borrow" is not one of/);
+  // an unknown slide count skips only the upper bound
+  assert.deepEqual(factorErrors([factor(), factor({ slide: 40 })], { hasCard: true, slides: null }).errors, []);
+});
+
+test('validateIdeas: factors are checked against the card; a seeded idea has none', () => {
+  const pool = new Set(['ig:A']);
+  const missing = stubIdeasInput();
+  delete (missing.ideas[0] as Record<string, unknown>).factors;
+  const m = validateIdeas(missing, { poolIds: pool, seeded: false });
+  assert.ok(!m.ok && m.errors.some((e) => /idea 1: factors is missing/.test(e)));
+  const far = stubIdeasInput();
+  (far.ideas[0]!.factors[1] as Record<string, unknown>).slide = 4;
+  const short = validateIdeas(far, { poolIds: pool, seeded: false, slides: new Map([['ig:A', 3]]) });
+  assert.ok(!short.ok && short.errors.some((e) => /idea 1: factor 2: slide 4 is past the post's last slide \(3\)/.test(e)), JSON.stringify(short));
+  const seeded = validateIdeas(stubIdeasInput(3, ''), { poolIds: new Set(), seeded: true });
+  assert.ok(seeded.ok && seeded.value.every((i) => i.factors.length === 0));
+});
+
+test('downscaleImage: a big slide comes back within CARD_IMAGE_MAX_EDGE; small or unreadable bytes pass unchanged', async () => {
+  const big = new Uint8Array(await sharp({ create: { width: 3000, height: 1500, channels: 3, background: { r: 200, g: 120, b: 40 } } }).png().toBuffer());
+  const out = await downscaleImage(big);
+  const meta = await sharp(Buffer.from(out)).metadata();
+  assert.equal(Math.max(meta.width ?? 0, meta.height ?? 0), CARD_IMAGE_MAX_EDGE);
+  assert.equal(meta.format, 'jpeg');
+  const small = new Uint8Array(await sharp({ create: { width: 40, height: 20, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer());
+  assert.equal(await downscaleImage(small), small);
+  assert.equal(await downscaleImage(PNG), PNG);
+});
+
 // ---------- client tools ----------
 
-test('open_card: whole card + up to 4 images from rootDir/runDir; unknown id and the open limit are errors', async () => {
+test('open_card: whole card + every slide up to MAX_IMAGES_PER_CARD from rootDir/runDir; unknown id and the open limit are errors', async () => {
   const read: string[] = [];
-  const files = ['a-0.png', 'a-1.png', 'bad.png', 'a-3.png', 'a-4.png'];
+  const files = ['a-0.png', 'a-1.png', 'bad.png', ...Array.from({ length: MAX_IMAGES_PER_CARD }, (_, i) => `a-${i + 3}.png`)];
   const pool = ['ig:A', 'ig:B', 'ig:C', 'ig:D', 'ig:E', 'ig:F'].map((id) => poolCard(id, id === 'ig:A' ? files : [`${id}.png`]));
   const tools = makeClientTools({
     pool,
@@ -562,8 +701,8 @@ test('open_card: whole card + up to 4 images from rootDir/runDir; unknown id and
   assert.equal(content[0]!.type, 'text');
   assert.match(String(content[0]!.text), /Card ig:A[\s\S]*Borrow, how:[\s\S]*Caption: You have been using ChatGPT wrong/);
   assert.match(String(content[0]!.text), /Image 3 of the post could not be read/);
-  assert.equal(content.filter((b) => b.type === 'image').length, 3);
-  assert.deepEqual(read, files.slice(0, 4).map((f) => path.join('/repo', 'runs/ig:A', f)));
+  assert.equal(content.filter((b) => b.type === 'image').length, MAX_IMAGES_PER_CARD - 1);
+  assert.deepEqual(read, files.slice(0, MAX_IMAGES_PER_CARD).map((f) => path.join('/repo', 'runs/ig:A', f)));
 
   const unknown = await tools.run('open_card', { post_id: 'ig:NOPE' });
   assert.equal(unknown.isError, true);

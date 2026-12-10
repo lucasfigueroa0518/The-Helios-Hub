@@ -11,6 +11,10 @@
  *   npx tsx scripts/wild_card_inspiration_lab.ts --cap-usd 6            live (all runs at once), needs Lucas's go-ahead
  *   npx tsx scripts/wild_card_inspiration_lab.ts --render-only --out <lab dir>
  *
+ * --cards <file> adds held-out cards (a JSON array of pool cards kept outside the store; never written back).
+ * --only <postIds> (comma-separated) runs just those cards: from the pool, or from the card archive
+ * when they have left it (used or retired), so a past lab's cards can be run again.
+ *
  * --with-night adds a night's own brief (default: the 12-04 night); with --rerun-night its card
  * gets a one-card run like the others instead. --full-pool adds one run over all the lab's cards
  * together, as a night would see them. --previous <lab dir> (plus --previous-reviews <json>,
@@ -48,6 +52,7 @@ const { values: args } = parseArgs({
     previous: { type: 'string' },
     'previous-reviews': { type: 'string' },
     only: { type: 'string' },
+    cards: { type: 'string' },
     concurrency: { type: 'string', default: '12' },
     searches: { type: 'string', default: String(WEB_SEARCHES_PER_NIGHT) },
     model: { type: 'string', default: IDEATOR_MODEL_DEFAULT },
@@ -97,9 +102,21 @@ async function main(): Promise<void> {
   const nightJson = withNight ? await readJson<{ night: IdeatorNight; used: ArchivedCard | null }>(withNight) : null;
   const nightCard = nightJson?.used && (!only.size || only.has(nightJson.used.postId)) ? nightJson.used : null;
 
+  // --only may name cards that have left the pool: the archive's latest entry stands in.
+  // --cards adds held-out cards that live outside the store.
+  const held: PoolCard[] = args.cards ? JSON.parse(await readFile(path.resolve(args.cards), 'utf8')) : [];
+  const inPool = new Set(store.cardPool.map((c) => c.postId));
+  const fromArchive: PoolCard[] = [];
+  for (const id of only) {
+    if (inPool.has(id) || id === nightCard?.postId) continue;
+    const a = held.find((c) => c.postId === id) ?? [...archive].reverse().find((c) => c.postId === id);
+    if (a) fromArchive.push(a);
+    else log(`--only ${id}: not in the pool, the archive or --cards; skipped`);
+  }
   const cards: PoolCard[] = [
     ...(nightCard && args['rerun-night'] ? [nightCard] : []),
     ...store.cardPool.filter((c) => (!only.size || only.has(c.postId)) && c.postId !== nightCard?.postId),
+    ...fromArchive,
   ].sort((a, b) => b.strength - a.strength);
 
   const jobs: Job[] = [

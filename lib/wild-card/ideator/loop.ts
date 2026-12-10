@@ -44,7 +44,11 @@ export interface ToolLoopOptions<T> {
   firstUser: Anthropic.ContentBlockParam[];
   runClientTool(name: string, input: unknown): Promise<ClientToolResult>;
   submitTool: string;
-  validateSubmit(input: unknown): Check<T>;
+  /**
+   * May be async (the composer validates a submit by rendering it); the loop awaits it either way.
+   * `searched`: every link the conversation's web searches have returned so far.
+   */
+  validateSubmit(input: unknown, searched: ReadonlySet<string>): Check<T> | Promise<Check<T>>;
   searchBudget: number;
   maxTurns: number;
   maxTokens: number;
@@ -94,10 +98,11 @@ export function recordUsage(stats: CallStats, message: Anthropic.Message, tally?
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Log the server-side web searches of one response, with what came back. */
-function logServerTools(content: Anthropic.ContentBlock[], calls: ToolCallLog[]): void {
+/** Log the server-side web searches of one response, with what came back, and keep every link they returned. */
+function logServerTools(content: Anthropic.ContentBlock[], calls: ToolCallLog[], searched: Set<string>): void {
   const results = new Map<string, Anthropic.WebSearchToolResultBlock>();
   for (const b of content) if (b.type === 'web_search_tool_result') results.set(b.tool_use_id, b);
+  for (const r of results.values()) if (Array.isArray(r.content)) for (const hit of r.content) if (hit.url) searched.add(hit.url);
   for (const b of content) {
     if (b.type !== 'server_tool_use') continue;
     const r = results.get(b.id);
@@ -127,6 +132,7 @@ function buildRequest<T>(o: ToolLoopOptions<T>, messages: Anthropic.MessageParam
 export async function runToolLoop<T>(o: ToolLoopOptions<T>): Promise<{ value: T; calls: ToolCallLog[]; stats: CallStats }> {
   const stats = emptyStats(o.model);
   const calls: ToolCallLog[] = [];
+  const searched = new Set<string>();
   const messages: Anthropic.MessageParam[] = [{ role: 'user', content: o.firstUser }];
   let invalidSubmits = 0;
   // Once the searches are spent, the call gets two more requests at most: one to finish, one to submit.
@@ -137,7 +143,7 @@ export async function runToolLoop<T>(o: ToolLoopOptions<T>): Promise<{ value: T;
       assertUnderCap(o.tally, o.capUsd, o.label);
       const message = await o.create(buildRequest(o, messages));
       recordUsage(stats, message, o.tally);
-      logServerTools(message.content, calls);
+      logServerTools(message.content, calls, searched);
       const assistant: Anthropic.MessageParam = { role: 'assistant', content: message.content as Anthropic.ContentBlockParam[] };
 
       if (message.stop_reason === 'max_tokens') throw new Error('output cut off at max_tokens');
@@ -157,7 +163,7 @@ export async function runToolLoop<T>(o: ToolLoopOptions<T>): Promise<{ value: T;
       const results: Anthropic.ToolResultBlockParam[] = [];
       for (const use of toolUses) {
         if (use.name === o.submitTool) {
-          const check = o.validateSubmit(use.input);
+          const check = await o.validateSubmit(use.input, searched);
           if (check.ok) {
             calls.push({ name: use.name, input: use.input, ok: true, note: 'accepted' });
             return { value: check.value, calls, stats };

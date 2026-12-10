@@ -7,7 +7,7 @@ import { runToolLoop } from './loop';
 import { makeClientTools } from './lookups';
 import { buildBrainstormSystem, HUB_LOOKUP_TOOL, OPEN_CARD_TOOL, renderBrainstormUser, submitIdeasTool, webSearchTool } from './prompts';
 import { DONT_COPY_SHOWN, IDEATOR_MODEL_DEFAULT, MAX_BRAINSTORM_TURNS, type BrainstormResult, type Idea, type IdeatorOptions } from './types';
-import { validateIdeas } from './validate';
+import { cardSlides, validateIdeas } from './validate';
 
 export const BRAINSTORM_MAX_TOKENS = 32_000;
 
@@ -16,6 +16,8 @@ export async function brainstorm(o: IdeatorOptions & { searchBudget: number }): 
   const tools = [...(searchBudget > 0 ? [webSearchTool(searchBudget)] : []), OPEN_CARD_TOOL, HUB_LOOKUP_TOOL, submitIdeasTool()];
   const client = makeClientTools({ pool: o.pool, sources: o.sources, readImage: o.readImage, rootDir: o.rootDir ?? process.cwd() });
   const poolIds = new Set(o.pool.map((c) => c.postId));
+  // A factor's slide may not point past its card's last slide.
+  const slides = new Map(o.pool.map((c) => [c.postId, cardSlides(c)]));
   const user = renderBrainstormUser({
     poolLines: o.pool.map(indexLine),
     dontCopyLines: o.dontCopy.slice(0, DONT_COPY_SHOWN).map(indexLine),
@@ -30,7 +32,7 @@ export async function brainstorm(o: IdeatorOptions & { searchBudget: number }): 
     firstUser: [{ type: 'text', text: user }],
     runClientTool: client.run,
     submitTool: 'submit_ideas',
-    validateSubmit: (input) => validateIdeas(input, { poolIds, seeded: Boolean(o.seed) }),
+    validateSubmit: (input) => validateIdeas(input, { poolIds, seeded: Boolean(o.seed), slides }),
     searchBudget,
     maxTurns: MAX_BRAINSTORM_TURNS,
     maxTokens: BRAINSTORM_MAX_TOKENS,

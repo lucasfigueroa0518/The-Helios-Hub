@@ -8,7 +8,8 @@ import path from 'node:path';
 
 import { esc, imageHref, inlineJson } from '@/lib/wild-card/trend/html';
 
-import type { Idea, IdeatorNight, PoolCard } from './types';
+import { hookLine } from './hook';
+import type { Idea, IdeatorNight, PoolCard, WorkingFactor } from './types';
 
 /** The last lab's brief for the same card, and Lucas's verdict on it. */
 export interface LabPrevious {
@@ -56,9 +57,30 @@ function mediaHtml(card: PoolCard, pageDir: string): { slides: string; count: nu
   return { slides: slides.map((s, i) => `<div class="slide" data-n="${i + 1}">${s}</div>`).join(''), count: slides.length, thumb: thumb ? href(thumb) : '' };
 }
 
+const TREATMENT_LABEL: Record<WorkingFactor['treatment'], string> = { keep: 'Keep', translate: 'Translate', leave: 'Leave' };
+
+/**
+ * Why the inspiring post works, strongest first: each factor with its treatment, what it does for the
+ * viewer, the slide it shows on most (a button that turns the original's carousel to it), the
+ * recognized image it rests on and, for a leave, why. Old checkpoints have no factors.
+ */
+export function factorsHtml(factors: readonly WorkingFactor[] | undefined): string {
+  if (!factors?.length) return '<p class="muted">none named</p>';
+  return `<ol class="factors">${factors
+    .map(
+      (f) => `<li class="factor tr-${esc(f.treatment)}"><div class="f-top"><span class="tr">${TREATMENT_LABEL[f.treatment] ?? esc(f.treatment)}</span>${
+        f.slide ? `<button type="button" class="slide-link" data-slide="${f.slide}">slide ${f.slide}</button>` : '<span class="muted small">whole post</span>'
+      }</div>
+<div class="f-what">${esc(f.what)}</div><div class="f-effect muted">${esc(f.effect)}</div>${f.recognized ? `<div class="f-rec">Recognized image: <b>${esc(f.recognized)}</b></div>` : ''}${
+        f.treatment === 'leave' && f.whyLeave ? `<div class="f-why">Why we leave it: ${esc(f.whyLeave)}</div>` : ''
+      }</li>`,
+    )
+    .join('')}</ol>`;
+}
+
 function ideaBlock(idea: Idea, note: string): string {
-  return `<div class="pitch"><div class="pitch-hook">${esc(idea.hook)}</div>
-<dl><dt>Borrowed trick</dt><dd>${esc(idea.borrowedTrick)}</dd><dt>Says</dt><dd>${esc(idea.says)}</dd><dt>Format</dt><dd>${esc(idea.format)}</dd><dt>Critic</dt><dd>${esc(note)}</dd></dl></div>`;
+  return `<div class="pitch"><div class="pitch-hook">${esc(hookLine(idea.hook))}</div>
+<dl><dt>Borrowed trick</dt><dd>${esc(idea.borrowedTrick)}</dd><dt>Why it works</dt><dd>${factorsHtml(idea.factors)}</dd><dt>Says</dt><dd>${esc(idea.says)}</dd><dt>Format</dt><dd>${esc(idea.format)}</dd><dt>Critic</dt><dd>${esc(note)}</dd></dl></div>`;
 }
 
 function itemHtml(item: LabItem, i: number, pageDir: string): { html: string; thumb: string } {
@@ -83,12 +105,15 @@ function itemHtml(item: LabItem, i: number, pageDir: string): { html: string; th
     ? `<section class="block brief">
   <div class="eyebrow">The brief · ${esc(b.format)} · ${esc(item.origin)}</div>
   <h2>${esc(b.title)}</h2>
-  <div class="hook-label">Hook, the first words on screen</div>
-  <div class="hook">${esc(b.hook)}</div>
+  <div class="hook-label">Hook, every word on the first frame</div>
+  <div class="hook">${esc(hookLine(b.hook))}</div>
   <dl class="grid">
     <dt>What it says</dt><dd>${para(b.idea)}</dd>
     <dt>Borrowed trick</dt><dd>${esc(b.borrowedTrick)}</dd>
+    <dt>Why the post works</dt><dd>${factorsHtml(b.factors)}</dd>
     <dt>CTA</dt><dd>${esc(b.cta)}</dd>
+    ${b.ourClaim ? `<dt>Our claim</dt><dd>${esc(b.ourClaim)}${b.facts[b.proof - 1] ? `<br><span class="muted">Proof: ${esc(b.facts[b.proof - 1].claim)}</span>` : ''}</dd>` : ''}
+    ${b.cover ? `<dt>Cover</dt><dd>${esc(b.cover)}</dd>` : ''}
     <dt>Tools</dt><dd>${esc(b.tools.join(', '))}</dd>
   </dl>
   <details><summary>Facts (${b.facts.length} kept, ${b.droppedFacts.length} dropped)</summary>
@@ -135,7 +160,7 @@ function itemHtml(item: LabItem, i: number, pageDir: string): { html: string; th
 
   const prev = item.previous
     ? `<section class="block prev"><details><summary>Last version${item.previous.verdict ? ` · you said: ${esc(item.previous.verdict)}` : ''}</summary>
-  <div class="pitch-hook">${esc(item.previous.hook)}</div><p><b>${esc(item.previous.title)}</b></p>${para(item.previous.idea)}
+  <div class="pitch-hook">${esc(hookLine(item.previous.hook))}</div><p><b>${esc(item.previous.title)}</b></p>${para(item.previous.idea)}
   ${item.previous.note ? `<p class="muted">Your note: ${esc(item.previous.note)}</p>` : ''}</details></section>`
     : '';
 
@@ -185,6 +210,11 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}details[open] summ
 .verdicts{display:flex;gap:8px;flex-wrap:wrap}.verdicts button{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px}
 .verdicts button[aria-checked=true][data-v=right]{background:var(--ok-soft);border-color:var(--ok)}.verdicts button[aria-checked=true][data-v=partly]{background:var(--mid-soft);border-color:var(--mid)}.verdicts button[aria-checked=true][data-v=wrong]{background:var(--bad-soft);border-color:var(--bad)}
 label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}textarea{font:inherit;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;resize:vertical}
+.factors{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}.factor{padding-left:2px}
+.f-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tr{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:0 6px;background:var(--sunk)}
+.tr-keep .tr{background:var(--ok-soft);color:var(--ok)}.tr-translate .tr{background:var(--accent-soft);color:var(--accent)}.tr-leave .tr{background:var(--sunk);color:var(--muted)}.tr-leave .f-what{color:var(--muted)}
+.slide-link{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:0 8px;font-size:12px}.slide-link:hover{border-color:var(--muted)}
+.f-what{font-weight:600}.f-effect,.f-rec,.f-why{font-size:13.5px}.f-why{color:var(--muted);font-style:italic}
 .pitch{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.pitch-hook{font-weight:650;margin-bottom:6px}.pitch dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 12px;margin:0;font-size:14px}.pitch dt{color:var(--muted)}.pitch dd{margin:0}
 nav.foot{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 #summary{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:24px}
@@ -228,6 +258,11 @@ function asText() {
     return [(i + 1) + '. ' + el.dataset.title + ' (' + el.dataset.id + ', ' + el.dataset.handle + ')', 'Verdict: ' + (WORD[r.verdict] || 'not reviewed'), 'How it was used: ' + (r.how || ''), 'Right way: ' + (r.right || ''), ''].join('\\n');
   })).join('\\n');
 }
+// a factor's slide button turns the original's carousel to that slide
+document.querySelectorAll('.slide-link').forEach((b) => b.addEventListener('click', () => {
+  const box = b.closest('.item').querySelector('.slides'); const cell = box && box.children[Number(b.dataset.slide) - 1];
+  if (cell) { box.scrollTo({ left: cell.offsetLeft - box.offsetLeft, behavior: 'smooth' }); box.scrollIntoView({ block: 'nearest' }); }
+}));
 thumbs.forEach((t, i) => t.addEventListener('click', () => show(i)));
 document.getElementById('prev').addEventListener('click', () => show(cur - 1));
 document.getElementById('next').addEventListener('click', () => show(cur + 1));
