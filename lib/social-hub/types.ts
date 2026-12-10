@@ -110,6 +110,8 @@ export type HubPost = {
   nyDate: string | null;
   slot: { id: string; label: string } | null;
   permalink: string | null;
+  /** Comment replies waiting for a tap (lib/comments); set on page load, absent when none. */
+  repliesWaiting?: number;
   /** The vertical's own workshop page. */
   pipelineHref: string;
   media: HubMedia;

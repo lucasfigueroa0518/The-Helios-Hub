@@ -145,7 +145,7 @@ export type BoardColumn = {
 };
 
 /** What the board reads of a post: enough to show its slot's status (the page passes slim copies to the client). */
-export type BoardPost = Pick<HubPost, 'id' | 'vertical' | 'nyDate' | 'slot' | 'status'> & {
+export type BoardPost = Pick<HubPost, 'id' | 'vertical' | 'nyDate' | 'slot' | 'status' | 'repliesWaiting'> & {
   approval: Pick<HubPost['approval'], 'required' | 'approvedAt'>;
   /** When the booking posts; the details say so when it is later than the slot's drift (spec §Backend, feed spacing). */
   publishAt?: string | null;
