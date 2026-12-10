@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 import { WhMenu } from '@/app/seo/wh-menu';
@@ -155,7 +155,12 @@ function PanelTabs({
   );
 }
 
-export function TrafficPerformance() {
+/**
+ * `initialSummary`: the default view (7 days, production, no filters), started on the server with the page so the
+ * first numbers don't wait for hydration and then a fetch. Null (or a failure) falls back to the usual fetch.
+ */
+export function TrafficPerformance({ initialSummary }: { initialSummary?: Promise<TrafficSummaryResponse | null> } = {}) {
+  const initialSummaryRef = useRef(initialSummary);
   const [period, setPeriod] = useState<TrafficPeriod>('7d');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -228,7 +233,11 @@ export function TrafficPerformance() {
     if (!rangeReady) return;
     let cancelled = false;
     setLoading(true);
-    void requestJson<TrafficSummaryResponse>(`/api/traffic/summary?${query.toString()}`)
+    // The first run is always the default view, which the server already started.
+    const first = initialSummaryRef.current;
+    initialSummaryRef.current = undefined;
+    const url = `/api/traffic/summary?${query.toString()}`;
+    void (first ? first.then((data) => data ?? requestJson<TrafficSummaryResponse>(url)) : requestJson<TrafficSummaryResponse>(url))
       .then((data) => {
         if (cancelled) return;
         setSummary(data);
