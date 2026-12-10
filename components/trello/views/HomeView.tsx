@@ -21,8 +21,10 @@ import type { UserProfile } from "@/lib/trello/types";
 import { cn } from "@/lib/trello/utils";
 import { heliosEnter } from "@/lib/trello/motion";
 import { Plus, Settings, Star } from "lucide-react";
-import { NewWorkspaceDialog } from "@/components/trello/shell/NewWorkspaceDialog";
-import { WorkspaceSettingsDialog } from "@/components/trello/shell/WorkspaceSettingsDialog";
+import dynamic from "next/dynamic";
+// Both dialogs open on a click only: their own chunks, prefetched when idle (PageClient).
+const NewWorkspaceDialog = dynamic(() => import("@/components/trello/shell/NewWorkspaceDialog").then((m) => m.NewWorkspaceDialog));
+const WorkspaceSettingsDialog = dynamic(() => import("@/components/trello/shell/WorkspaceSettingsDialog").then((m) => m.WorkspaceSettingsDialog));
 import { lastActivityBy } from "@/lib/trello/card-details";
 
 /**

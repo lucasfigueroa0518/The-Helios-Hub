@@ -33,6 +33,9 @@ const PREFETCH = [
   () => import("@/components/trello/views/ActivityView"),
   () => import("@/components/trello/views/ArchivedBoardsView"),
   () => import("@/components/trello/views/ProfileView"),
+  () => import("@/components/trello/board/BoardMenu"),
+  () => import("@/components/trello/shell/NewWorkspaceDialog"),
+  () => import("@/components/trello/shell/WorkspaceSettingsDialog"),
 ];
 
 function usePrefetchWhenIdle(loaders: ReadonlyArray<() => Promise<unknown>>) {
