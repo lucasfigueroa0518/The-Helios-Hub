@@ -1,9 +1,7 @@
 import { listCampaigns } from '@/lib/campaigns';
 import { dbQuery, isDbConnectTimeout } from '@/lib/db';
 import { logInfo } from '@/lib/observability/log-event';
-import { getAdminProjects } from '@/lib/dashboards/admin-data';
 import type { Campaign } from '@/lib/campaigns';
-import type { AdminProject } from '@/lib/dashboards/types';
 import { displayNameFromEmail } from '@/lib/login-policy';
 import {
   computeOutreachStats,
@@ -14,6 +12,8 @@ import {
 import { listSendQueue } from '@/lib/drafting/send-queue';
 
 export { getCurrentWeekBounds, computeOutreachStats } from '@/lib/home/outreach-stats';
+
+export type HomeProject = { id: string; name: string };
 
 export type HomeBoardList = { name: string; count: number; cards: string[] };
 
@@ -42,7 +42,8 @@ export type OutreachHomeStats = {
 export type HomePayload = {
   displayName: string;
   boards: HomeBoard[];
-  projects: AdminProject[];
+  /** Active dashboards projects, newest first: Home shows their names as links. */
+  projects: HomeProject[];
   campaigns: Campaign[];
   outreachStats: OutreachHomeStats;
   /** A section whose read timed out. An empty list here is a failed load, not "nothing yet". */
@@ -79,9 +80,9 @@ export async function loadHome(userId: string, email: string): Promise<HomePaylo
   const unavailable: NonNullable<HomePayload['unavailable']> = {};
   const [boards, projects, campaigns, displayName, weekStats] = await Promise.all([
     listHomeBoards(userId, unavailable),
-    getAdminProjects().catch((error: unknown) => {
+    listActiveProjects().catch((error: unknown) => {
       if (isDbConnectTimeout(error)) unavailable.projects = true;
-      return [] as AdminProject[];
+      return [] as HomeProject[];
     }),
     listCampaigns(userId).catch((error: unknown) => {
       if (isDbConnectTimeout(error)) unavailable.campaigns = true;
@@ -97,7 +98,7 @@ export async function loadHome(userId: string, email: string): Promise<HomePaylo
   const payload = {
     displayName,
     boards,
-    projects: projects.filter((project) => project.status === 'ACTIVE'),
+    projects,
     campaigns: activeCampaigns,
     outreachStats,
     unavailable,
@@ -112,6 +113,17 @@ export async function loadHome(userId: string, email: string): Promise<HomePaylo
     unavailable: payload.unavailable,
   });
   return payload;
+}
+
+/**
+ * Home only links active projects by name. The admin list's query reads every column (readme, about text...) of
+ * every project plus a per-project subquery; this reads two columns of the active ones, in the same order.
+ */
+async function listActiveProjects(): Promise<HomeProject[]> {
+  const { rows } = await dbQuery<HomeProject>(
+    `SELECT id, name FROM dashboards.projects WHERE status = 'ACTIVE' ORDER BY created_at DESC`,
+  );
+  return rows;
 }
 
 async function loadDisplayName(userId: string, email: string): Promise<string> {
