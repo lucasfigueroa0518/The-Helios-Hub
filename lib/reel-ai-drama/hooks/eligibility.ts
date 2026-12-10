@@ -18,7 +18,8 @@ const MEANING: Record<HookId, string> = {
   darkroom: 'Hidden, revealed, a stranger',
   slide_carousel: 'A sequence of events told step by step',
   front_page: 'News, an announcement, a deal, a scandal',
-  burn: 'Something destroyed, replaced or taken over',
+  burn: 'Something literally destroyed or wiped out: a product killed, a company gone. Not for a rivalry, a takeover or a change',
+  crime_board: 'Hidden links: people, money, companies and events that turn out to be connected',
 };
 
 const NEEDS: Record<HookId, string> = {
@@ -30,6 +31,7 @@ const NEEDS: Record<HookId, string> = {
   slide_carousel: '4 to 7 varied images, each changing on its words',
   front_page: '2 to 4 images, each a page landing on its words, under a real headline copied from the list',
   burn: '2 to 4 images with no text in them; each burns through to the next on its words',
+  crime_board: '3 to 6 varied images (people, logos, places), each pinned to a cork board on its words with a red string from the last; the charged words pull back to the whole board, every card strung together',
 };
 
 /** How many beats a hook takes. Wall of Screens takes many: it treats each image several ways. */
@@ -42,6 +44,7 @@ const BEATS: Record<HookId, { min: number; max: number }> = {
   slide_carousel: { min: 4, max: 7 },
   front_page: { min: 2, max: 4 },
   burn: { min: 2, max: 4 },
+  crime_board: { min: 3, max: 6 },
 };
 const WALL_FALLBACK_MIN = 3;
 
@@ -200,6 +203,8 @@ function gatedOptions(inventory: VisualsInventory, sources: SourceRef[]): HookOp
   const clean = photos.filter((a) => !hasWords(a) && sharp(a));
   if (clean.length >= BEATS.burn.min) out.push(option('burn', clean.map((a) => a.id)));
 
+  if (varied.size >= BEATS.crime_board.min) out.push(option('crime_board', usable.map((a) => a.id)));
+
   return HOOK_IDS.flatMap((id) => out.filter((o) => o.id === id));
 }
 
@@ -322,7 +327,39 @@ export function codeHook(o: HookOption, ctx: { inventory: VisualsInventory; word
   return { id: o.id, beats: codeBeats(o, byId, ctx.words), charged: chargedWords(ctx.words), ...(o.headlines ? { headlines: o.headlines } : {}) };
 }
 
-const CODE_ORDER: HookId[] = ['slide_carousel', 'flashbulb', 'burn', 'wall_of_screens', 'lock_on', 'rewind'];
+const CODE_ORDER: HookId[] = ['crime_board', 'flashbulb', 'wall_of_screens', 'lock_on', 'rewind', 'slide_carousel', 'burn'];
+
+// ── Rest between uses ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * How many of the latest reels a hook sits out after it runs (Lucas, 2026-12-10: Burn and the projector opened almost every
+ * reel). A hard rule, not a quota: a resting hook is simply not offered; meaning still picks among the rest. Burn rests longest.
+ */
+export const HOOK_REST: Record<HookId, number> = {
+  flashbulb: 2,
+  wall_of_screens: 2,
+  lock_on: 2,
+  rewind: 2,
+  darkroom: 2,
+  slide_carousel: 3,
+  front_page: 2,
+  burn: 6,
+  crime_board: 2,
+};
+
+/**
+ * The options minus every hook still resting. `recent`: the hooks of the latest reels, newest first. When every option is
+ * resting, the one used longest ago stays, so a reel is never left without a hook. Pure.
+ */
+export function restedOptions(options: readonly HookOption[], recent: readonly (string | null | undefined)[]): HookOption[] {
+  const age = (id: HookId) => {
+    const i = recent.indexOf(id);
+    return i < 0 ? Infinity : i;
+  };
+  const fresh = options.filter((o) => age(o.id) >= HOOK_REST[o.id]);
+  if (fresh.length || !options.length) return fresh;
+  return [[...options].sort((a, b) => age(b.id) - age(a.id))[0]];
+}
 
 /** The chain when nothing qualifies: Wall of Screens at three images, then Front Page, then Darkroom with one confirmed photo, then the blueprint's frame. */
 function fallbackChoice(options: readonly HookOption[], usable: readonly Asset[], byId: ReadonlyMap<string, Asset>, ctx: ResolveContext, flags: string[]): HookChoice | null {

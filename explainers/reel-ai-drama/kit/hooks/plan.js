@@ -388,7 +388,27 @@ function burn(choice, env) {
   return { id: 'burn', duration, shots, burns };
 }
 
-const PLANS = { flashbulb, wall_of_screens: wall, lock_on: lockOn, rewind, darkroom, slide_carousel: slideCarousel, front_page: frontPage, burn };
+/** Where the cards sit on the board, under the caption band: centre x, centre y, tilt (radians). */
+export const BOARD_SLOTS = [[300, 720, -0.06], [790, 680, 0.05], [545, 1110, 0.02], [280, 1480, 0.045], [805, 1450, -0.05], [545, 1790, -0.03]];
+
+// Crime Board (Lucas, 2026-12-10): each picture is pinned to the cork on its words, a red string running from the last pin to
+// it; on the charged words the camera pulls back and the remaining strings snap across, so everything reads as connected.
+function crimeBoard(choice, env) {
+  const { duration } = env;
+  const times = beatTimes(choice.beats, env);
+  const n = Math.min(choice.beats.length, BOARD_SLOTS.length);
+  const pins = choice.beats.slice(0, n).map((b, i) => ({ asset: b.asset, t: i === 0 ? 0 : times[i], slot: BOARD_SLOTS[i] }));
+  const last = pins[pins.length - 1].t;
+  const charged = chargedAt(choice, env, last);
+  const pull = round(clamp(Math.max(charged, last + 0.35), 0.4, Math.max(0.4, duration - 0.6)));
+  const links = pins.slice(1).map((p, i) => ({ a: i, b: i + 1, t: round(p.t + 0.05) }));
+  // Everything's connected: past the pull, every card two apart is strung too, one after another.
+  for (let i = 0; i + 2 < pins.length; i++) links.push({ a: i, b: i + 2, t: round(pull + 0.12 + 0.11 * i) });
+  if (pins.length >= 4) links.push({ a: 0, b: pins.length - 1, t: round(pull + 0.12 + 0.11 * (pins.length - 2)) });
+  return { id: 'crime_board', duration, pins, links, pull };
+}
+
+const PLANS = { flashbulb, wall_of_screens: wall, lock_on: lockOn, rewind, darkroom, slide_carousel: slideCarousel, front_page: frontPage, burn, crime_board: crimeBoard };
 
 /**
  * A hook's plan: every time and crop its template draws and its score plays. `years`: picture id → year, for the tape's
@@ -475,6 +495,13 @@ const SCORES = {
     ...p.pages.map((s, i) => cue(s.land - 0.12, `crinkle${(i % 5) + 1}`, s.land === p.main ? -1.5 : -4, 1.2)),
   ],
   burn: (p) => p.burns.map((b) => cue(b.t - 0.05, 'fire', -1, b.d + 0.2)),
+  // A pin pressed in for every card, the string pulled for every link, and one hit as the board pulls back.
+  crime_board: (p) => [
+    ...p.pins.map((s) => cue(s.t + 0.04, 'papersnap', -3)),
+    ...p.links.map((l) => cue(l.t, 'slip', l.t > p.pull ? -12 : -9)),
+    cue(p.pull - 0.25, 'whoosh', -8),
+    cue(p.pull, 'hit', -1.5),
+  ],
 };
 
 /** The hook's sounds as `file` events, in order, inside the frame. Pure. */
