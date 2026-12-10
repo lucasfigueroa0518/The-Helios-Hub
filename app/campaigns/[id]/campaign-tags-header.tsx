@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Tag } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Plus, Tag } from 'lucide-react';
 import { requestJson } from '@/lib/client-request';
 import { TagBadge } from '@/app/components/tag-badge';
 import { TagInputPopover } from '@/app/components/tag-input-popover';
-import { TagWithColor } from '@/lib/campaigns';
+import type { TagWithColor } from '@/lib/campaigns';
 
 export function CampaignTagsHeader({
   campaignId,
@@ -22,8 +22,11 @@ export function CampaignTagsHeader({
       : initialTags.map((t) => ({ tag: t, color: null })),
   );
   const [editing, setEditing] = useState(false);
+  const busy = useRef(false);
 
   async function addTag(tagName: string, colorId: string) {
+    if (busy.current) return;
+    busy.current = true;
     try {
       const data = await requestJson<{ tags: TagWithColor[] }>(`/api/campaigns/${campaignId}/tags`, {
         method: 'POST',
@@ -36,10 +39,14 @@ export function CampaignTagsHeader({
       setEditing(false);
     } catch {
       // Ignore
+    } finally {
+      busy.current = false;
     }
   }
 
   async function removeTag(tag: string) {
+    if (busy.current) return;
+    busy.current = true;
     try {
       const data = await requestJson<{ tags: TagWithColor[] }>(`/api/campaigns/${campaignId}/tags?tag=${encodeURIComponent(tag)}`, {
         method: 'DELETE',
@@ -49,12 +56,14 @@ export function CampaignTagsHeader({
       }
     } catch {
       // Ignore
+    } finally {
+      busy.current = false;
     }
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-      <Tag size={13} style={{ color: 'var(--color-primary)' }} />
+    <div className="ox-tags">
+      <Tag size={14} strokeWidth={1.75} className="ox-tags__icon" aria-hidden="true" />
       {tagDetails.map((t) => (
         <TagBadge
           key={t.tag}
@@ -74,19 +83,10 @@ export function CampaignTagsHeader({
       ) : (
         <button
           type="button"
+          className="hx-btn hx-btn--ghost hx-btn--sm"
           onClick={() => setEditing(true)}
-          style={{
-            border: '1px dashed var(--color-border)',
-            background: 'none',
-            borderRadius: 'var(--radius-pill)',
-            padding: '2px 8px',
-            fontSize: '11px',
-            fontWeight: '500',
-            cursor: 'pointer',
-            color: 'var(--color-text-subtle)',
-          }}
         >
-          + Add Tag
+          <Plus aria-hidden="true" strokeWidth={1.75} /> Add Tag
         </button>
       )}
     </div>

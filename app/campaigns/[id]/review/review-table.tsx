@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Inbox, Loader2 } from 'lucide-react';
 
 type Row = {
   id: string;
@@ -35,25 +36,13 @@ type Row = {
 
 function rowQualityClass(row: Row) {
   return [
-    row.reused_from_prior_lead ? 'sheet-row--prior-lead' : '',
-    !row.email_primary || row.email_status_label === 'Not Found' ? 'sheet-row--missing-email' : '',
+    row.reused_from_prior_lead ? 'ox-sheet__row--prior-lead' : '',
+    !row.email_primary || row.email_status_label === 'Not Found' ? 'ox-sheet__row--missing' : '',
   ].filter(Boolean).join(' ');
 }
 
 function emailVerificationClass(status: string | null | undefined) {
-  if (status === 'valid') return 'email-verify-chip--valid';
-  if (status === 'invalid') return 'email-verify-chip--invalid';
-  if (status === 'pending') return 'email-verify-chip--pending';
-  if (status === 'unknown') return 'email-verify-chip--unknown';
-  if (status === 'rate_limited') return 'email-verify-chip--rate_limited';
-  return '';
-}
-
-function emailStatusClass(status: string) {
-  if (status === 'direct' || status === 'from_embark_db') return 'email-status-chip--found';
-  if (status === 'inferred') return 'email-status-chip--inferred';
-  if (status === 'format_guess') return 'email-status-chip--format-guess';
-  return 'email-status-chip--not-found';
+  return status === 'invalid' ? 'ox-chip--failed' : '';
 }
 
 function priorRelationshipActivityLabel(tier: string | undefined) {
@@ -137,17 +126,18 @@ export function ReviewTable({
 
   if (loading && !rows.length) {
     return (
-      <div className="run-progress" role="status">
-        <span className="loading-spinner" aria-hidden="true" />
+      <div className="ox-activity" role="status">
+        <Loader2 size={14} strokeWidth={1.75} className="hx-spin" aria-hidden="true" />
         <span>Loading enriched leads…</span>
       </div>
     );
   }
-  if (error && !rows.length) return <p className="field__error">{error}</p>;
+  if (error && !rows.length) return <p className="ox-error">{error}</p>;
   if (!rows.length) {
     return (
-      <div className="empty-state">
-        <strong>No leads on the sheet yet</strong>
+      <div className="hx-empty">
+        <Inbox aria-hidden="true" />
+        <div className="hx-empty__title">No leads on the sheet yet</div>
         <span>{emptyCopy ?? 'Upload a CSV or Excel file on the Upload tab, run Enrich, then return here. Extracted people will appear as rows in this table.'}</span>
       </div>
     );
@@ -158,10 +148,10 @@ export function ReviewTable({
   );
 
   return (
-    <div className="review-sheet">
-      {error ? <p className="field__error" role="status">{error}</p> : null}
-      <div className={`review-guide${compact ? ' review-guide--compact' : ''}`}>
-        <div className="review-guide__intro">
+    <div className="ox-sheet">
+      {error ? <p className="ox-error" role="status">{error}</p> : null}
+      <div className="ox-panel ox-guide">
+        <div className="ox-guide__intro">
           <strong>{compact ? "Today's Leads" : 'Review your enriched leads'}</strong>
           {compact ? null : (
             <p>
@@ -172,31 +162,31 @@ export function ReviewTable({
           )}
         </div>
         {compact ? null : (
-        <div className="review-guide__key" aria-label="Table color guide">
+        <div className="ox-guide__key" aria-label="Table color guide">
           <strong>Color guide</strong>
-          <div className="review-guide__items">
-            <div className="review-guide__item">
-              <span className="legend-chip legend-chip--enriched">Enriched detail</span>
+          <div className="ox-guide__items">
+            <div className="ox-guide__item">
+              <span className="ox-key ox-key--enriched">Enriched detail</span>
               <span>Job title, company, or location was added</span>
             </div>
-            <div className="review-guide__item">
-              <span className="legend-chip legend-chip--missing">Missing email</span>
+            <div className="ox-guide__item">
+              <span className="ox-key ox-key--missing">Missing email</span>
               <span>This lead still needs an email</span>
             </div>
-            <div className="review-guide__item">
-              <span className="legend-chip legend-chip--prior">Prior relationship</span>
+            <div className="ox-guide__item">
+              <span className="ox-key ox-key--prior">Prior relationship</span>
               <span>Recent or older activity exists</span>
             </div>
-            <div className="review-guide__item">
-              <span className="legend-chip legend-chip--prior-lead">Past lead</span>
+            <div className="ox-guide__item">
+              <span className="ox-key ox-key--prior-lead">Past lead</span>
               <span>Information was reused from an earlier lead enrichment</span>
             </div>
           </div>
         </div>
         )}
       </div>
-      <div className="sheet-table-wrap">
-        <table className="data-table review-table">
+      <div className="ox-panel ox-table-wrap">
+        <table className="ox-table">
           <thead>
             <tr>
               <th>First Name</th>
@@ -220,37 +210,37 @@ export function ReviewTable({
               const tier = row.relationship_snapshot?.relationship_tier ?? 'cold';
               const activity = priorRelationshipActivityLabel(tier);
               return (
-                <tr className={`data-table__row ${rowQualityClass(row)}`} key={row.id}>
+                <tr className={rowQualityClass(row) || undefined} key={row.id}>
                   <td>
-                    <span className="sheet-name">
+                    <span className="ox-sheet__name">
                       {row.first_name ?? ''}
                       {row.reused_from_prior_lead
-                        ? <span className="prior-lead-marker" title="Information reused from an earlier lead enrichment">Past lead</span>
+                        ? <span className="ox-chip" title="Information reused from an earlier lead enrichment">Past lead</span>
                         : null}
                     </span>
                   </td>
                   <td>{row.last_name ?? ''}</td>
-                  <td><span className="email-value">{row.email_primary ?? ''}</span></td>
+                  <td><span className="ox-sheet__email">{row.email_primary ?? ''}</span></td>
                   <td>{row.email_alt_1 ?? ''}</td>
                   <td>{row.email_alt_2 ?? ''}</td>
                   <td>
-                    <span className={`status-chip email-status-chip ${emailStatusClass(row.email_status)}`}>
+                    <span className="ox-chip">
                       {row.email_status_label}
                     </span>
                   </td>
                   <td>
                     {row.email_verification_label ? (
-                      <span className={`status-chip email-verify-chip ${emailVerificationClass(row.email_verification)}`}>
+                      <span className={`ox-chip ${emailVerificationClass(row.email_verification)}`.trim()}>
                         {row.email_verification_label}
                       </span>
                     ) : ''}
                   </td>
                   <td>{row.email_source_note ?? ''}</td>
-                  <td className={row.profile_enrichment?.title ? 'sheet-cell--non-email-enriched' : undefined}>{row.title ?? ''}</td>
-                  <td className={row.profile_enrichment?.company_name ? 'sheet-cell--non-email-enriched' : undefined}>{row.company_name ?? ''}</td>
-                  <td className={row.profile_enrichment?.location ? 'sheet-cell--non-email-enriched' : undefined}>{row.location ?? ''}</td>
+                  <td className={row.profile_enrichment?.title ? 'ox-sheet__cell--enriched' : undefined}>{row.title ?? ''}</td>
+                  <td className={row.profile_enrichment?.company_name ? 'ox-sheet__cell--enriched' : undefined}>{row.company_name ?? ''}</td>
+                  <td className={row.profile_enrichment?.location ? 'ox-sheet__cell--enriched' : undefined}>{row.location ?? ''}</td>
                   <td>{row.relationship_snapshot?.past_work ?? ''}</td>
-                  <td>{activity ? <span className={`tier-chip tier-chip--${tier}`}>{activity}</span> : ''}</td>
+                  <td>{activity ? <span className="ox-key ox-key--prior">{activity}</span> : ''}</td>
                   {extraColumns.map((column) => (
                     <td key={column}>{row.extra_fields?.[column] ?? ''}</td>
                   ))}
@@ -260,7 +250,7 @@ export function ReviewTable({
           </tbody>
         </table>
       </div>
-      <p className="review-sheet__count">{rows.length} lead{rows.length === 1 ? '' : 's'} on this campaign sheet</p>
+      <p className="ox-note">{rows.length} lead{rows.length === 1 ? '' : 's'} on this campaign sheet</p>
     </div>
   );
 }

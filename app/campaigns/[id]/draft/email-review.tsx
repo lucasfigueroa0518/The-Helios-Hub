@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { startTransition, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Pencil, RotateCcw, Send, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, LoaderCircle, Pencil, RotateCcw, Send, X } from 'lucide-react';
 
 import type { DraftingItemRow, SenderProfile } from '@/app/campaigns/[id]/draft/types';
 import { MessageComposer } from '@/app/components/message-composer';
@@ -44,14 +44,14 @@ function statusChipClass(
   state: DraftingItemRow['state'],
   retrySuggested: boolean,
 ) {
-  if (state === 'approved') return 'drafting-status-chip--approved';
+  if (state === 'approved') return '';
   if (retrySuggested && (state === 'ready_for_review' || state.startsWith('failed_'))) {
-    return 'drafting-status-chip--retry-suggested';
+    return 'hx-badge--needs';
   }
-  if (state === 'ready_for_review') return 'drafting-status-chip--ready';
-  if (state === 'rewriting' || state === 'queued_rewrite') return 'drafting-status-chip--rewriting';
-  if (state === 'needs_lead_review') return 'drafting-status-chip--attention';
-  if (state.startsWith('failed_')) return 'drafting-status-chip--failed';
+  if (state === 'ready_for_review') return '';
+  if (state === 'rewriting' || state === 'queued_rewrite') return '';
+  if (state === 'needs_lead_review') return 'hx-badge--needs';
+  if (state.startsWith('failed_')) return 'hx-badge--failed';
   return '';
 }
 
@@ -162,6 +162,7 @@ export function EmailReview({
   const subjectRef = useRef<HTMLInputElement>(null);
   const feedbackRef = useRef<HTMLTextAreaElement>(null);
   const inFlightRef = useRef<Set<string>>(new Set());
+  const bulkSendLockRef = useRef(false);
   const advanceTimerRef = useRef<number | null>(null);
   const comedownTimerRef = useRef<number | null>(null);
   const approveHoldRef = useRef(false);
@@ -550,7 +551,8 @@ export function EmailReview({
   }
 
   function sendAllReady() {
-    if (!sends.available || bulkSendState === 'sending') return;
+    if (!sends.available || bulkSendState === 'sending' || bulkSendLockRef.current) return;
+    bulkSendLockRef.current = true;
     setBulkSendState('sending');
     setBulkSendMessage(null);
     void (async () => {
@@ -577,6 +579,8 @@ export function EmailReview({
         setBulkSendState('error');
         setBulkSendMessage(error instanceof Error ? error.message : 'Send failed');
         onRefresh();
+      } finally {
+        bulkSendLockRef.current = false;
       }
     })();
   }
@@ -782,9 +786,9 @@ export function EmailReview({
 
   if (!draftCount) {
     return (
-      <div className="empty-state drafting-email-empty">
-        <strong>{focus ? `No emails in “${outreachFocusLabel(focus)}”` : 'No drafts ready yet'}</strong>
-        <span>
+      <div className="hx-empty">
+        <strong className="hx-empty__title">{focus ? `No emails in “${outreachFocusLabel(focus)}”` : 'No drafts ready yet'}</strong>
+        <span className="hx-muted">
           {focus
             ? 'Click the tile again to show every draft.'
             : 'Filling your campaign message. The first draft will appear here as soon as it is ready.'}
@@ -830,64 +834,60 @@ export function EmailReview({
             : null;
   const feedbackCharsLeft = 500 - rewriteFeedback.length;
   const shellClass = [
-    'drafting-email-shell',
-    approveFlash ? 'drafting-email-shell--approving' : '',
-    sendFlash ? 'drafting-email-shell--sent-burst' : '',
-    rewriting ? 'drafting-email-shell--rewriting' : '',
-    rewriteJustLanded ? 'drafting-email-shell--rewrite-landed' : '',
+    'ox-demail',
+    approveFlash || sendFlash ? 'ox-demail--burst' : '',
+    rewriting ? 'ox-demail--rewriting' : '',
   ].filter(Boolean).join(' ');
   const cardClass = [
-    'drafting-email-card',
-    'card',
-    editing || editFlash ? 'drafting-email-card--editing' : '',
-    alreadySent ? 'drafting-email-card--sent' : '',
+    'ox-demail__card',
+    editing || editFlash ? 'ox-demail__card--editing' : '',
   ].filter(Boolean).join(' ');
 
   return (
     <div className={shellClass}>
       {approveFlash ? (
-        <div className="drafting-approve-burst" aria-hidden="true">
-          <span className="drafting-approve-burst__check"><Download size={28} /></span>
-          <span className="drafting-approve-burst__label">Downloaded</span>
+        <div className="ox-dburst" aria-hidden="true">
+          <Download size={16} strokeWidth={1.75} />
+          <span>Downloaded</span>
         </div>
       ) : null}
       {sendFlash ? (
-        <div className="drafting-send-burst" aria-hidden="true">
-          <span className="drafting-send-burst__icon"><Send size={28} /></span>
-          <span className="drafting-send-burst__label">Sent</span>
+        <div className="ox-dburst" aria-hidden="true">
+          <Send size={16} strokeWidth={1.75} />
+          <span>Sent</span>
         </div>
       ) : null}
       <article className={cardClass} aria-label="Draft review" aria-busy={rewriting}>
-      <header className="drafting-email-card__header">
+      <header className="ox-demail__head">
         <button
           type="button"
-          className="drafting-icon-btn"
+          className="hx-btn hx-btn--icon hx-btn--ghost"
           aria-label="Previous draft"
           disabled={currentIndex <= 0 || approveFlash || sendFlash}
           onClick={() => goTo(-1)}
         >
-          <ChevronLeft size={18} />
+          <ChevronLeft size={16} strokeWidth={1.75} />
         </button>
-        <div className="drafting-email-card__meta">
-          <div className="drafting-email-card__recipient">
+        <div className="ox-demail__meta">
+          <div className="ox-demail__recipient">
             <strong>{current.effective_fields.fullName}</strong>
             <span>
               {current.effective_fields.title}
               {current.effective_fields.company ? ` · ${current.effective_fields.company}` : ''}
             </span>
           </div>
-          <div className="drafting-email-card__progress">
+          <div className="ox-dnote">
             Email {emailPosition} of {draftCount}
             {readySendCount > 0 ? (
-              <span className="drafting-email-card__progress-meta">
+              <span>
                 {' · '}
                 {readySendCount} ready to send
               </span>
             ) : null}
           </div>
-          <div className="drafting-status-chip-row">
+          <div className="ox-dchips">
             <span
-              className={`drafting-status-chip ${statusChipClass(current.state, retrySuggested)}`}
+              className={`hx-badge ${statusChipClass(current.state, retrySuggested)}`}
               title={
                 retrySuggested && decidable
                   ? 'Automatic repair left a soft quality issue (e.g. stacked clauses). You can download as-is or retry.'
@@ -899,7 +899,7 @@ export function EmailReview({
             {isQueued ? (
               <Link
                 href="/hub/queue"
-                className="drafting-status-chip drafting-status-chip--queued"
+                className="hx-badge ox-dchip-link"
                 title="Open send queue"
               >
                 {queuedLabel}
@@ -909,25 +909,19 @@ export function EmailReview({
               current.draft.engagement === 'replied' && current.draft.email_send_id ? (
                 <Link
                   href={`/hub/conversations?thread=${current.draft.email_send_id}`}
-                  className="drafting-status-chip drafting-status-chip--approved"
+                  className="hx-badge ox-dchip-link"
                   title="Open conversation"
                 >
                   Replied
                 </Link>
               ) : (
                 <span
-                  className={`drafting-status-chip ${
+                  className={`hx-badge${
                     current.draft.engagement === 'bounced'
                     || current.draft.engagement === 'complained'
                     || current.draft.engagement === 'failed'
-                      ? 'drafting-status-chip--failed'
-                      : current.draft.engagement === 'opened'
-                        || current.draft.engagement === 'clicked'
-                        || current.draft.engagement === 'delivered'
-                        ? 'drafting-status-chip--approved'
-                        : current.draft.engagement === 'sent'
-                          ? 'drafting-status-chip--ready'
-                          : 'drafting-status-chip--attention'
+                      ? ' hx-badge--failed'
+                      : ''
                   }`}
                   title={
                     current.draft.open_count > 0 || current.draft.click_count > 0
@@ -954,27 +948,27 @@ export function EmailReview({
               )
             ) : null}
             {rewriting ? (
-              <span className="drafting-rewrite-spinner loading-spinner" aria-hidden="true" />
+              <LoaderCircle className="hx-spin ox-icon" aria-hidden="true" />
             ) : null}
             {rewriteJustLanded ? (
-              <span className="drafting-rewrite-landed" role="status">Updated</span>
+              <span className="hx-badge" role="status">Updated</span>
             ) : null}
           </div>
         </div>
         <button
           type="button"
-          className="drafting-icon-btn"
+          className="hx-btn hx-btn--icon hx-btn--ghost"
           aria-label="Next draft"
           disabled={currentIndex < 0 || currentIndex >= reviewable.length - 1 || approveFlash || sendFlash}
           onClick={() => goTo(1)}
         >
-          <ChevronRight size={18} />
+          <ChevronRight size={16} strokeWidth={1.75} />
         </button>
       </header>
 
-      <div className="drafting-email-card__preview">
-        <div className="drafting-email-line">
-          <span className="drafting-email-line__label">From</span>
+      <div className="ox-demail__preview">
+        <div className="ox-demail__line">
+          <span className="ox-demail__label">From</span>
           <span>
             {senderIdentitySlug
               ? `${SENDER_IDENTITY_LABELS[senderIdentitySlug]} · inbox assigned at send`
@@ -983,22 +977,22 @@ export function EmailReview({
                 : 'Sender profile loading…'}
           </span>
         </div>
-        <div className="drafting-email-line">
-          <span className="drafting-email-line__label">To</span>
+        <div className="ox-demail__line">
+          <span className="ox-demail__label">To</span>
           <span>
             {current.effective_fields.fullName} &lt;{current.effective_fields.email}&gt;
           </span>
-          <span className={`email-verify-chip email-verify-chip--${verification}`}>
+          <span className={verification === 'invalid' ? 'hx-badge hx-badge--failed' : 'hx-badge'}>
             {verificationChipLabel}
           </span>
         </div>
         {editing && templateOrigin ? null : (
-        <div className="drafting-email-line drafting-email-line--subject">
-          <span className="drafting-email-line__label">Subject</span>
+        <div className="ox-demail__line ox-demail__line--subject">
+          <span className="ox-demail__label">Subject</span>
           {editing ? (
             <input
               ref={subjectRef}
-              className="drafting-email-subject"
+              className="hx-input ox-demail__subject"
               value={subject}
               onChange={(event) => {
                 setSubject(event.target.value);
@@ -1007,7 +1001,7 @@ export function EmailReview({
               onBlur={() => void flushSave()}
             />
           ) : (
-            <span className="drafting-email-subject-display">{subject}</span>
+            <span className="ox-demail__subject-text">{subject}</span>
           )}
         </div>
         )}
@@ -1029,7 +1023,7 @@ export function EmailReview({
           />
         ) : editing ? (
           <textarea
-            className="drafting-email-body drafting-email-body--editable"
+            className="hx-input ox-demail__body ox-demail__body--edit"
             value={body}
             onChange={(event) => {
               setBody(event.target.value);
@@ -1040,97 +1034,97 @@ export function EmailReview({
           />
         ) : templateOrigin && current.draft.body_html ? (
           <div
-            className="drafting-email-body drafting-email-body--html"
+            className="ox-demail__body"
             dangerouslySetInnerHTML={{
               __html: current.draft.body_html,
             }}
           />
         ) : (
-          <pre className="drafting-email-body">{body}</pre>
+          <pre className="ox-demail__body">{body}</pre>
         )}
       </div>
 
-      <div className="drafting-email-card__toolbar">
+      <div className="ox-demail__foot">
         {editing ? (
-          <span className="drafting-save-state">
+          <span className="ox-dnote">
             {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'error' ? 'Couldn\'t save' : 'Editing'}
           </span>
         ) : null}
         {retrySuggested && decidable ? (
-          <p className="drafting-retry-hint">
+          <p className="ox-dnote">
             {autoMode
               ? 'Retry suggested — this draft was not auto-queued. Click Retry to send it.'
               : 'Soft lint remains (e.g. stacked clauses). Download if the note is fine, or hit retry to regenerate.'}
           </p>
         ) : null}
         {rewriting ? (
-          <p className="drafting-retry-hint" role="status">
+          <p className="ox-dnote" role="status">
             Rewriting this draft — the email will update here when ready.
           </p>
         ) : null}
         {actionError ? (
-          <p className="drafting-action-error" role="alert">{actionError}</p>
+          <p className="ox-derror" role="alert">{actionError}</p>
         ) : null}
-        <div className="drafting-email-actions-row">
-          <div className="drafting-email-actions">
+        <div className="ox-demail__actrow">
+          <div className="ox-dacts">
             <button
               type="button"
-              className="drafting-icon-btn drafting-icon-btn--quiet"
+              className="hx-btn hx-btn--icon hx-btn--ghost"
               aria-label={editing ? 'Finish editing' : 'Edit draft (E)'}
               title={editing ? 'Finish editing' : 'Edit (E)'}
               disabled={approveFlash || sendFlash || rewriting}
               onClick={toggleEditing}
             >
-              <Pencil size={16} />
+              <Pencil size={16} strokeWidth={1.75} />
             </button>
             <button
               type="button"
-              className="drafting-icon-btn drafting-icon-btn--quiet"
+              className="hx-btn hx-btn--icon hx-btn--primary"
               aria-label="Download for export (D)"
               title="Download for export (D)"
               disabled={!decidable}
               onClick={approve}
             >
-              <Download size={16} />
+              <Download size={16} strokeWidth={1.75} />
             </button>
             {templateOrigin ? null : (
             <button
               type="button"
-              className="drafting-icon-btn drafting-icon-btn--deny"
+              className="hx-btn hx-btn--icon"
               aria-label="Deny and try again (R)"
               title="Deny and try again (R)"
               disabled={!decidable}
               onClick={denyRewrite}
             >
-              <RotateCcw size={16} />
+              <RotateCcw size={16} strokeWidth={1.75} />
             </button>
             )}
             {isQueued && current.draft.send_status === 'queued' ? (
               <>
                 <button
                   type="button"
-                  className="drafting-icon-btn drafting-icon-btn--send"
+                  className="hx-btn hx-btn--icon"
                   aria-label="Send queued email now"
                   title={(sends.today_remaining ?? 0) > 0 ? 'Send now' : 'No slots remaining today'}
                   disabled={(sends.today_remaining ?? 0) < 1 || sendFlash}
                   onClick={sendQueuedDraftNow}
                 >
-                  <Send size={16} />
+                  <Send size={16} strokeWidth={1.75} />
                 </button>
                 <button
                   type="button"
-                  className="drafting-icon-btn drafting-icon-btn--deny"
+                  className="hx-btn hx-btn--icon hx-btn--ghost"
                   aria-label="Cancel queued send"
                   title="Cancel queued send"
                   onClick={cancelQueuedDraft}
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={1.75} />
                 </button>
               </>
             ) : autoMode && retrySuggested ? (
               <button
                 type="button"
-                className="btn btn--secondary"
+                className="hx-btn"
                 aria-label="Retry suggested draft"
                 disabled={!sends.configured || sendFlash}
                 onClick={sendCurrentDraft}
@@ -1140,22 +1134,22 @@ export function EmailReview({
             ) : autoMode ? null : (
               <button
                 type="button"
-                className="drafting-icon-btn drafting-icon-btn--send"
+                className="hx-btn hx-btn--icon"
                 aria-label="Send email"
                 aria-describedby={sendDisabledReason ? sendDisabledReasonId : undefined}
                 title={canSend ? 'Send via Resend' : sendDisabledReason ?? 'Send'}
                 disabled={!canSend}
                 onClick={sendCurrentDraft}
               >
-                <Send size={16} />
+                <Send size={16} strokeWidth={1.75} />
               </button>
             )}
           </div>
           {autoMode ? null : (
-          <div className="drafting-send-all">
+          <div className="ox-dsendall">
             <button
               type="button"
-              className="btn btn--primary drafting-send-all__btn"
+              className="hx-btn hx-btn--primary"
               disabled={!sends.available || bulkSendState === 'sending' || sends.pending < 1}
               title={
                 !sends.configured
@@ -1168,11 +1162,11 @@ export function EmailReview({
             >
               {bulkSendState === 'sending'
                 ? 'Sending…'
-                : `Send ${sends.pending} Ready Email${sends.pending === 1 ? '' : 's'}`}
+                : `Send ${sends.pending} ready email${sends.pending === 1 ? '' : 's'}`}
             </button>
             {bulkSendMessage ? (
               <p
-                className={`drafting-send-all__status${bulkSendState === 'error' ? ' drafting-send-all__status--error' : ''}`}
+                className={bulkSendState === 'error' ? 'ox-derror' : 'ox-dnote'}
                 role="status"
               >
                 {bulkSendMessage}
@@ -1184,17 +1178,17 @@ export function EmailReview({
         {showFeedback && !templateOrigin ? (
           <div
             id={directionPanelId}
-            className="drafting-direction-panel"
+            className="ox-ddirection"
             role="region"
             aria-label="Rewrite direction"
           >
-            <label className="drafting-direction-panel__label" htmlFor={`${directionPanelId}-input`}>
+            <label className="hx-field__label" htmlFor={`${directionPanelId}-input`}>
               Direction for rewrite
             </label>
             <textarea
               id={`${directionPanelId}-input`}
               ref={feedbackRef}
-              className="drafting-direction-panel__input"
+              className="hx-input ox-dtextarea"
               value={rewriteFeedback}
               maxLength={500}
               rows={3}
@@ -1212,14 +1206,14 @@ export function EmailReview({
                 }
               }}
             />
-            <div className="drafting-direction-panel__footer">
-              <span className="drafting-direction-panel__hint">
+            <div className="ox-ddirection__foot">
+              <span className="ox-dnote">
                 Optional · ⌘/Ctrl+Enter to retry · {feedbackCharsLeft} left
               </span>
-              <div className="drafting-direction-panel__actions">
+              <div className="ox-dacts">
                 <button
                   type="button"
-                  className="btn btn--quiet"
+                  className="hx-btn hx-btn--ghost"
                   onClick={() => {
                     setShowFeedback(false);
                     setRewriteFeedback('');
@@ -1229,7 +1223,7 @@ export function EmailReview({
                 </button>
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="hx-btn"
                   disabled={!decidable}
                   onClick={denyRewrite}
                 >
@@ -1239,7 +1233,7 @@ export function EmailReview({
             </div>
           </div>
         ) : null}
-        <p className="drafting-send-note" id={sendDisabledReasonId}>
+        <p className="ox-dnote" id={sendDisabledReasonId}>
           {sendFlash
             ? 'Sending via Resend…'
             : sendError

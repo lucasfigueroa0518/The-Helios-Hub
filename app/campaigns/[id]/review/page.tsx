@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 
 import { notFound, redirect } from 'next/navigation';
 
@@ -57,90 +57,66 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
 
 
   return (
-
-    <main className="app-shell" key={id}>
-
-      <section className="card">
-
-        <div className="card__header">
-
-          <div>
-
-            <Link href="/hub" className="back-link"><ArrowLeft size={14} /> Outreach Hub</Link>
-
-            <div className="card__title">{campaign.name}</div>
-
-            <div className="card__subtitle">{campaign.lead_count} leads on sheet{campaign.last_run_at ? ` · last run ${new Date(campaign.last_run_at).toLocaleDateString()}` : ''}</div>
-
-          </div>
-
-          <CampaignCapacityControl
-            campaignId={campaign.id}
-            senderIdentitySlug={campaign.sender_identity_slug}
-            initialPct={campaign.delivery_settings.capacity_pct}
-            legacyDailyCount={campaign.delivery_settings.max_new_leads_per_day ?? campaign.emails_per_day}
-          />
-
+    <main className="ox-page" key={id}>
+      <header className="hx-glow ox-head">
+        <div className="ox-head__main">
+          <nav className="ox-crumbs" aria-label="Breadcrumb">
+            <Link href="/hub">Outreach Hub</Link>
+            <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{campaign.name}</span>
+          </nav>
+          <h1 className="hx-title">{campaign.name}</h1>
+          <p className="ox-meta">{campaign.lead_count} leads on sheet{campaign.last_run_at ? ` · last run ${new Date(campaign.last_run_at).toLocaleDateString()}` : ''}</p>
         </div>
+        <CampaignCapacityControl
+          campaignId={campaign.id}
+          senderIdentitySlug={campaign.sender_identity_slug}
+          initialPct={campaign.delivery_settings.capacity_pct}
+          legacyDailyCount={campaign.delivery_settings.max_new_leads_per_day ?? campaign.emails_per_day}
+        />
+      </header>
 
-        <div className="card__body">
+      <CampaignTabs
+        key={`tabs-${id}`}
+        campaignId={id}
+        active="review"
+        reviewEnabled={reviewEnabled}
+        draftEnabled={reviewEnabled}
+      />
 
-          <CampaignTabs
-            key={`tabs-${id}`}
-            campaignId={id}
-            active="review"
-            reviewEnabled={reviewEnabled}
-            draftEnabled={reviewEnabled}
-          />
-
-          <div className="review-toolbar">
-            <div className="review-toolbar__left">
-              <a className="btn btn--secondary" href={`/api/campaigns/${id}/sheet?format=csv`}>Export CSV</a>
-              <a className="btn btn--primary" href={`/api/campaigns/${id}/sheet?format=xlsx`}>Export XLSX</a>
-              <ReplaceSheet campaignId={id} />
-            </div>
-            {reviewEnabled ? (
-              <div className="review-toolbar__right">
-                <GoToDraftingButton
-                  campaignId={id}
-                  campaignName={campaign.name}
-                  defaultDisplayName={displayNameFromEmail(session.email)}
-                  defaultWorkEmail={session.email}
-                />
-              </div>
-            ) : null}
-          </div>
-
-          {activeRuns > 0 && (
-
-            <div className="run-progress">
-
-              <span className="loading-spinner" />
-
-              {activeRuns} run{activeRuns === 1 ? '' : 's'} still enriching — this table updates as files finish.
-
-            </div>
-
-          )}
-
-          <ReviewTable
-            key={id}
-            campaignId={id}
-            initialRows={initialRows}
-            pollWhileEnriching={activeRuns > 0}
-            pollWhileVerifying={initialRows.some((row) =>
-              Boolean(row.email_primary)
-              && ['direct', 'inferred', 'format_guess'].includes(row.email_status)
-              && (!row.email_verification || row.email_verification === 'pending'))}
-          />
-
+      <div className="ox-toolbar">
+        <div className="ox-actions">
+          <a className="hx-btn" href={`/api/campaigns/${id}/sheet?format=csv`}>Export CSV</a>
+          <a className="hx-btn hx-btn--primary" href={`/api/campaigns/${id}/sheet?format=xlsx`}>Export XLSX</a>
+          <ReplaceSheet campaignId={id} />
         </div>
+        {reviewEnabled ? (
+          <GoToDraftingButton
+            campaignId={id}
+            campaignName={campaign.name}
+            defaultDisplayName={displayNameFromEmail(session.email)}
+            defaultWorkEmail={session.email}
+          />
+        ) : null}
+      </div>
 
-      </section>
+      {activeRuns > 0 && (
+        <div className="ox-activity" role="status">
+          <Loader2 size={14} strokeWidth={1.75} className="hx-spin" aria-hidden="true" />
+          {activeRuns} run{activeRuns === 1 ? '' : 's'} still enriching — this table updates as files finish.
+        </div>
+      )}
 
+      <ReviewTable
+        key={id}
+        campaignId={id}
+        initialRows={initialRows}
+        pollWhileEnriching={activeRuns > 0}
+        pollWhileVerifying={initialRows.some((row) =>
+          Boolean(row.email_primary)
+          && ['direct', 'inferred', 'format_guess'].includes(row.email_status)
+          && (!row.email_verification || row.email_verification === 'pending'))}
+      />
     </main>
-
   );
-
 }
-

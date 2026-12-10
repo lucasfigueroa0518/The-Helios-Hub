@@ -74,18 +74,20 @@ export function CampaignTabs({
   const outreachLabel = mode === 'auto' ? 'Outreach' : 'Draft';
 
   return (
-    <div className="segmented segmented--nav" aria-label="Campaign sections">
+    <div className="hx-seg ox-tabs" role="navigation" aria-label="Campaign sections">
       {mode === 'auto' ? (
         <Link
           href={`/campaigns/${campaignId}/prospect`}
-          className={`segmented__item${active === 'prospect' ? ' segmented__item--active' : ''}`}
+          className="hx-seg__opt"
+          aria-current={active === 'prospect' ? 'page' : undefined}
         >
           Prospect
         </Link>
       ) : (
         <Link
           href={`/campaigns/${campaignId}`}
-          className={`segmented__item${active === 'upload' ? ' segmented__item--active' : ''}`}
+          className="hx-seg__opt"
+          aria-current={active === 'upload' ? 'page' : undefined}
         >
           Upload
         </Link>
@@ -94,14 +96,15 @@ export function CampaignTabs({
         reviewEnabled ? (
           <Link
             href={`/campaigns/${campaignId}/review`}
-            className={`segmented__item${active === 'review' ? ' segmented__item--active' : ''}`}
+            className="hx-seg__opt"
+          aria-current={active === 'review' ? 'page' : undefined}
           >
             Review
           </Link>
         ) : (
           <button
             type="button"
-            className={`segmented__item segmented__item--disabled${shakingItem === 'review' ? ' segmented__item--shake' : ''}`}
+            className={`hx-seg__opt ox-tabs__off${shakingItem === 'review' ? ' ox-tabs__off--shake' : ''}`}
             aria-disabled="true"
             onClick={() => blockNavigation('review', 'Upload files and run enrichment first')}
           >
@@ -112,14 +115,15 @@ export function CampaignTabs({
       {draftEnabled || mode === 'auto' ? (
         <Link
           href={`/campaigns/${campaignId}/draft`}
-          className={`segmented__item${active === 'draft' ? ' segmented__item--active' : ''}`}
+          className="hx-seg__opt"
+          aria-current={active === 'draft' ? 'page' : undefined}
         >
           {outreachLabel}
         </Link>
       ) : (
         <button
           type="button"
-          className={`segmented__item segmented__item--disabled${shakingItem === 'draft' ? ' segmented__item--shake' : ''}`}
+          className={`hx-seg__opt ox-tabs__off${shakingItem === 'draft' ? ' ox-tabs__off--shake' : ''}`}
           aria-disabled="true"
           onClick={() =>
             blockNavigation(
@@ -136,7 +140,7 @@ export function CampaignTabs({
         </button>
       )}
       {notice && (
-        <div className={`segmented__notice${notice.leaving ? ' segmented__notice--leaving' : ''}`} role="status">
+        <div className={`ox-tabs__notice${notice.leaving ? ' ox-tabs__notice--leaving' : ''}`} role="status">
           {notice.message}
         </div>
       )}

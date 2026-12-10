@@ -2,7 +2,7 @@
 
 import { ChangeEvent, DragEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Upload as UploadIcon } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Upload as UploadIcon } from 'lucide-react';
 import { acceptedTypeLabel, isSheetUploadKind, sniffUpload, type SupportedUploadKind } from '@/lib/upload-types';
 import { isNonCriticalExtractionWarning } from '@/lib/extraction-warnings';
 import { chunkArray, mapPool } from '@/lib/async-pool';
@@ -152,6 +152,13 @@ export function CampaignUploads({
   const [canEnrich, setCanEnrich] = useState(false);
   const [stagedCount, setStagedCount] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Double-submit guards: two clicks in one frame send one request.
+  const uploadFilesLock = useRef(false);
+  const removeUploadLock = useRef(false);
+  const startEnrichmentLock = useRef(false);
+  const goToDraftLock = useRef(false);
+  const submitPriorEnrichmentDecisionLock = useRef(false);
+  const cancelRunLock = useRef(false);
   const [enriching, setEnriching] = useState(false);
   const [goingToDraft, setGoingToDraft] = useState(false);
   const [senderModalOpen, setSenderModalOpen] = useState(false);
@@ -260,6 +267,16 @@ export function CampaignUploads({
   usePoll(loadUploads, activeRunId ? 1_500 : null);
 
   async function uploadFiles(files: FileList | File[]) {
+    if (uploadFilesLock.current) return;
+    uploadFilesLock.current = true;
+    try {
+      await uploadFilesInner(files);
+    } finally {
+      uploadFilesLock.current = false;
+    }
+  }
+
+  async function uploadFilesInner(files: FileList | File[]) {
     if (uploadsBlockedByCap) {
       setMessage({
         text: costGate
@@ -507,6 +524,16 @@ export function CampaignUploads({
   }
 
   async function removeUpload(uploadId: string) {
+    if (removeUploadLock.current) return;
+    removeUploadLock.current = true;
+    try {
+      await removeUploadInner(uploadId);
+    } finally {
+      removeUploadLock.current = false;
+    }
+  }
+
+  async function removeUploadInner(uploadId: string) {
     try {
       const response = await fetch(`/api/campaigns/${campaignId}/uploads?upload_id=${encodeURIComponent(uploadId)}`, {
         method: 'DELETE',
@@ -532,6 +559,16 @@ export function CampaignUploads({
   }
 
   async function startEnrichment() {
+    if (startEnrichmentLock.current) return;
+    startEnrichmentLock.current = true;
+    try {
+      await startEnrichmentInner();
+    } finally {
+      startEnrichmentLock.current = false;
+    }
+  }
+
+  async function startEnrichmentInner() {
     setEnriching(true);
     setMessage(null);
     try {
@@ -682,6 +719,16 @@ export function CampaignUploads({
   }
 
   async function goToDraft() {
+    if (goToDraftLock.current) return;
+    goToDraftLock.current = true;
+    try {
+      await goToDraftInner();
+    } finally {
+      goToDraftLock.current = false;
+    }
+  }
+
+  async function goToDraftInner() {
     if (!canGoToDraft || goingToDraft) return;
     if (overCostCap) {
       setMessage({
@@ -737,6 +784,16 @@ export function CampaignUploads({
   }
 
   async function submitPriorEnrichmentDecision(decision: 'use_prior' | 're_enrich') {
+    if (submitPriorEnrichmentDecisionLock.current) return;
+    submitPriorEnrichmentDecisionLock.current = true;
+    try {
+      await submitPriorEnrichmentDecisionInner(decision);
+    } finally {
+      submitPriorEnrichmentDecisionLock.current = false;
+    }
+  }
+
+  async function submitPriorEnrichmentDecisionInner(decision: 'use_prior' | 're_enrich') {
     if (!activeRunId) return;
     setPriorDecisionBusy(true);
     setHasMadePriorDecision(true);
@@ -767,6 +824,16 @@ export function CampaignUploads({
   }
 
   async function cancelRun() {
+    if (cancelRunLock.current) return;
+    cancelRunLock.current = true;
+    try {
+      await cancelRunInner();
+    } finally {
+      cancelRunLock.current = false;
+    }
+  }
+
+  async function cancelRunInner() {
     if (!activeRunId || !window.confirm('Cancel this enrichment run? Incomplete files will return to staging so you can restart.')) return;
     setCancelling(true);
     setMessage(null);
@@ -800,14 +867,14 @@ export function CampaignUploads({
   }
 
   return (
-    <section className="upload-section">
+    <section className="ox-uploads">
       {goingToDraft ? (
         <DraftingLaunchOverlay
           phaseLine={launchPhaseLine}
           healthy={!message || message.tone !== 'error'}
         />
       ) : null}
-      <div className="campaign-tabs-row">
+      <div className="ox-tabs-row">
         <CampaignTabs
           campaignId={campaignId}
           active="upload"
@@ -824,14 +891,14 @@ export function CampaignUploads({
           }
         />
         {showCostPanel ? (
-          <div className={`campaign-cost-panel${costGate!.over_cap ? ' campaign-cost-panel--over' : ''}`}>
+          <div className="ox-cost">
             <button
               type="button"
-              className="campaign-cost-panel__toggle"
+              className="ox-cost__toggle"
               aria-expanded={costPanelOpen}
               onClick={() => setCostPanelOpen((open) => !open)}
             >
-              <span className="campaign-cost-estimate__badge">
+              <span>
                 {costGate!.lead_count > 0
                   ? (costGate!.method === 'historical_avg' ? 'Hist. Estimate' : 'Campaign Estimate')
                   : 'Estimating…'}
@@ -841,12 +908,12 @@ export function CampaignUploads({
                   ? `Est. $${costGate!.estimated_total_usd.toFixed(2)} · ${costGate!.lead_count} leads`
                   : 'Counting leads as files stage…'}
               </span>
-              <span className="campaign-cost-panel__chevron" aria-hidden="true">
-                {costPanelOpen ? '▾' : '▸'}
-              </span>
+              {costPanelOpen
+                ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+                : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
             </button>
             {costPanelOpen ? (
-              <div className="campaign-cost-panel__body" aria-live="polite">
+              <div className="ox-cost__body" aria-live="polite">
                 {costGate!.lead_count > 0 ? (
                   <>
                     <p>
@@ -855,16 +922,16 @@ export function CampaignUploads({
                         ? ` · $${costGate!.remaining_usd.toFixed(2)} remaining`
                         : ''}
                     </p>
-                    <p className="text-muted">{costGate!.note || costEstimate?.note}</p>
+                    <p className="ox-note">{costGate!.note || costEstimate?.note}</p>
                     {costGate!.over_cap ? (
-                      <p className="field__error" role="alert">
+                      <p className="ox-error" role="alert">
                         Over cap — remove at least {costGate!.leads_to_remove} lead
                         {costGate!.leads_to_remove === 1 ? '' : 's'} to Enrich or Go to Draft.
                       </p>
                     ) : null}
                   </>
                 ) : (
-                  <p className="text-muted">
+                  <p className="ox-note">
                     Cost updates as each file finishes staging.
                   </p>
                 )}
@@ -874,9 +941,9 @@ export function CampaignUploads({
         ) : null}
       </div>
 
-      <div className="review-guide upload-guide">
-        <div className="review-guide__intro">
-          <span className="upload-guide__eyebrow">
+      <div className="ox-panel ox-guide">
+        <div className="ox-guide__intro">
+          <span className="ox-note">
             {preEnriched ? 'Upload enriched leads' : 'Upload your leads'}
           </span>
           <strong>
@@ -890,7 +957,7 @@ export function CampaignUploads({
               : 'Upload your leads in the file format you already have. We\'ll enrich them with email addresses, companies, job titles, and locations, and identify any previous relationship they have with Embark.'}
           </p>
         </div>
-        <div className="upload-guide__value">
+        <div className="ox-guide__key">
           <strong>What you get</strong>
           <ul>
             {preEnriched ? (
@@ -909,8 +976,8 @@ export function CampaignUploads({
           </ul>
         </div>
       </div>
-      <div className="upload-actions">
-        <span className="text-muted">
+      <div className="ox-toolbar">
+        <span className="ox-note">
           {draftWorkspaceActive
             ? (preEnriched
               ? 'New sheets are added to Draft automatically.'
@@ -921,7 +988,7 @@ export function CampaignUploads({
         </span>
       </div>
       <div
-        className={`dropzone${dragging ? ' dropzone--active' : ''}${busy || uploadsBlockedByCap ? ' dropzone--busy' : ''}`}
+        className={`ox-drop${dragging ? ' is-active' : ''}${busy || uploadsBlockedByCap ? ' is-busy' : ''}`}
         onDragOver={(event) => { event.preventDefault(); if (!busy && !uploadsBlockedByCap) setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
@@ -934,13 +1001,13 @@ export function CampaignUploads({
       >
         <input
           ref={inputRef}
-          className="visually-hidden"
+          className="ox-hidden"
           type="file"
           multiple
           accept={preEnriched ? '.csv,.tsv,.xlsx,.xls,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' : undefined}
           onChange={onInput}
         />
-        <span className="dropzone__icon"><UploadIcon size={18} /></span>
+        <span className="ox-drop__icon"><UploadIcon size={16} strokeWidth={1.75} aria-hidden="true" /></span>
         <strong>
           {uploadProgress
             ? (uploadProgress.phase === 'preparing'
@@ -953,7 +1020,7 @@ export function CampaignUploads({
               : 'Drop files here or browse'}
         </strong>
         {uploadProgress && uploadProgress.phase === 'uploading' ? (
-          <div className="dropzone__progress" aria-hidden="true">
+          <div className="ox-bar" aria-hidden="true">
             <span
               style={{
                 width: `${Math.max(
@@ -969,7 +1036,7 @@ export function CampaignUploads({
             ? 'CSV, TSV, or Excel spreadsheets — many at once'
             : 'Screenshots & photos, PDF, CSV, Excel, PowerPoint, Word, and text — many at once'}
         </span>
-        <span className="text-muted">
+        <span className="ox-note">
           {preEnriched
             ? 'Already-enriched lead lists only · 50 MB per file'
             : 'PNG, JPEG, WebP, and GIF images are supported · 50 MB per file'}
@@ -979,18 +1046,18 @@ export function CampaignUploads({
       {message && (
         <p className={
           message.tone === 'error'
-            ? 'field__error'
+            ? 'ox-error'
             : message.tone === 'success'
-            ? 'field__success'
-            : 'field__notice'
+            ? 'ox-success'
+            : 'ox-note'
         }>
           {message.text}
         </p>
       )}
 
       {uploads.length > 0 && (
-        <div className="upload-list">
-          <div className="upload-list__header">
+        <div className="ox-files">
+          <div className="ox-files__head">
             <strong>
               {preEnriched
                 ? 'Staged sheets'
@@ -1000,48 +1067,47 @@ export function CampaignUploads({
           </div>
           {!preEnriched && activeRunId && (
             (showPriorEnrichmentGate && !priorDecisionBusy) ? (
-              <div className="prior-decision-container" aria-live="polite">
-                <div className="prior-decision-info">
-                  <div className="prior-decision-title">
-                    {!priorScanComplete && <span className="loading-spinner" aria-hidden="true" style={{ width: '14px', height: '14px', marginRight: 'var(--space-1)' }} />}
+              <div className="ox-panel ox-decision" aria-live="polite">
+                <div className="ox-decision__info">
+                  <div className="ox-activity">
+                    {!priorScanComplete && <Loader2 size={14} strokeWidth={1.75} className="hx-spin" aria-hidden="true" />}
                     <span>
                       {priorScanComplete
                         ? 'Waiting for your prior enrichment decision'
                         : 'Checking leads for prior enrichment…'}
                     </span>
                   </div>
-                  <div className="prior-decision-desc">
+                  <div>
                     <strong>{priorAwaitingCount} lead{priorAwaitingCount === 1 ? '' : 's'}</strong> have prior enrichment.{' '}
-                    <span className="text-muted">
+                    <span className="ox-note">
                       {priorScanComplete
                         ? 'Choose once for every lead in this cohort.'
                         : `Checking remaining leads (${priorEnrichment?.people_scanned ?? 0}/${priorEnrichment?.people_total ?? '…'})…`}
                     </span>
                   </div>
                 </div>
-                <div className="prior-decision-actions">
+                <div className="ox-actions">
                   {priorScanComplete && activeRunStatus === 'awaiting_prior_enrichment' && (
-                    <span className="prior-decision-alert" aria-hidden="true">
-                      <span className="prior-decision-alert__dot" />
+                    <span className="hx-badge hx-badge--needs" aria-hidden="true">
                       Decision Required
                     </span>
                   )}
                   <button
-                    className="btn btn--secondary"
+                    className="hx-btn"
                     disabled={!priorScanComplete || priorDecisionBusy || activeRunStatus !== 'awaiting_prior_enrichment'}
                     onClick={() => void submitPriorEnrichmentDecision('re_enrich')}
                   >
                     Enrich
                   </button>
                   <button
-                    className="btn btn--primary"
+                    className="hx-btn hx-btn--primary"
                     disabled={!priorScanComplete || priorDecisionBusy || activeRunStatus !== 'awaiting_prior_enrichment'}
                     onClick={() => void submitPriorEnrichmentDecision('use_prior')}
                   >
                     Use Prior
                   </button>
                   <button
-                    className="btn btn--quiet"
+                    className="hx-btn hx-btn--ghost"
                     onClick={() => void cancelRun()}
                     disabled={cancelling}
                   >
@@ -1050,8 +1116,8 @@ export function CampaignUploads({
                 </div>
               </div>
             ) : (
-              <div className="run-progress">
-                <span className="loading-spinner" aria-hidden="true" />
+              <div className="ox-activity">
+                <Loader2 size={14} strokeWidth={1.75} className="hx-spin" aria-hidden="true" />
                 <span>
                   {priorDecisionBusy || activeRunStatus === 'awaiting_prior_enrichment'
                     ? 'Applying prior enrichment decision and resuming run…'
@@ -1067,22 +1133,22 @@ export function CampaignUploads({
                     }`
                     : `Extracting ${uploads.filter((upload) => upload.run_id === activeRunId && ['extracted', 'failed', 'failed_quality'].includes(upload.status)).length} of ${uploads.filter((upload) => upload.run_id === activeRunId).length} files`}
                 </span>
-                <button className="btn btn--secondary" onClick={() => void cancelRun()} disabled={cancelling}>
+                <button className="hx-btn" onClick={() => void cancelRun()} disabled={cancelling}>
                   {cancelling ? 'Cancelling…' : 'Cancel run'}
                 </button>
               </div>
             )
           )}
           {!preEnriched && (activeRun?.stats?.enrichment?.rate_limit_events?.length ?? 0) > 0 && (
-            <p className="field__notice">
+            <p className="ox-note">
               Enrichment briefly slowed by API limits — resuming automatically
               ({activeRun?.stats?.enrichment?.companies_remaining ?? 0} research tasks remaining).
             </p>
           )}
           <div
             className={[
-              'upload-list__rows',
-              uploads.length > 10 ? 'upload-list__rows--scrollable' : '',
+              'ox-panel ox-files__rows',
+              uploads.length > 10 ? 'ox-files__rows--scroll' : '',
             ].filter(Boolean).join(' ')}
             role={uploads.length > 10 ? 'region' : undefined}
             aria-label={uploads.length > 10 ? `Uploaded files (${uploads.length}), scroll to view all` : undefined}
@@ -1090,8 +1156,8 @@ export function CampaignUploads({
             {uploads.map((upload) => (
               <div
                 className={[
-                  'upload-row',
-                  !preEnriched && isUploadEnriched(upload, activeRunId) ? 'upload-row--enriched' : '',
+                  'ox-file',
+                  !preEnriched && isUploadEnriched(upload, activeRunId) ? 'ox-file--done' : '',
                 ].filter(Boolean).join(' ')}
                 key={upload.id}
               >
@@ -1101,23 +1167,23 @@ export function CampaignUploads({
                   {!preEnriched && <UploadProgress upload={upload} activeRunId={activeRunId} />}
                   {!preEnriched && <UploadWarnings upload={upload} />}
                 </div>
-                <div className="upload-row__right">
-                  <span className={`status-chip status-chip--${statusClass(upload, activeRunId)}`}>
+                <div className="ox-file__right">
+                  <span className={statusClass(upload, activeRunId) === 'failed' ? 'ox-chip ox-chip--failed' : 'ox-chip'}>
                     {statusLabel(upload, activeRunId)}
                   </span>
-                  {upload.run_status === 'uploading' && <button className="btn btn--quiet" onClick={() => void removeUpload(upload.id)} disabled={busy || goingToDraft}>Remove</button>}
+                  {upload.run_status === 'uploading' && <button className="hx-btn hx-btn--ghost" onClick={() => void removeUpload(upload.id)} disabled={busy || goingToDraft}>Remove</button>}
                 </div>
               </div>
             ))}
           </div>
           {preEnriched ? (
             draftWorkspaceActive ? (
-              <p className="field__notice" role="status">
+              <p className="ox-note" role="status">
                 Drafting is running — drop another sheet and it will join Draft automatically.
               </p>
             ) : (
               <button
-                className={`btn btn--primary${goingToDraft ? ' btn--pending' : ''}`}
+                className="hx-btn hx-btn--primary"
                 onClick={() => void goToDraft()}
                 disabled={!canGoToDraft || goingToDraft || overCostCap}
                 aria-busy={goingToDraft}
@@ -1133,12 +1199,12 @@ export function CampaignUploads({
               </button>
             )
           ) : showGoToReview ? (
-            <Link className="btn btn--primary" href={`/campaigns/${campaignId}/review`}>
+            <Link className="hx-btn hx-btn--primary" href={`/campaigns/${campaignId}/review`}>
               Go to Review
             </Link>
           ) : (
             <button
-              className="btn btn--primary"
+              className="hx-btn hx-btn--primary"
               onClick={() => void startEnrichment()}
               disabled={busy || enriching || cancelling || Boolean(activeRunId) || !canEnrich || overCostCap}
               title={overCostCap ? `Over $${costGate?.cap_usd ?? 50} cap — remove leads first` : undefined}
@@ -1183,6 +1249,7 @@ function statusClass(upload: Upload, activeRunId: string | null) {
   if (['cancelled', 'failed'].includes(upload.run_status)) return 'failed';
   if (isUploadInProgress(upload, activeRunId)) return 'processing';
   if (upload.status === 'extracted' && (upload.extraction_summary?.people_found ?? 0) === 0) return 'failed_quality';
+  if (upload.status === 'failed' || upload.status === 'failed_quality') return 'failed';
   return upload.status;
 }
 
@@ -1205,8 +1272,8 @@ function UploadProgress({ upload, activeRunId }: { upload: Upload; activeRunId: 
   const percent = isProcessing ? (progress?.percent ?? 5) : 5;
   const label = isProcessing ? (progress?.message ?? 'Enriching file') : 'Waiting in queue';
   return (
-    <div className="file-progress" aria-label={label}>
-      <div className="file-progress__track"><span style={{ width: `${percent}%` }} /></div>
+    <div className="ox-progress" aria-label={label}>
+      <div className="ox-bar"><span style={{ width: `${percent}%` }} /></div>
       <span>{label} · {percent}%</span>
     </div>
   );
@@ -1218,17 +1285,17 @@ function UploadWarnings({ upload }: { upload: Upload }) {
   if (upload.status !== 'extracted' && upload.status !== 'failed_quality') return null;
   if (!warnings.length && peopleFound > 0) return null;
   return (
-    <ul className="upload-warnings">
+    <ul className="ox-warnings">
       {peopleFound === 0 && upload.status === 'extracted' && (
-        <li className="upload-warnings__item upload-warnings__item--warning">No leads were found in this file.</li>
+        <li className="ox-warnings__item ox-warnings__item--warning">No leads were found in this file.</li>
       )}
       {warnings.slice(0, 3).map((warning, index) => (
         <li
           key={index}
-          className={`upload-warnings__item${
+          className={`ox-warnings__item${
             isNonCriticalExtractionWarning(warning)
-              ? ' upload-warnings__item--signal'
-              : ' upload-warnings__item--warning'
+              ? ''
+              : ' ox-warnings__item--warning'
           }`}
         >
           {warning}

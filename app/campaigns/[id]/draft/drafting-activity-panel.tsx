@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import type { DraftingSnapshot, WorkspaceActivityPhase } from '@/app/campaigns/[id]/draft/types';
 
@@ -23,7 +24,7 @@ function phaseLabel(phase: WorkspaceActivityPhase, state: string): string {
 }
 
 function phaseClass(phase: WorkspaceActivityPhase): string {
-  return `drafting-activity-item__phase--${phase}`;
+  return `ox-dact__phase--${phase}`;
 }
 
 function leadLabel(item: DraftingSnapshot['activity']['items'][number]): string {
@@ -44,8 +45,8 @@ export function DraftingActivityPanel({ snapshot }: { snapshot: DraftingSnapshot
   const workerLimit = activity.worker_limit;
 
   return (
-    <section className="drafting-activity-panel" aria-live="polite" aria-label="Drafting activity">
-      <header className="drafting-activity-panel__header">
+    <section className="hx-panel__body ox-dact" aria-live="polite" aria-label="Drafting activity">
+      <header className="ox-dact__head">
         <div>
           <strong>Live drafting activity</strong>
           <p>
@@ -56,31 +57,29 @@ export function DraftingActivityPanel({ snapshot }: { snapshot: DraftingSnapshot
           </p>
         </div>
         {workerCount > 0 ? (
-          <span className="drafting-activity-panel__pulse" aria-hidden="true">
-            <span className="loading-spinner" />
-          </span>
+          <LoaderCircle className="hx-spin ox-icon" aria-hidden="true" />
         ) : null}
       </header>
 
       {activity.items.length > 0 ? (
         <>
-          <div className={`drafting-activity-list-wrapper ${expanded ? 'drafting-activity-list-wrapper--expanded' : 'drafting-activity-list-wrapper--collapsed'}`}>
-            <ul className="drafting-activity-list">
+          <div className={`ox-dact__wrap${expanded ? '' : ' ox-dact__wrap--collapsed'}`}>
+            <ul className="ox-dact__list">
               {activity.items.map((item) => (
-                <li className="drafting-activity-item" key={item.item_id}>
-                  <div className="drafting-activity-item__head">
-                    <span className="drafting-activity-item__ordinal">#{item.ordinal}</span>
-                    <span className="drafting-activity-item__lead">{leadLabel(item)}</span>
-                    <span className={`drafting-activity-item__phase ${phaseClass(item.phase)}`}>
+                <li className="ox-dact__item" key={item.item_id}>
+                  <div className="ox-dact__itemhead">
+                    <span className="ox-dact__ord">#{item.ordinal}</span>
+                    <span className="ox-dact__lead">{leadLabel(item)}</span>
+                    <span className={`ox-dact__phase ${phaseClass(item.phase)}`}>
                       {phaseLabel(item.phase, item.state)}
                     </span>
                   </div>
                   {item.snippet ? (
-                    <blockquote className="drafting-activity-item__snippet">
+                    <blockquote className="ox-dact__snippet">
                       {item.snippet}
                     </blockquote>
                   ) : item.phase === 'research' || item.phase === 'writing' || item.phase === 'template' ? (
-                    <p className="drafting-activity-item__waiting">
+                    <p className="ox-dnote">
                       {item.phase === 'research'
                         ? 'Gathering prospect and company context…'
                         : item.phase === 'template'
@@ -92,13 +91,13 @@ export function DraftingActivityPanel({ snapshot }: { snapshot: DraftingSnapshot
               ))}
             </ul>
             {!expanded && activity.items.length > 2 ? (
-              <div className="drafting-activity-list-fade" />
+              <div className="ox-dact__fade" />
             ) : null}
           </div>
           {activity.items.length > 2 ? (
             <button
               type="button"
-              className="btn btn--quiet drafting-activity-toggle-btn"
+              className="hx-btn hx-btn--ghost hx-btn--sm"
               onClick={() => setExpanded(!expanded)}
             >
               {expanded ? 'Show less' : 'Show more'}
@@ -106,7 +105,7 @@ export function DraftingActivityPanel({ snapshot }: { snapshot: DraftingSnapshot
           ) : null}
         </>
       ) : (
-        <p className="drafting-activity-panel__empty">
+        <p className="ox-dnote">
           Queueing mailbox-valid leads — active jobs will appear here as workers pick them up.
         </p>
       )}

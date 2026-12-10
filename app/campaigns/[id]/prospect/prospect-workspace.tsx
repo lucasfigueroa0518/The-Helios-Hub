@@ -1,16 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { CampaignTabs } from '@/app/campaigns/[id]/campaign-tabs';
 import { ReviewTable } from '@/app/campaigns/[id]/review/review-table';
-import { SenderSetupModal } from '@/app/campaigns/[id]/draft/sender-setup-modal';
 import { LivePulse } from '@/app/components/live-pulse';
 import { expansionLabel } from '@/lib/auto-campaigns/expansion';
 import { requestJson } from '@/lib/client-request';
 import type { Campaign } from '@/lib/campaigns';
 import type { CampaignSheetViewRow } from '@/lib/campaign-sheet';
 import { usePoll } from '@/lib/use-poll';
+
+const SenderSetupModal = dynamic(
+  () => import('@/app/campaigns/[id]/draft/sender-setup-modal').then((m) => m.SenderSetupModal),
+  { ssr: false },
+);
 
 type ProspectLogEntry = {
   at: string;
@@ -92,6 +97,7 @@ export function ProspectWorkspace({
   const [day, setDay] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const patchLock = useRef(false);
   const [showSender, setShowSender] = useState(false);
   const [editPaused, setEditPaused] = useState(false);
   const [industry, setIndustry] = useState('');
@@ -132,6 +138,8 @@ export function ProspectWorkspace({
   const activity = prospectActivity(data);
 
   async function patch(body: Record<string, unknown>) {
+    if (patchLock.current) return;
+    patchLock.current = true;
     setSaving(true);
     try {
       await requestJson(`/api/campaigns/${campaignId}`, {
@@ -144,6 +152,7 @@ export function ProspectWorkspace({
       setError(err instanceof Error ? err.message : 'Unable to update campaign');
     } finally {
       setSaving(false);
+      patchLock.current = false;
     }
   }
 
@@ -158,32 +167,32 @@ export function ProspectWorkspace({
         draftEnabled
       />
 
-      {error ? <p className="field__error">{error}</p> : null}
+      {error ? <p className="ox-error">{error}</p> : null}
 
-      <div className={`auto-health${live ? ' auto-health--live' : ''}`}>
+      <div className="ox-panel ox-health">
         <LivePulse live={live} />
-        {live ? null : <span className="auto-health__status">{health.replace(/_/g, ' ')}</span>}
-        {campaign?.auto_error ? <span className="auto-health__error">{campaign.auto_error}</span> : null}
-        <div className="auto-health__actions">
+        {live ? null : <span className="ox-health__status">{health.replace(/_/g, ' ')}</span>}
+        {campaign?.auto_error ? <span className="ox-error">{campaign.auto_error}</span> : null}
+        <div className="ox-actions">
           {health === 'pending_sender' ? (
-            <button type="button" className="btn btn--primary" onClick={() => setShowSender(true)}>
+            <button type="button" className="hx-btn hx-btn--primary" onClick={() => setShowSender(true)}>
               Complete sender setup
             </button>
           ) : null}
           {live || health === 'error' ? (
-            <button type="button" className="btn btn--secondary" disabled={saving} onClick={() => void patch({ auto_status: 'paused' })}>
+            <button type="button" className="hx-btn" disabled={saving} onClick={() => void patch({ auto_status: 'paused' })}>
               Pause
             </button>
           ) : null}
           {health === 'paused' || health === 'error' || health === 'exhausted' ? (
-            <button type="button" className="btn btn--primary" disabled={saving} onClick={() => void patch({ auto_status: 'live' })}>
+            <button type="button" className="hx-btn hx-btn--primary" disabled={saving} onClick={() => void patch({ auto_status: 'live' })}>
               Resume
             </button>
           ) : null}
           {terminated ? null : (
             <button
               type="button"
-              className="btn btn--secondary"
+              className="hx-btn"
               disabled={saving}
               onClick={() => {
                 if (!window.confirm('Terminate this campaign? It stops sending and gives its capacity back. This cannot be resumed.')) return;
@@ -196,42 +205,42 @@ export function ProspectWorkspace({
         </div>
       </div>
 
-      <div className="stat-tile-row auto-stat-row">
-        <div className="stat-tile">
-          <span className="stat-tile__label">Total leads</span>
-          <span className="stat-tile__value">{data?.pulled_count ?? 0}</span>
+      <div className="hx-tiles">
+        <div className="hx-tile">
+          <div className="hx-tile__label">Total leads</div>
+          <div className="hx-tile__value">{data?.pulled_count ?? 0}</div>
         </div>
-        <div className="stat-tile">
-          <span className="stat-tile__label">Leads this day</span>
-          <span className="stat-tile__value">{data?.leads.length ?? 0}</span>
+        <div className="hx-tile">
+          <div className="hx-tile__label">Leads this day</div>
+          <div className="hx-tile__value">{data?.leads.length ?? 0}</div>
         </div>
-        <div className="stat-tile">
-          <span className="stat-tile__label">
+        <div className="hx-tile">
+          <div className="hx-tile__label">
             {campaign?.delivery_settings.capacity_pct != null ? 'Capacity share' : 'Emails / day'}
-          </span>
-          <span className="stat-tile__value">
+          </div>
+          <div className="hx-tile__value">
             {campaign?.delivery_settings.capacity_pct != null
               ? `${campaign.delivery_settings.capacity_pct}%`
               : (campaign?.emails_per_day ?? '—')}
-          </span>
+          </div>
         </div>
-        <div className="stat-tile">
-          <span className="stat-tile__label">Profile match</span>
-          <span className="stat-tile__value">
+        <div className="hx-tile">
+          <div className="hx-tile__label">Profile match</div>
+          <div className="hx-tile__value">
             {expansionLabel(campaign?.expansion_step ?? 0)}
-          </span>
+          </div>
         </div>
       </div>
 
-      <p className="auto-attributes">
+      <p className="ox-note">
         {campaign?.lead_attributes.seniority} · {campaign?.lead_attributes.industry} · {campaign?.lead_attributes.geography} · {campaign?.lead_attributes.business_size}
       </p>
 
       {health === 'paused' ? (
-        <details className="auto-edit" open={editPaused} onToggle={(event) => setEditPaused(event.currentTarget.open)}>
+        <details className="ox-panel ox-edit" open={editPaused} onToggle={(event) => setEditPaused(event.currentTarget.open)}>
           <summary>Edit targeting</summary>
           <form
-            className="login-form"
+            className="ox-form"
             onSubmit={(event) => {
               event.preventDefault();
               void patch({
@@ -244,39 +253,39 @@ export function ProspectWorkspace({
               });
             }}
           >
-            <label className="field"><span className="field__label">Industry</span><input className="field__input" value={industry} onChange={(e) => setIndustry(e.target.value)} required /></label>
-            <label className="field"><span className="field__label">Seniority</span><input className="field__input" value={seniority} onChange={(e) => setSeniority(e.target.value)} required /></label>
-            <label className="field"><span className="field__label">Geography</span><input className="field__input" value={geography} onChange={(e) => setGeography(e.target.value)} required /></label>
-            <label className="field"><span className="field__label">Business size</span><input className="field__input" value={businessSize} onChange={(e) => setBusinessSize(e.target.value)} required /></label>
-            <button className="btn btn--primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save targeting'}</button>
+            <label className="hx-field"><span className="hx-field__label">Industry</span><input className="hx-input" value={industry} onChange={(e) => setIndustry(e.target.value)} required /></label>
+            <label className="hx-field"><span className="hx-field__label">Seniority</span><input className="hx-input" value={seniority} onChange={(e) => setSeniority(e.target.value)} required /></label>
+            <label className="hx-field"><span className="hx-field__label">Geography</span><input className="hx-input" value={geography} onChange={(e) => setGeography(e.target.value)} required /></label>
+            <label className="hx-field"><span className="hx-field__label">Business size</span><input className="hx-input" value={businessSize} onChange={(e) => setBusinessSize(e.target.value)} required /></label>
+            <button className="hx-btn hx-btn--primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save targeting'}</button>
           </form>
         </details>
       ) : null}
 
-      <div className="auto-activity" role="status" aria-live="polite">
-        {activity.busy ? <span className="loading-spinner" aria-hidden="true" /> : null}
+      <div className="ox-activity" role="status" aria-live="polite">
+        {activity.busy ? <Loader2 size={14} strokeWidth={1.75} className="hx-spin" aria-hidden="true" /> : null}
         <span>{activity.message}</span>
       </div>
 
-      <div className="auto-day-pager">
+      <div className="ox-pager">
         <button
           type="button"
-          className="btn btn--quiet"
+          className="hx-btn hx-btn--ghost hx-btn--icon"
           disabled={dayIndex <= 0}
           onClick={() => dayIndex > 0 && setDay(days[dayIndex - 1] ?? null)}
           aria-label="Previous day"
         >
-          <ChevronLeft size={16} />
+          <ChevronLeft size={16} strokeWidth={1.75} />
         </button>
         <strong>{day ?? 'No leads yet'}</strong>
         <button
           type="button"
-          className="btn btn--quiet"
+          className="hx-btn hx-btn--ghost hx-btn--icon"
           disabled={dayIndex < 0 || dayIndex >= days.length - 1}
           onClick={() => dayIndex >= 0 && setDay(days[dayIndex + 1] ?? null)}
           aria-label="Next day"
         >
-          <ChevronRight size={16} />
+          <ChevronRight size={16} strokeWidth={1.75} />
         </button>
       </div>
 

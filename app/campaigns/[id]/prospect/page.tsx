@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { CampaignCapacityControl } from '@/app/campaigns/[id]/campaign-capacity';
 import { CampaignTagsHeader } from '@/app/campaigns/[id]/campaign-tags-header';
 import { CampaignTitle } from '@/app/campaigns/[id]/campaign-title';
@@ -20,34 +20,34 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
   if (campaign.kind !== 'auto') redirect(`/campaigns/${id}`);
 
   return (
-    <main className="app-shell" key={id}>
-      <section className="card">
-        <div className="card__header">
-          <div>
-            <Link href="/hub" className="back-link"><ArrowLeft size={14} /> Outreach Hub</Link>
-            <CampaignTitle
-              name={campaign.name}
-              senderIdentitySlug={campaign.sender_identity_slug}
-            />
-            <div className="card__subtitle">{campaign.lead_count} leads · Auto</div>
-            <CampaignTagsHeader campaignId={campaign.id} initialTags={campaign.tags} initialTagDetails={campaign.tag_details} />
-          </div>
-          <CampaignCapacityControl
-            campaignId={campaign.id}
+    <main className="ox-page" key={id}>
+      <header className="hx-glow ox-head">
+        <div className="ox-head__main">
+          <nav className="ox-crumbs" aria-label="Breadcrumb">
+            <Link href="/hub">Outreach Hub</Link>
+            <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{campaign.name}</span>
+          </nav>
+          <CampaignTitle
+            name={campaign.name}
             senderIdentitySlug={campaign.sender_identity_slug}
-            initialPct={campaign.delivery_settings.capacity_pct}
-            legacyDailyCount={campaign.delivery_settings.max_new_leads_per_day ?? campaign.emails_per_day}
           />
+          <p className="ox-meta">{campaign.lead_count} leads · Auto</p>
+          <CampaignTagsHeader campaignId={campaign.id} initialTags={campaign.tags} initialTagDetails={campaign.tag_details} />
         </div>
-        <div className="card__body">
-          <ProspectWorkspace
-            key={id}
-            campaignId={id}
-            defaultDisplayName={displayNameFromEmail(session.email)}
-            defaultWorkEmail={session.email}
-          />
-        </div>
-      </section>
+        <CampaignCapacityControl
+          campaignId={campaign.id}
+          senderIdentitySlug={campaign.sender_identity_slug}
+          initialPct={campaign.delivery_settings.capacity_pct}
+          legacyDailyCount={campaign.delivery_settings.max_new_leads_per_day ?? campaign.emails_per_day}
+        />
+      </header>
+      <ProspectWorkspace
+        key={id}
+        campaignId={id}
+        defaultDisplayName={displayNameFromEmail(session.email)}
+        defaultWorkEmail={session.email}
+      />
     </main>
   );
 }

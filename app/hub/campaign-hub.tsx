@@ -4,11 +4,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { MoreHorizontal, X } from 'lucide-react';
+import { ChevronDown, LoaderCircle, MoreHorizontal, Plus, X } from 'lucide-react';
 import { HubPlaneFlight } from '@/app/components/plane-flight';
 import { hubGetJson, invalidateHubCache, primeHubCache } from '@/app/hub/hub-data';
 import { HubLoadingSpinner } from '@/app/hub/hub-loading';
 import { LeadListTutorial } from '@/app/hub/lead-list-tutorial';
+import { Button } from '@/components/ui/Button';
+import { Menu, MenuItem } from '@/components/ui/Menu';
+import { EmptyState, Input } from '@/components/ui/parts';
 
 import { requestJson } from '@/lib/client-request';
 import { campaignHref } from '@/lib/home/campaignHref';
@@ -27,7 +30,6 @@ import { isLiveAutoCampaign } from '@/lib/auto-campaigns/status';
 import { CapacityShareField, ChoiceCards } from '@/app/hub/campaign-setup-fields';
 import type { InboxRoster } from '@/lib/inboxes/roster';
 import { usePoll } from '@/lib/use-poll';
-
 const DRAFTING_POLL_MS = 5_000;
 
 type Campaign = {
@@ -101,6 +103,10 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
   const [replyFallback, setReplyFallback] = useState<'claude' | 'human_only'>('claude');
   const [scheduleStart, setScheduleStart] = useState('09:00');
   const [scheduleEnd, setScheduleEnd] = useState('17:00');
+  const [mergeMenuOpen, setMergeMenuOpen] = useState(false);
+  // Ref locks: two clicks in the same frame send one request (the disabled state lands a render later).
+  const formLock = useRef(false);
+  const rowLock = useRef(false);
 
   const active = useMemo(() => campaigns.filter((campaign) => campaign.status === 'active'), [campaigns]);
   const archived = useMemo(() => campaigns.filter((campaign) => campaign.status === 'archived'), [campaigns]);
@@ -237,11 +243,14 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
   function openMerge(target: Campaign) {
     setSelected(target);
     setSourceId(active.find((campaign) => campaign.id !== target.id)?.id ?? '');
+    setMergeMenuOpen(false);
     setDialog('merge');
   }
 
   async function createCampaign(event: FormEvent) {
     event.preventDefault();
+    if (formLock.current) return;
+    formLock.current = true;
     setSaving(true);
     try {
       const data = await requestJson<{ campaign: { id: string } }>('/api/campaigns', {
@@ -285,13 +294,15 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create campaign');
     } finally {
+      formLock.current = false;
       setSaving(false);
     }
   }
 
   async function renameCampaign(event: FormEvent) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || formLock.current) return;
+    formLock.current = true;
     setSaving(true);
     try {
       await requestJson(`/api/campaigns/${selected.id}`, {
@@ -305,13 +316,15 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to rename campaign');
     } finally {
+      formLock.current = false;
       setSaving(false);
     }
   }
 
   async function saveDelivery(event: FormEvent) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || formLock.current) return;
+    formLock.current = true;
     setSaving(true);
     try {
       await requestJson(`/api/campaigns/${selected.id}`, {
@@ -328,11 +341,14 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update delivery');
     } finally {
+      formLock.current = false;
       setSaving(false);
     }
   }
 
   async function setAutoStatus(campaign: Campaign, autoStatus: 'live' | 'paused') {
+    if (rowLock.current) return;
+    rowLock.current = true;
     try {
       await requestJson(`/api/campaigns/${campaign.id}`, {
         method: 'PATCH',
@@ -343,11 +359,15 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
       await loadCampaigns(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update campaign');
+    } finally {
+      rowLock.current = false;
     }
   }
 
   async function terminateCampaign(campaign: Campaign) {
+    if (rowLock.current) return;
     if (!window.confirm(`Terminate “${campaign.name}”? It stops sending and gives its capacity back. This cannot be resumed.`)) return;
+    rowLock.current = true;
     try {
       await requestJson(`/api/campaigns/${campaign.id}`, {
         method: 'PATCH',
@@ -358,11 +378,15 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
       await loadCampaigns(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to terminate campaign');
+    } finally {
+      rowLock.current = false;
     }
   }
 
   async function archiveCampaign(campaign: Campaign) {
+    if (rowLock.current) return;
     if (!window.confirm(`Archive “${campaign.name}”? You can restore it later.`)) return;
+    rowLock.current = true;
     try {
       await requestJson(`/api/campaigns/${campaign.id}`, {
         method: 'PATCH',
@@ -373,12 +397,15 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
       await loadCampaigns(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to archive campaign');
+    } finally {
+      rowLock.current = false;
     }
   }
 
   async function mergeCampaign(event: FormEvent) {
     event.preventDefault();
-    if (!selected || !sourceId) return;
+    if (!selected || !sourceId || formLock.current) return;
+    formLock.current = true;
     setSaving(true);
     try {
       await requestJson(`/api/campaigns/${selected.id}/merge`, {
@@ -392,154 +419,141 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to merge campaigns');
     } finally {
+      formLock.current = false;
       setSaving(false);
     }
   }
-
   if (loading && campaigns.length === 0) {
     return <HubLoadingSpinner label="Loading campaigns" />;
   }
 
+  const mergeSources = selected ? active.filter((campaign) => campaign.id !== selected.id) : [];
+  const mergeSourceName = mergeSources.find((campaign) => campaign.id === sourceId)?.name ?? 'Choose a campaign';
+
   return (
-    <main className="app-shell">
-      <section className="card">
-        <div className="card__header">
-          <div>
-            <div className="card__title">Outreach Hub</div>
-            <div className="card__subtitle">Live Auto campaigns are shared · {email}</div>
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={() => void signOut({ callbackUrl: '/' })}
-            >
-              Sign out
-            </button>
-          </div>
+    <div className="ox-page">
+      <header className="ox-head hx-glow">
+        <div className="ox-head__text">
+          <h1 className="hx-title">Outreach Hub</h1>
+          <p className="ox-sub">Live Auto campaigns are shared · {email}</p>
         </div>
-        <div className="card__body">
-          {error && <p className="field__error">{error}</p>}
-          <section className="hub-overview" aria-labelledby="hub-overview-title">
-            <HubPlaneFlight />
-            <div className="hub-overview__pitch">
-              <h2 id="hub-overview-title">
-                <span>Upload your Leads.</span>
-                <span>Personalized Outreach.</span>
-              </h2>
-              <p>
-                Upload an image, csv, doc, pdf, and more. Outreach Hub enriches your leads, researches them,
-                situates them in Helios&apos;s prior work, and drafts personalized emails for each one.
-              </p>
-            </div>
-            <LeadListTutorial />
-          </section>
-          {active.length === 0 ? (
-            <div className="empty-state">
-              <strong>Create your first campaign</strong>
-              <span>Keep each outreach list organized in its own workspace, then add your lead sources.</span>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <button className="btn btn--primary" onClick={openCreate}>+ New Campaign</button>
-              </div>
-            </div>
-          ) : (
-            <div className="hub-campaigns">
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <button className="btn btn--primary hub-campaigns__create" type="button" onClick={openCreate}>
-                  + New Campaign
-                </button>
-              </div>
-              <div className="hub-campaigns__header">
-                <strong>Your campaigns</strong>
-                <span>{active.length} active</span>
-              </div>
-              <div className="campaign-list">
-                {active.map((campaign) => (
-                  <CampaignRow
-                    key={campaign.id}
-                    campaign={campaign}
-                    canMerge={active.length > 1 && campaign.kind !== 'auto'}
-                    onRename={() => openRename(campaign)}
-                    onDelivery={() => openDelivery(campaign)}
-                    onMerge={() => openMerge(campaign)}
-                    onArchive={() => void archiveCampaign(campaign)}
-                    onPause={() => void setAutoStatus(campaign, 'paused')}
-                    onResume={() => void setAutoStatus(campaign, 'live')}
-                    onTerminate={() => void terminateCampaign(campaign)}
-                    onReload={() => void loadCampaigns(true)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {terminated.length > 0 && (
-            <details className="archived-campaigns">
-              <summary>Terminated campaigns ({terminated.length})</summary>
-              <div className="campaign-list">
-                {terminated.map((campaign) => (
-                  <CampaignRow
-                    key={campaign.id}
-                    campaign={campaign}
-                    canMerge={false}
-                    onRename={() => openRename(campaign)}
-                    onDelivery={() => undefined}
-                    onMerge={() => undefined}
-                    onArchive={() => undefined}
-                    onPause={() => undefined}
-                    onResume={() => undefined}
-                    onTerminate={() => undefined}
-                    onReload={() => void loadCampaigns(true)}
-                  />
-                ))}
-              </div>
-            </details>
-          )}
-
-          {archived.length > 0 && (
-            <details className="archived-campaigns">
-              <summary>Archived campaigns ({archived.length})</summary>
-              <div className="campaign-list">
-                {archived.map((campaign) => (
-                  <CampaignRow
-                    key={campaign.id}
-                    campaign={campaign}
-                    canMerge={false}
-                    onRename={() => openRename(campaign)}
-                    onDelivery={() => openDelivery(campaign)}
-                    onMerge={() => undefined}
-                    onArchive={() => undefined}
-                    onPause={() => undefined}
-                    onResume={() => undefined}
-                    onTerminate={() => undefined}
-                    onReload={() => void loadCampaigns(true)}
-                  />
-                ))}
-              </div>
-            </details>
-          )}
+        <Button onClick={() => void signOut({ callbackUrl: '/' })}>Sign out</Button>
+      </header>
+      {error && <p className="ox-error">{error}</p>}
+      <section className="ox-overview" aria-labelledby="hub-overview-title">
+        <HubPlaneFlight />
+        <div className="ox-overview__pitch">
+          <h2 id="hub-overview-title" className="ox-overview__title">
+            <span>Upload your Leads.</span>
+            <span>Personalized Outreach.</span>
+          </h2>
+          <p className="ox-sub">
+            Upload an image, csv, doc, pdf, and more. Outreach Hub enriches your leads, researches them,
+            situates them in Helios&apos;s prior work, and drafts personalized emails for each one.
+          </p>
         </div>
+        <LeadListTutorial />
       </section>
+      {active.length === 0 ? (
+        <div className="hx-panel">
+          <EmptyState title="Create your first campaign">
+            <span className="ox-sub">Keep each outreach list organized in its own workspace, then add your lead sources.</span>
+            <Button variant="primary" icon={Plus} onClick={openCreate}>New Campaign</Button>
+          </EmptyState>
+        </div>
+      ) : (
+        <div className="ox-campaigns">
+          <div className="ox-campaigns__bar">
+            <Button variant="primary" icon={Plus} onClick={openCreate}>New Campaign</Button>
+          </div>
+          <div className="ox-list-head">
+            <strong>Your campaigns</strong>
+            <span>{active.length} active</span>
+          </div>
+          <ul className="hx-list">
+            {active.map((campaign) => (
+              <CampaignRow
+                key={campaign.id}
+                campaign={campaign}
+                canMerge={active.length > 1 && campaign.kind !== 'auto'}
+                onRename={() => openRename(campaign)}
+                onDelivery={() => openDelivery(campaign)}
+                onMerge={() => openMerge(campaign)}
+                onArchive={() => void archiveCampaign(campaign)}
+                onPause={() => void setAutoStatus(campaign, 'paused')}
+                onResume={() => void setAutoStatus(campaign, 'live')}
+                onTerminate={() => void terminateCampaign(campaign)}
+                onReload={() => void loadCampaigns(true)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {terminated.length > 0 && (
+        <details className="ox-fold">
+          <summary>Terminated campaigns ({terminated.length})</summary>
+          <ul className="hx-list">
+            {terminated.map((campaign) => (
+              <CampaignRow
+                key={campaign.id}
+                campaign={campaign}
+                canMerge={false}
+                onRename={() => openRename(campaign)}
+                onDelivery={() => undefined}
+                onMerge={() => undefined}
+                onArchive={() => undefined}
+                onPause={() => undefined}
+                onResume={() => undefined}
+                onTerminate={() => undefined}
+                onReload={() => void loadCampaigns(true)}
+              />
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {archived.length > 0 && (
+        <details className="ox-fold">
+          <summary>Archived campaigns ({archived.length})</summary>
+          <ul className="hx-list">
+            {archived.map((campaign) => (
+              <CampaignRow
+                key={campaign.id}
+                campaign={campaign}
+                canMerge={false}
+                onRename={() => openRename(campaign)}
+                onDelivery={() => openDelivery(campaign)}
+                onMerge={() => undefined}
+                onArchive={() => undefined}
+                onPause={() => undefined}
+                onResume={() => undefined}
+                onTerminate={() => undefined}
+                onReload={() => void loadCampaigns(true)}
+              />
+            ))}
+          </ul>
+        </details>
+      )}
 
       {dialog && (
-        <div className="dialog-overlay" role="presentation" onMouseDown={() => !saving && setDialog(null)}>
-          <section className={`card dialog${dialog === 'create' || dialog === 'delivery' ? ' dialog--wide' : ''}`} role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="card__header">
-              <div className="card__title">
+        <div className="ox-overlay" role="presentation" onMouseDown={() => !saving && setDialog(null)}>
+          <section className={`ox-sheet${dialog === 'create' || dialog === 'delivery' ? ' ox-sheet--wide' : ''}`} role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
+            <header className="ox-sheet__head">
+              <h2 className="ox-sheet__title">
                 {dialog === 'create' && 'New Campaign'}
                 {dialog === 'rename' && 'Rename Campaign'}
                 {dialog === 'merge' && `Merge into “${selected?.name}”`}
                 {dialog === 'delivery' && `Delivery · ${selected?.name}`}
-              </div>
-              <button className="dialog__close" onClick={() => setDialog(null)} aria-label="Close dialog"><X size={18} /></button>
-            </div>
-            <div className="card__body">
+              </h2>
+              <Button variant="ghost" size="icon" icon={X} onClick={() => setDialog(null)} aria-label="Close dialog" />
+            </header>
+            <div className="ox-sheet__body">
               {dialog === 'create' && (
-                <form className="setup-form" onSubmit={(event) => void createCampaign(event)}>
-                  <label className="field">
-                    <span className="field__label">Campaign name</span>
-                    <input
-                      className="field__input"
+                <form className="ox-form" onSubmit={(event) => void createCampaign(event)}>
+                  <label className="hx-field">
+                    <span className="hx-field__label">Campaign name</span>
+                    <Input
                       value={name}
                       onChange={(event) => setName(event.target.value)}
                       placeholder={kind === 'auto' ? 'e.g. NYC CRE principals' : 'e.g. Q3 Fintech VP Outreach'}
@@ -589,23 +603,23 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
                       ]}
                     />
                   ) : (
-                    <div className="setup-section">
-                      <p className="setup-section__title">Who to find</p>
-                      <label className="field">
-                        <span className="field__label">Industry</span>
-                        <input className="field__input" value={industry} onChange={(event) => setIndustry(event.target.value)} placeholder="Commercial real estate" required />
+                    <div className="ox-section">
+                      <p className="ox-section__title">Who to find</p>
+                      <label className="hx-field">
+                        <span className="hx-field__label">Industry</span>
+                        <Input value={industry} onChange={(event) => setIndustry(event.target.value)} placeholder="Commercial real estate" required />
                       </label>
-                      <label className="field">
-                        <span className="field__label">Seniority</span>
-                        <input className="field__input" value={seniority} onChange={(event) => setSeniority(event.target.value)} placeholder="Owner / principal" required />
+                      <label className="hx-field">
+                        <span className="hx-field__label">Seniority</span>
+                        <Input value={seniority} onChange={(event) => setSeniority(event.target.value)} placeholder="Owner / principal" required />
                       </label>
-                      <label className="field">
-                        <span className="field__label">Geography</span>
-                        <input className="field__input" value={geography} onChange={(event) => setGeography(event.target.value)} placeholder="New York City" required />
+                      <label className="hx-field">
+                        <span className="hx-field__label">Geography</span>
+                        <Input value={geography} onChange={(event) => setGeography(event.target.value)} placeholder="New York City" required />
                       </label>
-                      <label className="field">
-                        <span className="field__label">Business size</span>
-                        <input className="field__input" value={businessSize} onChange={(event) => setBusinessSize(event.target.value)} placeholder="11–50" required />
+                      <label className="hx-field">
+                        <span className="hx-field__label">Business size</span>
+                        <Input value={businessSize} onChange={(event) => setBusinessSize(event.target.value)} placeholder="11–50" required />
                       </label>
                     </div>
                   )}
@@ -651,8 +665,8 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
                     body={followUpBody}
                     setBody={setFollowUpBody}
                   />
-                  <button
-                    className="btn btn--primary"
+                  <Button
+                    variant="primary"
                     type="submit"
                     disabled={
                       saving
@@ -664,16 +678,16 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
                     }
                   >
                     {saving ? 'Saving…' : 'Create Campaign'}
-                  </button>
+                  </Button>
                 </form>
               )}
               {dialog === 'rename' && (
                 <CampaignNameForm name={name} setName={setName} saving={saving} submitLabel="Save Name" onSubmit={renameCampaign} />
               )}
               {dialog === 'delivery' && selected && (
-                <form className="setup-form" onSubmit={(event) => void saveDelivery(event)}>
+                <form className="ox-form" onSubmit={(event) => void saveDelivery(event)}>
                   {selected.delivery_settings?.capacity_pct == null && (selected.delivery_settings?.max_new_leads_per_day || selected.emails_per_day) ? (
-                    <p className="setup-section__hint">
+                    <p className="ox-section__hint">
                       This campaign is still on a fixed daily count
                       {selected.delivery_settings?.max_new_leads_per_day ? ` of ${selected.delivery_settings.max_new_leads_per_day}` : selected.emails_per_day ? ` of ${selected.emails_per_day}` : ''}.
                       Saving switches it to a share of inbox capacity, so the number moves as mailboxes ramp.
@@ -715,32 +729,55 @@ export function CampaignHub({ email, initialCampaigns }: { email: string; initia
                     body={followUpBody}
                     setBody={setFollowUpBody}
                   />
-                  <button className="btn btn--primary" type="submit" disabled={saving}>
+                  <Button variant="primary" type="submit" disabled={saving}>
                     {saving ? 'Saving…' : 'Save delivery'}
-                  </button>
+                  </Button>
                 </form>
               )}
               {dialog === 'merge' && selected && (
-                <form className="login-form" onSubmit={mergeCampaign}>
-                  <p className="text-muted">The selected campaign will keep its name. Leads from the campaign below will be added and high-confidence duplicates collapsed.</p>
-                  <label className="field">
-                    <span className="field__label">Campaign to bring in</span>
-                    <select className="field__input" value={sourceId} onChange={(event) => setSourceId(event.target.value)} required>
-                      {active.filter((campaign) => campaign.id !== selected.id).map((campaign) => (
-                        <option key={campaign.id} value={campaign.id}>{campaign.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <button className="btn btn--primary" type="submit" disabled={saving || !sourceId}>
+                <form className="ox-form" onSubmit={mergeCampaign}>
+                  <p className="ox-sub">The selected campaign will keep its name. Leads from the campaign below will be added and high-confidence duplicates collapsed.</p>
+                  <div className="hx-field">
+                    <span className="hx-field__label" id="ox-merge-label">Campaign to bring in</span>
+                    <div className="hx-pop hx-pop--left ox-pick">
+                      <Button
+                        aria-labelledby="ox-merge-label"
+                        aria-haspopup="menu"
+                        aria-expanded={mergeMenuOpen}
+                        onClick={() => setMergeMenuOpen((open) => !open)}
+                      >
+                        {mergeSourceName}
+                        <ChevronDown aria-hidden="true" />
+                      </Button>
+                      {mergeMenuOpen ? (
+                        <Menu label="Campaign to bring in">
+                          {mergeSources.map((campaign) => (
+                            <MenuItem
+                              key={campaign.id}
+                              role="menuitemradio"
+                              aria-checked={campaign.id === sourceId}
+                              onClick={() => {
+                                setSourceId(campaign.id);
+                                setMergeMenuOpen(false);
+                              }}
+                            >
+                              {campaign.name}
+                            </MenuItem>
+                          ))}
+                        </Menu>
+                      ) : null}
+                    </div>
+                  </div>
+                  <Button variant="primary" type="submit" disabled={saving || !sourceId}>
                     {saving ? 'Merging…' : 'Merge Campaigns'}
-                  </button>
+                  </Button>
                 </form>
               )}
             </div>
           </section>
         </div>
       )}
-    </main>
+    </div>
   );
 }
 
@@ -775,8 +812,8 @@ function SendingRules({
   setScheduleEnd: (value: string) => void;
 }) {
   return (
-    <div className="setup-section">
-      <p className="setup-section__title">Sending rules</p>
+    <div className="ox-section">
+      <p className="ox-section__title">Sending rules</p>
       <ChoiceCards
         legend="Tracking"
         value={tracking ? 'on' : 'off'}
@@ -795,11 +832,11 @@ function SendingRules({
           { id: 'human_only', title: 'You answer', detail: 'Replies wait for you. Nothing sends on its own.' },
         ]}
       />
-      <label className="field">
-        <span className="field__label">Send window (America/New_York, weekdays)</span>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <input className="field__input" type="time" value={scheduleStart} onChange={(event) => setScheduleStart(event.target.value)} />
-          <input className="field__input" type="time" value={scheduleEnd} onChange={(event) => setScheduleEnd(event.target.value)} />
+      <label className="hx-field">
+        <span className="hx-field__label">Send window (America/New_York, weekdays)</span>
+        <div className="ox-pair">
+          <Input type="time" value={scheduleStart} onChange={(event) => setScheduleStart(event.target.value)} />
+          <Input type="time" value={scheduleEnd} onChange={(event) => setScheduleEnd(event.target.value)} />
         </div>
       </label>
     </div>
@@ -818,12 +855,12 @@ function FollowUpFields({
   setBody: (value: string) => void;
 }) {
   return (
-    <div className="setup-section">
-      <p className="setup-section__title">Follow-up</p>
-      <p className="setup-section__hint">Optional. Sent only if they have not replied. The first email is the message above.</p>
-      <label className="field">
-        <span className="field__label">Follow-up delay (days)</span>
-        <input className="field__input" value={delay} onChange={(event) => setDelay(event.target.value)} placeholder="3" />
+    <div className="ox-section">
+      <p className="ox-section__title">Follow-up</p>
+      <p className="ox-section__hint">Optional. Sent only if they have not replied. The first email is the message above.</p>
+      <label className="hx-field">
+        <span className="hx-field__label">Follow-up delay (days)</span>
+        <Input value={delay} onChange={(event) => setDelay(event.target.value)} placeholder="3" />
       </label>
       <MessageComposer
         variant="body"
@@ -849,11 +886,10 @@ function CampaignNameForm({
   onSubmit: (event: FormEvent) => Promise<void>;
 }) {
   return (
-    <form className="login-form" onSubmit={(event) => void onSubmit(event)}>
-      <label className="field">
-        <span className="field__label">Campaign name</span>
-        <input
-          className="field__input"
+    <form className="ox-form" onSubmit={(event) => void onSubmit(event)}>
+      <label className="hx-field">
+        <span className="hx-field__label">Campaign name</span>
+        <Input
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="e.g. Q3 Fintech VP Outreach"
@@ -861,9 +897,9 @@ function CampaignNameForm({
           required
         />
       </label>
-      <button className="btn btn--primary" type="submit" disabled={saving || !name.trim()}>
+      <Button variant="primary" type="submit" disabled={saving || !name.trim()}>
         {saving ? 'Saving…' : submitLabel}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -884,8 +920,11 @@ function CampaignRow({
 }) {
   const [editingTag, setEditingTag] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const tagLock = useRef(false);
 
   async function handleAddTag(tagName: string, colorId: string) {
+    if (tagLock.current) return;
+    tagLock.current = true;
     try {
       await requestJson(`/api/campaigns/${campaign.id}/tags`, {
         method: 'POST',
@@ -896,10 +935,14 @@ function CampaignRow({
       onReload();
     } catch {
       // Ignore
+    } finally {
+      tagLock.current = false;
     }
   }
 
   async function handleRemoveTag(tag: string) {
+    if (tagLock.current) return;
+    tagLock.current = true;
     try {
       await requestJson(`/api/campaigns/${campaign.id}/tags?tag=${encodeURIComponent(tag)}`, {
         method: 'DELETE',
@@ -907,6 +950,8 @@ function CampaignRow({
       onReload();
     } catch {
       // Ignore
+    } finally {
+      tagLock.current = false;
     }
   }
 
@@ -947,90 +992,76 @@ function CampaignRow({
   ].filter(Boolean).join(' · ');
 
   return (
-    <div className={`campaign-row${draftingActive ? ' campaign-row--drafting' : ''}${isLive ? ' campaign-row--live' : ''}${menuOpen ? ' campaign-row--menu-open' : ''}`}>
-      <div className="campaign-row__top">
-        <Link
-          className="campaign-row__main"
-          href={href}
-          prefetch={false}
-        >
-          <span className="campaign-row__heading">
-            {isLive ? <LivePulse live label="Live" /> : null}
-            {isPaused ? <span className="campaign-row__paused">Paused</span> : null}
-            {isTerminated ? <span className="campaign-row__paused">Terminated</span> : null}
-            <span className="campaign-row__name">{campaign.name}</span>
-            {draftingActive ? (
-              <span className="campaign-row__drafting" role="status" aria-live="polite">
-                <span className="loading-spinner campaign-row__drafting-spinner" aria-hidden="true" />
-                {draftingLabel}
-              </span>
-            ) : null}
-          </span>
-          <span className="campaign-row__meta">{meta}</span>
+    <li className={`hx-row hx-row--nopos ox-camp${menuOpen ? ' is-open' : ''}`}>
+      <div className="hx-row__text">
+        <Link className="ox-camp__main" href={href} prefetch={false}>
+          <span className="hx-row__title"><span>{campaign.name}</span></span>
+          <span className="hx-row__meta">{meta}</span>
         </Link>
-        <button
-          type="button"
-          className="campaign-row__more"
+        <div className="ox-camp__tags">
+          {tagItems.map((item) => (
+            <TagBadge
+              key={item.tag}
+              tag={item.tag}
+              color={item.color}
+              onRemove={() => void handleRemoveTag(item.tag)}
+              size="sm"
+            />
+          ))}
+
+          {editingTag ? (
+            <TagInputPopover
+              onAddTag={handleAddTag}
+              onCancel={() => setEditingTag(false)}
+              excludeTags={tagItems.map((item) => item.tag)}
+            />
+          ) : (
+            <button type="button" className="ox-camp__tag-add" onClick={() => setEditingTag(true)}>
+              <Plus aria-hidden="true" />
+              Tag
+            </button>
+          )}
+        </div>
+      </div>
+
+      <span className="hx-row__state ox-camp__state">
+        {isLive ? <LivePulse live label="Live" /> : null}
+        {isPaused ? <span>Paused</span> : null}
+        {isTerminated ? <span>Terminated</span> : null}
+        {draftingActive ? (
+          <span className="ox-camp__drafting" role="status" aria-live="polite">
+            <LoaderCircle className="hx-spin" aria-hidden="true" />
+            {draftingLabel}
+          </span>
+        ) : null}
+      </span>
+
+      <span className="hx-row__acts ox-camp__acts">
+        <Button
+          variant="ghost"
+          size="icon"
+          icon={MoreHorizontal}
+          className="ox-camp__more"
           aria-expanded={menuOpen}
           aria-label={menuOpen ? 'Hide campaign actions' : 'Show campaign actions'}
           onClick={() => setMenuOpen((open) => !open)}
-        >
-          <MoreHorizontal size={18} />
-        </button>
-      </div>
-
-      <div className="campaign-row__tags">
-        {tagItems.map((item) => (
-          <TagBadge
-            key={item.tag}
-            tag={item.tag}
-            color={item.color}
-            onRemove={() => void handleRemoveTag(item.tag)}
-            size="sm"
-          />
-        ))}
-
-        {editingTag ? (
-          <TagInputPopover
-            onAddTag={handleAddTag}
-            onCancel={() => setEditingTag(false)}
-            excludeTags={tagItems.map((item) => item.tag)}
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setEditingTag(true)}
-            style={{
-              border: '1px dashed var(--color-border)',
-              background: 'transparent',
-              borderRadius: 'var(--radius-pill)',
-              padding: '2px 8px',
-              fontSize: '11px',
-              color: 'var(--color-text-subtle)',
-              cursor: 'pointer',
-              fontWeight: '500',
-            }}
-          >
-            + Tag
-          </button>
-        )}
-      </div>
-
-      <div className="campaign-row__actions">
-        {campaign.status === 'active' && isAuto && isLive ? (
-          <button className="btn btn--quiet" onClick={onPause}>Pause</button>
-        ) : null}
-        {campaign.status === 'active' && isAuto && (isPaused || campaign.auto_status === 'exhausted' || campaign.auto_status === 'error') ? (
-          <button className="btn btn--quiet" onClick={onResume}>Resume</button>
-        ) : null}
-        {campaign.status === 'active' && (
-          <button className="btn btn--quiet" onClick={onTerminate}>Terminate</button>
-        )}
-        {campaign.status === 'active' && canMerge && <button className="btn btn--quiet" onClick={onMerge}>Merge in</button>}
-        <button className="btn btn--quiet" onClick={onRename}>Rename</button>
-        {campaign.status === 'active' && <button className="btn btn--quiet" onClick={onDelivery}>Delivery</button>}
-        {campaign.status === 'active' && <button className="btn btn--quiet" onClick={onArchive}>Archive</button>}
-      </div>
-    </div>
+        />
+        <span className="ox-camp__buttons">
+          {campaign.status === 'active' && isAuto && isLive ? (
+            <Button variant="ghost" size="sm" onClick={onPause}>Pause</Button>
+          ) : null}
+          {campaign.status === 'active' && isAuto && (isPaused || campaign.auto_status === 'exhausted' || campaign.auto_status === 'error') ? (
+            <Button variant="ghost" size="sm" onClick={onResume}>Resume</Button>
+          ) : null}
+          {campaign.status === 'active' && (
+            <Button variant="ghost" size="sm" onClick={onTerminate}>Terminate</Button>
+          )}
+          {campaign.status === 'active' && canMerge && <Button variant="ghost" size="sm" onClick={onMerge}>Merge in</Button>}
+          <Button variant="ghost" size="sm" onClick={onRename}>Rename</Button>
+          {campaign.status === 'active' && <Button variant="ghost" size="sm" onClick={onDelivery}>Delivery</Button>}
+          {campaign.status === 'active' && <Button variant="ghost" size="sm" onClick={onArchive}>Archive</Button>}
+        </span>
+      </span>
+    </li>
   );
 }
