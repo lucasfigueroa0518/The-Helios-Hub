@@ -181,10 +181,12 @@ export const specTruths = (trap: Trap): Truth[] => (trap === 'twin' ? ['real', '
 
 /**
  * Check the writer's specs: each valid alone (a known cell, the fields its trap needs, the prompt within 25 words), each
- * on its own subject, and together at most `perTruth` real and `perTruth` AI images. Specs past the balance are dropped
- * in order; the rest go on.
+ * on its own subject, and together at most `perTruth` real and `perTruth` AI images (one number for both, or one per
+ * truth: a later round of a pool day plans only the truth it is short of). Specs past the balance are dropped in order;
+ * the rest go on.
  */
-export function validateSpecs(items: unknown, perTruth: number): { specs: RoaSpec[]; rejected: Array<{ cell: string; problems: string[] }> } {
+export function validateSpecs(items: unknown, perTruth: number | Record<Truth, number>): { specs: RoaSpec[]; rejected: Array<{ cell: string; problems: string[] }> } {
+  const limit: Record<Truth, number> = typeof perTruth === 'number' ? { real: perTruth, ai: perTruth } : perTruth;
   const specs: RoaSpec[] = [];
   const rejected: Array<{ cell: string; problems: string[] }> = [];
   const count: Record<Truth, number> = { real: 0, ai: 0 };
@@ -208,7 +210,7 @@ export function validateSpecs(items: unknown, perTruth: number): { specs: RoaSpe
       }
       if (truths.includes('ai')) problems.push(...promptProblems(aiPrompt).map((p) => p.replace(/^prompt/, 'ai_prompt')));
       if (subjects.has(subject)) problems.push(`subject: ${subject} already used by another spec`);
-      if (!problems.length && truths.some((t) => count[t] >= perTruth)) problems.push(`over the balance of ${perTruth} real and ${perTruth} AI`);
+      if (!problems.length && truths.some((t) => count[t] >= limit[t])) problems.push(`over the balance of ${limit.real} real and ${limit.ai} AI`);
       if (!problems.length) for (const t of truths) count[t]++;
     }
     if (problems.length) {

@@ -11,10 +11,12 @@ import sharp from 'sharp';
 
 import type { HeldOfferInput } from '@/lib/media-library/held';
 import { openLocalStoriesDb } from '@/lib/stories/local-db';
-import { runRoaDaily } from '@/lib/stories/roa/daily';
+import { roaRoundPlan, runRoaDaily } from '@/lib/stories/roa/daily';
 import { NASA_API } from '@/lib/stories/roa/real';
 import { runRoaImport } from '@/lib/stories/roa/intake';
 import { lightOf, screenImage, tooDark, type RoaVisionTransport } from '@/lib/stories/roa/screen';
+import { roaPooledTarget, roaTruthTarget, ROA_POOLED_TARGET, ROA_POOLED_TARGET_LOW } from '@/lib/stories/roa/types';
+import { validateSpecs } from '@/lib/stories/roa/validate';
 import { DEFAULT_SETTINGS } from '@/lib/stories/settings';
 
 import { stubWriter } from './stories-harness';
@@ -116,7 +118,7 @@ test('daily: four candidates, 2 real and 2 AI, stored and pooled, recorded once 
   const images = stubImages();
   const fetchStub = stubFetch();
   const store = storage();
-  const res = await runRoaDaily({ db, write, settings: DEFAULT_SETTINGS, now: NOW, vision, image: images, fetch: fetchStub, storage: store });
+  const res = await runRoaDaily({ db, write, settings: DEFAULT_SETTINGS, now: NOW, vision, image: images, fetch: fetchStub, storage: store, maxRounds: 1 });
   assert.equal(res.ran, true);
   if (!res.ran) return;
   assert.deepEqual(res.rejected, []);
@@ -179,7 +181,7 @@ test('daily: a visible tell is archived (screen) and made once more, AI rounds k
   const { db } = await openLocalStoriesDb();
   // Calls 1 and 2 are the first real photo's glance and subject box; the first AI image's glance is call 3. It shows a tell at a glance.
   const vision = stubVision((n) => (n === 3 ? { glance_tell: 0.9 } : { subtle_tell: 0.2 }));
-  const res = await runRoaDaily({ db, write: writer(() => ({ effort: 'unclear', line: '' })), settings: DEFAULT_SETTINGS, now: NOW, vision, image: stubImages(), fetch: stubFetch(), storage: storage() });
+  const res = await runRoaDaily({ db, write: writer(() => ({ effort: 'unclear', line: '' })), settings: DEFAULT_SETTINGS, now: NOW, vision, image: stubImages(), fetch: stubFetch(), storage: storage(), maxRounds: 1 });
   assert.equal(res.ran, true);
   if (!res.ran) return;
   // The failed AI image is made once more from the same prompt (RA-22), so all four cells still pool.
@@ -292,7 +294,7 @@ test('daily (SS-22..SS-24): shared finder, ledger read once, every pooled candid
   let drained = 0;
   const res = await runRoaDaily({
     db, write: writer(), settings: DEFAULT_SETTINGS, now: NOW, vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: storage(),
-    finder: 'shared',
+    finder: 'shared', maxRounds: 1,
     used: async () => (ledgerReads++, { urls: new Set<string>(), phashes: [], dhashes: [] }),
     photoBank: { offerHeld: (o) => offers.push(o), drain: async () => void drained++ },
   });
@@ -320,7 +322,7 @@ test('daily (SS-22..SS-24): shared finder, ledger read once, every pooled candid
   const { db: db2 } = await openLocalStoriesDb();
   const broken = await runRoaDaily({
     db: db2, write: writer(), settings: DEFAULT_SETTINGS, now: NOW, vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: storage(),
-    finder: 'legacy', used: async () => { throw new Error('ledger down'); },
+    finder: 'legacy', maxRounds: 1, used: async () => { throw new Error('ledger down'); },
     photoBank: { offerHeld: () => { throw new Error('bank down'); } },
   });
   assert.equal(broken.ran, true);
@@ -328,4 +330,117 @@ test('daily (SS-22..SS-24): shared finder, ledger read once, every pooled candid
   assert.equal(broken.pooled.length, 4, 'a failed offer never drops the candidate');
   assert.ok(broken.notes.some((n) => /bank offer roa:.*bank down/.test(n)));
   assert.ok(broken.notes.some((n) => /used-photo ledger not read \(ledger down\)/.test(n)));
+});
+
+/* ── Rounds (2026-12-05): a day keeps images, not tries ── */
+
+const ROUND_WORDS = ['dawn', 'dusk', 'winter', 'foggy', 'harbor']; // distinct character sums: the stub's image bytes come from the URL's sum
+/** Each specs call varies its search words and prompts, so round 2 never repeats round 1's photos. */
+function roundWriter(fail?: (n: number) => boolean, offset = 0) {
+  return stubWriter({
+    submit_specs: (_p, n) => {
+      if (fail?.(n)) throw new Error('API down');
+      const w = ROUND_WORDS[(n - 1 + offset) % ROUND_WORDS.length]!;
+      return { specs: SPECS.map((s) => ({ ...s, search_words: s.search_words ? `${s.search_words} ${w}` : '', ai_prompt: s.ai_prompt ? `${s.ai_prompt}, ${w} light` : '' })) };
+    },
+    submit_reveal: () => ({ effort: 'large', line: EFFORT }),
+  });
+}
+const specCalls = (w: { calls: Array<Record<string, unknown>> }) => w.calls.filter((c) => (c.tools as Array<{ name: string }>).some((t) => t.name === 'submit_specs'));
+
+test('rounds: the target is 7 kept, or 10 while fewer than 10 images wait unused', () => {
+  assert.equal(roaPooledTarget(0), ROA_POOLED_TARGET_LOW);
+  assert.equal(roaPooledTarget(9), 10);
+  assert.equal(roaPooledTarget(10), ROA_POOLED_TARGET);
+  assert.equal(roaPooledTarget(35), 7);
+});
+
+test('rounds: a low pool writes more rounds until it keeps 10 (three rounds of 4); round 2 is told round 1 to vary from', async () => {
+  const { db } = await openLocalStoriesDb();
+  const write = roundWriter();
+  const res = await runRoaDaily({ db, write, settings: DEFAULT_SETTINGS, now: NOW, vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: storage(), photoBank: null });
+  assert.equal(res.ran, true);
+  if (!res.ran) return;
+  assert.equal(res.target, 10, 'empty pool: aim for 10');
+  assert.equal(res.rounds, 3);
+  assert.equal(res.pooled.length, 12);
+  assert.equal(specCalls(write).length, 3);
+  assert.ok(res.notes.some((n) => /^round 2: 2 real and 2 AI of 5 each kept .* writing 5 real and 5 AI$/.test(n)));
+  assert.deepEqual(countTruths(res.pooled), { real: 6, ai: 6 }, 'kept half real, half AI');
+  const round2 = JSON.stringify(specCalls(write)[1]!.messages);
+  assert.ok(round2.includes('mirror lake mountains dawn'), "round 2's recent carries round 1's search words");
+
+  // Next day the pool holds 12 unused (over the floor): aim for 7, so two rounds and done.
+  const write2 = roundWriter(undefined, 3); // fresh words: the run refuses photos it has already seen
+  const next = await runRoaDaily({ db, write: write2, settings: DEFAULT_SETTINGS, now: new Date('2026-11-18T09:00:00Z'), vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: storage(), photoBank: null });
+  assert.equal(next.ran, true);
+  if (!next.ran) return;
+  assert.equal(next.target, 7);
+  assert.equal(next.rounds, 2);
+  assert.equal(next.pooled.length, 8);
+  assert.deepEqual(countTruths(next.pooled), { real: 4, ai: 4 }, '7 → 4 of each');
+});
+
+/* ── 50/50 (2026-12-06, Tommy): a day keeps half its target of each truth ── */
+
+const countTruths = (pooled: Array<{ truth: string }>) => ({ real: pooled.filter((p) => p.truth === 'real').length, ai: pooled.filter((p) => p.truth === 'ai').length });
+
+test('50/50: each truth aims for half the target; a later round plans only the short truths', () => {
+  assert.equal(roaTruthTarget(10), 5);
+  assert.equal(roaTruthTarget(7), 4);
+  assert.deepEqual(roaRoundPlan({ real: 0, ai: 0 }), { real: 0, ai: 0 });
+  assert.deepEqual(roaRoundPlan({ real: 3, ai: 0 }), { real: 10, ai: 0 }, 'short only of real: a round of real photos');
+  assert.deepEqual(roaRoundPlan({ real: 0, ai: 2 }), { real: 0, ai: 8 }, 'AI is held to the 8 subjects it may use');
+  assert.deepEqual(roaRoundPlan({ real: 3, ai: 2 }), { real: 6, ai: 4 });
+  assert.deepEqual(roaRoundPlan({ real: 5, ai: 1 }), { real: 8, ai: 2 });
+  assert.deepEqual(roaRoundPlan({ real: 1, ai: 9 }), { real: 1, ai: 8 }, 'at least one try for each short truth');
+});
+
+test('50/50: the validator holds a per-truth plan; a real-only round drops AI specs and twins', () => {
+  const { specs, rejected } = validateSpecs([...SPECS, { subject: 'travel_spots', trap: 'twin', search_words: 'harbor boats sunny', ai_prompt: 'Hobbyist photo of a sunny harbor with boats' }], { real: 2, ai: 0 });
+  assert.deepEqual(specs.map((s) => s.trap), ['too_perfect', 'impossible']);
+  assert.equal(rejected.length, 3);
+  assert.ok(rejected.every((r) => r.problems.includes('over the balance of 2 real and 0 AI')));
+});
+
+test('50/50: a day short of real photos writes its next round toward real ones, and the writer is told the plan', async () => {
+  const { db } = await openLocalStoriesDb();
+  // Round 1's real searches all come back empty: only the 2 AI images pool.
+  const write = stubWriter({
+    submit_specs: (_p, n) => {
+      const w = ROUND_WORDS[(n - 1) % ROUND_WORDS.length]!;
+      const specs = n === 1 ? SPECS.filter((s) => s.ai_prompt) : SPECS;
+      return { specs: specs.map((s) => ({ ...s, search_words: s.search_words ? `${s.search_words} ${w}` : '', ai_prompt: s.ai_prompt ? `${s.ai_prompt}, ${w} light` : '' })) };
+    },
+    submit_reveal: () => ({ effort: 'large', line: EFFORT }),
+  });
+  const res = await runRoaDaily({ db, write, settings: DEFAULT_SETTINGS, now: NOW, vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: storage(), photoBank: null });
+  assert.equal(res.ran, true);
+  if (!res.ran) return;
+  assert.ok(res.notes.some((n) => /^round 2: 0 real and 2 AI of 5 each kept .* writing 6 real and 4 AI$/.test(n)), res.notes.join('\n'));
+  assert.ok(JSON.stringify(specCalls(write)[0]!.messages).includes('plan'), 'round 1 tells the writer its plan');
+  const round2 = JSON.stringify(specCalls(write)[1]!.messages);
+  assert.ok(/real\D{0,6}6/.test(round2) && /ai\D{0,6}4/.test(round2), 'round 2 tells the writer 6 real and 4 AI');
+});
+
+test('rounds: a later writer failure stops with what was kept; the refill cap stops the next round', async () => {
+  const { db } = await openLocalStoriesDb();
+  const res = await runRoaDaily({ db, write: roundWriter((n) => n >= 2), settings: DEFAULT_SETTINGS, now: NOW, vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: storage(), photoBank: null });
+  assert.equal(res.ran, true);
+  if (!res.ran) return;
+  assert.equal(res.pooled.length, 4);
+  assert.equal(res.rounds, 1);
+  assert.ok(res.notes.some((n) => /round 2: writer failed \(.*API down.*\), stopping with 4 kept/.test(n)));
+
+  // The cap has room for round 1 (its writer call and 4 specs = 5 asks), then is spent.
+  const { db: db2 } = await openLocalStoriesDb();
+  let asks = 0;
+  const write = roundWriter();
+  const capped = await runRoaDaily({ db: db2, write, settings: DEFAULT_SETTINGS, now: NOW, vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: storage(), photoBank: null, refill: { capUsd: 3, canSpend: async () => ++asks <= 5 } });
+  assert.equal(capped.ran, true);
+  if (!capped.ran) return;
+  assert.equal(capped.capped, true);
+  assert.equal(capped.pooled.length, 4);
+  assert.equal(specCalls(write).length, 1, 'no round 2 writer call once the cap is spent');
+  assert.ok(capped.notes.some((n) => /refill cap \$3 reached before round 2 \(4 of 10 kept\)/.test(n)));
 });

@@ -98,8 +98,12 @@ export type StoriesDeps = {
    * own checks pass, store its JPEG under `key`. Returns the stored path ('' when not stored), the
    * JPEG size and every problem the renderer's code checks found (fonts, images, text fit, bounds,
    * safe zones, contrast). No model call, no cost.
+   *
+   * With `videoKey` (a Morning Download story frame with a band clip), the JPEG is the poster and the frame's MP4
+   * is drawn from it and the clip as the build draws it (render-stage composeStoryFrameVideo) and stored under
+   * `videoKey`: `video` is that MP4. A video that can't be made is a problem, so nothing is half-changed.
    */
-  renderFrame: (input: { frame: Frame; key: string }) => Promise<{ file: string; bytes: number; problems: string[] }>;
+  renderFrame: (input: { frame: Frame; key: string; videoKey?: string }) => Promise<{ file: string; bytes: number; problems: string[]; video?: { file: string; bytes: number } }>;
   /** Photo URLs published in the last 20 days (the CI-32 ledger; the build's `held` set). Free. */
   heldPhotos: (q: Query) => Promise<Set<string>>;
   /**
@@ -147,6 +151,10 @@ type Row = {
   photo: Photo | null;
   storage_path: string | null;
   jpeg_bytes: number | null;
+  /** 'video': storage_path is the MP4 and poster_path its JPEG (db/stories_ai_trivia.sql). */
+  media: 'image' | 'video';
+  poster_path: string | null;
+  media_bytes: number | null;
   ig_container_id: string | null;
   ig_media_id: string | null;
 };
@@ -155,7 +163,14 @@ type MdStory = { key: string; headline: string; url: string; source: string; ang
 export type MdSource = { key: string; headline: string; text: string; angle: string };
 type LogEntry = { frame: string; picked?: string; steps?: string[] };
 /** The frame's state, plus its JPEG size and its own photo-log steps (this frame's, so replaying them is safe). */
-type StoriesState = PartState & { jpegBytes?: number | null; logSteps?: string[] | null };
+type StoriesState = PartState & {
+  jpegBytes?: number | null;
+  logSteps?: string[] | null;
+  /** Absent on revisions saved before video frames were kept (2026-12-07): the frame's own values then stand. */
+  media?: 'image' | 'video';
+  posterPath?: string | null;
+  mediaBytes?: number | null;
+};
 
 const setIdOf = (refs: ActionTarget) => refs.setId ?? '';
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -177,7 +192,9 @@ async function readSet(q: Query, setId: string): Promise<{ set: SetRow; rows: Ro
   const { rows: sets } = await q(`SELECT id::text AS id, series, to_char(ny_date, 'YYYY-MM-DD') AS ny_date, status, style, payload FROM stories.sets WHERE id = $1::uuid`, [setId]);
   if (!sets[0]) return null;
   const { rows } = await q(
-    `SELECT id::text AS id, seq, role, template, backdrop, copy, photo, storage_path, jpeg_bytes, ig_container_id, ig_media_id
+    `SELECT id::text AS id, seq, role, template, backdrop, copy, photo, storage_path, jpeg_bytes, ig_container_id, ig_media_id,
+            COALESCE(to_jsonb(frames)->>'media', 'image') AS media, to_jsonb(frames)->>'poster_path' AS poster_path,
+            (to_jsonb(frames)->>'media_bytes')::int AS media_bytes
        FROM stories.frames WHERE set_id = $1::uuid ORDER BY seq`,
     [setId],
   );
@@ -251,13 +268,26 @@ function stateOf(set: SetRow, rows: Row[], row: Row): StoriesState {
     photo: row.photo,
     colors: { backdrop: row.backdrop },
     layout: { template: row.template },
-    files: row.storage_path ? [row.storage_path] : [],
+    files: [row.storage_path, row.poster_path].filter((f): f is string => Boolean(f)),
     jpegBytes: row.jpeg_bytes,
     logSteps: logOf(set, logLabel(rows, row))?.steps ?? null,
+    media: row.media,
+    posterPath: row.poster_path,
+    mediaBytes: row.media_bytes,
   };
 }
 
-const revState = (r: Row): FrameRevisionState => ({ copy: r.copy, photo: r.photo, backdrop: r.backdrop, template: r.template, storagePath: r.storage_path, jpegBytes: r.jpeg_bytes });
+const revState = (r: Row): FrameRevisionState => ({
+  copy: r.copy,
+  photo: r.photo,
+  backdrop: r.backdrop,
+  template: r.template,
+  storagePath: r.storage_path,
+  jpegBytes: r.jpeg_bytes,
+  media: r.media,
+  posterPath: r.poster_path,
+  mediaBytes: r.media_bytes,
+});
 
 /** What a person would call the frame's words, for the snapshot and the photo search. */
 function wordsOf(d: FrameData): string {
@@ -533,21 +563,38 @@ export function createStoriesDescription(deps: StoriesDeps, vertical: StoryVerti
         return blocked(`${it.fixKind} fixes are not available for Stories.`);
       }
 
+      // A story frame with a band clip (MD-LFD D16) stays a video: its MP4 is drawn again from the new still. A new
+      // photo replaces what the frame shows, so it replaces the clip too, and the frame becomes a still.
+      if (it.fixKind === 'photo' && copy.role === 'story' && copy.video) {
+        const { video: _clip, ...still } = copy;
+        void _clip;
+        copy = still;
+      }
+      const video = row.media === 'video' && copy.role === 'story' && Boolean(copy.video);
+      if (row.media === 'video' && !video && it.fixKind !== 'photo') {
+        return blocked(`Frame ${seq} is a video this fix can't draw again, so it was not changed.`);
+      }
+
       const id = newId();
       const { frameObjectPath } = await import('@/lib/stories/storage');
       const key = frameObjectPath(set.id, row.seq, row.role).replace(/\.jpg$/, `.rev${id}.jpg`);
+      const videoKey = video ? frameObjectPath(set.id, row.seq, row.role, 'mp4').replace(/\.mp4$/, `.rev${id}.mp4`) : undefined;
       const frame: Frame = { series: set.series, style: set.style, backdrop, index: row.seq, total: rows.length, data: copy };
-      let out: { file: string; bytes: number; problems: string[] };
+      let out: Awaited<ReturnType<StoriesDeps['renderFrame']>>;
       try {
-        out = await deps.renderFrame({ frame, key });
+        out = await deps.renderFrame({ frame, key, ...(videoKey ? { videoKey } : {}) });
       } catch (e) {
         return failed(`Frame ${seq} could not be drawn with that change (${errText(e)}), so the original was kept.`);
       }
       if (out.problems.length) return failed(`Frame ${seq} did not draw cleanly with that change (${out.problems[0]}), so the original was kept.`);
       if (!out.file) return failed(`Frame ${seq}'s new image was not stored, so the original was kept.`);
       if (out.bytes > MAX_JPEG_BYTES) return failed(`Frame ${seq}'s new image is over Instagram's 8 MB, so the original was kept.`);
+      if (video && !out.video?.file) return failed(`Frame ${seq}'s video could not be made again with that change, so the original was kept.`);
 
-      const nextRow: Row = { ...row, copy, photo: framePhoto(copy) ?? null, backdrop, template, storage_path: out.file, jpeg_bytes: out.bytes };
+      const media: Pick<Row, 'storage_path' | 'media' | 'poster_path' | 'media_bytes'> = video
+        ? { storage_path: out.video!.file, media: 'video', poster_path: out.file, media_bytes: out.video!.bytes }
+        : { storage_path: out.file, media: 'image', poster_path: null, media_bytes: null };
+      const nextRow: Row = { ...row, copy, photo: framePhoto(copy) ?? null, backdrop, template, jpeg_bytes: out.bytes, ...media };
       const nextRows = rows.map((r) => (r.id === row.id ? nextRow : r));
       const payload = derivePayload(set, nextRows, logSteps);
       if (!(await save(q, set, row, revState(nextRow), payload))) return failed('The set changed or left review while the fix ran, so it was not changed.');
@@ -566,7 +613,20 @@ export function createStoriesDescription(deps: StoriesDeps, vertical: StoryVerti
       const backdrop = (s.colors as { backdrop?: Backdrop } | undefined)?.backdrop ?? row.backdrop;
       const layout = s.layout as { template?: string | null } | undefined;
       const template = layout && 'template' in layout ? (layout.template ?? null) : row.template;
-      const nextRow: Row = { ...row, copy, photo: framePhoto(copy) ?? null, backdrop, template, storage_path: s.files[0] ?? row.storage_path, jpeg_bytes: s.jpegBytes ?? row.jpeg_bytes };
+      // States saved before video frames were kept carry no media fields: the frame's own then stand (the old fix
+      // left them as they were, so they are still the before-state's).
+      const nextRow: Row = {
+        ...row,
+        copy,
+        photo: framePhoto(copy) ?? null,
+        backdrop,
+        template,
+        storage_path: s.files[0] ?? row.storage_path,
+        jpeg_bytes: s.jpegBytes ?? row.jpeg_bytes,
+        media: s.media ?? row.media,
+        poster_path: s.media ? (s.posterPath ?? null) : row.poster_path,
+        media_bytes: s.media ? (s.mediaBytes ?? null) : row.media_bytes,
+      };
       const nextRows = rows.map((r) => (r.id === row.id ? nextRow : r));
       // Undo is per frame: the payload is rebuilt from the frames as they are now; only this frame's own log steps come back.
       const label = logLabel(rows, row);

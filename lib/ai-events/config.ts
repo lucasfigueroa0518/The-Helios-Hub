@@ -17,13 +17,15 @@ export const DEFAULT_AI_EVENTS_DAYS: readonly number[] = [0];
 export const DEFAULT_AI_EVENTS_RUN_CAP_USD = 0.5;
 
 /**
- * The ranking and render clock: Sunday 9:30 AM New York (AE-08; moved from 12:00 PM on 2026-11-28 so the posts
- * exist well before the Miami slot; live Sunday slots: Miami 12:00 PM, Boston 2:30 PM). The networking ingest runs at 9:00 AM and is done in about 5 minutes.
+ * The ranking and render clock: Sunday 5:30 AM New York (AE-08; 12:00 PM before 2026-11-28, 9:30 AM until 2026-12-06,
+ * Tommy: the posts must wait for approval from early morning, not from 9:30 with the Miami slot at 12:00 PM; live Sunday
+ * slots: Miami 12:00 PM, Boston 2:30 PM). The networking ingest runs at 5:00 AM (lib/networking/schedule.ts) and is done
+ * in about 5 minutes.
  */
-export const AI_EVENTS_RUN_HOUR_LOCAL = 9;
+export const AI_EVENTS_RUN_HOUR_LOCAL = 5;
 export const AI_EVENTS_RUN_MINUTE_LOCAL = 30;
-/** The clock's time for copy ("9:30 AM"). */
-export const AI_EVENTS_RUN_LABEL = '9:30 AM';
+/** The clock's time for copy ("5:30 AM"). */
+export const AI_EVENTS_RUN_LABEL = '5:30 AM';
 
 /** Miami's posting window, on its days: 6:00–7:00 PM New York (AE-08, AE-29). */
 export const AI_EVENTS_SLOT = 'evening';

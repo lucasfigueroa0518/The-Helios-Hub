@@ -9,9 +9,9 @@ import { KIND_CONFIG } from '@/lib/orchestration/config';
 
 // Sunday 2026-10-25 is EDT (UTC-4); Sunday 2026-11-01 is EST (UTC-5) after the change at 2 AM.
 
-test('weekly ingest is due from Sunday 09:00 New York time, not before', () => {
-  assert.deepEqual(weeklyIngestDecision(new Date('2026-10-25T12:59:00Z')), { due: false }, 'Sunday 08:59 EDT');
-  assert.deepEqual(weeklyIngestDecision(new Date('2026-10-25T13:00:00Z')), {
+test('weekly ingest is due from Sunday 05:00 New York time, not before', () => {
+  assert.deepEqual(weeklyIngestDecision(new Date('2026-10-25T08:59:00Z')), { due: false }, 'Sunday 04:59 EDT');
+  assert.deepEqual(weeklyIngestDecision(new Date('2026-10-25T09:00:00Z')), {
     due: true,
     weekKey: '2026-W43',
     dedupeKey: 'sunday:2026-W43',
@@ -28,9 +28,9 @@ test('late Sunday in New York is still that Sunday, though UTC has moved to Mond
   assert.deepEqual(weeklyIngestDecision(new Date('2026-10-26T04:30:00Z')), { due: false }, 'Monday 00:30 EDT');
 });
 
-test('the 09:00 boundary follows daylight saving time', () => {
-  assert.deepEqual(weeklyIngestDecision(new Date('2026-11-01T13:30:00Z')), { due: false }, 'Sunday 08:30 EST');
-  assert.deepEqual(weeklyIngestDecision(new Date('2026-11-01T14:00:00Z')), {
+test('the 05:00 boundary follows daylight saving time', () => {
+  assert.deepEqual(weeklyIngestDecision(new Date('2026-11-01T09:30:00Z')), { due: false }, 'Sunday 04:30 EST');
+  assert.deepEqual(weeklyIngestDecision(new Date('2026-11-01T10:00:00Z')), {
     due: true,
     weekKey: '2026-W44',
     dedupeKey: 'sunday:2026-W44',

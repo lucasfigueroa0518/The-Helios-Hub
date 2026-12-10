@@ -16,13 +16,14 @@ import type { Metered, StoriesDeps } from './stories';
 const meteredWriterCreate = async (m: Metered) => (await import('./carousels-live')).meteredNewsCreate(m);
 
 export const liveStoriesDeps: StoriesDeps = {
-  async renderFrame({ frame, key }) {
+  async renderFrame({ frame, key, videoKey }) {
     const [{ openRenderer }, { createStoriesStorage }, { MAX_JPEG_BYTES }] = await Promise.all([
       import('@/lib/stories/render/render'),
       import('@/lib/stories/storage'),
       import('@/lib/stories/render/types'),
     ]);
-    // Local Chromium, no AI. Only this frame is drawn; its own code checks decide, and only a clean JPEG is stored.
+    // Local Chromium and ffmpeg, no AI. Only this frame is drawn; its own code checks decide, and only a clean JPEG
+    // (and, for a video frame, an MP4 made from it) is stored.
     const renderer = await openRenderer();
     try {
       const res = await renderer.render([frame]);
@@ -30,8 +31,22 @@ export const liveStoriesDeps: StoriesDeps = {
       if (!r) return { file: '', bytes: 0, problems: ['the renderer returned no frame', ...res.problems] };
       const problems = [...new Set([...r.problems, ...res.problems])];
       if (problems.length || r.bytes > MAX_JPEG_BYTES) return { file: '', bytes: r.bytes, problems };
-      await createStoriesStorage().upload(key, r.jpeg, 'image/jpeg');
-      return { file: key, bytes: r.bytes, problems: [] };
+      const storage = createStoriesStorage();
+      // The MP4 first: a video frame whose video can't be made stores nothing, so the revision fails cleanly.
+      let video: { file: string; bytes: number } | undefined;
+      if (videoKey) {
+        const { composeStoryFrameVideo } = await import('@/lib/stories/render-stage');
+        let mp4: Buffer;
+        try {
+          mp4 = await composeStoryFrameVideo({ renderer, storage }, frame);
+        } catch (e) {
+          return { file: '', bytes: r.bytes, problems: [`the video could not be made: ${e instanceof Error ? e.message : String(e)}`] };
+        }
+        await storage.upload(videoKey, mp4, 'video/mp4');
+        video = { file: videoKey, bytes: mp4.length };
+      }
+      await storage.upload(key, r.jpeg, 'image/jpeg');
+      return { file: key, bytes: r.bytes, problems: [], ...(video ? { video } : {}) };
     } finally {
       await renderer.close().catch(() => {});
     }

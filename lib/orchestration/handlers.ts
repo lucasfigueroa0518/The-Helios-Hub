@@ -812,7 +812,7 @@ async function handleReconcile(
     // Keep reconcile resilient.
   }
 
-  // Networking ingest: Sunday from 09:00 America/New_York (AE-08), once per ISO week. The
+  // Networking ingest: Sunday from 05:00 America/New_York (AE-08; before the 5:30 AM AI Events run), once per ISO week. The
   // worker clock is UTC, so the decision reads New York time explicitly.
   let networkingWeeklyEnqueued = 0;
   try {

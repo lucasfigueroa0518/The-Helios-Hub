@@ -101,7 +101,7 @@ export const DRAMA_POSTS_PER_DAY_SQL = `SELECT value FROM reel_ai_drama.settings
 
 export type DramaNightHealth = {
   nights: Array<{ id: string; status: string; quota: number; requested: number; skipReason: string | null; error: string | null; at: string }>;
-  jobs: Array<{ id: string; status: string; stage: string | null; error: string | null; capped: boolean; spend: number; trigger: string; at: string }>;
+  jobs: Array<{ id: string; status: string; stage: string | null; error: string | null; capped: boolean; spend: number; trigger: string; at: string; forDate?: string | null }>;
   requests: Array<{ id: string; kind: 'develop' | 'calibrate'; status: string; error: string | null; at: string }>;
   cost: { usd: number; unknown: number };
 };
@@ -119,7 +119,7 @@ export async function readDramaNightHealth(q: DramaQuery, w: { nyDate: string; s
       [w.start, w.end],
     ),
     q(
-      `SELECT id::text AS id, status, stage, error, capped, spend_usd, trigger, requested_at::text AS at
+      `SELECT id::text AS id, status, stage, error, capped, spend_usd, trigger, requested_at::text AS at, night_date::text AS for_date
          FROM reel_ai_drama.jobs WHERE requested_at >= $1::timestamptz AND requested_at < $2::timestamptz ORDER BY requested_at`,
       [w.start, w.end],
     ),
@@ -136,7 +136,7 @@ export async function readDramaNightHealth(q: DramaQuery, w: { nyDate: string; s
   ]);
   return {
     nights: nights.rows.map((r) => ({ id: r.id, status: r.status, quota: Number(r.quota), requested: Number(r.requested), skipReason: r.skip_reason ?? null, error: r.error ?? null, at: r.at })),
-    jobs: jobs.rows.map((r) => ({ id: r.id, status: r.status, stage: r.stage ?? null, error: r.error ?? null, capped: Boolean(r.capped), spend: Number(r.spend_usd), trigger: r.trigger, at: r.at })),
+    jobs: jobs.rows.map((r) => ({ id: r.id, status: r.status, stage: r.stage ?? null, error: r.error ?? null, capped: Boolean(r.capped), spend: Number(r.spend_usd), trigger: r.trigger, at: r.at, forDate: r.for_date ?? null })),
     requests: requests.rows.map((r) => ({ id: r.id, kind: r.kind, status: r.status, error: r.error ?? null, at: r.at })),
     cost: { usd: Number(cost.rows[0]?.usd ?? 0), unknown: Number(cost.rows[0]?.unknown ?? 0) },
   };

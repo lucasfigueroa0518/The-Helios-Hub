@@ -523,6 +523,12 @@ async function finishCycleRow(db: ExplainersDb, cycleId: string, status: 'ok' | 
 }
 
 /**
+ * Who started the cycle (db/idea_cycle_trigger_2026_12_08.sql): 'click' a person's "Run the idea cycle now" (`force`),
+ * 'auto' the night. The Health tab counts only 'auto' cycles, and leaves out the renders a 'click' cycle requested.
+ */
+export const cycleTrigger = (deps: Pick<IdeaCycleDeps, 'force'>): 'auto' | 'click' => (deps.force ? 'click' : 'auto');
+
+/**
  * The refill on its own (D3): a night that made nothing still refills. Its row is inserted `skipped` (the date-fill
  * index covers running/ok rows only) and keyed by the run day; a failure marks it `failed`, so the worker retries.
  */
@@ -534,8 +540,8 @@ async function runRefillOnly(
   const { db } = deps;
   st.refilled = true;
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO explainers.idea_cycles (status, mode, ny_date, started_at) VALUES ('skipped', $1, $2::date, $3) RETURNING id`,
-    [st.settings.mode, runDay, (deps.now ?? new Date()).toISOString()],
+    `INSERT INTO explainers.idea_cycles (status, mode, ny_date, started_at, trigger) VALUES ('skipped', $1, $2::date, $3, $4) RETURNING id`,
+    [st.settings.mode, runDay, (deps.now ?? new Date()).toISOString(), cycleTrigger(deps)],
   );
   const cycleId = rows[0]!.id;
   try {
@@ -633,11 +639,11 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
     (deps.event ?? consoleEvent)('date_reopened', { vertical: 'explainers', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
   }
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO explainers.idea_cycles (status, mode, ny_date, started_at)
-     VALUES ('running', $1, $2::date, $3)
+    `INSERT INTO explainers.idea_cycles (status, mode, ny_date, started_at, trigger)
+     VALUES ('running', $1, $2::date, $3, $4)
      ON CONFLICT DO NOTHING
      RETURNING id`,
-    [settings.mode, day, (deps.now ?? new Date()).toISOString()],
+    [settings.mode, day, (deps.now ?? new Date()).toISOString(), cycleTrigger(deps)],
   );
   const cycleId = rows[0]?.id;
   if (!cycleId) return { status: 'skipped', reason: 'already_ran_today' };
