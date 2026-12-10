@@ -1,0 +1,212 @@
+{
+ "topic": {
+  "term": "GPU",
+  "title": "Why do AI models run on graphics chips instead of regular processors?",
+  "scope": "Explain that AI models rely on enormous numbers of simple multiplications that can run at the same time, which graphics chips handle in parallel far faster than a regular processor working through them in small batches.",
+  "payload": "Viewers leave knowing that GPUs suit AI because model math is mostly many small multiplications that can run in parallel, which is why a chip built for drawing graphics ended up powering AI.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Forty open checkout lanes",
+   "explanation": "A store with one super fast cashier still serves shoppers one at a time. Open forty simple lanes and forty shoppers pay at once, because each sale is small and doesn't wait on any other.",
+   "mapping": [
+    {
+     "analogy": "Forty shoppers paying at once in forty lanes",
+     "concept": "A GPU's thousands of simple cores doing many multiplications at the same time"
+    },
+    {
+     "analogy": "Each sale is small and doesn't wait on another",
+     "concept": "Each multiplication in model math is simple and doesn't depend on the others"
+    },
+    {
+     "analogy": "One super fast cashier serving shoppers one at a time",
+     "concept": "A regular processor's few powerful cores working through the math in small batches"
+    }
+   ],
+   "breaks": "A regular processor has a handful of fast cores rather than one, and it can do a few things at once, so it is a small team, not a single cashier.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.12,
+    "is_the_system": 0.03,
+    "real_names": 0.1,
+    "lost_opening": 0.23,
+    "loose_detail": 0.37,
+    "no_layer": 0.12,
+    "misread_word": 0.27,
+    "rows": [
+     0.19,
+     0.31,
+     0.55
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Rain versus a garden hose",
+   "explanation": "A garden hose waters a big field one patch after another. Rain wets the whole field in minutes, because millions of tiny drops each do one small job, all falling at the same time.",
+   "mapping": [
+    {
+     "analogy": "Millions of drops falling on the field at the same time",
+     "concept": "A GPU running huge numbers of multiplications in parallel"
+    },
+    {
+     "analogy": "Each drop doing one small job",
+     "concept": "Each multiplication being a tiny, simple piece of the model's math"
+    },
+    {
+     "analogy": "The hose watering patch after patch",
+     "concept": "A regular processor working through the math a little at a time"
+    }
+   ],
+   "breaks": "Rain falls by itself with no plan, while a GPU's cores are told exactly which numbers to multiply and their results are added up into the model's answer.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.11,
+    "is_the_system": 0.03,
+    "real_names": 0.12,
+    "lost_opening": 0.33,
+    "loose_detail": 0.32,
+    "no_layer": 0.13,
+    "misread_word": 0.24,
+    "rows": [
+     0.16,
+     0.24,
+     0.34
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Whole class grading quizzes",
+   "explanation": "One teacher grading thirty quizzes checks them one by one. Hand each student one quiz and an answer key, and all thirty are graded in a minute, because each check is simple and needs no other quiz.",
+   "mapping": [
+    {
+     "analogy": "Thirty students each grading one quiz at the same moment",
+     "concept": "Many simple GPU cores each doing one multiplication at the same time"
+    },
+    {
+     "analogy": "Each check is simple and needs no other quiz",
+     "concept": "Model math splits into small multiplications that don't depend on each other"
+    },
+    {
+     "analogy": "The teacher checking quizzes one by one",
+     "concept": "A regular processor's few strong cores working through the math in small batches"
+    }
+   ],
+   "breaks": "A teacher can handle hard, unusual questions that students can't, but the analogy skips that the regular processor is still needed for the tricky, step-by-step parts of running a program.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.08,
+    "is_the_system": 0.03,
+    "real_names": 0.11,
+    "lost_opening": 0.33,
+    "loose_detail": 0.34,
+    "no_layer": 0.11,
+    "misread_word": 0.21,
+    "rows": [
+     0.18,
+     0.24,
+     0.51
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Stadium crowd card picture",
+   "explanation": "At a stadium, a giant picture appears when every fan holds up one colored card at the same moment. No single fan knows the picture; each does one tiny job, and together it's done at once.",
+   "mapping": [
+    {
+     "analogy": "Every fan raising a card at the same moment",
+     "concept": "A GPU's many cores all working at the same time"
+    },
+    {
+     "analogy": "Each fan doing one tiny job without knowing the picture",
+     "concept": "Each core doing one simple multiplication without needing the rest of the work"
+    },
+    {
+     "analogy": "The giant picture appearing all at once",
+     "concept": "The full result, a screen image or a model's answer, built from many small results"
+    }
+   ],
+   "breaks": "The fans only show colors once, while a GPU runs many rounds of multiplications, each round feeding the next, to turn a question into an AI's answer.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.12,
+    "is_the_system": 0.03,
+    "real_names": 0.12,
+    "lost_opening": 0.21,
+    "loose_detail": 0.35,
+    "no_layer": 0.19,
+    "misread_word": 0.22,
+    "rows": [
+     0.14,
+     0.35,
+     0.31
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Picking crew in an orchard",
+   "explanation": "One expert picker clears an orchard tree by tree. A crew of fifty, one per tree, finishes before lunch, because picking an apple is easy and no tree waits on another.",
+   "mapping": [
+    {
+     "analogy": "Fifty pickers working fifty trees at the same time",
+     "concept": "A GPU's many simple cores running multiplications in parallel"
+    },
+    {
+     "analogy": "Picking is easy and no tree waits on another",
+     "concept": "Each multiplication is simple and independent of the others"
+    },
+    {
+     "analogy": "One expert picker going tree by tree",
+     "concept": "A regular processor's few powerful cores working through the math in small batches"
+    }
+   ],
+   "breaks": "Real pickers are all equally skilled people, while a GPU's cores are much simpler than a regular processor's cores and only shine when the work splits into many identical small pieces.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.03,
+    "real_names": 0.12,
+    "lost_opening": 0.38,
+    "loose_detail": 0.45,
+    "no_layer": 0.2,
+    "misread_word": 0.23,
+    "rows": [
+     0.19,
+     0.33,
+     0.47
+    ]
+   },
+   "truth_fails": []
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C3",
+    "C5",
+    "C4",
+    "C2"
+   ],
+   "why": [
+    "Everyone has waited behind a single register and seen extra lanes cut the line, so A conveys 'many simple workers on small independent jobs beat one fast worker' with almost no setup. E's quiz-grading captures the same logic and the simple-versus-skilled contrast well, but it is a more staged classroom scenario than the everyday checkout moment.",
+    "E maps the lesson's reason directly in a moment most viewers have lived: each quiz check is simple and independent, so thirty students working at once beat one capable teacher, just as many simple cores beat a few strong ones. A makes the same point, but a single super-fast cashier against forty lanes is a less familiar scene and weaker on the idea that the parallel workers are simpler."
+   ]
+  }
+ }
+}

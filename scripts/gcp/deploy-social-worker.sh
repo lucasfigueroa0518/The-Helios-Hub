@@ -168,7 +168,11 @@ gcloud compute ssh ${IAP} "${INSTANCE}" --zone="${ZONE}" --project="${PROJECT}" 
   set -euo pipefail
   # One deploy at a time: each one deletes and re-unpacks the app folder, so two at once leave it half-built
   # (2026-11-24: two sessions overlapped and every worker stopped with no package.json).
-  exec 9>/tmp/helios-social-deploy.lock
+  # The lock is the app's parent folder, opened read-only: every deploy user can open it, and
+  # flock works on a read-only handle. A file in /tmp did not work: /tmp is sticky with
+  # protected_regular, so the first deployer's lock file could not be opened by anyone else
+  # (2026-11-29: Tommy's left lock blocked the next deploy with 'Permission denied').
+  exec 9</opt/helios-social
   if ! flock -n 9; then echo 'ERROR: another deploy is running on the VM. Nothing was stopped or replaced; try again when it finishes.' >&2; exit 1; fi
   if [[ -f ${REMOTE_ENV} ]]; then
     sudo mv ${REMOTE_ENV} /opt/helios-social/worker.env
@@ -226,7 +230,11 @@ gcloud compute ssh ${IAP} "${INSTANCE}" --zone="${ZONE}" --project="${PROJECT}" 
   \${AS_HELIOS} helios_text_engine/.venv/bin/pip install -q pillow numpy librosa
   \${AS_HELIOS} npm ci
   # Headless Chromium for carousel slides and story frames: system libs as root, the browser as helios.
-  sudo npx --no-install playwright install-deps chromium
+  # Never fatal: the workers are already stopped and the app replaced, so an exit here leaves every worker down.
+  # On 2026-12-09 the Ubuntu mirror returned 404 for dbus/cups security updates (even after an update) and did
+  # exactly that; the libs from earlier installs were present and Chromium launched fine.
+  sudo apt-get update -qq || true
+  sudo npx --no-install playwright install-deps chromium || echo 'WARNING: playwright install-deps failed (apt); keeping the system libs already installed. Check that Chromium launches.' >&2
   \${AS_HELIOS} npx --no-install playwright install chromium
   # Explainer Reels: pinned HyperFrames CLI + Agent SDK, Chrome for renders, the agent sandbox.
   command -v bwrap >/dev/null && command -v socat >/dev/null && command -v unzip >/dev/null || sudo apt-get install -y -qq bubblewrap socat unzip

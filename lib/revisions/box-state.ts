@@ -28,6 +28,9 @@ export type BoxRow = {
   finishedAt: string | null;
   parentId: string | null;
   undoneAt: string | null;
+  /** 'message': what a person typed; 'change': one change planned from it (messageId); null: a request from before one-box revisions. */
+  kind: 'message' | 'change' | null;
+  messageId: string | null;
 };
 
 export function toBoxRow(r: RevisionRow): BoxRow {
@@ -49,6 +52,8 @@ export function toBoxRow(r: RevisionRow): BoxRow {
     finishedAt: r.finishedAt,
     parentId: r.parentId,
     undoneAt: r.undoneAt,
+    kind: r.kind,
+    messageId: r.messageId,
   };
 }
 
@@ -171,7 +176,17 @@ function minutesAgo(since: string | null, now: Date): string {
 export type Current =
   | { kind: 'revising'; id: string; instruction: string; queued: boolean; hint: string }
   | { kind: 'asking'; id: string; instruction: string; question: string; replyTo: string }
-  | { kind: 'applied'; id: string; summary: string }
+  | {
+      kind: 'applied';
+      id: string;
+      summary: string;
+      /** A box message's changes, one line each (absent for a request from before one-box revisions). */
+      changes?: ChangeLine[];
+      /** What the editor left out and why, in plain words. */
+      skipped?: string | null;
+      /** The message whose changes "Undo all" takes back; null when fewer than two are still in place. */
+      undoMessageId?: string | null;
+    }
   | { kind: 'blocked' | 'failed'; id: string; note: string }
   | {
       kind: 'paused';
@@ -185,6 +200,9 @@ export type Current =
       needsAmount: boolean;
       notified: boolean;
     };
+
+/** One change a box message made, as the box lists it. */
+export type ChangeLine = { id: string; label: string; instruction: string; state: 'done' | 'undone' | 'not_made'; note: string | null };
 
 export type PartControl = {
   part: PartRef;
@@ -260,6 +278,49 @@ function askedFor(r: BoxRow, byId: ReadonlyMap<string, BoxRow>): string {
   return parent?.instruction ?? r.instruction;
 }
 
+/** A planned box message, from its change rows: still running, paused on one, or how it ended. */
+function messageOf(m: BoxRow, changes: readonly BoxRow[], now: Date, byId: ReadonlyMap<string, BoxRow>): Current | null {
+  const oldestFirst = [...changes].reverse();
+  const total = oldestFirst.length;
+  if (!total) {
+    return m.note ? { kind: 'failed', id: m.id, note: plainNote('failed', m.note) } : { kind: 'applied', id: m.id, summary: `Nothing needed changing for “${m.instruction}”.` };
+  }
+  const waiting = oldestFirst.filter((c) => c.status === 'requested' || c.status === 'running');
+  if (waiting.length) {
+    const ago = minutesAgo(m.createdAt, now);
+    const done = total - waiting.length;
+    const hint = `${total === 1 ? 'Making 1 change' : `Making ${total} changes, ${done} done so far`}${ago ? `, asked ${ago}` : ''}. You can close this and come back.`;
+    return { kind: 'revising', id: m.id, instruction: m.instruction, queued: false, hint };
+  }
+  const paused = oldestFirst.find((c) => c.status === 'paused_at_cap' || c.status === 'paused_at_ceiling');
+  if (paused) return currentOf(paused, now, byId);
+
+  const lines: ChangeLine[] = oldestFirst.map((c) => ({
+    id: c.id,
+    label: c.part ? partLabel(c.part) : 'this post',
+    instruction: c.instruction,
+    state: c.status === 'applied' ? 'done' : c.status === 'undone' ? 'undone' : 'not_made',
+    note: c.status === 'failed' || c.status === 'blocked' ? plainNote(c.status, c.note) : null,
+  }));
+  const made = lines.filter((l) => l.state !== 'not_made').length;
+  if (!made) {
+    const why = lines.map((l) => `${l.label}: ${l.note ?? 'not made'}`).join(' ');
+    return { kind: 'failed', id: m.id, note: why };
+  }
+  const inPlace = lines.filter((l) => l.state === 'done').length;
+  const summary = made === total
+    ? `Done: ${total === 1 ? '1 change' : `${total} changes`} for “${m.instruction}”.`
+    : `Made ${made} of ${total} changes for “${m.instruction}”.`;
+  return {
+    kind: 'applied',
+    id: m.id,
+    summary,
+    changes: lines,
+    skipped: m.note ? plainNote('failed', m.note) : null,
+    undoMessageId: inPlace >= 2 ? m.id : null,
+  };
+}
+
 function currentOf(r: BoxRow, now: Date, byId: ReadonlyMap<string, BoxRow>): Current | null {
   switch (r.status) {
     case 'requested':
@@ -267,7 +328,9 @@ function currentOf(r: BoxRow, now: Date, byId: ReadonlyMap<string, BoxRow>): Cur
       const ago = minutesAgo(r.startedAt ?? r.createdAt, now);
       const hint = r.status === 'requested'
         ? `Waiting to start${ago ? `, asked ${ago}` : ''}. You can close this and come back.`
-        : `Started ${ago || 'just now'}. Most changes take a few minutes. You can close this and come back.`;
+        : r.kind === 'message'
+          ? `Reading your request (started ${ago || 'just now'}). You can close this and come back.`
+          : `Started ${ago || 'just now'}. Most changes take a few minutes. You can close this and come back.`;
       return { kind: 'revising', id: r.id, instruction: askedFor(r, byId), queued: r.status === 'requested', hint };
     }
     case 'asking':
@@ -302,16 +365,18 @@ const ANNOUNCE: Record<Current['kind'], string> = {
 export function revisionBoxState(rows: readonly BoxRow[], opts: { vertical: Vertical; lock?: string | null; now?: Date }): BoxState {
   const now = opts.now ?? new Date();
   const lock = opts.lock ?? null;
-  const prompt = `Describe what’s off in this ${VERTICAL_LABELS[opts.vertical]} post, in your words.`;
+  const prompt = `Describe everything that’s off in this ${VERTICAL_LABELS[opts.vertical]} post, in your words. List as many changes as you like.`;
   const example = BOX_HINTS[opts.vertical].example;
   const canChange = canChangeText(opts.vertical);
   if (lock) return { lock, current: null, parts: [], polling: false, canSubmit: false, prompt, example, canChange, announce: lock };
 
   const sorted = newestFirst(rows);
-  // An answered question is history: its reply row (newer) is what the box shows.
-  const newest = sorted[0];
   const byId = new Map(sorted.map((r) => [r.id, r]));
-  const current = newest ? currentOf(newest, now, byId) : null;
+  // The box follows what the person typed: change rows are shown under their message, never on their own.
+  // An answered question is history: its reply row (newer) is what the box shows.
+  const newest = sorted.find((r) => r.kind !== 'change');
+  const changesOf = (id: string) => sorted.filter((r) => r.kind === 'change' && r.messageId === id);
+  const current = !newest ? null : newest.status === 'planned' ? messageOf(newest, changesOf(newest.id), now, byId) : currentOf(newest, now, byId);
 
   const groups = new Map<string, BoxRow[]>();
   for (const r of sorted) {

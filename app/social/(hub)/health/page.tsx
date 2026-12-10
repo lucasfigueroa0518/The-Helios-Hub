@@ -4,7 +4,7 @@ import { HealthScreen } from '@/components/social-hub/health/HealthScreen';
 import { LoadError } from '@/components/social-hub/LoadError';
 import { SOCIAL_HUB_FLAGS } from '@/lib/social-hub/flags';
 import { loadHealthPage } from '@/lib/social-hub/health/load';
-import { healthModel } from '@/lib/social-hub/health/view';
+import { dayHealthModel } from '@/lib/social-hub/health/day/model';
 import { HUB_BASE, toParams, type RawSearchParams } from '@/lib/social-hub/links';
 import { timeHub, withHubTiming } from '@/lib/social-hub/server-timing';
 import { getSession } from '@/lib/session';
@@ -23,6 +23,8 @@ export default function Page({ searchParams }: { searchParams: Promise<RawSearch
     const now = new Date();
     const loaded = await timeHub('dataset', () => loadHealthPage(now, windowNights));
     if ('error' in loaded) return <LoadError message={loaded.error} />;
-    return <HealthScreen model={healthModel({ ...loaded, now, windowNights })} base={HUB_BASE} />;
+    const { read, readiness, today } = loaded;
+    const model = dayHealthModel({ events: read.events, expected: read.expected, publisher: read.publisher, readiness, now, today, windowDays: windowNights });
+    return <HealthScreen model={model} base={HUB_BASE} unread={read.unread} />;
   });
 }

@@ -31,7 +31,7 @@ import { scheduledAhead, unslotType, type UnslotQuery } from '@/lib/content-type
  * The state is stored in the two keys each type already has (D7, contract §3): its Generate key (auto_run /
  * auto_render / auto / the series' auto) and publishing_live, read with stateOf and written with keysOf through each
  * type's existing writer. A missing key is off (D6). Generate off with Live on reads as Paused, flagged
- * `stateMismatch`. Pausing also takes the type's scheduled posts out of their slots and back to the Made tab, still
+ * `stateMismatch`. Pausing also takes the type's scheduled posts out of their slots and back to the pool, still
  * approved (D17, D18; lib/content-type/unslot.ts).
  *
  * Each type also has a refill spend cap (D14): pool_refill_cap_usd in its settings table (the Stories-format
@@ -62,7 +62,7 @@ export type PostingState = {
   stateMismatch: boolean;
   /** The spend cap of one pool refill, in USD (D14): stored, else the type's default. */
   refillCapUsd: number;
-  /** The type's slots scheduled ahead: what Pause sends back to the Made tab (D17). */
+  /** The type's slots scheduled ahead: what Pause sends back to the pool (D17). */
   scheduledAhead: number;
   /** @deprecated read-only, derived from state; kept for health/scoreboard readers. */
   live: boolean;
@@ -396,7 +396,7 @@ export async function writePosting(type: ContentType, patch: PostingPatch, by: s
     await run(order(() => saveSeriesSetting(liveStoriesDb, series, { auto: keys!.generate }, by), () => saveTypeSetting(liveStoriesDb, type, { publishingLive: keys!.live }, by)));
     if (refill !== undefined) await saveTypeSetting(liveStoriesDb, type, { refillCapUsd: refill }, by);
   }
-  // D17: a paused type holds no slots. Its scheduled posts go back to the Made tab, still approved (D18).
+  // D17: a paused type holds no slots. Its scheduled posts go back to the pool, still approved (D18).
   if (patch.state === 'paused') await unslotType(await spineQuery(type), type, 'paused');
   return readPosting(type);
 }

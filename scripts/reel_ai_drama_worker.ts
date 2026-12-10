@@ -243,7 +243,8 @@ async function main(): Promise<void> {
           if (key !== lastRefill) log('refill_tick', tick as unknown as Record<string, unknown>);
           lastRefill = key;
         },
-        // Approved reels onto the clock in Approval and Live (holdsSlots, contract §4.3; never one sent back to Made, D18);
+        // Approved reels onto their own day still ahead in Approval and Live (holdsSlots, contract §4.3; never one sent back
+        // to Made, D18; one whose day passed waits for the night's ring, slot ring R1);
         // then, unless the shared publisher drives AI Drama, due slots into attempts and one attempt to Instagram, only while
         // Live (D16; Generate off with Live on reads as paused).
         publish: async () => {

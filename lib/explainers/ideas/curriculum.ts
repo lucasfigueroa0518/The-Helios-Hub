@@ -1,5 +1,6 @@
 import { normalizeTerm } from '@/lib/explainers/ideas/coverage';
-import { SYLLABUS, type SyllabusTopic } from '@/lib/explainers/ideas/syllabus';
+import { type SyllabusTopic } from '@/lib/explainers/ideas/syllabus';
+import { SYLLABUS_V4 } from '@/lib/explainers/ideas/front/syllabus-v4';
 
 /**
  * The curriculum (Lucas, 2026-11-21): the fixed syllabus (syllabus.ts) in teaching order. The nightly idea cycle asks
@@ -52,15 +53,75 @@ export function weave(topics: readonly Placed[]): Placed[] {
   return out;
 }
 
-export const CURRICULUM: readonly CurriculumTopic[] = weave(
-  SYLLABUS.flatMap((level) =>
+// ── Posting order v4 (promoted from explainers/lab/order-v4.ts 2026-12-02, verbatim; planning/Explainer Reels/
+// syllabus-v4-review.md § E, approved 2026-12-01). The live curriculum is syllabus v4 dealt by weaveDealt; `weave`
+// above stays for its test and the lab's comparison.
+// Rule v2 (the weave above pulls each kind in its own file order, so the cs-only privacy level lands in the first 30
+// posts, ahead of Using AI well): levels overlap instead. Each level's topics spread evenly over a span STRETCH times
+// its own length, centred where it sits in the file, so neighbouring levels mix and the levels still advance in
+// order. Inside a level the units take turns. Then a topic is pulled ahead of anything it requires, and a back-to-back
+// pair of one unit swaps with the next post from another unit.
+export const STRETCH = 2;
+export function weaveLevels(topics: readonly Placed[], stretch = STRETCH): Placed[] {
+  const N = topics.length;
+  const levels = [...new Set(topics.map((t) => t.level))];
+  const target = new Map<Placed, number>();
+  let c = 0;
+  for (const lv of levels) {
+    const mine = topics.filter((t) => t.level === lv);
+    const units = [...new Set(mine.map((t) => t.unitId))].map((u) => mine.filter((t) => t.unitId === u));
+    const turns: Placed[] = [];
+    for (let i = 0; turns.length < mine.length; i++) for (const u of units) if (u[i]) turns.push(u[i]);
+    const n = mine.length;
+    const lo = Math.max(0, c - ((stretch - 1) * n) / 2), hi = Math.min(N, c + n + ((stretch - 1) * n) / 2);
+    turns.forEach((t, i) => target.set(t, lo + ((i + 0.5) * (hi - lo)) / n));
+    c += n;
+  }
+  const sorted = [...topics].sort((a, b) => target.get(a)! - target.get(b)!);
+  const byTerm = new Map(topics.map((t) => [t.term.toLowerCase(), t]));
+  const done = new Set<string>(); const out: Placed[] = [];
+  const place = (t: Placed) => { if (done.has(t.term.toLowerCase())) return; done.add(t.term.toLowerCase()); for (const r of t.requires) { const need = byTerm.get(r.toLowerCase()); if (need) place(need); } out.push(t); };
+  for (const t of sorted) place(t);
+  const before = (a: Placed, b: Placed) => b.requires.some((r) => r.toLowerCase() === a.term.toLowerCase());
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].unitId !== out[i - 1].unitId) continue;
+    const j = out.findIndex((t, k) => k > i && t.unitId !== out[i].unitId && !out.slice(i, k).some((x) => before(x, t)) && t.unitId !== out[i - 1].unitId);
+    if (j > 0 && j - i <= 3 && !out.slice(i, j).some((x) => before(x, out[j]))) { const [t] = out.splice(j, 1); out.splice(i, 0, t); }
+  }
+  return out;
+}
+
+// Rule v3: v2's overlapping levels set each topic's place, then the posts are dealt one at a time: the earliest-placed
+// topic among the next LOOK whose prerequisites are out, whose unit is not among the last GAP3 posts, and that keeps
+// any 10 posts to at most MAX_UNIT of one unit and MAX_CS computer-science topics. None fits: the earliest ready one.
+export const LOOK = 25, GAP3 = 3, MAX_UNIT = 3, MAX_CS = 6;
+export function weaveDealt(topics: readonly Placed[], stretch = STRETCH): Placed[] {
+  const queue = weaveLevels(topics, stretch);
+  const names = new Set(topics.map((t) => t.term.toLowerCase()));
+  const out: Placed[] = []; const done = new Set<string>();
+  const ready = (t: Placed) => t.requires.every((r) => !names.has(r.toLowerCase()) || done.has(r.toLowerCase()));
+  while (queue.length) {
+    const last10 = out.slice(-9);
+    const fits = (t: Placed) => ready(t) && !out.slice(-GAP3).some((x) => x.unitId === t.unitId)
+      && last10.filter((x) => x.unitId === t.unitId).length < MAX_UNIT
+      && (t.kind !== 'cs' || last10.filter((x) => x.kind === 'cs').length < MAX_CS);
+    const look = queue.slice(0, LOOK);
+    const t = look.find(fits) ?? queue.find(ready)!;
+    queue.splice(queue.indexOf(t), 1); done.add(t.term.toLowerCase()); out.push(t);
+  }
+  return out;
+}
+
+/** Syllabus v4 (front/syllabus-v4.ts) in posting order v4. unitId is level-qualified, as in the lab's weave. */
+export const CURRICULUM: readonly CurriculumTopic[] = weaveDealt(
+  SYLLABUS_V4.flatMap((level) =>
     level.units.flatMap((unit) =>
-      unit.topics.map((topic) => ({ ...topic, level: level.level, levelName: level.name, unitId: unit.id, unitName: unit.name })),
+      unit.topics.map((topic) => ({ ...topic, level: level.level, levelName: level.name, unitId: `${level.level}:${unit.id}`, unitName: unit.name })),
     ),
   ),
 ).map((topic, rank) => ({ ...topic, rank }));
 
-export const LEVEL_COUNT = SYLLABUS.length;
+export const LEVEL_COUNT = SYLLABUS_V4.length;
 
 /** A term as typed: lowercase, trimmed, inner whitespace collapsed. */
 function termKey(term: string): string {

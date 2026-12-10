@@ -94,6 +94,7 @@
 .hx-type .pl-band span { white-space: normal; min-width: 0; font-size: var(--hx-size-label); }
 .hx-type .pl-band--up { background: none; color: var(--hx-color-orange-ink); }
 .hx-type .pl-band--later { border-top: 0; padding-top: 14px; color: var(--hx-color-muted); }
+.hx-type .pl-list--review { border-bottom: 0; padding-bottom: 14px; }
 .hx-type .pl-band__live { width: 7px; height: 7px; }
 .hx-type .pl-pinzone { border-color: var(--hx-color-dash); border-radius: var(--hx-radius-menu); }
 .hx-type .pl-row, .hx-type .pl-list > li:last-child .pl-row {
@@ -114,6 +115,12 @@
 @media (hover: none) { .hx-type .pl-row__acts { opacity: 1; } }
 /* The open card floats over the rows below it. */
 .hx-type .pl-list > li:has(.hx-confirm), .hx-type .pl-row:has(.hx-confirm) { position: relative; z-index: 5; }
+
+/* Made mark: the made post's thumbnail and state, in the row's badge column. */
+.hx-type .pl-mark .pl-thumb { border-radius: var(--hx-radius-thumb); }
+.hx-type .pl-mark--btn { border-radius: var(--hx-radius-thumb); }
+.hx-type .pl-mark--btn:hover .pl-badge { color: var(--hx-color-orange-ink); }
+.hx-type .pl-mark--btn:focus-visible { outline: 0; box-shadow: var(--hx-shadow-focus); }
 
 /* Badges: quiet text, loud only when it needs you or failed. */
 .hx-type .pl-badge { height: auto; padding: 0; border: 0; background: none; color: var(--hx-color-muted); font-size: var(--hx-size-label); }

@@ -1,0 +1,222 @@
+{
+ "topic": {
+  "term": "inference",
+  "title": "What is AI inference?",
+  "scope": "Explain that inference is the moment a trained AI model is run on new input to produce an output, as opposed to the earlier training that built the model, and stop short of how training adjusts the model.",
+  "payload": "Inference is the moment a finished, already-trained AI model is run on new input to produce an output, which is what happens every time a chatbot answers you, as opposed to training, the earlier phase that built the model.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Answering a test question",
+   "explanation": "Studying is over and the test is in front of you. You read a question you've never seen and answer it from what's already in your head. That answering is inference; the studying was training.",
+   "mapping": [
+    {
+     "analogy": "Answering a question you've never seen",
+     "concept": "Inference: running the trained model on new input to produce an output"
+    },
+    {
+     "analogy": "The question on the test",
+     "concept": "The new input"
+    },
+    {
+     "analogy": "What's already in your head",
+     "concept": "The finished, trained model"
+    },
+    {
+     "analogy": "The studying beforehand",
+     "concept": "Training, the earlier phase that built the model"
+    }
+   ],
+   "breaks": "A student might still learn something while taking the test, but a model stays exactly the same no matter how many answers it gives during inference.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.22,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.38,
+    "loose_detail": 0.23,
+    "no_layer": 0.09,
+    "misread_word": 0.29,
+    "rows": [
+     0.12,
+     0.11,
+     0.12,
+     0.53
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Trained dog hearing sit",
+   "explanation": "The puppy classes are long done. Today a stranger at the park says sit, and the dog sits right away, using what it already learned. Each time it responds to someone saying sit, that's inference, not training.",
+   "mapping": [
+    {
+     "analogy": "The dog sitting when the stranger says sit",
+     "concept": "Inference: the trained model producing an output from new input"
+    },
+    {
+     "analogy": "The stranger saying sit",
+     "concept": "The new input"
+    },
+    {
+     "analogy": "The puppy classes",
+     "concept": "Training, the earlier phase that built the model"
+    }
+   ],
+   "breaks": "A dog keeps learning from every treat and only knows a few commands, while a model does not change during inference and can take almost any input.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.36,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.35,
+    "loose_detail": 0.47,
+    "no_layer": 0.16,
+    "misread_word": 0.24,
+    "rows": [
+     0.11,
+     0.16,
+     0.56
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Doctor seeing a new patient",
+   "explanation": "Medical school is behind her. A patient she's never met walks in with a cough, and she works out what's wrong using what she already learned. That visit is inference; all those years of school were training.",
+   "mapping": [
+    {
+     "analogy": "Working out what's wrong during the visit",
+     "concept": "Inference: running the trained model on new input to produce an output"
+    },
+    {
+     "analogy": "The new patient with a cough",
+     "concept": "The new input"
+    },
+    {
+     "analogy": "Years of medical school",
+     "concept": "Training, the earlier phase that built the model"
+    }
+   ],
+   "breaks": "A doctor thinks things over and remembers each patient afterward, while a model just turns input into output and keeps nothing from the visit.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.2,
+    "is_the_system": 0.04,
+    "real_names": 0.05,
+    "lost_opening": 0.31,
+    "loose_detail": 0.37,
+    "no_layer": 0.12,
+    "misread_word": 0.25,
+    "rows": [
+     0.11,
+     0.1,
+     0.45
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Driving down a new street",
+   "explanation": "Driving lessons ended years ago. Now you turn onto a street you've never seen, and you steer and stop just fine using skills you already have. Driving that new street is inference; the lessons were training.",
+   "mapping": [
+    {
+     "analogy": "Steering and stopping on the new street",
+     "concept": "Inference: running the trained model on new input to produce an output"
+    },
+    {
+     "analogy": "A street you've never seen",
+     "concept": "The new input"
+    },
+    {
+     "analogy": "Skills you already have",
+     "concept": "The finished, trained model"
+    },
+    {
+     "analogy": "The driving lessons",
+     "concept": "Training, the earlier phase that built the model"
+    }
+   ],
+   "breaks": "Driving is a long stretch of choices that keep shaping your skill, while each inference is one run of an unchanging model that gives one output.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.23,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.59,
+    "loose_detail": 0.29,
+    "no_layer": 0.1,
+    "misread_word": 0.22,
+    "rows": [
+     0.11,
+     0.13,
+     0.14,
+     0.47
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Reading a brand new sign",
+   "explanation": "You learned to read back in first grade. Now you pass a sign you've never seen, and its meaning just pops into your head. Reading that new sign is inference; learning to read was training.",
+   "mapping": [
+    {
+     "analogy": "The meaning popping into your head",
+     "concept": "Inference: the trained model producing an output from new input"
+    },
+    {
+     "analogy": "A sign you've never seen",
+     "concept": "The new input"
+    },
+    {
+     "analogy": "Learning to read in first grade",
+     "concept": "Training, the earlier phase that built the model"
+    }
+   ],
+   "breaks": "Your reading keeps getting a little better with every sign, but a model's skill is frozen once training ends, so inference never improves it.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.37,
+    "is_the_system": 0.04,
+    "real_names": 0.06,
+    "lost_opening": 0.43,
+    "loose_detail": 0.28,
+    "no_layer": 0.11,
+    "misread_word": 0.25,
+    "rows": [
+     0.13,
+     0.13,
+     0.56
+    ]
+   },
+   "truth_fails": []
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C1",
+   "ranking": [
+    "C1",
+    "C5",
+    "C4",
+    "C2",
+    "C3"
+   ],
+   "why": [
+    "Everyone in this audience has studied and then answered a question they hadn't seen. That moment maps directly onto a chatbot answering: a new question goes in, an answer comes out of what was built earlier. Reading a new sign is also lived, but learning to read is a distant, fuzzy memory, so the training half is harder to picture and the answer half is less clearly a produced output.",
+    "C is something every viewer has lived: the studying is finished, a question you've never seen appears, and you answer from what's already in your head. That maps cleanly onto training versus inference, including a fresh input producing a single output. D is lived too, but reading a sign happens automatically, so it blurs the idea of a model deliberately being run, and nothing in it plainly stands for the finished model."
+   ]
+  }
+ }
+}

@@ -44,7 +44,7 @@ import type { FalImage, FalWait } from './cover/fal-image';
 import { MEME_POOL_SCAN } from './config';
 import { leadImage } from './lead-image';
 import { articleCopy, BUILDER_HARVEST_CAP_USD, harvestBuilderPhoto, NO_PHOTO_REQUEST, type BuilderHarvest, type HarvestBudget } from './photos';
-import { applyLfdQueue, coveredBy, type LfdQueue, judgedPool, leadFor, LineupWalk, MAX_SEEDS, MAX_STORIES, MIN_STORIES, pairNames, RUNDOWN_POOL, rundownOrder, scoreUnscoredSeeds, withoutUsed } from './pick';
+import { applyLfdQueue, coveredBy, survivingDrags, type LfdQueue, judgedPool, leadFor, LineupWalk, MAX_SEEDS, MAX_STORIES, MIN_STORIES, pairNames, RUNDOWN_POOL, rundownOrder, scoreUnscoredSeeds, withoutUsed } from './pick';
 import { arrangeMemes, buildPost, composeCaption, coverMemeOf, nextLfdCanvas, nextLfdCoverHook } from './post';
 import { readArchivedKeys, readOpenSeeds, recordSeedOutcomes, seedCandidate, type LfdSeed } from './seeds';
 import { carouselLane, freshFeedLane, lastCarouselRunAt, reelsLane } from './sources';
@@ -624,8 +624,16 @@ export async function runLastFewDays(d: LfdRunDeps): Promise<{ ok: true; runId: 
     // whatever its article. Seeds and pins are not shortlisted, so they bypass it (the walk still flags them).
     const lastPost = previous[0]?.stories ?? [];
     const shortTop = sl.ranked.slice(0, SHORTLIST_TOP);
-    const covered = await findSpinOffs(shortTop.map((s) => ({ id: s.id, headline: s.headline, text: byKey.get(s.id)!.body })), lastPost, { jev, component: 'prev', names: pairNames });
+    // A dragged story the shortlist cut survives (slot ring 2026-11-29 R6): it skips the rerank, as a pin does, and joins
+    // the rank order at its drag's key. It still meets the own-repeat rule with the shortlisted ones (one Jev call).
+    const dragged = survivingDrags(q0.rundown, new Set(shortTop.map((s) => s.id)), queued);
+    const covered = await findSpinOffs(
+      [...shortTop.map((s) => ({ id: s.id, headline: s.headline, text: byKey.get(s.id)!.body })), ...dragged.map((c) => ({ id: c.key, headline: c.headline, text: c.body }))],
+      lastPost,
+      { jev, component: 'prev', names: pairNames },
+    );
     const top = shortTop.filter((s) => !covered.hits.has(s.id));
+    const draggedKept = dragged.filter((c) => !covered.hits.has(c.key));
     let graded: Graded[];
     let rerankError: string | undefined;
     let rerankUsd = 0;
@@ -640,12 +648,13 @@ export async function runLastFewDays(d: LfdRunDeps): Promise<{ ok: true; runId: 
     }
     const { kept, merged } = cleanup(graded);
     const gradedById = new Map(graded.map((g) => [g.id, g]));
-    const rankOrder = (queued ? applyLfdQueue([], kept.map((g) => byKey.get(g.id)!), queued).rundown : kept.map((g) => byKey.get(g.id)!));
+    const rankOrder = (queued ? applyLfdQueue([], [...kept.map((g) => byKey.get(g.id)!), ...draggedKept], queued).rundown : kept.map((g) => byKey.get(g.id)!));
     record.rerank = {
       shortlisted: sl.ranked.length,
       shortlistUsd: sl.costUsd,
       ...(covered.hits.size ? { repeats: [...covered.hits].map(([key, p]) => ({ key, headline: byKey.get(key)!.headline, covered: p.headline })) } : {}),
       reranked: graded.length,
+      ...(draggedKept.length ? { dragsKept: draggedKept.map((c) => c.key) } : {}),
       usd: rerankUsd,
       kept: kept.map((g) => ({ key: g.id, headline: g.headline, cool: g.grade.cool, value: g.grade.value, topTier: g.grade.top_tier })),
       duplicates: [...merged].flatMap(([into, dups]) => dups.map((x) => ({ key: x.id, into }))),

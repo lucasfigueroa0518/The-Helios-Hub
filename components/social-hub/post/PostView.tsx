@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Eye, Heart, MessageCircle, Send, type LucideIcon } from 'lucide-react';
 
 import { ActionBar } from '@/components/social-hub/house/ActionBar';
 import { MetricChart } from '@/components/social-hub/MetricChart';
@@ -14,7 +14,7 @@ import { actionEnabled } from '@/lib/social-hub/flags';
 import { formatMetric, formatMetricKey, formatMetrics, metricSpec, postMetric } from '@/lib/social-hub/metrics';
 import { sourceDomain } from '@/lib/social-hub/sources';
 import { verticalInfo } from '@/lib/social-hub/verticals';
-import { displayName, when, whenInline } from '@/lib/social-hub/views/format';
+import { displayName, shortDate, when, whenInline } from '@/lib/social-hub/views/format';
 import type { Offerer } from '@/lib/social-hub/views/offer';
 import { typicalCurve, vsTypical } from '@/lib/social-hub/views/typical';
 import type { HubPost, MetaGroup, MetricKey } from '@/lib/social-hub/types';
@@ -27,6 +27,14 @@ const KEY_METRICS: Record<HubPost['format'], MetricKey[]> = {
   feed: ['views', 'reach', 'shares', 'saved'],
   story: ['reach', 'completion', 'replies', 'exitsFirst3'],
 };
+
+/** The row under an Instagram post (calendar plan D8): views, likes, comments, shares, where the format reports them. */
+const IG_ROW: Array<{ key: MetricKey; icon: LucideIcon }> = [
+  { key: 'views', icon: Eye },
+  { key: 'likes', icon: Heart },
+  { key: 'comments', icon: MessageCircle },
+  { key: 'shares', icon: Send },
+];
 
 const EMPTY = new Set(['', '—', '-', 'n/a', 'null', 'undefined']);
 
@@ -94,6 +102,7 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
         <p className="sh-post__when">
           {time ? `${posted ? 'Posted' : state.id === 'late' ? 'Was due' : post.status === 'scheduled' ? 'Posts' : 'Slot'} ${whenInline(time, o.now)}` : 'Not scheduled'}
           {post.slot ? ` · ${post.slot.label}` : ''}
+          {post.generatedAt ? ` · Made ${shortDate(post.generatedAt)}` : ''}
         </p>
         {state.line && state.id !== 'published' ? <p className={`sh-post__state${state.tone === 'failed' ? ' sh-post__state--failed' : ''}`}>{state.line}</p> : null}
         <ActionBar menu={menu} align="start" />
@@ -120,6 +129,14 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
         <h3 className="sh-post__h" id={`numbers-${post.id}`}>Performance</h3>
         {posted ? (
           <>
+            <ul className="sh-igrow" aria-label="On Instagram">
+              {IG_ROW.filter((r) => metricSpec(r.key).formats.includes(post.format)).map(({ key, icon: Icon }) => (
+                <li key={key} className="sh-igrow__item" aria-label={`${metricSpec(key).label}: ${formatMetricKey(postMetric(post, key), key)}`}>
+                  <Icon size={16} aria-hidden="true" />
+                  <span aria-hidden="true">{formatMetricKey(postMetric(post, key), key)}</span>
+                </li>
+              ))}
+            </ul>
             <dl className="sh-figures">
               {keys.map((k) => {
                 const value = postMetric(post, k);

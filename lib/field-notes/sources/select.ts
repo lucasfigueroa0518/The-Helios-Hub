@@ -252,7 +252,8 @@ export function selectTips(input: SelectInput, count: number): ScoredCandidate[]
   // The slot ring's order (planning/Social Hub/2026-11-28-slotting, S1/S4): pins first, each dragged tip where its key
   // sorts among the scores, then the score (newest publish date on exact ties, as sorted above). Field Notes is
   // evergreen, so every eligible tip competes whatever its age (expiry above is the tip's own rule). A tip is never made
-  // content on its own (a post holds 3+ tips), so `made` is false. The post's own build (tie band, caps, pins beating
+  // content on its own (a post holds 3+ tips), so `made` is false here; made posts compete as whole posts in the run's
+  // ring step (lib/field-notes/made.ts, slot ring 2026-11-29 R3). The post's own build (tie band, caps, pins beating
   // caps) runs on this order (contract rule 5). The tie band compares effective scores (a dragged tip's key), so a drag
   // is never undone by the want-variety rule.
   const night: NightQueue = queue ? { pins: [...queue.pins], placed: new Map(queue.placed), archived: new Set(queue.archived), demoted: new Set(queue.demoted ?? []) } : EMPTY_NIGHT;

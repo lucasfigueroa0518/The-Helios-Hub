@@ -11,7 +11,7 @@ import { explainerActions } from '@/lib/publishing/actions/explainers';
 import { getTopic, requestRerender, saveFeedback } from '@/lib/explainers/repository';
 import { analogyBelowBar, chooseAnalogy, leastBadAnalogy, RETIRED_MISS, retiredAnalogies, topicAnalogy } from '@/lib/explainers/ideas/analogy';
 import { ANALOGY_WRITER_VERSION } from '@/lib/explainers/ideas/generator';
-import { scheduleApproved, unscheduleJob } from '@/lib/explainers/publish/schedule';
+import { scheduleJob, unscheduleJob } from '@/lib/explainers/publish/schedule';
 import { loadSettings, saveSetting } from '@/lib/explainers/settings';
 
 import { scratchExplainersDb } from './explainers-pglite';
@@ -28,7 +28,8 @@ async function approvedScheduled(db: Queryable) {
   await db.query(`INSERT INTO explainers.artifacts (job_id, kind, content) VALUES ($1, 'post_caption', 'caption')`, [jobId]);
   await saveFeedback(db, { jobId, verdict: 'approved', tags: [] });
   await db.query(`INSERT INTO explainers.settings (key, value) VALUES ('publishing_live', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
-  await scheduleApproved(db, new Date('2026-10-08T12:00:00Z'), () => 0);
+  // Booked directly (a person's render has no day of its own, so scheduleApproved leaves it to the ring, slot ring R1).
+  await scheduleJob(db, jobId, 'auto', new Date('2026-10-08T12:00:00Z'), undefined, () => 0);
   return { topicId, jobId };
 }
 

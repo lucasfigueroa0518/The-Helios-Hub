@@ -111,7 +111,8 @@ export async function liveContentActions(): Promise<Record<Vertical, ContentActi
       verdictOf: async (d, jobId) => (await explainersRepo.getFeedback(d, jobId))?.verdict ?? null,
       placeItem: placement.placeItem,
       rescheduleItem: placement.rescheduleItem,
-      scheduleJob: (d, jobId, source, now, through) => explainersSchedule.scheduleJob(d, jobId, source, now, through),
+      // Approve books on the render's own day, or waits for the night's ring when that day has passed (slot ring R1).
+      scheduleJob: (d, jobId, _source, now) => explainersSchedule.approvedBooking(d, jobId, now),
       publishingLive: explainersSchedule.publishingLive,
       // Approval or Live books (contract §4.3); Paused approves without a slot (D17).
       holdsSlots: explainersSchedule.explainersHoldsSlots,
@@ -202,7 +203,8 @@ export async function liveContentActions(): Promise<Record<Vertical, ContentActi
       unscheduleJob: drama.unscheduleDramaJob,
       latestJobId: drama.latestDramaJobId,
       verdictOf: drama.dramaVerdictOf,
-      scheduleJob: drama.scheduleDramaJob,
+      // Approve books on the reel's own day, or waits for the night's ring when that day has passed (slot ring R1).
+      scheduleJob: (d, jobId, _source, now) => drama.approvedDramaBooking(d, jobId, now),
       publishingLive: drama.dramaPublishingLive,
       // Approval or Live books (contract §4.3); Paused approves without a slot (D17).
       holdsSlots: drama.dramaHoldsSlots,

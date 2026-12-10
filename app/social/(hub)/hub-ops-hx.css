@@ -259,3 +259,32 @@
   .sh-cost-best__per { grid-column: 1 / -1; text-align: left; }
   .sh-cost-waste__main { margin-top: 0; }
 }
+
+/* ---------- day rows (main's 2026-11-29 rework: live, green / red / grey, day card), on hx tokens */
+.sh-ops-panel { min-width: 0; padding: var(--hx-space-4); background: var(--hx-color-surface); border-radius: var(--hx-radius-panel); box-shadow: var(--hx-shadow-panel); }
+.sh-ops-rows { padding-block: 4px 0; }
+.sh-ops-mark { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; vertical-align: middle; }
+.sh-ops-b.is-worked { background: var(--hx-color-green); }
+.sh-ops-b.is-live { background: transparent; box-shadow: inset 0 0 0 2px var(--hx-color-green); }
+.sh-ops-row__status b.is-live { color: var(--hx-color-ink); }
+.sh-ops-pill { font-weight: var(--hx-weight-medium); white-space: nowrap; color: var(--hx-color-muted); }
+.sh-ops-pill.is-worked { color: var(--hx-color-green); }
+.sh-ops-pill.is-failed { color: var(--hx-color-failed); }
+.sh-ops-pill.is-short { color: var(--hx-color-amber); }
+.sh-ops-pill.is-live { color: var(--hx-color-ink); }
+.sh-ops-tip--day { width: 320px; }
+.sh-ops-tip__events { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.sh-ops-tip__events li { position: relative; padding-left: 14px; color: var(--hx-color-ink); }
+.sh-ops-tip__events li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 7px; height: 7px; border-radius: 2px; background: var(--hx-color-track); }
+.sh-ops-tip__events li.is-ok::before { background: var(--hx-color-green); }
+.sh-ops-tip__events li.is-failed { color: var(--hx-color-failed); }
+.sh-ops-tip__events li.is-failed::before { background: var(--hx-color-failed-solid); }
+.sh-ops-tip__events li.is-pending::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--hx-color-green); }
+.sh-ops-tip__events li.is-planned { color: var(--hx-color-muted); }
+.sh-ops-lede--list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.sh-ops-chips .is-bad { color: var(--hx-color-failed); }
+.sh-ops-unread { margin-top: 10px; color: var(--hx-color-failed); font-size: var(--hx-size-small); }
+.sh-ops-key { font-weight: var(--hx-weight-semibold); }
+.sh-ops-key.is-worked { color: var(--hx-color-green); }
+.sh-ops-key.is-failed { color: var(--hx-color-failed); }
+.sh-ops-key.is-none { color: var(--hx-color-subtle); }

@@ -264,7 +264,7 @@ test('Text on Screen Approve (hub verb): Paused approves the reel without a slot
     });
   const paused = await verbs('paused').approve!({ postIdeaId: 'idea-1', videoJobId: 'video-1' }, 'tommy', {});
   assert.equal(paused.ok, true);
-  assert.match(paused.note, /Text on Screen is Paused, so it stays in the Made tab/);
+  assert.match(paused.note, /Text on Screen is Paused, so it stays in the pool/);
   assert.deepEqual(calls.splice(0), ['approve video-1'], 'approved, nothing booked');
   const noVideo = await verbs('paused').approve!({ postIdeaId: 'idea-1' }, 'tommy', {});
   assert.deepEqual([noVideo.ok, noVideo.status], [false, 409]);
@@ -508,8 +508,9 @@ test('AI Drama refill cap: the development session stops starting paid work once
 
 test('AI Drama books in Approval (posts only when Live); a mismatch books nothing; a reel that went back to Made is not re-slotted (D18)', async () => {
   const db = await dramaHubDb();
-  const back = await finishedJob(db);
-  const fresh = await finishedJob(db);
+  // Made for today: scheduleApprovedDrama books only a reel's own day still ahead (slot ring R1, 2026-11-29).
+  const back = await finishedJob(db, { nightDate: '2026-11-09' });
+  const fresh = await finishedJob(db, { nightDate: '2026-11-09' });
   await setDramaVerdict(db, back.jobId, 'approved', 'lucas');
   await setDramaVerdict(db, fresh.jobId, 'approved', 'lucas');
   await setDrama(db, 'publishing_live', true);

@@ -7,7 +7,8 @@
 //
 //   prop(name, x, y, { s, state, focal, flip })   the asset standing with its base center at
 //                                                  screen (x, y), scale s (1 = library size)
-//   propFrom(defs, name, x, y, o)                 the same for a scene's own NEW_PROPS
+//   propFrom(defs, name, x, y, o)                 the same for a scene's own NEW_PROPS; o.on / o.heldBy
+//                                                  say what it rests on or who holds it
 //   PROPS                                          name → { states, size: [w, h], draw, tags }
 //   propNames()                                    every asset name, sorted
 //
@@ -163,13 +164,16 @@ export function prop(name, x, y, o = {}) {
  * @param {string} name
  * @param {number} x
  * @param {number} y
- * @param {{ s?: number, state?: string, focal?: boolean, flip?: boolean }} [o]
+ * `on`: what it rests on; `heldBy`: the critter holding it. One or the other, never both.
+ * @param {{ s?: number, state?: string, focal?: boolean, flip?: boolean, on?: string, heldBy?: string, concept?: string }} [o]
  */
-export function propFrom(defs, name, x, y, { s = 1, state, focal = false, flip = false } = {}) {
+export function propFrom(defs, name, x, y, { s = 1, state, focal = false, flip = false, on = null, heldBy = null, concept = null } = {}) {
   const p = defs[name];
   if (!p) throw new Error(`HX: no asset "${name}"`);
   const st = state ?? p.states[0];
   if (!p.states.includes(st)) throw new Error(`HX: prop "${name}" has states ${p.states.join(', ')}; got "${st}".`);
+  if (on && heldBy) throw new Error(`HX: prop "${name}" is either held (heldBy) or resting on something (on), never both.`);
   const parts = p.draw({ state: st, focal });
-  return g({ 'data-prop': name, transform: `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${(flip ? -s : s).toFixed(4)} ${s.toFixed(4)})` }, soften([].concat(parts).join('')));
+  const contact = { ...(on ? { 'data-rests-on': String(on) } : {}), ...(heldBy ? { 'data-held-by': String(heldBy) } : {}), ...(concept ? { 'data-concept': String(concept) } : {}) };
+  return g({ 'data-prop': name, ...contact, transform: `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${(flip ? -s : s).toFixed(4)} ${s.toFixed(4)})` }, soften([].concat(parts).join('')));
 }

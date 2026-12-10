@@ -25,6 +25,7 @@ import {
   TECH_FRAME_WORKER_AGENT,
   type SessionResult,
 } from '@/lib/explainers/render/agent';
+import { BUILDER_COMMANDS_LINE } from '@/lib/explainers/render/policy';
 import { HYPERFRAMES_BIN } from '@/lib/explainers/render/workspace';
 import type { LintViolation } from '@/lib/explainers/types';
 import { blockingFor } from '../../../explainers/world-kit/blocking.js';
@@ -40,7 +41,8 @@ export type BuildDeps = {
   /** The voice the narration must use ($HELIOS_VOICE_ID); empty stops the build, as the workflow says. */
   voiceId: string;
   /** One builder session (the caller picks its model and records its cost); null when it threw. `label` names the round (`frame:checks:05-payoff`, `scene-builder:fix`, `repair:05-payoff`) for session B telemetry. */
-  dispatch: (agent: BuilderAgent, prompt: string, label?: string) => Promise<SessionResult | null>;
+  /** `head` (dispatchHead) goes first in the builder's message, before anything the caller adds in front of `prompt`. */
+  dispatch: (agent: BuilderAgent, prompt: string, label?: string, head?: string) => Promise<SessionResult | null>;
   /** True once the job's spend cap is reached: no more dispatches. */
   overCap: () => boolean;
   log: (event: string, data?: Record<string, unknown>) => void;
@@ -62,6 +64,85 @@ export const BUILDER_FRAMES = [2, 4, 5, 6, 7] as const;
 export const DROPPED_EVENTS_THRESHOLD = 2;
 
 export const SCENE_BUILDER_MESSAGE = "Build the reel's world. Read .claude/skills/helios-explainer-director/scene-builder.md and follow it. Final report: 10 lines max.";
+const SCENE_BUILDER_ROLE = path.join('.claude', 'skills', 'helios-explainer-director', 'scene-builder.md');
+const SCENE_REPORT = 'Final report: 10 lines max.';
+
+const readOrNull = (projectDir: string, rel: string): string | null => {
+  try {
+    return fs.readFileSync(path.join(projectDir, rel), 'utf8').trim();
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The scene builder's message: its role file inline (it always read it first, render cost lever 3), then
+ * the task. Without the role file, SCENE_BUILDER_MESSAGE by path (fail open).
+ */
+export function sceneBuilderMessage(projectDir: string, task = ''): string {
+  const role = readOrNull(projectDir, SCENE_BUILDER_ROLE);
+  if (role === null) return task ? `${SCENE_BUILDER_MESSAGE.replace(` ${SCENE_REPORT}`, '')} ${task}\n${SCENE_REPORT}` : SCENE_BUILDER_MESSAGE;
+  return [
+    `Build the reel's world. Your role file (${SCENE_BUILDER_ROLE}) is below, complete: never Read it. Follow it.`,
+    '',
+    `<role_file path="${SCENE_BUILDER_ROLE}">`,
+    role,
+    '</role_file>',
+    '',
+    ...(task ? [task] : []),
+    SCENE_REPORT,
+  ].join('\n');
+}
+
+/** The script that writes the builders' card from the kit's source (and world.js), in the job's kit. */
+const CARD_SCRIPT = path.join('assets', 'kit', 'kit-card.mjs');
+const WORLD_FILE = path.join('assets', 'world', 'world.js');
+const cards = new Map<string, string>();
+
+/**
+ * The builders' card (render cost lever 1, render-cost-study.md § 5): kit-card.mjs's signature lines
+ * for the kit names builders looked up most, the check limits, and, with `world`, a digest of
+ * world.js's exports. Generated from source at dispatch time and kept until world.js changes; '' when
+ * the job's kit has no card script or it fails (fail open).
+ */
+export function builderCard(projectDir: string, world: boolean): string {
+  if (!fs.existsSync(path.join(projectDir, CARD_SCRIPT))) return '';
+  let stamp = 'kit';
+  if (world) {
+    try {
+      stamp = String(fs.statSync(path.join(projectDir, WORLD_FILE)).mtimeMs);
+    } catch {
+      world = false;
+    }
+  }
+  const key = `${path.resolve(projectDir)}|${stamp}`;
+  const hit = cards.get(key);
+  if (hit !== undefined) return hit;
+  const res = spawnSync(process.execPath, [CARD_SCRIPT, ...(world ? ['--world', WORLD_FILE] : [])], { cwd: projectDir, encoding: 'utf8', timeout: 60_000 });
+  const card = res.status === 0 ? (res.stdout ?? '').trim() : '';
+  cards.set(key, card);
+  return card;
+}
+
+/**
+ * What goes first in every builder dispatch: the commands its Bash may run (policy.ts, lever 3), then
+ * the card (lever 1). Frame builders' card carries the world digest; the scene builder writes the world.
+ */
+export function dispatchHead(projectDir: string, agent: BuilderAgent): string {
+  const card = builderCard(projectDir, agent !== SCENE_BUILDER_AGENT);
+  const parts = [BUILDER_COMMANDS_LINE, ''];
+  if (card) {
+    parts.push(
+      '<card>',
+      'Generated from source: the answers builders looked up most. Use it before you Grep or Read; when you still need to look something up, make every Read and Grep that lookup takes in one turn.',
+      '',
+      card,
+      '</card>',
+      '',
+    );
+  }
+  return `${parts.join('\n')}\n`;
+}
 const FRAME_REPORT = 'Final report: 8 lines max, including anything you could not fix.';
 /** The fixed line a builder ends its report with to ask for a pose, a state or a view (frame-worker.md § Acting). */
 export const WORLD_REQUEST = /^\s*[-*]?\s*`?WORLD REQUEST:\s*(.+?)`?\s*$/gim;
@@ -143,6 +224,48 @@ export function byFrame(errors: string[]): Map<number, string[]> {
   return out;
 }
 
+/** A build-check message without its numbers: times and places shift when a frame is edited. */
+const errorKey = (e: string) => e.replace(/-?\d+(?:\.\d+)?/g, '#');
+
+/** The errors in `after` that `before` did not have (by errorKey, counted). */
+export function addedErrors(before: readonly string[], after: readonly string[]): string[] {
+  const left = new Map<string, number>();
+  for (const e of before) left.set(errorKey(e), (left.get(errorKey(e)) ?? 0) + 1);
+  return after.filter((e) => {
+    const k = errorKey(e);
+    const n = left.get(k) ?? 0;
+    if (n > 0) left.set(k, n - 1);
+    return n === 0;
+  });
+}
+
+/** A composition error (bounds.mjs overlay): something laid over a camera picture, its subject or a face. */
+const COMPOSITION = /of the shot's subject .*: set the camera picture and the flat side in panes|nothing is laid over a face|drawn in screen space over the lens picture/;
+/** A glitch error a fix may never add: a cut, continuity across a cut, a thing vanishing, a layer flicker. */
+const GLITCH = /(?:^|: )(?:cut|continuity): |\bvanishes at\b|their layer flickers/;
+export const isCompositionError = (e: string) => COMPOSITION.test(e);
+export const isGlitchError = (e: string) => GLITCH.test(e);
+
+/** A fix that recomposes the frame (Lucas, 2026-12-02, "Keep composition fixes"): it clears at least
+ *  half of the frame's composition errors and adds no composition error and no glitch. It may add
+ *  craft errors (fill, framing, crowding); the next round fixes those and what composition is left. */
+export function compositionFixed(before: readonly string[], after: readonly string[]): boolean {
+  const had = before.filter(isCompositionError).length;
+  const left = after.filter(isCompositionError).length;
+  if (!had || left * 2 > had) return false;
+  const added = addedErrors(before, after);
+  return !added.some(isCompositionError) && !added.some(isGlitchError);
+}
+
+/** Keep a builder's fix only when it clears at least one error and adds none (2026-12-02), or when it
+ *  recomposes the frame (compositionFixed). */
+export function fixKept(before: readonly string[], after: readonly string[]): boolean {
+  return (addedErrors(before, after).length === 0 && after.length < before.length) || compositionFixed(before, after);
+}
+
+/** Tries a builder gets to fix its build-check errors: the first, and one more told what it broke. */
+export const FIX_ATTEMPTS = 2;
+
 /** A frame's own files (module, events, props) as they are now; restoreFrame puts them back. */
 export function snapshotFrame(projectDir: string, id: string): Map<string, string | null> {
   const out = new Map<string, string | null>();
@@ -203,24 +326,45 @@ export function blockingSlice(projectDir: string, id: string): string | null {
   }
 }
 
-/** The message a frame builder gets: its role file and packet inline (identical content, no Read), its blocking, then the task. */
+/** A `## <heading>` block of STORYBOARD.md (heading line included), or null. */
+export function storyboardSection(storyboard: string, heading: string): string | null {
+  const lines = storyboard.split('\n');
+  const at = lines.findIndex((l) => new RegExp(`^##\\s+${heading}\\s*$`, 'i').test(l));
+  if (at < 0) return null;
+  let end = lines.findIndex((l, i) => i > at && /^##\s/.test(l));
+  if (end < 0) end = lines.length;
+  return lines.slice(at, end).join('\n').trim();
+}
+
+/**
+ * The message a frame builder gets: its role file and packet inline (identical content, no Read), the
+ * files its role file has it read first (STORYBOARD.md's ## Visual arc and ## Anchor scene, its timing
+ * file, identity.js: render cost levers 1 and 3), its blocking, then the task. What is missing is left to
+ * the role file's own reading list.
+ */
 export function builderMessage(projectDir: string, id: string, task = ''): string {
-  const read = (f: string) => {
-    try {
-      return fs.readFileSync(path.join(projectDir, PACKETS, f), 'utf8').trim();
-    } catch {
-      return null;
-    }
-  };
-  const role = read('_role.md');
-  const packet = read(`${id}.md`);
+  const role = readOrNull(projectDir, path.join(PACKETS, '_role.md'));
+  const packet = readOrNull(projectDir, path.join(PACKETS, `${id}.md`));
   const blocking = blockingSlice(projectDir, id);
   if (role === null || packet === null) {
     // fail open: the orchestrator's message, by path
     return [`Read .hyperframes/frame-packets/_role.md and your packet .hyperframes/frame-packets/${id}.md, and follow them.`, task, FRAME_REPORT].filter(Boolean).join(' ');
   }
+  const board = readOrNull(projectDir, 'STORYBOARD.md') ?? '';
+  const arc = [storyboardSection(board, 'Visual arc'), storyboardSection(board, 'Anchor scene')].filter((x): x is string => Boolean(x));
+  const timingRel = `assets/timing/${id}.json`;
+  const timing = readOrNull(projectDir, timingRel);
+  const identity = readOrNull(projectDir, 'assets/world/identity.js');
+  const inline = [
+    `your role file (.hyperframes/frame-packets/_role.md)`,
+    `your packet (.hyperframes/frame-packets/${id}.md)`,
+    ...(arc.length ? [`STORYBOARD.md's ${arc.map((a) => a.split('\n')[0].replace(/^##\s+/, '## ')).join(' and ')}`] : []),
+    ...(timing !== null ? [`your timing file (${timingRel})`] : []),
+    ...(identity !== null ? ['assets/world/identity.js'] : []),
+  ];
+  const named = inline.length > 2 ? `${inline.slice(0, -1).join(', ')} and ${inline[inline.length - 1]}` : inline.join(' and ');
   return [
-    `Your role file (.hyperframes/frame-packets/_role.md) and your packet (.hyperframes/frame-packets/${id}.md) are below, complete: never Read them. Follow them.`,
+    `${named[0].toUpperCase()}${named.slice(1)} are below, complete: never Read them. Follow them.`,
     '',
     '<role_file path=".hyperframes/frame-packets/_role.md">',
     role,
@@ -230,6 +374,9 @@ export function builderMessage(projectDir: string, id: string, task = ''): strin
     packet,
     '</packet>',
     '',
+    ...(arc.length ? ['<storyboard path="STORYBOARD.md">', arc.join('\n\n'), '</storyboard>', ''] : []),
+    ...(timing !== null ? [`<timing path="${timingRel}">`, timing, '</timing>', ''] : []),
+    ...(identity !== null ? ['<identity path="assets/world/identity.js">', identity, '</identity>', ''] : []),
     ...(blocking ? [`<blocking path="assets/world/blocking.json" frame="${id}">`, blocking, '</blocking>', ''] : []),
     [task, FRAME_REPORT].filter(Boolean).join(' '),
   ].join('\n');
@@ -325,7 +472,7 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
     outcome.dispatches++;
     log('build_dispatch', { agent, label });
     try {
-      const r = await deps.dispatch(agent, prompt, label);
+      const r = await deps.dispatch(agent, prompt, label, dispatchHead(projectDir, agent));
       if (r?.capped) outcome.capped = true;
       return r;
     } catch (error) {
@@ -398,10 +545,10 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
   const worldChecks = () => [...tryErrors(node(kit('try.mjs'), ['world'])), ...tryErrors(node(kit('try.mjs'), ['props']))];
   const keepWorld = resuming && fs.existsSync(path.join(projectDir, 'assets', 'world', 'world.js')) && worldChecks().length === 0;
   if (!keepWorld) {
-    await dispatch(SCENE_BUILDER_AGENT, SCENE_BUILDER_MESSAGE, 'scene-builder');
+    await dispatch(SCENE_BUILDER_AGENT, sceneBuilderMessage(projectDir), 'scene-builder');
     let left = worldChecks();
     if (left.length) {
-      await dispatch(SCENE_BUILDER_AGENT, `${SCENE_BUILDER_MESSAGE.replace(' Final report: 10 lines max.', '')} The world checks (node assets/kit/try.mjs world, then props) still report these errors; fix each with the smallest edit in assets/world/, then hand back:\n${list(left)}\nFinal report: 10 lines max.`, 'scene-builder:fix');
+      await dispatch(SCENE_BUILDER_AGENT, sceneBuilderMessage(projectDir, `The world checks (node assets/kit/try.mjs world, then props) still report these errors; fix each with the smallest edit in assets/world/, then hand back:\n${list(left)}`), 'scene-builder:fix');
       left = worldChecks();
       if (left.length) notes.push(`World checks left after the fix round:\n${list(left)}`);
     }
@@ -458,28 +605,47 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
   const failing = (c: typeof checks) => [...new Set([...c.tried.keys(), ...c.bounds.keys()])].filter((n) => n > 0);
   const fixable = failing(checks).filter((n) => ids.has(n) && !CODE_FRAMES.has(n));
   if (fixable.length) {
-    // Keep the better version (2026-11-03): a fix that leaves a frame with more errors than it had
-    // (render B's frame 7: its builder ran out of checks and shipped an unverified rewrite) is undone.
-    const before = checks;
+    // A fix is kept only when it clears an error and adds none (fixKept, 2026-12-02; before, only a
+    // fix with more errors was undone, so a fix that traded one error for another shipped). An undone
+    // fix gets one more try, told what it broke; that one is held to the same rule. A fix that recomposes
+    // the frame (compositionFixed) is kept with the craft errors it added and gets one more round from there.
+    const errs = (c: typeof checks, n: number) => [...(c.tried.get(n) ?? []), ...(c.bounds.get(n) ?? [])];
     const kept = new Map(fixable.map((n) => [n, snapshotFrame(projectDir, moduleId(n, ids.get(n)!))]));
-    await Promise.all(
-      fixable.map((n) => {
-        const t = checks.tried.get(n) ?? [];
-        const b = checks.bounds.get(n) ?? [];
-        return build(n, `Your module assets/frames/${moduleId(n, ids.get(n)!)}.js has these build-check errors left. Fix each with the smallest edit, run your self-check, and hand back.\ntry.mjs:\n${t.length ? list(t) : '- none'}\nbounds.mjs:\n${b.length ? list(b) : '- none'}`, 'frame:checks');
-      }),
-    );
-    for (const n of fixable) node(kit('mount.mjs'), [ids.get(n)!]);
-    checks = buildChecks();
-    const count = (c: typeof checks, n: number) => (c.tried.get(n)?.length ?? 0) + (c.bounds.get(n)?.length ?? 0);
-    const worse = fixable.filter((n) => count(checks, n) > count(before, n));
-    if (worse.length) {
-      for (const n of worse) {
-        restoreFrame(projectDir, kept.get(n)!);
-        node(kit('mount.mjs'), [ids.get(n)!]);
-      }
-      log('build_fix_undone', { frames: worse.map((n) => ids.get(n)), before: worse.map((n) => count(before, n)), after: worse.map((n) => count(checks, n)) });
+    let todo = fixable;
+    let broke = new Map<number, string[]>();
+    const tries = new Map<number, number>();
+    const recomposed = new Set<number>();
+    for (let attempt = 1; todo.length; attempt += 1) {
+      const before = checks;
+      await Promise.all(
+        todo.map((n) => {
+          const t = before.tried.get(n) ?? [];
+          const b = before.bounds.get(n) ?? [];
+          const undone = broke.get(n);
+          const retry = undone ? `\nYour last fix was undone and the frame is back as it was: it added these errors:\n${list(undone)}\nFind what causes each error below and change that, without adding these.` : '';
+          return build(n, `Your module assets/frames/${moduleId(n, ids.get(n)!)}.js has these build-check errors left. Fix each with the smallest edit that removes its cause, run your self-check until these are gone and nothing new appears, and hand back.\ntry.mjs:\n${t.length ? list(t) : '- none'}\nbounds.mjs:\n${b.length ? list(b) : '- none'}${retry}`, 'frame:checks');
+        }),
+      );
+      for (const n of todo) node(kit('mount.mjs'), [ids.get(n)!]);
       checks = buildChecks();
+      for (const n of todo) tries.set(n, (tries.get(n) ?? 0) + 1);
+      const undone = todo.filter((n) => !fixKept(errs(before, n), errs(checks, n)));
+      const again = todo.filter((n) => !undone.includes(n) && !recomposed.has(n) && errs(checks, n).length > 0 && compositionFixed(errs(before, n), errs(checks, n)));
+      for (const n of again) {
+        recomposed.add(n);
+        kept.set(n, snapshotFrame(projectDir, moduleId(n, ids.get(n)!)));
+      }
+      if (again.length) log('build_fix_recomposed', { attempt, frames: again.map((n) => ids.get(n)), before: again.map((n) => errs(before, n).length), after: again.map((n) => errs(checks, n).length) });
+      broke = new Map(undone.map((n) => [n, addedErrors(errs(before, n), errs(checks, n))]));
+      if (undone.length) {
+        for (const n of undone) {
+          restoreFrame(projectDir, kept.get(n)!);
+          node(kit('mount.mjs'), [ids.get(n)!]);
+        }
+        log('build_fix_undone', { attempt, frames: undone.map((n) => ids.get(n)), before: undone.map((n) => errs(before, n).length), after: undone.map((n) => errs(checks, n).length), added: undone.map((n) => broke.get(n)!.length) });
+        checks = buildChecks();
+      }
+      todo = [...undone, ...again].filter((n) => tries.get(n)! < FIX_ATTEMPTS + (recomposed.has(n) ? 1 : 0));
     }
   }
   for (const n of failing(checks)) notes.push(`Frame ${ids.get(n) ?? n}: build checks left:\n${list([...(checks.tried.get(n) ?? []), ...(checks.bounds.get(n) ?? [])])}`);
@@ -670,7 +836,8 @@ export async function repairBuild(deps: BuildDeps, missing: readonly number[]): 
       outcome.dispatches++;
       const look = looks.get(n);
       try {
-        const r = await deps.dispatch(look ? frameWorkerForLook(look) : SCENE_FRAME_WORKER_AGENT, builderMessage(projectDir, ids.get(n)!, `Frame ${ids.get(n)} is missing from compositions/frames/: write your module and its events file.`), `repair:${ids.get(n)}`);
+        const agent = look ? frameWorkerForLook(look) : SCENE_FRAME_WORKER_AGENT;
+        const r = await deps.dispatch(agent, builderMessage(projectDir, ids.get(n)!, `Frame ${ids.get(n)} is missing from compositions/frames/: write your module and its events file.`), `repair:${ids.get(n)}`, dispatchHead(projectDir, agent));
         if (r?.capped) outcome.capped = true;
       } catch (error) {
         log('build_dispatch_failed', { label: `repair:${ids.get(n)}`, error: error instanceof Error ? error.message : String(error) });

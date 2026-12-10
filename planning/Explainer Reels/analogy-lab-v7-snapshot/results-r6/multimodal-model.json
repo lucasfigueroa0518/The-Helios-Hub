@@ -1,0 +1,698 @@
+{
+ "topic": {
+  "term": "multimodal model",
+  "title": "What makes an AI model multimodal?",
+  "scope": "Explain that a multimodal model is a single AI model that takes in and works with more than one kind of data, such as text, images and audio, by converting each into the numeric form the model processes.",
+  "payload": "A multimodal model works because each kind of input, whether words, images or sound, is first converted into the same kind of numbers, so one model can process them together and let you combine different kinds of information in a single request.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Airport money exchange desk",
+   "explanation": "At an airport exchange desk, euros, yen and pesos all get turned into dollars. Once everything is the same money, one shop can take it all together and you can pay for one thing with it.",
+   "mapping": [
+    {
+     "analogy": "Paying for one thing with money that came in as different currencies",
+     "concept": "Combining different kinds of input in a single request"
+    },
+    {
+     "analogy": "Euros, yen and pesos",
+     "concept": "The different kinds of input, such as words, images and sound"
+    },
+    {
+     "analogy": "Turning each into dollars",
+     "concept": "Converting each kind of input into the same kind of numbers"
+    },
+    {
+     "analogy": "The one shop",
+     "concept": "The single model that processes them"
+    }
+   ],
+   "breaks": "Exchanged money only keeps how much it is worth, while the model's numbers keep what the words, picture or sound actually mean.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.21,
+    "is_the_system": 0.03,
+    "real_names": 0.11,
+    "lost_opening": 0.2,
+    "loose_detail": 0.28,
+    "no_layer": 0.2,
+    "misread_word": 0.26,
+    "rows": [
+     0.11,
+     0.13,
+     0.15,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1"
+   ]
+  },
+  {
+   "name": "Money in your bank account",
+   "explanation": "Cash, a paper check and a payment from an app all become the same kind of number in your bank account. Because they match, you can pay one bill using money that came all three ways.",
+   "mapping": [
+    {
+     "analogy": "Paying one bill with money that came three ways",
+     "concept": "Combining different kinds of input in a single request"
+    },
+    {
+     "analogy": "Cash, a check and an app payment",
+     "concept": "The different kinds of input, such as words, images and sound"
+    },
+    {
+     "analogy": "Becoming the same kind of number in the account",
+     "concept": "Converting each kind of input into the same kind of numbers"
+    }
+   ],
+   "breaks": "A bank balance is one number that forgets where the money came from, while the model keeps many numbers for each input so it still knows what it was.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.31,
+    "is_the_system": 0.02,
+    "real_names": 0.1,
+    "lost_opening": 0.31,
+    "loose_detail": 0.41,
+    "no_layer": 0.22,
+    "misread_word": 0.32,
+    "rows": [
+     0.12,
+     0.13,
+     0.2
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Your eyes and ears together",
+   "explanation": "Your eyes and ears catch different things, light and sound. Both turn what they catch into the same kind of nerve signal, so one brain can put them together and know the barking is coming from that dog.",
+   "mapping": [
+    {
+     "analogy": "Knowing the barking comes from that dog",
+     "concept": "Working with different kinds of input together in a single request"
+    },
+    {
+     "analogy": "Light and sound",
+     "concept": "The different kinds of input, such as images and audio"
+    },
+    {
+     "analogy": "Eyes and ears turning them into the same nerve signals",
+     "concept": "Converting each kind of input into the same kind of numbers"
+    },
+    {
+     "analogy": "One brain",
+     "concept": "The single model that processes them"
+    }
+   ],
+   "breaks": "Your brain learned this over a lifetime of living, while a model learns how to turn each kind of input into numbers from huge piles of examples.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.14,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.29,
+    "loose_detail": 0.27,
+    "no_layer": 0.31,
+    "misread_word": 0.22,
+    "rows": [
+     0.12,
+     0.11,
+     0.14,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Texting a photo and voice note",
+   "explanation": "Your phone stores a text, a photo and a voice note all as numbers. Because they are all the same kind of thing inside, one message can carry all three at once to a friend.",
+   "mapping": [
+    {
+     "analogy": "One message carrying all three at once",
+     "concept": "Combining different kinds of input in a single request"
+    },
+    {
+     "analogy": "A text, a photo and a voice note",
+     "concept": "The different kinds of input, such as words, images and sound"
+    },
+    {
+     "analogy": "All stored as numbers",
+     "concept": "Converting each kind of input into the same kind of numbers"
+    }
+   ],
+   "breaks": "A phone only stores and sends the numbers, while a multimodal model turns each input into numbers that hold its meaning so it can understand them together.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.59,
+    "is_the_system": 0.07,
+    "real_names": 0.12,
+    "lost_opening": 0.35,
+    "loose_detail": 0.24,
+    "no_layer": 0.38,
+    "misread_word": 0.28,
+    "rows": [
+     0.11,
+     0.08,
+     0.19
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Interpreter at a big meeting",
+   "explanation": "At a big meeting, people speak Spanish, Chinese and French, and an interpreter turns each into English. Now one listener can follow everything together and answer a question that mixes what all three said.",
+   "mapping": [
+    {
+     "analogy": "Answering a question that mixes what all three said",
+     "concept": "Combining different kinds of input in a single request"
+    },
+    {
+     "analogy": "Spanish, Chinese and French",
+     "concept": "The different kinds of input, such as words, images and sound"
+    },
+    {
+     "analogy": "The interpreter turning each into English",
+     "concept": "Converting each kind of input into the same kind of numbers"
+    },
+    {
+     "analogy": "The one listener",
+     "concept": "The single model that processes them"
+    }
+   ],
+   "breaks": "Languages are all words, while a multimodal model handles truly different kinds of input like pictures and sound, and its shared form is numbers, not another language.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.23,
+    "is_the_system": 0.02,
+    "real_names": 0.1,
+    "lost_opening": 0.19,
+    "loose_detail": 0.29,
+    "no_layer": 0.21,
+    "misread_word": 0.22,
+    "rows": [
+     0.09,
+     0.15,
+     0.15,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Paying with cash and card",
+   "explanation": "At checkout, you pay with some cash, a gift card and a bank card. The register turns each one into the same thing, dollars, so one bill can take all three together.",
+   "mapping": [
+    {
+     "analogy": "The register turning each payment into dollars",
+     "concept": "Each kind of input being converted into the same kind of numbers"
+    },
+    {
+     "analogy": "Cash, gift card and bank card",
+     "concept": "Different kinds of input, such as words, images and sound"
+    },
+    {
+     "analogy": "One bill taking all three together",
+     "concept": "One model handling different kinds of input in a single request"
+    }
+   ],
+   "breaks": "Dollars only say how much, while the model's numbers hold what the words, picture or sound actually mean.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.25,
+    "is_the_system": 0.02,
+    "real_names": 0.12,
+    "lost_opening": 0.43,
+    "loose_detail": 0.31,
+    "no_layer": 0.17,
+    "misread_word": 0.28,
+    "rows": [
+     0.19,
+     0.12,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6",
+    "N2"
+   ]
+  },
+  {
+   "name": "Kitchen scale for baking",
+   "explanation": "Flour, butter and milk look nothing alike, but on a kitchen scale each one becomes a number in grams. Because they all share those same numbers, one recipe can mix them in a single bowl.",
+   "mapping": [
+    {
+     "analogy": "Each ingredient becoming a number in grams",
+     "concept": "Each kind of input being converted into the same kind of numbers"
+    },
+    {
+     "analogy": "Flour, butter and milk",
+     "concept": "Different kinds of input, such as words, images and sound"
+    },
+    {
+     "analogy": "One recipe mixing them in a single bowl",
+     "concept": "One model processing the different inputs together"
+    }
+   ],
+   "breaks": "A weight only tells how much of something there is, while the model's numbers hold what each input means.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.39,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.25,
+    "loose_detail": 0.32,
+    "no_layer": 0.16,
+    "misread_word": 0.22,
+    "rows": [
+     0.17,
+     0.1,
+     0.13
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "One grade from everything",
+   "explanation": "Your teacher grades a speech, an essay and a drawing. Each gets turned into points, so even though they are totally different kinds of work, they can be added up into one final grade.",
+   "mapping": [
+    {
+     "analogy": "Each piece of work turned into points",
+     "concept": "Each kind of input being converted into the same kind of numbers"
+    },
+    {
+     "analogy": "Speech, essay and drawing",
+     "concept": "Different kinds of input, such as sound, words and images"
+    },
+    {
+     "analogy": "Adding them into one final grade",
+     "concept": "One model working with all the inputs together"
+    }
+   ],
+   "breaks": "Points squash each piece of work into one score that just gets added, while the model keeps many numbers per input and works with them in far richer ways.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.54,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.3,
+    "loose_detail": 0.28,
+    "no_layer": 0.14,
+    "misread_word": 0.3,
+    "rows": [
+     0.19,
+     0.09,
+     0.21
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P8",
+    "N3"
+   ]
+  },
+  {
+   "name": "Cargo ship with containers",
+   "explanation": "Shoes, bikes and bananas all get packed into the same size steel boxes. Because every box is the same shape, one ship can carry all of them together on a single trip.",
+   "mapping": [
+    {
+     "analogy": "Packing everything into same size boxes",
+     "concept": "Each kind of input being converted into the same kind of numbers"
+    },
+    {
+     "analogy": "Shoes, bikes and bananas",
+     "concept": "Different kinds of input, such as words, images and sound"
+    },
+    {
+     "analogy": "One ship carrying them together",
+     "concept": "One model processing different kinds of input together"
+    }
+   ],
+   "breaks": "The ship never opens the boxes or connects what is inside, while the model works with the numbers to link what the words, pictures and sounds mean.",
+   "id": "C9",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.31,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.33,
+    "loose_detail": 0.38,
+    "no_layer": 0.22,
+    "misread_word": 0.21,
+    "rows": [
+     0.21,
+     0.11,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P9"
+   ]
+  },
+  {
+   "name": "Your brain hearing a barking dog",
+   "explanation": "Your brain hears a dog bark and sees it run at the same time. Your eyes and ears each turn what they catch into the same kind of nerve signals, so your brain puts sight and sound together.",
+   "mapping": [
+    {
+     "analogy": "Your brain putting sight and sound together",
+     "concept": "The one model processing different kinds of input together"
+    },
+    {
+     "analogy": "Eyes and ears turning what they catch into nerve signals",
+     "concept": "Each kind of input being converted before the model works on it"
+    },
+    {
+     "analogy": "The same kind of nerve signals",
+     "concept": "The shared numeric form every input is turned into"
+    }
+   ],
+   "breaks": "Nerve signals are not numbers, and your senses grew over a lifetime instead of being trained on huge piles of examples.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.32,
+    "loose_detail": 0.31,
+    "no_layer": 0.32,
+    "misread_word": 0.22,
+    "rows": [
+     0.11,
+     0.13,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N1"
+   ]
+  },
+  {
+   "name": "One message with photo and voice",
+   "explanation": "You send a friend one message with words, a photo and a voice note. Your phone turns all three into the same kind of numbers, so one message carries them together.",
+   "mapping": [
+    {
+     "analogy": "One message carrying all three together",
+     "concept": "A single request combining different kinds of input"
+    },
+    {
+     "analogy": "Your phone turning all three into numbers",
+     "concept": "Converting each kind of input into the numeric form the model uses"
+    },
+    {
+     "analogy": "Words, a photo and a voice note",
+     "concept": "Different kinds of input, such as text, images and audio"
+    }
+   ],
+   "breaks": "The phone only carries the numbers without making sense of them, while a model works with them to understand words, pictures and sound together.",
+   "id": "C11",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.24,
+    "is_the_system": 0.1,
+    "real_names": 0.08,
+    "lost_opening": 0.26,
+    "loose_detail": 0.22,
+    "no_layer": 0.27,
+    "misread_word": 0.26,
+    "rows": [
+     0.09,
+     0.17,
+     0.08
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N4"
+   ]
+  },
+  {
+   "name": "A translator at a meeting",
+   "explanation": "At a meeting, one person speaks Spanish and another speaks French. A translator turns both into English, so the listener can follow everything together and answer both in one reply.",
+   "mapping": [
+    {
+     "analogy": "The listener following everything and answering in one reply",
+     "concept": "The one model working with all inputs together in a single request"
+    },
+    {
+     "analogy": "The translator turning both into English",
+     "concept": "Converting each kind of input into the same numeric form"
+    },
+    {
+     "analogy": "English",
+     "concept": "The shared kind of numbers the model processes"
+    }
+   ],
+   "breaks": "Spanish and French are both words, while a multimodal model joins truly different kinds of input like pictures, sound and text.",
+   "id": "C12",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.23,
+    "is_the_system": 0.02,
+    "real_names": 0.09,
+    "lost_opening": 0.22,
+    "loose_detail": 0.27,
+    "no_layer": 0.17,
+    "misread_word": 0.25,
+    "rows": [
+     0.12,
+     0.17,
+     0.14
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Airport money exchange desk",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Money in your bank account",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Your eyes and ears together",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Texting a photo and voice note",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.07
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Interpreter at a big meeting",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Paying with cash and card",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Kitchen scale for baking",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "One grade from everything",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P9",
+   "src": "r4page",
+   "card": "C9",
+   "name": "Cargo ship with containers",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C10",
+   "name": "Your brain hearing a barking dog",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C6",
+   "name": "Paying three ways at checkout",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C8",
+   "name": "Points for one final grade",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C11",
+   "name": "One message with photo and voice",
+   "truth_fails": [],
+   "is_the_system": 0.1
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C12",
+   "name": "A translator at a meeting",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C4",
+   "raw_pick": "P4"
+  },
+  "R6": {
+   "pick": "C10",
+   "raw_pick": "N1",
+   "ranking": [
+    "C10",
+    "C11",
+    "C12",
+    "C6",
+    "C8"
+   ],
+   "why": [
+    "E is something every viewer lives: eyes and ears turn sight and sound into the same kind of signal, and one brain combines them. Its reason for working matches the lesson's, and the combining is done by the same thing that understands. A is also familiar, but the phone only carries the numbers and never makes sense of them, so it teaches transport rather than one model processing everything together.",
+    "E reflects the lesson's reason: different senses are each turned into the same kind of signal so one brain can make sense of sight and sound together, and every viewer has lived it. A uses real tech and literal numbers, but the phone only transports the data and never processes it together, which misses the 'one model works with them' half."
+   ]
+  },
+  "V6full": {
+   "pick": "C3",
+   "ranking": [
+    "C3",
+    "C10",
+    "C11",
+    "C4",
+    "C6",
+    "C7",
+    "C2",
+    "C8",
+    "C1",
+    "C5",
+    "C12",
+    "C9"
+   ],
+   "why": [
+    "E uses something every viewer has lived: eyes and ears turn light and sound into the same kind of signal so one brain can combine them and know the bark comes from that dog. That is the same reason a multimodal model works, a shared form that allows real joint understanding. I, by contrast, has the phone merely carry the numbers without combining their meaning.",
+    "E is something every viewer lives: eyes and ears turn light and sound into the same kind of nerve signal, so one brain can combine them and know the bark comes from that dog. That captures both the shared form and the joint understanding the lesson is about. C uses the same picture but stops at putting sight and sound together, without the payoff of combining them to answer something, like knowing which dog is barking."
+   ]
+  },
+  "V7full": {
+   "pick": "C3",
+   "ranking": [
+    "C3",
+    "C10",
+    "C11",
+    "C4",
+    "C7",
+    "C6",
+    "C5",
+    "C8",
+    "C2",
+    "C12",
+    "C1",
+    "C9"
+   ],
+   "why": [
+    "E uses something every viewer has lived: eyes and ears turn light and sound into the same kind of signal, so one brain can combine them and understand that the bark belongs to that dog. That shared-form-then-joint-understanding is the lesson's own reason. C makes the same point but spells out the mapping less fully and has a weaker payoff, and the phone candidates (I, F) only carry the numbers rather than making sense of them together.",
+    "E is something every viewer lives. Eyes and ears turn very different inputs into the same kind of signal, so one brain can combine them into a single understanding ('the bark comes from that dog'), which is the lesson's reason. C has the same picture but stops at merging sight and sound and never shows the combined insight that makes the payoff click."
+   ]
+  }
+ }
+}

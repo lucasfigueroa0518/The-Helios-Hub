@@ -12,15 +12,15 @@ import { useRunProgress } from '@/components/content-type/run-progress';
 import { ownRun, panelRun, runForPost, useTicking } from '@/components/content-type/pool/bits';
 import { IdeaPanel } from '@/components/content-type/pool/IdeaPanel';
 import { IdeaRow } from '@/components/content-type/pool/IdeaRow';
-import { MadeRow } from '@/components/content-type/pool/MadeRow';
+import { PostRow } from '@/components/content-type/pool/MadeRow';
 import { PoolBoard } from '@/components/content-type/pool/PoolBoard';
 import { BOARD_AHEAD_DAYS, BOARD_BACK_DAYS, type PoolPageData } from '@/components/content-type/pool/pool-data';
-import { PoolTabs, type PoolTab } from '@/components/content-type/pool/PoolTabs';
+import { PoolTabs, poolTabOf, type PoolTab } from '@/components/content-type/pool/PoolTabs';
 import { PostPanel } from '@/components/content-type/pool/PostPanel';
 import { TYPE_CONFIG } from '@/lib/content-type/config';
 import type { TypeBenchItem, TypeCard, TypeHubModel } from '@/lib/content-type/model';
 import { madeRowState, seedPoolFull, type PoolRowState } from '@/lib/content-type/pool-rules';
-import { poolBoard, poolIdeas, poolMade, poolRunway, poolSlotsPerDay, type PoolIdeaRow } from '@/lib/content-type/pool-view';
+import { poolBoard, poolMade, poolRowKey, poolRows, poolRunway, poolSlotsPerDay, poolWaiting, type PoolIdeaRow, type PoolPostRow, type PoolRow } from '@/lib/content-type/pool-view';
 import type { DaySpend } from '@/lib/content-type/day-spend';
 import { fetchDaySpend } from '@/lib/content-type/day-spend-client';
 import { hasDaySpend } from '@/lib/content-type/day-spend-types';
@@ -29,6 +29,7 @@ import { refreshHubPage } from '@/lib/content-type/refresh-client';
 import { POOL_CAP } from '@/lib/social-hub/queue';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
 import type { HubIdea, HubPost } from '@/lib/social-hub/types';
+import { displayName } from '@/lib/social-hub/views/format';
 
 // The draggable queue carries dnd-kit (~14 KB gz). It is still server-rendered, so the list paints exactly as before;
 // its code loads as its own chunk instead of blocking the page's first-load JS. Dragging needs a held press, by then it is in.
@@ -36,7 +37,9 @@ const PoolQueue = dynamic(() => import('@/components/content-type/PoolQueue').th
 
 /**
  * The pool screen (pool UI contract §5, mock docs/superpowers/specs/mocks/2026-11-15-pool-screen.html): the header
- * line and runway, the next three days, Ideas | Made | Settings, the list with its Up next band, and the idea and post panels.
+ * line and runway, the next three days, Pool | Settings, the one list with its Up next band (ideas in ring order, a made
+ * one with its made mark, a made post with no idea as its own row: one pool, slotting 2026-11-29 R7), and the idea and
+ * post panels.
  * Every type page draws its pool with it; the type's settings (TYPE_CONFIG[type].pool) are all that differ.
  *
  * Its writes go only through the existing routes: Pin, Unpin, Archive and the drag through the idea queue
@@ -67,7 +70,7 @@ function applySeen(bench: readonly TypeBenchItem[], seen: readonly string[] | nu
   return bench.map((b) => (inSeen.has(b.idea.id) ? queue[k++] ?? b : b));
 }
 
-export function PoolScreen({ model, data, readOnly = false, make, generate, seed, postExtras, ideaExtras, progress, settings, initialTab = 'ideas' }: {
+export function PoolScreen({ model, data, readOnly = false, make, generate, seed, postExtras, ideaExtras, progress, settings, initialTab = 'pool', fullPostBase, fromPath }: {
   model: TypeHubModel;
   /** The dataset's pieces (posts, slots, moves), each post's card, and the one `now`. Missing: the model alone, drawn now. */
   data?: PoolPageData | null;
@@ -87,11 +90,13 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   progress?: ReactNode;
   /**
    * The Settings tab (settings standard D8, D9: components/content-type/pool/SettingsTab.tsx), built by the type page
-   * outside the read-only hub code because it writes. None (the preview): the tabs are Ideas | Made.
+   * outside the read-only hub code because it writes. None (the preview): the Pool tab alone.
    */
   settings?: ReactNode;
-  /** The tab shown first (`?tab=settings` opens Settings). */
-  initialTab?: PoolTab;
+  /** The tab shown first (`?tab=settings` opens Settings; an older `ideas` or `made` opens the Pool). */
+  initialTab?: PoolTab | 'ideas' | 'made';
+  fullPostBase: string;
+  fromPath: string;
 }) {
   const router = useRouter();
   const vertical = model.vertical;
@@ -113,7 +118,7 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   const source = data?.source;
   const cards = useMemo(() => data?.cards ?? {}, [data]);
 
-  const [tab, setTab] = useState<PoolTab>(initialTab === 'settings' && !settings ? 'ideas' : initialTab);
+  const [tab, setTab] = useState<PoolTab>(poolTabOf(initialTab) === 'settings' && settings ? 'settings' : 'pool');
   const [startDay, setStartDay] = useState(model.today);
   const [group, setGroup] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
@@ -171,18 +176,20 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
     if (newPins.length) bench = [...newPins, ...bench.filter((b) => pinOverride[b.idea.id] !== true)];
     return { ...model, bench: withSeen ? applySeen(bench, seen) : bench };
   }, [model, hidden, pinOverride, seen]);
-  const serverRows = useMemo(() => poolIdeas(adjusted(false), now, source ?? undefined), [adjusted, now, source]);
+  const serverRows = useMemo(() => poolRows(adjusted(false), now, source ?? undefined), [adjusted, now, source]);
   const viewModel = useMemo(() => adjusted(true), [adjusted]);
-  const rows = useMemo(() => (seen ? poolIdeas(viewModel, now, source ?? undefined) : serverRows), [seen, viewModel, now, source, serverRows]);
+  const rows = useMemo(() => (seen ? poolRows(viewModel, now, source ?? undefined) : serverRows), [seen, viewModel, now, source, serverRows]);
+  // The ideas waiting to be made: the runway, the waiting count and the Seed cap count these, not the made rows.
+  const waiting = useMemo(() => rows.filter(poolWaiting) as PoolIdeaRow[], [rows]);
   const madeRows = useMemo(() => poolMade(model, now, source ?? undefined), [model, now, source]);
   const board = useMemo(() => poolBoard(viewModel, startDay, 3, { ...(source ?? {}), now }), [viewModel, startDay, source, now]);
   const slotsPerDay = useMemo(() => poolSlotsPerDay(model, source ?? undefined), [model, source]);
-  const runway = poolRunway(rows.length, slotsPerDay);
+  const runway = poolRunway(waiting.length, slotsPerDay);
   // Full: the real open count, not the list (which is capped at 30 for every type); see seedPoolFull for which types
   // switch Seed off at the cap (Trivia and Real or AI? never do).
   const full = seedPoolFull({
     vertical, poolOpen: model.poolOpen, hidden: hidden.size, group, groups: model.groups,
-    openIn: (name) => rows.filter((r) => r.idea.group === name).length,
+    openIn: (name) => waiting.filter((r) => r.idea.group === name).length,
   });
 
   const stateOf = (row: PoolIdeaRow): PoolRowState => {
@@ -203,19 +210,34 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   };
 
   // Groups (Stories' series, AI Events' cities): a filter over the same list.
-  const groupTabs = model.groups.map((name) => ({ name, n: rows.filter((r) => r.idea.group === name).length }));
-  const shown = group ? rows.filter((r) => r.idea.group === group) : rows;
-  const shownServer = group ? serverRows.filter((r) => r.idea.group === group) : serverRows;
+  // A made post's own row has no group (an AI Events week post holds every city), so it shows under every city.
+  const inGroup = (r: PoolRow, name: string) => (r.idea ? r.idea.group === name : true);
+  const groupTabs = model.groups.map((name) => ({ name, n: rows.filter((r) => r.idea?.group === name).length }));
+  // A made post waiting for your approval (its own row, no idea) sits in the Needs you band at the top, out of the
+  // ordered list: it fills no slot and never moves, so the pins keep the list's head (Tommy, 2026-11-30).
+  const awaiting = (r: PoolRow): r is PoolPostRow => r.idea == null && r.made.state === 'needs_you';
+  const inView = group ? rows.filter((r) => inGroup(r, group)) : rows;
+  const review = inView.filter(awaiting);
+  const shown = inView.filter((r): boolean => !awaiting(r));
+  const shownServer = (group ? serverRows.filter((r) => inGroup(r, group)) : serverRows).filter((r): boolean => !awaiting(r));
 
-  // PoolQueue's rows follow the server's order only, so a drop is not reset by its own echo.
-  const queueKey = shownServer.map((r) => `${r.idea.id}${r.pinned ? '*' : ''}${model.content[r.idea.id] ? '+' : ''}`).join();
+  // PoolQueue's rows follow the server's order only, so a drop is not reset by its own echo. A made post's own row
+  // rides in the same list, fixed: it is not an idea, so it never moves and no move names it.
+  const hasContentOf = (r: PoolIdeaRow) => model.content[r.idea.id] != null || (r.made != null && !poolWaiting(r));
+  const queueKey = shownServer.map((r) => (r.idea ? `${r.idea.id}${r.pinned ? '*' : ''}${hasContentOf(r) ? '+' : ''}` : poolRowKey(r))).join();
   useEffect(() => setSeen(null), [queueKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt only when the server's order changes
-  const queueRows = useMemo(() => shownServer.map((r) => ({ id: r.idea.id, pinned: r.pinned, hasContent: model.content[r.idea.id] != null, title: r.idea.title })), [queueKey]);
+  const queueRows = useMemo(() => shownServer.map((r) => (r.idea
+    ? { id: r.idea.id, pinned: r.pinned, hasContent: hasContentOf(r), title: r.idea.title }
+    : { id: poolRowKey(r), pinned: false, hasContent: true, title: displayName(r.post), fixed: true })), [queueKey]);
   const onOrder = useCallback((ids: string[]) => setSeen((prev) => (prev && prev.join() === ids.join() ? prev : ids)), []);
-  const rowById = new Map(rows.map((r) => [r.idea.id, r]));
+  const rowById = new Map(rows.map((r) => [poolRowKey(r), r]));
   const upShown = shown.filter((r) => r.upNext);
-  const laterId = upShown.length ? shown.find((r) => !r.upNext)?.idea.id ?? null : null;
+  // Later starts after the last Up next row (a made row may sit among them, in ring order).
+  const lastUp = shown.reduce((at, r, i) => (r.upNext ? i : at), -1);
+  const laterRow = lastUp >= 0 ? shown[lastUp + 1] ?? null : null;
+  const laterId = laterRow ? poolRowKey(laterRow) : null;
+  const laterCount = lastUp >= 0 ? shown.length - lastUp - 1 : 0;
   const upDays = [...new Set(upShown.flatMap((r) => (r.slot ? [r.slot.label.split(' ')[0]!] : [])))];
 
   // ── Moves ──
@@ -278,7 +300,7 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
     try {
       await postQueue({ vertical, action: next ? 'pin' : 'unpin', ideaId: id });
       if (!next && oldPin(row.idea)) await clearOldHold(id);
-      if (next && askWith && model.content[id] == null && moves.make) setAsk({ id, title: row.idea.title, reason: 'top', costUsd: null });
+      if (next && askWith && model.content[id] == null && row.made == null && moves.make) setAsk({ id, title: row.idea.title, reason: 'top', costUsd: null });
       refresh();
     } catch (e) {
       setPinOverride((prev) => { const copy = { ...prev }; delete copy[id]; return copy; });
@@ -346,14 +368,16 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   const openedPost = open?.kind === 'post' ? allCards.get(open.id) ?? null : null;
   const versions = openedPost?.post.idea ? model.versions[openedPost.post.idea.id] ?? [] : [];
   const shownPost = (versionId ? versions.find((v) => v.post.id === versionId) : null) ?? openedPost;
-  const openedRow = open?.kind === 'idea' ? rowById.get(open.id) ?? null : null;
+  const openedAny = open?.kind === 'idea' ? rowById.get(open.id) ?? null : null;
+  const openedRow = openedAny?.idea ? openedAny : null;
   const openedIdeaRow = openedRow ? liveRow(openedRow) : null;
   const openedIdea = open?.kind === 'idea' ? openedIdeaRow?.idea ?? model.bench.find((b) => b.idea.id === open.id)?.idea ?? null : null;
   const closePanel = useCallback(() => { setOpen(null); setVersionId(null); }, []);
+  const openPost = useCallback((id: string) => { setVersionId(null); setOpen({ kind: 'post', id }); }, []);
 
   function makeFromPanel(id: string) {
     setOpen(null);
-    setTab('ideas');
+    setTab('pool');
     setGroup(null);
     setConfirming(id);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.pl-row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
@@ -361,11 +385,11 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
 
   // ── Words ──
   const many = noun.many;
-  const sum = `${rows.length} ${rows.length === 1 ? noun.one : many} waiting · ${madeRows.length} made in the last 30 days`;
+  const sum = `${waiting.length} ${waiting.length === 1 ? noun.one : many} waiting · ${madeRows.length} made in the last 30 days`;
+  const madeLine = 'A made one shows its post: click the mark to open it. Made posts are archived 30 days after they were made; nothing is deleted.';
   const ideasNote = wholeList
-    ? `Best first; the top of the list goes into the next post. Drag to reorder.`
-    : `Best first; the top three fill the next open slots. ${config.dragNeedsGroup ? `Pick a ${config.groupNoun === 'cities' ? 'city' : 'series'}, then drag to reorder.` : 'Drag to reorder.'}`;
-  const madeNote = 'Made from this pool. Each is archived after 30 days; nothing is deleted.';
+    ? `${cap(many)} in line for the next post, ${order === 'rank' ? 'best rank' : 'best'} first. The top of the list goes into it. Hold and drag ${article(noun.one)} ${noun.one} to move it; drop it above the pins to pin it. Each post made from the list has a row of its own. ${madeLine}`
+    : `${cap(many)} and made posts in one order, best first. The top three waiting fill the next open slots. ${config.dragNeedsGroup ? `Pick a ${config.groupNoun === 'cities' ? 'city' : 'series'}, then hold` : 'Hold'} and drag ${article(noun.one)} ${noun.one} to move it; drop it above the pins to pin it. ${madeLine}`;
   const dragOn = moves.drag && (!config.dragNeedsGroup || group != null);
   const boardFrom = addDays(model.today, -BOARD_BACK_DAYS);
   const boardLast = addDays(model.today, BOARD_AHEAD_DAYS - 2);
@@ -412,14 +436,13 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
       <PoolTabs
         tab={tab}
         onTab={setTab}
-        ideas={rows.length}
-        made={madeRows.length}
+        count={rows.length}
         settings={settings != null}
         seed={!readOnly && seed ? seed({ disabled: full }) : undefined}
         seedOff={full ? `The pool holds ${POOL_CAP} ${many}, counting ones already made. Archive one to seed another.` : null}
       />
 
-      {tab === 'settings' ? null : tab === 'ideas' ? (
+      {tab === 'settings' ? null : (
         <>
           <p className="pl-note">{ideasNote}</p>
           {groupTabs.length ? (
@@ -431,23 +454,25 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
             </div>
           ) : null}
         </>
-      ) : <p className="pl-note">{madeNote}</p>}
+      )}
 
       {tab === 'settings' ? (
         <div id="pl-list" role="tabpanel" aria-labelledby="pl-tab-settings">{settings}</div>
       ) : (
         <div className="pl-panel" id="pl-list" role="tabpanel" aria-labelledby={`pl-tab-${tab}`} aria-live="polite">
-          {tab === 'made' ? (
-            madeRows.length ? (
-              <ol className="pl-list">
-                {madeRows.map((row) => (
-                  <MadeRow key={row.post.id} row={row} card={allCards.get(row.post.id) ?? null} flash={flashes[row.post.id]} onOpen={() => { setVersionId(null); setOpen({ kind: 'post', id: row.post.id }); }} />
+          {review.length ? (
+            <>
+              <div className="pl-band pl-band--review">Needs you <span>{review.length === 1 ? 'A made post waits for your approval' : `${review.length} made posts wait for your approval`}</span></div>
+              <ul className="pl-list pl-list--review">
+                {review.map((r) => (
+                  <li key={poolRowKey(r)}>
+                    <PostRow row={r} card={allCards.get(r.post.id) ?? null} flash={flashes[r.post.id]} onOpen={() => openPost(r.post.id)} hidePos />
+                  </li>
                 ))}
-              </ol>
-            ) : (
-              <div className="pl-empty"><h3>Nothing made in the last 30 days</h3><p>Made posts show here for 30 days, then they are archived.</p></div>
-            )
-          ) : shown.length === 0 ? (
+              </ul>
+            </>
+          ) : null}
+          {shown.length === 0 ? (
             <div className="pl-empty">
               <h3>No {many} waiting{group ? ` in ${group}` : ''}</h3>
               <p>{vertical === 'ai_events' ? 'The pool is empty until the Sunday run ranks the coming week.' : config.seedable ? `The nights have nothing to make from this pool. Seed ${article(noun.one)} ${noun.one}, or the next refill adds new ones.` : 'The nights have nothing to make from this pool until the next refill adds new ones.'}</p>
@@ -469,8 +494,17 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
                 renderRow={(id, handle) => {
                   const found = rowById.get(id);
                   if (!found) return null;
+                  const later = id === laterId ? <div className="pl-band pl-band--later">Later <span>{laterCount} {laterCount === 1 ? noun.one : many}</span></div> : null;
+                  if (!found.idea) {
+                    return (
+                      <>
+                        {later}
+                        <PostRow row={found} card={allCards.get(found.post.id) ?? null} flash={flashes[found.post.id]} onOpen={() => openPost(found.post.id)} />
+                      </>
+                    );
+                  }
                   const row = liveRow(found);
-                  const later = id === laterId ? <div className="pl-band pl-band--later">Later <span>{shown.length - upShown.length} {shown.length - upShown.length === 1 ? noun.one : many}</span></div> : null;
+                  const made = row.made;
                   return (
                     <IdeaRow
                       row={row}
@@ -488,7 +522,9 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
                       pop={pops[id] === true}
                       leaving={leaving === id}
                       laterBand={later}
+                      madeCard={made ? allCards.get(made.postId) ?? null : null}
                       onOpen={() => setOpen({ kind: 'idea', id })}
+                      onOpenPost={() => { if (made) openPost(made.postId); }}
                       onPin={() => void pin(row)}
                       onArchive={() => archive(row)}
                       onMake={() => setConfirming((c) => (c === id ? null : id))}
@@ -513,6 +549,7 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
             ...(openedIdeaRow ? [['Where from', openedIdeaRow.source] as [string, string]] : []),
             ...(openedIdeaRow?.addedDaysAgo != null ? [['Added', openedIdeaRow.addedDaysAgo === 0 ? 'Today' : `${openedIdeaRow.addedDaysAgo} ${openedIdeaRow.addedDaysAgo === 1 ? 'day' : 'days'} ago`] as [string, string]] : []),
             ...(openedIdeaRow?.slot ? [['Fills', `${openedIdeaRow.slot.label} · ${openedIdeaRow.slot.makes}`] as [string, string]] : []),
+            ...(openedIdeaRow?.made ? [['Made', [openedIdeaRow.made.stateWord, openedIdeaRow.made.when].filter(Boolean).join(' · ')] as [string, string]] : []),
             ...(openedIdeaRow ? [['Place', `${openedIdeaRow.position} of ${rows.length}`] as [string, string]] : []),
             ...(openedIdeaRow?.number ? [[order === 'rank' ? 'Rank' : 'Score', openedIdeaRow.number] as [string, string]] : []),
             ...(openedIdea.group ? [[config.groupNoun === 'cities' ? 'City' : 'Series', openedIdea.group] as [string, string]] : []),
@@ -521,6 +558,7 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
           moves={openedIdeaRow ? moves : { pin: false, archive: false, make: false }}
           readOnly={readOnly}
           extras={ideaExtras?.(openedIdea)}
+          onOpenPost={openedIdeaRow?.made ? () => openPost(openedIdeaRow.made!.postId) : undefined}
           onClose={closePanel}
           onMake={() => makeFromPanel(openedIdea.id)}
           onPin={() => { if (openedIdeaRow) void pin(openedIdeaRow); }}

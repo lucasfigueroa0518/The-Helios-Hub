@@ -20,8 +20,9 @@ import { queuePublish } from './publish';
  * Up to `posts_per_day` explainers per Eastern day (default 2), one per
  * window (1:00–2:30 PM, 3:30–5:00 PM), each ≥ 30 minutes from any other
  * feed post (SH-46 – SH-48), on the lifecycle spine (D38). While
- * Explainers hold slots (Approval or Live, contract §4.3), every approved,
- * unposted render gets the next free window; a due slot becomes a publish
+ * Explainers hold slots (Approval or Live, contract §4.3), the 2 AM fill's
+ * slot ring books made renders (an approved one made for a day still ahead
+ * also books that day on approval: scheduleApproved); a due slot becomes a publish
  * attempt only while Live (D16). Slots live on the lifecycle
  * spine (social_hub.schedule, vertical 'explainers', D36).
  */
@@ -78,6 +79,30 @@ export async function postsPerDay(db: Queryable): Promise<number> {
 }
 
 export type ScheduleOutcome = { scheduled: true; id: string; publishAt: string } | { scheduled: false; note: string };
+
+/** What Approve says when a render waits for the ring (slot ring 2026-11-29 R1). */
+export const RING_WAIT_NOTE = 'It has no open slot on its own day, so it waits in the pool and competes for the next slot in the night\u2019s ring.';
+
+/**
+ * Approve's booking (slot ring 2026-11-29 R1): a render that already holds a slot keeps it; one the night made for a day
+ * that has passed (a rejoin) is not booked by approval time and waits for the 2 AM fill's ring; anything else books as
+ * before (its own day still ahead, or a person's render today: scheduleJob through today).
+ */
+export async function approvedBooking(db: Queryable, jobId: string, now = new Date()): Promise<ScheduleOutcome> {
+  const today = calendarDateKey(now, SOCIAL_TIMEZONE);
+  const target = await explainerJobTarget(db, jobId);
+  if (target && target < today) {
+    const itemId = await explainerItemId(db, jobId);
+    const active = itemId
+      ? (await db.query<{ id: string; publish_at: string }>(
+          `SELECT id, publish_at FROM social_hub.schedule WHERE content_item_id = $1 AND status IN ('scheduled', 'publishing') LIMIT 1`,
+          [itemId],
+        )).rows[0]
+      : undefined;
+    return active ? { scheduled: true, id: active.id, publishAt: new Date(active.publish_at).toISOString() } : { scheduled: false, note: RING_WAIT_NOTE };
+  }
+  return scheduleJob(db, jobId, 'auto', now, today);
+}
 
 /**
  * The days a booking may use (Bald-Eagle D4, lib/social-hub/lead.ts). An explicit `fromDate` wins (the night placing a
@@ -248,11 +273,12 @@ SELECT j.id, j.topic_id, f.created_at AS reviewed_at, j.finished_at
 }
 
 /**
- * Finished, unposted, unscheduled renders with their video in Storage: the
- * approved ones, oldest approval first; with require_approval off, also the
- * ones nobody reviewed (never a rejected one). A render made for a date still
- * ahead books on that date or later; one whose date has passed (a rejoined render, S6) from today on (bookingDays,
- * premortem P4). A render that finds no window is passed over and the next one tried (P4).
+ * Finished, unposted, unscheduled renders with their video in Storage: the approved ones, oldest approval first; with
+ * require_approval off, also the ones nobody reviewed (never a rejected one). Outside the night fill nothing books by
+ * approval time (slot ring 2026-11-29 R1): a render made for a day still ahead (today or later, its target date) books
+ * on that day only, when a window there is free; that covers a render the night already chose, approved later. A
+ * render with no target day, or whose day has passed (a rejoined render, S6), is left for the 2 AM fill's ring, which
+ * books it by score. A render that finds no window is passed over and the next one tried (P4).
  */
 export async function scheduleApproved(db: Queryable, now = new Date(), rng?: (count: number) => number): Promise<number> {
   const approvalNeeded = await requireApproval(db);
@@ -260,9 +286,13 @@ export async function scheduleApproved(db: Queryable, now = new Date(), rng?: (c
     `SELECT r.id FROM (${placeableRenders('approved')}) r ORDER BY r.reviewed_at NULLS LAST, r.finished_at`,
     [approvalNeeded],
   );
+  const today = calendarDateKey(now, SOCIAL_TIMEZONE);
   let scheduled = 0;
   for (const row of rows) {
-    const result = await scheduleJob(db, row.id, 'auto', now, undefined, rng);
+    const target = await explainerJobTarget(db, row.id);
+    // No day of its own ahead: the ring books it (fillCandidates), never the approval order.
+    if (!target || target < today) continue;
+    const result = await scheduleJob(db, row.id, 'auto', now, target, rng, target);
     if (!result.scheduled) continue;
     scheduled += 1;
   }
@@ -372,8 +402,8 @@ export const UNSCHEDULED_NOTE = 'Taken off the calendar by a person (unscheduled
 /**
  * Take a render off the calendar (the hub's Unschedule): its waiting slot is
  * cancelled and its approval withdrawn, so it is "made, waiting for a person"
- * again. Both matter: an approved render with no slot is booked again by the
- * worker (`scheduleApproved`), so cancelling the slot alone would not hold.
+ * again. Both matter: an approved render with no slot is booked again (by
+ * `scheduleApproved` on its own day, or the night's ring), so cancelling the slot alone would not hold.
  * A rejection stays a rejection. A render that is posting, or posted, cannot
  * be unscheduled.
  */

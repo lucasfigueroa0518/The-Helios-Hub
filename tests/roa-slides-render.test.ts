@@ -13,7 +13,7 @@ import { colorPasses, sampleRegion, type RawImage } from '@/lib/field-notes/rend
 import { framesHtml, openRenderer } from '@/lib/stories/render/render';
 import { fitText } from '@/lib/stories/render/text-fit';
 import { FRAME_H, FRAME_W, MAX_JPEG_BYTES, type Frame } from '@/lib/stories/render/types';
-import { cardOf, PROMPT_HEAD, QUESTION_ELEMENTS, REVEAL_ELEMENTS, roaCss } from '@/lib/stories/roa/render/RoaSlide';
+import { QUESTION_ELEMENTS, REVEAL_ELEMENTS, roaCss } from '@/lib/stories/roa/render/RoaSlide';
 import type { RoaQuestionData, RoaRevealData } from '@/lib/stories/roa/types';
 
 const PHOTOS = 'lib/stories/render/fixtures/photos';
@@ -61,7 +61,7 @@ function elementsByHost(html: string): string[][] {
     .map((h) => [...h.matchAll(/data-el="([a-z]+)"/g)].map((m) => m[1]!));
 }
 
-test('question slide: exactly the photo and "Real or AI?"; reveal: verdict, one payoff, proof, in that order', async () => {
+test('question slide: exactly the photo and "Real or AI?"; reveal: the verdict and the proof, no payoff', async () => {
   const html = await framesHtml(asFrames(DATA));
   const hosts = elementsByHost(html);
   assert.equal(hosts.length, DATA.length);
@@ -69,38 +69,18 @@ test('question slide: exactly the photo and "Real or AI?"; reveal: verdict, one 
     if (DATA[i]!.role === 'roa_question') assert.deepEqual(els, [...QUESTION_ELEMENTS], `frame ${i + 1}`);
     else for (const e of els) assert.ok((REVEAL_ELEMENTS as readonly string[]).includes(e), e);
   }
-  assert.deepEqual(hosts[1], ['photo', 'verdict', 'line', 'proof']);
-  assert.deepEqual(hosts[3], ['photo', 'verdict', 'card', 'proof']);
-  assert.deepEqual(hosts[5], ['photo', 'verdict', 'card', 'proof']);
+  assert.deepEqual(hosts[1], ['photo', 'verdict', 'proof']);
+  assert.deepEqual(hosts[3], ['photo', 'verdict', 'proof']);
+  assert.deepEqual(hosts[5], ['photo', 'verdict', 'proof']);
   assert.match(html, />Real or AI\?</);
   assert.match(html, />REAL</);
   assert.match(html, /tv-box--orange tv-text" data-ink="#FFFFFF">AI</);
-  assert.match(html, />The prompt</);
-  assert.match(html, />Shot on</);
-  assert.match(html, />390 mm · f\/8 · 1\/640 s · ISO 100</);
+  // The payoff is the game's, not the Story's (2026-12-01): no prompt, effort line or camera card.
+  assert.doesNotMatch(html, /The prompt|Shot on|390 mm|rs-card|rs-line/);
   // No tells and no pen circle any more (RA-26); no credit line (the proof carries it); photos from the private origin.
   assert.doesNotMatch(html, /rs-ring|<svg/);
   assert.doesNotMatch(html, /class="st-credit"/);
   assert.doesNotMatch(html, /src="lib\/stories/);
-});
-
-test('RA-26: one payoff per reveal; a line only on effort, a card only on prompt or camera', async () => {
-  assert.deepEqual(cardOf(AI_PROMPT), { head: PROMPT_HEAD, rows: [AI_PROMPT.prompt], typed: true });
-  assert.deepEqual(cardOf(REAL_CAMERA), { head: 'Shot on', rows: REAL_CAMERA.receipt!.rows, typed: false });
-  assert.equal(cardOf(REAL_EFFORT), null);
-  const origin: RoaRevealData = { ...AI_PROMPT, payoff: 'origin', prompt: undefined, receipt: { head: 'Made with', rows: ['some-model', 'From the Example set dataset'] } };
-  assert.deepEqual(cardOf(origin), { head: 'Made with', rows: origin.receipt!.rows, typed: false });
-  // Stray fields never show: an effort reveal ignores a prompt, a camera reveal ignores a line.
-  const html = await framesHtml(asFrames([
-    { ...REAL_EFFORT, prompt: 'a prompt that must not show' },
-    { ...REAL_CAMERA, line: 'a line that must not show' },
-    { ...AI_PROMPT, line: 'nor this one' },
-  ]));
-  assert.deepEqual(elementsByHost(html), [['photo', 'verdict', 'line', 'proof'], ['photo', 'verdict', 'card', 'proof'], ['photo', 'verdict', 'card', 'proof']]);
-  assert.doesNotMatch(html, /must not show|nor this one/);
-  // Nothing to show: the reveal is the verdict and the proof.
-  const bare = await framesHtml(asFrames([{ ...REAL_CAMERA, receipt: undefined }, { ...AI_PROMPT, prompt: undefined }]));
-  assert.deepEqual(elementsByHost(bare), [['photo', 'verdict', 'proof'], ['photo', 'verdict', 'proof']]);
 });
 
 test("RA-25: the slide owns its styles and sets the Helios pair", () => {
@@ -162,11 +142,11 @@ test('render: the fixture set renders to 1080×1920 JPEGs ≤ 8 MB and passes th
     await page.route(/^(?!http:\/\/stories\.local\/).*/, (route) => route.abort());
     await page.goto('http://stories.local/__frames', { waitUntil: 'networkidle' });
     const fonts = await page.evaluate(async () => {
-      await Promise.all(['700 40px "Pragmatica Extended"', '500 40px Roboto', '400 40px Roboto', '400 40px "Courier Prime"'].map((f) => document.fonts.load(f)));
+      await Promise.all(['700 40px "Pragmatica Extended"', '500 40px Roboto', '400 40px Roboto'].map((f) => document.fonts.load(f)));
       await document.fonts.ready;
-      return ['700 40px "Pragmatica Extended"', '500 40px Roboto', '400 40px Roboto', '400 40px "Courier Prime"'].map((f) => document.fonts.check(f));
+      return ['700 40px "Pragmatica Extended"', '500 40px Roboto', '400 40px Roboto'].map((f) => document.fonts.check(f));
     });
-    assert.deepEqual(fonts, [true, true, true, true], 'Pragmatica Extended, Roboto and Courier Prime loaded');
+    assert.deepEqual(fonts, [true, true, true], 'Pragmatica Extended and Roboto loaded');
     await page.evaluate(`[...document.querySelectorAll('.st-host')].map((h) => (${fitText.toString()})(h))`);
 
     type Box = { host: number; text: string; px: number; ink: string; x: number; y: number; w: number; h: number };
@@ -180,7 +160,7 @@ test('render: the fixture set renders to 1080×1920 JPEGs ≤ 8 MB and passes th
         });
       }),
     )) as Box[];
-    assert.ok(boxes.length >= 14, `${boxes.length} text lines read`);
+    assert.ok(boxes.length >= 9, `${boxes.length} text lines read`); // a question, a verdict and a proof per round
     await page.evaluate(() => document.body.classList.add('tv-hide-text'));
     const hosts = await page.$$('.st-host');
     const failures: string[] = [];

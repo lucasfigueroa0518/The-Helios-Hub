@@ -54,6 +54,17 @@ export type TypeConfig = {
   dragNeedsGroup: boolean;
   /** The pool screen's settings: noun, number column, row buttons. */
   pool: PoolConfig;
+  /**
+   * Evergreen (made ahead; an idea or made post keeps) or time-sensitive (made the day it posts; a made post is stale
+   * after its day). The one tag the slot ring, the pool and the Calendar read, through pool-rules.ts poolFreshness
+   * (slotting 2026-11-29). tests/content-type-freshness.test.ts keeps it in step with lead days (lib/social-hub/lead.ts).
+   */
+  freshness: 'evergreen' | 'time_sensitive';
+  /**
+   * Real or AI? only: its Stories' last reveal carries the web game's call to action (GAME_CTA, the website's
+   * HUB-HANDOFF §5). Off by default; Lucas turns it on the day the game launches on the website. Read when a set is built.
+   */
+  gameCta?: boolean;
 };
 
 /** slots/write.ts writeCaps takes 0–10. */
@@ -77,6 +88,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 0,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'evergreen',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'idea', many: 'ideas' }, order: 'score', moves: liveMoves(false) },
@@ -91,6 +103,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 1,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'evergreen',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'topic', many: 'topics' }, order: 'score', moves: liveMoves(true) },
@@ -105,6 +118,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 0,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'time_sensitive',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'story', many: 'stories' }, order: 'score', moves: liveMoves(false) },
@@ -120,6 +134,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 0,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'time_sensitive',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'idea', many: 'ideas' }, order: 'score', moves: liveMoves(false) },
@@ -138,6 +153,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 0,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'evergreen',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'question', many: 'questions' }, order: 'score', moves: liveMoves(false) },
@@ -156,9 +172,11 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 0,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'evergreen',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'round', many: 'rounds' }, order: 'score', moves: liveMoves(false) },
+    gameCta: true, // on since 2026-11-30: the web game went live that day
   },
   // Last Few Days runs once a day; its night picks stories in queue order (pins first, then drag order; Tommy, 2026-11-16).
   last_few_days: {
@@ -176,6 +194,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 0,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'time_sensitive',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'story', many: 'stories' }, order: 'rank', moves: liveMoves(false) },
@@ -196,6 +215,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 0,
     capPerSeries: false,
     weekPool: true,
+    freshness: 'time_sensitive',
     groupNoun: 'cities',
     dragNeedsGroup: false,
     pool: { noun: { one: 'event', many: 'events' }, order: 'rank', moves: liveMoves(false) },
@@ -216,6 +236,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 0,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'evergreen',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'tip', many: 'tips' }, order: 'score', moves: liveMoves(true) },
@@ -236,6 +257,7 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     perDayMin: 1,
     capPerSeries: false,
     weekPool: false,
+    freshness: 'evergreen',
     groupNoun: 'series',
     dragNeedsGroup: false,
     pool: { noun: { one: 'pitch', many: 'pitches' }, order: 'rank', moves: liveMoves(true) },

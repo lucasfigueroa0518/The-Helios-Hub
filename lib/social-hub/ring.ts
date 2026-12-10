@@ -1,5 +1,4 @@
-import type { PoolFreshness } from '@/lib/content-type/pool-rules';
-import { leadDaysFor } from '@/lib/social-hub/lead';
+import { poolFreshness, type PoolFreshness } from '@/lib/content-type/pool-rules';
 import { nyDateOf } from '@/lib/social-hub/time';
 import type { Vertical } from '@/lib/social-hub/types';
 import { orderForNight, queueOrder, type NightQueue, type QueuedIdea } from '@/lib/social-hub/queue';
@@ -37,9 +36,9 @@ export type RingEntry = {
 
 export type RingRule = { freshness: PoolFreshness; windowDays: number | null };
 
-/** A type's ring rule: its freshness class (lead time, the same split as pool-rules.ts poolFreshness) and, if time-sensitive, its window. */
+/** A type's ring rule: its freshness tag (pool-rules.ts poolFreshness, TYPE_CONFIG) and, if time-sensitive, its window. */
 export function ringRule(vertical: Vertical): RingRule {
-  const freshness: PoolFreshness = leadDaysFor(vertical) > 0 ? 'evergreen' : 'time_sensitive';
+  const freshness: PoolFreshness = poolFreshness(vertical);
   return { freshness, windowDays: freshness === 'time_sensitive' ? FRESH_DAYS[vertical] ?? null : null };
 }
 
@@ -110,4 +109,14 @@ export function ringForNight<T>(
   const eligible = list.filter((x) => night.pins.includes(entryOf(x).id) || night.placed.has(entryOf(x).id) || ringEligible(entryOf(x), rule, day));
   const sorted = byScoreMadeFirst(eligible, (x) => entryOf(x).score, (x) => entryOf(x).made);
   return orderForNight(sorted, (x) => entryOf(x).id, (x) => entryOf(x).score, night);
+}
+
+/**
+ * The score of a made post or set that holds several ideas (a Stories set's questions, a Field Notes post's tips), on
+ * the type's own scale: the mean of its known item scores; null when none is known (slotting 2026-11-29). A new post
+ * the night would make is scored the same way over the items it would take, so made and unmade compare like for like.
+ */
+export function groupScore(scores: ReadonlyArray<number | null | undefined>): number | null {
+  const known = scores.filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
+  return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
 }

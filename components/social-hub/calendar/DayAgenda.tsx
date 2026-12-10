@@ -8,12 +8,12 @@ import { typeStyle } from '@/components/social-hub/ui/marks';
 import type { SlimPost } from '@/components/social-hub/calendar/SlotCard';
 import { clockLabel } from '@/lib/social-hub/slots/times';
 import { WEEKDAY_SHORT } from '@/lib/social-hub/time';
-import { chipNames, type BoardCard, type BoardColumn, type CardStatus } from '@/lib/social-hub/views/week';
+import { chipNames, pastCount, type BoardCard, type BoardColumn, type CardStatus } from '@/lib/social-hub/views/week';
 
 /**
  * The Week on a phone (planning/Social Hub/Calendar Look-back/PLAN.md, 2026-11-15): one day at a time.
  * A Mon–Sun strip (tap, or swipe the list), then the day's slots as full-width rows in time order.
- * A posted row opens its analytics (the post drawer); any other row opens the same slot details
+ * A posted row, or a missed one (its time passed without it going out), opens the post (the drawer); any other row opens the same slot details
  * as the desktop board (move, remove, Trial / Main). Nothing drags here. Shown by CSS under 640px.
  */
 
@@ -23,11 +23,12 @@ const STATE_WORD: Record<CardStatus, string> = {
   approved: 'Ready',
   started: 'Started',
   posted: 'Posted',
+  missed: 'Didn’t post',
 };
 
 export function DayAgenda({ columns, byDay, editable, dim, onOpen, onFlip }: {
   columns: readonly BoardColumn[];
-  /** Each day's cards, as the board draws them (a past day holds only what posted). */
+  /** Each day's cards, as the board draws them (a past day holds the posts made for it, posted or not). */
   byDay: ReadonlyArray<ReadonlyArray<BoardCard<SlimPost>>>;
   editable: boolean;
   dim: string | null;
@@ -76,7 +77,7 @@ export function DayAgenda({ columns, byDay, editable, dim, onOpen, onFlip }: {
           >
             <span className="sh-agenda__wd">{WEEKDAY_SHORT[c.weekday]}</span>
             <span className="sh-agenda__dn">{Number(c.nyDate.slice(8))}</span>
-            <span className="sh-agenda__n" aria-label={c.past ? `${c.count} posted` : `${c.count} slots`}>{c.count}</span>
+            <span className="sh-agenda__n" aria-label={c.past ? pastCount(c) : `${c.count} slots`}>{c.count}</span>
           </button>
         ))}
       </div>
@@ -85,14 +86,14 @@ export function DayAgenda({ columns, byDay, editable, dim, onOpen, onFlip }: {
         <p className="sh-agenda__title">
           {title}
           {col.isToday ? <span className="sh-board__badge sh-board__badge--today">Today</span> : null}
-          {col.past ? <span className="sh-board__badge">Posted</span> : null}
+          {col.past ? <span className="sh-board__badge">{pastCount(col)}</span> : null}
           {col.edited ? <span className="sh-board__badge sh-board__badge--edited">Edited</span> : null}
         </p>
         {cards.length === 0 ? (
-          <p className="sh-agenda__empty">{col.past ? 'Nothing posted this day.' : 'No slots this day.'}</p>
+          <p className="sh-agenda__empty">{col.past ? 'Nothing was made for this day.' : 'No slots this day.'}</p>
         ) : (
           <ul className="sh-agenda__list">
-            {cards.map((card) => <Row key={card.key} card={card} editable={editable} dimmed={dim !== null && dim !== card.vertical} onOpen={onOpen} onFlip={onFlip} />)}
+            {cards.map((card) => <Row key={card.key} card={card} past={col.past} editable={editable} dimmed={dim !== null && dim !== card.vertical} onOpen={onOpen} onFlip={onFlip} />)}
           </ul>
         )}
       </div>
@@ -100,8 +101,9 @@ export function DayAgenda({ columns, byDay, editable, dim, onOpen, onFlip }: {
   );
 }
 
-function Row({ card, editable, dimmed, onOpen, onFlip }: {
+function Row({ card, past, editable, dimmed, onOpen, onFlip }: {
   card: BoardCard<SlimPost>;
+  past: boolean;
   editable: boolean;
   dimmed: boolean;
   onOpen: (card: BoardCard<SlimPost>, anchor: HTMLElement) => void;
@@ -110,25 +112,27 @@ function Row({ card, editable, dimmed, onOpen, onFlip }: {
   const names = chipNames(card.vertical, card.series, card.city);
   const post = card.booked;
   const posted = card.status === 'posted' && post ? post : null;
+  const missed = card.status === 'missed' && post ? post : null;
+  const linked = posted ?? missed;
   const lead = posted?.lead ?? null;
-  const line = posted ? (lead ? lead.label : 'Posted') : post ? `${STATE_WORD[card.status]} · ${post.name}` : card.overCap ? 'Over today’s limit' : STATE_WORD[card.status];
+  const line = posted ? (lead ? lead.label : 'Posted') : missed ? card.statusText : post ? `${STATE_WORD[card.status]} · ${post.name}` : card.overCap ? 'Over today’s limit' : STATE_WORD[card.status];
   const main = (
     <>
       <span className="sh-agenda__time">{clockLabel(card.startMinute)}</span>
       <span className="sh-agenda__main">
         <span className="sh-agenda__type"><span className="sh-board__dot" aria-hidden="true" />{names.full}</span>
-        <span className="sh-agenda__name">{posted ? posted.name : line}</span>
-        {posted ? <span className="sh-agenda__line">{line}</span> : null}
+        <span className="sh-agenda__name">{linked ? linked.name : line}</span>
+        {linked ? <span className="sh-agenda__line">{line}</span> : null}
       </span>
-      {card.locked && !posted ? <Lock size={14} className="sh-board__lock" aria-hidden="true" /> : null}
+      {card.locked && !linked ? <Lock size={14} className="sh-board__lock" aria-hidden="true" /> : null}
       <ChevronRight size={16} className="sh-agenda__go" aria-hidden="true" />
     </>
   );
   const canFlip = editable && !card.locked && card.feedMode != null;
   return (
-    <li className="sh-agenda__row" style={typeStyle(card.vertical)} data-status={card.status} data-dimmed={dimmed ? 'true' : undefined}>
-      {posted ? (
-        <PostLink id={posted.id} className="sh-agenda__open" label={`${clockLabel(card.startMinute)}, ${names.full}: ${posted.name}${lead ? `, ${lead.label}` : ''}. Open its analytics`}>{main}</PostLink>
+    <li className="sh-agenda__row" style={typeStyle(card.vertical)} data-status={card.status} data-past={past ? 'true' : undefined} data-dimmed={dimmed ? 'true' : undefined}>
+      {linked ? (
+        <PostLink id={linked.id} className="sh-agenda__open" label={`${clockLabel(card.startMinute)}, ${names.full}: ${linked.name}, ${posted ? (lead ? lead.label : 'posted') : card.statusText}. Open the post`}>{main}</PostLink>
       ) : (
         <button type="button" className="sh-agenda__open" aria-haspopup="dialog" onClick={(e) => onOpen(card, e.currentTarget)}>{main}</button>
       )}

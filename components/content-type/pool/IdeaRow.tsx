@@ -5,16 +5,20 @@ import { Archive, Pin, Sparkles } from 'lucide-react';
 
 import { Badge, flashClass } from '@/components/content-type/pool/bits';
 import { ConfirmCard } from '@/components/ui/ConfirmCard';
+import { MadeMark } from '@/components/content-type/pool/MadeRow';
 import type { DaySpend } from '@/lib/content-type/day-spend';
+import type { TypeCard } from '@/lib/content-type/model';
 import type { PoolRowState } from '@/lib/content-type/pool-rules';
 import type { PoolIdeaRow } from '@/lib/content-type/pool-view';
 
 /**
- * One idea in the Ideas list (DESIGN.md Pool screen, Idea row): grip, position, title, one meta line, state badge,
+ * One idea in the Pool list (DESIGN.md Pool screen, Idea row): grip, position, title, one meta line, state badge,
  * number, then Pin, Archive and a quiet Make it (Idea and Failed rows only). Make it opens an inline confirm that
  * states the cost first. A Making row locks its buttons and can't be dragged. The run's error never shows here.
+ * A made idea (R7) shows its made mark in the badge's place: the post's thumbnail and state, which opens the post;
+ * its Make it reads Made and opens the post instead of making it again.
  */
-export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirming, cost, daySpend, unknownCost, busy, flash, pop, leaving, laterBand, onOpen, onPin, onArchive, onMake, onMakeYes, onMakeNo }: {
+export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirming, cost, daySpend, unknownCost, busy, flash, pop, leaving, laterBand, madeCard, onOpen, onOpenPost, onPin, onArchive, onMake, onMakeYes, onMakeNo }: {
   row: PoolIdeaRow;
   /** The row's state, with a Make it just sent shown as Making before the next read. */
   state: PoolRowState;
@@ -36,7 +40,11 @@ export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirmin
   leaving: boolean;
   /** The "Later" divider, carried by the first row after Up next. */
   laterBand: ReactNode;
+  /** The made post's card (its thumbnail), when the row has a made mark. */
+  madeCard: TypeCard | null;
   onOpen: () => void;
+  /** Opens the made post's panel. */
+  onOpenPost: () => void;
   onPin: () => void;
   onArchive: () => void;
   onMake: () => void;
@@ -78,8 +86,10 @@ export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirmin
             ))}
           </span>
         </span>
-        {/* Every row here is an idea: a badge shows only when a row is something else (making, failed, needs you). */}
-        <span className="pl-row__badge">{state === 'idea' ? null : <Badge state={state} />}</span>
+        {/* An idea row shows no badge; a made idea shows its made mark; other states show their badge. */}
+        <span className="pl-row__badge">
+          {row.made && state !== 'making' ? <MadeMark made={row.made} post={madeCard?.post ?? null} card={madeCard} onOpen={onOpenPost} /> : state === 'idea' ? null : <Badge state={state} />}
+        </span>
         <span className="pl-row__num" title={row.number ? 'Score' : undefined}>{row.number ?? ''}</span>
         <span className="pl-row__acts" data-no-drag="" onClick={stop} onKeyDown={stop}>
           {readOnly ? null : (
@@ -106,6 +116,10 @@ export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirmin
                     </ConfirmCard>
                   ) : null}
                 </span>
+              ) : moves.make && row.made ? (
+                <button type="button" className="pl-btn pl-btn--sm" title="Already made: opens the post" onClick={onOpenPost}>
+                  <span className="pl-lbl">Made</span>
+                </button>
               ) : moves.make ? <span className="pl-row__make-gap" aria-hidden="true" /> : null}
             </>
           )}

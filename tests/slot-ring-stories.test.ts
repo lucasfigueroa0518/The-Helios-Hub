@@ -7,8 +7,9 @@
  *  - Stories pool rows are never made content (a made set is a stories.sets row), so `made` is false: ties keep the
  *    pool's own order.
  *  - unslottedSetIds: evergreen series read unslottedSql with rejoin, Morning Download without.
- *  - Step 3: an evergreen set whose day passed rejoins from today on, two rejoined sets never share a day, a failed
- *    booking moves on to the next set; a Morning Download set whose day passed stays out (stale).
+ *  - Step 3 books approved sets onto their own day only (slotting 2026-11-29 R1, R3): an evergreen set whose day passed
+ *    waits for the night's ring (tests/slot-ring-2-stories.test.ts), a failed booking moves on to the next set; a
+ *    Morning Download set whose day passed stays out (stale).
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -21,7 +22,7 @@ import type { RoaPoolPayload } from '@/lib/stories/roa/types';
 import { requestSet } from '@/lib/stories/repository';
 import { DEFAULT_SETTINGS, saveSeriesSetting } from '@/lib/stories/settings';
 import type { TriviaPoolPayload } from '@/lib/stories/trivia/types';
-import { EVERGREEN_SERIES, rejoinDay, unslottedSetIds } from '@/lib/stories/unslot';
+import { EVERGREEN_SERIES, unslottedSetIds } from '@/lib/stories/unslot';
 import { tick } from '@/lib/stories/worker';
 import type { Series } from '@/lib/stories/render/types';
 
@@ -86,14 +87,6 @@ test('unslottedSetIds: evergreen series rejoin (with the REJOIN_SINCE and unappr
   assert.match(text, /NOT \(ss\.series = ANY\(\$2::text\[\]\)\) AND \(EXISTS .*'slot-passed'/s, 'Morning Download: a slot-passed row holds');
 });
 
-test('rejoinDay: the first day from today its slot is free and has a minute; a held day is skipped', async () => {
-  const db = { query: async () => ({ rows: [{ d: '2026-10-08' }, { d: '2026-10-09' }] }) };
-  const set = { id: 's', series: 'ai_trivia' as Series, slot_minute: 600 };
-  const at = (day: string) => async (d: string) => (d === day || d > day ? new Date(`${d}T14:00:00Z`) : null);
-  assert.deepEqual(await rejoinDay(db as never, set, '2026-10-08', at('2026-10-08')), { day: '2026-10-10', at: new Date('2026-10-10T14:00:00Z') });
-  assert.equal(await rejoinDay(db as never, set, '2026-10-08', async () => null, 3), null, 'no minute in the horizon: no booking');
-});
-
 function storiesDeps(db: { query: Db['query']; transaction: Db['transaction'] }, now: Date) {
   const lines: string[] = [];
   return {
@@ -124,24 +117,22 @@ const dayOf = async (db: Db, id: string) => (await db.query<{ status: string; d:
 // 2:00 AM New York on 2026-10-08: before the 3:00 AM auto requests, every window of the day still ahead.
 const NOW = new Date('2026-10-08T06:00:00Z');
 
-test('step 3: two evergreen sets whose days passed rejoin from today on, never on the same day (P4, P5)', async () => {
+test('step 3: an evergreen set whose day passed is not booked by approval time; the night ring decides (R1, R3)', async () => {
   const { db } = await harnessDb();
   await saveSeriesSetting(db, 'ai_trivia', { auto: true }); // Approval
   const a = await approvedSet(db, 'ai_trivia', '2026-10-05');
-  const b = await approvedSet(db, 'ai_trivia', '2026-10-06');
+  const ahead = await approvedSet(db, 'ai_trivia', '2026-10-11');
   const { deps } = storiesDeps(db, NOW);
-  assert.equal((await tick(deps as never)).scheduled, 2);
-  const [ra, rb] = [await dayOf(db, a), await dayOf(db, b)];
-  assert.deepEqual([ra.status, rb.status], ['scheduled', 'scheduled']);
-  assert.ok(ra.d >= '2026-10-08' && rb.d >= '2026-10-08', 'from today on');
-  assert.notEqual(ra.d, rb.d, 'one set per series day');
+  assert.equal((await tick(deps as never)).scheduled, 1);
+  assert.deepEqual(await dayOf(db, a), { status: 'approved', d: '2026-10-05' }, 'no first-free-day booking any more');
+  assert.deepEqual(await dayOf(db, ahead), { status: 'scheduled', d: '2026-10-11' }, 'its own day ahead: booked as before');
 });
 
 test('step 3: a failed booking moves on to the next set (P4)', async () => {
   const { db } = await harnessDb();
   await saveSeriesSetting(db, 'ai_trivia', { auto: true });
-  const a = await approvedSet(db, 'ai_trivia', '2026-10-05');
-  const b = await approvedSet(db, 'ai_trivia', '2026-10-06');
+  const a = await approvedSet(db, 'ai_trivia', '2026-10-11');
+  const b = await approvedSet(db, 'ai_trivia', '2026-10-12');
   const failing = {
     query: (async (text: string, params?: unknown[]) => {
       if (text.startsWith('UPDATE stories.sets SET status') && params?.[0] === a && params?.[1] === 'scheduled') throw new Error('booking refused');

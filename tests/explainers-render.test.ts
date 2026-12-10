@@ -15,6 +15,8 @@ import { LESSON_RULES } from '@/lib/explainers/caption-format';
 import type { ExplainersDb } from '@/lib/explainers/db';
 import { NO_ANALOGY_REASON } from '@/lib/explainers/ideas/analogy';
 import { ANALOGY_WRITER_VERSION, GAP_WRITER_VERSION, type AnalogyRequest, type GapRequest, type IdeaModel } from '@/lib/explainers/ideas/generator';
+import { FRAME_VISION_KINDS } from '@/lib/explainers/jev/questions/frame-vision';
+import type { FrameVisionJev } from '@/lib/explainers/render/picture';
 import { PICTURE_CHECK_FILE, runAgentSession, scrubbedEnv, sessionOptions, UNSANDBOXED_HYPERFRAMES, type AgentMessage, type AgentQuery } from '@/lib/explainers/render/agent';
 import { frameModulesWritten, runRenderJob, tryViolations, BUILD_PROMPT, PLAN_PROMPT, RESUME_PROMPT, repairPrompt, repairProjectAssembly, storyboardHero, type RenderDeps } from '@/lib/explainers/render/job';
 import {
@@ -1579,7 +1581,7 @@ test('the cap: a session B that already rendered is salvaged, never failed; the 
   assert.ok(outcome.status === 'ok' && /^Spend cap: /.test(outcome.warnings.first[0]), 'the cap leads the notice');
 });
 
-test('the worker runs the picture check itself after session B: one fix round for failing frames, then the render (4.2)', async () => {
+test('the worker runs the picture check itself after session B: its findings are flagged, no builder fix round, then the render (2026-12-02)', async () => {
   const { db } = await scratchExplainersDb();
   const job = await queuedJob(db);
   const prompts: { prompt: string; agent?: string }[] = [];
@@ -1623,15 +1625,13 @@ test('the worker runs the picture check itself after session B: one fix round fo
   d.repairAssembly = () => [];
   assert.equal((await runRenderJob(d, job)).status, 'ok');
   assert.ok(rendered);
-  assert.equal(checks, 2, 'checked, fixed once, checked again');
-  const fix = prompts.find((p) => /The picture check \(run by the worker\)/.test(p.prompt));
-  assert.match(fix!.prompt, /- 04-beat: floating: a mug beside the critter/);
-  assert.equal(prompts.filter((p) => /The picture check \(run by the worker\)/.test(p.prompt)).length, 1, 'one fix round');
+  assert.equal(checks, 1, 'checked once');
+  assert.equal(prompts.filter((p) => /The picture check \(run by the worker\)/.test(p.prompt)).length, 0, 'no builder fix round on a vision finding');
   const rules = await rulesOf(db, job.id);
-  assert.ok(!rules.includes('picture:missing') && !rules.includes('picture:floating'), 'fixed: no warning');
+  assert.ok(rules.includes('picture:floating'), 'the finding ships as a warning');
 });
 
-test('cost fix: the grid check is one vision call; only flagged frames go to their own builder, directly, in parallel', async () => {
+test('cost fix: the grid check is one vision call, and no builder is sent on its findings (2026-12-02)', async () => {
   const { db } = await scratchExplainersDb();
   const job = await queuedJob(db);
   const prompts: { prompt: string; agent?: string; model?: string }[] = [];
@@ -1682,15 +1682,61 @@ test('cost fix: the grid check is one vision call; only flagged frames go to the
   };
   d.repairAssembly = () => [];
   assert.equal((await runRenderJob(d, job)).status, 'ok');
-  assert.equal(calls, 2, 'one grid call, one re-check of the fixed frame');
-  assert.deepEqual(models, ['claude-haiku-5-5', 'claude-haiku-5-5']);
+  assert.equal(calls, 1, 'one grid call');
+  assert.deepEqual(models, ['claude-haiku-5-5']);
   assert.ok(!prompts.some((p) => p.agent === 'picture-checker'), 'no checker session');
-  const fixes = prompts.filter((p) => /The picture check \(run by the worker\)/.test(p.prompt));
-  assert.deepEqual(fixes.map((f) => f.agent), ['frame-worker-tech'], 'only the flagged frame, by its look, no orchestrator');
-  assert.equal(fixes[0].model, 'claude-opus-5-5', 'a mechanism frame is fixed on tech_frame_worker_model');
-  assert.doesNotMatch(fixes[0].prompt, /helios-explainer-director/);
+  assert.equal(prompts.filter((p) => /The picture check \(run by the worker\)/.test(p.prompt)).length, 0, 'no builder fix round');
   const rules = await rulesOf(db, job.id);
-  assert.ok(rules.includes('picture:jump_cut') && !rules.includes('picture:line'), 'felt jumps stay warnings; the fixed frame is clean');
+  assert.ok(rules.includes('picture:jump_cut') && rules.includes('picture:line'), 'every finding ships as a warning');
+});
+
+test('after the render: the blip scan flags a flash on delivery; no Jev, no builder rounds, one render (2026-12-02)', async () => {
+  const { db } = await scratchExplainersDb();
+  const job = await queuedJob(db);
+  const prompts: { prompt: string; agent?: string }[] = [];
+  const query: AgentQuery = ({ prompt, options }) => {
+    prompts.push({ prompt, agent: options.agent as string | undefined });
+    return (async function* () {
+      const cwd = options.cwd as string;
+      if (prompt === PLAN_PROMPT) {
+        fs.writeFileSync(path.join(cwd, 'STORYBOARD.md'), goodStoryboard);
+        fs.writeFileSync(path.join(cwd, 'SCRIPT.md'), script);
+      } else if (prompt === BUILD_PROMPT) {
+        fs.writeFileSync(path.join(cwd, 'index.html'), '<html></html>');
+        fs.mkdirSync(path.join(cwd, 'compositions', 'frames'), { recursive: true });
+        for (let n = 1; n <= 8; n += 1) fs.writeFileSync(path.join(cwd, 'compositions', 'frames', `0${n}-beat.html`), '<template></template>');
+      }
+      yield result(0.1);
+    })();
+  };
+  const d = deps(db, query);
+  d.prepare = ((input: { jobsRoot: string; jobId: string }) => {
+    const ws = fakePrepare(input.jobsRoot, input.jobId);
+    fs.mkdirSync(path.join(ws.projectDir, 'assets', 'kit'), { recursive: true });
+    fs.writeFileSync(path.join(ws.projectDir, 'assets', 'kit', 'VERSION'), `${KIT_VERSION}\n`);
+    return ws;
+  }) as never;
+  d.snapSequences = () => null; // the pre-render grid check has its own tests
+  let renders = 0;
+  d.renderVideo = (dir) => {
+    renders += 1;
+    fs.mkdirSync(path.join(dir, 'renders'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'renders', 'video.mp4'), `mp4-${renders}`);
+  };
+  d.repairAssembly = () => [];
+  // a 4-pixel video, 90 frames: all dark but frames 40–41 (a two-frame flash)
+  const size = 4;
+  const gray = new Uint8Array(90 * size);
+  gray.fill(255, 40 * size, 42 * size);
+  d.netVideo = { decode: () => ({ gray, size, fps: 30 }), extract: async () => [] };
+  let jev = 0;
+  d.frameVision = { async systemOne() { jev += 1; throw new Error('Jev is off'); } } satisfies FrameVisionJev;
+  assert.equal((await runRenderJob(d, job)).status, 'ok');
+  assert.equal(renders, 1, 'one render, no re-render');
+  assert.equal(jev, 0, 'no Jev vision');
+  assert.equal(prompts.filter((p) => /checked still by still/.test(p.prompt)).length, 0, 'no builder sent');
+  const rules = await rulesOf(db, job.id);
+  assert.ok(rules.includes('breakage:transient'), 'the flash is flagged on delivery');
 });
 
 // ── The picture check is required in a 4.1+ job, and fails open (Explainers 4.2) ──
@@ -1751,6 +1797,7 @@ test('collect warns on a 4.1+ reel with no picture check, and records what the s
     ['picture:line', 4, 'warning'],
     ['picture:jump_cut', 4, 'warning'],
     ['picture:floating', 4, 'warning'],
+    ['picture:line', 6, 'warning'], // visual audit 2026-12-01: a "partly" is a failure, so what is left is flagged
     ['picture:who', 6, 'warning'],
     ['picture:mechanism', 6, 'warning'],
   ]);

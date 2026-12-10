@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { typeHubModel } from '@/lib/content-type/model';
-import { makesText, poolBoard, poolIdeas, poolMade, poolRunway, poolSlotsPerDay, type BoardDay } from '@/lib/content-type/pool-view';
+import { makesText, poolBoard, poolIdeas, poolMade, poolRunway, poolSlotsPerDay, poolWaiting, type BoardDay } from '@/lib/content-type/pool-view';
 import type { HubDataset } from '@/lib/social-hub/dataset';
 import type { HubIdea, HubPost, Vertical } from '@/lib/social-hub/types';
 import type { IdeaAdjustment } from '@/lib/social-hub/views/moves';
@@ -99,23 +99,30 @@ test('row states: Making and Failed rows stay in Ideas, and a raw error never re
   }
 });
 
-test('made and booked ideas leave the Ideas tab', () => {
+// One pool (slotting 2026-11-29 R7): a made idea keeps its row, with a made mark, and waits for no slot.
+test('made and booked ideas keep their row in the pool, with a made mark', () => {
   const ideas = [...IDEAS.slice(1), idea('e1', 0.95, { state: 'content_ready', hasContent: true })];
   const { model, source, now } = build({ ideas, posts: [post('p1', { idea: { id: 'e1', label: 'x' } })] });
   const rows = poolIdeas(model, now, source);
-  assert.ok(!rows.some((r) => r.idea.id === 'e1'));
-  assert.ok(!rows.some((r) => r.state === 'ready'));
+  const e1 = rows.find((r) => r.idea.id === 'e1')!;
+  assert.equal(e1.made?.postId, 'p1');
+  assert.equal(e1.state, 'ready');
+  assert.equal(poolWaiting(e1), false);
+  assert.equal(e1.upNext, false);
 });
 
-test('an idea still marked idea_only leaves Ideas once its post is booked or needs approval', () => {
+test('an idea still marked idea_only is made once its post is booked or needs approval', () => {
   const booked = post('p2', { idea: { id: 'e2', label: 'x' }, status: 'scheduled', publishAt: '2026-11-19T18:00:00Z', nyDate: '2026-11-19' });
   const waiting = post('p3', { idea: { id: 'e3', label: 'x' }, status: 'ready', approval: { required: true, approvedAt: null, note: null } });
   const failed = post('p4', { idea: { id: 'e4', label: 'x' }, status: 'failed' });
   const { model, source, now } = build({ posts: [booked, waiting, failed] });
-  const ids = poolIdeas(model, now, source).map((r) => r.idea.id);
-  assert.ok(!ids.includes('e2'), 'a booked idea stays in Ideas');
-  assert.ok(!ids.includes('e3'), 'an idea waiting for approval stays in Ideas');
-  assert.ok(ids.includes('e4'), 'a failed post does not make its idea made');
+  const rows = poolIdeas(model, now, source);
+  const by = (id: string) => rows.find((r) => r.idea.id === id)!;
+  assert.equal(by('e2').made?.state, 'scheduled', 'a booked idea carries its mark');
+  assert.equal(poolWaiting(by('e2')), false);
+  assert.equal(by('e3').made?.state, 'needs_you', 'an idea waiting for approval carries its mark');
+  assert.equal(poolWaiting(by('e3')), false);
+  assert.equal(poolWaiting(by('e4')), true, 'a failed post does not make its idea made');
 });
 
 test('board: a made post wins its slot; queued ideas fill the earliest open slots ahead; Up next agrees with the board', () => {

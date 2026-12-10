@@ -1,0 +1,192 @@
+import type { Queryable } from '@/lib/explainers/db';
+import type { DoomModel } from '@/lib/explainers/ideas/doom-model';
+import { scrollText, sketchText } from '@/lib/explainers/ideas/doom-model';
+import { ideaUsd } from '@/lib/explainers/ideas/generator';
+import type { ExplainersJevRunner } from '@/lib/explainers/jev/runner';
+import { ANALOGY_TEACHES, DOOM_KEYS, REEL_DOOM } from '@/lib/explainers/jev/questions/doom-check';
+import { recordCost } from '@/lib/explainers/repository';
+import type { AnalogyCandidate, AnalogyTeach, DoomNote, Mode, TopicRow } from '@/lib/explainers/types';
+
+/**
+ * Doomed topics fail closed (doomed-route PLAN.md, 2026-11-28; local, uncommitted).
+ *
+ * Two scores decide together (Lucas: "The 'teaches' score and the 'doomed' score together will decide"):
+ * - Teaches, per candidate: a newcomer's read of the analogy's first six seconds, their cold read of its story alone,
+ *   and Jev's p(it holds the lesson's cause). It also ranks the candidates (teaching is "the most important score
+ *   for selection"). The six seconds are its core (Lucas, 2026-11-28: "The MAIN THING that matters for the
+ *   understanding test is the FIRST 6 SECONDS OF THE ANALOGY").
+ * - Doomed, on the analogy the reel would use: a sketch of that reel, a first-time viewer's scroll through it, and
+ *   five doom questions. One question at DOOM_MAX or more is fatal.
+ * A topic is doomed only when a doom question fires AND the best teaches score is under TEACH_DOOM_BAR, which sits
+ * above the pass line, so an analogy that only barely teaches counts as not teaching (Lucas: "If a reel is doomed
+ * … and doesn't teach that well (teaches BARELY passed) then it should fail"). A doomed topic is skipped: it leaves
+ * the pool, and the next reel is made.
+ */
+
+export const DOOM_VERSION = 'doom-v2';
+/**
+ * The analogy's first six seconds, in characters of its story. Measured on four rendered reels (2026-11-27): the
+ * voice spoke 98 to 105 characters in the analogy's first six seconds, while the word count ran from 16 to 22.
+ */
+export const OPENING_CHARS = 100;
+/** A candidate teaches at this p or more. */
+export const TEACH_PASS = 0.5;
+/** Under this, the best candidate counts as not teaching for the doom decision ("barely passed" counts). */
+export const TEACH_DOOM_BAR = 0.7;
+/** A doom question fires at this p or more. */
+export const DOOM_MAX = 0.5;
+/** The reader model's default, when the caller gives none. */
+export const DOOM_READER_MODEL = 'claude-sonnet-5-5';
+
+export type DoomDeps = {
+  db: Queryable;
+  jev: ExplainersJevRunner;
+  doomModel: DoomModel;
+  readerModel?: string;
+  mode: Mode;
+  ideaCycleId?: string | null;
+  jobId?: string | null;
+  now?: Date;
+};
+
+export type DoomTopic = Pick<TopicRow, 'id' | 'title' | 'scope' | 'term'> & { lesson_payload?: string | null };
+
+const lessonOf = (t: DoomTopic) => t.lesson_payload?.trim() || t.scope || t.title;
+const termOf = (t: DoomTopic) => t.term?.trim() || t.title;
+
+const p = (answers: unknown, key: string): number => {
+  const v = (answers as Record<string, { noul?: number }>)[key]?.noul;
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Jev returned no ${key} answer for the doom check`);
+  return v;
+};
+
+async function cost(deps: DoomDeps, component: string, response: { usage: Record<string, unknown> | object; model: string }) {
+  const u = response.usage as Record<string, number | null | undefined>;
+  await recordCost(deps.db, {
+    jobId: deps.jobId ?? null,
+    ideaCycleId: deps.ideaCycleId ?? null,
+    mode: deps.mode,
+    vendor: 'anthropic',
+    component,
+    inputTokens: Number(u.input_tokens ?? 0),
+    outputTokens: Number(u.output_tokens ?? 0),
+    cacheReadTokens: Number(u.cache_read_input_tokens ?? 0),
+    cacheWriteTokens: Number(u.cache_creation_input_tokens ?? 0),
+    usd: ideaUsd(response as never),
+  });
+}
+
+/** The story's first six seconds: its words up to OPENING_CHARS, finishing the word that crosses the line. */
+export function openingOf(explanation: string): string {
+  const words = explanation.trim().split(/\s+/);
+  const out: string[] = [];
+  for (const w of words) {
+    out.push(w);
+    if (out.join(' ').length >= OPENING_CHARS) break;
+  }
+  return out.join(' ');
+}
+
+const openingReadText = (t: AnalogyTeach) =>
+  t.opening ? `sees: ${t.opening.sees}\nwaiting_for: ${t.opening.waiting_for || '(empty)'}` : 'not read';
+
+/** The analogy as the reel would use it, for the sketch and the doom questions: rows, where it stops, the cut rows. */
+export function doomAnalogyText(a: AnalogyCandidate): string {
+  return [
+    a.name,
+    a.explanation,
+    ...a.mapping.map((r) => `- ${r.analogy}: ${r.concept}`),
+    ...(a.breaks?.trim() ? [`Where it stops matching (never leaned on): ${a.breaks.trim()}`] : []),
+    ...(a.cut?.length ? [`Cut as untrue (never used): ${a.cut.map((r) => `${r.analogy}: ${r.concept}`).join('; ')}`] : []),
+  ].join('\n');
+}
+
+/** The teaches score for one candidate: the read of its first six seconds, the cold read of its story, then Jev. */
+export async function teachScore(deps: DoomDeps, topic: DoomTopic, analogy: AnalogyCandidate): Promise<AnalogyTeach> {
+  const model = deps.readerModel ?? DOOM_READER_MODEL;
+  const term = termOf(topic);
+  const words = openingOf(analogy.explanation);
+  const [first, read] = await Promise.all([
+    deps.doomModel.readOpening({ model, term, opening: words }),
+    deps.doomModel.readAnalogy({ model, term, story: `${analogy.name}\n${analogy.explanation}` }),
+  ]);
+  await cost(deps, 'analogy_opening_read', first);
+  await cost(deps, 'analogy_cold_read', read);
+  const opening = { words, sees: first.result.sees, waiting_for: first.result.waiting_for };
+  const told = read.result.told_not_shown;
+  const result = await deps.jev.ask({
+    component: 'analogy_teaches',
+    state: {
+      term,
+      lesson: lessonOf(topic),
+      story: `${analogy.name}\n${analogy.explanation}`,
+      opening: words,
+      opening_read: openingReadText({ p: 0, understood: '', told_not_shown: [], opening }),
+      read: `understood: ${read.result.understood}\ntold_not_shown: ${told.length ? told.join('; ') : 'none'}`,
+    },
+    set: ANALOGY_TEACHES,
+    questions: ANALOGY_TEACHES.questions,
+    topicId: topic.id,
+  });
+  return { p: p(result.answers, 'teaches_cause'), understood: read.result.understood, told_not_shown: told, opening };
+}
+
+/** The doom decision from the two scores (pure). */
+export function doomDecision(teaches: number, scores: Record<string, number>): { doom: number; doomed: boolean; fired: string[] } {
+  const fired = DOOM_KEYS.filter((k) => (scores[k] ?? 0) >= DOOM_MAX);
+  const doom = Math.max(0, ...DOOM_KEYS.map((k) => scores[k] ?? 0));
+  return { doom, doomed: fired.length > 0 && teaches < TEACH_DOOM_BAR, fired };
+}
+
+const DOOM_WORDS: Record<string, string> = {
+  opening_lost: "the analogy's first six seconds leave a newcomer without an everyday picture or anything at stake to watch for",
+  wrong_layer: 'the analogy carries a different part of the lesson than the part the lesson is about',
+  needs_lesson: 'following the analogy needs the lesson already known',
+  too_thin: "once its untrue parts are cut, too little is left to show the lesson's cause",
+  never_meet: 'the analogy and the real example never meet',
+};
+
+/** The doomed score on the analogy the reel would use, decided with its teaches score (which holds its opening read). */
+export async function doomCheck(deps: DoomDeps, topic: DoomTopic, analogy: AnalogyCandidate, teach: AnalogyTeach): Promise<DoomNote> {
+  const teaches = teach.p;
+  const model = deps.readerModel ?? DOOM_READER_MODEL;
+  const term = termOf(topic);
+  const lesson = lessonOf(topic);
+  const text = doomAnalogyText(analogy);
+  const sketch = await deps.doomModel.sketchReel({ model, term, lesson, analogy: text });
+  await cost(deps, 'reel_sketch', sketch);
+  const scroll = await deps.doomModel.scrollReel({ model, term, sketch: sketch.result });
+  await cost(deps, 'reel_scroll', scroll);
+  const result = await deps.jev.ask({
+    component: 'reel_doom',
+    state: {
+      term,
+      lesson,
+      analogy: text,
+      opening: teach.opening?.words ?? openingOf(analogy.explanation),
+      opening_read: openingReadText(teach),
+      sketch: sketchText(sketch.result),
+      scroll: scrollText(scroll.result),
+    },
+    set: REEL_DOOM,
+    questions: REEL_DOOM.questions,
+    topicId: topic.id,
+  });
+  const scores: Record<string, number> = {};
+  for (const k of DOOM_KEYS) scores[k] = p(result.answers, k);
+  const decision = doomDecision(teaches, scores);
+  return {
+    version: DOOM_VERSION,
+    analogy_name: analogy.name,
+    teaches,
+    scores,
+    doom: decision.doom,
+    sketch: sketch.result,
+    scroll: scroll.result,
+    doomed: decision.doomed,
+    ...(decision.doomed
+      ? { reason: `Doomed: ${decision.fired.map((k) => DOOM_WORDS[k]).join('; ')}, and its best analogy teaches too little (${teaches.toFixed(2)}).` }
+      : {}),
+    checked_at: (deps.now ?? new Date()).toISOString(),
+  };
+}

@@ -100,11 +100,11 @@ export function reelAiDramaActions(deps: {
       const db = await deps.db();
       const jobId = need(t, 'jobId');
       await deps.setVerdict(db, jobId, 'approved', by);
-      // A paused type holds no slots (D17): approved, it stays in the Made tab.
+      // A paused type holds no slots (D17): approved, it stays in the pool.
       if (!(await deps.holdsSlots(db))) {
         // D18: never placed automatically later (scheduleApprovedDrama, the night fill); only a person places it.
         await deps.holdApproved?.(db, jobId);
-        return { ok: true, note: 'Approved. AI Drama Reels are Paused, so it stays in the Made tab. Place it in a slot once they’re in Approval or Live (the Settings tab).' };
+        return { ok: true, note: 'Approved. AI Drama Reels are Paused, so it stays in the pool. Place it in a slot once they’re in Approval or Live (the Settings tab).' };
       }
       // B1: a system slot (source 'auto'). A reel the night made ahead keeps (or books) the slot of the date it was made
       // for, never today's leftover one (Bald-Eagle D4: scheduleDramaJob reads its target date); a person's reel: today's
@@ -112,7 +112,7 @@ export function reelAiDramaActions(deps: {
       const now = deps.now?.() ?? new Date();
       const booked = await deps.scheduleJob(db, jobId, 'auto', now, nyDateOf(now)!);
       if (!booked.scheduled) {
-        return { ok: true, note: 'Approved. No slot is left on its day, so it takes the next open slot after that; Post now can still post it today.' };
+        return { ok: true, note: 'Approved. It has no open slot on its own day, so it waits in the pool and competes for the next slot in the night\u2019s ring; Post now can still post it today.' };
       }
       const when = formatPlacement(new Date(booked.publishAt));
       return (await deps.publishingLive(db))

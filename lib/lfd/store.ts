@@ -2,18 +2,26 @@
 import { readUsedLedger, USED_PHOTO_DAYS, type LedgerReadOptions, type UsedLedger } from '@/lib/photos/used';
 import { RUN_HANG_BACKSTOP_INTERVAL } from '@/lib/content-runs/hang-guard';
 import type { HubQuery } from '@/lib/social-hub/db';
+import { itemGoneSql } from '@/lib/social-hub/reopen';
 
 export type PreviousPost = { nyDate: string; ideaIds: string[]; stories: Array<{ headline: string; body: string }> };
 
 /**
- * The last n posts that weren't rejected, newest first. Their stories feed the repeat check (spec §3.3).
- * `beforeNyDate` (a replay in the meme lab's LFD simulation) keeps only posts dated before that day.
+ * SQL: the lfd.posts row aliased `p` still counts as a made post. A rejected post doesn't, and neither does a post in
+ * review deleted or archived on the spine (the hub's delete, the 2026-11-29 purge; lib/social-hub/reopen.ts): it never
+ * went out, so its stories are not used. A published post stays used even if its spine item is deleted later.
+ */
+export const LFD_POST_LIVE_SQL = `p.status <> 'rejected' AND NOT (p.status = 'review' AND ${itemGoneSql('last_few_days', 'p.id::text')})`;
+
+/**
+ * The last n posts that weren't rejected (or deleted on the spine before going out), newest first. Their stories feed
+ * the repeat check (spec §3.3). `beforeNyDate` (a replay in the meme lab's LFD simulation) keeps only posts dated before that day.
  */
 export async function previousPosts(q: HubQuery, n: number, beforeNyDate?: string): Promise<PreviousPost[]> {
   const { rows } = await q<{ ny_date: string; idea_ids: string[]; stories: Array<{ headline: string; body: string }> }>(
     beforeNyDate
-      ? `SELECT ny_date::text AS ny_date, idea_ids, stories FROM lfd.posts WHERE status <> 'rejected' AND ny_date < $2::date ORDER BY ny_date DESC, created_at DESC LIMIT $1`
-      : `SELECT ny_date::text AS ny_date, idea_ids, stories FROM lfd.posts WHERE status <> 'rejected' ORDER BY ny_date DESC, created_at DESC LIMIT $1`,
+      ? `SELECT ny_date::text AS ny_date, idea_ids, stories FROM lfd.posts p WHERE ${LFD_POST_LIVE_SQL} AND ny_date < $2::date ORDER BY ny_date DESC, created_at DESC LIMIT $1`
+      : `SELECT ny_date::text AS ny_date, idea_ids, stories FROM lfd.posts p WHERE ${LFD_POST_LIVE_SQL} ORDER BY ny_date DESC, created_at DESC LIMIT $1`,
     beforeNyDate ? [n, beforeNyDate] : [n],
   );
   return rows.map((r) => ({ nyDate: r.ny_date, ideaIds: r.idea_ids, stories: r.stories.map((s) => ({ headline: s.headline, body: s.body })) }));
@@ -48,6 +56,29 @@ export async function reapRunsAtStartup(q: HubQuery): Promise<number> {
       WHERE status = 'running' RETURNING id::text AS id`,
   );
   return rows.length;
+}
+
+/**
+ * After a crash (the worker died mid-run and reapRunsAtStartup failed the run as 'abandoned'): queue the day's
+ * scheduled run once more, when today's scheduled run was abandoned and no other scheduled run was queued today.
+ * That allows one retry per day: if the retry dies too, today then has two scheduled runs and nothing is queued again.
+ * The caller decides whether today's slot is still ahead (`slotAhead`); the run itself still checks the state and
+ * the day's quota (carryOutLfdRun). Returns the new run's id, or null.
+ */
+export async function requeueCrashedRun(q: HubQuery, nyDate: string, slotAhead: () => Promise<boolean>): Promise<string | null> {
+  const { rows } = await q<{ id: string; cap_usd: number }>(
+    `SELECT r.id::text AS id, r.cap_usd::double precision AS cap_usd FROM lfd.runs r
+      WHERE r.trigger = 'scheduled' AND r.status = 'failed' AND r.stop_reason = 'abandoned'
+        AND (r.requested_at AT TIME ZONE 'America/New_York')::date = $1::date
+        AND NOT EXISTS (SELECT 1 FROM lfd.runs o
+                         WHERE o.trigger = 'scheduled' AND o.id <> r.id
+                           AND (o.requested_at AT TIME ZONE 'America/New_York')::date = $1::date)
+      ORDER BY r.requested_at DESC LIMIT 1`,
+    [nyDate],
+  );
+  const crashed = rows[0];
+  if (!crashed || !(await slotAhead())) return null;
+  return requestRun(q, 'scheduled', crashed.cap_usd);
 }
 
 export async function startRun(q: HubQuery, trigger: 'scheduled' | 'manual', capUsd: number, nyDate: string): Promise<string> {

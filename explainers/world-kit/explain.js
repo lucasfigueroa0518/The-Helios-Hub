@@ -5,15 +5,18 @@
 // cause and effect, product at work, match cut) is a menu of forms, not a header a frame must write.
 // Cards are one option, never the default.
 //
-//   identity(map)                         the reel's concept identity map: one look per concept, as a
+//   identity(map, { props })              the reel's concept identity map: one look per concept, as a
 //                                          diagram marker (icon, colour, shape: reg.node …), as the
 //                                          real thing (an OBJECTS id and tone: reg.object,
-//                                          reg.worldObject), or both, in one colour
+//                                          reg.worldObject; or the world's own flat drawing: reg.prop),
+//                                          or both, in one colour; a real thing's one flat `size`
 //   identityProblems(usage)               one concept drawn two ways (icons, colours, shapes, objects
 //                                          or tones), or one look standing for two concepts
 //   emptyShellProblems(svg)               a container drawn with nothing in it
 //   fitToSafe(box) / safeProblems(boxes)  keep what is read inside the safe area (x 96–940, y 570–1600)
 //
+//   labels      tag(owner, text): a label or name plate drawn through its owner (data-owner);
+//               markOn(target, kind): a cross, check, ring or badge on the thing it marks
 //   process     connector, travel, queue, fan, merge, copyOut
 //   compare     versus, meter, counter, stopwatch
 //   transform   tokenize, vectorize, morph
@@ -31,6 +34,8 @@
 import { T, el, g, id, isDark } from './draw.js';
 import { FRAME, mixHex as CORE_MIX } from './core.js';
 import { noteFlight } from './continuity.js';
+import { placeText, ownerOf } from './layout.js';
+import { propFrom } from './props.js';
 // a namespace import: a concept's real thing comes from objects.js when a map asks for one, and a
 // map of diagram markers keeps working even beside a stand-in objects.js
 import * as OBJ from './objects.js';
@@ -140,7 +145,7 @@ export const SHAPES = ['tile', 'disc', 'doc', 'chip'];
  *  and moves with the focus, so it is never a concept's identity (house style). */
 export const CONCEPT_COLORS = GLASS_COLORS.filter((c) => c !== 'orange');
 const DEFAULT_COLORS = ['teal', 'blue', 'lilac', 'green', 'yellow', 'ink'];
-const ENTRY_KEYS = ['icon', 'color', 'shape', 'label', 'object', 'tone'];
+const ENTRY_KEYS = ['icon', 'color', 'shape', 'label', 'object', 'tone', 'prop', 'size'];
 const orangeName = (v) => (typeof v === 'string' && /^(orange|stage-orange|stage-red|sun-)/.test(v)) || (v && typeof v === 'object' && Array.isArray(v.mix) && v.mix.some(orangeName));
 
 /**
@@ -153,13 +158,21 @@ const orangeName = (v) => (typeof v === 'string' && /^(orange|stage-orange|stage
  *   object, tone         the real thing (reg.object on the isometric table, reg.worldObject through
  *                        the camera): an OBJECTS id and its body tone (default: `color` when given,
  *                        else the object's own); never orange
+ *   prop                 the world's own flat drawing of it (a NEW_PROPS name in assets/world/new-props.js,
+ *                        passed as identity(map, { props: NEW_PROPS })): flat frames then draw it with
+ *                        reg.prop, and reg.object refuses it (one drawing per concept)
+ *   size                 its one size in flat frames (object() `size`, propFrom `s`): reg.object and
+ *                        reg.prop draw it at that size in every shot and frame, and refuse another; a
+ *                        closer view is a camera (the shot's zoom), never a bigger drawing; `depth`
+ *                        (0..1] scales a far row drawn smaller in a flat perspective
  *   label                its name (default the id)
  * A concept with both forms wears one colour in both (a tone of another colour throws).
  * Emphasis is light (glow, ring, scale), dimming a paper wash, focus the accent; a concept is never
  * recoloured. Returns a registry: { ids, defs, get(id), color(id), node(id, x, y, o),
- * chip(id, x, y, o), icon(id, x, y, size, o), object(id, at, o), worldObject(id, at, o), usage }.
+ * chip(id, x, y, o), icon(id, x, y, size, o), object(id, at, o), prop(id, x, y, o),
+ * worldObject(id, at, o), usage }.
  */
-export function identity(map) {
+export function identity(map, { props = null } = {}) {
   if (!map || typeof map !== 'object') throw new Error('HX: identity(map) needs { conceptId: { icon, color, shape, label } or { object, tone, label } }.');
   const defs = {};
   // a default colour is the next one no concept has taken (named colours first)
@@ -196,9 +209,18 @@ export function identity(map) {
       K.object(s.object, [0, 0], { tone: tone ?? undefined }); // throws on a tone the kit refuses
       object = s.object;
     } else if (s.tone != null) throw new Error(`HX: concept "${cid}": a tone is for a real thing (give it an object too).`);
+    // the world's own flat drawing (one drawing per concept) and its one size in flat frames
+    let prop = null;
+    if (s.prop != null) {
+      if (!props || typeof props !== 'object') throw new Error(`HX: concept "${cid}" names the world's drawing "${s.prop}": pass the world's props, identity(map, { props: NEW_PROPS }).`);
+      if (!props[s.prop]) throw new Error(`HX: concept "${cid}" prop "${s.prop}" is not in the world's NEW_PROPS (${Object.keys(props).join(', ')}).`);
+      prop = String(s.prop);
+    }
+    if (s.size != null && !(Number(s.size) > 0)) throw new Error(`HX: concept "${cid}" size is its one drawing scale in flat frames (a positive number).`);
+    if (s.size != null && !s.object && !prop) throw new Error(`HX: concept "${cid}": a size is for a real thing drawn in flat frames (give it an object or a prop).`);
     // the colour lines and chips take: the marker's, or the object's tone family when it is one
     const lineColor = color ?? (CONCEPT_COLORS.includes(toneFamily(tone)) ? toneFamily(tone) : 'ink');
-    defs[cid] = Object.freeze({ id: cid, icon, color: lineColor, shape, label: s.label ?? cid, object, tone, toneName: object ? toneFamily(tone) : null });
+    defs[cid] = Object.freeze({ id: cid, icon, color: lineColor, shape, label: s.label ?? cid, object, tone, toneName: object ? toneFamily(tone) : null, prop, size: s.size != null ? Number(s.size) : null });
   });
   const get = (cid) => {
     if (typeof cid === 'object' && cid) return cid;
@@ -217,7 +239,18 @@ export function identity(map) {
     if (o && (o.tone != null || o.concept != null)) throw new Error(`HX: concept "${d.id}": its tone comes from the identity map (one look per concept).`);
     return d;
   };
-  const objOpts = (d, o = {}) => ({ ...o, tone: d.tone ?? undefined, label: o.label === true ? d.label : o.label ?? undefined, concept: d.id });
+  // the concept's one size in flat frames: the entry's (× depth), never another
+  const sizeOf = (d, given, depth) => {
+    if (depth != null && !(depth > 0 && depth <= 1)) throw new Error(`HX: concept "${d.id}" depth is 0..1 (a far row drawn smaller in a flat perspective).`);
+    if (d.size == null) return given;
+    if (given != null && Math.abs(Number(given) - d.size) > 1e-6) throw new Error(`HX: concept "${d.id}" is drawn at size ${d.size} in every flat shot and frame (identity.js): a closer view is a camera (the shot's zoom), never a bigger drawing.`);
+    return d.size * (depth ?? 1);
+  };
+  const objOpts = (d, o = {}) => {
+    const { depth = null, ...rest } = o;
+    const size = sizeOf(d, rest.size ?? null, depth);
+    return { ...rest, ...(size != null ? { size } : {}), tone: d.tone ?? undefined, label: o.label === true ? d.label : o.label ?? undefined, concept: d.id };
+  };
   const usage = [];
   const reg = {
     ids: Object.keys(defs),
@@ -238,7 +271,17 @@ export function identity(map) {
      *  tone (`label: true` puts its name on it). */
     object: (cid, at, o = {}) => {
       const d = thing(cid, o);
+      if (d.prop) throw new Error(`HX: concept "${d.id}" is drawn by the world (prop "${d.prop}"): draw it with reg.prop(…) in a flat frame (one drawing per concept).`);
       return objectsKit().object(d.object, at, objOpts(d, o));
+    },
+    /** A concept as the world's own flat drawing (its `prop` in the world's NEW_PROPS), standing with
+     *  its base centre at (x, y): propFrom() at the concept's one size, tagged with its concept. */
+    prop: (cid, x, y, o = {}) => {
+      const d = get(cid);
+      if (!d.prop) throw new Error(`HX: concept "${d.id}" has no world drawing: give its identity entry { prop } (a NEW_PROPS name), or draw it with reg.object(…).`);
+      const { depth = null, s: given = null, ...rest } = o;
+      const sc = sizeOf(d, given, depth) ?? 1;
+      return propFrom(props, d.prop, x, y, { ...rest, s: sc, concept: d.id });
     },
     /** A concept as its real thing in a world frame: objects.js worldObject(), drawn with lensObject(). */
     worldObject: (cid, at, o = {}) => {
@@ -312,7 +355,7 @@ export function conceptNode(d, x, y, { size = 120, emph = 0, dim = 0, appear = 1
     if (pos === 'above') ly = y - size / 2 - gap - sz * 0.2;
     if (pos === 'right') { lx = x + size / 2 + gap; ly = y + sz * 0.35; anchor = 'start'; }
     if (pos === 'left') { lx = x - size / 2 - gap; ly = y + sz * 0.35; anchor = 'end'; }
-    out.push(text(str, lx, ly, sz, { face: 'roboto-700', anchor, color: dim > 0.5 ? soft() : ink() }));
+    out.push(g({ 'data-owner': d.id }, text(str, lx, ly, sz, { face: 'roboto-700', anchor, color: dim > 0.5 ? soft() : ink() })));
     const x0 = anchor === 'middle' ? lx - tw / 2 : anchor === 'end' ? lx - tw : lx;
     const bx0 = Math.min(box.x, x0);
     const by0 = Math.min(box.y, ly - sz);
@@ -320,7 +363,7 @@ export function conceptNode(d, x, y, { size = 120, emph = 0, dim = 0, appear = 1
   }
   const k = 1 + 0.08 * easeUI(e);
   const svg = pop(scaleAbout(g({ ...conceptAttrs(d, d.shape), 'data-ui': 'concept' }, out), x, y, k), x, y, appear);
-  return boxed(svg, box, { appear: clamp01(appear), center: [x, y] });
+  return boxed(svg, box, { appear: clamp01(appear), center: [x, y], concept: d.id });
 }
 
 /**
@@ -352,7 +395,7 @@ export function conceptChip(d, x, y, { text: str = '', h = 64, tone = 'solid', d
   out.push(el('rect', { 'data-k': 'shape', x: f(x0), y: f(y0), width: f(w), height: f(h), rx: f(h / 2), fill: 'none' }));
   if (str) out.push(label(str, cx, y + sz * 0.36, sz, { face: 'roboto-700', color: fg }));
   const svg = pop(g({ ...conceptAttrs(d, 'chip'), 'data-k': 'textbox', 'data-ui': 'chip' }, out), x, y, appear);
-  return boxed(svg, { x: x0, y: y0, w, h }, { appear: clamp01(appear), center: [x, y] });
+  return boxed(svg, { x: x0, y: y0, w, h }, { appear: clamp01(appear), center: [x, y], concept: d.id });
 }
 
 /**
@@ -450,15 +493,18 @@ export function emptyShellProblems(samples) {
 /**
  * A connector from a to b in a concept's colour (or `color`): a route, lit to `progress`. Each end is
  * a point [x, y] or the thing it joins (a conceptNode / conceptChip result, or { center, appear }):
- * then the line starts only once both ends are there and grows with them, never ahead of them.
+ * then the line starts only once both ends are there and grows with them, never ahead of them. It
+ * carries data-target (`target`, else the id of the thing `b` is) and bends round the `avoid` boxes
+ * (the texts and cards it does not join; glass.js route).
  */
-export function connector(reg, cid, a, b, { progress = 1, bend = 'h', dashed = false, color = null, via = [], width = 4, ends = false } = {}) {
+export function connector(reg, cid, a, b, { progress = 1, bend = 'h', dashed = false, color = null, via = [], width = 4, ends = false, avoid = null, target = null } = {}) {
   const c = color ?? (cid ? reg.get(cid).color : 'ink');
   const pt = (e) => (Array.isArray(e) ? e : Array.isArray(e?.center) ? e.center : e?.box ? [e.box.x + e.box.w / 2, e.box.y + e.box.h / 2] : e);
   const there = (e) => (Array.isArray(e) ? 1 : Number.isFinite(e?.appear) ? clamp01(e.appear) : 1);
   const both = Math.min(there(a), there(b));
   if (both < 1) return '';
-  return route([pt(a), ...via, pt(b)], { color: routeColor(c), progress, bend, dashed, width, ends });
+  const to = target ?? (Array.isArray(b) ? null : ownerOf(b).id);
+  return route([pt(a), ...via, pt(b)], { color: routeColor(c), progress, bend, dashed, width, ends, avoid, target: to });
 }
 /** A route's colour: ink stays ink (4.1; it was remapped to blue, which clashed with a blue
  *  identity). Only on a dark ground, where an ink line cannot be seen, does ink light as blue. */
@@ -590,9 +636,60 @@ function pillTag(str, x, y, color = 'ink', { size = READ_MIN, solid = false } = 
   return g({ 'data-k': 'textbox', 'data-ui': 'tag' }, out);
 }
 const mixText = (color) => ramp(color).text;
-/** A label chip (≥ READ_MIN) centred on (x, y), outlined in `color` or `solid`. Labels belong to
- *  things: place it on the thing it names. */
-export const tag = (str, x, y, o = {}) => pillTag(str, x, y, o.color ?? 'ink', o);
+/**
+ * A label drawn beside its `owner` (a handle or { id, box }).
+ * Outlined in `color` or `solid`, at least READ_MIN (2026-12-01). Code places it beside the owner (layout.js placeText with the owner: never farther
+ * than `maxDist`, clear of `avoid` and of the owner), it appears with its owner (`appear`, default
+ * the owner's), and it carries data-owner. `near` wishes a side ([x, y]). The text is required: a
+ * plate is never drawn empty. Returns { svg, box, owner }.
+ */
+export function tag(owner, str, o = {}) {
+  if (typeof owner === 'string' && typeof str === 'number') throw new Error('HX: tag(owner, text, o): a label is drawn through the thing it names (its handle, or { id, box }), never at raw coordinates.');
+  const words = String(str ?? '').trim();
+  if (!words) throw new Error('HX: tag(owner, text): a label or name plate always has its words; an empty plate is never drawn.');
+  const { id: oid, box: ob } = ownerOf(owner);
+  if (!oid || !ob) throw new Error('HX: tag(owner, text): owner is the thing it names, with its id and box (a conceptNode / object handle, or { id, box }).');
+  const sz = Math.max(READ_MIN, o.size ?? READ_MIN);
+  const w = measure(words, sz, 'roboto-700') + sz * 1.1;
+  const h = sz * 1.5;
+  const spot = placeText({ w, h }, { owner: { id: oid, box: ob }, near: o.near ?? [ob.x + ob.w / 2, ob.y + ob.h + h], avoid: o.avoid ?? [], maxDist: o.maxDist ?? null });
+  const appear = clamp01(o.appear ?? (Number.isFinite(owner?.appear) ? owner.appear : 1));
+  const svg = pop(g({ 'data-owner': oid, ...spot.attrs }, pillTag(words, spot.cx, spot.cy, o.color ?? 'ink', o)), spot.cx, spot.cy, appear);
+  return boxed(svg, { x: spot.x, y: spot.y, w, h }, { owner: oid, appear });
+}
+
+/** The marks markOn draws. */
+const MARK_KINDS = Object.freeze(['cross', 'check', 'ring', 'badge']);
+/**
+ * A mark drawn on its `target` (a handle or { id, box }).
+ * `kind`: a cross (wrong, gone), a check (right, found), a ring (look
+ * here), or a badge (a small disc with `text`, a count or a number, on the target's top-right corner).
+ * `where` 'on' (its middle, default) or 'corner'. Its size comes from the target's (`size` overrides);
+ * `appear` pops it. Carries data-target and data-owner (the target's id) and data-mark. Returns { svg, box }.
+ */
+export function markOn(target, kind = 'ring', o = {}) {
+  const { where = null, size = null, color = null, text: str = '', appear = 1 } = o;
+  if (!MARK_KINDS.includes(kind)) throw new Error(`HX: markOn kind is one of ${MARK_KINDS.join(', ')} (got "${kind}").`);
+  const { id: tid, box: tb } = ownerOf(target);
+  if (!tid || !tb) throw new Error('HX: markOn(target, kind): target is the thing it marks, with its id and box (a handle, or { id, box }); a mark never sits at raw coordinates.');
+  const corner = (where ?? (kind === 'badge' ? 'corner' : 'on')) === 'corner';
+  const r = (size ?? clamp(Math.min(tb.w, tb.h) * (kind === 'badge' ? 0.28 : 0.42), kind === 'badge' ? 30 : 36, 120)) / 2;
+  const cx = corner ? tb.x + tb.w - r * 0.4 : tb.x + tb.w / 2;
+  const cy = corner ? tb.y + r * 0.4 : tb.y + tb.h / 2;
+  const col = color ?? (kind === 'cross' ? 'orange' : kind === 'check' ? 'teal' : 'orange');
+  const R = ramp(col);
+  const sw = Math.max(6, r * 0.22);
+  const out = [];
+  if (kind === 'cross') out.push(el('path', { d: `M ${f(cx - r)} ${f(cy - r)} L ${f(cx + r)} ${f(cy + r)} M ${f(cx + r)} ${f(cy - r)} L ${f(cx - r)} ${f(cy + r)}`, fill: 'none', stroke: R.base, 'stroke-width': f(sw), 'stroke-linecap': 'round' }));
+  else if (kind === 'check') out.push(el('path', { d: `M ${f(cx - r)} ${f(cy)} L ${f(cx - r * 0.25)} ${f(cy + r * 0.7)} L ${f(cx + r)} ${f(cy - r * 0.7)}`, fill: 'none', stroke: R.base, 'stroke-width': f(sw), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  else if (kind === 'ring') out.push(el('circle', { cx: f(cx), cy: f(cy), r: f(r), fill: 'none', stroke: R.base, 'stroke-width': f(Math.max(4, r * 0.12)) }));
+  else {
+    out.push(glossPanel(cx - r, cy - r, r * 2, r * 2, r, { color: col }));
+    if (str !== '' && str != null) out.push(label(String(str), cx, cy + Math.max(READ_MIN, r) * 0.36, Math.max(READ_MIN, r), { face: 'roboto-700', anchor: 'middle', color: col === 'yellow' ? R.text : WHITE }));
+  }
+  const svg = pop(g({ 'data-mark': kind, 'data-target': tid, 'data-owner': tid }, out), cx, cy, appear);
+  return boxed(svg, { x: cx - r, y: cy - r, w: r * 2, h: r * 2 });
+}
 
 // ── Compare ───────────────────────────────────────────────────────────────────────────────
 /**

@@ -102,7 +102,7 @@ function dramaQuota(rows: Array<{ key?: string; value: unknown }>): number {
 
 /**
  * With the calendar (template mode) each type's quota is today's slot count
- * under its daily limit (what the night makes), and `slots` carries
+ * under its daily limit (what the night makes), `byDate` each later date's own, and `slots` carries
  * today − 7 … today + 21 for the views. A failed slot read falls back to the
  * legacy settings below.
  */
@@ -112,8 +112,12 @@ export async function readDayQuotas(q: HubQuery, explainersQ: Promise<HubQuery>,
   if (plan) {
     const slots: SlotsByDate = Object.fromEntries(plan.byDate);
     const caps = await readCaps(q);
-    const count = (v: Vertical) => slotsWithinCap(plan, v, today, caps[v]).made.length;
-    return { reels: count('reels'), carousels: count('carousels'), explainers: count('explainers'), last_few_days: count('last_few_days'), ai_events: count('ai_events'), field_notes: count('field_notes'), reel_ai_drama: count('reel_ai_drama'), lfdDays: [], slots };
+    const countOn = (v: Vertical, day: string) => slotsWithinCap(plan, v, day, caps[v]).made.length;
+    const count = (v: Vertical) => countOn(v, today);
+    // Each date's own counts (today … today + 21): a day ahead on the Content page shows that day's slots, not today's.
+    const QUOTA_TYPES: Vertical[] = ['reels', 'carousels', 'explainers', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama'];
+    const byDate = Object.fromEntries(Array.from({ length: 22 }, (_, i) => addDays(today, i)).map((d) => [d, Object.fromEntries(QUOTA_TYPES.map((v) => [v, countOn(v, d)]))]));
+    return { reels: count('reels'), carousels: count('carousels'), explainers: count('explainers'), last_few_days: count('last_few_days'), ai_events: count('ai_events'), field_notes: count('field_notes'), reel_ai_drama: count('reel_ai_drama'), lfdDays: [], slots, byDate };
   }
   const sql = (schema: string) => `SELECT value FROM ${schema}.settings WHERE key = 'posts_per_day'`;
   const safe = (p: Promise<{ rows: Array<{ value: unknown }> }>) => p.catch(() => ({ rows: [] as Array<{ value: unknown }> }));

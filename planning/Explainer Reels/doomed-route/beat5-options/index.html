@@ -1,0 +1,89 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beat 5 options</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b66;--line:#e3e2dc;--acc:#e2601c;--green:#1f8a3a}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0;padding:24px 16px}
+.wrap{max-width:1180px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}
+.lead{color:var(--mut);margin:0 0 20px;max-width:760px}
+.voice{border-left:3px solid var(--acc);padding:8px 12px;margin:0 0 24px;max-width:760px;background:#fff}
+.grid{display:flex;gap:28px;flex-wrap:wrap}
+.opt{width:330px}
+.opt h2{font-size:17px;margin:0 0 8px}
+.phone{color:#111;position:relative;width:330px;height:587px;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.phone img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card{position:absolute;left:28px;top:68px;width:274px;min-height:148px;background:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 3px 14px rgba(0,0,0,.12)}
+.card .term{font:800 22px/1.1 -apple-system,system-ui,sans-serif;letter-spacing:-.3px}
+.card .pos{display:inline-block;margin:4px 0 8px;padding:1px 7px;border-radius:9px;background:#dcefe0;color:var(--green);font:700 9px/1.6 sans-serif;letter-spacing:.8px}
+.card .body{font-size:12.5px;line-height:1.4;border-top:1px solid #eee;padding-top:7px}
+.card .body .dim{color:#aaa}
+.cap{position:absolute;left:20px;right:20px;font:800 19px/1.15 -apple-system,system-ui,sans-serif;color:#111;letter-spacing:-.2px}
+.capsmall{font-size:15px}
+.clean{position:absolute;inset:0;background:#efe9da}
+.pairs{position:absolute;left:16px;right:16px;top:190px;display:flex;flex-direction:column;gap:26px}
+.pair{display:flex;align-items:center;gap:8px}
+.tile{flex:1;background:#fff;border-radius:12px;padding:10px 6px 8px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tile svg{height:74px}
+.tile .lbl{font:700 11px/1.25 sans-serif;margin-top:4px}
+.arrow{color:var(--acc);font:900 22px sans-serif}
+.lit{outline:3px solid var(--acc);outline-offset:2px}
+.note{margin-top:10px;font-size:14px}
+.note b{display:block;margin-top:6px}
+.tag{display:inline-block;font:700 11px sans-serif;padding:2px 8px;border-radius:9px;background:#fde7da;color:#a3400e;margin-left:6px;vertical-align:2px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161614;--fg:#ecebe6;--mut:#9a9993;--line:#2e2d2a}:root:not([data-theme="light"]) .voice{background:#222}}
+</style></head><body><div class="wrap">
+<h1>Beat 5: three options</h1>
+<p class="lead">All three use the encryption reel's real beat 5 picture. Under the new rule, beat 5 no longer repeats the definition. It says which part of the scene is which part of the concept, then why. The voice is the same in all three; only what's on screen changes.</p>
+<div class="voice"><b>Beat 5 voice (new, same in all three):</b> “The padlock is the scrambling method: anyone can know it. The key is the secret. That's why encryption stays safe even when everyone knows the method.”<br><span style="color:var(--mut)">Beat 2 said earlier: “Encryption is scrambling data with a key, so only the right key can undo it.”</span></div>
+<div class="grid">
+
+<div class="opt">
+<h2>A · Card shows beat 2's definition</h2>
+<div class="phone">
+<img class="bg" src="bg.jpg" alt="">
+<div class="card"><div class="term">encryption</div><div class="pos">NOUN</div><div class="body">Encryption is scrambling data with a key, so only the right key can undo it.</div></div>
+<div class="cap capsmall" style="top:238px">The padlock is the scrambling method: anyone can know it.</div>
+</div>
+<div class="note">The card prints the definition (already heard in beat 2) all at once and holds it. The captions carry what the voice is saying.
+<b>Upside</b> The dictionary card stays as the reel's reward.
+<b>Downside</b> There are two texts on screen and the voice matches only one. The eye reads the card while the ear hears the link, so the link gets missed (Mayer's redundancy and split-attention effects).</div>
+</div>
+
+<div class="opt">
+<h2>B · Card types the new line as it's said</h2>
+<div class="phone">
+<img class="bg" src="bg.jpg" alt="">
+<div class="card"><div class="term">encryption</div><div class="pos">NOUN</div><div class="body">The padlock is the scrambling method: anyone can know it. The key is the <span class="dim">secret.</span></div></div>
+</div>
+<div class="note">Same card as today. It types the beat 5 line word by word, in sync with the voice.
+<b>Upside</b> One text, matched to the voice. The card look stays.
+<b>Downside</b> A dictionary entry that holds no definition looks like a mistake. And the link itself (padlock ↔ method) is only in words: the picture never pairs them.</div>
+</div>
+
+<div class="opt">
+<h2>C · No card: the picture pairs them</h2>
+<div class="phone">
+<div class="clean"></div>
+<div class="cap" style="top:46px">The padlock is the scrambling method: anyone can know it.</div>
+<div class="pairs">
+  <div class="pair lit">
+    <div class="tile"><svg viewBox="0 0 80 80"><path d="M24 36V26a16 16 0 0 1 32 0v10" fill="none" stroke="#7d9ccf" stroke-width="7"/><rect x="16" y="34" width="48" height="38" rx="7" fill="#6487bf"/><circle cx="40" cy="52" r="5" fill="#3d5a8a"/></svg><div class="lbl">store padlock<br>anyone can buy one</div></div>
+    <div class="arrow">→</div>
+    <div class="tile"><svg viewBox="0 0 80 80"><rect x="14" y="8" width="52" height="64" rx="5" fill="#fff" stroke="#ccc" stroke-width="2"/><path d="M22 22q4-4 8 0t8 0 8 0 8 0M22 34q4-4 8 0t8 0 8 0 8 0M22 46q4-4 8 0t8 0 8 0 8 0M22 58q4-4 8 0t8 0" fill="none" stroke="#888" stroke-width="3"/></svg><div class="lbl">scrambling method<br>public</div></div>
+  </div>
+  <div class="pair">
+    <div class="tile"><svg viewBox="0 0 80 80"><circle cx="26" cy="40" r="15" fill="none" stroke="#d29a2a" stroke-width="8"/><path d="M40 40h30M60 40v10M68 40v8" stroke="#d29a2a" stroke-width="8" fill="none"/></svg><div class="lbl">your key<br>only you two</div></div>
+    <div class="arrow">→</div>
+    <div class="tile"><svg viewBox="0 0 80 80"><rect x="24" y="6" width="32" height="64" rx="6" fill="#333"/><rect x="28" y="12" width="24" height="48" rx="2" fill="#f4f1e8"/><circle cx="34" cy="36" r="6" fill="none" stroke="#d29a2a" stroke-width="3"/><path d="M40 36h10" stroke="#d29a2a" stroke-width="3"/></svg><div class="lbl">the key<br>secret</div></div>
+  </div>
+</div>
+</div>
+<div class="note"><span class="tag" style="margin:0 0 4px">recommended</span><br>Captions at the top, like every other beat. The picture puts the scene's part beside the concept's part. Each pair lights up as the voice names it, so the link is seen as well as heard.
+<b>Upside</b> One text, matched to the voice. The picture shows the very thing beat 5 now teaches (Mayer's signaling).
+<b>Downside</b> The dictionary card is gone from the reel. The term was already shown in beat 2's captions and on the hand-off card.</div>
+</div>
+
+</div>
+<p class="lead" style="margin-top:28px">Mockups only. C's icons are placeholders for the reel's own drawn props.</p>
+</div></body></html>

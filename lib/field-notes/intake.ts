@@ -16,6 +16,7 @@ import type { IntakeItem, IntakeQuery, ScorecardId, ScoredStory } from '@/lib/in
 import type { HubQuery } from '@/lib/social-hub/db';
 
 import { canonicalSourceUrl, UNTRUSTED_MAX_CHARS, type TipCandidate } from './sources/candidate';
+import { FIELD_NOTES_SCORE } from './sources/questions';
 import { SOURCE_REGISTRY } from './sources/registry';
 import type { TipTags } from './sources/score';
 import { saveCandidateTip, storedSourceUrls, trimTips } from './store';
@@ -112,6 +113,11 @@ export type IntakeTipsFound = {
   belowPoolBar: number;
   /** Waiting tips expired by the pool cap (tip-pool.ts). */
   trimmed: number;
+  /**
+   * New stories whose stored score is from an older scorecard version: not saved, because selection only picks the
+   * current version (store.listSelectableTips). They stay in the intake and come in once the intake re-scores them.
+   */
+  oldScorecard: number;
 };
 
 /**
@@ -147,7 +153,11 @@ export async function saveIntakeTips(
   }
   const found = [...byUrl.values()].sort((a, b) => b.stored.score - a.stored.score);
   const already = await storedSourceUrls(q, found.map((f) => f.candidate.sourceUrl));
-  const fresh = found.filter((f) => !already.has(f.candidate.sourceUrl));
+  const unstored = found.filter((f) => !already.has(f.candidate.sourceUrl));
+  // Only the current scorecard version may take a pool place: selection never picks another (listSelectableTips), and
+  // the pool already ranks such a waiting tip 0 (listWaitingFoundTips). Health 2026-11-30: right after @4 went live, @3
+  // stories took 28 of the 30 places on their raw scores and every post stopped at no-tip.
+  const fresh = unstored.filter((f) => f.stored.version === FIELD_NOTES_SCORE.version);
   // The best-30 pool (tip-pool.ts): only what makes the cut is saved; a waiting tip it displaces expires after.
   const plan = await planStoredTipPool(q, fresh.map((f, i) => ({ key: i, score: f.stored.score })), pool);
   let added = 0;
@@ -156,5 +166,5 @@ export async function saveIntakeTips(
     if (await saveCandidateTip(q, f.candidate, f.stored.score, { ...f.stored.tags, questionSetVersion: f.stored.version })) added += 1;
   }
   const trimmed = await trimTips(q, plan.expire, POOL_TRIM_REASON);
-  return { source: 'intake', stories: stories.length, scored, unmapped, alreadyStored: already.size, added, belowPoolBar: fresh.length - plan.admit.length, trimmed };
+  return { source: 'intake', stories: stories.length, scored, unmapped, alreadyStored: already.size, added, belowPoolBar: fresh.length - plan.admit.length, trimmed, oldScorecard: unstored.length - fresh.length };
 }

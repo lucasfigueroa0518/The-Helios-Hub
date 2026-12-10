@@ -2,11 +2,13 @@ import type { ExplainersDb } from '@/lib/explainers/db';
 import { matchAssigned, nextSyllabusTopics, refillCount } from '@/lib/explainers/ideas/curriculum';
 import { evaluateTopic, topicRef, trimPool, type Evaluation } from '@/lib/explainers/ideas/evaluate';
 import { getTopic } from '@/lib/explainers/repository';
-import { IDEAS_PER_CALL, ideaUsd, type IdeaModel, type IdeaResponse } from '@/lib/explainers/ideas/generator';
+import { ANALOGY_WRITER_VERSION, IDEAS_PER_CALL, ideaUsd, type IdeaModel, type IdeaResponse } from '@/lib/explainers/ideas/generator';
 import { cycleRetryGate } from '@/lib/explainers/ideas/retry';
 import { readExplainersGate, type ExplainersGate } from '@/lib/explainers/ideas/gate';
 import { RecordingExplainersJevRunner } from '@/lib/explainers/jev/runner';
-import { cappedJevTransport, isRefillCapped, RefillBudget } from '@/lib/reels/refill-budget';
+import { cappedJevTransport, isRefillCapped, RefillBudget, RefillCappedError } from '@/lib/reels/refill-budget';
+import { FRONT_VERSION, ideaSystemV5, pickScene, writeLesson } from '@/lib/explainers/ideas/front/front-half';
+import { frontForTopic, mergeNotes, pricedCall } from '@/lib/explainers/ideas/front/intake';
 import { beginRefill, settleRefill, type TotalQuery } from '@/lib/content-type/refill-total';
 import { dbQuery } from '@/lib/db';
 import {
@@ -26,9 +28,13 @@ import { spineOf } from '@/lib/explainers/publish/items';
 import { fillCandidates, postsPerDay, requireApproval, scheduleJob, type ScheduleOutcome } from '@/lib/explainers/publish/schedule';
 import { loadSettings, loadThemeBrief } from '@/lib/explainers/settings';
 import type { JevTransport } from '@/lib/reels/jev/runner';
+import type { TopicRow } from '@/lib/explainers/types';
 import { quotaFromSlots } from '@/lib/social-hub/slots';
 import { consoleFillLog, dailyFillOrQuota, reportFill, type DailyFill, type FillLog } from '@/lib/social-hub/fill';
 import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
+import { canSupersede, itemGoneSql, madeIsGone, type MadeForDate } from '@/lib/social-hub/reopen';
+import { slotAheadOn } from '@/lib/social-hub/slots';
+import { jobDaySql } from '@/lib/explainers/lead';
 import { markPromoteUsed, readMoves, recordPromoteSkip, type MovesQuery } from '@/lib/social-hub/moves-store';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
 import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
@@ -325,6 +331,8 @@ async function refillPoolWithin(deps: IdeaCycleDeps, st: RunState, cycleId: stri
   if (next.skipped.length) {
     console.info(`[explainers] syllabus: passed over after repeated failed tries: ${next.skipped.map((t) => t.term).join(', ')}`);
   }
+  // The front half (2026-12-02, front/front-half.ts): a live idea model with the structured call runs it.
+  if (deps.ideaModel.structured) return refillWithFront(deps, st, cycleId, moves, archived, themeBrief, leftovers, next.topics, want, budget);
   let ideas: IdeaResponse['ideas'] = [];
   for (let at = 0; at < next.topics.length; at += IDEAS_PER_CALL) {
     // Each call is held to the refill cap: once it is reached, the rest of the shortfall waits for the next night.
@@ -397,6 +405,83 @@ async function refillPoolWithin(deps: IdeaCycleDeps, st: RunState, cycleId: stri
       if (!isRefillCapped(error)) throw error;
       break;
     }
+  }
+  await trimPool(db, settings.pool_size, heldTopicIds(moves));
+  return { added, evaluations };
+}
+
+/**
+ * The refill on the front half (promoted from the lab, 2026-12-02): per assigned topic, one at a time, the Lesson
+ * (idea writer v5, theme brief v7, lesson check) goes in as a topic; evaluateTopic dedupes and scores it as before,
+ * and one that makes the pool gets both writers, the checks and the best-of-9 pick (pickScene). Every Messages call is
+ * priced into cost_events under this cycle and held to the refill cap; every Jev call goes through the capped runner.
+ * One topic's failure is logged and the batch goes on; the cap ends the batch.
+ */
+async function refillWithFront(
+  deps: IdeaCycleDeps,
+  st: RunState,
+  cycleId: string,
+  moves: readonly IdeaAdjustment[],
+  archived: Awaited<ReturnType<typeof archivedTopics>>,
+  themeBrief: string,
+  leftovers: Awaited<ReturnType<typeof listUnscoredSyllabusIdeas>>,
+  assigned: ReturnType<typeof nextSyllabusTopics>['topics'],
+  want: number,
+  budget: RefillBudget,
+): Promise<RefillOutcome> {
+  const { db } = deps;
+  const { settings } = st;
+  const ideaSystem = ideaSystemV5(themeBrief);
+  const jev = new RecordingExplainersJevRunner(cappedJevTransport(deps.jevTransport, budget), db, { mode: settings.mode, ideaCycleId: cycleId });
+  // Every Messages call is priced into cost_events under this cycle and held to the refill cap.
+  const call = pricedCall(db, deps.ideaModel, { mode: settings.mode, ideaCycleId: cycleId }, async () => {
+    if (await budget.reached()) throw new RefillCappedError(budget.capUsd ?? 0);
+  });
+  const front = async (topic: TopicRow) => {
+    if (!topic.term || !topic.lesson_payload) return;
+    const { notes } = await pickScene({ call, jev }, { ...topic, term: topic.term, lesson_payload: topic.lesson_payload });
+    await mergeNotes(db, topic.id, notes);
+  };
+  const evalDeps = { db, jev, settings, themeBrief, now: deps.now, ideaModel: deps.ideaModel, ideaCycleId: cycleId, extraHistory: archived, front };
+  const added: TopicRow[] = [];
+  const evaluations: Evaluation[] = [];
+  const evaluate = async (topicId: string) => evaluations.push(await evaluateTopic(evalDeps, topicId));
+  const guard = async (what: string, work: () => Promise<unknown>): Promise<boolean> => {
+    try {
+      await work();
+      return true;
+    } catch (error) {
+      if (isRefillCapped(error)) return false;
+      console.error(`[explainers] front half: ${what} failed, the batch goes on: ${error instanceof Error ? error.message : String(error)}`);
+      return true;
+    }
+  };
+  let open = true;
+  for (const topic of leftovers) {
+    if (!open || (await budget.reached())) { open = false; break; }
+    open = await guard(`scoring ${JSON.stringify(topic.title)}`, () => evaluate(topic.id));
+  }
+  for (const topic of assigned) {
+    if (!open || (await budget.reached())) break;
+    open = await guard(`topic ${JSON.stringify(topic.term)}`, async () => {
+      const lesson = await writeLesson({ call, jev }, topic, ideaSystem);
+      const [row] = await addTopics(db, [{
+        title: lesson.topic_title,
+        scope: lesson.topic_scope,
+        term: topic.term,
+        origin: 'generated' as const,
+        bucket: lesson.bucket,
+        lessonPayload: lesson.payload,
+        lessonMap: lesson.map_position,
+      }]);
+      added.push(row);
+      await db.query('UPDATE explainers.topics SET idea_cycle_id = $1 WHERE id = $2', [cycleId, row.id]);
+      await mergeNotes(db, row.id, { lesson_v5: { lesson_check: lesson.lesson_check, ...(lesson.tried_payloads ? { tried_payloads: lesson.tried_payloads } : {}) } });
+      await evaluate(row.id);
+    });
+  }
+  if (assigned.length === 0) {
+    console.info(want === 0 ? '[explainers] pool: the target or more waiting; no new ideas tonight' : '[explainers] syllabus: every topic is taken; no ideas tonight');
   }
   await trimPool(db, settings.pool_size, heldTopicIds(moves));
   return { added, evaluations };
@@ -481,13 +566,43 @@ export async function refillIdeaPoolNow(deps: IdeaCycleDeps): Promise<Omit<IdeaC
 }
 
 /** One date's cycle: fill `day` once (lead > 0: a date made ahead; 0: today, a person's forced run). */
+/**
+ * What earlier nights made or placed for `day`: the night renders for it (auto jobs whose target day it is) and every
+ * render booked on it (a placed render keeps its own target date). Each with its job status and whether its spine item
+ * is archived or deleted.
+ */
+async function explainersMadeFor(db: ExplainersDb, day: string): Promise<MadeForDate[]> {
+  const { rows } = await db.query<{ job_status: string | null; gone: boolean }>(
+    `SELECT (SELECT j.status FROM explainers.jobs j WHERE j.id::text = m.ref) AS job_status,
+            ${itemGoneSql('explainers', 'm.ref')} AS gone
+       FROM (SELECT j.id::text AS ref FROM explainers.jobs j WHERE j.trigger = 'auto' AND ${jobDaySql('j')} = $1::date
+             UNION
+             SELECT ci.native_ref FROM social_hub.schedule s JOIN social_hub.content_items ci ON ci.id = s.content_item_id
+              WHERE s.vertical = 'explainers' AND s.ny_date = $1::date) m`,
+    [day],
+  );
+  return rows.map((r) => ({ jobStatus: r.job_status, gone: r.gone === true }));
+}
+
 async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead: number): Promise<IdeaCycleDateResult> {
   const { db } = deps;
   const { movesQ, settings } = st;
   const fillLog = deps.log ?? consoleFillLog;
   // A date an earlier night already filled (or is filling) is passed over quietly: lead time revisits the run day and
   // day+1 every night, and a fill line for them would be noise. The insert below stays the real guard.
-  if ((await db.query(`SELECT 1 FROM explainers.idea_cycles WHERE ny_date = $1::date AND status IN ('running', 'ok') LIMIT 1`, [day])).rows.length) {
+  // A date whose made render was archived or deleted (or failed) is made again (lib/social-hub/reopen.ts): the old
+  // cycle row is marked superseded and this run takes the date, under the same caps.
+  const supersede = await canSupersede(db, 'explainers', 'idea_cycles');
+  const prior = (await db.query<{ id: string; status: string }>(
+    `SELECT id::text AS id, status FROM explainers.idea_cycles
+      WHERE ny_date = $1::date AND status IN ('running', 'ok')${supersede ? ' AND superseded_at IS NULL' : ''}`,
+    [day],
+  )).rows;
+  // The old row is marked superseded only once this run is sure to take the date (just before its own row).
+  const reopen = prior.map((r) => r.id);
+  if (prior.length && (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await explainersMadeFor(db, day))
+      // Only while a slot of the date is still ahead: a day whose slots passed can't use a remake (a daytime restart).
+      || !(await slotAheadOn((t, p) => db.query(t, p) as never, 'explainers', day, deps.now ?? new Date())))) {
     return { status: 'skipped', reason: 'already_ran_today' };
   }
   // A failed read of the placements never stops the night: it fills the whole quota, as before the rule.
@@ -499,6 +614,8 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
     (error) => fillLog('fill_failed', { vertical: 'explainers', nyDate: day, error: error instanceof Error ? error.message : String(error) }),
     lead > 0 ? { lead } : {},
   );
+  // A reopened date whose quota is met after all (a person placed one) stays the earlier night's, quietly.
+  if (reopen.length && fill.making < 1) return { status: 'skipped', reason: 'already_ran_today' };
   reportFill(fill, fillLog, { dailyRenderCap: settings.daily_render_cap });
   if (fill.making < 1) return { status: 'skipped', reason: 'quota_filled', fill };
 
@@ -511,6 +628,10 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
   const gate = await cycleRetryGate(db, day, deps.now);
   if (!gate.run) return { status: 'skipped', reason: gate.reason };
 
+  if (reopen.length) {
+    await db.query(`UPDATE explainers.idea_cycles SET superseded_at = now() WHERE id = ANY($1::uuid[])`, [reopen]);
+    (deps.event ?? consoleEvent)('date_reopened', { vertical: 'explainers', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
+  }
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO explainers.idea_cycles (status, mode, ny_date, started_at)
      VALUES ('running', $1, $2::date, $3)
@@ -576,21 +697,30 @@ async function runCycleFor(deps: IdeaCycleDeps, st: RunState, day: string, lead:
         if (handMoved.has(ideaOfTopic(candidate.topicId))) await markPromoteUsed(movesQ, 'explainers', ideaOfTopic(candidate.topicId));
         continue;
       }
-      seats += 1;
+      // An unmade winner takes a seat only once its render starts (slot ring 2026-11-29 R2): over the render or spend
+      // cap, or refused, it leaves the seat open and the ring goes on, where a made render further down can take it.
       if (capped || renders.length >= renderCap) continue;
       await db.query(
         `UPDATE explainers.topics SET status = 'promoted', updated_at = now() WHERE id = $1`,
         [candidate.topicId],
       );
       best ??= candidate.topicId;
-      renders.push(candidate.topicId);
       const requested = await requestRender(db, { topicId: candidate.topicId, trigger: 'auto', settings, now: deps.now, ...(lead > 0 ? { targetDate: day } : {}) });
       render ??= requested;
-      if (!requested.ok) capped = true;
+      if (requested.ok) {
+        seats += 1;
+        renders.push(candidate.topicId);
+      } else {
+        st.event('night_request_refused', { vertical: 'explainers', nyDate: day, topicId: candidate.topicId, reason: requested.reason });
+        // Not started: back to the pool, so it competes again (fillCandidates reads 'pool' topics only).
+        await db.query(`UPDATE explainers.topics SET status = 'pool', updated_at = now() WHERE id = $1 AND status = 'promoted'`, [candidate.topicId]);
+        // A day's cap stops further renders tonight (made renders below can still take the open seats); any other
+        // refusal is this topic's alone, and the ring goes on to the next.
+        if (requested.reason === 'daily_render_cap' || requested.reason === 'daily_spend_cap') capped = true;
+      }
       if (handMoved.has(ideaOfTopic(candidate.topicId))) {
         if (requested.ok) await markPromoteUsed(movesQ, 'explainers', ideaOfTopic(candidate.topicId));
-        // A render that doesn't start caps the night, so no other topic is tried. That is transient: no skip is
-        // recorded, so the pin stays active for next night.
+        // A render that doesn't start is transient: no skip is recorded, so the pin stays active for next night.
         else console.info(`[explainers] ${candidate.topicId} not rendered tonight (${requested.reason.replace(/_/g, ' ')}); kept for next night`);
       }
     }
@@ -650,7 +780,8 @@ export async function addAndEvaluateTopics(
         ...topic,
         title: titles[i],
         scope: written.scopes[i],
-        term: written.terms[i],
+        // The person's own term when they gave one (2026-12-02); the scope writer's otherwise.
+        term: topic.term?.trim() || written.terms[i],
         bucket: frame?.bucket ?? null,
         lessonPayload: frame?.payload ?? null,
         lessonAltitude: frame?.altitude ?? null,
@@ -659,13 +790,32 @@ export async function addAndEvaluateTopics(
     }),
   );
   const jev = new RecordingExplainersJevRunner(deps.jevTransport, db, { mode: settings.mode });
+  // The front half (Lucas, 2026-12-02: hand-added ideas go through the new system too): a v5 Lesson on the person's
+  // term (its syllabus v4 entry, or an assignment built from what they entered), both writers, the checks and the
+  // best-of-9 pick, stored as the refill stores them. A failure is recorded on the topic, which stays in the pool.
+  const front = deps.ideaModel.structured ? handFront(db, deps.ideaModel, jev, settings.mode, themeBrief, deps.now) : undefined;
   const results: IntakeResult = [];
   for (const topic of added) {
-    const evaluation = await evaluateTopic({ db, jev, settings, themeBrief, now: deps.now, ideaModel: deps.ideaModel }, topic.id);
+    const evaluation = await evaluateTopic({ db, jev, settings, themeBrief, now: deps.now, ideaModel: deps.ideaModel, front }, topic.id);
     results.push({ topicId: topic.id, title: topic.title, scope: topic.scope!, evaluation });
   }
   await trimPool(db, settings.pool_size, heldTopicIds(await readPoolMoves(deps.moves ?? movesQuery(db))));
   return results;
+}
+
+/** The front half for a hand-added topic; a failure is stored where the old pass stored one (jev_notes.analogy.error). */
+function handFront(db: ExplainersDb, ideaModel: IdeaModel, jev: RecordingExplainersJevRunner, mode: Parameters<typeof pricedCall>[2]['mode'], themeBrief: string, now?: Date) {
+  const call = pricedCall(db, ideaModel, { mode });
+  return async (topic: TopicRow): Promise<void> => {
+    try {
+      const fresh = (await getTopic(db, topic.id)) ?? topic;
+      await frontForTopic({ db, call, jev, themeBrief }, fresh);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[explainers] front half: hand-added ${JSON.stringify(topic.title)} failed, the topic stays: ${message}`);
+      await mergeNotes(db, topic.id, { analogy: { version: ANALOGY_WRITER_VERSION, error: message, failed_at: (now ?? new Date()).toISOString(), front: FRONT_VERSION } });
+    }
+  };
 }
 
 /**

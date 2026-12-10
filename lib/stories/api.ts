@@ -154,7 +154,7 @@ const NY_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York',
  * same draw the worker makes (worker.ts step 3), so the Content page shows its
  * time at once. Only Live posts it. The returned set carries `approvalNote`:
  * when it posts, or why it won't (the window has passed: only Publish now posts
- * it; Paused: it stays in the Made tab; Approval: it holds its slot but posts
+ * it; Paused: it stays in the pool; Approval: it holds its slot but posts
  * only once Live).
  * The spine slot's source follows the set's trigger (spine.ts projectSet).
  */
@@ -175,7 +175,7 @@ export async function approve(db: Queryable, id: string, now = new Date()): Prom
       out = await scheduleSet(db, id, minute);
       approvalNote = postsToInstagram(state)
         ? `Approved. It posts at ${NY_TIME.format(minute)}.`
-        : `Approved. It holds its ${NY_TIME.format(minute)} slot, but nothing posts until this type is Live (its Settings tab). If the slot passes first, it goes back to the Made tab.`;
+        : `Approved. It holds its ${NY_TIME.format(minute)} slot, but nothing posts until this type is Live (its Settings tab). If the slot passes first, it goes back to the pool.`;
     }
   } catch {
     // The note and the minute are conveniences: the approval already happened, and the worker books an approved set within 15 seconds.
@@ -208,7 +208,7 @@ export async function regenerate(db: StoriesDb, id: string, by: string) {
 
 /**
  * Publish now: approve if needed, and post at the next minute (the worker is the clock). Refused unless the set's type
- * is Live (D16): only Live posts, and a minute booked otherwise would only go back to the Made tab (D17).
+ * is Live (D16): only Live posts, and a minute booked otherwise would only go back to the pool (D17).
  */
 export async function publishNow(db: Queryable, id: string, now = new Date()) {
   const got = await getSet(db, id);

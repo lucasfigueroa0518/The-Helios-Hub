@@ -103,6 +103,12 @@ const POLL_MS = 15_000;
 const INSIGHTS_EVERY_MS = 30 * 60_000;
 
 async function main(): Promise<void> {
+  // This process runs for days and does its image work in-process (Last Few Days, AI Events, Field Notes). libvips
+  // heap corruption killed it mid-run twice (11-25 malloc abort, 12-01 SIGSEGV): no operation cache and one libvips
+  // thread is the standard way to keep a long-lived sharp process stable.
+  const sharp = (await import('sharp')).default;
+  sharp.cache(false);
+  sharp.concurrency(1);
   const { calendarDateKey, nextRunAt } = await import('@/lib/instagram/clock');
   const cfg = await import('@/lib/social/overnight/config');
   const { socialQuery } = await import('@/lib/social/store');
@@ -134,7 +140,7 @@ async function main(): Promise<void> {
   // Every log line counts as progress for the content-run hang guard.
   tapProcessOutput();
   const { threeAmQueue } = await import('@/lib/lfd/clock');
-  const { isAiEventsDay, isFieldNotesDay, isLfdDay, slotPlan } = await import('@/lib/social-hub/slots');
+  const { isAiEventsDay, isFieldNotesDay, isLfdDay, slotAheadOn, slotPlan } = await import('@/lib/social-hub/slots');
   const { readSlotSource } = await import('@/lib/social-hub/slots/load');
   const { liveLfdDeps } = await import('@/lib/lfd/live');
   const { liveMemesForPost } = await import('@/lib/memes/lfd-post-live');
@@ -178,15 +184,24 @@ async function main(): Promise<void> {
     const reaped = await store.reapRunsAtStartup(lfdQuery).catch((error) => (log(`${name}_startup_reap_failed`, { error: errorText(error) }), 0));
     if (reaped) log(`${name}_startup_reaped`, { runs: reaped });
   }
+  // A crash mid-run (native sharp/libvips crashes killed the 11-25 and 12-01 Last Few Days runs) loses the day's post
+  // unless the run is tried again: queue it once more while today's Last Few Days slot is still ahead.
+  {
+    const today = calendarDateKey(new Date());
+    const retry = await lfdStore
+      .requeueCrashedRun(lfdQuery, today, () => slotAheadOn(lfdQuery, 'last_few_days', today, new Date()))
+      .catch((error) => (log('lfd_crash_retry_failed', { error: errorText(error) }), null));
+    if (retry) log('lfd_crash_retry_requested', { runId: retry, nyDate: today });
+  }
   // Carousel (social.runs) runs are this daemon's children too (CI-33).
   const carouselReaped = await runs.reapRunsAtStartup(query).catch((error) => (log('carousel_startup_reap_failed', { error: errorText(error) }), 0));
   if (carouselReaped) log('carousel_startup_reaped', { runs: carouselReaped });
   /**
-   * Targeted Revisions: the live Haiku call behind the interpreter. Its system block arrives
-   * already cached (lib/revisions/interpret.ts, cachedSystemText); the client is made on first use.
+   * Targeted Revisions: the live Sonnet call behind the revisions editor. Its system block arrives
+   * already cached (lib/revisions/editor.ts, cachedSystemText); the client is made on first use.
    */
   let revisionsClient: ReturnType<typeof newAnthropic> | null = null;
-  const reviseComplete: import('@/lib/revisions/interpret').Complete = async (req) => {
+  const reviseComplete: import('@/lib/revisions/editor').Complete = async (req) => {
     revisionsClient ??= newAnthropic();
     const res = await revisionsClient.messages.create({ model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages });
     const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');

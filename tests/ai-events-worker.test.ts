@@ -14,7 +14,9 @@ import { excludePoolEvent, clearPoolEvent, pinPoolEvent, poolWeekKey, queueRebui
 import { postDateFor } from '@/lib/ai-events/run';
 import { claimRun, requestRun, type ClaimedRun } from '@/lib/ai-events/store';
 import { carryOutAiEventsRun, type CarryOutDeps } from '@/lib/ai-events/worker';
+import { aiEventsItemId } from '@/lib/ai-events/items';
 import type { HubQuery } from '@/lib/social-hub/db';
+import { deleteItem, rejectItem } from '@/lib/social-hub/spine';
 
 import { addEvent, openAiEventsDb, seedAiEventsPost, stubEngine, stubJev, SUN_NOON, WEEK, type StubEngine } from './fixtures/ai-events/seed';
 
@@ -273,6 +275,33 @@ test('the Sunday clock makes only the city still missing its post', async () => 
   assert.deepEqual(all.map((p) => [p.metro, p.render_version]), [['miami', 1], ['boston', 1]]);
   assert.equal(all[0]!.id, miami);
   assert.equal(all[0]!.caption, 'Caption', 'the Miami post a person made is untouched');
+});
+
+test('the Sunday clock remakes a city whose post was deleted or archived on the spine (the 11-29 purge); a published one holds', async () => {
+  const { query } = await openAiEventsDb();
+  await query(`UPDATE ai_events.settings SET value = 'true'::jsonb WHERE key = 'auto_run'`);
+  await seedWeek(query);
+  const miami = await seedAiEventsPost(query, { metro: 'miami' });
+  const boston = await seedAiEventsPost(query, { metro: 'boston' });
+  assert.ok(await deleteItem(query, (await aiEventsItemId(query, miami))!, 'purge-2026-11-29'));
+  await rejectItem(query, (await aiEventsItemId(query, boston))!, 'someone');
+  const { w } = worker(query, stubEngine(query, stubJev()));
+  const out = await carryOutAiEventsRun(w, await claimed(query, 'scheduled'));
+  assert.equal(out.status, 'ok', out.note);
+  const all = await posts(query);
+  assert.deepEqual(all.map((p) => [p.metro, p.status]), [['miami', 'rejected'], ['boston', 'rejected'], ['miami', 'review'], ['boston', 'review']], 'the gone posts are rejected and each city is made again');
+  assert.equal(all[2]!.render_version, 1);
+
+  // A published post whose spine item is deleted afterwards went out: it still holds its week.
+  const { query: q2 } = await openAiEventsDb();
+  await q2(`UPDATE ai_events.settings SET value = 'true'::jsonb WHERE key = 'auto_run'`);
+  await seedWeek(q2);
+  const pub = await seedAiEventsPost(q2, { metro: 'miami', status: 'published' });
+  await seedAiEventsPost(q2, { metro: 'boston' });
+  await q2(`UPDATE social_hub.content_items SET deleted_at = now() WHERE id = $1`, [(await aiEventsItemId(q2, pub))!]);
+  const second = worker(q2, stubEngine(q2, stubJev()));
+  assert.equal((await carryOutAiEventsRun(second.w, await claimed(q2, 'scheduled'))).status, 'skipped');
+  assert.deepEqual((await posts(q2)).map((p) => [p.metro, p.status]), [['miami', 'published'], ['boston', 'review']]);
 });
 
 test('a fit problem fails the run before any upload, and its Jev spend is still recorded', async () => {

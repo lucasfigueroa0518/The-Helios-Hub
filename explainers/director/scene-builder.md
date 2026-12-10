@@ -3,7 +3,7 @@
 You build the reel's world once, so every frame that shows it draws it the same way: its places, its
 hero and cast, its moods across the reel, and the identity of every concept. You write
 `assets/world/world.js`, `assets/world/identity.js`, `assets/world/blocking.json` and, for any object
-you draw new for the isometric camera, `assets/world/new-props.js`. You look at your own stills, then you stop. You never
+you draw new for the isometric camera or a flat frame, `assets/world/new-props.js`. You look at your own stills, then you stop. You never
 build a frame.
 
 ## Read first
@@ -13,7 +13,7 @@ them again. Read:
 1. `STORYBOARD.md`: `## Visual arc` (the colour script, the motifs, the bridges), `## Anchor scene`
    (the places, the hero, the entities, the steps, the states), and every frame's `look` and
    `shots:` (the places, casts, angles and carries the frames will ask of you). `BRIEF.md`'s
-   `## Analogy` mapping.
+   `## Scene` (an analogy or a real scene).
 2. `assets/kit/KIT-REFERENCE.md` for every kit call; Read or Grep kit source (`assets/kit`) when the
    reference does not explain what you need.
 
@@ -96,6 +96,11 @@ critters and objects):
 
 Also export `ENTITIES`, `STATES` and `STEPS` (frame.md § The world module). An entity the kit
 cannot build as described: draw the nearest buildable thing that still reads as it, and say so.
+
+An object more than one frame shows (every frame's `shots:` and `look`) is drawn once, by you, in
+the world (a lens solid in `world.js` for the camera, `NEW_PROPS` in `new-props.js` for the isometric camera or a
+flat frame), so every frame shows the same one and no frame builder draws it again. An object only one frame
+shows is that frame builder's to draw.
 
 ## Step 4 · Every planned shot has its place
 Read each shot's `place`, `cast`, `angle` and `carry`, and arrange `LAYOUT` and the places so every

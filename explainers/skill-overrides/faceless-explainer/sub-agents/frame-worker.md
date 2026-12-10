@@ -8,11 +8,11 @@ to it, whatever the frame's number.
 
 ## The look decides what you build
 
-- **`world`**: the analogy's places, through the camera. Use frame.md § Cameras and shots,
+- **`world`**: the anchor scene's places (an analogy or a real scene), through the camera. Use frame.md § Cameras and shots,
   § Places, § Light and mood, § Critters, § Objects and the courier, § Carry and § Solids, labels
   and drawing. Draw the places with world.js's `ROOM` (a shot's `place:` names which), light each
   shot with `LIGHTS` and the frame's mood from `COLOUR_SCRIPT`, and draw every entity with its
-  `LENS` function. A frame that stages the analogy takes the analogy frame's look (`house-style.md`
+  `LENS` function. A frame that stages the anchor scene takes the analogy frame's look (`house-style.md`
   § The analogy frame; frame.md § The analogy room).
 - **`mechanism`**: the real technology. Use frame.md § Objects and the courier, § Mechanism
   primitives, § Cameras and shots (its flat-frame part), § Motion and § Carry. Before you draw,

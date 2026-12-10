@@ -20,7 +20,7 @@ import { verticalInfo } from '@/lib/social-hub/verticals';
  * Pure display: the writes (Run now, Make it, the Settings tab) arrive from outside the read-only hub code, as
  * `headerActions`, `make` and `settings`.
  */
-export function TypeHub({ model, title, headerActions, progress, nav, make, generate, pool, readOnly = false, postExtras, ideaExtras, settings, initialTab }: {
+export function TypeHub({ model, title, headerActions, progress, nav, make, generate, pool, readOnly = false, postExtras, ideaExtras, settings, initialTab, fullPostBase = '/social' }: {
   model: TypeHubModel;
   title: string;
   headerActions?: ReactNode;
@@ -39,10 +39,12 @@ export function TypeHub({ model, title, headerActions, progress, nav, make, gene
   postExtras?: (post: HubPost) => ReactNode;
   /** A type's own controls in the idea panel (Text on Screen). */
   ideaExtras?: (idea: HubIdea) => ReactNode;
-  /** The pool's Settings tab (SettingsTab), built by the type page because it writes (D8, D9). None: Ideas | Made. */
+  /** The pool's Settings tab (SettingsTab), built by the type page because it writes (D8, D9). None: Pool only. */
   settings?: ReactNode;
   /** The pool tab shown first (`?tab=settings`). */
-  initialTab?: PoolTab;
+  initialTab?: PoolTab | 'ideas' | 'made';
+  /** Where "Open the full post" goes: the hub (live) or its preview mirror. */
+  fullPostBase?: string;
 }) {
   const info = verticalInfo(model.vertical);
   const config = TYPE_CONFIG[model.vertical];
@@ -64,6 +66,8 @@ export function TypeHub({ model, title, headerActions, progress, nav, make, gene
         </header>
         <PoolScreen
           model={model}
+          fullPostBase={fullPostBase}
+          fromPath={info.href}
           data={pool}
           readOnly={readOnly}
           make={make}

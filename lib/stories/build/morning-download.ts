@@ -10,11 +10,14 @@
  *              (lib/stories/md-development.ts), which the writer reads as we_already_said
  *   outlets    intake mode: the big direct-feed outlets carrying each story in the last 24 h (lib/intake/outlets.ts),
  *              shown to the shortlist with the story's own outlets
- *   shortlist  lib/news-ranker/shortlist: one Jev R8 call per story, best first; the top SHORTLIST_TOP go on
+ *   shortlist  lib/news-ranker/shortlist: one Jev R8 call per story, best first; the top SHORTLIST_TOP go on.
+ *              Pinned stories (slotting 2026-11-29 R6) skip the cut and go on first, in the order pinned
  *   spin-offs  lib/news-ranker/repeats (SAME_EVENT): a top story that is a different article about a story we ran
  *              goes through the development test above and stays out unless it is a real new development
  *   rerank     lib/news-ranker/rerank (news-rerank@1, Opus): grades, duplicates, crowds, top tier, the editor's angle;
- *              the window label is the New York date
+ *              the window label is the New York date. A pinned story is graded (the writer needs its angle) but the
+ *              rerank neither moves nor cuts it: pins stay ahead in pin order, are never a duplicate or crowded out,
+ *              and post ahead of the walk (R6)
  *   cleanup    lib/news-ranker/posts: duplicates and crowds out (their URLs feed the photo finder); the first
  *              CHECK_DEPTH are checked for media
  *   media      per checked story in parallel: lib/news-photos findStoryPhoto (the carousel's own photo, S-29, joins
@@ -195,6 +198,15 @@ export function frameCopy(headline: string, body: string): string {
   return `${/[.!?]["”’)]?$/.test(h) ? h : `${h}.`} ${body.trim()}`.trim();
 }
 
+/**
+ * A story's place among the pins (slotting 2026-11-29 R6): the index of its key, or of any intake member's key (a merged
+ * intake story is pinned when any of its sides is), in the pin order; Infinity when it is not pinned.
+ */
+export function pinRanker(pins: readonly string[]): (c: Pick<StoryCandidate, 'key' | 'intake'>) => number {
+  const at = new Map(pins.map((k, i) => [k, i]));
+  return (c) => Math.min(...[c.key, ...(c.intake?.memberKeys ?? [])].map((k) => at.get(k) ?? Infinity));
+}
+
 export async function buildMorningDownload(deps: BuildDeps, sources?: Sources): Promise<BuildResult> {
   const news: NewsChainDeps | undefined = deps.news;
   const pooled = deps.pool;
@@ -267,14 +279,21 @@ export async function buildMorningDownload(deps: BuildDeps, sources?: Sources): 
   // Shortlist (Jev R8) → rerank (Opus) over the top SHORTLIST_TOP.
   const sl = await shortlist(chain, { jev: news.jevAsk, component: 'md-shortlist' });
   await cost('jev', SHORTLIST_ID, sl.costUsd);
-  log.push(`shortlist: ${sl.ranked.length} of ${chain.length} scored; top ${Math.min(SHORTLIST_TOP, sl.ranked.length)} to the rerank`);
   const shortScore = new Map(sl.ranked.map((s) => [s.id, s]));
+  // Pins (R6): ahead of the shortlist's order and never cut by it; a pin whose Jev call failed goes on unscored.
+  const pinRank = pinRanker(deps.pool?.pins ?? []);
+  const pinOf = (id: string) => pinRank(byId.get(id)!);
+  const isPin = (id: string) => pinOf(id) !== Infinity;
+  const byPin = <T extends { id: string }>(a: T, b: T) => pinOf(a.id) - pinOf(b.id);
+  const pinnedShort = chain.filter((s) => isPin(s.id)).sort(byPin).map((s) => shortScore.get(s.id) ?? { ...s, cool: 0, value: 0, final: 0 });
+  const shortTop = [...pinnedShort, ...sl.ranked.filter((s) => !isPin(s.id))].slice(0, Math.max(SHORTLIST_TOP, pinnedShort.length));
+  log.push(`shortlist: ${sl.ranked.length} of ${chain.length} scored; top ${shortTop.length} to the rerank${pinnedShort.length ? ` (${pinnedShort.length} pinned)` : ''}`);
 
   // Spin-offs: a different article about a story we ran. SAME_EVENT on the shortlist's top (pairs sharing a name) against
   // the latest of each story we said with a headline; a hit goes through the development test and stays out unless it
   // is a real new development.
   const latestSaid = [...new Map([...said].sort((a, b) => a.postedAt.getTime() - b.postedAt.getTime()).map((s) => [s.storyId ?? s.key, s])).values()].filter((s) => s.headline);
-  const unsaid = sl.ranked.slice(0, SHORTLIST_TOP).filter((s) => { const c = byId.get(s.id)!; return !returning.has(c.key) && !saidAbout(c, said); });
+  const unsaid = shortTop.filter((s) => { const c = byId.get(s.id)!; return !returning.has(c.key) && !saidAbout(c, said); });
   const spin = await findSpinOffs(unsaid.map((s) => ({ id: s.id, headline: s.headline, text: s.text })), latestSaid, { jev: news.jevAsk, component: 'md-spin-off' });
   await cost('jev', 'md-spin-off', spin.costUsd);
   const spunOut = new Set<string>();
@@ -292,12 +311,16 @@ export async function buildMorningDownload(deps: BuildDeps, sources?: Sources): 
     log.push(`develop: "${c.headline.slice(0, 60)}" back (spin-off, new_event ${v.newEvent.toFixed(2)}, ${v.articles.length} new article(s))`);
   }
   // A spin-off that is back reads its new articles first, as any returning story does.
-  const top = sl.ranked.slice(0, SHORTLIST_TOP).filter((s) => !spunOut.has(s.id))
+  const top = shortTop.filter((s) => !spunOut.has(s.id))
     .map((s) => (spin.hits.has(s.id) ? { ...s, text: textOf(byId.get(s.id)!, returning).slice(0, BODY_CHARS) } : s));
   const rr = await rerank(top, { create: news.create, windowLabel: deps.nyDate });
   await cost('anthropic', RERANK_ID, rr.costUsd, RERANK_MODEL);
-  const graded = new Map(rr.graded.map((g) => [g.id, g]));
-  const { kept, merged } = cleanup(rr.graded);
+  // Pins (R6): ahead of the rerank's order in pin order, never a duplicate, never crowded out.
+  const ranked = [...rr.graded.filter((g) => isPin(g.id)).sort(byPin).map((g) => ({ ...g, grade: { ...g.grade, duplicate_of: null } })), ...rr.graded.filter((g) => !isPin(g.id))];
+  const graded = new Map(ranked.map((g) => [g.id, g]));
+  const cleaned = cleanup(ranked);
+  const merged = cleaned.merged;
+  const kept = [...ranked.filter((g) => isPin(g.id)), ...cleaned.kept.filter((g) => !isPin(g.id))];
   const window = checkWindow(kept);
   log.push(`rerank: ${rr.graded.length} graded, ${kept.length} after cleanup; checked ${window.map((g) => `${g.id}${g.grade.top_tier ? '*' : ''}`).join(' ')}`);
 
@@ -340,7 +363,15 @@ export async function buildMorningDownload(deps: BuildDeps, sources?: Sources): 
     picked.add(r.pick.src);
   }
   const verdict = (id: string) => mdVerdict({ video: videos.get(id)?.tier ?? 'none', photo: photoOf.get(id)?.pick?.tier ?? 'none' });
-  const postIds = choosePosts(kept, verdict, { min: MIN_STORIES, max: MAX_STORIES });
+  // Pins in the check window post first (R6); the walk (top-tier stop, media) decides the rest of the day.
+  // The same media check as every story: a pin posts ahead only with a usable photo or video. A media-less pin drops
+  // like any other media-less story; only the under-MIN_STORIES fill (WC5) can take it, ahead of the walk's stories.
+  const withMedia = window.filter((g) => isPin(g.id) && verdict(g.id) !== 'none').slice(0, MAX_STORIES).map((g) => g.id);
+  const walked = choosePosts(window.filter((g) => !isPin(g.id)), verdict, { min: Math.max(0, MIN_STORIES - withMedia.length), max: MAX_STORIES - withMedia.length });
+  const short = Math.max(0, MIN_STORIES - withMedia.length - walked.length);
+  const filled = new Set(window.filter((g) => isPin(g.id) && verdict(g.id) === 'none').slice(0, short).map((g) => g.id));
+  const pinPosts = window.filter((g) => withMedia.includes(g.id) || filled.has(g.id)).map((g) => g.id); // pin order
+  const postIds = [...pinPosts, ...walked];
   log.push(`media: ${window.map((g) => `${g.id} ${verdict(g.id)}`).join(', ')}; posts ${postIds.join(' ') || 'none'}`);
   if (deps.video) log.push(`video: checked ${window.length}, golden ${[...videos.values()].filter((v) => v.tier === 'golden').length}, good ${[...videos.values()].filter((v) => v.tier === 'good').length}`);
 

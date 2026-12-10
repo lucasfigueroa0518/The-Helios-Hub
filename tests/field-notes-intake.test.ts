@@ -57,7 +57,7 @@ function member(o: { key: string; sourceId: string; headline: string; family?: I
   };
 }
 
-type StorySpec = { key: string; sourceId: string; headline: string; score?: number; want?: string };
+type StorySpec = { key: string; sourceId: string; headline: string; score?: number; want?: string; version?: string };
 
 /** Stories in intake.stories (+ a field-notes-score row when `score` is set), returned as listOrderStories would. */
 async function stories(q: HubQuery, specs: StorySpec[]): Promise<ScoredStory[]> {
@@ -67,7 +67,7 @@ async function stories(q: HubQuery, specs: StorySpec[]): Promise<ScoredStory[]> 
     const id = rows[0]!.id;
     if (s.score != null) {
       const result = { kind: 'field-notes-score', score: s.score, tags: { leaf: 'coding_agent_feature', want: s.want ?? 'faster', tier: 'middle', purposes: ['professional'], fresh: true }, answers: { about_ai: 1 } };
-      await q(`INSERT INTO intake.scores (story_id, scorecard, version, member_hash, answers, result) VALUES ($1::uuid, 'field-notes-score', 'field-notes-score@4', 'h', '{}'::jsonb, $2::jsonb)`, [id, JSON.stringify(result)]);
+      await q(`INSERT INTO intake.scores (story_id, scorecard, version, member_hash, answers, result) VALUES ($1::uuid, 'field-notes-score', $3, 'h', '{}'::jsonb, $2::jsonb)`, [id, JSON.stringify(result), s.version ?? 'field-notes-score@4']);
     }
     const m = { ...member(s), storyId: id };
     out.push({ id, representativeKey: s.key, headline: s.headline, firstSeenAt: NOW, lastJoinedAt: NOW, mergedInto: null, members: [m], scores: {}, eventDate: m.publishTime, yours: false });
@@ -279,4 +279,26 @@ test('intake refill tops the stored pool up to the target: the weakest waiting t
     assert.equal(by.get(url)?.status, 'expired', url);
     assert.equal(by.get(url)?.reject_reason, POOL_TRIM_REASON);
   }
+});
+
+test('a story the intake scored under an older scorecard never enters the pool (selection could never pick it), so it cannot push out a current-version tip', async () => {
+  // Health 2026-11-30 (no-tip): @4 went live while 1066 intake stories still held @3 scores. The refill ranked them by
+  // their raw @3 score, so 28 of the 30 pool places went to tips selection skips (score_version <> @4) and two were left.
+  const { query } = await db();
+  const tags = { leaf: 'coding_agent_feature', want: 'faster', tier: 'middle', purposes: [] as string[], fresh: true, questionSetVersion: 'field-notes-score@4' };
+  const current = await saveCandidateTip(query, { sourceUrl: 'https://docs.example.com/current', sourceKind: 'docs', sourceLabel: 'Old', publishedAt: null, item: {} as TipCandidate['item'], untrustedContent: `Current\n\n${BODY}` }, 0.5, tags as unknown as Parameters<typeof saveCandidateTip>[3]);
+  const list = await stories(query, [
+    { key: 'https://code.claude.com/docs/en/changelog#stale', sourceId: 'claude-app-release-notes', headline: 'Stale high', score: 0.95, version: 'field-notes-score@3' },
+    { key: 'https://code.claude.com/docs/en/changelog#fresh', sourceId: 'claude-app-release-notes', headline: 'Fresh mid', score: 0.6 },
+  ]);
+  const { deps } = intakeDeps('intake', async () => list);
+  const found = await saveIntakeTips(query, deps, NOW, undefined, { target: 2 });
+
+  assert.deepEqual({ added: found.added, oldScorecard: found.oldScorecard, trimmed: found.trimmed }, { added: 1, oldScorecard: 1, trimmed: 0 });
+  const rows = (await query<{ source_url: string; status: string }>(`SELECT source_url, status FROM field_notes.tips ORDER BY source_url`)).rows;
+  const by = new Map(rows.map((r) => [r.source_url, r.status]));
+  assert.ok(!by.has('https://code.claude.com/docs/en/changelog#stale'), 'an old-scorecard story is not saved, so the intake offers it again once re-scored');
+  assert.equal(by.get('https://code.claude.com/docs/en/changelog#fresh'), 'candidate');
+  assert.equal(by.get('https://docs.example.com/current'), 'candidate', 'the current-version tip keeps its place');
+  assert.ok(current);
 });

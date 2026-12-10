@@ -11,38 +11,68 @@ import type { RoaQuestionData, RoaRevealData, SubjectRect } from '@/lib/stories/
  * Everything level, all type inside the safe band.
  *
  *   question  the photo full-bleed, not dimmed, and "Real or AI?" in Classic text (R6). Nothing else.
- *   reveal    the same photo slightly dimmed; "REAL" in a white highlight box or "AI" in an orange one; one payoff
- *             (RA-26); the proof, small. No tells and no pen circle.
- *               prompt  AI: the prompt that made it, on a white card
- *               effort  effort gap large: what it took (real) or would have taken (AI), in a soft dark box
- *               camera  real, otherwise: the camera, its settings, when and where, on a white card
- *               origin  AI with no prompt to show, otherwise: what made it and where it came from (RA-27)
+ *   reveal    the same photo slightly dimmed; "REAL" in a white highlight box or "AI" in an orange one, at the top, with
+ *             the proof (the credit) small under it. Nothing else (Lucas 2026-12-01: the Story's job is to send people
+ *             to the game, so the prompt / effort / camera payoff is no longer drawn; the game's own reveal keeps it).
+ *             No tells and no pen circle.
+ *             a set's last reveal also carries the web game's call to action (`cta`, the "Challenge" design Lucas picked
+ *             2026-12-01) at the bottom, over a dark fade: "Think you'd get all 5?" in white boxes, the site's Real or AI?
+ *             mark (a blue REAL card and a sunset AI card) with the wordmark, and an orange pill with the CTA and Apple's 🔗
+ *             (an image of the glyph; the worker has no Apple emoji font). Code places it from the subject (ctaLayout): when the
+ *             space is short only the dare goes; the mark and the pill always stay (Lucas, 2026-12-09), over the
+ *             subject's lower edge if they must.
  *
  * Text never covers the subject (RA-28): with a `subject` (layout.ts), each stack carries `data-avoid` and the renderer
- * moves it into the empty space (lib/stories/render/avoid.ts). The question prefers the top, the reveal the bottom; the
- * reveal may split, its verdict above the subject and the rest below.
+ * moves it into the empty space (lib/stories/render/avoid.ts). The question and the verdict prefer the top, the call to
+ * action the bottom.
  *
  * Every element carries `data-el` (the tests count them). Every text leaf is `.tv-text` with `data-ink` (the contrast
  * check reads them). Text regions carry `data-fit-min` (the renderer's text fit) and `data-safe` (its safe-zone check).
  */
 export const QUESTION_LABEL = 'Real or AI?';
 export const VERDICT: Record<RoaRevealData['truth'], string> = { real: 'REAL', ai: 'AI' };
-/** The prompt card's heading (RA-26). */
-export const PROMPT_HEAD = 'The prompt';
 /** What each slide may show, in order. */
 export const QUESTION_ELEMENTS = ['photo', 'label'] as const;
-export const REVEAL_ELEMENTS = ['photo', 'verdict', 'line', 'card', 'proof'] as const;
+export const REVEAL_ELEMENTS = ['photo', 'verdict', 'proof', 'dare', 'brand', 'cta'] as const;
+/** The dare above the call to action (the "Challenge" design). */
+export const DARE = ['Think you’d', 'get all 5?'] as const;
 /** The reveal's dim: "slightly", so the photo still reads. */
 export const REVEAL_DIM = 0.3;
 /** The text column (the same gutters as AI Trivia), and the band it stays inside. */
 const GUTTER = 72;
 const BAND_TOP = SAFE_TOP + 12;
 const BAND_BOTTOM = FRAME_H - SAFE_BOTTOM - 12;
-/** The card's heading ink: grey on white, 6.7:1. */
-const HEAD_INK = '#5C5C5C';
+/**
+ * With the call to action, code places both stacks from the subject (no guessing in the renderer): heights are set a
+ * little high on purpose (a two-line proof, the dare on two lines) so the stacks can never meet.
+ */
+const PAD = 24;
+const GAP = 30;
+const VERDICT_H = 300;
+export const CTA_H = { full: 560, brand: 300 } as const;
+export type CtaFit = keyof typeof CTA_H;
+export type CtaLayout = { verdictTop: number; cta: CtaFit; ctaBottom: number };
+
+/**
+ * Where the verdict goes and how much of the call to action fits. The verdict sits at the top when there is room above
+ * the subject, else just below it; the CTA always sits at the bottom of the band, as much of it as the space left holds
+ * (the dare, the mark and the pill; else the mark and the pill). The mark and the pill always stay, even where that
+ * means sitting over the bottom of the subject: the reveal has already been seen. With no subject: verdict top, all of it.
+ */
+export function ctaLayout(subject: SubjectRect | undefined): CtaLayout {
+  const ctaBottom = FRAME_H - BAND_BOTTOM;
+  if (!subject) return { verdictTop: BAND_TOP, cta: 'full', ctaBottom };
+  const above = subject.top - PAD - BAND_TOP;
+  const below = BAND_BOTTOM - (subject.bottom + PAD);
+  const fit = (room: number): CtaFit => (room >= CTA_H.full ? 'full' : 'brand');
+  // Room above the subject for the verdict: it stays on top.
+  if (above >= VERDICT_H) return { verdictTop: BAND_TOP, cta: fit(below), ctaBottom };
+  if (below >= VERDICT_H + GAP + CTA_H.brand) return { verdictTop: subject.bottom + PAD, cta: fit(below - VERDICT_H - GAP), ctaBottom };
+  // No room anywhere (the intake check makes this rare): the verdict on top, the mark and the pill at the bottom.
+  return { verdictTop: BAND_TOP, cta: 'brand', ctaBottom };
+}
 
 export type RoaSlideData = RoaQuestionData | RoaRevealData;
-export type RoaCard = { head: string; rows: string[]; typed: boolean };
 
 /* ── The styles: roa.css, read once ─────────────────────────────── */
 
@@ -56,13 +86,6 @@ export function roaCss(): string {
 
 /* ── The slide ──────────────────────────────────────────────────── */
 
-/** The card a reveal shows (RA-26, RA-27): the prompt, the camera card (real) or the origin card (AI), when there is no effort line. */
-export function cardOf(data: RoaRevealData): RoaCard | null {
-  if (data.payoff === 'prompt') return data.prompt?.trim() ? { head: PROMPT_HEAD, rows: [data.prompt.trim()], typed: true } : null;
-  if (data.payoff === 'camera' || data.payoff === 'origin') return data.receipt?.rows.length ? { head: data.receipt.head, rows: data.receipt.rows, typed: false } : null;
-  return null;
-}
-
 function Photo({ data, dim }: { data: RoaSlideData; dim: number }) {
   const focus = data.photo.focus ?? { x: 0.5, y: 0.5 };
   const pos = `${Math.round(focus.x * 100)}% ${Math.round(focus.y * 100)}%`;
@@ -75,9 +98,9 @@ function Photo({ data, dim }: { data: RoaSlideData; dim: number }) {
 }
 
 /** The renderer's cue to keep this stack off the subject (RA-28); nothing when the subject is unknown. */
-function avoid(subject: SubjectRect | undefined, prefer: 'top' | 'bottom', split = false): Record<string, string> {
+function avoid(subject: SubjectRect | undefined, prefer: 'top' | 'bottom', split: boolean | string = false, band: [number, number] = [BAND_TOP, BAND_BOTTOM]): Record<string, string> {
   if (!subject) return {};
-  return { 'data-avoid': JSON.stringify(subject), 'data-band': `${BAND_TOP},${BAND_BOTTOM}`, 'data-prefer': prefer, ...(split ? { 'data-split': '' } : {}) };
+  return { 'data-avoid': JSON.stringify(subject), 'data-band': `${band[0]},${band[1]}`, 'data-prefer': prefer, ...(split !== false ? { 'data-split': split === true ? '' : split } : {}) };
 }
 
 function Question({ data }: { data: RoaQuestionData }) {
@@ -95,47 +118,61 @@ function Question({ data }: { data: RoaQuestionData }) {
   );
 }
 
-function Card({ card }: { card: RoaCard }) {
+/** The site's Real or AI? mark (FreeToolsPopup): a blue REAL card and a sunset AI card, tilted. Decoration only. */
+function Mark() {
   return (
-    <div className={`rs-card${card.typed ? ' rs-card--typed' : ''}`} data-el="card" data-safe="true" data-fit-min={26}>
-      <div className="rs-card-h tv-text" data-ink={HEAD_INK}>
-        {card.head}
-      </div>
-      {card.rows.map((r, i) => (
-        <div key={i} className={`rs-card-r tv-text${i === 0 && !card.typed ? ' rs-card-r--lead' : ''}`} data-ink="#000000">
-          {r}
-        </div>
-      ))}
-    </div>
+    <span className="rs-mark" aria-hidden="true">
+      <span className="rs-mcard rs-mcard--real"><b>REAL</b></span>
+      <span className="rs-mcard rs-mcard--ai"><b>AI</b></span>
+    </span>
   );
 }
 
+/** 🔗, Apple's own glyph: the renderer swaps it for the bundled image (emoji-1f517.png), as it does for homemade frames. */
+const LINK_EMOJI = '🔗';
+
 function Reveal({ data }: { data: RoaRevealData }) {
-  const card = cardOf(data);
-  const line = data.payoff === 'effort' ? data.line?.trim() : '';
+  const cta = data.cta?.trim();
+  const at = cta ? ctaLayout(data.subject) : null;
   return (
     <>
       <Photo data={data} dim={REVEAL_DIM} />
-      <div className="rs-stack rs-stack--bottom" style={{ bottom: FRAME_H - BAND_BOTTOM, left: GUTTER, right: GUTTER }} {...avoid(data.subject, 'bottom', true)}>
+      {cta ? <div className="rs-fade" data-decor="true" /> : null}
+      <div className="rs-stack" style={{ top: at ? at.verdictTop : BAND_TOP, left: GUTTER, right: GUTTER }} {...(at ? {} : avoid(data.subject, 'top'))}>
         <div className="tv-line rs-verdict" data-el="verdict" data-safe="true" data-fit-min={96}>
           <span className={`tv-hl ${data.truth === 'real' ? 'tv-box--white' : 'tv-box--orange'} tv-text`} data-ink={data.truth === 'real' ? '#000000' : '#FFFFFF'}>
             {VERDICT[data.truth]}
           </span>
         </div>
-        {line ? (
-          <div className="tv-line rs-line" data-el="line" data-safe="true" data-fit-min={40}>
-            <span className="tv-hl tv-box--soft tv-text" data-ink="#FFFFFF">
-              {line}
-            </span>
-          </div>
-        ) : null}
-        {card ? <Card card={card} /> : null}
         <div className="tv-line rs-proof" data-el="proof" data-safe="true" data-fit-min={26}>
           <span className="tv-hl tv-box--soft tv-text" data-ink="#FFFFFF">
             {data.proof}
           </span>
         </div>
       </div>
+      {cta && at ? (
+        <div className="rs-stack rs-stack--bottom rs-game" style={{ bottom: at.ctaBottom, left: GUTTER, right: GUTTER }}>
+          {at.cta === 'full' ? (
+            <div className="tv-line rs-dare" data-el="dare" data-safe="true" data-fit-min={56}>
+              <span className="tv-hl tv-box--white tv-text" data-ink="#000000">
+                {DARE[0]}
+                <br />
+                {DARE[1]}
+              </span>
+            </div>
+          ) : null}
+          <div className="rs-brand" data-el="brand" data-safe="true">
+            <Mark />
+            <span className="rs-word tv-text" data-ink="#FFFFFF">Real or <em>AI?</em></span>
+          </div>
+          <div className="tv-line rs-cta" data-el="cta" data-safe="true" data-fit-min={34}>
+            <span className="rs-pill tv-text" data-ink="#FFFFFF">
+              {cta}
+              <span className="rs-link">{LINK_EMOJI}</span>
+            </span>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

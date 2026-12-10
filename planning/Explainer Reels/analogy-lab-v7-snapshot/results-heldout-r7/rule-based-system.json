@@ -1,0 +1,241 @@
+{
+ "topic": {
+  "term": "rule-based system",
+  "title": "What is a rule-based system in AI?",
+  "scope": "Explain that a rule-based system makes decisions by following if-this-then-that rules written by people, and stop short of how systems that learn their own rules work.",
+  "payload": "A rule-based system decides by checking input against hand-written if-then rules, so it is predictable and easy to audit but only handles situations its authors thought of in advance.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Phone help line menu",
+   "explanation": "You call a help line and hear press one for bills, press two for orders. Someone wrote every choice ahead of time, so it always acts the same, but if your problem isn't listed, it can't help.",
+   "mapping": [
+    {
+     "analogy": "Your problem isn't on the menu, so the line can't help",
+     "concept": "The system fails on any situation its authors did not plan for"
+    },
+    {
+     "analogy": "Each choice written ahead of time",
+     "concept": "The hand-written if-then rules"
+    },
+    {
+     "analogy": "Pressing one always gets the same result",
+     "concept": "The system gives the same output for the same input, so it is predictable"
+    },
+    {
+     "analogy": "Which button you press",
+     "concept": "The input checked against the rules"
+    }
+   ],
+   "breaks": "The caller picks the rule by pressing a button, while a real rule-based system checks the input against its rules on its own.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.67,
+    "is_the_system": 0.04,
+    "real_names": 0.08,
+    "lost_opening": 0.25,
+    "loose_detail": 0.28,
+    "no_layer": 0.11,
+    "misread_word": 0.2,
+    "rows": [
+     0.17,
+     0.11,
+     0.16,
+     0.28
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ]
+  },
+  {
+   "name": "Self-checkout bag scale",
+   "explanation": "At self-checkout, the machine follows a rule someone wrote: if the bag's weight doesn't match the item you scanned, stop. It acts the same every time, but your own bag on the scale stops it too.",
+   "mapping": [
+    {
+     "analogy": "Your own bag on the scale stops it too",
+     "concept": "The system mishandles cases its authors did not think of"
+    },
+    {
+     "analogy": "If the weight doesn't match the scanned item, stop",
+     "concept": "A hand-written if-then rule"
+    },
+    {
+     "analogy": "The bag's weight and the scanned item",
+     "concept": "The input checked against the rules"
+    },
+    {
+     "analogy": "It acts the same every time",
+     "concept": "Predictable behavior that follows only the written rules"
+    }
+   ],
+   "breaks": "A real rule-based system usually checks many rules at once, while this scene shows only one.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.15,
+    "is_the_system": 0.07,
+    "real_names": 0.15,
+    "lost_opening": 0.24,
+    "loose_detail": 0.27,
+    "no_layer": 0.14,
+    "misread_word": 0.28,
+    "rows": [
+     0.18,
+     0.12,
+     0.08,
+     0.21
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Home thermostat",
+   "explanation": "A thermostat follows one rule someone set: if the room drops below sixty-eight, turn on the heat. You always know what it will do, but it heats away even when a window is wide open.",
+   "mapping": [
+    {
+     "analogy": "It keeps heating with the window open",
+     "concept": "The system cannot handle situations its rules never covered"
+    },
+    {
+     "analogy": "If below sixty-eight, turn on the heat",
+     "concept": "A hand-written if-then rule"
+    },
+    {
+     "analogy": "The room temperature",
+     "concept": "The input checked against the rules"
+    },
+    {
+     "analogy": "You always know what it will do",
+     "concept": "Predictable, easy-to-check decisions"
+    }
+   ],
+   "breaks": "A thermostat has a single rule, while a rule-based system in AI often has hundreds or thousands of rules working together.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.1,
+    "is_the_system": 0.04,
+    "real_names": 0.11,
+    "lost_opening": 0.27,
+    "loose_detail": 0.3,
+    "no_layer": 0.09,
+    "misread_word": 0.16,
+    "rows": [
+     0.12,
+     0.14,
+     0.08,
+     0.16
+    ]
+   },
+   "truth_fails": []
+  },
+  {
+   "name": "Email spam filter rule",
+   "explanation": "Your email app can follow a rule you write: if a message says free prize, move it to spam. It does exactly that every time, but a scam that says gift card lands in your inbox.",
+   "mapping": [
+    {
+     "analogy": "The gift card scam lands in your inbox",
+     "concept": "Situations the authors did not foresee get through the rules"
+    },
+    {
+     "analogy": "If a message says free prize, move it to spam",
+     "concept": "A hand-written if-then rule"
+    },
+    {
+     "analogy": "The incoming message",
+     "concept": "The input checked against the rules"
+    },
+    {
+     "analogy": "It does exactly that every time",
+     "concept": "Predictable decisions that follow only the written rules"
+    }
+   ],
+   "breaks": "Many real spam filters also learn from examples, but this rule only does what was typed in, which is the rule-based part alone.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.08,
+    "is_the_system": 0.61,
+    "real_names": 0.1,
+    "lost_opening": 0.34,
+    "loose_detail": 0.22,
+    "no_layer": 0.08,
+    "misread_word": 0.16,
+    "rows": [
+     0.11,
+     0.13,
+     0.06,
+     0.13
+    ]
+   },
+   "truth_fails": [
+    "is_the_system"
+   ]
+  },
+  {
+   "name": "Party door guest list",
+   "explanation": "A person at a party door checks each name against the host's list: if you're on it, you get in. Every choice is easy to explain, but a friend the host forgot to add gets turned away.",
+   "mapping": [
+    {
+     "analogy": "A forgotten friend gets turned away",
+     "concept": "The system fails on cases its authors did not plan for"
+    },
+    {
+     "analogy": "If you're on the list, you get in",
+     "concept": "A hand-written if-then rule"
+    },
+    {
+     "analogy": "Each guest's name",
+     "concept": "The input checked against the rules"
+    },
+    {
+     "analogy": "Every choice is easy to explain",
+     "concept": "Decisions are easy to check because each one points back to a written rule"
+    }
+   ],
+   "breaks": "A real person at the door could use common sense and phone the host, while a rule-based system can only follow what is written.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.09,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.26,
+    "loose_detail": 0.2,
+    "no_layer": 0.09,
+    "misread_word": 0.2,
+    "rows": [
+     0.14,
+     0.15,
+     0.08,
+     0.13
+    ]
+   },
+   "truth_fails": []
+  }
+ ],
+ "systems": {
+  "V7": {
+   "pick": "C2",
+   "ranking": [
+    "C2",
+    "C4",
+    "C3",
+    "C1",
+    "C5"
+   ],
+   "why": [
+    "Nearly every viewer has felt self-checkout halt because their own bag was on the scale. That shows a hand-written if-then rule running predictably and tripping on a case its authors never planned for. The thermostat is just as plain, but its open-window failure is something people picture rather than remember, and it lacks that sting of being blocked by a rule.",
+    "The spam filter rule is a real hand-written if-then rule that checks each incoming message by itself. The gift-card scam slipping past shows the exact limit: a rule only catches what its author thought to write down. The self-checkout scale is just as familiar, but the viewer only experiences its rule from outside and has to work out what the rule must be."
+   ]
+  }
+ }
+}

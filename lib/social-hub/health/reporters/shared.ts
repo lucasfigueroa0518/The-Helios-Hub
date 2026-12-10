@@ -4,6 +4,7 @@ import { reasonFor } from '@/lib/social-hub/health/reasons';
 import { weekdayIndex } from '@/lib/social-hub/health/time';
 import type { FailureEvent, FunnelStep, NightReport } from '@/lib/social-hub/health/types';
 import { leadDaysFor } from '@/lib/social-hub/lead';
+import { itemGoneSql } from '@/lib/social-hub/reopen';
 import type { StorySeries } from '@/lib/social-hub/slots/types';
 import { addDays } from '@/lib/social-hub/time';
 import type { Vertical } from '@/lib/social-hub/types';
@@ -40,7 +41,9 @@ export function quotaFor(posting: PostingState, night: string, slotDay?: string)
   const slotsOn = (day: string) => posting.nights?.find((d) => d.nyDate === day) ?? posting.schedule?.find((d) => d.nyDate === day);
   const cap = posting.cap ?? Number.POSITIVE_INFINITY;
   // SS-1/SS-24: a Stories-format type is days-based like the others (PostingState.series is always null now).
-  const day = quotaDay(night, posting.type as Vertical);
+  // `slotDay`: the date the night's run actually filled, when it says (a Stories-format type fills the earliest empty
+  // date of night..night+lead, not always night+lead).
+  const day = slotDay ?? quotaDay(night, posting.type as Vertical);
   const slots = slotsOn(day);
   if (slots) {
     if (posting.type === 'last_few_days') return Math.min(slots.count > 0 ? 1 : 0, cap);
@@ -120,8 +123,32 @@ export async function publishingFor(q: HubQuery, vertical: Vertical, night: stri
   return { scheduledYesterday: rows.length, postedYesterday: posted, retriedOk, failures, placedToday: count('user'), filledAutoToday: count('auto') };
 }
 
-/** Fills target/needed/ready/posted from the quota and publishing reads. */
-export function withPublishing(r: NightReport, posting: PostingState, p: Publishing, quotaDate?: string): NightReport {
+/**
+ * The native refs (of `verticals`) whose spine item is gone: deleted in the hub or rejected by a person
+ * (lib/social-hub/reopen.ts itemGoneSql). A gone post is not made and covers no slot. `q` reads social_hub.
+ */
+export async function goneRefs(q: HubQuery, verticals: string | readonly string[], refs: readonly string[]): Promise<Set<string>> {
+  if (!refs.length) return new Set();
+  const { rows } = await q<{ ref: string }>(
+    `SELECT r AS ref FROM unnest($1::text[]) AS r WHERE ${itemGoneSql(verticals, 'r')}`,
+    [refs],
+  );
+  return new Set(rows.map((x) => x.ref));
+}
+
+/** One warning per gone post, so the hover says why made fell short. */
+export function goneFailures(vertical: Vertical, night: string, items: ReadonlyArray<{ id: string; at: string; label: string; kind: string }>): FailureEvent[] {
+  return items.map((i) => ({
+    vertical, night, at: new Date(i.at).toISOString(), stage: 'review', reason: 'gone_in_hub', severity: 'warning' as const,
+    rawError: 'deleted or rejected in the Social Hub; it no longer counts as made', item: { kind: i.kind, id: i.id, label: i.label },
+  }));
+}
+
+/**
+ * Fills target/needed/ready/posted from the quota and publishing reads. `covered`: how many of the night's posts can
+ * still go out (alive, and approved or still in time for approval); default `made`.
+ */
+export function withPublishing(r: NightReport, posting: PostingState, p: Publishing, quotaDate?: string, covered?: number): NightReport {
   const quota = quotaFor(posting, r.night, quotaDate);
   // Due follows the GENERATE switch, not `live` (live only gates publishing).
   // `generate === null` (Stories) means each series carries its own switch,
@@ -133,7 +160,7 @@ export function withPublishing(r: NightReport, posting: PostingState, p: Publish
     due,
     needed: quota,
     target: Math.max(0, quota - p.placedToday),
-    ready: p.placedToday + Math.max(p.filledAutoToday, r.made),
+    ready: p.placedToday + Math.max(p.filledAutoToday, covered ?? r.made),
     scheduledYesterday: p.scheduledYesterday,
     postedYesterday: p.postedYesterday,
     retriedOk: p.retriedOk + r.retriedOk,

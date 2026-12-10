@@ -7,7 +7,8 @@
  * looks at the dates R … R+2 (lib/social-hub/lead.ts fillDates; R's 2:30 PM window is still ahead at
  * 2:00 AM) and queues one run for the EARLIEST of
  * them that is a Field Notes day (a calendar slot in template mode, Tuesday/Friday in legacy mode) and has
- * no Field Notes post yet (`filled`: a post made for it, or a booking on it). The run carries that date
+ * no Field Notes post yet (`filled`: a post made for it, or a booking on it; a made post whose own day passed unbooked
+ * competes in a later night's ring, lib/field-notes/made.ts). The run carries that date
  * (field_notes.runs.ny_date) and its post is stamped with it. In the steady state the run happens exactly 2
  * days before each Field Notes day (Sunday for Tuesday, Wednesday for Friday). The cutover night (D8) may
  * find R or R+1 unfilled too and makes the earliest first; another unfilled date in the window is made by

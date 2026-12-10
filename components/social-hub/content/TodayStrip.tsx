@@ -67,7 +67,7 @@ export function TodayStrip({ candidates, o, runs, now, misses = NO_MISSES, contr
         return c.post
           ? <Made key={c.post.id} post={c.post} o={o} now={now} run={ahead ? null : runOnMadeCard(c.post, run)} controls={controls} />
           : ahead
-            ? <Ahead key={c.idea?.id ?? `${c.vertical}:${c.series ?? i}`} c={c} day={day!} now={now} />
+            ? <Ahead key={c.idea?.id ?? `${c.vertical}:${c.series ?? i}`} c={c} day={day!} now={now} making={makingFor(c, day!, runs)} />
             : <Pending key={c.idea?.id ?? `${c.vertical}:${c.series ?? i}`} c={c} run={run} miss={missFor(c, misses, run)} controls={controls} />;
       })}
     </ul>
@@ -123,30 +123,40 @@ export function nightFor(c: QuotaCandidate, day: string): string {
   return addDays(day, -leadDaysFor(c.vertical, series));
 }
 
-/** A later day's empty slot: nothing to make from here; say which night makes it, or that its night has passed. */
-function Ahead({ c, day, now }: { c: QuotaCandidate; day: string; now: Date }) {
+/** A night render already being made for this later day (Explainers target_date, AI Drama night_date). */
+export function makingFor(c: QuotaCandidate, day: string, runs: AllProgress): ProgressItem | null {
+  if (c.vertical !== 'explainers' && c.vertical !== 'reel_ai_drama') return null;
+  return (runs[c.vertical] ?? []).find((r) => r.forDate?.slice(0, 10) === day && r.state !== 'failed') ?? null;
+}
+
+/**
+ * What a later day's empty slot says. A night run fills its own day through its lead days (lib/social-hub/lead.ts
+ * fillDates), so the LAST night that can make a day is that day's own (it runs after midnight, before the day's slots):
+ * a later day is never "not made" yet. Steady state: the night `lead` days before; once that night has passed, the
+ * next night (tonight) can still make it. A render already being made for the day says so.
+ */
+export function aheadLine(c: QuotaCandidate, day: string, now: Date, making: ProgressItem | null): string {
+  if (making) return making.state === 'running' ? 'Being made now.' : 'Queued to be made.';
   const night = nightFor(c, day);
   const today = nyDateOf(now)!;
-  const passed = night <= today;
-  const line = passed ? `${ranOn(night, now)} made nothing for this slot.` : `${runsOn(night, now)} makes it.`;
+  return night > today ? `${runsOn(night, now)} makes it.` : `${runsOn(addDays(today, 1), now)} can still make it.`;
+}
+
+/** A later day's empty slot: nothing to make from here; say which night makes it, or that it is being made. */
+function Ahead({ c, day, now, making }: { c: QuotaCandidate; day: string; now: Date; making: ProgressItem | null }) {
+  const line = aheadLine(c, day, now, making);
   const title = c.series ? `${c.series}: that day’s set` : 'Open slot';
   return (
     <li className="hx-card">
-      <GhostFrame vertical={c.vertical} state="idle" title={title} label={passed ? 'Not made' : undefined} />
+      <GhostFrame vertical={c.vertical} state={making ? 'making' : 'idle'} title={title} />
       <div className="hx-card__meta">
         <Mark vertical={c.vertical} />
         <span className="hx-card__time">{c.series ?? 'Open slot'}</span>
         <span className="hx-card__title">{title}</span>
-        <span className="hx-card__hint">{line}</span>
+        {making ? <RunChip run={making} /> : <span className="hx-card__hint">{line}</span>}
       </div>
     </li>
   );
-}
-
-/** A night run that already ran (runs start just after midnight on their date): "This morning’s run", "Yesterday’s run", "The Fri Nov 13 run". */
-function ranOn(night: string, now: Date): string {
-  const word = dayWord(night, now);
-  return word === 'Today' ? 'This morning’s run' : word === 'Yesterday' ? 'Yesterday’s run' : `The ${word} run`;
 }
 
 /** A night run still ahead: "Tonight’s run" (just after midnight), else "The run early on Tue Nov 17". */

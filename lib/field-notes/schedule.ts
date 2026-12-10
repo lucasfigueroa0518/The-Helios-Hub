@@ -33,7 +33,7 @@ import { POST_TIP_IDS_SQL } from './store';
 export const FIELD_NOTES_NOT_APPROVED_NOTE = 'Nobody approved this Field Notes post before its slot, so it was not posted.';
 export const FIELD_NOTES_REJECTED_NOTE = 'This Field Notes post was rejected, so it was not posted.';
 export const FIELD_NOTES_HARD_PUBLISH_NOTE = 'Hard published from the Social Hub (posted now, outside its slot).';
-export const FIELD_NOTES_APPROVED_OFF_NOTE = 'Approved. Field Notes is Paused, so it stays in the Made tab. Place it in a slot once it’s in Approval or Live (its Settings tab).';
+export const FIELD_NOTES_APPROVED_OFF_NOTE = 'Approved. Field Notes is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
 export const FIELD_NOTES_NO_WINDOW_NOTE = 'No Field Notes window is open in the next two weeks.';
 export const FIELD_NOTES_PUBLISHING_OFF_NOTE = 'Field Notes isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
 export const FIELD_NOTES_MISSED_NOTE = 'Missed its window; place it again to post.';
@@ -70,7 +70,8 @@ async function postDate(query: Query, postId: string): Promise<string | undefine
  * `throughDate` when given. The clock only makes posts for a Field Notes day with no post, so that day's
  * window is the one it takes; a post whose day is taken (or a person's Generate made on a day with no
  * window) takes the next open one. A post already on the clock keeps its slot. A person scheduling
- * (`user`) approves it.
+ * (`user`) approves it. `onDate` (the night's ring, made.ts, slot ring 2026-11-29 R3): book on that one day only
+ * (from and through it), whatever day the post was made for.
  */
 export async function scheduleFieldNotesPost(
   query: Query,
@@ -79,6 +80,7 @@ export async function scheduleFieldNotesPost(
   now = new Date(),
   throughDate?: string,
   rng: (count: number) => number = uniformIndex,
+  onDate?: string,
 ): Promise<ScheduleOutcome> {
   const itemId = await fieldNotesItemId(query, postId);
   if (!itemId) return { scheduled: false, note: 'The post is gone.' };
@@ -90,7 +92,8 @@ export async function scheduleFieldNotesPost(
     )).rows[0];
   const existing = await active();
   if (existing) return { scheduled: true, id: existing.id, publishAt: new Date(existing.publish_at).toISOString() };
-  const fromDate = await postDate(query, postId);
+  const fromDate = onDate ?? (await postDate(query, postId));
+  if (onDate) throughDate = onDate;
 
   // Template mode: the calendar's Field Notes slots. A failed slot read throws: it must not
   // silently book by the old rules (ruling P2).
@@ -120,7 +123,7 @@ export type FieldNotesApproveOutcome = ScheduleOutcome | { scheduled: false; app
 
 /**
  * A person approves a post. The tip is approved with it. In Approval or Live (holdsSlots, contract §4.3) it is
- * booked in the earliest open window; only Live posts it. Paused: it is approved and stays in the Made tab (D17).
+ * booked in the earliest open window; only Live posts it. Paused: it is approved and stays in the pool (D17).
  */
 export async function approveFieldNotesPost(query: Query, postId: string, now = new Date(), by: string | null = null): Promise<FieldNotesApproveOutcome> {
   const itemId = await fieldNotesItemId(query, postId);

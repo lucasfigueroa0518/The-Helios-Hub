@@ -35,7 +35,7 @@ const FIELDS = `Fields. These limits are required; a question that breaks one is
 - No exclamation marks and no emoji in any field.
 - Write no series name, no tap line and no call to action: the renderer adds the fixed copy.`;
 
-const SCORING = `Scorecard. Score each question on tests 1 to 4, the same questions a separate reviewer answers. Each score is the probability, from 0 to 1, that the honest answer is yes. Score as a strict reader would, not as the question's author.
+const SCORING = `Scorecard. Score each question on tests 1 to 5, the same questions a separate reviewer answers. Each score is the probability, from 0 to 1, that the honest answer is yes. Score as a strict reader would, not as the question's author.
 ${SCORECARD_TEXT}`;
 
 const VOICE = 'Voice: casual, plain and specific while staying professional. No hype words, no em dashes. Apply the humanizer guide below to the question, the options and the answer line.';
@@ -47,7 +47,7 @@ const question = obj({
   correct: letter,
   answer_line: { type: 'string' },
   sources: { type: 'array', items: { type: 'string' } },
-  score: obj({ clear: { type: 'number' }, real_guess: { type: 'number' }, point: { type: 'number' }, worth_knowing: { type: 'number' } }),
+  score: obj({ clear: { type: 'number' }, real_guess: { type: 'number' }, point: { type: 'number' }, worth_knowing: { type: 'number' }, anyone: { type: 'number' } }),
 });
 const submitTrivia = {
   name: 'submit_trivia',
@@ -63,12 +63,12 @@ const submitTriviaWrite = {
 /* ── trivia-write@6: the count of questions the material asks for, each in its own open cell ── */
 
 export const TRIVIA_WRITE = {
-  id: 'trivia-write@6',
+  id: 'trivia-write@7',
   system: `${FORMAT} You write its questions.
 
 Who plays. ${TRIVIA_AUDIENCE}
 
-Your task: write the number of multiple-choice questions about AI the material asks for (count), for this viewer. Across them, vary the theme, the kind of fact and the shape of the question.
+Your task: write the number of multiple-choice trivia questions the material asks for (count), for this viewer: mainstream questions anyone can enjoy, loosely anchored in AI and technology. Across them, vary the theme, the kind of fact and the shape of the question.
 
 ${QUALITY_TEXT}
 

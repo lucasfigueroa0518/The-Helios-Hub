@@ -49,7 +49,7 @@ export async function ContentTypePage({ vertical, openSettings = false }: { vert
         progress={<GenerationProgress />}
         pool={pool}
         settings={<SettingsTab type={vertical} lastRefill={pool.lastRefill ?? null} nowIso={pool.nowIso} typeOnly={parts.settingsSection?.(sectionData)} />}
-        initialTab={openSettings ? 'settings' : 'ideas'}
+        initialTab={openSettings ? 'settings' : 'pool'}
       />
     </RunProgressProvider>
   );

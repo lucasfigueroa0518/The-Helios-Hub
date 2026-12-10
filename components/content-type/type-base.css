@@ -637,6 +637,7 @@ p.sh-subtle { max-width: 75ch; }
 .pl-band span { font-weight: 400; color: var(--pl-muted); font-size: 12px; }
 .pl-band--up { background: var(--pl-orange-soft); }
 .pl-band--later { border-top: 1px solid var(--pl-hair); }
+.pl-list--review { border-bottom: 1px solid var(--pl-hair); }
 .pl-band__live { width: 8px; height: 8px; border-radius: 50%; background: var(--pl-orange); align-self: center; flex: none; animation: pl-beat 2s ease-in-out infinite; }
 @keyframes pl-beat { 50% { box-shadow: 0 0 0 4px rgba(255, 94, 26, 0.18); } }
 .pl-list { list-style: none; margin: 0; padding: 0; }
@@ -668,6 +669,13 @@ p.sh-subtle { max-width: 75ch; }
 .pl-row__make-gap { width: 86px; flex: none; }
 /* Made row */
 .pl-row--made { grid-template-columns: 40px minmax(0, 1fr) 136px auto; }
+/* Made mark (one pool, R7): the made post's thumbnail and state badge, in the row's badge column */
+.pl-mark { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; }
+.pl-mark .pl-thumb { width: 22px; height: 30px; }
+.pl-mark .pl-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pl-mark--btn { cursor: pointer; border-radius: var(--pl-r-sm); }
+.pl-mark--btn:hover .pl-badge { border-color: var(--pl-orange); color: var(--pl-orange-ink); }
+.pl-mark--btn:focus-visible { outline: 2px solid var(--pl-orange); outline-offset: 2px; }
 /* Badges */
 .pl-badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--pl-pill); border: 1px solid var(--pl-hair); background: var(--pl-surface); color: var(--pl-muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .pl-badge svg { width: 12px; height: 12px; }

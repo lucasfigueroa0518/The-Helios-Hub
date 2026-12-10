@@ -47,7 +47,19 @@ export type DayQuotas = {
   lfdDays?: readonly number[];
   /** The calendar's slots by date (template mode), today − 7 … today + 21; null or missing while legacy. */
   slots?: SlotsByDate | null;
+  /**
+   * Template mode: each type's slot count under its daily limit on each date (today … today + 21). The top-level counts
+   * are today's; a day ahead reads its own here, so a type with no slot today still shows that day's slots (2026-11-29).
+   */
+  byDate?: Readonly<Record<string, Partial<Record<Vertical, number>>>>;
 };
+
+/** A type's slot count on `day`: that date's own count in template mode, else the type's daily quota. */
+export function quotaOn(quotas: DayQuotas | null | undefined, vertical: Vertical, day: string): number | undefined {
+  const own = quotas?.byDate?.[day]?.[vertical];
+  if (own !== undefined) return own;
+  return (quotas as Partial<Record<Vertical, number>> | null | undefined)?.[vertical];
+}
 
 export type RankedIdea = { idea: HubIdea; rank: number; moved: 'promoted' | 'demoted' | null; tag: MoveTag | null; pinned: boolean; placed: boolean };
 
@@ -187,7 +199,7 @@ export function quotaCandidates(
     // One card per slot on its days: the posts holding today's windows, then today's made posts. Last Few Days
     // has no idea pool to rank; AI Events' pool is the week's events, which go into its city posts (AE-29);
     // Field Notes' tips go one each into a post, picked by the run, so nothing is ranked here either.
-    const quota = Math.min(data.dayQuotas?.[vertical] ?? 1, windows.length);
+    const quota = Math.min(quotaOn(data.dayQuotas, vertical, today) ?? 1, windows.length);
     if (quota <= 0) return [];
     const ownIdea = vertical === 'last_few_days' ? `lfd:${today}` : vertical === 'ai_events' ? `ai_events:${today}` : `field_notes:${today}`;
     const mine = data.posts.filter((p) => p.vertical === vertical && !isRejected(p));
@@ -198,7 +210,7 @@ export function quotaCandidates(
     if (!posts.length) posts.push(null);
     return posts.map((post) => ({ vertical, idea: null, post, locked: Boolean(post && HOLDS.has(post.status)), rank: null, moved: null }));
   }
-  const quota = Math.min(data.dayQuotas?.[vertical] ?? windows.length, windows.length);
+  const quota = Math.min(quotaOn(data.dayQuotas, vertical, today) ?? windows.length, windows.length);
   if (quota <= 0) return [];
   const locked = data.posts
     // A slot holds with content to show; a posted one already went out.

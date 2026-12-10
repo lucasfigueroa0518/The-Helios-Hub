@@ -1,5 +1,4 @@
 import { CircleCheck } from 'lucide-react';
-import Link from 'next/link';
 
 import { InfoPop } from '@/components/social-hub/cost/InfoPop';
 import { CopyBrief } from '@/components/social-hub/health/CopyBrief';
@@ -15,7 +14,7 @@ const clip = (text: string, n: number) => (text.length > n ? `${text.slice(0, n 
 const DOT: Record<Problem['tone'], string> = { current: 'failed', healed: 'short', warning: 'short', quiet: 'none' };
 
 /** Problems and Fixed as row cards (server-rendered; only Copy for Claude and the ⓘ run in the browser). */
-export function ProblemsList({ problems, fixed, briefs, base, nights }: { problems: Problem[]; fixed: Problem[]; briefs: Record<string, string>; base: string; nights: string[] }) {
+export function ProblemsList({ problems, fixed, briefs, clean, nights }: { problems: Problem[]; fixed: Problem[]; briefs: Record<string, string>; clean: boolean; nights: string[] }) {
   return (
     <>
       <section aria-labelledby="h-problems">
@@ -24,18 +23,17 @@ export function ProblemsList({ problems, fixed, briefs, base, nights }: { proble
           <InfoPop title="What's in Problems?" label="What is this?">
             Each row is one kind of failure. Every time the same thing goes wrong (same type, same stage, same reason), it&apos;s counted on the same row instead of being listed again.
             <dl>
-              <dt>Dot</dt><dd>Red broke something last night · yellow healed or heads-up · grey quiet lately</dd>
-              <dt>Strip</dt><dd>The last 14 nights; a tick marks each night it happened</dd>
+              <dt>Dot</dt><dd>Red happened today · grey quiet lately</dd>
+              <dt>Strip</dt><dd>The days on screen; a tick marks each day it happened</dd>
               <dt>Count</dt><dd>Times in the window, and when it first appeared</dd>
               <dt>Back again</dt><dd>It returned after a quiet stretch, so a fix didn&apos;t hold</dd>
-              <dt>Healed</dt><dd>The system recovered on its own (e.g. retried)</dd>
-              <dt>Fixed</dt><dd>Quiet for 7 nights after a change. It moves to Fixed.</dd>
+              <dt>Fixed</dt><dd>Quiet for 7 days after a change. It moves to Fixed.</dd>
             </dl>
           </InfoPop>
         </div>
         <p className="sh-ops-sub">What keeps going wrong, newest first.</p>
         {problems.length === 0 ? (
-          <p className="sh-ops-sheet sh-ops-none">Nothing new last night.</p>
+          <p className="sh-ops-sheet sh-ops-none">{clean ? 'Nothing went wrong in these days.' : 'Nothing open.'}</p>
         ) : (
           <ul className="hx-list sh-ops-issues">
             {problems.map((p) => (
@@ -51,14 +49,12 @@ export function ProblemsList({ problems, fixed, briefs, base, nights }: { proble
                 meta={(
                   <>
                     {p.latest.rawError ? <><span>{clip(p.latest.rawError, 90)}</span><span aria-hidden="true"> · </span></> : null}
-                    <Link className="sh-ops-link" href={`${base}/health/night/${p.lastSeen}`}>See items</Link>
-                    <span aria-hidden="true"> · </span>
                     <CopyBrief text={briefs[p.key] ?? ''} />
                   </>
                 )}
                 state={(
                   <span className="sh-ops-iss__state">
-                    <span className="sh-ops-strip" role="img" aria-label={`Happened on ${p.count} of the last ${nights.length} nights`}>
+                    <span className="sh-ops-strip" role="img" aria-label={`Happened on ${p.count} of the last ${nights.length} days`}>
                       {nights.map((n) => (
                         <i key={n} className={p.nights.includes(n) ? (p.latest.severity === 'failed' ? 'is-failed' : 'is-short') : undefined} />
                       ))}
@@ -83,8 +79,8 @@ export function ProblemsList({ problems, fixed, briefs, base, nights }: { proble
                 pos={<CircleCheck className="sh-ops-ok" aria-hidden="true" />}
                 title={p.title}
                 meta={p.state === 'almost'
-                  ? `Quiet ${p.quietNights} nights · 1 more to confirm`
-                  : `Fixed ${shortDay(addDays(p.lastSeen, FIXED_AFTER))} · quiet ${p.quietNights} nights · was ${p.count}×`}
+                  ? `Quiet ${p.quietNights} days · 1 more to confirm`
+                  : `Fixed ${shortDay(addDays(p.lastSeen, FIXED_AFTER))} · quiet ${p.quietNights} days · was ${p.count}×`}
                 state={<span className="hx-row__note">{p.state === 'almost' ? 'Almost' : 'Fixed'}</span>}
               />
             ))}

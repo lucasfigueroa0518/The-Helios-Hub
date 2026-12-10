@@ -1,24 +1,19 @@
 import { liveHubQuery } from '@/lib/social-hub/db';
+import { daysEnding } from '@/lib/social-hub/health/day/model';
+import { readDays, type DayRead } from '@/lib/social-hub/health/day/read';
 import { readinessFor, type Readiness } from '@/lib/social-hub/health/readiness';
-import { readReports } from '@/lib/social-hub/health/store';
-import { historyNights, nightsEnding, reportNightFor } from '@/lib/social-hub/health/time';
-import type { StoredReport } from '@/lib/social-hub/health/types';
+import { nyDateOf } from '@/lib/social-hub/time';
 
 /**
- * Never throws (like loadForPage). Stored reports for the window and the readiness rates.
- *
- * `live` is always null here: a live rebuild needs `readPosting`, whose module (and the
- * settings modules it reads through) also write, and hub read code may never reach a
- * foreign write (tests/social-hub-scope.test.ts). The 07:30 job stores each night instead.
+ * Never throws (like loadForPage). The Health page reads live on every load (plan.md H6): the run and slot records
+ * of the days on screen, ending today, and the readiness rates. The 07:30 stored reports are no longer read here.
  */
-export async function loadHealthPage(now: Date, windowNights: 14 | 30): Promise<{ stored: StoredReport[]; live: StoredReport | null; readiness: Readiness[] } | { error: string }> {
+export async function loadHealthPage(now: Date, windowDays: 14 | 30): Promise<{ read: DayRead; readiness: Readiness[]; today: string } | { error: string }> {
   try {
-    const night = reportNightFor(now);
-    // Load the month and streak history, not just the visible window; healthModel
-    // slices rows and problems back down to `windowNights`.
-    const window = nightsEnding(night, Math.max(windowNights, historyNights(night)));
-    const [stored, readiness] = await Promise.all([readReports(liveHubQuery, window[0]!, night), readinessFor(liveHubQuery, now)]);
-    return { stored, live: null, readiness };
+    const today = nyDateOf(now)!;
+    const days = daysEnding(today, windowDays);
+    const [read, readiness] = await Promise.all([readDays(liveHubQuery, days[0]!, today, now), readinessFor(liveHubQuery, now).catch((): Readiness[] => [])]);
+    return { read, readiness, today };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }

@@ -90,10 +90,11 @@ test('a stored require_approval false is never read as false: unreviewed and rej
 test('publishing_live is off by default; approved renders take two windows a day (1:00–2:30, 3:30–5:00 PM)', async () => {
   const { db } = await scratchExplainersDb();
   assert.equal(await publishingLive(db), false);
-  await renderedJob(db, { verdict: null, title: 'unreviewed' });
-  const first = await renderedJob(db, { title: 'first' });
-  const second = await renderedJob(db, { title: 'second' });
-  const third = await renderedJob(db, { title: 'third' });
+  // Slot ring R1 (2026-11-29): the worker books an approved render only on its own day still ahead.
+  await renderedJob(db, { verdict: null, title: 'unreviewed', target: '2026-10-08' });
+  const first = await renderedJob(db, { title: 'first', target: '2026-10-08' });
+  const second = await renderedJob(db, { title: 'second', target: '2026-10-08' });
+  const third = await renderedJob(db, { title: 'third', target: '2026-10-09' });
   const now = new Date('2026-10-08T12:00:00Z'); // 8:00 AM EDT
   assert.equal(await scheduleApproved(db, now, () => 0), 3);
   const { rows } = await db.query<{ job_id: string; d: string; slot: string; publish_at: Date }>(
@@ -113,8 +114,8 @@ test('publishing_live is off by default; approved renders take two windows a day
 test('posts_per_day 1 keeps one window; another type\'s feed post 30 minutes away pushes the minute', async () => {
   const { db } = await scratchExplainersDb();
   await db.query(`INSERT INTO explainers.settings (key, value) VALUES ('posts_per_day', '1'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
-  const a = await renderedJob(db, { title: 'a' });
-  const b = await renderedJob(db, { title: 'b' });
+  const a = await renderedJob(db, { title: 'a', target: '2026-10-08' });
+  const b = await renderedJob(db, { title: 'b', target: '2026-10-08' });
   // Own feed post at 1:10 PM EDT on 10-08 (a manual slot): the draw must keep ≥ 30 minutes from it.
   await db.query(
     `INSERT INTO social_hub.schedule (content_item_id, vertical, ny_date, slot, publish_at, status, source) VALUES ($1, 'explainers', '2026-10-07', 'afternoon', '2026-10-08T17:10:00Z', 'scheduled', 'user')`,
@@ -131,7 +132,7 @@ test('posts_per_day 1 keeps one window; another type\'s feed post 30 minutes awa
 
 test('end to end: a due slot is released, published as a feed reel, and marked; it cannot post twice', async () => {
   const { db } = await scratchExplainersDb();
-  const jobId = await renderedJob(db);
+  const jobId = await renderedJob(db, { target: '2026-10-08' });
   await scheduleApproved(db, new Date('2026-10-08T12:00:00Z'), () => 0);
   await db.query(`UPDATE social_hub.schedule SET publish_at = now() - interval '1 minute'`);
   assert.equal(await releaseDueSchedules(db), 1);
@@ -289,11 +290,11 @@ test('lead time: a night render books on its target date when it finishes and wh
   const refused = await scheduleJob(db, third, 'auto', FINISHED_3AM, '2026-10-08', () => 0);
   assert.equal(refused.scheduled, false);
   if (!refused.scheduled) assert.match(refused.note, /2026-10-10/);
-  // The worker's booking of approved renders: the target date or later, never before it.
-  assert.equal(await scheduleApproved(db, FINISHED_3AM, () => 0), 1);
+  // The worker's booking of approved renders (slot ring R1): the target date only, never a later one by approval order.
+  assert.equal(await scheduleApproved(db, FINISHED_3AM, () => 0), 0);
   const slots = await db.query<{ d: string }>(
-    `SELECT s.ny_date::text AS d FROM social_hub.schedule s JOIN social_hub.content_items ci ON ci.id = s.content_item_id WHERE ci.native_ref = $1`, [third]);
-  assert.deepEqual(slots.rows.map((r) => r.d), ['2026-10-11']);
+    `SELECT s.ny_date::text AS d FROM social_hub.schedule s JOIN social_hub.content_items ci ON ci.id = s.content_item_id WHERE ci.native_ref = $1 AND s.status = 'scheduled'`, [third]);
+  assert.deepEqual(slots.rows.map((r) => r.d), []);
 
   // A person's render (no target date) books today, as before.
   const mine = await renderedJob(db, { trigger: 'click', title: 'Mine' });

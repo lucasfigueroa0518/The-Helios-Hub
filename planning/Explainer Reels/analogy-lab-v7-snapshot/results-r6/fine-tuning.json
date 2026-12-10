@@ -1,0 +1,729 @@
+{
+ "topic": {
+  "term": "fine-tuning",
+  "title": "What is fine-tuning, and how does it change an AI model?",
+  "scope": "Explain that fine-tuning is continuing to train an already-trained model on a smaller set of specific examples so its behavior shifts toward a particular style, format or task.",
+  "payload": "Fine-tuning keeps training a finished model on a small set of targeted examples, which nudges its internal numbers so the new behavior becomes its default without needing to rebuild everything or repeat instructions each time.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Cook at a new diner",
+   "explanation": "A trained cook starts at a new diner and makes its house pancakes a few dozen times. Soon she makes them that way without the recipe card, and she never had to go back to cooking school.",
+   "mapping": [
+    {
+     "analogy": "Making them that way without the recipe card",
+     "concept": "The new behavior becoming the model's default without repeating instructions"
+    },
+    {
+     "analogy": "Making the house pancakes a few dozen times",
+     "concept": "Continued training on a small set of targeted examples"
+    },
+    {
+     "analogy": "The already trained cook",
+     "concept": "The already-trained model"
+    },
+    {
+     "analogy": "Not going back to cooking school",
+     "concept": "Not rebuilding the model from scratch"
+    }
+   ],
+   "breaks": "The cook understands why the diner wants its pancakes that way, while a model just has its internal numbers nudged by the examples with no understanding of the reason.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.33,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.51,
+    "loose_detail": 0.37,
+    "no_layer": 0.16,
+    "misread_word": 0.29,
+    "rows": [
+     0.19,
+     0.14,
+     0.07,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N1"
+   ]
+  },
+  {
+   "name": "New worker reading team emails",
+   "explanation": "A new office worker already writes well, then studies fifty of the team's past emails. After that, her own emails come out short, friendly and signed the team's way, without anyone reminding her each time.",
+   "mapping": [
+    {
+     "analogy": "Her emails coming out the team's way without reminders",
+     "concept": "The new style becoming the model's default without repeated instructions"
+    },
+    {
+     "analogy": "Studying fifty past emails",
+     "concept": "Training on a small set of examples in the target style or format"
+    },
+    {
+     "analogy": "A worker who already writes well",
+     "concept": "The already-trained model with its general skills"
+    }
+   ],
+   "breaks": "The worker can choose to ignore the team's style whenever she likes, while a fine-tuned model has its numbers actually changed and leans toward the new style every time.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.53,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.33,
+    "loose_detail": 0.29,
+    "no_layer": 0.14,
+    "misread_word": 0.26,
+    "rows": [
+     0.21,
+     0.15,
+     0.14
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Bus driver's new route",
+   "explanation": "A bus driver with years behind the wheel gets a new route and drives it a handful of times. Soon she takes every turn without the map, using all the driving skill she already had.",
+   "mapping": [
+    {
+     "analogy": "Taking every turn without the map",
+     "concept": "The specific task becoming default behavior without instructions each time"
+    },
+    {
+     "analogy": "Driving the new route a handful of times",
+     "concept": "Continued training on a small set of task-specific examples"
+    },
+    {
+     "analogy": "Years of driving skill she already had",
+     "concept": "The general abilities from the model's original training"
+    }
+   ],
+   "breaks": "A driver remembers the route as a separate memory, while a model has no stored copy of the examples and only has its existing numbers shifted a little.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.53,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.32,
+    "loose_detail": 0.27,
+    "no_layer": 0.18,
+    "misread_word": 0.24,
+    "rows": [
+     0.19,
+     0.15,
+     0.13
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Kid picking up local talk",
+   "explanation": "A kid who already talks fine moves to a new town. After months of hearing classmates, she starts saying words their way without trying, while keeping all the words she already knew.",
+   "mapping": [
+    {
+     "analogy": "Saying words their way without trying",
+     "concept": "The new style becoming the model's default behavior"
+    },
+    {
+     "analogy": "Months of hearing classmates",
+     "concept": "Continued training on a smaller set of examples in a particular style"
+    },
+    {
+     "analogy": "Keeping all the words she already knew",
+     "concept": "Keeping what the model learned before instead of rebuilding it"
+    }
+   ],
+   "breaks": "The kid picks up the new way of talking just from being around it, while fine-tuning only happens when people pick the examples and run more training on purpose.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.78,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.29,
+    "loose_detail": 0.32,
+    "no_layer": 0.11,
+    "misread_word": 0.3,
+    "rows": [
+     0.13,
+     0.21,
+     0.35
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Trained dog's new house rule",
+   "explanation": "A dog that already knows sit and stay moves to a new home. After a week of treats each time it waits at the door, it waits there on its own, no command needed.",
+   "mapping": [
+    {
+     "analogy": "Waiting at the door on its own, no command needed",
+     "concept": "The new behavior becoming the default without repeated instructions"
+    },
+    {
+     "analogy": "A week of treats each time it waits",
+     "concept": "A short round of extra training aimed at one behavior"
+    },
+    {
+     "analogy": "A dog that already knows sit and stay",
+     "concept": "The already-trained model"
+    }
+   ],
+   "breaks": "The dog learns from rewards after it acts, while most fine-tuning shows the model finished examples of the right answer and nudges its numbers to match them.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.69,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.34,
+    "loose_detail": 0.39,
+    "no_layer": 0.14,
+    "misread_word": 0.19,
+    "rows": [
+     0.13,
+     0.16,
+     0.08
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "New hire learning email style",
+   "explanation": "A new hire already writes well. Her boss shows her twenty past emails in the company's short, friendly style, and after a week of writing like them she does it without being reminded.",
+   "mapping": [
+    {
+     "analogy": "A week of writing like the twenty example emails",
+     "concept": "Continued training on a small set of targeted examples"
+    },
+    {
+     "analogy": "A new hire who already writes well",
+     "concept": "The already-trained model"
+    },
+    {
+     "analogy": "Writing that way without being reminded",
+     "concept": "The new style becoming the default, with no instructions repeated each time"
+    }
+   ],
+   "breaks": "The new hire can decide to stop using the style, but a fine-tuned model has no choice; the change is built into its numbers until it is trained again.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.56,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.37,
+    "loose_detail": 0.3,
+    "no_layer": 0.11,
+    "misread_word": 0.41,
+    "rows": [
+     0.16,
+     0.09,
+     0.22
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Family doctor becoming specialist",
+   "explanation": "A family doctor already knows how bodies work. She spends extra months seeing only heart patients, and her everyday judgment shifts, so heart problems become what she's best at, without going back to medical school.",
+   "mapping": [
+    {
+     "analogy": "Extra months seeing only heart patients",
+     "concept": "Continued training on a smaller set of task-specific examples"
+    },
+    {
+     "analogy": "A family doctor who already knows how bodies work",
+     "concept": "The already-trained model with broad general skill"
+    },
+    {
+     "analogy": "Her everyday judgment shifting toward hearts",
+     "concept": "The model's internal numbers being nudged so the task becomes its default strength"
+    },
+    {
+     "analogy": "Not going back to medical school",
+     "concept": "Not rebuilding the model from scratch"
+    }
+   ],
+   "breaks": "A doctor learns over months by thinking about each case, while a model is fine-tuned in hours by small number changes and can get worse at things outside the new task.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.44,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.32,
+    "loose_detail": 0.3,
+    "no_layer": 0.17,
+    "misread_word": 0.26,
+    "rows": [
+     0.12,
+     0.09,
+     0.17,
+     0.09
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Phone keyboard learning your slang",
+   "explanation": "Your phone's keyboard already knows English. After you type your own nicknames and slang a bunch of times, it starts suggesting them first, because its guesses got adjusted, not because you set a rule.",
+   "mapping": [
+    {
+     "analogy": "Typing your nicknames and slang a bunch of times",
+     "concept": "Training on a small set of specific examples"
+    },
+    {
+     "analogy": "A keyboard that already knows English",
+     "concept": "The already-trained model"
+    },
+    {
+     "analogy": "Its guesses getting adjusted so your words come first",
+     "concept": "Internal numbers shifting so the new behavior becomes the default"
+    },
+    {
+     "analogy": "Not because you set a rule",
+     "concept": "No instructions needed each time"
+    }
+   ],
+   "breaks": "Some keyboards just save your words to a list, while fine-tuning always changes the numbers inside the model itself, and someone has to run it on purpose rather than it happening while you type.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.33,
+    "is_the_system": 0.08,
+    "real_names": 0.17,
+    "lost_opening": 0.3,
+    "loose_detail": 0.27,
+    "no_layer": 0.24,
+    "misread_word": 0.27,
+    "rows": [
+     0.21,
+     0.11,
+     0.14,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P8",
+    "N2"
+   ]
+  },
+  {
+   "name": "Guide dog learning one route",
+   "explanation": "A guide dog finishes school knowing streets and traffic. Then it walks one owner's daily route over and over, until it heads for her bus stop on its own, with no command each morning.",
+   "mapping": [
+    {
+     "analogy": "Walking one owner's route over and over",
+     "concept": "Continued training on a small set of targeted examples"
+    },
+    {
+     "analogy": "A guide dog that finished school",
+     "concept": "The already-trained model"
+    },
+    {
+     "analogy": "Heading for the bus stop on its own, no command each morning",
+     "concept": "The new behavior becoming the default, without repeating instructions"
+    }
+   ],
+   "breaks": "The dog learns by being rewarded on real walks, while a model learns by having its numbers nudged to match example answers, and it does not remember any single example the way the dog remembers its route.",
+   "id": "C9",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.63,
+    "is_the_system": 0.02,
+    "real_names": 0.09,
+    "lost_opening": 0.42,
+    "loose_detail": 0.35,
+    "no_layer": 0.25,
+    "misread_word": 0.3,
+    "rows": [
+     0.17,
+     0.11,
+     0.2
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P9"
+   ]
+  },
+  {
+   "name": "Picking up a local accent",
+   "explanation": "Someone who already speaks English moves to a new town. Hearing and saying local phrases day after day slowly shifts how they talk, until the new way comes out on its own, with no reminders.",
+   "mapping": [
+    {
+     "analogy": "Hearing and saying local phrases day after day",
+     "concept": "Training on targeted examples"
+    },
+    {
+     "analogy": "Someone who already speaks English",
+     "concept": "The already-trained model"
+    },
+    {
+     "analogy": "The new way comes out on its own, with no reminders",
+     "concept": "The new style becomes the default without repeating instructions"
+    }
+   ],
+   "breaks": "An accent builds up from endless everyday talk, while fine-tuning uses one fixed, chosen set of examples in a single training run.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.54,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.44,
+    "loose_detail": 0.29,
+    "no_layer": 0.17,
+    "misread_word": 0.23,
+    "rows": [
+     0.61,
+     0.08,
+     0.19
+    ]
+   },
+   "truth_fails": [
+    "false_cause",
+    "first_row_false"
+   ],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "New shoes breaking in",
+   "explanation": "New shoes come ready to wear, but stiff. Walking in them for a week bends the leather a little at a time, until they fit your foot every day without any extra padding.",
+   "mapping": [
+    {
+     "analogy": "Walking bends the leather a little at a time",
+     "concept": "Each training example nudges the model's internal numbers slightly"
+    },
+    {
+     "analogy": "Shoes that come ready to wear",
+     "concept": "The already-trained model"
+    },
+    {
+     "analogy": "Fitting every day without extra padding",
+     "concept": "The new behavior becomes the default without repeating instructions"
+    }
+   ],
+   "breaks": "Shoes are shaped by pressure alone, while a model is shaped by examples that show the exact answers it should give.",
+   "id": "C11",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.62,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.34,
+    "loose_detail": 0.46,
+    "no_layer": 0.17,
+    "misread_word": 0.28,
+    "rows": [
+     0.21,
+     0.13,
+     0.19
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "N4"
+   ]
+  },
+  {
+   "name": "Trained dog learning one trick",
+   "explanation": "A dog that already knows sit and stay gets shown a new trick, again and again for a few days. Soon it does the trick when asked, by habit, without starting its training over.",
+   "mapping": [
+    {
+     "analogy": "Being shown the trick again and again",
+     "concept": "Training on a small set of targeted examples"
+    },
+    {
+     "analogy": "A dog that already knows sit and stay",
+     "concept": "The already-trained model"
+    },
+    {
+     "analogy": "Doing the trick by habit without starting over",
+     "concept": "The new behavior is built in without rebuilding the model"
+    }
+   ],
+   "breaks": "Dogs learn mostly from treats and praise, while fine-tuning usually learns by copying examples of the right answer.",
+   "id": "C12",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.65,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.37,
+    "loose_detail": 0.36,
+    "no_layer": 0.15,
+    "misread_word": 0.23,
+    "rows": [
+     0.15,
+     0.09,
+     0.17
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Cook at a new diner",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "New worker reading team emails",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Bus driver's new route",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Kid picking up local talk",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Trained dog's new house rule",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "New hire learning email style",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Family doctor becoming specialist",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Phone keyboard learning your slang",
+   "truth_fails": [],
+   "is_the_system": 0.08
+  },
+  {
+   "id": "P9",
+   "src": "r4page",
+   "card": "C9",
+   "name": "Guide dog learning one route",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C1",
+   "name": "Experienced cook, new diner",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C8",
+   "name": "Phone keyboard learning your words",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.06
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C10",
+   "name": "Picking up a local accent",
+   "truth_fails": [
+    "false_cause",
+    "first_row_false"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C11",
+   "name": "New shoes breaking in",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C12",
+   "name": "Trained dog learning one trick",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C6",
+   "raw_pick": "P6"
+  },
+  "R6": {
+   "pick": "C1",
+   "raw_pick": "N1",
+   "ranking": [
+    "C1",
+    "C11",
+    "C8",
+    "C12"
+   ],
+   "why": [
+    "Nearly everyone has watched their phone keyboard start suggesting words they typed a few times. It shows the core lesson directly: a system that already knows the basics picks up a new default from a handful of your examples, without being rebuilt. The diner cook captures the same idea and even the 'no recipe card' point, but it asks viewers to imagine a job most have never held.",
+    "Breaking in shoes is something nearly every viewer has felt: a ready-made thing gets reshaped a little at a time until the new fit is its default, with no extra padding (no repeated instructions) and no remaking the shoe, which mirrors nudging a finished model's numbers. The diner cook captures style and format well, but it asks viewers to imagine a job most have never held and suggests understanding where there is only numeric adjustment."
+   ]
+  },
+  "V6full": {
+   "pick": "C6",
+   "ranking": [
+    "C6",
+    "C8",
+    "C2",
+    "C10",
+    "C1",
+    "C4",
+    "C3",
+    "C11",
+    "C5",
+    "C12",
+    "C9",
+    "C7"
+   ],
+   "why": [
+    "D shows the whole mechanism plainly: an already-skilled writer is handed a small, deliberately chosen set of example emails, practices copying them, and the style becomes her default without reminders, which mirrors learning from example answers. E is nearly identical but is passive studying with no one choosing the examples, so it loses the deliberate, practice-driven part of fine-tuning.",
+    "G is something nearly every viewer has seen firsthand: a model that already knows English shifts its own guesses after a handful of your examples, so the new words come first without a rule. It works for the same reason fine-tuning does. D's new-hire email story also fits, especially for style and format, but it rests on a workplace role and on human choice rather than on adjusted internal numbers."
+   ]
+  },
+  "V7full": {
+   "pick": "C6",
+   "ranking": [
+    "C6",
+    "C2",
+    "C1",
+    "C8",
+    "C10",
+    "C11",
+    "C3",
+    "C4",
+    "C12",
+    "C9",
+    "C7",
+    "C5"
+   ],
+   "why": [
+    "D works for the same reason fine-tuning does: a capable writer is given a small, deliberately chosen set of example emails, copies them until the style becomes her default, and no longer needs reminders. That matches example-driven training plus the purpose and selection behind it. E is nearly identical but drops the 'someone picks the examples on purpose' piece and the practice of writing like them, so it maps slightly less cleanly.",
+    "D maps almost exactly onto fine-tuning: an already-skilled writer practices on a small, chosen set of example emails until that style becomes her default without reminders, a situation most viewers have lived through at school or work. E is close, but 'studying' emails suggests reading rather than training by writing the examples, so it misses the practice that shifts behavior."
+   ]
+  }
+ }
+}

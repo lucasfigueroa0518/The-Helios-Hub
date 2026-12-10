@@ -9,7 +9,7 @@ import { thumbOf } from '@/components/social-hub/ui/Thumb';
 
 /**
  * What the pool screen needs from the hub dataset beyond the type page's model (pool UI contract §4–5): the type's
- * own posts (the Made tab and the board), the calendar's slots and quotas, a person's moves, the one `now` every list
+ * own posts (the pool's made marks and the board), the calendar's slots and quotas, a person's moves, the one `now` every list
  * is drawn at (so the board and Up next agree on server and client), and each post's card (what a person can do to it,
  * for the post panel's action bar). Pure; built on the server and handed to the client screen.
  */
@@ -24,7 +24,7 @@ export type PoolPageData = {
   lastRefill?: string | null;
 };
 
-/** How far back the board's ‹ steps (days before today). The Made tab reaches back 30 days by when a post was made. */
+/** How far back the board's ‹ steps (days before today). The pool's made marks reach back 30 days by when a post was made. */
 export const BOARD_BACK_DAYS = 7;
 /** How far ahead the board's › steps: its last column is today + this. */
 export const BOARD_AHEAD_DAYS = 14;

@@ -82,7 +82,9 @@ export async function framesHtml(frames: Frame[]): Promise<string> {
       const inner =
         f.style === 'homemade'
           ? appleEmoji(renderToStaticMarkup(React.createElement(HomemadeFrame, { frame: withUrls(f) })), ORIGIN)
-          : renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` }));
+          : f.series === 'real_or_ai'
+            ? appleEmoji(renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` })), ORIGIN)
+            : renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` }));
       return `<div class="st-host" data-frame="${i + 1}" style="width:${FRAME_W}px;height:${FRAME_H}px">${inner}</div>`;
     })
     .join('\n');
@@ -190,7 +192,8 @@ export async function openRenderer(): Promise<Renderer> {
             // 4. Safe zones.
             const top = b.top + safeTop;
             const bottom = b.top + frameH - safeBottom;
-            const safe = [...host.querySelectorAll<HTMLElement>('[data-safe]')];
+            // Only text on the frame: a block the avoid placer left out (display: none) has no box to judge.
+            const safe = [...host.querySelectorAll<HTMLElement>('[data-safe]')].filter((el) => el.getClientRects().length > 0);
             for (const el of safe) {
               const r = el.getBoundingClientRect();
               if (r.top < top - tol) problems.push(`in the top ${safeTop}px: ${label(el)} (y=${Math.round(r.top - b.top)})`);

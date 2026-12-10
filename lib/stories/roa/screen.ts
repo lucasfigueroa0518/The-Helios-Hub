@@ -164,3 +164,17 @@ export async function screenImage(deps: ScreenDeps, item: { jpeg: Buffer; imageK
   }
   return { pass: true, reasons, difficulty, ...found, ...(tellBox ? { tellBox } : {}), answers, calls };
 }
+
+/**
+ * The main subject's box alone (the screen's subject call, model jev-preview), for an image screened before RA-28 or a
+ * web game copy (the game's framing). Null when Jev gives no usable box or cannot answer.
+ */
+export async function askSubjectBox(deps: ScreenDeps, item: { jpeg: Buffer; imageKey: string }): Promise<TellBox | null> {
+  try {
+    const photo = image(await toJpeg(item.jpeg, SCREEN_MAX_SIDE));
+    const sub = await ask(deps, 'subject', item.imageKey, { state: { context: GLANCE_CONTEXT, image: photo }, questions: pick(['subject_box'] as const), model: JEV_PREVIEW });
+    return toTellBox(sub.answers.subject_box?.box);
+  } catch {
+    return null;
+  }
+}

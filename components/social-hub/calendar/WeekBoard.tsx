@@ -21,7 +21,7 @@ import type { BookedPost } from '@/lib/social-hub/slots/write';
 import { WEEKDAY_SHORT } from '@/lib/social-hub/time';
 import type { Vertical } from '@/lib/social-hub/types';
 import { verticalInfo } from '@/lib/social-hub/verticals';
-import {
+import { pastCount,
   boardModel, chipNames, dayShortLabel, splitBooked, stackOffsets, stuckNote, switchOnCopy, yForMinute,
   type BoardCard, type SwitchFacts, type WeekDayInput,
 } from '@/lib/social-hub/views/week';
@@ -178,8 +178,8 @@ export function WeekBoard(props: {
     () => boardModel({ days: state.days, posts: state.posts, now, caps }),
     [state, now, caps],
   );
-  // A past day shows only what went out: its posted cards, each opening the post's analytics.
-  const shown = useMemo(() => model.cards.filter((c) => !model.columns[c.day]?.folded || c.status === 'posted'), [model]);
+  // A past day shows the posts made for it, posted or not (calendar plan D6): each opens the post. Empty slots go.
+  const shown = useMemo(() => model.cards.filter((c) => !model.columns[c.day]?.folded || c.status === 'posted' || c.status === 'missed'), [model]);
   const topOf = useMemo(() => stackOffsets(shown, AXIS), [shown]);
   const byDay = useMemo(() => model.columns.map((_, i) => shown.filter((c) => c.day === i)), [model.columns, shown]);
 
@@ -731,16 +731,16 @@ export function WeekBoard(props: {
             const label = `${WEEKDAY_SHORT[c.weekday]} ${Number(c.nyDate.slice(8))}`;
             const spoken = `${WEEKDAY_LONG[c.weekday]} ${dayShortLabel(c.nyDate).slice(4)}`;
             if (c.folded) {
-              // Looking back: the day's posted cards at their times, read-only; a click opens the post drawer.
+              // Looking back: the day's made posts at their times, dimmed and read-only; a click opens the post drawer.
               return (
-                <section key={i} className="sh-board__day is-past" aria-label={`${spoken}, past: ${c.count} posted`}>
+                <section key={i} className="sh-board__day is-past" aria-label={`${spoken}, past: ${pastCount(c)}`}>
                   <header className="sh-board__dhead">
                     <span className="sh-board__dname">{label}<span className="sh-board__count">{c.count}</span></span>
-                    <span className="sh-board__badges"><span className="sh-board__badge">Posted</span></span>
+                    <span className="sh-board__badges"><span className="sh-board__badge">{pastCount(c)}</span></span>
                   </header>
                   <div className="sh-board__axis" data-day={i}>
                     {HOURS.map((m) => <span key={m} className={`sh-board__line${m === 720 ? ' is-noon' : ''}`} style={{ top: pct(m) }} aria-hidden="true" />)}
-                    {cards.length === 0 ? <p className="sh-board__empty">Nothing posted.</p> : null}
+                    {cards.length === 0 ? <p className="sh-board__empty">Nothing made.</p> : null}
                     {cards.map((card) => (
                       <SlotCard
                         key={card.key}
@@ -816,6 +816,7 @@ export function WeekBoard(props: {
         <li><span className="sh-board__tag sh-board__tag--key" data-mode="trial">Trial</span> / <span className="sh-board__tag sh-board__tag--key" data-mode="main">Main</span> click to switch</li>
         <li><span className="sh-board__mark" aria-hidden="true" />a post is booked</li>
         <li><span className="sh-board__badge sh-board__badge--edited">Edited</span>you changed this date</li>
+        <li>Past posts stay on their slot, posted or not · click one to open it · go back a week, or pick one in Month, to look further</li>
         <li>Times are New York.</li>
       </ul>
 

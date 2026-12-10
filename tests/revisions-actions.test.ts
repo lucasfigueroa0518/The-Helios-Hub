@@ -311,3 +311,15 @@ test('no cap for reels: the note says "text on screen"', async () => {
     assert.equal((await res.json()).note, 'There is no approved cap for text on screen yet, so nothing was run.');
   });
 });
+
+/* ── One-box revisions: the undo body can name a whole message ── */
+
+test('parseUndoRevision takes { messageId } alone, and still takes a part', async () => {
+  const { parseUndoRevision } = await import('@/app/api/social-hub/actions/content-action');
+  const id = '11111111-1111-4111-8111-111111111111';
+  const target = { vertical: 'carousels', refs: { postId: '22222222-2222-4222-8222-222222222222' } };
+  assert.deepEqual(parseUndoRevision({ ...target, messageId: id })?.input, { messageId: id });
+  assert.equal(parseUndoRevision({ ...target, messageId: 'nope' }), null);
+  assert.equal(parseUndoRevision({ ...target, messageId: id, part: { kind: 'slide', key: '3' } }), null);
+  assert.deepEqual(parseUndoRevision({ ...target, part: { kind: 'slide', key: '3' } })?.input, { part: { kind: 'slide', key: '3' } });
+});

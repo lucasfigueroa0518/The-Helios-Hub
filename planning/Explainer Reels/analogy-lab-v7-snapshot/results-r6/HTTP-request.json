@@ -1,0 +1,628 @@
+{
+ "topic": {
+  "term": "HTTP request",
+  "title": "What actually happens when your app sends an HTTP request?",
+  "scope": "Explain that an HTTP request is a structured message from a client to a server, naming what it wants (a method and an address) and carrying any data, which the server answers with a response.",
+  "payload": "An HTTP request is a message with a fixed structure (a method, an address, and optional data) that tells a server exactly what you want done, which is why any app can talk to any server, including an AI model's.",
+  "altitude": "embedded"
+ },
+ "candidates": [
+  {
+   "name": "Filling out a bank slip",
+   "explanation": "A bank slip has the same boxes everywhere: put in or take out, which account, how much. Because every slip looks alike, any worker at any branch knows exactly what to do, then hands back a receipt.",
+   "mapping": [
+    {
+     "analogy": "Every slip having the same boxes, so any worker understands it",
+     "concept": "The request's fixed structure, which any server can read"
+    },
+    {
+     "analogy": "Put in or take out",
+     "concept": "The method, saying what action is wanted"
+    },
+    {
+     "analogy": "Which account and how much",
+     "concept": "The address of what to act on, and the data sent along"
+    },
+    {
+     "analogy": "The receipt handed back",
+     "concept": "The server's response"
+    }
+   ],
+   "breaks": "A bank worker can guess what a messy slip meant, but a server follows the request exactly as written and rejects one that breaks the format.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.14,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.28,
+    "loose_detail": 0.41,
+    "no_layer": 0.24,
+    "misread_word": 0.24,
+    "rows": [
+     0.23,
+     0.1,
+     0.18,
+     0.33
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1"
+   ]
+  },
+  {
+   "name": "Library request slip",
+   "explanation": "A library request slip has set boxes: borrow or renew, the book's shelf number, and your card number. Any librarian reads it the same way and brings back the book or a note saying why not.",
+   "mapping": [
+    {
+     "analogy": "Set boxes any librarian reads the same way",
+     "concept": "The request's fixed structure, which any server can read"
+    },
+    {
+     "analogy": "Borrow or renew",
+     "concept": "The method, saying what action is wanted"
+    },
+    {
+     "analogy": "The book's shelf number",
+     "concept": "The address of the thing being asked for"
+    },
+    {
+     "analogy": "The book or a note saying why not",
+     "concept": "The server's response, with what was asked for or the reason it failed"
+    }
+   ],
+   "breaks": "A librarian walks off and fetches a real book, while a server usually answers in a split second with information rather than a physical thing.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.16,
+    "is_the_system": 0.02,
+    "real_names": 0.05,
+    "lost_opening": 0.2,
+    "loose_detail": 0.61,
+    "no_layer": 0.17,
+    "misread_word": 0.24,
+    "rows": [
+     0.25,
+     0.1,
+     0.14,
+     0.62
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Building repair form",
+   "explanation": "A building's repair form always asks the same things: fix or replace, which apartment, and what's wrong. Since every form follows that shape, any worker can pick one up, do the job, and leave a note saying done.",
+   "mapping": [
+    {
+     "analogy": "Every form following the same shape, so any worker can act on it",
+     "concept": "The request's fixed structure, which any server can read"
+    },
+    {
+     "analogy": "Fix or replace",
+     "concept": "The method, saying what action is wanted"
+    },
+    {
+     "analogy": "Which apartment and what's wrong",
+     "concept": "The address of what to act on, and the data sent along"
+    },
+    {
+     "analogy": "The note saying done",
+     "concept": "The server's response"
+    }
+   ],
+   "breaks": "A repair form can sit in a pile for days, but a request gets its response right away or fails with an error.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.18,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.25,
+    "loose_detail": 0.46,
+    "no_layer": 0.19,
+    "misread_word": 0.27,
+    "rows": [
+     0.27,
+     0.09,
+     0.21,
+     0.29
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Mailing a letter",
+   "explanation": "An envelope always puts the address in the same spot and the letter inside. Because every envelope follows that shape, any post office can move it to the right house, and the reply comes back the same way.",
+   "mapping": [
+    {
+     "analogy": "Every envelope following the same shape, so any post office handles it",
+     "concept": "The request's fixed structure, which any server can read"
+    },
+    {
+     "analogy": "The address in the same spot",
+     "concept": "The address saying where the request goes"
+    },
+    {
+     "analogy": "The letter inside",
+     "concept": "The data the request carries"
+    },
+    {
+     "analogy": "The reply coming back",
+     "concept": "The server's response"
+    }
+   ],
+   "breaks": "An envelope has no box saying what action you want, while every request must name a method like get or send.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.24,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.23,
+    "loose_detail": 0.28,
+    "no_layer": 0.12,
+    "misread_word": 0.22,
+    "rows": [
+     0.23,
+     0.2,
+     0.19,
+     0.44
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Kitchen order ticket",
+   "explanation": "A waiter writes every order on the same ticket: dine in or to go, which dish by menu number, and notes like no onions. Any cook can read it right away and sends back exactly that plate.",
+   "mapping": [
+    {
+     "analogy": "The same ticket any cook can read right away",
+     "concept": "The request's fixed structure, which any server can read"
+    },
+    {
+     "analogy": "Which dish by menu number",
+     "concept": "The address of the thing being asked for"
+    },
+    {
+     "analogy": "Notes like no onions",
+     "concept": "The data the request carries"
+    },
+    {
+     "analogy": "Exactly that plate sent back",
+     "concept": "The server's response"
+    }
+   ],
+   "breaks": "Dine in or to go only changes how the food comes back, while a request's method can change the action itself, like reading something versus saving something new.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.2,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.33,
+    "loose_detail": 0.44,
+    "no_layer": 0.15,
+    "misread_word": 0.29,
+    "rows": [
+     0.26,
+     0.18,
+     0.15,
+     0.39
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Bank deposit slip",
+   "explanation": "A bank slip has the same boxes every time: check deposit or withdraw, write the account number, add the amount. Because every slip looks alike, any teller knows exactly what to do and hands back a receipt.",
+   "mapping": [
+    {
+     "analogy": "Any teller knows what to do because every slip has the same boxes",
+     "concept": "Any server can act on a request because every request has the same fixed structure"
+    },
+    {
+     "analogy": "Deposit or withdraw box",
+     "concept": "The method, saying what action is wanted"
+    },
+    {
+     "analogy": "Account number",
+     "concept": "The address of the thing on the server the request is about"
+    },
+    {
+     "analogy": "The amount written in",
+     "concept": "The optional data the request carries"
+    }
+   ],
+   "breaks": "A teller can ask you about a messy slip, but a server only reads exactly what the request says and answers it, with no back and forth to fix it.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.2,
+    "is_the_system": 0.02,
+    "real_names": 0.07,
+    "lost_opening": 0.26,
+    "loose_detail": 0.46,
+    "no_layer": 0.19,
+    "misread_word": 0.31,
+    "rows": [
+     0.37,
+     0.1,
+     0.18,
+     0.16
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6",
+    "N1"
+   ]
+  },
+  {
+   "name": "Store return form",
+   "explanation": "A store's return form has the same parts every time: check return or exchange, write the order number, add a reason if you want. Any worker reads it the same way and hands back your answer.",
+   "mapping": [
+    {
+     "analogy": "Any worker reads it the same way and hands back an answer",
+     "concept": "Any server reads a request's fixed structure and sends back a response"
+    },
+    {
+     "analogy": "Return or exchange box",
+     "concept": "The method, saying what action is wanted"
+    },
+    {
+     "analogy": "Order number",
+     "concept": "The address of what the request is about"
+    },
+    {
+     "analogy": "Optional reason",
+     "concept": "The optional data the request carries"
+    }
+   ],
+   "breaks": "A return form only works at the store that printed it, while the same request structure works with any server on the internet.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.19,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.2,
+    "loose_detail": 0.49,
+    "no_layer": 0.2,
+    "misread_word": 0.3,
+    "rows": [
+     0.21,
+     0.1,
+     0.16,
+     0.19
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7",
+    "N5"
+   ]
+  },
+  {
+   "name": "Using an ATM",
+   "explanation": "At an ATM, you pick withdraw or check balance, then which account, then an amount only if needed. Every ATM asks the same things, so most cards work anywhere, and cash or a slip comes out.",
+   "mapping": [
+    {
+     "analogy": "Most cards work anywhere because every ATM asks the same things",
+     "concept": "Any app can talk to any server because requests share one fixed structure"
+    },
+    {
+     "analogy": "Picking withdraw or check balance",
+     "concept": "The method, saying what action is wanted"
+    },
+    {
+     "analogy": "Amount, only if needed",
+     "concept": "Optional data carried in the request"
+    },
+    {
+     "analogy": "Cash or a slip coming out",
+     "concept": "The server's response"
+    }
+   ],
+   "breaks": "An ATM walks you through screens one at a time, while an HTTP request arrives as one complete message with everything in it at once.",
+   "id": "C8",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.31,
+    "is_the_system": 0.02,
+    "real_names": 0.2,
+    "lost_opening": 0.33,
+    "loose_detail": 0.54,
+    "no_layer": 0.2,
+    "misread_word": 0.2,
+    "rows": [
+     0.35,
+     0.09,
+     0.18,
+     0.2
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N2"
+   ]
+  },
+  {
+   "name": "Coat check counter",
+   "explanation": "At a coat check, you either drop off, handing over your coat, or pick up, showing ticket number. Every coat check works this way, so any worker knows what to do and hands back a ticket or coat.",
+   "mapping": [
+    {
+     "analogy": "Any worker knows what to do because every coat check works this way",
+     "concept": "Any server can handle a request because it follows a fixed structure"
+    },
+    {
+     "analogy": "Saying drop off or pick up",
+     "concept": "The method, like sending data versus getting something"
+    },
+    {
+     "analogy": "The coat handed over on drop off",
+     "concept": "Data carried in the request"
+    },
+    {
+     "analogy": "Getting a ticket or your coat back",
+     "concept": "The server's response"
+    }
+   ],
+   "breaks": "A real request always names an address for what it wants, but dropping off a coat names no spot at all.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.36,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.25,
+    "loose_detail": 0.65,
+    "no_layer": 0.15,
+    "misread_word": 0.23,
+    "rows": [
+     0.35,
+     0.2,
+     0.18,
+     0.25
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N3"
+   ]
+  },
+  {
+   "name": "Library front desk",
+   "explanation": "At the library desk, you say borrow, return, or renew, give the book's number, and hand over the book only when returning. Every desk takes those same asks, so any librarian knows what to do and answers.",
+   "mapping": [
+    {
+     "analogy": "Any librarian knows what to do because every desk takes the same asks",
+     "concept": "Any server can handle a request because it follows a fixed structure"
+    },
+    {
+     "analogy": "Saying borrow, return, or renew",
+     "concept": "The method, saying what action is wanted"
+    },
+    {
+     "analogy": "The book's number",
+     "concept": "The address of the thing the action is about"
+    },
+    {
+     "analogy": "Handing over the book only when returning",
+     "concept": "Optional data carried in the request"
+    }
+   ],
+   "breaks": "Libraries can differ in their rules, while HTTP methods and structure are the same on every server everywhere.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.26,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.23,
+    "loose_detail": 0.63,
+    "no_layer": 0.14,
+    "misread_word": 0.32,
+    "rows": [
+     0.54,
+     0.1,
+     0.19,
+     0.52
+    ]
+   },
+   "truth_fails": [
+    "first_row_false"
+   ],
+   "members": [
+    "N4"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Filling out a bank slip",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Library request slip",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Building repair form",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Mailing a letter",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Kitchen order ticket",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Bank deposit slip",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Store return form",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C6",
+   "name": "Bank counter slip",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C8",
+   "name": "Using an ATM",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C9",
+   "name": "Coat check counter",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C10",
+   "name": "Library front desk",
+   "truth_fails": [
+    "first_row_false"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C7",
+   "name": "Store returns counter",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C6",
+   "raw_pick": "P6"
+  },
+  "R6": {
+   "pick": "C8",
+   "raw_pick": "N2",
+   "ranking": [
+    "C8",
+    "C7",
+    "C6",
+    "C9"
+   ],
+   "why": [
+    "The ATM covers all three parts of a request: an action (withdraw or check balance), a target (which account) and data that is optional (an amount only when needed). Its 'cards work at any ATM' logic is the lesson's 'any app can talk to any server' point, and most viewers have used one. The bank slip is a single complete form, but fewer young viewers fill one out, its amount is never optional, and slips that differ between banks undercut the universality point.",
+    "The ATM is something nearly every viewer has used. It maps all three parts: action choice as method, account as address, and amount only if needed as optional data. 'Your card works at any ATM because they all ask the same things' is the same reason any app can talk to any server. The returns counter is also familiar, but it always carries an item and never treats the receipt number as an address, so it blurs the optional-data and address parts."
+   ]
+  },
+  "V6full": {
+   "pick": "C8",
+   "ranking": [
+    "C8",
+    "C10",
+    "C6",
+    "C1",
+    "C2",
+    "C3",
+    "C7",
+    "C5",
+    "C4",
+    "C9"
+   ],
+   "why": [
+    "Almost every viewer has used an ATM, and its reason for working matches the lesson: every machine asks the same things (an action, an account, an amount only when needed), so any card works anywhere. That is the same reason any app can talk to any server. The library desk maps the parts well too, but a library's shared asks give a weaker sense of one universal format than any card working at any ATM.",
+    "The bank slip makes the fixed structure literal: the same boxes for action, account and amount mean any worker anywhere can act on it, and the receipt handed back is the response, so the whole request-response loop is covered in one familiar act. H is nearly the same picture but never maps the receipt to the server's response."
+   ]
+  },
+  "V7full": {
+   "pick": "C8",
+   "ranking": [
+    "C8",
+    "C6",
+    "C1",
+    "C10",
+    "C7",
+    "C2",
+    "C4",
+    "C9",
+    "C3",
+    "C5"
+   ],
+   "why": [
+    "Nearly every viewer has used an ATM. Choosing withdraw or check balance, then an account, then an amount only if needed, maps directly onto method, address and optional data, and cards working at any ATM mirrors any app talking to any server. A bank slip shows the single structured message more faithfully, but many younger viewers have never filled one out.",
+    "F's bank slip maps every part of the lesson in one familiar form: put in or take out is the method, the account is the address, the amount is the optional data, and the receipt is the response. Its 'same boxes everywhere, so any worker can act' is exactly why any app can talk to any server. H uses the same picture but leaves the response unmapped, so F gives the viewer the more complete picture."
+   ]
+  }
+ }
+}

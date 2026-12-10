@@ -31,6 +31,23 @@ export const AI_KINDS = ['generated', 'dataset', 'viral'] as const;
 /** Search words for a real photo: a few plain words. */
 export const SEARCH_WORDS = { min: 1, max: 6 } as const;
 
+/** Words an archive search drops anyway (lib/photos/sources/archives.ts queryLadder does the same). */
+const SEARCH_STOPWORDS = new Set(['a', 'an', 'the', 'of', 'at', 'in', 'on', 'over', 'under', 'with', 'and', 'by', 'from', 'to', 'into', 'near']);
+
+/**
+ * The writer's search words cut to SEARCH_WORDS.max (2026-11-30: a 7-word phrase dropped a whole real cell). The limit is
+ * there because the archives match every word, and the search's query ladder already drops stopwords and then trailing
+ * words, so a longer phrase loses nothing a search would have used: stopwords go first, then the words past the limit.
+ * Within the limit the phrase is kept as written.
+ */
+export function normalizeSearchWords(v: unknown): string {
+  const s = text(v);
+  if (wordCount(s) <= SEARCH_WORDS.max) return s;
+  const words = s.split(' ');
+  const kept = words.filter((w) => !SEARCH_STOPWORDS.has(w.toLowerCase().replace(/[^a-z]/g, '')));
+  return (kept.length ? kept : words).slice(0, SEARCH_WORDS.max).join(' ');
+}
+
 export const text = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 export const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const nonEmpty = (v: unknown) => text(v).length > 0;
@@ -175,7 +192,7 @@ export function validateSpecs(items: unknown, perTruth: number): { specs: RoaSpe
   for (const raw of Array.isArray(items) ? (items as SpecItem[]) : []) {
     const subject = text(raw?.subject) as Subject;
     const trap = text(raw?.trap) as Trap;
-    const searchWords = text(raw?.search_words);
+    const searchWords = normalizeSearchWords(raw?.search_words);
     const aiPrompt = text(raw?.ai_prompt);
     const cell = `${subject || '?'}.${trap || '?'}`;
     const problems: string[] = [];

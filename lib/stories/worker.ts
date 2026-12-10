@@ -57,7 +57,7 @@ import {
   recordFramePublished,
   recordHistory,
   recordInsights,
-  rescheduleSet,
+  rejectSetsGoneOnSpine,
   scheduleSet,
   typeDaySpendUsd,
 } from '@/lib/stories/repository';
@@ -73,6 +73,7 @@ import { accountBusy } from '@/lib/stories/spine';
 import type { StoriesStorage } from '@/lib/stories/storage';
 import { runTriviaDaily, type TriviaDailyDeps } from '@/lib/stories/trivia/daily';
 import { runRoaDaily, type RoaDailyDeps } from '@/lib/stories/roa/daily';
+import { buildRoaGameDay, goLiveRoaDays, lockRoaDue, readRoaLaunch, roaDayToBuild, roaSupply } from '@/lib/stories/roa/game-days';
 import type { StoriesSeedDepsFactories } from '@/lib/seed/one-box/workers';
 import { buildGameDay, dayToBuild, lockDue, readLaunch } from '@/lib/stories/trivia/game-days';
 import { createBankReader } from '@/lib/media-library/reader';
@@ -80,7 +81,7 @@ import type { IntakeJevHandle } from '@/lib/intake/jev';
 import { logRefillCapped, readStoriesRefillCap, typeGate, type RefillLog, type TypeGate } from '@/lib/social/refill';
 import type { RefillBudget } from '@/lib/stories/trivia/daily';
 import { beginRefill, peekRefill, recordRefill, settleRefill, type RefillGrant } from '@/lib/content-type/refill-total';
-import { EVERGREEN_SERIES, rejoinDay, returnPassedSets, unslottedSetIds } from '@/lib/stories/unslot';
+import { returnPassedSets, unslottedSetIds } from '@/lib/stories/unslot';
 import { nyDateOf } from '@/lib/social-hub/time';
 
 /** Auto sets are requested in the Stories hour of the night clock (docs/social-overnight.md, night schedule v2). */
@@ -112,6 +113,8 @@ export type WorkerDeps = {
   triviaGame?: (now: Date, settings: StoriesSettings, date: string, launch: string) => Promise<unknown>;
   /** Real or AI?'s daily candidate run; tests stub it. Default: runRoaDaily with the builder's live clients. `refill`: its refill cap (D14). */
   roaDaily?: (now: Date, settings: StoriesSettings, refill?: RefillBudget) => Promise<unknown>;
+  /** The "Real or AI?" web game's day builder; tests stub it. Default: buildRoaGameDay (no model calls, storage only). */
+  roaGame?: (now: Date, date: string, launch: string) => Promise<unknown>;
   /** Fetches a published photo to hash it for the used-photo ledger (tests stub it). */
   photoHttp?: typeof fetch;
 };
@@ -157,6 +160,13 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
   }
   // 0b. The web game (HUB-PLAN.md): lock what is due (any hour), then build the next day under the type's spend cap.
   await triviaGameIfDue(deps, settings, now);
+  // 0c. The "Real or AI?" web game: lock, go live (the used-photo ledger), then build the next day.
+  await roaGameIfDue(deps, now);
+
+  // 0d. A set deleted or archived on the spine outside the Stories verbs (the hub's delete, a purge) is rejected here
+  //     too, before the auto step counts the day's sets and before anything books or posts (lib/social-hub/reopen.ts).
+  const gone = await rejectSetsGoneOnSpine(deps.db).catch((err) => (log(`spine reconcile: ${err instanceof Error ? err.message : String(err)}`), []));
+  if (gone.length) log(`spine reconcile: ${gone.length} set(s) deleted or archived in the Social Hub are rejected (${gone.join(', ')})`);
 
   // 1. Auto series.
   if (nyClock(now) >= AUTO_REQUEST_AFTER) {
@@ -201,43 +211,25 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
     return out;
   }
 
-  // 3. Schedule approved sets; a set held in Made (paused, approved while Paused, a pass while Paused, or any pass of
-  //    Morning Download) is never re-slotted (D18). An evergreen set whose day passed (a pass in Approval or Live, or
-  //    approved after its window) rejoins (slot ring S6/S12): it books the first free day of its slot from today on
-  //    (P4). A failed booking skips to the next set (P4); a set holds one live slot, so it books once (P5).
+  // 3. Schedule approved sets onto their own day (slotting 2026-11-29 R1); a set held in Made (paused, approved while
+  //    Paused, a pass while Paused, or any pass of Morning Download) is never re-slotted (D18). A set whose day passed
+  //    is not booked here: Morning Download's is stale (the Hub offers Publish now or reject); an evergreen one competes
+  //    in its series' ring when the night next makes a set (lib/stories/build/made-ring.ts, R3), which moves a winner onto
+  //    the new day, and this step then books it there. A failed booking skips to the next set (P4); a set holds one
+  //    live slot, so it books once (P5).
   const approved = await listSets(deps.db, { statuses: ['approved'] });
   const unslotted = await unslottedSetIds(deps.db, approved.map((s) => s.id));
   const today = nyDateOf(now)!;
-  const daySlots = new Map<string, Promise<readonly ResolvedSlot[] | null>>();
-  const slotsOn = (date: string) => {
-    if (!daySlots.has(date)) daySlots.set(date, storiesSlotsOn((t, p) => deps.db.query(t, p), date).catch(() => null));
-    return daySlots.get(date)!;
-  };
   for (const s of approved) {
     if (!holds(s.series) || unslotted.has(s.id)) continue;
     const window = settings.series[s.series].window;
     try {
       // A set with a slot (template mode) books in [slot, slot + 15]; one without, in its series' window.
       const at = s.ny_date >= today ? pickSetPublishAt(window, s, now) : null;
-      if (at) {
-        await scheduleSet(deps.db, s.id, at);
-        out.scheduled++;
-        log(`scheduled ${s.series} ${s.ny_date} for ${at.toISOString()}`);
-        continue;
-      }
-      // Time-sensitive (Morning Download): its day passed, so it is stale; the Hub offers Publish now or reject.
-      if (!EVERGREEN_SERIES.includes(s.series)) continue;
-      const free = await rejoinDay(deps.db, s, today, async (day) => {
-        if (s.slot_minute != null) {
-          const slots = await slotsOn(day);
-          if (slots && !slots.some((x) => x.series === s.series && x.startMinute === s.slot_minute)) return null;
-        }
-        return pickSetPublishAt(window, { ...s, ny_date: day }, now);
-      });
-      if (!free) continue;
-      await rescheduleSet(deps.db, s.id, free.day, free.at, s.slot_minute ?? null);
+      if (!at) continue;
+      await scheduleSet(deps.db, s.id, at);
       out.scheduled++;
-      log(`rejoined ${s.series} ${s.ny_date} -> ${free.day} for ${free.at.toISOString()}`);
+      log(`scheduled ${s.series} ${s.ny_date} for ${at.toISOString()}`);
     } catch (err) {
       log(`schedule ${s.series} ${s.ny_date}: ${err instanceof Error ? err.message : String(err)}; next set`);
     }
@@ -381,6 +373,44 @@ async function triviaGameIfDue(deps: WorkerDeps, settings: StoriesSettings, now:
     if (after.locked.length) log(`trivia-game: ${JSON.stringify(after)}`);
   } catch (err) {
     log(`trivia-game: failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+/**
+ * The "Real or AI?" web game (lib/stories/roa/game-days.ts; the website's docs/real-or-ai/HUB-HANDOFF.md), while a
+ * launch date is set: lock every full day whose 11 pm has come, put the images of a day whose date has started into the
+ * used-photo ledger, then build the next day. No model call and no spend cap: a day costs storage only. A day the pool
+ * cannot fill is alerted once (the website then shows "no game today"); the builder tries it again hourly. Once a pool
+ * day, the supply check (§4.1) warns when fewer than ROA_SUPPLY_LOW images a day reached the pool over 14 days.
+ */
+async function roaGameIfDue(deps: WorkerDeps, now: Date): Promise<void> {
+  const log = deps.log ?? (() => {});
+  try {
+    const launch = await readRoaLaunch(deps.db);
+    if (!launch) return;
+    const locked = await lockRoaDue(deps.db, now);
+    if (locked.locked.length || locked.missed.length) log(`roa-game: ${JSON.stringify(locked)}`);
+    if (locked.missed.length) log(`roa-game: ALERT no game on ${locked.missed.join(', ')} (the pool could not fill 5 images)`);
+    const live = await goLiveRoaDays(deps.db, sharedQuery(deps), now);
+    if (live.length) log(`roa-game: live ${live.join(', ')} (images in the used-photo ledger)`);
+    if (nyClock(now) >= AUTO_REQUEST_AFTER) {
+      const day = poolDay(now);
+      if (!logged.has(`roa-supply:${day}`)) {
+        const supply = await roaSupply(deps.db, now);
+        once(`roa-supply:${day}`, () => log(`roa-game: supply ${supply.perDay}/day over ${supply.days} days${supply.low ? ' — LOW: raise ROA_PER_DAY to 10' : ''}`));
+      }
+    }
+    const date = await roaDayToBuild(deps.db, launch, now);
+    if (!date) return;
+    const run = deps.roaGame ?? ((at: Date, day: string, l: string) => buildRoaGameDay({ db: deps.db, sourceDb: deps.sourceDb, now: at, log }, day, l));
+    const r = (await run(now, date, launch)) as { short?: string } | null;
+    const line = `roa-game: ${JSON.stringify(r)}`;
+    once(`roa-game:${line}`, () => log(line));
+    if (r?.short) once(`roa-game:short:${date}`, () => log(`roa-game: ALERT ${date} has no game yet: ${r.short}`));
+    const after = await lockRoaDue(deps.db, now);
+    if (after.locked.length) log(`roa-game: ${JSON.stringify(after)}`);
+  } catch (err) {
+    log(`roa-game: failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 

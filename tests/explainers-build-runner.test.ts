@@ -11,6 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { finalizeFailures, runBuild, worldRequests, type CmdResult } from '@/lib/explainers/render/build';
 import type { SessionResult } from '@/lib/explainers/render/agent';
+import { BUILDER_COMMANDS_LINE } from '@/lib/explainers/render/policy';
 
 const IDS = ['01-opener', '02-define', '03-handoff', '04-analogy', '05-payoff', '06-example', '07-tie', '08-close'];
 const LOOKS: Record<number, string> = { 1: 'world', 2: 'mechanism', 4: 'world', 5: 'blend', 6: 'mechanism', 7: 'world' };
@@ -67,9 +68,9 @@ test('cost fix 1: code runs the build in order, by look, with each one fix round
         return ok();
     }
   };
-  const dispatched: { agent: string; prompt: string }[] = [];
-  const dispatch = async (agent: string, prompt: string) => {
-    dispatched.push({ agent, prompt });
+  const dispatched: { agent: string; prompt: string; head?: string }[] = [];
+  const dispatch = async (agent: string, prompt: string, _label?: string, head?: string) => {
+    dispatched.push({ agent, prompt, head });
     const id = /packet \(\.hyperframes\/frame-packets\/([\w-]+)\.md\)/.exec(prompt)?.[1];
     if (id) {
       const mod = id === '01-opener' ? '01-hook' : id;
@@ -87,6 +88,8 @@ test('cost fix 1: code runs the build in order, by look, with each one fix round
   const order = ['audio.mjs', 'audio.mjs sync-durations', 'pace.mjs', 'music.mjs', 'music.mjs', 'opener-sfx.mjs', 'frame-packets.mjs', 'try.mjs world', 'try.mjs props', 'try.mjs world', 'try.mjs props', 'try.mjs world', 'pace.mjs handoff', 'mount.mjs', 'try.mjs all', 'bounds.mjs all', 'mount.mjs 05-payoff', 'try.mjs all', 'bounds.mjs all', 'sound.mjs', 'sound.mjs', 'caption-scrim.mjs', 'captions.mjs build', 'assemble-index.mjs', 'transitions.mjs inject', 'transitions.mjs verify', 'hyperframes lint', 'hyperframes check'];
   assert.deepEqual(steps, order);
   // the scene builder: first, then once with the exact errors, then once with the world request
+  // every builder dispatch opens with the commands its Bash may run (render cost lever 3)
+  assert.ok(dispatched.every((d) => d.head?.startsWith(BUILDER_COMMANDS_LINE)));
   const scene = dispatched.filter((d) => d.agent === 'scene-builder');
   assert.equal(scene.length, 3);
   assert.match(scene[0].prompt, /^Build the reel's world\. Read \.claude\/skills\/helios-explainer-director\/scene-builder\.md and follow it\./);

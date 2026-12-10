@@ -1,0 +1,648 @@
+{
+ "topic": {
+  "term": "diffusion model",
+  "title": "How does AI turn pure static into a picture?",
+  "scope": "Explain that a diffusion model generates images by starting from random noise and removing a little of it at a time, guided by a text description.",
+  "payload": "A diffusion model is trained to remove noise from images step by step, so generating one means starting from random static and repeatedly cleaning it toward something that fits the prompt, which is why one prompt can yield many different images.",
+  "altitude": "unfamiliar"
+ },
+ "candidates": [
+  {
+   "name": "Turning a scribble into a cat",
+   "explanation": "Someone scribbles random lines, and you're told to make it a cat. You erase a few stray lines at a time until a cat appears. A different scribble ends as a different cat.",
+   "mapping": [
+    {
+     "analogy": "Erasing a few stray lines at a time",
+     "concept": "Each step removing a little noise"
+    },
+    {
+     "analogy": "The random scribble",
+     "concept": "The random static the model starts from"
+    },
+    {
+     "analogy": "Being told to make it a cat",
+     "concept": "The text prompt guiding each step"
+    },
+    {
+     "analogy": "A different scribble ending as a different cat",
+     "concept": "Different starting static giving different images for one prompt"
+    }
+   ],
+   "breaks": "You can only erase lines and you already know what cats look like, while the model nudges every dot a little and learned what to remove by practicing on huge numbers of pictures.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.52,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.48,
+    "loose_detail": 0.31,
+    "no_layer": 0.15,
+    "misread_word": 0.29,
+    "rows": [
+     0.24,
+     0.14,
+     0.29,
+     0.12
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N2"
+   ]
+  },
+  {
+   "name": "Shaping a lump of clay",
+   "explanation": "Hand a potter a random lump of clay and say horse. Each pass, they smooth away a little of what doesn't look like a horse. Start from another lump and you get another horse.",
+   "mapping": [
+    {
+     "analogy": "Smoothing away a little each pass",
+     "concept": "Each step removing a little noise"
+    },
+    {
+     "analogy": "The random lump of clay",
+     "concept": "The random static the model starts from"
+    },
+    {
+     "analogy": "Saying horse",
+     "concept": "The text prompt guiding each step"
+    },
+    {
+     "analogy": "Another lump giving another horse",
+     "concept": "Different starting static giving different images for one prompt"
+    }
+   ],
+   "breaks": "A potter pictures the whole horse ahead of time, while the model never plans a finished picture and only knows how to clean one small step at a time.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.2,
+    "is_the_system": 0.03,
+    "real_names": 0.06,
+    "lost_opening": 0.5,
+    "loose_detail": 0.32,
+    "no_layer": 0.2,
+    "misread_word": 0.29,
+    "rows": [
+     0.18,
+     0.15,
+     0.24,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2"
+   ]
+  },
+  {
+   "name": "Cleaning up a grainy photo",
+   "explanation": "A photo app learns to remove a little grain from millions of photos. Give it pure grain and the words beach at sunset, and it keeps cleaning until a beach appears that was never there.",
+   "mapping": [
+    {
+     "analogy": "Keeps cleaning a little grain at a time",
+     "concept": "Repeated steps of removing noise"
+    },
+    {
+     "analogy": "Learning on millions of photos",
+     "concept": "Training the model to remove noise from images"
+    },
+    {
+     "analogy": "Pure grain",
+     "concept": "The random static the model starts from"
+    },
+    {
+     "analogy": "The words beach at sunset",
+     "concept": "The text prompt guiding each step"
+    }
+   ],
+   "breaks": "Everyday photo apps only clean pictures that already exist and don't take words, while a diffusion model is built to start from nothing but static and follow a prompt.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.17,
+    "is_the_system": 0.13,
+    "real_names": 0.09,
+    "lost_opening": 0.36,
+    "loose_detail": 0.28,
+    "no_layer": 0.19,
+    "misread_word": 0.43,
+    "rows": [
+     0.21,
+     0.17,
+     0.15,
+     0.32
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Finding a dog in clouds",
+   "explanation": "Stare at a random cloud after someone says dog. Each look, your mind drops a bit of the mess and sharpens the shape into ears, a nose, a tail. Another cloud gives you a different dog.",
+   "mapping": [
+    {
+     "analogy": "Each look dropping a bit of the mess",
+     "concept": "Each step removing a little noise"
+    },
+    {
+     "analogy": "The random cloud",
+     "concept": "The random static the model starts from"
+    },
+    {
+     "analogy": "Someone saying dog",
+     "concept": "The text prompt guiding each step"
+    },
+    {
+     "analogy": "Another cloud giving a different dog",
+     "concept": "Different starting static giving different images for one prompt"
+    }
+   ],
+   "breaks": "The cloud itself never changes and the dog lives only in your head, while the model actually rewrites the picture at every step.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.54,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.65,
+    "loose_detail": 0.41,
+    "no_layer": 0.28,
+    "misread_word": 0.35,
+    "rows": [
+     0.17,
+     0.12,
+     0.3,
+     0.13
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "src": "r4page",
+   "members": [
+    "P4"
+   ]
+  },
+  {
+   "name": "Crowd shuffling into a heart",
+   "explanation": "People stand scattered on a field, and a voice says make a heart. Everyone takes a small step toward it, again and again. Start them in other spots and the heart comes out a bit different.",
+   "mapping": [
+    {
+     "analogy": "Everyone taking a small step, again and again",
+     "concept": "Every dot nudged a little at each step"
+    },
+    {
+     "analogy": "People scattered on the field",
+     "concept": "The random static the model starts from"
+    },
+    {
+     "analogy": "The voice saying make a heart",
+     "concept": "The text prompt guiding each step"
+    },
+    {
+     "analogy": "Other starting spots giving a different heart",
+     "concept": "Different starting static giving different images for one prompt"
+    }
+   ],
+   "breaks": "The people can see the shape they're aiming for, while the model has no finished picture to aim at and only a learned sense of what looks a little less noisy.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.41,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.51,
+    "loose_detail": 0.66,
+    "no_layer": 0.17,
+    "misread_word": 0.47,
+    "rows": [
+     0.21,
+     0.11,
+     0.26,
+     0.1
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Restoring a smudged old photo",
+   "explanation": "A photo fixer has cleaned up thousands of smudged photos, a little at a time. Hand them a page of pure smudge and say a beach, and they clean it, step by step, into some beach.",
+   "mapping": [
+    {
+     "analogy": "Cleaning a little at a time, step by step",
+     "concept": "Each step removes a little of the noise the model predicts is there"
+    },
+    {
+     "analogy": "Cleaning up thousands of smudged photos",
+     "concept": "Training on images with noise added, learning to take it back out"
+    },
+    {
+     "analogy": "A page of pure smudge",
+     "concept": "The random static every generated image starts from"
+    },
+    {
+     "analogy": "Saying a beach",
+     "concept": "The text prompt that guides which way each cleanup step goes"
+    }
+   ],
+   "breaks": "A real photo fixer uncovers a picture that was really there, but under the model's static there is no hidden original, so it makes a brand new image.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.23,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.23,
+    "loose_detail": 0.32,
+    "no_layer": 0.23,
+    "misread_word": 0.46,
+    "rows": [
+     0.27,
+     0.21,
+     0.15,
+     0.2
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Trimming a bush into a shape",
+   "explanation": "A gardener is asked to trim a wild, shaggy bush into a rabbit. They snip a little, step back, snip a little more. Every bush starts out shaggy in its own way, so every rabbit comes out different.",
+   "mapping": [
+    {
+     "analogy": "Snipping a little, then a little more",
+     "concept": "Removing a little noise per step over many steps"
+    },
+    {
+     "analogy": "The wild, shaggy bush",
+     "concept": "The random static the image starts from"
+    },
+    {
+     "analogy": "Being asked for a rabbit",
+     "concept": "The text prompt guiding the cleanup"
+    },
+    {
+     "analogy": "Each bush shaggy in its own way",
+     "concept": "Different starting static, which is why one prompt gives many images"
+    }
+   ],
+   "breaks": "Trimming can only cut things away, while each model step changes every dot of the image and can fill in detail that was never there.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.38,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.33,
+    "loose_detail": 0.32,
+    "no_layer": 0.14,
+    "misread_word": 0.26,
+    "rows": [
+     0.23,
+     0.13,
+     0.18,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7",
+    "N3"
+   ]
+  },
+  {
+   "name": "Spotting shapes in clouds",
+   "explanation": "Stare at messy clouds and someone says find a dragon. Bit by bit your eyes pull a dragon out of the mess. Tomorrow's clouds give you a different dragon from the same words.",
+   "mapping": [
+    {
+     "analogy": "Pulling the dragon out bit by bit",
+     "concept": "Cleaning the static toward a picture over many small steps"
+    },
+    {
+     "analogy": "The messy clouds",
+     "concept": "The random static the image starts from"
+    },
+    {
+     "analogy": "Someone saying find a dragon",
+     "concept": "The text prompt guiding the cleanup"
+    },
+    {
+     "analogy": "Tomorrow's clouds giving a different dragon",
+     "concept": "Different starting static gives a different image for the same prompt"
+    }
+   ],
+   "breaks": "The clouds never change and only your eyes do the work, while the model really rewrites the image at every step until the dragon is actually there.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.82,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.53,
+    "loose_detail": 0.32,
+    "no_layer": 0.22,
+    "misread_word": 0.37,
+    "rows": [
+     0.28,
+     0.15,
+     0.15,
+     0.12
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P8",
+    "N5"
+   ]
+  },
+  {
+   "name": "Carving a stone block",
+   "explanation": "A carver is asked for a bear and starts with a rough block of stone. Chip by chip, she knocks off whatever doesn't look like a bear. Every block is different, so every bear comes out different.",
+   "mapping": [
+    {
+     "analogy": "Knocking off a chip that doesn't look like a bear",
+     "concept": "One step that removes a little noise"
+    },
+    {
+     "analogy": "The rough block of stone",
+     "concept": "The random static the image starts from"
+    },
+    {
+     "analogy": "Being asked for a bear",
+     "concept": "The text prompt guiding each step"
+    },
+    {
+     "analogy": "A different block giving a different bear",
+     "concept": "Different starting static giving a different image for the same prompt"
+    }
+   ],
+   "breaks": "A carver plans the whole bear in her head and learned from teachers, while the model only guesses which bit is noise one step at a time, a skill it learned from seeing noise added to many real images.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.29,
+    "is_the_system": 0.02,
+    "real_names": 0.06,
+    "lost_opening": 0.38,
+    "loose_detail": 0.34,
+    "no_layer": 0.18,
+    "misread_word": 0.29,
+    "rows": [
+     0.24,
+     0.13,
+     0.27,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N1"
+   ]
+  },
+  {
+   "name": "Shaping a sand pile",
+   "explanation": "At the beach, a kid wants a sand turtle and starts from a random heap of sand. Each pat and scoop makes it a bit more turtle shaped. Another heap would end as a slightly different turtle.",
+   "mapping": [
+    {
+     "analogy": "Each pat and scoop",
+     "concept": "One step that removes a little noise"
+    },
+    {
+     "analogy": "The random heap of sand",
+     "concept": "The random static the image starts from"
+    },
+    {
+     "analogy": "Wanting a sand turtle",
+     "concept": "The text prompt guiding each step"
+    },
+    {
+     "analogy": "Another heap ending as a different turtle",
+     "concept": "Different starting static giving a different image for the same prompt"
+    }
+   ],
+   "breaks": "The kid can add new sand from anywhere, while the model only reshapes the static it was given, using what it learned from cleaning noise off many real images.",
+   "id": "C10",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.34,
+    "is_the_system": 0.02,
+    "real_names": 0.04,
+    "lost_opening": 0.21,
+    "loose_detail": 0.41,
+    "no_layer": 0.11,
+    "misread_word": 0.29,
+    "rows": [
+     0.22,
+     0.13,
+     0.31,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N4"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Turning a scribble into a cat",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Shaping a lump of clay",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Cleaning up a grainy photo",
+   "truth_fails": [],
+   "is_the_system": 0.13
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Finding a dog in clouds",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Crowd shuffling into a heart",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Restoring a smudged old photo",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Trimming a bush into a shape",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Spotting shapes in clouds",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C9",
+   "name": "Carving a stone block",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C1",
+   "name": "Erasing a scribbled page",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C7",
+   "name": "Trimming a bush into shape",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C10",
+   "name": "Shaping a sand pile",
+   "truth_fails": [],
+   "is_the_system": 0.02
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C8",
+   "name": "Seeing shapes in clouds",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C6",
+   "raw_pick": "P6"
+  },
+  "R6": {
+   "pick": "C1",
+   "raw_pick": "N2",
+   "ranking": [
+    "C1",
+    "C8",
+    "C10",
+    "C9",
+    "C7"
+   ],
+   "why": [
+    "Seeing shapes in clouds is something nearly every viewer has done themselves, and its mechanism is the lesson's: a prompt makes formless randomness gradually resolve into the named thing, and different randomness yields a different result. Erasing scribbles maps the step-by-step removal more literally, but it is a staged task few have done, and it implies the horse was already hidden in the lines.",
+    "Erasing stray lines from a random scribbled page until a horse is left mirrors the lesson's own mechanism: start from meaningless noise, remove a little at a time toward the prompt, with a different page giving a different horse. It is also something every viewer has done with a pencil and eraser. The sand turtle is also lived, but it is about adding and shaping material rather than cleaning noise away, so it gives a weaker picture of denoising."
+   ]
+  },
+  "V6full": {
+   "pick": "C3",
+   "ranking": [
+    "C3",
+    "C4",
+    "C1",
+    "C6",
+    "C8",
+    "C2",
+    "C7",
+    "C9",
+    "C10",
+    "C5"
+   ],
+   "why": [
+    "D's reason for working is the model's own: a cleaner trained on countless photos removes a little grain at a time, so fed pure grain plus words it 'cleans' a picture into existence. The static even looks like the real thing. G (erasing a scribble into a cat) is more personally lived but only deletes lines and leans on the viewer's own knowledge of cats, so it misses the learned-denoising idea.",
+    "D works for the same reason the concept does: a cleaner trained on many grainy photos, handed pure grain plus words, keeps removing grain until a never-there beach appears. That is training, denoising and the prompt in one familiar picture. B's cloud-gazing is vividly lived and shows the varied results, but it works through perception, not by actually cleaning the image, so it gives a less accurate picture of the mechanism."
+   ]
+  },
+  "V7full": {
+   "pick": "C3",
+   "ranking": [
+    "C3",
+    "C4",
+    "C8",
+    "C1",
+    "C6",
+    "C10",
+    "C2",
+    "C9",
+    "C5",
+    "C7"
+   ],
+   "why": [
+    "D works for the same reason the concept does: a cleaner trained to remove a little grain, handed pure grain plus words, keeps cleaning until a brand-new beach appears, and the viewer knows grain removal from phone photos. B is a vivid moment the viewer has lived, but the cloud never actually changes and nothing is trained, so it leaves a 'seeing, not rewriting' picture the viewer must then correct.",
+    "D treats noise as noise: cleaning grain off photos is a denoising task viewers already know from their phone, so going from pure grain plus the words 'beach at sunset' to a new beach takes almost no extra steps, and it also covers training. I has the same logic but relies on a photo-restorer's job the viewer has never done, and 'smudge' is a less exact stand-in for random static than grain."
+   ]
+  }
+ }
+}

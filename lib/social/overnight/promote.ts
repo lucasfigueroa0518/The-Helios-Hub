@@ -117,9 +117,9 @@ export type CarouselNight = {
 /**
  * Selection as usual, then the slot ring (ring.ts ringForNight, time-sensitive rule): tonight's pins above everything, in
  * the order pinned; archived stories removed; a dragged story at its key; every other story (fresh, seeded, or made for
- * tonight) by its real score, a made one first on a tie; demoted stories (old rows) below every other. A made post made for
- * another day, and a seed that entered the pool outside the freshness window, are out (pins and drags exempt, P7); a story
- * held in Made is never in the run. With nothing to apply the selection passes through untouched.
+ * tonight) by its real score, a made one first on a tie; demoted stories (old rows) below every other. A story whose made
+ * post is for another day competes as an unmade idea (R5, 2026-11-29); a seed that entered the pool outside the freshness
+ * window is out (pins and drags exempt, P7); a story held in Made is never in the run. With nothing to apply the selection passes through untouched.
  */
 export function promotedStages(stages: PipelineStages, promoted: ScoredCandidate | readonly ScoredCandidate[] | null, demoted: ReadonlySet<string>, night: CarouselNight = {}): PipelineStages {
   const pins: readonly ScoredCandidate[] = promoted == null ? [] : Array.isArray(promoted) ? promoted : [promoted as ScoredCandidate];
@@ -162,24 +162,27 @@ export function promotedStages(stages: PipelineStages, promoted: ScoredCandidate
         ...madeExtra.map((e) => e.candidate).filter((c) => !keyed.has(c.id)),
       ];
       const score = (c: ScoredCandidate): number | null => keyed.get(c.id)?.key ?? night.probOf?.(c.id) ?? madeKey.get(c.id) ?? null;
-      const entryOf = (c: ScoredCandidate): RingEntry => {
-        const made = night.made?.get(c.id);
-        return { id: c.id, score: score(c), made: made != null, madeFor: made?.madeFor ?? null, enteredAt: keyed.get(c.id)?.enteredAt ?? null };
-      };
       const queue: NightQueue = {
         pins: livePins.map((p) => p.id),
         placed: new Map([...keyed].filter(([id]) => night.placed?.has(id)).map(([id, k]) => [id, k.key])),
         archived: new Set(night.archived ?? []),
         demoted: new Set(demoted),
       };
+      const rule = ringRule('carousels');
+      const day = night.day ?? calendarDateKey(now, SOCIAL_TIMEZONE);
+      const handMoved = new Set([...queue.pins, ...queue.placed.keys()]);
+      // A story whose made post is for another day competes as an unmade idea, inside its window (slot ring 2026-11-29
+      // R5, G6): its stale post never takes tonight's slot, and the story is not dropped. Pins and drags keep it as made (P7).
+      const entryOf = (c: ScoredCandidate): RingEntry => {
+        const made = night.made?.get(c.id);
+        const asMade = made != null && (made.madeFor === day || handMoved.has(c.id));
+        return { id: c.id, score: score(c), made: asMade, madeFor: asMade ? made!.madeFor : null, enteredAt: keyed.get(c.id)?.enteredAt ?? null };
+      };
       // The ring's eligibility (time-sensitive: a made post only for its own day, a seed inside the window; pins and drags
       // exempt, P7). The order keeps the selection's own order for fresh stories, because its company spread holds stories
       // back rather than dropping them (lib/social/ingest/select/rank.ts spreadByCompany) and a plain re-sort by score
       // would undo it. Drags, seeds and made posts slot in among them by their real score, a made one ahead of an equal
       // score (slot ring S4, P2); pins lead, demoted stories sink.
-      const rule = ringRule('carousels');
-      const day = night.day ?? calendarDateKey(now, SOCIAL_TIMEZONE);
-      const handMoved = new Set([...queue.pins, ...queue.placed.keys()]);
       const eligible = list.filter((c) => handMoved.has(c.id) || ringEligible(entryOf(c), rule, day));
       const slotIn = new Map(queue.placed);
       for (const c of eligible) {
@@ -192,6 +195,16 @@ export function promotedStages(stages: PipelineStages, promoted: ScoredCandidate
       return { ...res, value: ordered.map((c, i) => ({ ...c, score: ordered.length - i })) };
     },
   };
+}
+
+/**
+ * Whether the run may reuse a story's stored post (runDay's `stored`, SH-60). Not when the story's made post is for
+ * another day and no person pinned or dragged it: it competed as an unmade idea (R5), so a win makes it fresh for
+ * `day` instead of posting the other day's post. Pure.
+ */
+export function reusesStoredPost(storyId: string, made: ReadonlyMap<string, CarouselMadeState>, day: string, handMoved: ReadonlySet<string>): boolean {
+  const m = made.get(storyId);
+  return !m || m.madeFor === day || handMoved.has(storyId);
 }
 
 /**

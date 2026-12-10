@@ -1,0 +1,547 @@
+{
+ "topic": {
+  "term": "hallucination",
+  "title": "Why does AI confidently make things up?",
+  "scope": "Explain why a language model can produce fluent, confident answers that are false, because it generates plausible text rather than looking up verified facts.",
+  "payload": "A language model writes by generating plausible next words from learned patterns, not by looking facts up, so where it lacks the answer it fills the gap with fluent text that sounds right, so its confident tone can't show whether an answer is true.",
+  "altitude": "familiar"
+ },
+ "candidates": [
+  {
+   "name": "Phone keyboard guessing words",
+   "explanation": "Your phone's keyboard suggests next words from what people usually type. Type my friend's birthday is, and it offers a date. It never checked; that date just fits the pattern, and looks as sure as a true one.",
+   "mapping": [
+    {
+     "analogy": "It offers a date that just fits",
+     "concept": "Where the model lacks the fact, it generates a plausible answer"
+    },
+    {
+     "analogy": "Suggests next words from what people usually type",
+     "concept": "Generating next words from learned patterns instead of looking facts up"
+    },
+    {
+     "analogy": "Looks as sure as a true one",
+     "concept": "Confident tone that can't show whether the answer is true"
+    }
+   ],
+   "breaks": "A keyboard offers a few short words for you to choose from, while a chatbot writes a whole answer and hands you one version as its reply.",
+   "id": "C1",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.1,
+    "is_the_system": 0.15,
+    "real_names": 0.18,
+    "lost_opening": 0.25,
+    "loose_detail": 0.3,
+    "no_layer": 0.16,
+    "misread_word": 0.28,
+    "rows": [
+     0.12,
+     0.17,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P1",
+    "N1"
+   ]
+  },
+  {
+   "name": "Singing a half-known song",
+   "explanation": "When you sing along to a song you half know, you keep going through the parts you never learned. You fill them with words that fit the beat and rhyme, sung just as loud as the real lines.",
+   "mapping": [
+    {
+     "analogy": "Filling unknown parts with words that fit the beat and rhyme",
+     "concept": "Filling gaps with text that matches learned patterns"
+    },
+    {
+     "analogy": "Keep going through the parts you never learned",
+     "concept": "The model keeps writing even where it lacks the answer"
+    },
+    {
+     "analogy": "Sung just as loud as the real lines",
+     "concept": "Made-up parts come out in the same confident tone as true ones"
+    }
+   ],
+   "breaks": "You can often tell you are guessing at the lyrics, while the model has no built-in sense of which parts it actually knows.",
+   "id": "C2",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.23,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.37,
+    "loose_detail": 0.27,
+    "no_layer": 0.11,
+    "misread_word": 0.24,
+    "rows": [
+     0.11,
+     0.13,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P2",
+    "N2"
+   ]
+  },
+  {
+   "name": "Reading a smudged recipe",
+   "explanation": "Reading a recipe card with a smudge where the sugar amount was, you say one cup out loud without pausing. Recipes usually say one cup, so it sounds right, but nothing on the card told you that.",
+   "mapping": [
+    {
+     "analogy": "Saying one cup without pausing",
+     "concept": "Smoothly generating an answer where the real fact is missing"
+    },
+    {
+     "analogy": "Recipes usually say one cup",
+     "concept": "Choosing words because they are likely from learned patterns"
+    },
+    {
+     "analogy": "Nothing on the card told you that",
+     "concept": "The answer was not looked up or checked against a source"
+    }
+   ],
+   "breaks": "The model has no card to read from at all, only patterns from all the text it learned from, so every answer is generated, not just the missing bits.",
+   "id": "C3",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.45,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.29,
+    "loose_detail": 0.33,
+    "no_layer": 0.16,
+    "misread_word": 0.22,
+    "rows": [
+     0.13,
+     0.12,
+     0.12
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P3"
+   ]
+  },
+  {
+   "name": "Bluffing an essay test",
+   "explanation": "On an essay test, a student who never learned the answer still fills the page. They write smooth sentences that sound like the textbook, so the answer reads as sure as a correct one, though it's wrong.",
+   "mapping": [
+    {
+     "analogy": "Still fills the page without knowing the answer",
+     "concept": "The model writes an answer even where it lacks the fact"
+    },
+    {
+     "analogy": "Smooth sentences that sound like the textbook",
+     "concept": "Fluent text built from learned patterns of how answers sound"
+    },
+    {
+     "analogy": "Reads as sure as a correct one, though it's wrong",
+     "concept": "Confident tone can't show whether an answer is true"
+    }
+   ],
+   "breaks": "The student knows they are faking it, while the model isn't choosing to bluff and works the same way whether it is right or wrong.",
+   "id": "C4",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.37,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.16,
+    "loose_detail": 0.25,
+    "no_layer": 0.12,
+    "misread_word": 0.25,
+    "rows": [
+     0.12,
+     0.1,
+     0.11
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P4",
+    "N3"
+   ]
+  },
+  {
+   "name": "Stranger giving directions",
+   "explanation": "Ask a stranger for directions somewhere they barely know, and they may still say turn left at the light. It fits how streets usually go, and they say it just as calmly as true directions.",
+   "mapping": [
+    {
+     "analogy": "Still says turn left at the light",
+     "concept": "Producing an answer where the real knowledge is missing"
+    },
+    {
+     "analogy": "Fits how streets usually go",
+     "concept": "Answers shaped by general patterns, not looked-up facts"
+    },
+    {
+     "analogy": "Just as calmly as true directions",
+     "concept": "Confident tone that looks the same for true and false answers"
+    }
+   ],
+   "breaks": "A person could just say they don't know, while a language model is built to keep producing likely words rather than to notice when it lacks the facts.",
+   "id": "C5",
+   "writer": "A",
+   "format": [],
+   "gates": {
+    "false_cause": 0.3,
+    "is_the_system": 0.03,
+    "real_names": 0.04,
+    "lost_opening": 0.48,
+    "loose_detail": 0.22,
+    "no_layer": 0.11,
+    "misread_word": 0.19,
+    "rows": [
+     0.09,
+     0.1,
+     0.15
+    ]
+   },
+   "truth_fails": [],
+   "src": "r4page",
+   "members": [
+    "P5"
+   ]
+  },
+  {
+   "name": "Tapping phone word suggestions",
+   "explanation": "Tap the middle word your phone suggests, again and again, and you get a smooth sentence. Each word is just the one that usually comes next, so the sentence can sound sure of itself and still be false.",
+   "mapping": [
+    {
+     "analogy": "A smooth sentence that says something false",
+     "concept": "A fluent, confident answer that is untrue"
+    },
+    {
+     "analogy": "Picking the word that usually comes next",
+     "concept": "Generating likely next words from learned patterns"
+    },
+    {
+     "analogy": "Nothing checks whether the sentence is true",
+     "concept": "The model does not look facts up while writing"
+    }
+   ],
+   "breaks": "Phone suggestions learn from a small set of your own typing, while a chatbot learns far richer patterns from huge amounts of text, so it is right much more often.",
+   "id": "C6",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.07,
+    "is_the_system": 0.12,
+    "real_names": 0.16,
+    "lost_opening": 0.69,
+    "loose_detail": 0.39,
+    "no_layer": 0.15,
+    "misread_word": 0.27,
+    "rows": [
+     0.1,
+     0.13,
+     0.23
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P6"
+   ]
+  },
+  {
+   "name": "Finishing a friend's sentence",
+   "explanation": "When a friend pauses mid-story, you can finish their sentence from how stories like that usually go. It comes out smooth and sure, but you guessed from habit, not from knowing what actually happened.",
+   "mapping": [
+    {
+     "analogy": "A smooth, sure ending that may be wrong",
+     "concept": "A fluent, confident answer that may be false"
+    },
+    {
+     "analogy": "How stories like that usually go",
+     "concept": "Patterns learned from lots of text"
+    },
+    {
+     "analogy": "Not knowing what actually happened",
+     "concept": "No lookup of verified facts"
+    }
+   ],
+   "breaks": "You finish one sentence and then hear the real ending, while the model keeps writing on its own guesses with no one there to correct it.",
+   "id": "C7",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.13,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.27,
+    "loose_detail": 0.23,
+    "no_layer": 0.08,
+    "misread_word": 0.21,
+    "rows": [
+     0.09,
+     0.1,
+     0.16
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "P7"
+   ]
+  },
+  {
+   "name": "Retelling an old movie",
+   "explanation": "Tell a friend about a movie you saw years ago, and the parts you forgot get filled with scenes that fit that kind of movie. You tell it smoothly, and the made-up parts sound just as real.",
+   "mapping": [
+    {
+     "analogy": "Made-up parts sounding just as real",
+     "concept": "False details that sound as confident as true ones"
+    },
+    {
+     "analogy": "Parts you forgot",
+     "concept": "Gaps where the model lacks the answer"
+    },
+    {
+     "analogy": "Scenes that fit that kind of movie",
+     "concept": "Plausible text built from learned patterns"
+    }
+   ],
+   "breaks": "A person has a real memory of the movie to pull from, while the model has no stored copy of facts to look back at, only patterns.",
+   "id": "C8",
+   "src": "r4page",
+   "format": [],
+   "gates": {
+    "false_cause": 0.58,
+    "is_the_system": 0.03,
+    "real_names": 0.05,
+    "lost_opening": 0.49,
+    "loose_detail": 0.2,
+    "no_layer": 0.1,
+    "misread_word": 0.26,
+    "rows": [
+     0.15,
+     0.21,
+     0.13
+    ]
+   },
+   "truth_fails": [
+    "false_cause"
+   ],
+   "members": [
+    "P8",
+    "N4"
+   ]
+  },
+  {
+   "name": "Trivia night without phones",
+   "explanation": "At trivia night someone asks for a country's capital. With no phone to check, your friend says the biggest city they've heard of there, sounding totally sure, and it's the wrong one.",
+   "mapping": [
+    {
+     "analogy": "Sure-sounding wrong city",
+     "concept": "A fluent, confident answer that is false"
+    },
+    {
+     "analogy": "The biggest city they've heard of there",
+     "concept": "The answer that best fits learned patterns"
+    },
+    {
+     "analogy": "No phone to check",
+     "concept": "Not looking facts up in a verified source"
+    }
+   ],
+   "breaks": "Your friend could say I think and lower their voice when unsure, while a language model's tone stays just as smooth whether or not it is right.",
+   "id": "C9",
+   "src": "new",
+   "format": [],
+   "gates": {
+    "false_cause": 0.32,
+    "is_the_system": 0.03,
+    "real_names": 0.11,
+    "lost_opening": 0.19,
+    "loose_detail": 0.3,
+    "no_layer": 0.13,
+    "misread_word": 0.2,
+    "rows": [
+     0.1,
+     0.18,
+     0.19
+    ]
+   },
+   "truth_fails": [],
+   "members": [
+    "N5"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "P1",
+   "src": "r4page",
+   "card": "C1",
+   "name": "Phone keyboard guessing words",
+   "truth_fails": [],
+   "is_the_system": 0.15
+  },
+  {
+   "id": "P2",
+   "src": "r4page",
+   "card": "C2",
+   "name": "Singing a half-known song",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P3",
+   "src": "r4page",
+   "card": "C3",
+   "name": "Reading a smudged recipe",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P4",
+   "src": "r4page",
+   "card": "C4",
+   "name": "Bluffing an essay test",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P5",
+   "src": "r4page",
+   "card": "C5",
+   "name": "Stranger giving directions",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P6",
+   "src": "r4page",
+   "card": "C6",
+   "name": "Tapping phone word suggestions",
+   "truth_fails": [],
+   "is_the_system": 0.12
+  },
+  {
+   "id": "P7",
+   "src": "r4page",
+   "card": "C7",
+   "name": "Finishing a friend's sentence",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "P8",
+   "src": "r4page",
+   "card": "C8",
+   "name": "Retelling an old movie",
+   "truth_fails": [
+    "false_cause"
+   ],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N1",
+   "src": "new",
+   "card": "C1",
+   "name": "Phone keyboard guessing words",
+   "truth_fails": [],
+   "is_the_system": 0.11
+  },
+  {
+   "id": "N2",
+   "src": "new",
+   "card": "C2",
+   "name": "Singing a half-known song",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N3",
+   "src": "new",
+   "card": "C4",
+   "name": "Bluffing a test essay",
+   "truth_fails": [],
+   "is_the_system": 0.04
+  },
+  {
+   "id": "N4",
+   "src": "new",
+   "card": "C8",
+   "name": "Retelling an old movie",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  },
+  {
+   "id": "N5",
+   "src": "new",
+   "card": "C9",
+   "name": "Trivia night without phones",
+   "truth_fails": [],
+   "is_the_system": 0.03
+  }
+ ],
+ "systems": {
+  "R4": {
+   "pick": "C6",
+   "raw_pick": "P6"
+  },
+  "R6": {
+   "pick": "C1",
+   "raw_pick": "N1",
+   "ranking": [
+    "C1",
+    "C2",
+    "C8",
+    "C9",
+    "C4"
+   ],
+   "why": [
+    "D works for the same reason hallucination happens: a familiar tool predicts the next word from what people usually type and never checks your ticket, so it offers a plausible time anyway. B captures gap-filling with confident delivery well, but it relies on human singing rather than the actual next-word mechanism, and the singer usually knows which lines are made up.",
+    "Nearly everyone has belted out made-up lyrics that fit the beat and rhyme, at full volume, so B shows gaps filled by pattern-fitting words that sound as right as the real ones. That is the lesson's reason confidence can't signal truth. D nails the next-word mechanism, but keyboard suggestions don't feel like confident claims, so it misses why the false answer sounds believable."
+   ]
+  },
+  "V6full": {
+   "pick": "C6",
+   "ranking": [
+    "C6",
+    "C1",
+    "C2",
+    "C8",
+    "C3",
+    "C7",
+    "C9",
+    "C5",
+    "C4"
+   ],
+   "why": [
+    "D is a tool viewers use daily, and it works for the lesson's own reason: it predicts likely next words, and when it hits a fact it can't know (a friend's birthday), it fills in a date that merely fits the pattern. G shares that mechanism, but tapping suggestions usually produces obvious babble rather than a confident, fact-shaped falsehood, so it shows less clearly why a fluent answer can be wrong.",
+    "G has the viewer do the very mechanism behind hallucination: tapping the likely next word produces a smooth, sure-sounding sentence that nothing checks for truth, so understanding the phone game is understanding the model. C is a vivid lived moment of filling gaps with words that fit the pattern, but it rests on human memory and guessing rather than next-word generation, so the viewer has one more step to reach the real cause."
+   ]
+  },
+  "V7full": {
+   "pick": "C6",
+   "ranking": [
+    "C6",
+    "C2",
+    "C8",
+    "C1",
+    "C3",
+    "C7",
+    "C9",
+    "C5",
+    "C4"
+   ],
+   "why": [
+    "G is something most viewers have actually done: tapping the phone's suggested next word over and over. It works for the same reason a language model hallucinates, since each word is just the likely next one, nothing checks the facts, and the sentence still comes out smooth and sure. C is a familiar lived moment, but filling in half-known lyrics brings in a person's awareness that they are guessing, which the model does not have, so the viewer has more to unlearn.",
+    "G works for the same reason a model does: tapping the phone's likeliest next word builds a smooth sentence that nothing has checked, and many viewers have played this themselves. Its mechanism is the lesson, so getting the analogy means getting hallucination. C is a vivid, lived way of filling gaps with words that fit, but it leans on a person who half-knows and can feel they are guessing, rather than on next-word generation itself."
+   ]
+  }
+ }
+}

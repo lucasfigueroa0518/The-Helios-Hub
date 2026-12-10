@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { finishRun, insertPost, previousPosts, recentPhotoUrls, startRun, usedIdeaIds } from '@/lib/lfd/store';
+import { lfdItemId } from '@/lib/lfd/items';
+import { deleteItem, rejectItem } from '@/lib/social-hub/spine';
 import { SlideImagesFailed, storeSlideJpegs } from '@/lib/social/overnight/slides';
 
 import { openHubTestDb } from './fixtures/social-hub/pglite';
@@ -26,6 +28,27 @@ test('rejected posts do not count as previous posts', async () => {
   const id = await insertPost(query, { runId: null, slug: 'lfd-x', nyDate: '2026-10-09', ideaIds: ['a'], stories: [], render: {}, caption: 'c', slideObjects: [], fitProblems: [], short: false });
   await query(`UPDATE lfd.posts SET status = 'rejected' WHERE id = $1`, [id]);
   assert.deepEqual(await previousPosts(query, 2), []);
+});
+
+test('a post in review deleted or archived on the spine (the 11-29 purge) is not a previous post; a published one still is', async () => {
+  const { query } = await openHubTestDb();
+  const post = (slug: string, nyDate: string, ideaIds: string[]) =>
+    insertPost(query, { runId: null, slug, nyDate, ideaIds, stories: [{ headline: slug, body: 'x' }], render: {}, caption: 'c', slideObjects: [], fitProblems: [], short: false });
+  const kept = await post('lfd-2026-11-20', '2026-11-20', ['kept']);
+  const published = await post('lfd-2026-11-22', '2026-11-22', ['published']);
+  const deleted = await post('lfd-2026-11-25', '2026-11-25', ['deleted']);
+  const archived = await post('lfd-2026-11-27', '2026-11-27', ['archived']);
+  await query(`UPDATE lfd.posts SET status = 'published' WHERE id = $1`, [published]);
+  assert.ok(await deleteItem(query, (await lfdItemId(query, deleted))!, 'purge-2026-11-29'));
+  await rejectItem(query, (await lfdItemId(query, archived))!, 'someone');
+  // A published post whose spine item is deleted afterwards still went out: its stories stay used.
+  await query(`UPDATE social_hub.content_items SET deleted_at = now() WHERE id = $1`, [(await lfdItemId(query, published))!]);
+  await lfdItemId(query, kept);
+
+  const prev = await previousPosts(query, 2);
+  assert.deepEqual(prev.map((p) => p.nyDate), ['2026-11-22', '2026-11-20']);
+  assert.deepEqual([...usedIdeaIds(prev)].sort(), ['kept', 'published']);
+  assert.deepEqual((await previousPosts(query, 5, '2026-11-26')).map((p) => p.nyDate), ['2026-11-22', '2026-11-20']);
 });
 
 test('recent photo urls read the CI-32 ledger: published rows of the last 20 days', async () => {
@@ -109,4 +132,49 @@ test('storeSlideJpegs uploads nothing when a slide image failed to load', async 
     (err) => err instanceof SlideImagesFailed && err.failed[0] === 'image failed to load: storage:lfd/x/meme.png',
   );
   assert.deepEqual(uploads, []);
+});
+
+test('a scheduled run killed by a crash is queued once more while the slot is ahead; never twice a day', async () => {
+  const { requeueCrashedRun, requestRun, claimRun, reapRunsAtStartup } = await import('@/lib/lfd/store');
+  const { query } = await openHubTestDb();
+  const today = '2026-12-01';
+  const at = '2026-12-01T08:00:00Z'; // 3:00 AM New York
+  // Today's 3 AM run, claimed, then the worker dies: the startup reap fails it as abandoned.
+  const first = await requestRun(query, 'scheduled', 1.5);
+  await query(`UPDATE lfd.runs SET requested_at = $2 WHERE id = $1`, [first, at]);
+  await claimRun(query);
+  assert.equal(await reapRunsAtStartup(query), 1);
+
+  // The slot has passed: nothing is queued.
+  assert.equal(await requeueCrashedRun(query, today, async () => false), null);
+  // The slot is ahead: one retry, with the crashed run's cap.
+  const retry = await requeueCrashedRun(query, today, async () => true);
+  assert.ok(retry);
+  const { rows } = await query<{ status: string; trigger: string; cap_usd: number }>(`SELECT status, trigger, cap_usd FROM lfd.runs WHERE id = $1`, [retry]);
+  assert.deepEqual(rows[0], { status: 'requested', trigger: 'scheduled', cap_usd: 1.5 });
+
+  // The retry crashes too: today now has two scheduled runs, so nothing more is queued.
+  await query(`UPDATE lfd.runs SET requested_at = $2 WHERE id = $1`, [retry, '2026-12-01T08:15:00Z']);
+  await claimRun(query);
+  assert.equal(await reapRunsAtStartup(query), 1);
+  assert.equal(await requeueCrashedRun(query, today, async () => true), null);
+});
+
+test('a crashed manual run, a run that failed for a reason, or another day are not retried', async () => {
+  const { requeueCrashedRun, requestRun, claimRun, reapRunsAtStartup, failRun } = await import('@/lib/lfd/store');
+  const { query } = await openHubTestDb();
+  // A person's "Make now" that crashed.
+  const manual = await requestRun(query, 'manual', 1);
+  await query(`UPDATE lfd.runs SET requested_at = '2026-12-01T14:00:00Z' WHERE id = $1`, [manual]);
+  await claimRun(query);
+  await reapRunsAtStartup(query);
+  assert.equal(await requeueCrashedRun(query, '2026-12-01', async () => true), null);
+  // A scheduled run that failed with an error (not a crash).
+  const failed = await requestRun(query, 'scheduled', 1);
+  await query(`UPDATE lfd.runs SET requested_at = '2026-12-02T08:00:00Z' WHERE id = $1`, [failed]);
+  await claimRun(query);
+  await failRun(query, failed!, 'engine said no');
+  assert.equal(await requeueCrashedRun(query, '2026-12-02', async () => true), null);
+  // Yesterday's crash is not today's.
+  assert.equal(await requeueCrashedRun(query, '2026-12-03', async () => true), null);
 });

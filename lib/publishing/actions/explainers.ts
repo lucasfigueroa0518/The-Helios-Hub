@@ -12,7 +12,7 @@ type Queued = { queued: boolean; note?: string; status?: number };
 type Place = (q: SpineQuery, input: PlacementTarget & Placement & { by?: string }) => Promise<PlacementOutcome>;
 
 const NOT_LIVE_NOTE = 'Explainers aren’t Live, so nothing posts to Instagram. Set them to Live in the Settings tab first.';
-const APPROVED_PAUSED_NOTE = 'Approved. Explainers are Paused, so it stays in the Made tab. Place it in a slot once they’re in Approval or Live (the Settings tab).';
+const APPROVED_PAUSED_NOTE = 'Approved. Explainers are Paused, so it stays in the pool. Place it in a slot once they’re in Approval or Live (the Settings tab).';
 
 const REFUSAL: Record<string, string> = {
   daily_render_cap: 'Today’s explainer render cap is used up.',
@@ -25,7 +25,7 @@ const REFUSAL: Record<string, string> = {
 
 /**
  * Explainers (lib/explainers): approve sets the review verdict and, in Approval or Live (contract §4.3), books today's
- * next open window (B1); Paused: approved, it stays in the Made tab (D17). Reject sets the verdict too
+ * next open window (B1); Paused: approved, it stays in the pool (D17). Reject sets the verdict too
  * (mirrored onto the spine; a hub Reject may carry the review page's tags and
  * a note, D53), Hard publish counts as approval (SH-17) and is refused unless Live (D16), regenerate queues a
  * rerender under the caps, place and reschedule put the render on the
@@ -99,7 +99,7 @@ export function explainerActions(deps: {
       const db = await deps.db();
       const jobId = need(t, 'jobId');
       await deps.setVerdict(db, jobId, 'approved', by);
-      // A paused type holds no slots (D17): approved, it stays in the Made tab, and is never placed automatically
+      // A paused type holds no slots (D17): approved, it stays in the pool, and is never placed automatically
       // later, not by scheduleApproved nor the night fill; only a person places it (D18).
       if (!(await deps.holdsSlots(db))) {
         await deps.holdApproved?.(db, jobId);
@@ -113,7 +113,7 @@ export function explainerActions(deps: {
       const booked = await deps.scheduleJob(db, jobId, 'auto', now, nyDateOf(now)!);
       const live = await deps.publishingLive(db).catch(() => false);
       if (!booked.scheduled) {
-        return { ok: true, note: 'Approved. No window is left on its day, so it takes the next open window after that; Post now can still post it today.' };
+        return { ok: true, note: 'Approved. It has no open slot on its own day, so it waits in the pool and competes for the next slot in the night\u2019s ring; Post now can still post it today.' };
       }
       const when = formatPlacement(new Date(booked.publishAt));
       return live

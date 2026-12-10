@@ -13,7 +13,7 @@ type Place = (q: Query, input: PlacementTarget & Placement & { by?: string }) =>
 
 /**
  * Carousels (lib/social/overnight): approve a slot or a post in review (booked in
- * Approval or Live, contract §4.3; Paused: approved, it stays in the Made tab),
+ * Approval or Live, contract §4.3; Paused: approved, it stays in the pool),
  * reject, Hard publish (refused unless Live, D16), place or move on the calendar (D50), and regenerate: a
  * one-story rerun the helios-social worker carries out (D51).
  */

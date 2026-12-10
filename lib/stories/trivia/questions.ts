@@ -18,11 +18,12 @@ const q = (k: QualityKey) => noul(`${STATE} ${QUALITY_TESTS[k].check}`, { true: 
 
 export const TRIVIA_SCORE = defineQuestionSet({
   id: 'trivia-score',
-  version: 'trivia-score@3',
+  version: 'trivia-score@4',
   questions: {
     clear: q('clear'),
     real_guess: q('real_guess'),
     point: q('point'),
     worth_knowing: q('worth_knowing'),
+    anyone: q('anyone'),
   },
 });

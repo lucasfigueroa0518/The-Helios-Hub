@@ -10,13 +10,13 @@ type Queued = { queued: boolean; note?: string; status?: number };
 type Place = (q: SpineQuery, input: PlacementTarget & Placement & { by?: string }) => Promise<PlacementOutcome>;
 
 const NOT_LIVE_NOTE = 'Text on Screen isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
-const APPROVED_PAUSED_NOTE = 'Approved. Text on Screen is Paused, so it stays in the Made tab. Place it in a slot once it’s in Approval or Live (its Settings tab).';
+const APPROVED_PAUSED_NOTE = 'Approved. Text on Screen is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
 const PAUSED_NO_VIDEO_NOTE = 'Text on Screen is Paused and this idea has no reel yet, so there is nothing to approve. Its slot is booked once it’s in Approval or Live.';
 
 /**
  * Text on Screen (lib/reels/publish): approve the idea's slot (it keeps, or books,
  * the reel's own posting day: Bald-Eagle D4; in Approval or Live, contract §4.3;
- * Paused: the reel is approved and stays in the Made tab, D17), reject, Force post, place or move
+ * Paused: the reel is approved and stays in the pool, D17), reject, Force post, place or move
  * the idea's slot (D50: slots belong to the idea; a move keeps the slot's
  * approval), and regenerate: the idea's video is built again on its own slate
  * (copy → frame → video, `requestFinish`, D52) while that slate's posting day
@@ -58,7 +58,7 @@ export function reelActions(deps: {
     vertical: 'reels',
     async approve(t) {
       const postIdeaId = need(t, 'postIdeaId');
-      // A paused type holds no slots (D17): the reel is approved and stays in the Made tab.
+      // A paused type holds no slots (D17): the reel is approved and stays in the pool.
       if (deps.holdsSlots && !(await deps.holdsSlots().catch(() => false))) {
         if (!t.videoJobId || !deps.approveVideo) return { ok: false, note: PAUSED_NO_VIDEO_NOTE, status: 409 };
         await deps.approveVideo(t.videoJobId);

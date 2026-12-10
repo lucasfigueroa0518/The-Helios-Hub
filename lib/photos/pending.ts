@@ -23,6 +23,9 @@
  *   Field Notes        field_notes.posts   review                                       ny_date       photo_ids → media_library.photos
  *   AI Drama           reel_ai_drama.jobs  ok, the pitch's latest job (it has no        night_date    asset_uses → assets.data
  *                                          posted state of its own, so the hub's says)  (else ≤ 3d)
+ *   Real or AI? web   stories.roa_game_   built or locked, not yet live (live_at)       ny_date       each image's pool
+ *   game              days                 (read on its own: a missing table holds                     candidate + a real
+ *                                          nothing extra, never the rest)                              one's provenance.src
  *   Text on Screen, Explainers: no web or bank photos.
  *   AI Events: not held. Its posters are organizer event images no other finder offers, and its rebuild redoes the
  *   week's waiting posts in place (lib/ai-events/store.ts), so holding them would only take a post's posters from
@@ -38,6 +41,7 @@ import {
   dramaCandidate,
   fieldNotesCandidate,
   lfdCandidate,
+  roaGameCandidate,
   SPINE_VERTICAL,
   storiesCandidate,
   type CandidatePost,
@@ -128,6 +132,16 @@ SELECT i.vertical, i.id, i.built_at, i.idea, i.doc
       AND (ci.deleted_at IS NOT NULL OR ap.decision = 'rejected'
            OR EXISTS (SELECT 1 FROM social_hub.schedule sc WHERE sc.content_item_id = ci.id AND sc.status = 'published')))`;
 
+/**
+ * The web game's days still waiting to go live (lib/stories/roa/game-days.ts): a draft or locked day from today on whose
+ * images are not in the ledger yet. Read apart from PENDING_ITEMS_SQL so a database without the table loses nothing else.
+ */
+export const PENDING_GAME_SQL = `
+SELECT to_char(d.ny_date, 'YYYY-MM-DD') AS ny_date, coalesce(d.locked_at, d.built_at) AS built_at, d.images
+  FROM stories.roa_game_days d
+ WHERE d.live_at IS NULL AND jsonb_array_length(d.images) > 0
+   AND d.ny_date >= ($1::timestamptz AT TIME ZONE 'America/New_York')::date`;
+
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : typeof v === 'string' ? safeParse(v) : {});
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -137,6 +151,18 @@ function safeParse(s: string): Json {
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   } catch {
     return {};
+  }
+}
+
+/** A jsonb array as the driver returns it (parsed, or text). */
+function jsonArray(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (typeof v !== 'string') return [];
+  try {
+    const p = JSON.parse(v);
+    return Array.isArray(p) ? p : [];
+  } catch {
+    return [];
   }
 }
 
@@ -205,20 +231,33 @@ export async function pendingHold(query: Query, now: Date, opts: PendingOptions 
   const owners = new Map<string, PendingOwner[]>();
   const empty = { urls, phashes, dhashes, owners };
   if ((opts.days ?? USED_PHOTO_DAYS) <= 0) return empty;
-  let rows: PendingRow[];
+  let rows: PendingRow[] = [];
   try {
     ({ rows } = (await query(PENDING_ITEMS_SQL, [now.toISOString(), Math.min(PENDING_UNDATED_DAYS, opts.days ?? USED_PHOTO_DAYS)])) as { rows: PendingRow[] });
   } catch (err) {
+    // The game days below are read on their own, so they still hold when this read fails.
     if (!isMissing(err)) console.warn(`photo hold: waiting items could not be read (${err instanceof Error ? err.message : String(err)}); only published photos are held`);
-    return empty;
   }
   const skip = excludeList(opts.excludeItem).map((e) => ({ vertical: ledgerVertical(e.vertical) ?? e.vertical, id: String(e.id) }));
+  const posts: Array<{ post: CandidatePost; idea: string | null }> = [];
   for (const row of rows ?? []) {
     if (!row || typeof row.vertical !== 'string' || row.id == null) continue;
     if (skip.some((s) => s.vertical === row.vertical && s.id === String(row.id))) continue;
     const post = pendingCandidate(row);
-    if (!post) continue;
-    const owner: PendingOwner = { vertical: post.vertical, id: post.postId, idea: typeof row.idea === 'string' && row.idea ? row.idea : null };
+    if (post) posts.push({ post, idea: typeof row.idea === 'string' && row.idea ? row.idea : null });
+  }
+  // The web game's waiting days, read on their own (HUB-HANDOFF §4.3).
+  try {
+    const game = (await query(PENDING_GAME_SQL, [now.toISOString()])) as { rows: Array<{ ny_date: string; built_at: unknown; images: unknown }> };
+    for (const g of game.rows ?? []) {
+      const post = roaGameCandidate({ nyDate: String(g.ny_date), builtAt: g.built_at, images: jsonArray(g.images) });
+      if (!skip.some((s) => s.vertical === post.vertical && s.id === post.postId)) posts.push({ post, idea: null });
+    }
+  } catch (err) {
+    if (!isMissing(err)) console.warn(`photo hold: game days could not be read (${err instanceof Error ? err.message : String(err)})`);
+  }
+  for (const { post, idea } of posts) {
+    const owner: PendingOwner = { vertical: post.vertical, id: post.postId, idea };
     for (const p of post.photos) {
       urls.add(p.url);
       const list = owners.get(p.url) ?? [];

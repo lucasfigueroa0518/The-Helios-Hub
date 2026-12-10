@@ -13,6 +13,7 @@ import type { FetchBody } from '@/lib/social/ingest/select/enrich';
 import { isPrivateHost, SeedError } from '@/lib/social/overnight/seeds';
 import { storyKey } from '@/lib/stories/sources/reels';
 
+import { LFD_POST_LIVE_SQL } from './store';
 import type { LfdCandidate } from './types';
 
 export { SeedError };
@@ -104,7 +105,7 @@ export async function addLfdSeed(q: HubQuery, input: { url?: unknown; headline?:
   const open = await readOpenSeeds(q, now, archived);
   if (open.some((s) => s.key === key)) throw new SeedError(409, 'That story is already waiting for the next run.');
   if (open.length >= MAX_OPEN_SEEDS) throw new SeedError(409, `You have ${MAX_OPEN_SEEDS} seeded stories waiting; archive one first.`);
-  const latest = await q<{ stories: unknown }>(`SELECT stories FROM lfd.posts WHERE status <> 'rejected' ORDER BY ny_date DESC, created_at DESC LIMIT 1`).catch(() => ({ rows: [] }));
+  const latest = await q<{ stories: unknown }>(`SELECT stories FROM lfd.posts p WHERE ${LFD_POST_LIVE_SQL} ORDER BY ny_date DESC, created_at DESC LIMIT 1`).catch(() => ({ rows: [] }));
   const inLatest = (Array.isArray(latest.rows[0]?.stories) ? (latest.rows[0]!.stories as Array<{ url?: string }>) : []).some((s) => typeof s.url === 'string' && storyKey(s.url) === key);
   if (inLatest) throw new SeedError(409, 'That story is already in the latest Last Few Days post.');
 

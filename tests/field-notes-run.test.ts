@@ -1325,7 +1325,7 @@ test('Paused (the default): nothing is queued, claimed, booked or sent to Instag
   assert.equal(q2.queued, false);
   const approved = await approveFieldNotesPost(query, postId, NOW, 'tommy');
   assert.equal(approved.scheduled, false);
-  assert.match(approved.note, /Field Notes is Paused, so it stays in the Made tab/);
+  assert.match(approved.note, /Field Notes is Paused, so it stays in the pool/);
   assert.equal((await query(`SELECT 1 FROM social_hub.publish_attempts`)).rows.length, 0);
   assert.equal((await query(`SELECT 1 FROM social_hub.schedule`)).rows.length, 0);
   assert.equal((await query(`SELECT 1 FROM social_hub.approvals WHERE decision = 'approved'`)).rows.length, 1, 'the person approved; that is all that happened');

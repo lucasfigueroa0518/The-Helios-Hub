@@ -90,7 +90,7 @@ export function foldLifecycle(vertical: Vertical, candidates: readonly HubPost[]
     const tries = group
       .filter((p) => p !== current && (p.status === 'failed' || p.status === 'cancelled' || p.status === 'skipped'))
       .sort((a, b) => when(b) - when(a))
-      .map((p) => ({ status: p.status, at: p.postedAt ?? p.publishAt, note: p.statusNote }));
+      .map((p) => ({ status: p.status, at: p.postedAt ?? p.publishAt, note: p.statusNote, slot: p.slot?.id ?? null, nyDate: p.nyDate }));
     // Content that is ready again after a failed or cancelled try says why its last try didn't post.
     const statusNote = current.status === 'ready' && tries[0]
       ? `Last try ${tries[0].status === 'failed' ? 'failed' : 'was cancelled'}: ${tries[0].note ?? 'no reason recorded'}`

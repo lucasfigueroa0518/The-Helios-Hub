@@ -26,6 +26,8 @@ export type ProgressItem = {
   startedAt: string | null;
   /** The usual running time in seconds, or null with too little history. */
   typicalSeconds: number | null;
+  /** The New York date a night render is made FOR (Explainers target_date, AI Drama night_date); null: unknown or a person's. */
+  forDate?: string | null;
 };
 
 const median = (xs: number[]): number | null => {
@@ -89,7 +91,8 @@ export async function readProgress(type: Vertical): Promise<ProgressItem[]> {
   if (type === 'explainers') {
     const { rows } = await dbQuery(
       `SELECT j.id::text, j.topic_id::text AS topic_id, j.status, j.stage, j.error,
-              j.requested_at::text AS requested_at, j.started_at::text AS started_at, t.title
+              j.requested_at::text AS requested_at, j.started_at::text AS started_at, t.title,
+              to_jsonb(j)->>'target_date' AS for_date
          FROM explainers.jobs j
          JOIN explainers.topics t ON t.id = j.topic_id
         WHERE j.id IN (
@@ -106,7 +109,7 @@ export async function readProgress(type: Vertical): Promise<ProgressItem[]> {
         WHERE status = 'ok' AND started_at IS NOT NULL AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 15`,
     );
     const state = (status: string): ProgressItem['state'] => (status === 'running' ? 'running' : status === 'failed' ? 'failed' : 'queued');
-    return rows.map((r) => ({ id: r.id, label: r.title, state: state(r.status), stage: r.stage ?? null, error: r.error ?? null, topicId: r.topic_id, requestedAt: r.requested_at, startedAt: r.started_at, typicalSeconds: r.status === 'failed' ? null : secs }) as ProgressItem);
+    return rows.map((r) => ({ id: r.id, label: r.title, state: state(r.status), stage: r.stage ?? null, error: r.error ?? null, topicId: r.topic_id, requestedAt: r.requested_at, startedAt: r.started_at, typicalSeconds: r.status === 'failed' ? null : secs, forDate: r.for_date ?? null }) as ProgressItem);
   }
   if (type === 'last_few_days') {
     const { rows } = await dbQuery(
@@ -161,7 +164,7 @@ export async function readProgress(type: Vertical): Promise<ProgressItem[]> {
     const { rows, typicalSeconds } = await readDramaProgress(await explainersHubQuery());
     return rows.map((r) => ({
       id: r.id, label: r.label, state: r.state, stage: r.stage, error: r.error, topicId: r.pitchId,
-      requestedAt: r.requestedAt, startedAt: r.startedAt, typicalSeconds: r.state === 'failed' ? null : typicalSeconds,
+      requestedAt: r.requestedAt, startedAt: r.startedAt, typicalSeconds: r.state === 'failed' ? null : typicalSeconds, forDate: r.forDate,
     }));
   }
   return [];

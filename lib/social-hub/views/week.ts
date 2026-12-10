@@ -3,6 +3,7 @@ import { resolveDay } from '@/lib/social-hub/slots/resolve';
 import { isLocked } from '@/lib/social-hub/slots/rules';
 import { clockLabel, DAY_END, DAY_START, DRIFT, FEED_GAP, isFeedSlot, isUsual, nyMinuteOf, RUN_HOUR_LABEL } from '@/lib/social-hub/slots/times';
 import { parseSlotId, sameSlotKey, slotId, slotKeyString, type FeedMode, type OverrideRow, type ResolvedSlot, type SlotKey, type StorySeries, type TemplateRow } from '@/lib/social-hub/slots/types';
+import { CANCELLED_UNAPPROVED, missedSlotNote } from '@/lib/social-hub/adapters/common';
 import type { HubPost, Vertical } from '@/lib/social-hub/types';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { runDayFor } from '@/lib/social-hub/lead';
@@ -124,19 +125,23 @@ export function weekLabel(monday: string): string {
 
 /* ── The board ─────────────────────────────────────────────────────────── */
 
-export type CardStatus = 'empty' | 'waiting' | 'approved' | 'posted' | 'started';
+/** `missed`: a made post held this slot and its time passed without it going out (calendar plan D6, D7, D10). */
+export type CardStatus = 'empty' | 'waiting' | 'approved' | 'posted' | 'started' | 'missed';
 
 export type BoardColumn = {
   nyDate: string;
   weekday: number;
   past: boolean;
   isToday: boolean;
-  /** A past day is read-only: it shows only what went out (each posted card opens the post), and takes no drops or edits. */
+  /** A past day is read-only: it shows the posts made for it, posted or not (each opens the post), and takes no drops or edits. */
   folded: boolean;
   /** The person edited this date (it has a person override); a system pin doesn't count. */
   edited: boolean;
-  /** Past: the posts that went out. Otherwise: the day's slots. */
+  /** Past: the posts made for it (posted + missed). Otherwise: the day's slots. */
   count: number;
+  /** Of those, how many went out and how many didn't (past days; today counts its passed slots too). */
+  posted: number;
+  missed: number;
 };
 
 /** What the board reads of a post: enough to show its slot's status (the page passes slim copies to the client). */
@@ -146,6 +151,8 @@ export type BoardPost = Pick<HubPost, 'id' | 'vertical' | 'nyDate' | 'slot' | 's
   publishAt?: string | null;
   /** When it went out; places a posted post whose slot isn't on the day any more. */
   postedAt?: string | null;
+  /** Why it didn't post (publish error, skip reason), for a missed card's line. */
+  statusNote?: string | null;
 };
 
 export type BoardCard<P extends BoardPost = HubPost> = {
@@ -175,6 +182,7 @@ export const STATUS_TEXT = {
   approved: 'Ready and approved.',
   posted: 'Posted',
   started: 'Already started.',
+  missed: 'Didn’t post',
   overCap: 'Over today’s limit, so nothing is made for this slot.',
 } as const;
 
@@ -185,6 +193,53 @@ export function dayShortLabel(nyDate: string): string {
   const [, m, d] = nyDate.split('-').map(Number);
   return `${WEEKDAY_SHORT[weekdayOf(nyDate)]} ${MONTH_SHORT[m! - 1]} ${d}`;
 }
+
+/** A past day's count, said: "3 posted", "3 posted · 1 didn’t". */
+export function pastCount(c: Pick<BoardColumn, 'posted' | 'missed'>): string {
+  return c.missed ? `${c.posted} posted · ${c.missed} didn’t` : `${c.posted} posted`;
+}
+
+/**
+ * A post that didn't go out but still belongs to the slot it filled once that slot's time passed (D7): failed,
+ * skipped, or cancelled because the slot passed without it (adapters/common.ts missedSlotNote). A person's
+ * unschedule, a rejection or a delete stays off.
+ */
+const MISSED_ONES = new Set(['failed', 'skipped']);
+const missedOne = (p: Pick<BoardPost, 'status' | 'statusNote'>) =>
+  MISSED_ONES.has(p.status) || (p.status === 'cancelled' && missedSlotNote(p.statusNote));
+
+/** Why a missed-slot cancel didn't post, in words. */
+const MISSED_SLOT_WHY: Record<string, string> = { [CANCELLED_UNAPPROVED]: 'not approved before its slot', 'slot-passed': 'its slot passed', 'paused-passed': 'its type was paused' };
+
+/** "Didn’t post · failed: quota reached", "Didn’t post · not approved before its slot", "Didn’t post · never went out". */
+export function missedText(post: Pick<BoardPost, 'status' | 'statusNote'>): string {
+  if (post.status === 'cancelled') return `${STATUS_TEXT.missed} · ${MISSED_SLOT_WHY[post.statusNote ?? ''] ?? 'cancelled'}`;
+  const why = post.status === 'failed' ? 'failed' : post.status === 'skipped' ? 'skipped' : 'never went out';
+  const note = post.statusNote?.trim();
+  return `${STATUS_TEXT.missed} · ${why}${note ? `: ${note}` : ''}`;
+}
+
+/**
+ * D6: a made post that missed its slot and went back to waiting (Ready to place) still belongs to that slot. The
+ * lifecycle fold keeps only its current state, so its last missed booking comes back from `tries` for the board.
+ * Null when the post has its own day and slot, went out, or its last booking was not a missed slot.
+ */
+export function lastMissedBooking<P extends Pick<HubPost, 'status' | 'statusNote' | 'slot' | 'nyDate' | 'publishAt' | 'tries'>>(post: P): P | null {
+  if (post.status === 'published' || (post.slot && post.nyDate)) return null;
+  const t = post.tries?.find((x) => x.slot && x.nyDate);
+  if (!t || t.status !== 'cancelled' || !missedSlotNote(t.note)) return null;
+  return { ...post, status: 'cancelled', statusNote: t.note, slot: { id: t.slot!, label: '' }, nyDate: t.nyDate!, publishAt: t.at };
+}
+
+/** The minute (NY) a booked post was due: its later booked time when it has one on that day, else the slot. */
+function dueMinute(startMinute: number, post: Pick<BoardPost, 'publishAt' | 'nyDate'> | null): number {
+  const at = post?.publishAt ? new Date(post.publishAt) : null;
+  if (!at || Number.isNaN(at.getTime()) || nyDateOf(at) !== post!.nyDate) return startMinute;
+  return Math.max(startMinute, nyMinuteOf(at));
+}
+
+/** A held slot that's due and not out: a still-waiting post (scheduled, ready) whose time plus drift passed. Publishing isn't missed. */
+const overdue = (status: string) => status === 'scheduled' || status === 'ready';
 
 const byTimeThenKey = (a: ResolvedSlot, b: ResolvedSlot) => a.startMinute - b.startMinute || slotKeyString(a).localeCompare(slotKeyString(b));
 
@@ -212,10 +267,15 @@ export function boardModel<P extends BoardPost = HubPost>(input: {
       seen.set(capKey, index + 1);
       const overCap = index >= Math.max(0, caps[s.vertical]);
       const id = slotId(s.startMinute, s.series);
-      const booked = input.posts.find((p) => p.vertical === s.vertical && p.nyDate === d.nyDate && p.slot?.id === id && (HOLDS.has(p.status) || p.status === 'ready')) ?? null;
+      const onSlot = input.posts.filter((p) => p.vertical === s.vertical && p.nyDate === d.nyDate && p.slot?.id === id);
+      const held = onSlot.find((p) => p.status === 'published') ?? onSlot.find((p) => HOLDS.has(p.status) || p.status === 'ready') ?? null;
+      // Once the slot's time passed (a past day, or today past its time + drift), a made post that didn't go out stays on it (D6, D10).
+      const passed = past || (d.nyDate === today && nowMinute > dueMinute(s.startMinute, held) + DRIFT);
+      const booked = held ?? (passed ? onSlot.find(missedOne) ?? null : null);
       const timeLocked = isLocked(ctx, s);
       let status: CardStatus;
       if (booked?.status === 'published') status = 'posted';
+      else if (booked && passed && (missedOne(booked) || overdue(booked.status))) status = 'missed';
       // Placing is not approving: a booked post that needs a person and has no approval yet is waiting (spec decision 16).
       else if (booked) status = !booked.approval.approvedAt && (booked.status === 'ready' || booked.approval.required) ? 'waiting' : 'approved';
       else status = timeLocked ? 'started' : 'empty';
@@ -224,7 +284,7 @@ export function boardModel<P extends BoardPost = HubPost>(input: {
           ? STATUS_TEXT.overCap
           // A cushion type's slot is made by the night `lead` days before it (Bald-Eagle D4).
           : `Empty for now. The ${RUN_HOUR_LABEL[s.vertical]} run makes it on ${dayShortLabel(runDayFor(d.nyDate, s.vertical, s.series))}.`
-        : STATUS_TEXT[status];
+        : status === 'missed' ? missedText(booked!) : STATUS_TEXT[status];
       return {
         key: `${day}|${slotKeyString(s)}`,
         day,
@@ -236,14 +296,16 @@ export function boardModel<P extends BoardPost = HubPost>(input: {
         booked,
         status,
         statusText,
-        locked: timeLocked || status === 'posted',
+        locked: timeLocked || status === 'posted' || status === 'missed',
         overCap,
         outsideUsual: !isUsual(s.vertical, s.startMinute),
         mine: d.personKeys.some((k) => sameSlotKey(k, s)),
         city: s.vertical === 'ai_events' ? aiEventsCityAt(index) : null,
       };
     });
-    if (past) dayCards.push(...unslottedPosted(input.posts, d.nyDate, day, dayCards));
+    if (past) dayCards.push(...unslottedPast(input.posts, d.nyDate, day, dayCards));
+    const posted = dayCards.filter((c) => c.status === 'posted').length;
+    const missed = dayCards.filter((c) => c.status === 'missed').length;
     columns.push({
       nyDate: d.nyDate,
       weekday: d.weekday,
@@ -251,7 +313,9 @@ export function boardModel<P extends BoardPost = HubPost>(input: {
       isToday: d.nyDate === today,
       folded: past,
       edited: d.personKeys.length > 0,
-      count: past ? dayCards.filter((c) => c.status === 'posted').length : dayCards.length,
+      count: past ? posted + missed : dayCards.length,
+      posted,
+      missed,
     });
     cards.push(...dayCards);
   });
@@ -259,22 +323,28 @@ export function boardModel<P extends BoardPost = HubPost>(input: {
 }
 
 /**
- * A past day's posts that went out but match none of its slots (the slot was
- * moved or removed after it posted, or it posted outside the calendar): each
- * becomes a posted card at its booked time, else the time it went out, so
- * looking back shows everything that posted. Never on today or later.
+ * A past day's made posts that match none of its slots (the slot was moved or
+ * removed after, or it posted outside the calendar): each becomes a card at its
+ * booked time, else the time it went out, so looking back shows everything made
+ * for the day, posted or not (D6). A post that didn't go out counts only if it
+ * held a slot or a time (a made post never booked stays in Ready to place).
+ * Never on today or later.
  */
-function unslottedPosted<P extends BoardPost>(posts: readonly P[], nyDate: string, day: number, dayCards: readonly BoardCard<P>[]): BoardCard<P>[] {
+function unslottedPast<P extends BoardPost>(posts: readonly P[], nyDate: string, day: number, dayCards: readonly BoardCard<P>[]): BoardCard<P>[] {
   const shown = new Set(dayCards.map((c) => c.booked?.id).filter(Boolean));
   const out: BoardCard<P>[] = [];
   for (const p of posts) {
-    if (p.status !== 'published' || p.nyDate !== nyDate || shown.has(p.id)) continue;
+    if (p.nyDate !== nyDate || shown.has(p.id)) continue;
+    const went = p.status === 'published';
+    if (!went && !(missedOne(p) || overdue(p.status))) continue;
+    if (!went && !p.slot && !p.publishAt) continue;
     const parsed = p.slot ? parseSlotId(p.slot.id) : null;
-    const at = p.postedAt ? new Date(p.postedAt) : null;
+    const at = went && p.postedAt ? new Date(p.postedAt) : p.publishAt ? new Date(p.publishAt) : null;
     const startMinute = parsed?.startMinute ?? (at && !Number.isNaN(at.getTime()) ? Math.floor(nyMinuteOf(at) / 15) * 15 : null);
     if (startMinute == null) continue;
+    shown.add(p.id);
     out.push({
-      key: `${day}|posted|${p.id}`,
+      key: `${day}|${went ? 'posted' : 'missed'}|${p.id}`,
       day,
       vertical: p.vertical,
       series: parsed?.series ?? null,
@@ -282,8 +352,8 @@ function unslottedPosted<P extends BoardPost>(posts: readonly P[], nyDate: strin
       feedMode: null,
       origin: 'override',
       booked: p,
-      status: 'posted',
-      statusText: STATUS_TEXT.posted,
+      status: went ? 'posted' : 'missed',
+      statusText: went ? STATUS_TEXT.posted : missedText(p),
       locked: true,
       overCap: false,
       outsideUsual: !isUsual(p.vertical, startMinute),

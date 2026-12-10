@@ -4,6 +4,7 @@ import { aggregateByDay, getVercelTrafficConfig } from '@/lib/traffic/vercel-cli
 /** The public pages the tracker reads views for (heliosgroup.ai). */
 export const CALENDAR_PATH = '/free-tools/ai-networking-events';
 export const GAME_PATH = '/free-tools/smarter-than-ai';
+export const ROA_PATH = '/free-tools/real-or-ai';
 
 /** Daily visitors to one page, keyed by YYYY-MM-DD, or a note saying why there are none. Never throws. */
 export async function pageVisitorsByDay(path: string, range: { from: string; to: string }): Promise<{ byDay: Record<string, number> | null; note: string | null }> {

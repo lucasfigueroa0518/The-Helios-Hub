@@ -1,5 +1,7 @@
 /** Raw error → reason code (spec §4.2). Order matters: first match wins. No model involved. */
 const RULES: ReadonlyArray<[RegExp, string]> = [
+  // A run the worker's startup reap failed: the process died or restarted mid-run (stop_reason 'abandoned', no error).
+  [/^abandoned\b/i, 'abandoned'],
   // Before auth and cap rules: a 402 / empty balance is its own fix (add credits), not a sign-in problem.
   [/\b402\b|no available .{0,30}credits|out of credits|insufficient (credit|fund|balance)|credit balance is too low|payment required/i, 'out_of_credits'],
   [/watch reached|spend cap|cost.?cap|budget|capped/i, 'cap_hit'],
@@ -65,6 +67,13 @@ export const REASON_LABEL: Record<string, string> = {
   claim_unverifiable: "claim couldn't be verified",
   reporter_error: "couldn't read this type's data",
   did_not_run: "didn't run",
+  not_approved: 'nobody approved it before its slot',
+  not_posted: "was booked but didn't go out",
+  empty_slot: 'the slot had nothing to post',
+  deleted_in_hub: 'it was deleted in the Social Hub and nothing replaced it',
+  rejected_in_hub: 'a person rejected it and nothing replaced it',
+  gone_in_hub: 'was deleted or rejected in the Social Hub after it was made',
+  abandoned: 'was cut off when the worker crashed or restarted',
   no_picks: 'no event cleared the bar, so there was no post',
   no_tip: 'no usable tip was found, so there was no post',
   photos_short: 'not enough photos were ready, so there was no post',

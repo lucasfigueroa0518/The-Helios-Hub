@@ -6,12 +6,16 @@
 // happened"): the words' own place is known (the skin's pages, laid out here with the skin's metrics),
 // and anything drawn under or crossing it (not plain ground: an edge, a cord, a sign, a shade, glass,
 // a mid-tone the ink can't stand out on), or any drawn words under the band, gives that caption page a
-// window. The caption skin fades a white gradient in over the top of the picture for each window and
-// sets its words in ink.
+// window. The caption skin fades a gradient in over the top of the picture for each window. 2026-12-01
+// (visual audit, class 6: a white fog over a dusk room declared `room`, a fade sweeping over the next
+// dark frame, a scrim pulsing off and on mid-frame): the gradient's tone comes from the measured
+// brightness under the words, not the declared ground (white with ink words over a light picture,
+// dark with paper words over a dark one), windows of one tone closer than MERGE_GAP join, and the
+// skin keeps every fade inside its frame (mount.mjs fills its CUTS).
 //
 //   node assets/kit/caption-scrim.mjs        (in the project root; build.ts runs it before captions.mjs)
 //
-// Writes `var SCRIM = [[start, end], …];` (reel seconds) into .hyperframes/caption-skin.html and
+// Writes `var SCRIM = [[start, end], [start, end, "dark"], …];` (reel seconds) into .hyperframes/caption-skin.html and
 // prints JSON { ok, windows, samples, clashing, ms, skipped? }. Without a browser driver or a Chrome
 // it writes nothing and prints { ok: true, skipped }: a guard, never a blocker. The pixels are
 // decoded and counted in the same headless page (no image library needed in the job's project).
@@ -22,7 +26,7 @@ import { pathToFileURL } from 'node:url';
 
 import { contrastRatio } from './caption-legibility.mjs';
 import { projectFrames } from './frames.mjs';
-import { darkWindows, quietWindows } from './mount.mjs';
+import { darkWindows, frameCuts, quietWindows } from './mount.mjs';
 
 /** The caption band (caption-skin.html .caption-stage): where the words can be. */
 export const BAND = { x: 96, y: 292, width: 844, height: 250 };
@@ -40,8 +44,9 @@ export const EDGE_DIFF = 42;
 export const EDGE_SHARE = 0.008;
 /** A column (row) of the words' zone with edges on this share of its samples is crossed by a line. */
 export const CROSS_SHARE = 0.45;
-/** Clashing moments closer than this (seconds) share one window: no flicker between them. */
-export const MERGE_GAP = 0.75;
+/** Clashing moments closer than this (seconds) share one window: no flicker between them (a 1.5 s
+ *  gap pulsed the scrim off and on mid-frame, 2026-12-01). */
+export const MERGE_GAP = 2;
 /** A window lasts at least this long (seconds), inside its frame. */
 export const MIN_WINDOW = 1.2;
 /** Every SAMPLE_PX-th pixel on each axis is measured. */
@@ -49,6 +54,17 @@ const SAMPLE_PX = 2;
 
 export const PAPER_INK = [23, 23, 23];
 export const DARK_INK = [251, 250, 246];
+
+const linC = (c) => {
+  const v = c / 255;
+  return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+};
+const lumOf = ([r, g, b]) => 0.2126 * linC(r) + 0.7152 * linC(g) + 0.0722 * linC(b);
+/** The luminance where the two caption inks stand off a picture equally (about 0.19): a sample
+ *  under it is dark (paper words read better on it than ink). */
+export const TONE_LUM = Math.sqrt((lumOf(PAPER_INK) + 0.05) * (lumOf(DARK_INK) + 0.05)) - 0.05;
+/** A clashing caption page whose zone is at least this share dark gets the dark gradient. */
+export const DARK_SHARE = 0.5;
 
 // ── Where the words sit: the skin's pages (caption-skin.html; a test keeps the two in step) ──────
 /** The skin's paging and type: words a page, characters a page, hold after the last word (s), lines. */
@@ -108,9 +124,12 @@ export function captionWords(root, frames = projectFrames(root)) {
  * The caption pages as the skin shows them: [{ start, end, frame, boxes }] (reel seconds; boxes the
  * lines' [x0, y0, x1, y1] on screen). Same paging as caption-skin.html: a new page at a frame change,
  * MAX_WORDS, MAX_CHARS, a sentence end or a 0.8 s pause; two lines at most; a page stays until the
- * next starts or HOLD_AFTER after its last word.
+ * next starts or HOLD_AFTER after its last word, and never past its frame's cut (`cuts`: mount.mjs
+ * frameCuts) unless the voice itself runs past it.
  */
-export function captionPages(words) {
+export function captionPages(words, cuts = []) {
+  const cutList = cuts.map(Number).filter((c) => Number.isFinite(c) && c > 0).sort((a, b) => a - b);
+  const cutAfter = (t) => cutList.find((c) => c > t + 0.001) ?? Infinity;
   const pages = [];
   let page = null;
   words.forEach((w, i) => {
@@ -138,7 +157,8 @@ export function captionPages(words) {
   return clamped.map((pg, p) => {
     const next = clamped[p + 1];
     const start = Math.max(0, pg.words[0].start);
-    let end = Math.min(next ? next.words[0].start : Infinity, pg.words[pg.words.length - 1].end + PAGING.HOLD_AFTER);
+    const lastEnd = pg.words[pg.words.length - 1].end;
+    let end = Math.min(next ? next.words[0].start : Infinity, lastEnd + PAGING.HOLD_AFTER, Math.max(lastEnd, cutAfter(start)));
     if (end <= start) end = start + 0.01;
     const boxes = linesOf(pg.words).map(([x0, x1], k) => [x0, BAND.y + k * LINE_PX, x1, BAND.y + (k + 1) * LINE_PX].map((v) => Math.round(v)));
     return { start, end: round(end), frame: pg.frame, boxes };
@@ -155,12 +175,13 @@ export const ZONE_CLIP = { x: BAND.x - NEAR, y: BAND.y - NEAR, width: BAND.width
 /**
  * How the picture under the words reads (RGBA `data`, w x h: the `clip` still at `scale` px a screen
  * px). `rects`: the words' lines grown by NEAR, in screen px. Self-contained: it also runs inside the
- * page (serialised). Returns { n, low, edge, cross }: the zone's samples, the share under
+ * page (serialised). Returns { n, low, edge, cross, dark }: the zone's samples, the share under
  * `minContrast` with `ink`, the share that are edges (`edgeDiff` between samples `step` px apart:
- * anything drawn, not plain ground or a soft light), and whether a line crosses the zone (a column or
- * a row with edges on `crossShare` of it: a cord, a rail, a shade's edge through the words).
+ * anything drawn, not plain ground or a soft light), whether a line crosses the zone (a column or
+ * a row with edges on `crossShare` of it: a cord, a rail, a shade's edge through the words), and the
+ * share darker than `toneLum` (the measured brightness that picks the gradient's tone).
  */
-export function zoneMeasure(data, w, h, scale, rects, clip, ink, minContrast, edgeDiff, crossShare, step) {
+export function zoneMeasure(data, w, h, scale, rects, clip, ink, minContrast, edgeDiff, crossShare, step, toneLum = 0.19) {
   const lin = (c) => {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
@@ -171,6 +192,7 @@ export function zoneMeasure(data, w, h, scale, rects, clip, ink, minContrast, ed
   let n = 0;
   let low = 0;
   let edge = 0;
+  let dark = 0;
   // per line of words: its columns and rows (a line crossing one line of words is a clash)
   const cols = rects.map(() => new Map());
   const rows = rects.map(() => new Map());
@@ -192,6 +214,7 @@ export function zoneMeasure(data, w, h, scale, rects, clip, ink, minContrast, ed
       const i = (y * w + x) * 4;
       const l = lum(i);
       n++;
+      if (l < toneLum) dark++;
       if ((Math.max(l, li) + 0.05) / (Math.min(l, li) + 0.05) < minContrast) low++;
       let hit = false;
       for (const j of [(y * w + x + s) * 4, ((y + s) * w + x) * 4]) {
@@ -214,7 +237,7 @@ export function zoneMeasure(data, w, h, scale, rects, clip, ink, minContrast, ed
     return false;
   };
   const cross = cols.some((m) => crossed(m, 8)) || rows.some((m) => crossed(m, 24));
-  return { n, low: n ? low / n : 0, edge: n ? edge / n : 0, cross };
+  return { n, low: n ? low / n : 0, edge: n ? edge / n : 0, cross, dark: n ? dark / n : 0 };
 }
 
 /** Whether a zoneMeasure result needs the scrim. */
@@ -248,7 +271,7 @@ async function pageZone([b64, src, a]) {
   ctx.drawImage(bmp, 0, 0);
   const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
   const measure = (0, eval)(`(${src})`);
-  return measure(d, bmp.width, bmp.height, bmp.width / a.clip.width, a.rects, a.clip, a.ink, a.minContrast, a.edgeDiff, a.crossShare, a.step);
+  return measure(d, bmp.width, bmp.height, bmp.width / a.clip.width, a.rects, a.clip, a.ink, a.minContrast, a.edgeDiff, a.crossShare, a.step, a.toneLum);
 }
 
 /**
@@ -305,18 +328,25 @@ export function captionSampleTimes(pages, from, duration) {
   return [...times].sort((a, b) => a - b);
 }
 
-/**
- * Windows from one frame's clashes, in reel seconds. Each clash is a moment (seconds into the frame:
- * it covers STEP around it) or a span [a, b] (seconds into the frame: the caption page that clashed);
- * near ones merge, short ones grow to MIN_WINDOW, all inside the frame [from, from + duration].
- */
-export function frameWindows(clashed, from, duration) {
+/** One frame's clashes as spans in reel seconds, inside the frame (see frameWindows). */
+export function clashSpans(clashed, from, duration) {
   const end = from + duration;
-  const spans = clashed
+  return clashed
     .map((c) => (Array.isArray(c) ? [from + c[0], from + c[1]] : [from + c - STEP / 2, from + c + STEP / 2]))
     .map(([a, b]) => [Math.max(from, a), Math.min(end, b)])
     .filter(([a, b]) => b > a);
-  const wins = mergeWindows(spans);
+}
+
+/**
+ * Windows from one frame's clashes, in reel seconds. Each clash is a moment (seconds into the frame:
+ * it covers STEP around it) or a span [a, b] (seconds into the frame: the caption page that clashed);
+ * near ones merge (never across a `barrier` span: the other tone's pages), short ones grow to
+ * MIN_WINDOW, all inside the frame [from, from + duration].
+ */
+export function frameWindows(clashed, from, duration, barriers = []) {
+  const end = from + duration;
+  const spans = clashSpans(clashed, from, duration);
+  const wins = mergeWindows(spans, barriers);
   for (const w of wins) {
     const short = MIN_WINDOW - (w[1] - w[0]);
     if (short > 0) {
@@ -326,15 +356,36 @@ export function frameWindows(clashed, from, duration) {
     }
   }
   // growing can make neighbours touch
-  return mergeWindows(wins).map(([a, b]) => [round(a), round(b)]);
+  return mergeWindows(wins, barriers).map(([a, b]) => [round(a), round(b)]);
 }
 
-/** Windows joined where the gap between them is at most MERGE_GAP, unless a `quiet` window lies between them. */
+/**
+ * The skin's SCRIM list from the light-tone and dark-tone windows (reel seconds): each tone merged on
+ * its own (never across a quiet window or the other tone's window), then any overlap left by growth
+ * given to the window that started first. Dark windows carry "dark": [[a, b], [a, b, 'dark'], …].
+ */
+export function toneWindows(light, dark, quiet = []) {
+  const L = mergeWindows(light, [...quiet, ...dark]).map((w) => [w[0], w[1]]);
+  const Dk = mergeWindows(dark, [...quiet, ...light]).map((w) => [w[0], w[1], 'dark']);
+  const out = [];
+  for (const w of [...L, ...Dk].sort((a, b) => a[0] - b[0])) {
+    const last = out[out.length - 1];
+    if (last && w[0] < last[1]) w[0] = last[1];
+    if (w[1] - w[0] > 1e-3) out.push(w);
+  }
+  return out.map((w) => [round(w[0]), round(w[1]), ...w.slice(2)]);
+}
+
+/** Whether a clashing page reads as dark: the mean of its measured dark shares (zoneMeasure `dark`). */
+export const isDarkTone = (shares) => shares.length > 0 && shares.reduce((n, v) => n + v, 0) / shares.length >= DARK_SHARE;
+
+/** Windows joined where the gap between them is at most MERGE_GAP, unless a `quiet` window (or any
+ *  barrier span) lies in or across that gap. */
 export function mergeWindows(wins, quiet = []) {
   const out = [];
   for (const w of [...wins].sort((a, b) => a[0] - b[0])) {
     const last = out[out.length - 1];
-    const between = last && quiet.some(([qa, qb]) => qa >= last[1] - 1e-6 && qb <= w[0] + 1e-6);
+    const between = last && quiet.some(([qa, qb]) => qb > qa && qb > last[1] - 1e-6 && qa < w[0] + 1e-6);
     if (last && w[0] - last[1] <= MERGE_GAP && !between) last[1] = Math.max(last[1], w[1]);
     else out.push([...w]);
   }
@@ -354,7 +405,7 @@ export async function captionScrim(root) {
 
   const frames = projectFrames(root);
   const quiet = quietWindows(frames);
-  const pages = captionPages(captionWords(root, frames));
+  const pages = captionPages(captionWords(root, frames), frameCuts(frames));
   const isQuiet = (a, b) => quiet.some(([qa, qb]) => a >= qa - 1e-6 && b <= qb + 1e-6);
   const jobs = [];
   const perFrame = [];
@@ -378,7 +429,7 @@ export async function captionScrim(root) {
     }
     if (typeof scene?.draw !== 'function') continue;
     const ink = darkWindows([entry]).length ? DARK_INK : PAPER_INK;
-    const rec = { id: entry.id, from, dur, clash: [] };
+    const rec = { id: entry.id, from, dur, clash: [], tone: [] };
     perFrame.push(rec);
     const ground = scene.ground ?? groundOf(entry);
     for (const t of captionSampleTimes(pages, from, dur)) {
@@ -392,12 +443,13 @@ export async function captionScrim(root) {
         draw: () => scene.draw(t),
         clip: ZONE_CLIP,
         take: async (buf, pg) => {
-          const m = await pg.evaluate(pageZone, [Buffer.from(buf).toString('base64'), zoneMeasure.toString(), { rects, clip: ZONE_CLIP, ink, minContrast: CLASH_CONTRAST, edgeDiff: EDGE_DIFF, crossShare: CROSS_SHARE, step: SAMPLE_PX }]);
+          const m = await pg.evaluate(pageZone, [Buffer.from(buf).toString('base64'), zoneMeasure.toString(), { rects, clip: ZONE_CLIP, ink, minContrast: CLASH_CONTRAST, edgeDiff: EDGE_DIFF, crossShare: CROSS_SHARE, step: SAMPLE_PX, toneLum: TONE_LUM }]);
           if (process.env.HELIOS_SCRIM_TRACE) process.stderr.write(`${entry.id} ${round(from + t)} ${JSON.stringify(m)}\n`);
           const words = clashes(m) ? false : await pg.evaluate(pageTextInBand, [BAND, TEXT_IN_BAND]);
           if (!clashes(m) && !words) return;
           // the gradient covers the whole caption page that clashed: it comes in with those words
           rec.clash.push(page ? [page.start - from, page.end - from] : t);
+          rec.tone.push(Number(m?.dark) || 0);
         },
       });
     }
@@ -405,7 +457,23 @@ export async function captionScrim(root) {
   const shot = await shoot(root, jobs);
   if (shot.skipped) return { ok: true, skipped: shot.skipped, windows: [] };
   errors.push(...shot.errors);
-  const windows = mergeWindows(perFrame.flatMap((f) => frameWindows(f.clash, f.from, f.dur)), quiet).map(([a, b]) => [round(a), round(b)]);
+  // each clashing page (or moment) gets one tone, from the mean of its measured dark shares
+  const light = [];
+  const dark = [];
+  for (const f of perFrame) {
+    const byKey = new Map();
+    f.clash.forEach((c, i) => {
+      const k = JSON.stringify(c);
+      if (!byKey.has(k)) byKey.set(k, { c, shares: [] });
+      byKey.get(k).shares.push(f.tone[i] ?? 0);
+    });
+    const L = [];
+    const Dk = [];
+    for (const { c, shares } of byKey.values()) (isDarkTone(shares) ? Dk : L).push(c);
+    light.push(...frameWindows(L, f.from, f.dur, clashSpans(Dk, f.from, f.dur)));
+    dark.push(...frameWindows(Dk, f.from, f.dur, clashSpans(L, f.from, f.dur)));
+  }
+  const windows = toneWindows(light, dark, quiet);
   const skin = join(root, '.hyperframes', 'caption-skin.html');
   if (existsSync(skin)) {
     const html = readFileSync(skin, 'utf8');

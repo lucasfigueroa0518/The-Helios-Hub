@@ -28,6 +28,7 @@ import { STORIES_PROMPTS } from '@/lib/stories/prompts';
 import { DEFAULT_SETTINGS } from '@/lib/stories/settings';
 
 import { harnessDb, stubWriter } from './stories-harness';
+import { AI_IMAGE_SUFFIX } from '@/lib/stories/roa/generate';
 
 const NOW = new Date('2026-11-24T15:00:00Z');
 const SUBJECT = 'A goat standing on a narrow mountain path';
@@ -178,7 +179,7 @@ test('twin pooled: two keys, both payloads seed true, done', async () => {
   assert.equal(ai!.payload.c.twinOf, real!.payload.c.imageKey, 'the AI image is the real photo\'s twin');
   assert.equal(ai!.payload.c.trap, 'twin');
   assert.equal(images.prompts.length, 1);
-  assert.equal(images.prompts[0], TWIN.ai_prompt);
+  assert.equal(images.prompts[0], TWIN.ai_prompt + AI_IMAGE_SUFFIX, 'the no-border suffix rides on every image prompt');
 
   const row = await requestRow(q, id);
   assert.equal(row.status, 'done');

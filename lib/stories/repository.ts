@@ -8,6 +8,7 @@
  *                   ↘ failed / skipped     ↘ rejected            ↘ failed
  */
 import { RUN_HANG_BACKSTOP_MINUTES } from '@/lib/content-runs/hang-guard';
+import { itemGoneSql } from '@/lib/social-hub/reopen';
 import { hasColumn } from '@/lib/social-hub/slots/columns';
 import type { SetBy } from '@/lib/social-hub/slots/types';
 import { SERIES_OF_VERTICAL, SETLESS_COMPONENT_PREFIX, STORY_VERTICALS, type StoryVertical } from '@/lib/social-hub/story-types';
@@ -348,6 +349,29 @@ export async function rejectSet(db: StoriesDb, setId: string, fb: { tags?: strin
   });
 }
 
+/**
+ * Sets whose spine item was deleted or rejected outside the Stories verbs (the hub's delete, a purge: 2026-11-29) are
+ * rejected here too, as rejectSet would, so every Stories reader (the day's live set, the made-set ring, booking,
+ * posting) treats them as gone and the series' day opens for a new set (lib/social-hub/reopen.ts). Only sets that have
+ * not started posting. Returns the ids rejected.
+ */
+export async function rejectSetsGoneOnSpine(db: StoriesDb): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT s.id::text AS id FROM stories.sets s
+      WHERE s.status IN ('ready', 'approved', 'scheduled') AND ${itemGoneSql(null, 's.id::text')}`,
+  );
+  const done: string[] = [];
+  for (const { id } of rows) {
+    try {
+      await rejectSet(db, id, { note: 'Deleted or archived in the Social Hub.', by: 'spine' });
+      done.push(id);
+    } catch (err) {
+      if (!(err instanceof StaleStatusError)) throw err;
+    }
+  }
+  return done;
+}
+
 /** The minute it posts (S-20). Publish now is a schedule at now(). */
 export const scheduleSet = (db: Queryable, setId: string, publishAt: Date) => move(db, setId, ['approved', 'scheduled'], 'scheduled', 'publish_at = $4', [publishAt.toISOString()]);
 
@@ -374,6 +398,31 @@ export async function rescheduleSet(db: Queryable, setId: string, nyDate: string
     sets.push(`slot_by = $${params.length + 3}`);
   }
   return move(db, setId, ['approved', 'scheduled'], 'scheduled', sets.join(', '), params);
+}
+
+/**
+ * The made-set ring (slotting 2026-11-29 R3): an evergreen made set (approved, or built and waiting for its Approve) that
+ * won a day's slot from the set the night would make moves onto that day, never rebuilt. Its day and slot minute move
+ * together (the uq_stories_sets_live_slot key; the minute is written only when either side has one, R12); status,
+ * approval and frames stay, so the worker's step 3 books an approved one into the slot as usual. An unapproved one
+ * records the passes it has had (`payload.rejoinPasses`, capped by REJOIN_MAX_UNAPPROVED). Re-projected like every move.
+ */
+export async function moveMadeSet(
+  db: Queryable,
+  setId: string,
+  to: { nyDate: string; slotMinute: number | null; fromSlotMinute: number | null; unapprovedPasses?: number },
+): Promise<StorySet> {
+  const params: unknown[] = [setId, to.nyDate];
+  const sets = ['ny_date = $2::date', 'publish_at = NULL', 'updated_at = now()'];
+  if (to.slotMinute !== null || to.fromSlotMinute !== null) sets.push(`slot_minute = $${params.push(to.slotMinute)}::smallint`);
+  if (to.unapprovedPasses != null) sets.push(`payload = payload || jsonb_build_object('rejoinPasses', $${params.push(to.unapprovedPasses)}::int)`);
+  const { rows } = await db.query<StorySet>(
+    `UPDATE stories.sets SET ${sets.join(', ')} WHERE id = $1 AND status IN ('approved', 'ready') RETURNING ${SET_COLS}`,
+    params,
+  );
+  if (!rows[0]) throw new StaleStatusError(setId, ['approved', 'ready'], 'approved');
+  await projectSet(db, setId);
+  return rows[0];
 }
 
 /** Scheduled sets whose minute has come, oldest first. */
@@ -459,7 +508,7 @@ export async function sameDayKeys(db: Queryable, series: Series, nyDate: string,
 
 export type CostEvent = {
   setId?: string | null;
-  vendor: 'anthropic' | 'jev' | 'web_search' | 'openai' | 'fal';
+  vendor: 'anthropic' | 'jev' | 'web_search' | 'openai' | 'fal' | 'hf';
   component: string;
   model?: string | null;
   inputTokens?: number;

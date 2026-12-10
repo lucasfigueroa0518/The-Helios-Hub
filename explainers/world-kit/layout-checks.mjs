@@ -12,6 +12,9 @@
 //   subjectOcclusionProblems the shot's subject more than 40% hidden by a thing drawn in front of it
 //   shotTimingProblems       a shot shorter than 0.8 s, or a cut within 0.5 s of the frame's start or end
 //   popInProblems            a thing appearing from nothing within 0.3 s after a cut
+//   shotFillProblems         a shot whose content stays under FILL_MIN (25%) of the frame
+//   shotContinuityProblems   across a cut, a thing changing size against the scene, swapping sides or
+//                            changing its look; a declared carry not kept or not on its box
 //
 // And the storyboard reading the wear rule needs (handBeats), shared by try.mjs and the storyboard
 // lint so both read a beat's hands the same way.
@@ -43,6 +46,40 @@ const area = (b) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
 const inter = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
 const clip = (b) => inter(b, [0, 0, W, H]);
 const at = (t) => (typeof t === 'number' ? ` at ${t.toFixed(2)}s` : '');
+
+/** What a lens sample's framing is measured against (2026-12-02): the pane its lensed picture is
+ *  drawn in (layout.js split() marks it data-pane-box; shots.js besideShots), else the whole frame. */
+export function pictureRect(svg) {
+  const s = String(svg);
+  const lensed = s.indexOf('data-lensed');
+  if (lensed < 0 || !s.includes('data-pane-box')) return [0, 0, W, H];
+  for (const m of s.matchAll(/<g\b[^>]*\bdata-pane-box="([^"]+)"[^>]*>/g)) {
+    if (m.index > lensed) break;
+    // the pane still open at the lensed picture: its </g> comes after it
+    const tags = /<g\b|<\/g>/g;
+    tags.lastIndex = m.index;
+    let depth = 0;
+    let end = -1;
+    for (let t = tags.exec(s); t; t = tags.exec(s)) {
+      depth += t[0] === '</g>' ? -1 : 1;
+      if (depth === 0) {
+        end = t.index;
+        break;
+      }
+    }
+    const b = m[1].split(' ').map(Number);
+    if (end > lensed && b.length === 4 && b.every(Number.isFinite)) return b;
+  }
+  return [0, 0, W, H];
+}
+/** A lens picture's framed boxes as seen: clipped to its pane (pictureRect), the ones beyond it dropped. */
+const inPicture = (framed, svg) => {
+  if (!framed) return framed;
+  const R = pictureRect(svg);
+  if (area(R) >= AREA - 1) return framed;
+  return framed.map((b) => ({ ...b, box: inter(b.box, R) })).filter((b) => area(b.box) > 0);
+};
+const paneWord = (R) => (area(R) < AREA - 1 ? 'its pane' : 'the frame');
 
 function once() {
   const seen = new Set();
@@ -128,7 +165,7 @@ export function textOverObjectProblems(samples, { scanOf, framedOf = () => null 
   const rows = [...(samples ?? [])].sort((a, b) => (a.t ?? 0) - (b.t ?? 0)).map(({ t, svg }) => {
     const s = String(svg);
     const scan = scanOf(s);
-    const framed = framedOf(s);
+    const framed = inPicture(framedOf(s), s);
     const boxes = new Map();
     for (const e of scan.elements) if (e.tag === 'text' && e.box) pushBox(boxes, `text:${e.text}`, toArr(e.box));
     const named = namedBoxesOf(s, scan, framed);
@@ -159,7 +196,7 @@ export function textOverObjectProblems(samples, { scanOf, framedOf = () => null 
       const own = [...e.names.map((n) => named.get(n)), ...scan.elements.filter(mine).map((x) => toArr(x.box))]
         .filter(holds).sort((a, b) => area(a) - area(b))[0] ?? null;
       for (const th of things) {
-        if (e.names.includes(th.who)) continue; // pinned on its own object
+        if (e.names.includes(th.who) || e.owners?.includes(th.who)) continue; // pinned on its own object (or bound to it: data-owner)
         if (own && area(inter(own, th.box)) >= area(own) * 0.5) continue; // its object sits on this one
         if (!resting(k, `thing:${th.who}`, toArr(th.box))) continue; // an object passing under it
         const ov = area(inter(tb, th.box));
@@ -193,18 +230,19 @@ export function subjectShareProblems(samples, { shotAt, framedOf } = {}) {
     const boxes = (framedOf(String(svg)) ?? []).filter((b) => b.who === id);
     if (!boxes.length) continue;
     const box = [Math.min(...boxes.map((b) => b.box[0])), Math.min(...boxes.map((b) => b.box[1])), Math.max(...boxes.map((b) => b.box[2])), Math.max(...boxes.map((b) => b.box[3]))];
+    const R = pictureRect(svg);
     const full = area(box);
-    const vis = area(clip(box));
+    const vis = area(inter(box, R));
     if (!(full > 0)) continue;
     if (vis / full < SUBJECT_VISIBLE) say(`crop:${i}`, `framing: shot ${i + 1}'s subject "${id}" is mostly cropped${at(t)} (${Math.round((vis / full) * 100)}% on screen): pull the camera back until it is mostly in frame`);
     else {
       const kind = SUBJECT_MIN_SHARE[shot.kind] !== undefined ? shot.kind : 'medium';
       const min = SUBJECT_MIN_SHARE[kind];
-      if (vis / AREA >= min) continue;
+      if (vis / area(R) >= min) continue;
       const fix = kind === 'wide'
         ? 'turn the camera or move it so the subject stands clear and recognizable, or make this a medium on it'
         : `make it a wide if the place is the point, or a ${kind === 'medium' ? 'close or insert' : 'tighter angle'} from a side where nothing stands in front of it`;
-      say(`small:${i}`, `framing: shot ${i + 1}'s subject "${id}" covers ${(vis / AREA * 100).toFixed(1)}% of the frame${at(t)}, under a ${kind}'s ${+(min * 100).toFixed(1)}%: ${fix}`);
+      say(`small:${i}`, `framing: shot ${i + 1}'s subject "${id}" covers ${(vis / area(R) * 100).toFixed(1)}% of ${paneWord(R)}${at(t)}, under a ${kind}'s ${+(min * 100).toFixed(1)}%: ${fix}`);
     }
   }
   return out;
@@ -220,12 +258,13 @@ export function nearEmptyProblems(samples, { shotAt = () => ({ i: 0 }), framedOf
   for (const { t, svg } of samples ?? []) {
     const boxes = framedOf(String(svg));
     if (!boxes) continue; // not a lens picture
-    const things = boxes.filter((b) => b.kind === 'entity' || b.kind === 'critter').map((b) => clip(b.box)).filter((b) => area(b) > 0);
+    const R = pictureRect(svg);
+    const things = boxes.filter((b) => b.kind === 'entity' || b.kind === 'critter').map((b) => inter(b.box, R)).filter((b) => area(b) > 0);
     // a coarse union: a 40 px grid
     const cell = 40;
     const grid = new Set();
     for (const b of things) for (let y = Math.floor(b[1] / cell); y < Math.ceil(b[3] / cell); y++) for (let x = Math.floor(b[0] / cell); x < Math.ceil(b[2] / cell); x++) grid.add(y * 100 + x);
-    const share = (grid.size * cell * cell) / AREA;
+    const share = (grid.size * cell * cell) / area(R);
     const i = shotAt(t)?.i ?? 0;
     const cur = byShot.get(i);
     if (!cur || share > cur.share) byShot.set(i, { share, t });
@@ -490,14 +529,18 @@ export const SPARSE_HOLD = 1;
 export function contentShare(svg, { scanOf, framedOf = () => null } = {}) {
   const s = String(svg);
   const framed = framedOf(s);
+  const flat = () => scanOf(s).elements
+    .filter((e) => e.box && !e.ground && !e.decor && e.opacity >= 0.3)
+    .map((e) => toArr(e.box))
+    .filter((b) => area(clip(b)) <= AREA * 0.6);
   let boxes;
-  if (framed) boxes = framed.filter((b) => b.kind === 'entity' || b.kind === 'critter').map((b) => b.box);
-  else {
-    boxes = scanOf(s).elements
-      .filter((e) => e.box && !e.ground && !e.decor && e.opacity >= 0.3)
-      .map((e) => toArr(e.box))
-      .filter((b) => area(clip(b)) <= AREA * 0.6);
-  }
+  if (framed) {
+    boxes = framed.filter((b) => b.kind === 'entity' || b.kind === 'critter').map((b) => b.box);
+    // side by side (a lens picture in a pane, pictureRect): the frame reads full by both pictures,
+    // the lens things inside their pane and the flat pieces beside it
+    const pane = pictureRect(s);
+    if (area(pane) < AREA - 1) boxes = [...boxes.map((b) => inter(b, pane)), ...flat().filter((b) => area(inter(b, pane)) === 0)];
+  } else boxes = flat();
   const cell = 40;
   const grid = new Set();
   for (const b0 of boxes) {
@@ -525,7 +568,7 @@ export function sparseProblems(samples, { scanOf, framedOf = () => null } = {}) 
       last = t;
       worst = Math.min(worst, share);
       if (last - from > SPARSE_HOLD + 1e-6) {
-        return [`fill: content covers under ${MIN_CONTENT * 100}% of the frame from ${from.toFixed(2)}s for more than ${SPARSE_HOLD}s (down to ${(worst * 100).toFixed(1)}%): the subject covers about 25–50% of the frame; bring the camera in or show what it acts on`];
+        return [`fill: content covers under ${MIN_CONTENT * 100}% of the frame from ${from.toFixed(2)}s for more than ${SPARSE_HOLD}s (down to ${(worst * 100).toFixed(1)}%): the subject with what it acts on covers at least ${FILL_MIN * 100}% of the frame; bring the camera in or show what it acts on`];
       }
     } else {
       from = null;
@@ -533,6 +576,32 @@ export function sparseProblems(samples, { scanOf, framedOf = () => null } = {}) 
     }
   }
   return [];
+}
+
+/** The fill rule (frame.md's HARD CONSTRAINT, one number in code and prompt, 2026-12-01): in every
+ *  shot of a builder's frame, the subject with what it acts on (contentShare) covers at least this
+ *  share of the frame at the shot's fullest moment. */
+export const FILL_MIN = 0.25;
+
+/**
+ * The fill rule, shot by shot: a shot whose content (contentShare: a lens picture's entities and
+ * critters, a flat picture's shown pieces and read text) stays under FILL_MIN of the frame at every
+ * sample from 0.2 s into it. `shotAt(t)` gives { i, shot }.
+ */
+export function shotFillProblems(samples, { shotAt = () => ({ i: 0, shot: null }), scanOf, framedOf = () => null } = {}) {
+  const { out, say } = once();
+  const best = new Map();
+  for (const { t, svg } of samples ?? []) {
+    const { i, shot } = shotAt(t) ?? {};
+    if (shot && t < (shot.at ?? 0) + 0.2) continue;
+    const share = contentShare(svg, { scanOf, framedOf });
+    const cur = best.get(i ?? 0);
+    if (!cur || share > cur.share) best.set(i ?? 0, { share, t, kind: shot?.kind ?? null });
+  }
+  for (const [i, { share, t, kind }] of best) {
+    if (share < FILL_MIN) say(`fill:${i}`, `fill: shot ${i + 1}${kind ? ` (${kind})` : ''} covers at most ${(share * 100).toFixed(0)}% of the frame (by ${t.toFixed(2)}s): the subject with what it acts on covers at least ${FILL_MIN * 100}% of the frame in every shot; bring the camera in, or show the subject with what it acts on`);
+  }
+  return out;
 }
 
 /** Shot kinds that are a close look (a close must show a relationship). */
@@ -626,6 +695,162 @@ export function handBeats(frames, names) {
     const said = String(text ?? '').split(/(?<=[.;!?])\s+|\n+/).filter((s) => named.test(s));
     if (!said.length) continue;
     out.push({ frame: number, usesHands: said.some((s) => HANDS_RE.test(s)), putsDown: said.some((s) => PUT_DOWN_RE.test(s)) });
+  }
+  return out;
+}
+
+// ── Shots are cameras on one scene: continuity across a frame's cuts (2026-12-01 visual audit) ──
+/** Across a cut, a thing may change size against the others by at most this factor (a flat or crop
+ *  picture: one camera scales everything alike) … */
+export const SCALE_DRIFT = 1.5;
+/** … and through a lens camera, where perspective moves near and far apart, by at most this. */
+export const SCALE_DRIFT_LENS = 2;
+/** A thing's box may change its width-to-height ratio by at most this factor across a cut. */
+export const ASPECT_DRIFT = 1.4;
+/** A carried thing lands within this share of its declared box's diagonal (or 40 px). */
+export const CARRY_LAND = 0.25;
+/** Lens cameras whose bearings on their target differ by more than this (degrees) see the scene from
+ *  another side: left and right may swap. */
+const SIDE_TURN = 60;
+
+/** A thing's colour as shares of hue families (`h0`…`h11`) and greys (`dark`, `grey`, `light`), by
+ *  drawn area: [{ fill, area }] → { family: share }. */
+export function hueFamilies(fills) {
+  const out = {};
+  let total = 0;
+  for (const { fill, area: a } of fills ?? []) {
+    const rgb = rgbOf(fill);
+    if (!rgb || !(a > 0)) continue;
+    const [r, g, b] = rgb.map((v) => v / 255);
+    const mx = Math.max(r, g, b);
+    const mn = Math.min(r, g, b);
+    const l = (mx + mn) / 2;
+    const s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+    let fam;
+    if (s < 0.2 || l < 0.08 || l > 0.95) fam = l < 0.3 ? 'dark' : l > 0.8 ? 'light' : 'grey';
+    else {
+      const h = mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+      fam = `h${Math.round(h * 2) % 12}`;
+    }
+    out[fam] = (out[fam] ?? 0) + a;
+    total += a;
+  }
+  for (const k of Object.keys(out)) out[k] /= total || 1;
+  return out;
+}
+function rgbOf(c) {
+  const s = String(c ?? '').trim().toLowerCase();
+  let m = /^#([0-9a-f]{6})$/.exec(s);
+  if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  m = /^#([0-9a-f]{3})$/.exec(s);
+  if (m) return [...m[1]].map((h) => parseInt(h + h, 16));
+  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(s);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+const topFamily = (h) => Object.entries(h ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
+/** Whether two hue profiles show another look: each one's main family barely in the other. */
+export function lookChanged(a, b) {
+  const [ta, tb] = [topFamily(a), topFamily(b)];
+  if (!ta || !tb || ta === tb) return false;
+  return (b[ta] ?? 0) < 0.15 && (a[tb] ?? 0) < 0.15;
+}
+
+/** A lens camera's bearing on its target, in degrees (null for a crop or a flat picture). */
+const bearing = (shot) => {
+  const c = shot?.camera;
+  if (!c || !Array.isArray(c.pos) || !Array.isArray(c.target)) return null;
+  return (Math.atan2(c.pos[1] - c.target[1], c.pos[0] - c.target[0]) * 180) / Math.PI;
+};
+
+/**
+ * One frame's continuity across its cuts: a shot is a camera on the scene, so a thing keeps its
+ * size against the others, its side, and its look from one shot to the next unless its state
+ * changes on purpose; a declared carry (shot.carry, or the storyboard line's) is verified the same
+ * way and lands on its declared box. `cuts`: [{ k (the incoming shot's index), at (s), before,
+ * after, carry: { id, box } | string | null }], where before/after are { shot, things: { id: { box:
+ * [x0, y0, x1, y1] (uncropped, screen px), hue: hueFamilies(), critter?, lensed? (its box shape moves
+ * with the camera), screen? (laid on a lens picture: carries only), state? } } }
+ * measured on the last video frame before the cut and the first after it. Problem strings.
+ */
+export function shotContinuityProblems(cuts) {
+  const { out, say } = once();
+  for (const cut of cuts ?? []) {
+    const { k, before, after } = cut;
+    if (!before?.things || !after?.things) continue;
+    const [A, B] = [before.shot ?? {}, after.shot ?? {}];
+    const where = `shots ${k} and ${k + 1}${at(cut.at)}`;
+    // another place, or a planned change of look (world ↔ mechanism), is a new scene
+    if ((A.place ?? 'main') !== (B.place ?? 'main') || (A.look ?? null) !== (B.look ?? null)) continue;
+    const lens = !!(A.camera || B.camera);
+    const ids = Object.keys(before.things).filter((id) => after.things[id]);
+    const kept = ids.filter((id) => {
+      const [a, b] = [before.things[id], after.things[id]];
+      // measurable on both sides: a fair part on screen, and not a box blown up by the near plane
+      const fair = (x) => area(x.box) >= 400 && area(clip(x.box)) >= area(x.box) * 0.25 && area(x.box) <= AREA * 4;
+      return fair(a) && fair(b) && !a.screen && !b.screen && (a.state ?? null) === (b.state ?? null);
+    });
+    // one drawing on each side: a name drawn as several copies (three phones fanned out) has no one
+    // shape, size or side, so only its colour is compared (2026-12-02)
+    const single = kept.filter((id) => (before.things[id].copies ?? 1) === 1 && (after.things[id].copies ?? 1) === 1);
+    // size against the others: the camera scales every thing alike (the median), so one that drifts
+    // from it was redrawn at another size
+    const drift = lens ? SCALE_DRIFT_LENS : SCALE_DRIFT;
+    const s = Object.fromEntries(single.map((id) => [id, Math.sqrt(area(after.things[id].box) / area(before.things[id].box))]));
+    if (single.length >= 3) {
+      const sorted = single.map((id) => s[id]).sort((x, y) => x - y);
+      const med = sorted[Math.floor(sorted.length / 2)];
+      for (const id of single) {
+        const r = s[id] / med;
+        if (r > drift || r < 1 / drift) say(`scale:${k}:${id}`, `${where}: ${id} changes size against the rest of the scene (×${r.toFixed(2)} beyond the camera's change): a shot is a camera on one scene; keep its size, or change its state on purpose`);
+      }
+    } else if (single.length === 2) {
+      const r = s[single[0]] / s[single[1]];
+      if (r > drift || r < 1 / drift) say(`scale:${k}:${single.join('+')}`, `${where}: ${single[0]} and ${single[1]} change size against each other (×${r.toFixed(2)}): a shot is a camera on one scene; keep their sizes`);
+    }
+    // side: two things keep their left and right, unless the camera goes round to the other side
+    const [ba, bb] = [bearing(A), bearing(B)];
+    const turned = ba !== null && bb !== null && Math.abs(((ba - bb + 540) % 360) - 180) > SIDE_TURN;
+    const reverse = /^(reverse|ots|over-the-shoulder)$/i.test(String(A.kind ?? '')) || /^(reverse|ots|over-the-shoulder)$/i.test(String(B.kind ?? ''));
+    if (!turned && !reverse) {
+      const cx = (b) => (b[0] + b[2]) / 2;
+      const apart = (p, q) => Math.abs(cx(p) - cx(q)) > ((p[2] - p[0]) + (q[2] - q[0])) / 4;
+      for (let i = 0; i < single.length; i++) {
+        for (let j = i + 1; j < single.length; j++) {
+          const [x, y] = [single[i], single[j]];
+          const [ax, ay, bx, by] = [before.things[x].box, before.things[y].box, after.things[x].box, after.things[y].box];
+          if (!apart(ax, ay) || !apart(bx, by)) continue;
+          if (Math.sign(cx(ax) - cx(ay)) !== Math.sign(cx(bx) - cx(by))) say(`side:${k}:${x}+${y}`, `${where}: ${x} and ${y} swap sides (${x} goes from ${cx(ax) < cx(ay) ? 'left' : 'right'} of ${y} to its ${cx(bx) < cx(by) ? 'left' : 'right'}): keep each thing on its side across a cut`);
+        }
+      }
+    }
+    // look: the same thing drawn another way (another shape, another colour)
+    for (const id of kept) {
+      const [a, b] = [before.things[id], after.things[id]];
+      const ra = (a.box[2] - a.box[0]) / Math.max(1, a.box[3] - a.box[1]);
+      const rb = (b.box[2] - b.box[0]) / Math.max(1, b.box[3] - b.box[1]);
+      const shape = single.includes(id) && !a.critter && !a.lensed && !b.lensed && (ra / rb > ASPECT_DRIFT || rb / ra > ASPECT_DRIFT);
+      const colour = lookChanged(a.hue, b.hue);
+      if (shape || colour) say(`look:${k}:${id}`, `${where}: ${id} is drawn another way after the cut (${[shape && `its shape goes from ${ra.toFixed(2)} to ${rb.toFixed(2)} wide per tall`, colour && `its colour goes from ${topFamily(a.hue)} to ${topFamily(b.hue)}`].filter(Boolean).join(', ')}): one drawing per thing; change its state on purpose, or keep its look`);
+    }
+    // a declared carry: verified, never exempt
+    const carry = typeof cut.carry === 'string' ? { id: cut.carry, box: null } : cut.carry;
+    if (carry?.id) {
+      const [a, b] = [before.things[carry.id], after.things[carry.id]];
+      if (!a || !b) say(`carry:${k}`, `${where}: the carry ${carry.id} is not drawn on ${!a && !b ? 'either side' : !a ? 'the shot before' : 'the shot after'} of the cut: a carried thing is the same thing on both sides`);
+      else {
+        const ra = (a.box[2] - a.box[0]) / Math.max(1, a.box[3] - a.box[1]);
+        const rb = (b.box[2] - b.box[0]) / Math.max(1, b.box[3] - b.box[1]);
+        if ((!a.critter && !a.lensed && !b.lensed && (ra / rb > ASPECT_DRIFT || rb / ra > ASPECT_DRIFT)) || lookChanged(a.hue, b.hue)) say(`carry-look:${k}`, `${where}: the carry ${carry.id} changes its look across the cut: a carried thing keeps its drawing`);
+        if (Array.isArray(carry.box)) {
+          const want = carry.box;
+          const diag = Math.hypot(want[2] - want[0], want[3] - want[1]);
+          const off = Math.hypot((b.box[0] + b.box[2]) / 2 - (want[0] + want[2]) / 2, (b.box[1] + b.box[3]) / 2 - (want[1] + want[3]) / 2);
+          const sz = Math.sqrt(area(b.box) / Math.max(1, area(want)));
+          if (off > Math.max(40, diag * CARRY_LAND) || sz > SCALE_DRIFT || sz < 1 / SCALE_DRIFT) say(`carry-box:${k}`, `${where}: the carry ${carry.id} lands ${Math.round(off)} px from its declared box at ×${sz.toFixed(2)} its size: it lands where the storyboard's carry box says`);
+        }
+      }
+    }
   }
   return out;
 }

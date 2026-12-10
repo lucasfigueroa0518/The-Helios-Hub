@@ -39,7 +39,7 @@ const item = (cellId: string, o: Partial<TriviaWriteItem> = {}): TriviaWriteItem
   correct: 'A',
   answer_line: 'IBM Deep Blue beat Kasparov in 1997.',
   sources: ['https://source.test/deep-blue'],
-  score: { clear: 0.8, real_guess: 0.7, point: 0.6, worth_knowing: 0.5 },
+  score: { clear: 0.8, real_guess: 0.7, point: 0.6, worth_knowing: 0.5 , anyone: 0.8},
   ...o,
 });
 
@@ -108,7 +108,7 @@ test('two valid questions pool with seed true and the request is done', async ()
   assert.equal(mats[0]!.count, 2);
   // Offered: every open, active cell.
   const offered = mats[0]!.open_cells as string[];
-  assert.equal(offered.length, 216);
+  assert.equal(offered.length, 312);
   assert.ok(offered.every((c) => isActive(cellOf(c)!)));
   // The compact form: compact JSON; each active theme and angle once by number; the open cell ids; no per-cell text.
   const content = String((call.messages as Array<{ content: string }>)[0]!.content);
@@ -116,7 +116,7 @@ test('two valid questions pool with seed true and the request is done', async ()
   assert.deepEqual(Object.keys(mats[0]!), ['topic', 'today', 'count', 'themes', 'angles', 'open_cells', 'asked']);
   const themes = mats[0]!.themes as Record<string, string>;
   const angles = mats[0]!.angles as Record<string, string>;
-  assert.equal(Object.keys(themes).length, 18);
+  assert.equal(Object.keys(themes).length, 26);
   assert.equal(Object.keys(angles).length, 12);
   assert.equal(themes['08'], cellOf('t08a12')!.themeText);
   assert.equal(angles['12'], cellOf('t08a12')!.angleText);
@@ -316,7 +316,7 @@ test('the daily path\'s pooled payloads have no seed flag', async () => {
 });
 
 test('at the cap, with every active theme full of maximum-length questions, the priced worst case is under the usable 0.29', async () => {
-  assert.equal(SEED_ASKED_PER_THEME, 10);
+  assert.equal(SEED_ASKED_PER_THEME, 7);
   const { db, q, id, input } = await setup();
   const themes = [...new Set(allCells().filter(isActive).map((c) => c.theme))];
   let k = 0;

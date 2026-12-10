@@ -10,7 +10,8 @@ import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
 import { markPromoteUsed, readMoves, recordPromoteSkip, type MovesQuery } from '@/lib/social-hub/moves-store';
 import { ringQueue } from '@/lib/social-hub/ring';
 import { finishNightPlacements } from '@/lib/social-hub/queue-store';
-import { quotaFromSlots } from '@/lib/social-hub/slots';
+import { canSupersede, itemGoneSql, madeIsGone, type MadeForDate } from '@/lib/social-hub/reopen';
+import { quotaFromSlots, slotAheadOn } from '@/lib/social-hub/slots';
 import { tonightMoves, type IdeaAdjustment } from '@/lib/social-hub/views/moves';
 
 /**
@@ -107,14 +108,48 @@ type RunState = {
 };
 
 /** Fill one target date (once): its quota less every booking on it, under its own caps. */
+/**
+ * What earlier nights made or placed for `day`: the jobs those night rows requested or allocated, and the night jobs
+ * made for it (`night_date`). Each with its job status and whether its spine item is archived or deleted.
+ */
+async function dramaMadeFor(db: Queryable, day: string, nightIds: string[]): Promise<MadeForDate[]> {
+  const { rows } = await db.query<{ job_status: string | null; gone: boolean }>(
+    `SELECT (SELECT j.status FROM reel_ai_drama.jobs j WHERE j.id::text = m.ref) AS job_status,
+            ${itemGoneSql('reel_ai_drama', 'm.ref')} AS gone
+       FROM (SELECT jsonb_array_elements_text(n.requested) AS ref FROM reel_ai_drama.nights n WHERE n.id = ANY($2::uuid[])
+             UNION
+             SELECT a->>'jobId' FROM reel_ai_drama.nights n, jsonb_array_elements(n.allocated) a
+              WHERE n.id = ANY($2::uuid[]) AND a->>'jobId' IS NOT NULL
+             UNION
+             SELECT j.id::text FROM reel_ai_drama.jobs j WHERE j.trigger = 'auto' AND j.night_date = $1::date) m`,
+    [day, nightIds],
+  );
+  return rows.map((r) => ({ jobStatus: r.job_status, gone: r.gone === true }));
+}
+
 async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
   const { db, now, log, movesQ, settings } = st;
-  const { rows: ran } = await db.query<{ done: boolean; failed: number | string }>(
-    `SELECT bool_or(status IN ('running', 'ok')) AS done, count(*) FILTER (WHERE status = 'failed') AS failed
-       FROM reel_ai_drama.nights WHERE ny_date = $1::date`,
+  // A date whose made reel was archived or deleted (or failed) is made again (lib/social-hub/reopen.ts): the old night
+  // row is marked superseded and this run takes the date, under the same caps.
+  const supersede = await canSupersede(db, 'reel_ai_drama', 'nights');
+  const live = supersede ? ' AND superseded_at IS NULL' : '';
+  const { rows: ran } = await db.query<{ failed: number | string }>(
+    `SELECT count(*) FILTER (WHERE status = 'failed') AS failed FROM reel_ai_drama.nights WHERE ny_date = $1::date`,
     [day],
   );
-  if (ran[0]?.done || Number(ran[0]?.failed ?? 0) >= NIGHT_TRIES) return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
+  const prior = (await db.query<{ id: string; status: string }>(
+    `SELECT id::text AS id, status FROM reel_ai_drama.nights WHERE ny_date = $1::date AND status IN ('running', 'ok')${live}`,
+    [day],
+  )).rows;
+  // The old row is marked superseded only once this run is sure to take the date (just before its own row).
+  const reopen = prior.map((r) => r.id);
+  if (prior.length) {
+    if (!supersede || prior.some((r) => r.status === 'running') || !madeIsGone(await dramaMadeFor(db, day, reopen))
+        // Only while a slot of the date is still ahead: a day whose slots passed can't use a remake (a daytime restart).
+        || !(await slotAheadOn((t, p) => db.query(t, p) as never, 'reel_ai_drama', day, now))) {
+      return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
+    }
+  } else if (Number(ran[0]?.failed ?? 0) >= NIGHT_TRIES) return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
 
   // A failed slot read throws (ruling P2); a failed read of placements fills the whole quota. Lead time: every booking
   // already on the date counts (the night's own from an earlier run too), not only a person's.
@@ -127,6 +162,8 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
     (error) => log('fill_failed', { nyDate: day, error: error instanceof Error ? error.message : String(error) }),
     { lead: leadDaysFor('reel_ai_drama') },
   );
+  // A reopened date whose quota is met after all (a person placed one) stays the earlier night's, quietly.
+  if (reopen.length && fill.making < 1) return { nyDate: day, status: 'skipped', reason: 'already_ran_today' };
   if (fill.making < 1) {
     await writeSkipped(db, day, 'quota_filled', quota);
     return { nyDate: day, status: 'skipped', reason: 'quota_filled' };
@@ -154,6 +191,10 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
     return { nyDate: day, status: 'skipped', reason: 'pool_empty' };
   }
 
+  if (reopen.length) {
+    await db.query(`UPDATE reel_ai_drama.nights SET superseded_at = now() WHERE id = ANY($1::uuid[])`, [reopen]);
+    log('date_reopened', { vertical: 'reel_ai_drama', nyDate: day, why: 'what an earlier night made for this date was archived, deleted or failed' });
+  }
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO reel_ai_drama.nights (ny_date, status, quota) VALUES ($1::date, 'running', $2) ON CONFLICT DO NOTHING RETURNING id`,
     [day, quota],
@@ -199,11 +240,13 @@ async function fillDate(st: RunState, day: string): Promise<DramaNightDate> {
         if (handMoved.has(idea)) await markPromoteUsed(movesQ, 'reel_ai_drama', idea).catch(() => false);
         continue;
       }
-      seats += 1;
-      if (c.player) { st.players.add(c.player); blocked.add(c.player); }
+      // An unmade winner takes a seat only once its request is accepted (slot ring 2026-11-29 R2): over the render or
+      // spend cap, refused or failed, it leaves the seat open and the ring goes on, where a made reel further down can take it.
       if (capped) continue;
       const req = await requestDramaJob(db, { pitchId: c.pitchId, by: 'night', now, trigger: 'auto', nightDate: day });
       if (req.ok) {
+        seats += 1;
+        if (c.player) { st.players.add(c.player); blocked.add(c.player); }
         requested.push(req.jobId);
         if (handMoved.has(idea)) await markPromoteUsed(movesQ, 'reel_ai_drama', idea).catch(() => false);
       } else {
