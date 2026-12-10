@@ -1,16 +1,23 @@
 import { parsePeriod, parseSearchType, resolveSeoRange } from '@/lib/seo/format';
-import { getPropertyByIdOrUrl, getSummary, latestAvailableDate, latestSyncRun, listProperties } from '@/lib/seo/repository';
-import type { SeoSummaryResponse } from '@/lib/seo/types';
+import { getSummary, latestSyncRun, listPropertiesWithLatest } from '@/lib/seo/repository';
+import type { SeoProperty, SeoSummaryResponse } from '@/lib/seo/types';
 
 /** The SEO summary for a set of query params: used by /api/seo/summary and by /seo to draw the first view on the server. */
 export async function loadSeoSummary(searchParams: URLSearchParams): Promise<SeoSummaryResponse> {
-  const [property, properties, sync] = await Promise.all([
-    getPropertyByIdOrUrl(searchParams.get('property')),
-    listProperties(),
-    latestSyncRun(),
-  ]);
+  // One read gives the list, the chosen property and each property's latest day (same picks as
+  // getPropertyByIdOrUrl and latestAvailableDate: id or URL, else heliosgroup.ai, else the first).
+  const [rows, sync] = await Promise.all([listPropertiesWithLatest(), latestSyncRun()]);
+  const wanted = searchParams.get('property');
+  const chosen = wanted
+    ? rows.find((row) => row.id === wanted || row.site_url === wanted)
+    : rows.find((row) => row.site_url === 'sc-domain:heliosgroup.ai') ?? rows[0];
+  const properties: SeoProperty[] = rows.map(({ latest_date: _latest, ...row }) => row);
+  const property: SeoProperty | null = chosen ? properties[rows.indexOf(chosen)]! : null;
   const searchType = parseSearchType(searchParams.get('type'));
-  const latest = property ? await latestAvailableDate(property.id) : await latestAvailableDate();
+  // Every daily_totals row belongs to a property (FK), so the overall latest day is the max over properties.
+  const latest = chosen
+    ? chosen.latest_date
+    : rows.reduce<string | null>((max, row) => (row.latest_date && (!max || row.latest_date > max) ? row.latest_date : max), null);
   const range = resolveSeoRange({
     period: parsePeriod(searchParams.get('period')),
     from: searchParams.get('from'),
