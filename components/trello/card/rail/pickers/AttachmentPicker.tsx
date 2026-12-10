@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Link as LinkIcon, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/trello/utils";
 

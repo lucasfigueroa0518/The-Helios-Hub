@@ -1,7 +1,7 @@
 "use client";
 
 import * as Popover from "@radix-ui/react-popover";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Avatar } from "@/components/trello/ui/Avatar";
 import { cn } from "@/lib/trello/utils";
 import { type Board, type User, type UserId } from "@/lib/trello/types";

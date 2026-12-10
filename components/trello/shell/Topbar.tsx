@@ -8,7 +8,7 @@ import { cn } from "@/lib/trello/utils";
 import { Menu, Plus, Search, X } from "lucide-react";
 import type { ActiveView } from "@/lib/trello/useBoardState";
 import type { Notification } from "@/lib/trello/types";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { NotificationsPopover } from "./NotificationsPopover";
 import { BoardMenu } from "@/components/trello/board/BoardMenu";
 import { useMobileNav } from "@/components/hub-shell/MobileNavContext";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { ViewShell } from "./ViewShell";
 import { Avatar } from "@/components/trello/ui/Avatar";
 import { Button } from "@/components/trello/ui/Button";

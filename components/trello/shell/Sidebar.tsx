@@ -9,7 +9,7 @@ import { Avatar } from "@/components/trello/ui/Avatar";
 import { CalendarDays, Activity, User as UserIcon, Plus, PanelLeftClose, Archive, LogOut, ChevronDown, Check, Settings } from "lucide-react";
 import type { ActiveView } from "@/lib/trello/useBoardState";
 import type { Workspace, WorkspaceMember } from "@/lib/trello/types";
-import { motion, LayoutGroup } from "framer-motion";
+import { m as motion, LayoutGroup } from "framer-motion";
 import { signOut } from "next-auth/react";
 import { NewWorkspaceDialog } from "./NewWorkspaceDialog";
 import { WorkspaceSettingsDialog } from "./WorkspaceSettingsDialog";

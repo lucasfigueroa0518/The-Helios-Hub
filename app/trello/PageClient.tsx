@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, LazyMotion, domMax, m as motion } from "framer-motion";
 import { Topbar } from "@/components/trello/shell/Topbar";
 import { HomeView } from "@/components/trello/views/HomeView";
 import { useBoardState } from "@/lib/trello/useBoardState";
@@ -91,6 +91,8 @@ export default function PageClient({ initial }: { initial: LoadedWorkspace }) {
   const rootThemeClass = activeBoard?.theme === "dark" ? "dark" : "";
 
   return (
+    // `m` + LazyMotion instead of `motion`: same animations (domMax keeps layout / layoutId), smaller bundle.
+    <LazyMotion features={domMax}>
     <div className={`relative flex h-full bg-[var(--hx-color-ground)] dark:bg-neutral-950 ${rootThemeClass}`}>
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
@@ -329,5 +331,6 @@ export default function PageClient({ initial }: { initial: LoadedWorkspace }) {
         }}
       />
     </div>
+    </LazyMotion>
   );
 }

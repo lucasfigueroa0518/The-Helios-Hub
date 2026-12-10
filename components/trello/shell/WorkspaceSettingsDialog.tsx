@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Check, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/trello/utils";
 import { Avatar } from "@/components/trello/ui/Avatar";

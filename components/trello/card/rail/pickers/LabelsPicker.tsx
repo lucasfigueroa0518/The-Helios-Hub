@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Check, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { cn } from "@/lib/trello/utils";
 import type { Board } from "@/lib/trello/types";

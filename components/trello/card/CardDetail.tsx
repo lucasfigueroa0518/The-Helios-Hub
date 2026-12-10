@@ -4,7 +4,7 @@ import { attachmentColor } from "@/lib/trello/swatches";
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import {
   X,
   User as UserIcon,
