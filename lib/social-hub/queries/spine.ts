@@ -104,6 +104,7 @@ const METRICS: Record<Vertical, readonly string[]> = {
   ai_events: ['views', 'reach', 'likes', 'comments', 'saved', 'shares', 'total_interactions', 'follows', 'profile_visits'],
   field_notes: ['views', 'reach', 'likes', 'comments', 'saved', 'shares', 'total_interactions', 'follows', 'profile_visits'],
   reel_ai_drama: ['views', 'reach', 'likes', 'comments', 'saved', 'shares', 'total_interactions', 'avg_watch_time_ms', 'total_watch_time_ms', 'skip_rate'],
+  wild_card: ['views', 'reach', 'likes', 'comments', 'saved', 'shares', 'total_interactions', 'follows', 'profile_visits'],
 };
 
 export async function readSpine(q: HubQuery, verticals: readonly Vertical[]): Promise<SpineRead> {

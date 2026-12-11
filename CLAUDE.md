@@ -67,6 +67,10 @@ report objective telemetry and failures, but must not launch live runs or treat 
 qualitative reading of research output as acceptance.
 
 ## How to work here
+- **Three Helios brands; pick by who sees it (`BRAND.md`).** Client-facing work (website, decks, ads, client
+  documents) is classic Helios (Roboto, core colours only; `helios-design-system` skill). Hub screens are the hub
+  brand (`brand/`). Posts the hub makes use their look notes (`*.look.ts`), which start from classic Helios. Never
+  mix them.
 - **Hub UI = the design system.** Any hub screen you build or change uses only `components/ui`
   parts and `brand/` tokens: read `brand/style.md` first, and see every part on `/design`. No raw
   colours, sizes or shadows. Moving a page over only subtracts: no new UX without Lucas's yes.
@@ -92,5 +96,9 @@ qualitative reading of research output as acceptance.
   Carousels, Explainers, IG Stories) run on `helios-social-worker` instead:
   redeploy with `./scripts/gcp/deploy-social-worker.sh` (clock and contract:
   `docs/social-overnight.md`).
+- **Capability and look notes:** every making tool has a `capability.ts` beside its code, and
+  every pillar with its own look has a `<name>.look.ts` (registry `lib/capabilities/`). Changing what a
+  tool can make, how well, or its limits, or what a look is, what marks it or what breaks it,
+  means updating its note in the same change; a new tool or look gets a note. A hook reminds you.
 - **Prompt caching:** Prefer cache hits over paying full input on every lead.
   See the standing rule above and `docs/prompt-caching.md`.

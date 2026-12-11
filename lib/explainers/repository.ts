@@ -460,6 +460,12 @@ export async function requestRender(
     overrideCaps?: boolean;
     /** The night's render: the date it is made FOR (Bald-Eagle D4), stamped on the job; the caps are that date's. Absent: today. */
     targetDate?: string | null;
+    /**
+     * A person's click confirmed for the pool's next slot (lib/content-type/pool-binding.ts): this one job is claimed
+     * before any queued batch. The worker claims by requested_at, so the job is stamped just ahead of the oldest waiting
+     * one, never before the start of its own New York day (its day caps stay its own). No worker change.
+     */
+    priority?: boolean;
   },
 ): Promise<RenderRequest> {
   const { topicId, trigger, settings } = input;
@@ -507,6 +513,18 @@ export async function requestRender(
     // The target date, where the column exists (db/bald_eagle_2026_11_12_leadtime.sql); without it the render counts as today's.
     if (input.targetDate && (await jobsHaveTargetDate(tx))) {
       await tx.query(`UPDATE explainers.jobs SET target_date = $2::date WHERE id = $1`, [rows[0].id, input.targetDate]);
+    }
+    if (trigger === 'click' && input.priority) {
+      const { rows: ahead } = await tx.query<Record<string, unknown>>(
+        `UPDATE explainers.jobs j
+            SET requested_at = LEAST(j.requested_at, GREATEST(
+                  (SELECT min(o.requested_at) FROM explainers.jobs o WHERE o.status = 'requested' AND o.id <> j.id) - interval '1 millisecond',
+                  (date_trunc('day', now() AT TIME ZONE 'America/New_York') AT TIME ZONE 'America/New_York')))
+          WHERE j.id = $1
+          RETURNING *`,
+        [rows[0].id],
+      );
+      if (ahead[0]) rows[0] = ahead[0];
     }
 
     await tx.query(

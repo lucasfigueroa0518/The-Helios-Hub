@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wild Card · How a brief becomes a post</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  @font-face { font-family: "Pragmatica Extended"; src: url("../../app/fonts/PragmaticaExtended-Bold.woff2") format("woff2"); font-weight: 700; }
+  :root {
+    --paper: #F7F6F2; --paper-2: #FFFFFF; --ink: #171717; --muted: #57534E; --soft: #6B6560;
+    --rule: rgba(23,23,23,.12); --accent: #FF5E1A; --accent-ink: #B4430F; --accent-tint: #FFEDE4; --green: #138510;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 Roboto, system-ui, sans-serif; }
+  main { max-width: 1340px; margin: 0 auto; padding: 48px 32px 64px; }
+  .eyebrow { font: 500 11px/1 "Roboto Mono", monospace; letter-spacing: .18em; text-transform: uppercase; color: var(--green); }
+  h1 { font: 700 34px/1.1 "Pragmatica Extended", Roboto, sans-serif; letter-spacing: -.02em; margin: 12px 0 8px; }
+  .lede { color: var(--muted); max-width: 70ch; margin: 0 0 32px; }
+  figure { margin: 0 0 48px; }
+  svg { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  h2 { font: 700 18px/1.2 "Pragmatica Extended", Roboto, sans-serif; letter-spacing: -.01em; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 32px; align-items: start; }
+  table { width: 100%; border-collapse: collapse; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; font-size: 13.5px; }
+  th { text-align: left; font: 500 10.5px/1 "Roboto Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--rule); background: rgba(23,23,23,.025); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  tr.focal td:first-child { color: var(--accent-ink); }
+  .never { color: var(--soft); }
+  .arrow { color: var(--soft); padding: 10px 4px; }
+  .moved td { color: var(--soft); font-style: italic; }
+  footer { margin-top: 40px; color: var(--soft); font-size: 12px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Wild Card · post generator · for Lucas</div>
+  <h1>How a brief becomes a post</h1>
+  <p class="lede">The brief says what we say. The architect turns it into the charter, the one place the direction lands. Every step after it works from the charter, with the inspiring post in view.</p>
+
+  <figure>
+    <svg viewBox="0 0 1340 540" role="img" aria-label="The brief goes to the architect, which writes the charter. The writing node and the asset makers work from it side by side, the composer lays the post out, the reviewer checks it against the charter, and it lands in Lucas's review queue. The inspiring post sits above every step. The architect reads the durable layers first and writes a change note for Lucas only. Lessons from Lucas's rejections go back into the durable layers.">
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#57534E"/></marker>
+        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#FF5E1A"/></marker>
+      </defs>
+      <rect width="100%" height="100%" fill="#F7F6F2"/>
+
+      <!-- Region: the inspiring post, above every step -->
+      <rect x="24" y="32" width="1292" height="72" rx="6" fill="rgba(87,83,78,.10)" stroke="#6B6560" stroke-width="1"/>
+      <rect x="40" y="44" width="118" height="16" rx="2" fill="rgba(19,133,16,.12)"/>
+      <text x="48" y="55.5" font-family="Roboto Mono, monospace" font-size="8.5" font-weight="500" letter-spacing="1.4" fill="#138510">ABOVE EVERY STEP</text>
+      <text x="40" y="88" font-family="Roboto, sans-serif" font-size="15" font-weight="600" fill="#171717">The inspiring post</text>
+      <text x="196" y="88" font-family="Roboto Mono, monospace" font-size="11" fill="#57534E">every step sees its own images or frames · the charter says how each step uses it</text>
+
+      <!-- Connectors first (behind nodes) -->
+      <!-- brief -> architect -->
+      <line x1="172" y1="252" x2="226" y2="252" stroke="#57534E" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- architect -> writing node -->
+      <path d="M412,240 H416 Q424,240 424,232 V196 Q424,188 432,188 H522" fill="none" stroke="#57534E" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- architect -> asset makers -->
+      <path d="M412,264 H428 Q436,264 436,272 V308 Q436,316 444,316 H522" fill="none" stroke="#57534E" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- writing node -> composer -->
+      <path d="M696,188 H780 Q788,188 788,196 V232 Q788,240 796,240 H806" fill="none" stroke="#57534E" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- asset makers -> composer -->
+      <path d="M696,316 H768 Q776,316 776,308 V272 Q776,264 784,264 H806" fill="none" stroke="#57534E" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- composer -> reviewer -->
+      <line x1="960" y1="252" x2="1014" y2="252" stroke="#57534E" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- reviewer -> queue -->
+      <line x1="1160" y1="252" x2="1210" y2="252" stroke="#57534E" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- durable layers -> architect -->
+      <line x1="289" y1="436" x2="289" y2="290" stroke="#57534E" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- architect -> change note (side, passive) -->
+      <path d="M351,288 V396 Q351,404 359,404 H522" fill="none" stroke="#57534E" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+      <!-- lessons loop: queue -> durable layers -->
+      <path d="M1264,288 V468 Q1264,476 1256,476 H414" fill="none" stroke="#57534E" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+
+      <!-- Arrow labels (masked, 6px+ clear of their strokes) -->
+      <g font-family="Roboto Mono, monospace" font-size="9" letter-spacing="0.6" fill="#57534E">
+        <rect x="448" y="168" width="58" height="13" fill="#F7F6F2"/><text x="477" y="178" text-anchor="middle">CHARTER</text>
+        <rect x="448" y="296" width="70" height="13" fill="#F7F6F2"/><text x="483" y="306" text-anchor="middle">ASSET PLAN</text>
+        <rect x="713" y="168" width="46" height="13" fill="#F7F6F2"/><text x="736" y="178" text-anchor="middle">WORDS</text>
+        <rect x="705" y="296" width="52" height="13" fill="#F7F6F2"/><text x="731" y="306" text-anchor="middle">ASSETS</text>
+        <rect x="203" y="356" width="80" height="13" fill="#F7F6F2"/><text x="281" y="366" text-anchor="end">READ FIRST</text>
+        <rect x="402" y="384" width="80" height="13" fill="#F7F6F2"/><text x="442" y="394" text-anchor="middle">FOR LUCAS</text>
+        <rect x="738" y="456" width="214" height="13" fill="#F7F6F2"/><text x="845" y="466" text-anchor="middle">LESSONS FROM YOUR REJECTIONS</text>
+      </g>
+
+      <!-- Nodes -->
+      <g font-family="Roboto, sans-serif">
+        <!-- Brief (external input) -->
+        <rect x="24" y="216" width="148" height="72" rx="6" fill="#F7F6F2"/>
+        <rect x="24" y="216" width="148" height="72" rx="6" fill="rgba(23,23,23,.03)" stroke="rgba(23,23,23,.30)"/>
+        <rect x="34" y="226" width="62" height="14" rx="2" fill="rgba(23,23,23,.07)"/>
+        <text x="40" y="236" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#57534E">IDEATOR</text>
+        <text x="34" y="262" font-size="14" font-weight="600" fill="#171717">Brief</text>
+        <text x="34" y="278" font-family="Roboto Mono, monospace" font-size="10" fill="#57534E">what we say</text>
+
+        <!-- Architect (focal) -->
+        <rect x="228" y="216" width="184" height="72" rx="6" fill="#F7F6F2"/>
+        <rect x="228" y="216" width="184" height="72" rx="6" fill="#FFEDE4" stroke="#FF5E1A" stroke-width="1.5"/>
+        <rect x="238" y="226" width="102" height="14" rx="2" fill="rgba(255,94,26,.16)"/>
+        <text x="244" y="236" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#B4430F">NEW · THINKS</text>
+        <text x="238" y="262" font-size="14" font-weight="600" fill="#171717">Architect</text>
+        <text x="238" y="278" font-family="Roboto Mono, monospace" font-size="10" fill="#B4430F">writes the charter</text>
+
+        <!-- Writing node -->
+        <rect x="524" y="152" width="172" height="72" rx="6" fill="#FFFFFF" stroke="#171717"/>
+        <rect x="534" y="162" width="34" height="14" rx="2" fill="rgba(23,23,23,.07)"/>
+        <text x="540" y="172" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#57534E">NEW</text>
+        <text x="534" y="198" font-size="14" font-weight="600" fill="#171717">Writing node</text>
+        <text x="534" y="214" font-family="Roboto Mono, monospace" font-size="10" fill="#57534E">every word on the post</text>
+
+        <!-- Asset makers -->
+        <rect x="524" y="280" width="172" height="72" rx="6" fill="#FFFFFF" stroke="#171717"/>
+        <rect x="534" y="290" width="100" height="14" rx="2" fill="rgba(23,23,23,.07)"/>
+        <text x="540" y="300" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#57534E">EXISTING TOOLS</text>
+        <text x="534" y="326" font-size="14" font-weight="600" fill="#171717">Asset makers</text>
+        <text x="534" y="342" font-family="Roboto Mono, monospace" font-size="10" fill="#57534E">each planned asset</text>
+
+        <!-- Composer -->
+        <rect x="808" y="216" width="152" height="72" rx="6" fill="#FFFFFF" stroke="#171717"/>
+        <rect x="818" y="226" width="34" height="14" rx="2" fill="rgba(23,23,23,.07)"/>
+        <text x="824" y="236" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#57534E">NEW</text>
+        <text x="818" y="262" font-size="14" font-weight="600" fill="#171717">Composer</text>
+        <text x="818" y="278" font-family="Roboto Mono, monospace" font-size="10" fill="#57534E">lays the post out</text>
+
+        <!-- Reviewer -->
+        <rect x="1016" y="216" width="144" height="72" rx="6" fill="#FFFFFF" stroke="#171717"/>
+        <rect x="1026" y="226" width="72" height="14" rx="2" fill="rgba(23,23,23,.07)"/>
+        <text x="1032" y="236" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#57534E">4TH PIECE</text>
+        <text x="1026" y="262" font-size="14" font-weight="600" fill="#171717">Reviewer</text>
+        <text x="1026" y="278" font-family="Roboto Mono, monospace" font-size="10" fill="#57534E">runs the checks</text>
+
+        <!-- Review queue (external) -->
+        <rect x="1212" y="216" width="104" height="72" rx="6" fill="#F7F6F2"/>
+        <rect x="1212" y="216" width="104" height="72" rx="6" fill="rgba(23,23,23,.03)" stroke="rgba(23,23,23,.30)"/>
+        <rect x="1222" y="226" width="34" height="14" rx="2" fill="rgba(23,23,23,.07)"/>
+        <text x="1228" y="236" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#57534E">HUB</text>
+        <text x="1222" y="262" font-size="14" font-weight="600" fill="#171717">Your queue</text>
+        <text x="1222" y="278" font-family="Roboto Mono, monospace" font-size="10" fill="#57534E">you approve</text>
+
+        <!-- Durable layers (store) -->
+        <rect x="24" y="436" width="388" height="80" rx="6" fill="#F7F6F2"/>
+        <rect x="24" y="436" width="388" height="80" rx="6" fill="rgba(23,23,23,.05)" stroke="#57534E"/>
+        <rect x="34" y="446" width="148" height="14" rx="2" fill="rgba(23,23,23,.07)"/>
+        <text x="40" y="456" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#57534E">READ BEFORE EVERY POST</text>
+        <text x="34" y="482" font-size="14" font-weight="600" fill="#171717">Durable layers</text>
+        <text x="34" y="500" font-family="Roboto Mono, monospace" font-size="10" fill="#57534E">principles · fixed rules · craft library · tool &amp; look notes</text>
+
+        <!-- Change note (optional / side) -->
+        <rect x="524" y="368" width="172" height="72" rx="6" fill="#F7F6F2"/>
+        <rect x="524" y="368" width="172" height="72" rx="6" fill="rgba(23,23,23,.02)" stroke="rgba(23,23,23,.20)" stroke-dasharray="4,3"/>
+        <rect x="534" y="378" width="72" height="14" rx="2" fill="rgba(23,23,23,.07)"/>
+        <text x="540" y="388" font-family="Roboto Mono, monospace" font-size="8" font-weight="500" letter-spacing="1.2" fill="#57534E">SIDE NOTE</text>
+        <text x="534" y="414" font-size="14" font-weight="600" fill="#171717">Change note</text>
+        <text x="534" y="430" font-family="Roboto Mono, monospace" font-size="10" fill="#57534E">what changed, and why</text>
+      </g>
+
+      <!-- Editorial callout -->
+      <text x="808" y="364" font-family="Roboto, sans-serif" font-style="italic" font-size="13.5" fill="#57534E">No step after the architect reads the brief:</text>
+      <text x="808" y="383" font-family="Roboto, sans-serif" font-style="italic" font-size="13.5" fill="#57534E">the charter carries its words, verbatim unless replaced.</text>
+    </svg>
+    <figcaption>Solid arrows hand work on. Dashed arrows are side paths: the change note only you read, and the lessons that flow back into what every future post is built from.</figcaption>
+  </figure>
+
+  <div class="grid">
+    <section>
+      <h2>What each step reads, owns, and never decides</h2>
+      <p class="sub">One job per step, so nothing gets retold.</p>
+      <table>
+        <thead><tr><th>Step</th><th>Reads</th><th>Owns</th><th>Never decides</th></tr></thead>
+        <tbody>
+          <tr class="focal"><td>Architect</td><td>the brief, the inspiring post, the durable layers; looks up the banks</td><td>the charter: where the direction lands, and how the post is built</td><td class="never">changes to the brief without a reason it's significantly better for our audience</td></tr>
+          <tr><td>Writing node</td><td>the charter, the inspiring post</td><td>every word on the post</td><td class="never">what the post says; the look; new elements</td></tr>
+          <tr><td>Caption voice</td><td>the charter</td><td>the caption</td><td class="never">anything inside the post</td></tr>
+          <tr><td>Asset makers</td><td>the asset plan, the inspiring post</td><td>each planned asset, or its fallback</td><td class="never">which assets the post needs</td></tr>
+          <tr><td>Composer</td><td>the look direction, the limits, the words, the assets, the inspiring post</td><td>the layout: the model says what it wants, code places it</td><td class="never">new elements; the words</td></tr>
+          <tr><td>Reviewer</td><td>the charter, the post, the inspiring post</td><td>whether it meets its charter, plus truth, rights and risk; one fix</td><td class="never">the idea, the hook, the look</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>How the brief fits the charter</h2>
+      <p class="sub">The brief stays short and organized; each part lands in one place.</p>
+      <table>
+        <thead><tr><th>In the brief</th><th></th><th>Lands in the charter</th></tr></thead>
+        <tbody>
+          <tr><td>The point</td><td class="arrow">→</td><td>At a glance</td></tr>
+          <tr><td>What we say, in order</td><td class="arrow">→</td><td>Frame by frame: each line on one or more frames</td></tr>
+          <tr><td>Stance, what to avoid</td><td class="arrow">→</td><td>Checks</td></tr>
+          <tr><td>Hook</td><td class="arrow">→</td><td>At a glance, then the frame that carries it</td></tr>
+          <tr><td>Borrowed trick</td><td class="arrow">→</td><td>At a glance: the trick and how we use the post</td></tr>
+          <tr><td>Format</td><td class="arrow">→</td><td>Frame by frame: photo, slides or beats</td></tr>
+          <tr><td>Facts</td><td class="arrow">→</td><td>At a glance: the only claims the words may make</td></tr>
+          <tr><td>CTA</td><td class="arrow">→</td><td>The last frame</td></tr>
+          <tr><td>Tools</td><td class="arrow">→</td><td>Assets: a starting point; the plan is the architect's</td></tr>
+          <tr><td>Notes for the maker</td><td class="arrow">→</td><td>Limits and Checks</td></tr>
+          <tr class="moved"><td>Arc, look, palette, assets</td><td class="arrow">→</td><td>No longer in the brief: Direction and Assets</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <footer>Charter sections, in order: At a glance · Frame by frame · Direction (look) · Limits · Assets · Checks. Drawn with the open-source diagram-design skill (MIT, cathrynlavery/diagram-design), skinned to Helios.</footer>
+</main>
+</body>
+</html>

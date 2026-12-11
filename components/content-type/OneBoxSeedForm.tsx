@@ -6,18 +6,20 @@ import type { SeedFormProps } from '@/components/content-type/SeedButton';
 import { SEED_BUTTON, type SeedVertical } from '@/lib/content-type/seed-verticals';
 import { LIMIT_USD } from '@/lib/seed/one-box/budget';
 import { RUNNER } from '@/lib/seed/one-box/types';
+import { WildCardSeedForm } from '@/components/content-type/WildCardSeedForm';
 
 /**
  * One-box seeding (design 2026-11-04-one-box-seeding-design): a sentence or two, an optional link. The click opens a request;
  * an agent finds and checks the source and files the idea. This click is the approval for that one seed's spend.
- * Every type uses this form; only the placeholder, the after-line and the price differ.
+ * Every type uses this form; only the placeholder, the after-line and the price differ. Wild Card has its own fields
+ * (topic, link, format, notes, images; hub-wiring decision 11) and its own queue, so it draws WildCardSeedForm.
  */
 
 export const MAX_BLURB = 600;
 
 /** What the button says a seed costs, in cents. Field Notes with a link is added free; the page is read at Generate. */
 export const ESTIMATE_CENTS = {
-  reels: 12, carousels: 12, last_few_days: 12, stories: 12, explainers: 15, field_notes: 12, fieldNotesWithLink: 1, ai_trivia: 8, real_or_ai: 30, reel_ai_drama: 25,
+  reels: 12, carousels: 12, last_few_days: 12, stories: 12, explainers: 15, field_notes: 12, fieldNotesWithLink: 1, ai_trivia: 8, real_or_ai: 30, reel_ai_drama: 25, wild_card: 300,
 } as const;
 
 export function submitLabel(v: SeedVertical, hasLink: boolean): string {
@@ -45,6 +47,7 @@ export const PLACEHOLDER: Record<SeedVertical, string> = {
   ai_trivia: 'A topic for a question.',
   real_or_ai: 'A subject to photograph.',
   reel_ai_drama: 'The story, in a sentence or two.',
+  wild_card: 'What the post is about, in a sentence or two.',
 };
 
 export const AFTER_LINE: Record<SeedVertical, string> = {
@@ -57,9 +60,15 @@ export const AFTER_LINE: Record<SeedVertical, string> = {
   ai_trivia: "Claude writes up to two questions on it; they're checked and scored like the daily ones.",
   real_or_ai: 'Claude finds a real photo of it and makes an AI twin; both are screened like the daily ones.',
   reel_ai_drama: 'Claude writes a pitch from it, then the drama, material and visuals checks run.',
+  wild_card: 'The Wild Card worker makes ideas, a brief and a post from it at once; it waits for your approval.',
 };
 
 export function OneBoxSeedForm({ vertical, done }: SeedFormProps & { vertical: SeedVertical }) {
+  if (vertical === 'wild_card') return <WildCardSeedForm done={done} />;
+  return <OneBox vertical={vertical} done={done} />;
+}
+
+function OneBox({ vertical, done }: SeedFormProps & { vertical: SeedVertical }) {
   const [blurb, setBlurb] = useState('');
   const [link, setLink] = useState('');
   const [showLink, setShowLink] = useState(false);

@@ -1,3 +1,4 @@
+import { CommentBotCard } from '@/components/social-hub/health/CommentBotCard';
 import { DayRows } from '@/components/social-hub/health/DayRows';
 import { plain } from '@/components/social-hub/health/hx';
 import { ProblemsList } from '@/components/social-hub/health/ProblemsList';
@@ -53,6 +54,8 @@ export function HealthScreen({ model, base, unread = [] }: { model: DayHealthMod
       <ProblemsList problems={model.problems} fixed={model.fixed} briefs={briefs} clean={model.clean} nights={days} />
 
       <ReadinessRings readiness={model.readiness} />
+
+      <CommentBotCard />
     </div>
   );
 }

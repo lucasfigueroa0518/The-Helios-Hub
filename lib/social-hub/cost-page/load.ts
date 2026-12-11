@@ -19,6 +19,7 @@ import { DEFAULT_AI_EVENTS_RUN_CAP_USD } from '@/lib/ai-events/config';
 import { DEFAULT_FIELD_NOTES_RUN_CAP_USD } from '@/lib/field-notes/config';
 import { SERIES_OF_VERTICAL, type StoryVertical } from '@/lib/social-hub/story-types';
 import { readDramaDailySpendCap } from '@/lib/reel-ai-drama/hub-read';
+import { SETTING_DEFAULTS as WILD_CARD_DEFAULTS } from '@/lib/wild-card/db/types';
 
 export { parseCostParams } from '@/lib/social-hub/cost-page/params';
 export type { CostParams, CostRange } from '@/lib/social-hub/cost-page/params';
@@ -72,7 +73,7 @@ async function watches(eq: HubQuery | null, to: string): Promise<Record<Vertical
     for (let d = 1; d <= days; d++) if (weekdays.includes(new Date(Date.UTC(y, m - 1, d)).getUTCDay())) n++;
     return n;
   };
-  const [mdCap, explainersCap, runCap, lfdCap, aiEventsCap, fieldNotesCap, dramaCap, triviaCap, roaCap, mdDays, triviaDays, roaDays] = await Promise.all([
+  const [mdCap, explainersCap, runCap, lfdCap, aiEventsCap, fieldNotesCap, dramaCap, triviaCap, roaCap, mdDays, triviaDays, roaDays, wildCardCap] = await Promise.all([
     storyTypeCap('stories'),
     settingNumber(eq, `SELECT value FROM explainers.settings WHERE key = 'daily_spend_cap_usd'`),
     settingNumber(liveHubQuery, `SELECT value FROM social.settings WHERE key = 'run_cap_usd'`),
@@ -85,6 +86,7 @@ async function watches(eq: HubQuery | null, to: string): Promise<Record<Vertical
     storyDays('stories'),
     storyDays('ai_trivia'),
     storyDays('real_or_ai'),
+    settingNumber(liveHubQuery, `SELECT value FROM wild_card.settings WHERE key = 'night_cap_usd'`),
   ]);
   return {
     // Two posts a week: its cap for each one this month can hold.
@@ -102,6 +104,8 @@ async function watches(eq: HubQuery | null, to: string): Promise<Record<Vertical
     carousels: (runCap ?? DEFAULT_RUN_CAP_USD) * days,
     // Daily production cap (reel_ai_drama.settings daily_spend_cap_usd, launch default $20) × days.
     reel_ai_drama: (dramaCap ?? DRAMA_DAILY_CAP_USD) * days,
+    // The night cap (wild_card.settings night_cap_usd, $7) × days; seeds and Make it spend from their own cap on top.
+    wild_card: (wildCardCap ?? WILD_CARD_DEFAULTS.nightCapUsd) * days,
   };
 }
 

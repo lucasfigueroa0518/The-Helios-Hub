@@ -11,6 +11,7 @@ import { allQuotaCandidates } from '@/lib/social-hub/views/day-rank';
 import { legacyRootRedirect } from '@/lib/social-hub/views/legacy-routes';
 import { signVisibleStoryFrames } from '@/lib/social-hub/views/story-frames';
 import { loadHubDataset } from '@/lib/social-hub/views/cached-dataset';
+import { readRepliesWaiting, withRepliesWaiting } from '@/lib/comments/waiting';
 import { NO_MISSES } from '@/lib/content-type/run-misses';
 import { getSession } from '@/lib/session';
 
@@ -31,7 +32,8 @@ export default function Page({ searchParams }: { searchParams: Promise<RawSearch
     const [datasetResult, extras] = await Promise.all([
       timeHub('dataset', async () => {
         try {
-          return { dataset: await loadHubDataset() };
+          const [dataset, waiting] = await Promise.all([loadHubDataset(), readRepliesWaiting()]);
+          return { dataset: withRepliesWaiting(dataset, waiting) };
         } catch (error) {
           return { error: error instanceof Error ? error.message : String(error) };
         }

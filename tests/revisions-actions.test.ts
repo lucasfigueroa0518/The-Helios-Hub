@@ -85,6 +85,7 @@ function registry(q: Query, itemId: string): () => Promise<Record<Vertical, Cont
     reel_ai_drama: { vertical: 'reel_ai_drama' },
     ai_trivia: { vertical: 'ai_trivia' },
     real_or_ai: { vertical: 'real_or_ai' },
+    wild_card: { vertical: 'wild_card' },
   });
 }
 

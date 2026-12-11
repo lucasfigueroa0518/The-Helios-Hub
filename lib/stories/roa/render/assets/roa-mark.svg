@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -6 256 170" width="512" height="340" role="img" aria-label="Real or AI? mark: a blue REAL card and a pink AI card, tilted apart">
+  <!-- The Real or AI? mark, rebuilt from the website game (FIGMAHELIOSWEBSITE src/game/roa/roa.css .ra-hero*,
+       captured 2026-12-04). Cards 104x130, radius 16, tilted -8 and +8 degrees, hard 6px shadow.
+       Labels set in Pragmatica Extended Bold, uppercase; the renderer must load that font. -->
+  <defs>
+    <linearGradient id="roa-real" x1="0.33" y1="0" x2="0.67" y2="1">
+      <stop offset="0" stop-color="#7fb7ff"/>
+      <stop offset="0.55" stop-color="#1e6fd9"/>
+      <stop offset="1" stop-color="#0b3d91"/>
+    </linearGradient>
+    <linearGradient id="roa-ai" x1="0.33" y1="0" x2="0.67" y2="1">
+      <stop offset="0" stop-color="#ffccaa"/>
+      <stop offset="0.6" stop-color="#ab1f65"/>
+      <stop offset="1" stop-color="#2b0f54"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-8 58 75)">
+    <rect x="6" y="16" width="104" height="130" rx="16" fill="#000" fill-opacity="0.14"/>
+    <rect x="6" y="10" width="104" height="130" rx="16" fill="url(#roa-real)"/>
+    <rect x="18" y="22" width="56" height="21" rx="3" fill="#fff"/>
+    <text x="22" y="38" font-family="'Pragmatica Extended', sans-serif" font-weight="700" font-size="15" fill="#000" textLength="48" lengthAdjust="spacingAndGlyphs">REAL</text>
+  </g>
+  <g transform="rotate(8 178 75)">
+    <rect x="126" y="16" width="104" height="130" rx="16" fill="#000" fill-opacity="0.14"/>
+    <rect x="126" y="10" width="104" height="130" rx="16" fill="url(#roa-ai)"/>
+    <rect x="138" y="22" width="30" height="21" rx="3" fill="#ff5e1a"/>
+    <text x="142" y="38" font-family="'Pragmatica Extended', sans-serif" font-weight="700" font-size="15" fill="#fff" textLength="22" lengthAdjust="spacingAndGlyphs">AI</text>
+  </g>
+</svg>

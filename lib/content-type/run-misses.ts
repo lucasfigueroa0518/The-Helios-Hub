@@ -19,6 +19,7 @@ import { readDramaMisses } from '@/lib/reel-ai-drama/hub-read';
  *   AI Events   today's latest build failed                              → its empty card
  *   Field Notes today's latest build failed                              → its empty card
  *   AI Drama    the pitch's latest job failed, requested today           → that idea's card
+ *   Wild Card   a Make it run on the idea failed, requested today        → that idea's card
  *
  * A Stories set that failed after it had a minute failed while posting: it was
  * made, so it is not a run that didn't finish.
@@ -26,7 +27,7 @@ import { readDramaMisses } from '@/lib/reel-ai-drama/hub-read';
 export type RunMiss = { key: string | null; title: string; detail: string | null };
 export type RunMisses = Record<Vertical, RunMiss[]>;
 
-export const NO_MISSES: RunMisses = { reels: [], carousels: [], explainers: [], stories: [], ai_trivia: [], real_or_ai: [], last_few_days: [], ai_events: [], field_notes: [], reel_ai_drama: [] };
+export const NO_MISSES: RunMisses = { reels: [], carousels: [], explainers: [], stories: [], ai_trivia: [], real_or_ai: [], last_few_days: [], ai_events: [], field_notes: [], reel_ai_drama: [], wild_card: [] };
 export const MISS_TITLE = 'Run didn’t finish';
 
 const DETAIL_MAX = 140;
@@ -41,7 +42,7 @@ export async function readRunMisses(q: HubQuery, now = new Date()): Promise<RunM
   const today = nyDateOf(now)!;
   // A type whose tables can't be read shows no line; the card keeps "Not made yet".
   const read = <T,>(p: Promise<{ rows: T[] }>): Promise<T[]> => p.then((r) => r.rows).catch(() => [] as T[]);
-  const [explainers, stories, reels, carousels, aiEvents, fieldNotes, drama] = await Promise.all([
+  const [explainers, stories, reels, carousels, aiEvents, fieldNotes, drama, wildCard] = await Promise.all([
     read(q<{ key: string; reason: string | null }>(
       `SELECT j.topic_id::text AS key, j.error AS reason
          FROM explainers.jobs j
@@ -90,9 +91,18 @@ export async function readRunMisses(q: HubQuery, now = new Date()): Promise<RunM
     )),
     // AI Drama Reels (lib/reel-ai-drama/hub.ts); an unapplied schema shows no line, like the rest.
     readDramaMisses(q, today).catch(() => [] as Array<{ key: string; reason: string | null }>),
+    // Wild Card (wild_card.runs): a Make it run is keyed by its idea; the error sits in stop_reason or the payload.
+    read(q<{ key: string; reason: string | null }>(
+      `SELECT ref::text AS key, COALESCE(stop_reason, payload->>'error') AS reason
+         FROM wild_card.runs
+        WHERE kind = 'make_now' AND state = 'failed' AND ref IS NOT NULL
+          AND (created_at AT TIME ZONE 'America/New_York')::date = $1::date`,
+      [today],
+    )),
   ]);
   return {
     reel_ai_drama: drama.map((r) => ({ key: r.key, title: MISS_TITLE, detail: short(r.reason) })),
+    wild_card: wildCard.map((r) => ({ key: r.key, title: MISS_TITLE, detail: short(r.reason) })),
     explainers: explainers.map((r) => ({ key: r.key, title: MISS_TITLE, detail: short(r.reason) })),
     reels: reels.map((r) => ({ key: r.key, title: MISS_TITLE, detail: short(r.reason) })),
     // Each Stories-format type gets its own series' misses (SS-1; a set's key is its series).

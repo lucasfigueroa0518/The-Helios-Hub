@@ -38,6 +38,8 @@ export function contentKey(post: HubPost): { kind: 'content' | 'idea'; ref: stri
       return r.aiEventsPostId ? { kind: 'content', ref: r.aiEventsPostId } : null;
     case 'field_notes':
       return r.fieldNotesPostId ? { kind: 'content', ref: r.fieldNotesPostId } : null;
+    case 'wild_card':
+      return r.wildCardPostId ? { kind: 'content', ref: r.wildCardPostId } : null;
   }
 }
 

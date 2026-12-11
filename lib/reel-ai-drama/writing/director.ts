@@ -3,7 +3,7 @@ import { cutSource, isRejectedCut } from '@/lib/reel-ai-drama/harvest/cutouts';
 import { directorSystem } from '@/lib/reel-ai-drama/prompts';
 import { DEFAULT_SETTINGS } from '@/lib/reel-ai-drama/settings';
 import { stagingOf } from '@/lib/reel-ai-drama/checks/variety';
-import { hookOptions, identityUnconfirmed, resolveHook } from '@/lib/reel-ai-drama/hooks/eligibility';
+import { hookOptions, identityUnconfirmed, resolveHook, restedOptions } from '@/lib/reel-ai-drama/hooks/eligibility';
 import { peakRungId, type DirectorPlan, type FactSheet, type HookChoice, type ShotWish, type SourceRef, type StoryboardFrame, type VisualsInventory, type WriterDraft } from '@/lib/reel-ai-drama/types';
 import { runSubmit, section } from '@/lib/reel-ai-drama/writing/llm';
 import { SUBMIT_PLAN_TOOL } from '@/lib/reel-ai-drama/writing/schemas';
@@ -184,13 +184,15 @@ export async function directReel(
     inventory: VisualsInventory;
     facts: FactSheet;
     kitGuide: string;
+    /** The hooks of the latest reels, newest first: a hook still resting isn't offered (HOOK_REST). */
+    recentHooks?: readonly (string | null)[];
     /** A fix round: the earlier plan and the problems; only the named frames change. */
     fix?: DirectorFix;
   },
 ): Promise<DirectorPlan> {
   const settings = deps.settings ?? DEFAULT_SETTINGS;
   const sources = hookSources(input.facts);
-  const options = hookOptions(input.inventory, sources);
+  const options = restedOptions(hookOptions(input.inventory, sources), input.recentHooks ?? []);
   let proposed: HookChoice | null | undefined;
   const heard = (raw: unknown) => {
     const answered = rawHook(raw);

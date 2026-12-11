@@ -29,6 +29,7 @@ const KINDS: Record<Vertical, readonly HubIdKind[]> = {
   last_few_days: ['content', 'attempt', 'schedule', 'post'],
   ai_events: ['content', 'attempt', 'schedule', 'post'],
   field_notes: ['content', 'attempt', 'schedule', 'post'],
+  wild_card: ['content', 'attempt', 'schedule', 'post'],
 };
 
 export function hubId(vertical: Vertical, kind: HubIdKind, ref: string): string {

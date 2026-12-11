@@ -191,3 +191,31 @@ export function releaseDueFieldNotes(query: Query, opts: { requireApproval: bool
 }
 
 export { FIELD_NOTES_SLOT };
+
+/**
+ * Roll forward (Lucas, 2026-12-11): while Field Notes is in Approval (not Live, not Paused), a slot that passes with its
+ * unapproved post is cancelled `slot-passed` by the publisher's sweep (D17, it never posts late); the same post then
+ * takes the next open Field Notes slot, so an upcoming slot always shows a post waiting for approval rather than
+ * nothing. `scheduleIds`: the rows the sweep just cancelled. A rejected post, or one already holding another slot,
+ * stays put. Returns the posts rolled. Worker logic: redeploy the VM after changing it.
+ */
+export async function rollPassedFieldNotes(query: Query, scheduleIds: readonly string[], now = new Date()): Promise<Array<{ postId: string; publishAt?: string; note?: string }>> {
+  if (!scheduleIds.length) return [];
+  const { rows } = await query(
+    `SELECT ci.native_ref AS post_id
+       FROM social_hub.schedule s
+       JOIN social_hub.content_items ci ON ci.id = s.content_item_id
+       JOIN field_notes.posts p ON p.id::text = ci.native_ref
+       LEFT JOIN social_hub.approvals ap ON ap.content_item_id = ci.id
+      WHERE s.id = ANY($1::uuid[]) AND s.vertical = $2 AND s.status = 'cancelled' AND s.error = 'slot-passed'
+        AND p.status = 'review' AND ap.decision IS DISTINCT FROM 'rejected'`,
+    [[...scheduleIds], FIELD_NOTES_VERTICAL],
+  );
+  const out: Array<{ postId: string; publishAt?: string; note?: string }> = [];
+  for (const r of rows) {
+    const postId = String(r.post_id);
+    const res = await scheduleFieldNotesPost(query, postId, 'auto', now).catch((error: unknown) => ({ scheduled: false as const, note: String(error) }));
+    out.push(res.scheduled ? { postId, publishAt: res.publishAt } : { postId, note: res.note });
+  }
+  return out;
+}

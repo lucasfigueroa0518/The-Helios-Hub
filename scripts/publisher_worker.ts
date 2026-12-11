@@ -58,6 +58,7 @@ async function main(): Promise<void> {
   const { lastFewDaysDriver } = await import('@/lib/publishing/drivers/last-few-days');
   const { aiEventsDriver } = await import('@/lib/publishing/drivers/ai-events');
   const { fieldNotesDriver } = await import('@/lib/publishing/drivers/field-notes');
+  const { wildCardDriver, liveWildCardPublishStore } = await import('@/lib/publishing/drivers/wild-card');
   const { liveAiEventsSnapshot } = await import('@/lib/ai-events/live');
   const { explainersDriver } = await import('@/lib/publishing/drivers/explainers');
   const { reelAiDramaDriver } = await import('@/lib/publishing/drivers/reel-ai-drama');
@@ -78,6 +79,8 @@ async function main(): Promise<void> {
     // A published AI Events post publishes the public calendar snapshot again (plan M3/M4).
     aiEventsDriver({ query, meta: createLiveCarouselClient, signImage: (p, s) => slideBucket.sign(p, s), photoHashes: {}, token, snapshot: liveAiEventsSnapshot(query as unknown as HubQuery), log }),
     fieldNotesDriver({ query, meta: createLiveCarouselClient, signImage: (p, s) => slideBucket.sign(p, s), photoHashes: {}, token }),
+    // Wild Card: a photo posts as one plain image, a carousel as a carousel; frames are JPEGs in the slide bucket.
+    wildCardDriver({ query, meta: createLiveCarouselClient, signImage: (p, s) => slideBucket.sign(p, s), store: await liveWildCardPublishStore(), token }),
     reelsDriver({ meta: createLiveMetaClient }),
   ];
 
@@ -140,6 +143,13 @@ async function main(): Promise<void> {
     for (const v of notLive) if (await isPaused(v)) paused.push(v);
     const passed = await cancelPassedSlots(query, notLive, paused);
     if (passed.length) log('slot_passed', { cancelled: passed.length, slots: passed });
+    // Field Notes in Approval: the passed post rolls to the next open slot, still waiting for approval (2026-12-11).
+    const fnPassed = passed.filter((p) => p.vertical === 'field_notes' && !paused.includes('field_notes' as PublishDriver['vertical'])).map((p) => p.id);
+    if (fnPassed.length) {
+      const { rollPassedFieldNotes } = await import('@/lib/field-notes/schedule');
+      const rolled = await rollPassedFieldNotes(query as never, fnPassed).catch((error) => [{ postId: '', note: errorText(error) }]);
+      if (rolled.length) log('slot_rolled', { vertical: 'field_notes', rolled });
+    }
   };
   try {
     while (!stopping) {

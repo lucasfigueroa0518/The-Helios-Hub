@@ -6,6 +6,8 @@ import { lfdIdeas, lfdPosts } from '@/lib/social-hub/adapters/last-few-days';
 import { aiEventsIdeas, aiEventsPosts } from '@/lib/social-hub/adapters/ai-events';
 import { fieldNotesIdeas, fieldNotesPosts } from '@/lib/social-hub/adapters/field-notes';
 import { dramaIdeas, dramaPosts } from '@/lib/social-hub/adapters/reel-ai-drama';
+import { wildCardIdeas, wildCardPosts } from '@/lib/social-hub/adapters/wild-card';
+import type { WildCardRead } from '@/lib/social-hub/queries/wild-card';
 import type { ReelAiDramaRead } from '@/lib/social-hub/queries/reel-ai-drama';
 import type { LfdRead } from '@/lib/social-hub/queries/last-few-days';
 import type { AiEventsRead, AiEventsWeek } from '@/lib/social-hub/queries/ai-events';
@@ -38,6 +40,8 @@ export type VerticalReads = {
   field_notes?: FieldNotesRead | Error;
   /** Optional the same way: a caller that leaves it out shows no AI Drama posts or pitches. */
   reel_ai_drama?: ReelAiDramaRead | Error;
+  /** And Wild Card. */
+  wild_card?: WildCardRead | Error;
 };
 
 export type HubDataset = {
@@ -115,10 +119,15 @@ function adapt(reads: VerticalReads, vertical: Vertical): { posts: HubPost[]; id
       if (!r) return { posts: [], ideas: [] };
       return r instanceof Error ? r : { posts: dramaPosts(r), ideas: dramaIdeas(r.pitches) };
     }
+    case 'wild_card': {
+      const r = reads.wild_card;
+      if (!r) return { posts: [], ideas: [] };
+      return r instanceof Error ? r : { posts: wildCardPosts(r), ideas: wildCardIdeas(r) };
+    }
   }
 }
 
-const ORDER: Vertical[] = ['reels', 'explainers', 'carousels', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama'];
+const ORDER: Vertical[] = ['reels', 'explainers', 'carousels', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'wild_card'];
 
 /**
  * The cost half of the dataset, built on its own so it can be cached apart

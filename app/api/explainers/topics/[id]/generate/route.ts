@@ -25,19 +25,20 @@ const CAPS: Record<string, string> = {
 
 /**
  * Generate (E-05, A-5): queue a render for a topic. The worker renders it. Any unpublished topic can be
- * generated. Body `{ overrideCaps: true }` is the person confirming one render over a daily cap.
+ * generated. Body `{ overrideCaps: true }` is the person confirming one render over a daily cap; `{ priority: true }`
+ * (a confirm from the pool's top, for the next slot) puts this one job ahead of any queued batch.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  const body = (await request.json().catch(() => null)) as { overrideCaps?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { overrideCaps?: unknown; priority?: unknown } | null;
 
   try {
     const db = await explainersDb();
     const settings = await loadSettings(db);
-    const result = await requestRender(db, { topicId: id, trigger: 'click', settings, overrideCaps: body?.overrideCaps === true });
+    const result = await requestRender(db, { topicId: id, trigger: 'click', settings, overrideCaps: body?.overrideCaps === true, priority: body?.priority === true });
     if (!result.ok) {
       if (result.reason in CAPS) {
         return NextResponse.json({ ask: 'over_cap', reason: result.reason, error: CAPS[result.reason], costUsd: await typicalRenderCostUsd(db, settings) }, { status: 409 });

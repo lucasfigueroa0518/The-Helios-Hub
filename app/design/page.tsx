@@ -16,7 +16,7 @@ import { SAMPLE } from './samples';
 
 const TYPE_LABEL: Record<TypeKey, string> = {
   reels: 'Text on Screen', explainers: 'Explainer Reels', carousels: 'Carousels', stories: 'Morning Download', last_few_days: 'Last Few Days',
-  ai_events: 'AI Events This Week', field_notes: 'Field Notes', reel_ai_drama: 'AI Drama Reels', ai_trivia: 'Are you smarter than AI?', real_or_ai: 'Real or AI?',
+  ai_events: 'AI Events This Week', field_notes: 'Field Notes', reel_ai_drama: 'AI Drama Reels', ai_trivia: 'Are you smarter than AI?', real_or_ai: 'Real or AI?', wild_card: 'Wild Card',
 };
 
 const FORMATS = [

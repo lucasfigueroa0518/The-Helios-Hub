@@ -3,7 +3,7 @@
  * its own rows to `HubPost`; native metadata stays per vertical (SH-04).
  */
 
-export type Vertical = 'reels' | 'explainers' | 'carousels' | 'stories' | 'last_few_days' | 'ai_events' | 'field_notes' | 'reel_ai_drama' | 'ai_trivia' | 'real_or_ai';
+export type Vertical = 'reels' | 'explainers' | 'carousels' | 'stories' | 'last_few_days' | 'ai_events' | 'field_notes' | 'reel_ai_drama' | 'ai_trivia' | 'real_or_ai' | 'wild_card';
 
 export type Format = 'reel' | 'feed' | 'story';
 
@@ -110,6 +110,8 @@ export type HubPost = {
   nyDate: string | null;
   slot: { id: string; label: string } | null;
   permalink: string | null;
+  /** Comment replies waiting for a tap (lib/comments); set on page load, absent when none. */
+  repliesWaiting?: number;
   /** The vertical's own workshop page. */
   pipelineHref: string;
   media: HubMedia;

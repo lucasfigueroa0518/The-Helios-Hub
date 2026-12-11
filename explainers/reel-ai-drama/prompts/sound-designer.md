@@ -102,9 +102,16 @@ the place or atmosphere the spoken words name or imply; with no fitting bed, use
 one. One bed at a time; it changes when the setting changes.
 
 **Density.** Full, and every cue with a purpose you can state. Per 60 seconds, as a guide: 3–4 music
-sections, at most 1–2 drops, 3–5 riser-to-hit pairs (usually one in the cold open or, after a hook, on the first cut after the line), `silence` cues rarely
+sections, at most 1–2 drops, `silence` cues rarely
 (HARD 4), 1 signature stinger, sound on every moving graphic, and one ambience per setting. At most three
 layers are heard at once: the voice, the music, and one effects or ambience layer.
+
+**Risers (HARD).** Every `hit` and `sub` after the opening line has a riser building into it; code adds one wherever
+you leave it out. Choose each riser's id from the riser menu: the same riser at most twice in a reel, and never the
+same riser twice in a row. Code swaps any riser that breaks this.
+
+**Opening song (HARD).** Music starts on the first instant at a gain of at least 0.42, and no `drop` or `cut` comes in
+the first 3 seconds. Code raises or removes anything that breaks this.
 
 **Ending.** The last frame is the brand close, with the close question spoken over it. The score plays
 through the transition into the close and resolves there; code fades it across the close. Bring the story's

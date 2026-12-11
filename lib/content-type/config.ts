@@ -262,6 +262,28 @@ export const TYPE_CONFIG: Record<Vertical, TypeConfig> = {
     dragNeedsGroup: false,
     pool: { noun: { one: 'pitch', many: 'pitches' }, order: 'rank', moves: liveMoves(true) },
   },
+  // Wild Card (planning/Wild Card/hub-wiring.md): the night keeps a stock of about 10 made posts, at most 3 a night;
+  // ideas compete in a ranked pool of 20; every post waits for approval; approved posts fill the slots in pool order.
+  wild_card: {
+    title: 'Wild Card',
+    benchNote: 'Ideas waiting to be made, best rank first, with the posts already made and their state. Make it makes one post now. Hold and drag any idea to move it.',
+    maxCap: TYPE_MAX_CAP.wild_card,
+    seedable: true,
+    postsNoun: 'Wild Card posts',
+    generate: {
+      label: 'Generate every night',
+      confirm:
+        'Make Wild Card posts every night at 1:00 AM to keep about 10 made posts in stock? Each night makes at most three, with live model and search calls, up to $7 a night. Every post waits for your approval.',
+      hint: 'At 1:00 AM the night re-ranks the idea pool and makes the best ideas until about 10 posts are in stock, at most three a night. Every post waits for your approval.',
+    },
+    perDayMin: 0,
+    capPerSeries: false,
+    weekPool: false,
+    freshness: 'evergreen',
+    groupNoun: 'series',
+    dragNeedsGroup: false,
+    pool: { noun: { one: 'idea', many: 'ideas' }, order: 'rank', moves: liveMoves(true) },
+  },
 };
 
 /** The config for a type id given as a plain string (a posting-settings `type`); undefined for an id that is not a type. */

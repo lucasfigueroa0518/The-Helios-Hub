@@ -24,6 +24,8 @@ export const LIMIT_USD: Record<SeedVerticalKey, number> = {
   ai_trivia: 0.35,
   real_or_ai: 0.6,
   reel_ai_drama: 0.5,
+  // Wild Card's seed makes a whole post on its worker, held to wild_card.settings seed_cap_usd (default $5); this ledger never runs it.
+  wild_card: 5,
 };
 
 export const RESERVE_USD: Record<SeedVerticalKey, number> = {
@@ -36,6 +38,7 @@ export const RESERVE_USD: Record<SeedVerticalKey, number> = {
   ai_trivia: 0.06,
   real_or_ai: 0.08,
   reel_ai_drama: 0,
+  wild_card: 0,
 };
 
 /** The search call's caps. They bound its cost together with the per-search fee. */

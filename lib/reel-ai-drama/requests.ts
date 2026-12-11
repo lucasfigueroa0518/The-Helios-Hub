@@ -77,7 +77,11 @@ async function lockDayCaps(tx: Queryable): Promise<void> {
 }
 
 /** `nightDate`: the night's job, the date it is made FOR (its target date; Bald-Eagle D4). A person's click passes none: today. */
-type MakeInput = { pitchId: string; by: string; now?: Date; trigger?: 'click' | 'auto'; nightDate?: string | null };
+type MakeInput = {
+  pitchId: string; by: string; now?: Date; trigger?: 'click' | 'auto'; nightDate?: string | null;
+  /** Confirmed for the next slot from the pool's top (pool-binding.ts): this one job goes ahead of every queued job. */
+  priority?: boolean;
+};
 
 /**
  * Queue one production job (Make it, Regenerate, Run now: trigger 'click'; the night: 'auto'), under the per-reel cap
@@ -99,7 +103,20 @@ export async function requestDramaJob(db: Queryable, input: MakeInput): Promise<
       if (!(rows[0].status === 'pooled' || (rows[0].status === 'made' && trigger === 'click'))) return { ok: false as const, reason: 'not_makeable' as const };
       return { ok: false as const, reason: capped };
     }
-    return requestJob(tx, { pitchId: input.pitchId, trigger: input.trigger ?? 'click', requestedBy: input.by, nightDate: input.nightDate ?? null, settings });
+    const job = await requestJob(tx, { pitchId: input.pitchId, trigger: input.trigger ?? 'click', requestedBy: input.by, nightDate: input.nightDate ?? null, settings });
+    if (job.ok && input.priority && (input.trigger ?? 'click') === 'click') {
+      // The worker claims queued jobs by requested_at: stamp this one just ahead of the oldest waiting job,
+      // but never before the start of today (New York), so it still counts against today's caps.
+      await tx.query(
+        `UPDATE reel_ai_drama.jobs j
+            SET requested_at = LEAST(j.requested_at, GREATEST(
+                  (SELECT min(o.requested_at) FROM reel_ai_drama.jobs o WHERE o.status = 'queued' AND o.id <> j.id) - interval '1 millisecond',
+                  (date_trunc('day', now() AT TIME ZONE 'America/New_York') AT TIME ZONE 'America/New_York')))
+          WHERE j.id = $1`,
+        [job.jobId],
+      );
+    }
+    return job;
   });
 }
 

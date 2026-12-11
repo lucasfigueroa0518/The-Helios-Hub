@@ -4,7 +4,7 @@ import path from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 
 import { blueprintFields, draftLines, frameVoice } from '@/explainers/reel-ai-drama/kit/project-files.mjs';
-import { hookOptions, resolveHook, type HookOption } from '@/lib/reel-ai-drama/hooks/eligibility';
+import { hookOptions, resolveHook, restedOptions, type HookOption } from '@/lib/reel-ai-drama/hooks/eligibility';
 import { acceptTouches, NO_TOUCHES, readCompiled, TOUCHES_FILE, type CompiledRead } from '@/lib/reel-ai-drama/render/compile';
 import type { CustomPiece, DirectorPlan, HookChoice, SourceRef, Touch, Touches, VisualsInventory, WriterDraft } from '@/lib/reel-ai-drama/types';
 import { runSubmit, section, WritingError, type Ledger, type Parsed, type SendMessage } from '@/lib/reel-ai-drama/writing/llm';
@@ -71,7 +71,7 @@ export function acceptSwap(
   return { hook_swap, problems: (hook_swap?.flags ?? []).map((f) => `hook swap: ${f}`) };
 }
 
-export async function creativePass(input: { draft: WriterDraft; plan: DirectorPlan; projectDir: string; sources?: SourceRef[] }, ctx: CreativeCtx): Promise<CreativeResult> {
+export async function creativePass(input: { draft: WriterDraft; plan: DirectorPlan; projectDir: string; sources?: SourceRef[]; recentHooks?: readonly (string | null)[] }, ctx: CreativeCtx): Promise<CreativeResult> {
   const { draft, plan, projectDir } = input;
   const none = (problem: string, usd = 0): CreativeResult => ({ touches: { ...NO_TOUCHES }, usd, problems: [problem] });
   try {
@@ -82,7 +82,8 @@ export async function creativePass(input: { draft: WriterDraft; plan: DirectorPl
     const lines = draftLines(draft);
     const sources = input.sources ?? [];
     const inventory = projectInventory(projectDir);
-    const options = inventory ? hookOptions(inventory, sources) : [];
+    // A swap may not reach for a hook that is still resting.
+    const options = inventory ? restedOptions(hookOptions(inventory, sources), input.recentHooks ?? []) : [];
     const user: Anthropic.ContentBlockParam[] = [
       {
         type: 'text',

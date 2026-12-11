@@ -104,7 +104,7 @@ const onBoard = (p: HubPost) => ON_BOARD.has(p.status) || (p.status === 'cancell
 /** A post as the board needs it: small enough to send to the client. */
 function slim(p: HubPost, typical?: Typicals): SlimPost {
   const refs = Object.fromEntries(Object.entries(contentRefs(p)).filter((e): e is [string, string] => typeof e[1] === 'string'));
-  return { id: p.id, vertical: p.vertical, nyDate: p.nyDate, slot: p.slot, status: p.status, statusNote: p.statusNote, publishAt: p.publishAt, postedAt: p.postedAt, approval: { required: p.approval.required, approvedAt: p.approval.approvedAt }, name: displayName(p), refs, thumb: thumbOf(p.media).src, lead: typical ? leadNumber(p, typical) : null };
+  return { id: p.id, vertical: p.vertical, nyDate: p.nyDate, slot: p.slot, status: p.status, statusNote: p.statusNote, publishAt: p.publishAt, postedAt: p.postedAt, approval: { required: p.approval.required, approvedAt: p.approval.approvedAt }, name: displayName(p), refs, thumb: thumbOf(p.media).src, repliesWaiting: p.repliesWaiting, lead: typical ? leadNumber(p, typical) : null };
 }
 
 /** Ready to place (decision 16): made, approved or not, with no slot (the Content page's "Made, waiting for a slot"). */

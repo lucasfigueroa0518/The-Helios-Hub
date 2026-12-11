@@ -25,6 +25,7 @@ export const VERTICALS: readonly VerticalInfo[] = [
   { id: 'ai_events', label: 'AI Events This Week', short: 'AI Events', format: 'feed', colorVar: '--sh-v-ai_events', href: '/ai-events', reviewHref: '/ai-events' },
   { id: 'field_notes', label: 'Field Notes', short: 'Field Notes', format: 'feed', colorVar: '--sh-v-field_notes', href: '/field-notes', reviewHref: '/field-notes' },
   { id: 'reel_ai_drama', label: 'AI Drama Reels', short: 'AI Drama', format: 'reel', colorVar: '--sh-v-reel_ai_drama', href: '/reel-ai-drama', reviewHref: '/reel-ai-drama' },
+  { id: 'wild_card', label: 'Wild Card', short: 'Wild Card', format: 'feed', colorVar: '--sh-v-wild_card', href: '/wild-card', reviewHref: '/wild-card' },
 ];
 
 export const VERTICAL_IDS: readonly Vertical[] = VERTICALS.map((v) => v.id);
@@ -52,9 +53,9 @@ export function isVertical(value: unknown): value is Vertical {
 }
 
 /** The content types that have a page of their own (their idea pool, posts and settings): all of them. */
-export const TYPE_PAGE_IDS: readonly Vertical[] = ['reels', 'explainers', 'carousels', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama'];
+export const TYPE_PAGE_IDS: readonly Vertical[] = ['reels', 'explainers', 'carousels', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'wild_card'];
 
-/** A content type's own page (its `href`): /reels, /carousels, /morning-download, /ai-trivia, /real-or-ai, /explainers, /last-few-days, /ai-events, /field-notes and /reel-ai-drama. */
+/** A content type's own page (its `href`): /reels, /carousels, /morning-download, /ai-trivia, /real-or-ai, /explainers, /last-few-days, /ai-events, /field-notes, /reel-ai-drama and /wild-card. */
 export function typeHref(vertical: Vertical, base = '/social'): string {
   // The fixture preview has its own mirror of the hub-hosted pages. Text on Screen is a separate app page (login), so in
   // the preview it goes to its preview analytics instead: preview links never leave the preview.

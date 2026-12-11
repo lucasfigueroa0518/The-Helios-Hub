@@ -143,12 +143,12 @@ export type ProductionDeps = {
     reviseScript(input: { draft: WriterDraft; notes: RevisionNote[]; facts: FactSheet; inventory: VisualsInventory; retelling?: string }, ctx: StepCtx): Promise<WriterDraft>;
     /** `fix` re-asks for named frames: the integrity check's findings (C2's one fix) or lines the facts fix rewrote. */
     directReel(
-      input: { draft: WriterDraft; inventory: VisualsInventory; facts: FactSheet; kitGuide: string; fix?: DirectorFix },
+      input: { draft: WriterDraft; inventory: VisualsInventory; facts: FactSheet; kitGuide: string; recentHooks?: readonly (string | null)[]; fix?: DirectorFix },
       ctx: StepCtx,
     ): Promise<DirectorPlan>;
     writePost(input: { draft: WriterDraft; facts: FactSheet; inventory: VisualsInventory; usedAssetIds: string[] }, ctx: StepCtx): Promise<PostText>;
     /** The creative pass (ITERATION-10 §X): proposes touches on the compiled reel; fails open. Missing: the reel ships as compiled. */
-    creativePass?(input: { draft: WriterDraft; plan: DirectorPlan; projectDir: string; sources?: SourceRef[] }, ctx: StepCtx): Promise<CreativeResult>;
+    creativePass?(input: { draft: WriterDraft; plan: DirectorPlan; projectDir: string; sources?: SourceRef[]; recentHooks?: readonly (string | null)[] }, ctx: StepCtx): Promise<CreativeResult>;
   };
   checks: {
     checkFacts(jev: DramaJevRunner, input: { draft: WriterDraft; facts: FactSheet }): Promise<{ unsupported: { line_id: string; why: string }[] }>;
@@ -257,6 +257,25 @@ async function priorPlan(db: Queryable, jobId: string): Promise<{ plan: Director
 }
 
 /** The last measured breakage a job kept (what the review sheets mark); none kept reads as clean. */
+/**
+ * The opening hooks of the latest other reels, newest first: what HOOK_REST reads so one hook can't open every reel. Read-only;
+ * an error reads as no history, so a reel is never blocked by it.
+ */
+export async function latestHooks(db: Queryable, jobId: string, limit = 12): Promise<(string | null)[]> {
+  try {
+    const { rows } = await db.query<{ hook: string | null }>(
+      `SELECT hook FROM (
+         SELECT DISTINCT ON (job_id) job_id, created_at, substring(content from '"hook":\\s*\\{[^{}]*?"id":\\s*"([a-z_]+)"') AS hook
+           FROM reel_ai_drama.artifacts WHERE kind = 'director_plan' AND job_id <> $1 AND content IS NOT NULL ORDER BY job_id, created_at DESC
+       ) p ORDER BY created_at DESC LIMIT $2`,
+      [jobId, limit],
+    );
+    return rows.map((r) => r.hook ?? null);
+  } catch {
+    return [];
+  }
+}
+
 async function priorBreakage(db: Queryable, jobId: string): Promise<{ ok: boolean; problems: string[] }> {
   const { rows } = await db.query<{ content: string }>(
     `SELECT content FROM reel_ai_drama.artifacts WHERE job_id = $1 AND kind = 'breakage' AND content IS NOT NULL ORDER BY created_at DESC LIMIT 10`,
@@ -624,6 +643,8 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
     // P5: the director shoots first (MD-68), then the targeted search for its wishes; lines back once
     // (MD-38), then the script locks.
     await stage('director');
+    // What opened the latest reels: a hook still resting isn't offered (HOOK_REST).
+    const recentHooks = await latestHooks(db, job.id);
     // A resumed job with a plan for this script reuses it: the director is the run's most expensive retry.
     const keptPlan = keptStory ? await priorPlan(db, job.id) : null;
     let firstPlan: DirectorPlan;
@@ -631,7 +652,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
       firstPlan = keptPlan.plan;
       log('resumed', { jobId: job.id, from: 'director plan' });
     } else {
-      firstPlan = await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide }, ctx);
+      firstPlan = await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, recentHooks }, ctx);
       await keepText('director_plan', firstPlan);
       await settle('director');
     }
@@ -650,7 +671,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
       if (revised) {
         await stage('director');
         try {
-          plan = await arrive(await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide }, ctx), 're-plan after lines back');
+          plan = await arrive(await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, recentHooks }, ctx), 're-plan after lines back');
           if (plan.lines_back.length) log('lines_back_ignored', { jobId: job.id, count: plan.lines_back.length });
         } catch (error) {
           await flag('integrity', `The re-plan after the rewrite failed (${errorText(error)}); the first plan follows the new script.`);
@@ -730,7 +751,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
             .join('; ')}. Re-time the blueprint and on_screen to the new words; keep the frame's job.`,
         }));
         try {
-          const fixed = await arrive(await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, fix: { kind: 'script_revised', plan, problems } }, ctx), 'script-revision fix');
+          const fixed = await arrive(await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, recentHooks, fix: { kind: 'script_revised', plan, problems } }, ctx), 'script-revision fix');
           plan = reconcilePlan(draft, mergeFrames(plan, fixed, affected.map((f) => f.n)));
           await keepText('director_plan', plan);
         } catch (error) {
@@ -755,7 +776,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
       await stage('director');
       const flagged = [...new Set(variety.map((v) => v.frame))];
       try {
-        const fixed = await arrive(await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, fix: { kind: 'plan_check', plan, problems: variety } }, ctx), 'variety fix');
+        const fixed = await arrive(await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, recentHooks, fix: { kind: 'plan_check', plan, problems: variety } }, ctx), 'variety fix');
         plan = reconcilePlan(draft, mergeFrames(plan, fixed, flagged));
         await keepText('director_plan', plan);
       } catch (error) {
@@ -863,7 +884,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
         let still = integrity.problems;
         try {
           const fixed = await arrive(
-            await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, fix: { kind: 'image_check', plan, problems: integrity.problems } }, ctx),
+            await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, recentHooks, fix: { kind: 'image_check', plan, problems: integrity.problems } }, ctx),
             'image-check fix',
           );
           plan = reconcilePlan(draft, mergeFrames(plan, fixed, flagged));
@@ -995,7 +1016,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
       if (deps.writing.creativePass) {
         try {
           await stage('creative_pass');
-          const creative = await deps.writing.creativePass({ draft, plan, projectDir, sources: hookSources(facts) }, ctx);
+          const creative = await deps.writing.creativePass({ draft, plan, projectDir, sources: hookSources(facts), recentHooks }, ctx);
           for (const p of creative.problems) await flagOnce('render', `Creative pass: ${p}`);
           await settle('creative pass');
           const offered = creative.touches.touches.length + creative.touches.custom.length + (creative.touches.hook_swap ? 1 : 0);
@@ -1119,7 +1140,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
       const hookBefore = plan.hook;
       await stage('director');
       try {
-        const fixed = await arrive(await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, fix: { kind: 'picture_review', plan, problems } }, ctx), 'picture-review fix');
+        const fixed = await arrive(await deps.writing.directReel({ draft, inventory, facts, kitGuide: deps.render.kitGuide, recentHooks, fix: { kind: 'picture_review', plan, problems } }, ctx), 'picture-review fix');
         plan = reconcilePlan(draft, mergeFrames(plan, fixed, named));
         await keepText('director_plan', plan);
         replanned = true;

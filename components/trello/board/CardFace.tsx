@@ -99,8 +99,8 @@ export const CardFace = forwardRef<HTMLDivElement, Props>(function CardFace(
       {!isOverlay && (onToggleComplete || onArchive) && (
         <div
           className="absolute right-2 top-2 z-10 flex items-center gap-0.5 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity"
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
+          onClick={stopOnButton}
+          onPointerDown={stopOnButton}
         >
           {onToggleComplete && (
             <button
@@ -263,8 +263,8 @@ function MemberRow({
       className="ml-auto flex min-w-0 flex-1 items-center justify-end"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
+      onClick={stopOnButton}
+      onPointerDown={stopOnButton}
     >
       <div
         className={cn(
@@ -429,4 +429,9 @@ function ChecklistBadge({
       {done}/{total}
     </span>
   );
+}
+
+/** Only a press on one of a strip's own buttons stays inside it; the strip's empty space still opens the card. */
+function stopOnButton(e: { target: EventTarget; stopPropagation: () => void }) {
+  if ((e.target as HTMLElement).closest("button")) e.stopPropagation();
 }

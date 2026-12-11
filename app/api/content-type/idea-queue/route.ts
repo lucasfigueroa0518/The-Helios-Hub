@@ -2,6 +2,7 @@ import { revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
 
 import { parseQueueAction, recordQueueAction } from '@/lib/content-type/idea-queue';
+import { followPoolOrder } from '@/lib/content-type/pool-follow';
 import { getSession } from '@/lib/session';
 import { HUB_DATA_TAG, loadHubDataset } from '@/lib/social-hub/views/cached-dataset';
 import { noteHubDataChanged } from '@/lib/social-hub/views/cache-tags';
@@ -25,9 +26,16 @@ export async function POST(request: Request) {
   }
   try {
     await recordQueueAction(move, session.email, await loadHubDataset());
+    // Evergreen pools: the schedule follows the pool's new order (bookings swap; nothing is made again).
+    let note: string | null = null;
+    if ((move.action === 'place' || move.action === 'reorder-pins') && move.poolOrder?.length) {
+      await followPoolOrder(move.vertical, move.poolOrder, move.nextSlot ?? null, session.email).catch((e: unknown) => {
+        note = `Moved, but the schedule could not follow: ${e instanceof Error ? e.message : String(e)}`;
+      });
+    }
     noteHubDataChanged();
     revalidateTag(HUB_DATA_TAG);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, note });
   } catch (error) {
     const status = typeof (error as { status?: unknown })?.status === 'number' ? (error as { status: number }).status : 500;
     return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status });

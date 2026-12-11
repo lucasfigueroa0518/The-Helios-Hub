@@ -3,6 +3,9 @@
 One page. Agents read this before building any hub screen. Values live in
 `tokens.json`; this file says how to use them.
 
+For the hub's own screens only. Client-facing work uses classic Helios, and content the hub makes uses
+its look notes (`BRAND.md`).
+
 ## References
 Stripe Dashboard (sheets and calm data), Linear (tight type, finished states),
 Mercury (warmth and air). Borrow their restraint, not their parts.

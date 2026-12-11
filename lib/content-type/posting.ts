@@ -43,9 +43,9 @@ import { scheduledAhead, unslotType, type UnslotQuery } from '@/lib/content-type
  * this week's slots for the type instead, and perDay / days are read from those slots so older readers keep working.
  * There is no daily limit to set (D20): the calendar's slots are the count, bounded by the type's fixed maximum (`cap`).
  */
-export type ContentType = 'reels' | 'carousels' | 'explainers' | 'stories' | 'ai_trivia' | 'real_or_ai' | 'last_few_days' | 'ai_events' | 'field_notes' | 'reel_ai_drama';
+export type ContentType = 'reels' | 'carousels' | 'explainers' | 'stories' | 'ai_trivia' | 'real_or_ai' | 'last_few_days' | 'ai_events' | 'field_notes' | 'reel_ai_drama' | 'wild_card';
 
-export const POSTING_TYPES: readonly ContentType[] = ['reels', 'carousels', 'explainers', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama'];
+export const POSTING_TYPES: readonly ContentType[] = ['reels', 'carousels', 'explainers', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'wild_card'];
 export const isPostingType = (v: unknown): v is ContentType => POSTING_TYPES.includes(v as ContentType);
 
 /** One day of a type's week on the calendar: its slot count, Trial / Main split (reel types), a Stories-format type's series, and whether a date override touched it. */
@@ -203,7 +203,7 @@ function weekdaysWith(plan: SlotPlan, has: (s: ResolvedSlot) => boolean): number
  */
 function withCalendar(state: TypeFields, plan: SlotPlan, today: string, cap: number): TypeFields {
   const type = state.type;
-  if (type === 'last_few_days' || type === 'ai_events' || type === 'field_notes' || isStoryVertical(type)) return { ...state, days: weekdaysWith(plan, (s) => slotOfType(s, type)) };
+  if (type === 'last_few_days' || type === 'ai_events' || type === 'field_notes' || type === 'wild_card' || isStoryVertical(type)) return { ...state, days: weekdaysWith(plan, (s) => slotOfType(s, type)) };
   return { ...state, perDay: slotsWithinCap(plan, type, today, cap).made.length };
 }
 
@@ -280,6 +280,12 @@ async function readStored(type: ContentType): Promise<Stored> {
     // One post on each calendar day it holds a slot (1-2 a week): no per-day quota to set.
     return { type, generate: s.autoRun, live: s.publishingLive, refill: s.refillCapUsd, perDay: null, maxPerDay: null, series: null, days: null };
   }
+  if (type === 'wild_card') {
+    // Wild Card (planning/Wild Card/hub-contract.md §Settings): auto_run and publishing_live in wild_card.settings; posts
+    // fill the calendar's Wild Card slots from the approved stock, so there is no per-day quota.
+    const [generate, live, refill] = await Promise.all(['auto_run', 'publishing_live', 'pool_refill_cap_usd'].map((k) => rowOf({ query: (t, p) => dbQuery(t, p) }, 'wild_card.settings', k)));
+    return { type, generate, live, refill, perDay: null, maxPerDay: null, series: null, days: null };
+  }
   // A Stories-format type (SS-24): Generate is its one series' auto switch; Live and the refill cap are the type's own.
   const s = await loadStories(liveStoriesDb);
   const own = typeSettings(s, type);
@@ -310,6 +316,7 @@ function validate(type: ContentType, patch: PostingPatch): void {
     if (type === 'last_few_days') throw new Error('Last Few Days has no daily quota; it posts once on each of its days.');
     if (type === 'ai_events') throw new Error('AI Events has no daily quota; it posts Miami and Boston on each of its days.');
     if (type === 'field_notes') throw new Error('Field Notes has no daily quota; it posts once on each day the calendar gives it.');
+    if (type === 'wild_card') throw new Error('Wild Card has no daily quota; approved posts fill the slots the calendar gives it.');
     if (type === 'reel_ai_drama') quota(patch, DRAMA_WINDOWS.length, 1);
     else quota(patch, type === 'carousels' ? carouselCfg.CAROUSEL_SLOTS.length : type === 'explainers' ? EXPLAINER_WINDOWS.length : windows('reels'), type === 'explainers' ? 1 : 0);
   }
@@ -380,8 +387,8 @@ export async function writePosting(type: ContentType, patch: PostingPatch, by: s
     if (refill !== undefined) await setReelsSetting('pool_refill_cap_usd', refill);
     const n = quota(patch, windows('reels'), 0);
     if (n != null) await setReelsSetting('posts_per_day', n);
-  } else if (type === 'last_few_days' || type === 'ai_events' || type === 'field_notes') {
-    const table = type === 'last_few_days' ? 'lfd.settings' : type === 'ai_events' ? 'ai_events.settings' : 'field_notes.settings';
+  } else if (type === 'last_few_days' || type === 'ai_events' || type === 'field_notes' || type === 'wild_card') {
+    const table = type === 'last_few_days' ? 'lfd.settings' : type === 'ai_events' ? 'ai_events.settings' : type === 'field_notes' ? 'field_notes.settings' : 'wild_card.settings';
     const set = (key: string, value: unknown) =>
       dbQuery(
         `INSERT INTO ${table} (key, value, updated_at) VALUES ($1, $2::jsonb, now())

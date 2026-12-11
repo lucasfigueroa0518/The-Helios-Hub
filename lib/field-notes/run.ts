@@ -568,6 +568,13 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
     // Each tip's subject becomes its slide's headline, so the same feature found again elsewhere is not posted twice.
     for (const sl of draft.slides) await setTipSubject(q, sl.tipId, sl.name);
     record.post = { id: saved.id, seq: saved.seq, slug, slides: slideObjects.length };
+    // The clock's new post fills its day's slot at once, unapproved (Lucas, 2026-12-11): the Social Hub shows it there as
+    // waiting for approval instead of an empty slot. Approval still gates posting. Never fails the run.
+    if (!input.seedTipId && nyDate && (await runTrigger(q, input)) === 'scheduled') {
+      const book = d.bookMade ?? ((postId: string, onDate: string) => scheduleFieldNotesPost(q as unknown as Query, postId, 'auto', d.now, undefined, undefined, onDate));
+      const out = await book(saved.id, nyDate).catch((error: unknown) => ({ scheduled: false as const, note: errorText(error) }));
+      record.booked = out.scheduled ? { day: nyDate, publishAt: out.publishAt } : { day: nyDate, failed: out.note.slice(0, 200) };
+    }
     // The queue's moves on the tips this post used are spent; the scheduled night (not a person's Generate or chosen tip)
     // uses up every placement it read, as Last Few Days' night does (lib/lfd/run.ts). Never fails the run.
     const handMoved = new Set([...night.pins, ...night.placed.keys()]);

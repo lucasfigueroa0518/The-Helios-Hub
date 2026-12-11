@@ -99,6 +99,7 @@ const TRAY: Array<{ vertical: Vertical; series: StorySeries | null; label: strin
   { vertical: 'last_few_days', series: null, label: 'Last Few Days' },
   { vertical: 'ai_events', series: null, label: 'AI Events' },
   { vertical: 'field_notes', series: null, label: 'Field Notes' },
+  { vertical: 'wild_card', series: null, label: 'Wild Card' },
   { vertical: 'stories', series: 'morning_download', label: SERIES_NAME.morning_download.one },
   // SS-1: Trivia and Real or AI? are types of their own; each tray item books its one series.
   { vertical: 'ai_trivia', series: 'ai_trivia', label: SERIES_NAME.ai_trivia.one },

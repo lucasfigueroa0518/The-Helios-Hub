@@ -6,4 +6,8 @@
  */
 export type GenerateOutcome = { ok: true } | { ok: false; ask: 'over_cap'; message: string; costUsd: number } | { ok: false; ask?: undefined; message: string };
 
-export type GenerateIdea = (ideaId: string, overrideCaps: boolean) => Promise<GenerateOutcome>;
+/**
+ * `opts.priority`: the person confirmed it for the next slot from the pool's top (pool-binding.ts): one job, started
+ * ahead of any queued batch where the type supports it. Types that already make one item per click ignore it.
+ */
+export type GenerateIdea = (ideaId: string, overrideCaps: boolean, opts?: { priority?: boolean }) => Promise<GenerateOutcome>;

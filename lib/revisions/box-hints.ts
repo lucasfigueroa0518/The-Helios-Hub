@@ -76,6 +76,16 @@ export const BOX_HINTS: Record<Vertical, BoxHints> = {
   real_or_ai: { example: 'The answer on frame 3 is wrong', can: [] },
   // Field Notes takes no revisions yet (no description in the registry).
   field_notes: { example: 'The caption is too long', can: [] },
+  // Wild Card (lib/revisions/descriptions/wild-card.ts): the caption changes at once; a frame or the whole post is
+  // remade by the Wild Card worker (writer, composer, reviewer), so a frame's words, picture and layout all go through it.
+  wild_card: {
+    example: 'Frame 2’s joke lands too late',
+    can: [
+      { kind: 'wording', text: 'the caption or a frame’s words' },
+      { kind: 'photo', text: 'a frame’s picture' },
+      { kind: 'layout', text: 'a frame’s layout' },
+    ],
+  },
 };
 
 /** Content types whose box lists nothing they can change, even though a description exists: every frame fix is refused. */
