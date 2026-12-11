@@ -23,6 +23,7 @@ function resources(doc, holder, choice, media) {
   };
   for (const b of choice.beats) if (media[b.asset]?.file && !imgs.has(b.asset)) add(b.asset, media[b.asset].file);
   for (const name of PLATES_NEEDED[choice.id] ?? []) add(`plate:${name}`, `assets/kit/hooks/plates/${name}.${name.startsWith('noise') ? 'png' : 'webp'}`);
+  if (choice.id === 'crime_board') add('tex:cork', 'assets/kit/textures/cork.png');
   if (choice.id === 'burn') {
     for (let i = 0; i < BURN_FRAMES; i++) {
       add(`m:${i}`, `assets/kit/hooks/burn/m${pad(i)}.webp`);
@@ -40,6 +41,7 @@ function resources(doc, holder, choice, media) {
     media,
     img: (id) => need(id),
     plate: (name) => need(`plate:${name}`),
+    tex: (name) => need(`tex:${name}`),
     burnMask: (n) => need(`m:${n}`),
     burnFire: (n) => need(`f:${n}`),
     /** A working canvas, reused between draws: nothing on it survives from one draw to the next that matters. */

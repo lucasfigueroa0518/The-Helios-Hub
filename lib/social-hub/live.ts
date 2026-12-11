@@ -3,6 +3,7 @@ import { liveHubQuery } from '@/lib/social-hub/db';
 import { actionEnabled } from '@/lib/social-hub/flags';
 import { queueRefreshIfStale, refreshState, type RefreshState } from '@/lib/social-hub/refresh';
 import { loadHubDataset } from '@/lib/social-hub/views/cached-dataset';
+import { readRepliesWaiting, withRepliesWaiting } from '@/lib/comments/waiting';
 
 export type LoadedPage = HubDataset & { refresh: RefreshState };
 
@@ -20,8 +21,8 @@ export function readRefresh(by = 'visit'): Promise<RefreshState> {
 
 export async function loadForPage(by = 'visit'): Promise<LoadedPage | { error: string }> {
   try {
-    const [refresh, dataset] = await Promise.all([readRefresh(by), loadHubDataset()]);
-    return { ...dataset, refresh };
+    const [refresh, dataset, waiting] = await Promise.all([readRefresh(by), loadHubDataset(), readRepliesWaiting()]);
+    return { ...withRepliesWaiting(dataset, waiting), refresh };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }

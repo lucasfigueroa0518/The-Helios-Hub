@@ -1,0 +1,27 @@
+---
+description: Keep each making tool's capability note and each house look's look note current when its code changes
+alwaysApply: true
+---
+
+# Capability notes and look notes
+
+Two kinds of note sit beside the code, registered in `lib/capabilities/index.ts`. The Wild Card
+judge and post generator read them at run time.
+
+- **Capability notes** (`capability.ts` or `<name>.capability.ts`): what a making tool (images,
+  logos, screenshots, animation, voice, sound, video, slides, memes) can make.
+- **Look notes** (`<name>.look.ts`; never a bare `look.ts`, a name pipeline code already uses): how a kind of post looks, so the whole page
+  reads as one brand: what the look is for, what makes it recognisable, its durable assets
+  (a series' logo, mascot, signature background) and what breaks it.
+
+Rules:
+
+- Before you finish a change, check whether the files you edited are listed in a note's
+  `paths` (a file, or a folder holding it). If the change alters what the tool can make, how
+  well, its limits, how far it can be adapted or where it runs, or alters what the look is for,
+  what makes it recognisable, its durable assets or what breaks it, update that note in the
+  same change, in plain prose, and set `updated` to today.
+- Adding a new making tool or a new pillar with its own look: add the note beside it and
+  register it in `lib/capabilities/index.ts`. `tests/capabilities.test.ts` fails on an
+  unregistered note.
+- Pure refactors and bug fixes that don't change either need no update.

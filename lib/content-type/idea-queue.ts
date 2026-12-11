@@ -17,8 +17,14 @@ const IDEA_ID = /^(reels|carousels|explainers|stories|last_few_days|reel_ai_dram
 
 export type QueueAction =
   | { action: 'pin' | 'unpin' | 'archive'; vertical: Vertical; ideaId: string }
-  | { action: 'place'; vertical: Vertical; ideaId: string; aboveId: string | null; belowId: string | null; up: boolean }
-  | { action: 'reorder-pins'; vertical: Vertical; order: string[] };
+  | ({ action: 'place'; vertical: Vertical; ideaId: string; aboveId: string | null; belowId: string | null; up: boolean } & PoolFollow)
+  | ({ action: 'reorder-pins'; vertical: Vertical; order: string[] } & PoolFollow);
+
+/**
+ * A drag on an evergreen pool also sends the pool's order as the person now sees it and the next slot, so the
+ * schedule follows (lib/content-type/pool-follow.ts). Optional: older pages send neither.
+ */
+export type PoolFollow = { poolOrder?: string[]; nextSlot?: { nyDate: string; slot: string } | null };
 
 export function parseQueueAction(body: unknown): QueueAction {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -30,14 +36,21 @@ export function parseQueueAction(body: unknown): QueueAction {
     return v;
   };
   const neighbour = (v: unknown) => (v == null ? null : idea(v, 'neighbour'));
+  const follow = (): PoolFollow => {
+    if (b.poolOrder == null) return {};
+    if (!Array.isArray(b.poolOrder) || b.poolOrder.length > 400) throw new Error('poolOrder must be a list of ideas.');
+    const n = b.nextSlot as { nyDate?: unknown; slot?: unknown } | null | undefined;
+    const nextSlot = n && typeof n.nyDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(n.nyDate) && typeof n.slot === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(n.slot) ? { nyDate: n.nyDate, slot: n.slot } : null;
+    return { poolOrder: b.poolOrder.map((x) => idea(x, 'idea')), nextSlot };
+  };
   switch (b.action) {
     case 'pin': case 'unpin': case 'archive':
       return { action: b.action, vertical, ideaId: idea(b.ideaId, 'idea') };
     case 'place':
-      return { action: 'place', vertical, ideaId: idea(b.ideaId, 'idea'), aboveId: neighbour(b.aboveId), belowId: neighbour(b.belowId), up: b.up === true };
+      return { action: 'place', vertical, ideaId: idea(b.ideaId, 'idea'), aboveId: neighbour(b.aboveId), belowId: neighbour(b.belowId), up: b.up === true, ...follow() };
     case 'reorder-pins':
       if (!Array.isArray(b.order) || b.order.length > 200) throw new Error('order must be a list of ideas.');
-      return { action: 'reorder-pins', vertical, order: b.order.map((x) => idea(x, 'idea')) };
+      return { action: 'reorder-pins', vertical, order: b.order.map((x) => idea(x, 'idea')), ...follow() };
     default:
       throw new Error('action must be pin, unpin, place, archive or reorder-pins.');
   }

@@ -43,10 +43,10 @@ export function labRoute(opts: RouteOpts = {}) {
 /** Make it: queues one production job for a pitch (the worker runs it), under the per-reel and daily caps. */
 export function makeRoute(request: Request, opts: RouteOpts = {}) {
   return reelAiDramaRoute(async ({ db, by }) => {
-    const b = await body<{ pitchId?: unknown }>(request);
+    const b = await body<{ pitchId?: unknown; priority?: unknown }>(request);
     const pitchId = typeof b?.pitchId === 'string' ? b.pitchId.trim() : '';
     if (!UUID.test(pitchId)) throw new LabError('Give a pitch id');
-    const result = await requestDramaJob(db, { pitchId, by, now: opts.now?.() });
+    const result = await requestDramaJob(db, { pitchId, by, now: opts.now?.(), priority: b?.priority === true });
     if (!result.ok) throw new LabError(DRAMA_REFUSAL_TEXT[result.reason], 409);
     return result;
   }, wrap(opts));

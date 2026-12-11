@@ -4,6 +4,7 @@ import { ActionBar } from '@/components/social-hub/house/ActionBar';
 import { MetricChart } from '@/components/social-hub/MetricChart';
 import { RevisionBox } from '@/components/social-hub/post/RevisionBox';
 import { CaptionMore } from '@/components/social-hub/post/CaptionMore';
+import { CommentsSection } from '@/components/social-hub/post/CommentsSection';
 import { fromHubMedia, MediaSpread } from '@/components/ui/media-base';
 import { badgeOf } from '@/components/social-hub/post/badge-of';
 import { Badge, TypeMark } from '@/components/ui/parts';
@@ -124,6 +125,9 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
       {actionEnabled('revise') && reviseRefs ? (
         <RevisionBox key={post.id} vertical={post.vertical} refs={reviseRefs} lock={lockReason({ status: post.status, stateId: state.id })} />
       ) : null}
+
+      {/* Comment bot: replies to approve, edit or skip (lib/comments). Loads after the drawer opens. */}
+      {posted && post.permalink ? <CommentsSection key={post.permalink} permalink={post.permalink} /> : null}
 
       <section className="sh-post__numbers" aria-labelledby={`numbers-${post.id}`}>
         <h3 className="sh-post__h" id={`numbers-${post.id}`}>Performance</h3>

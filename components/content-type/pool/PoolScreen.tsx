@@ -27,6 +27,8 @@ import { hasDaySpend } from '@/lib/content-type/day-spend-types';
 import type { GenerateIdea } from '@/lib/content-type/queue-client';
 import { refreshHubPage } from '@/lib/content-type/refresh-client';
 import { POOL_CAP } from '@/lib/social-hub/queue';
+import { judgeTopDrop, nextSlotOf } from '@/lib/content-type/pool-binding';
+import { leadDaysFor } from '@/lib/social-hub/lead';
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
 import type { HubIdea, HubPost } from '@/lib/social-hub/types';
 import { displayName } from '@/lib/social-hub/views/format';
@@ -53,7 +55,6 @@ const PoolQueue = dynamic(() => import('@/components/content-type/PoolQueue').th
 const UNDO_MS = 5000;
 const LEAVE_MS = 200;
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 const WHOLE_LIST = new Set(['last_few_days', 'ai_events']);
 type Open = { kind: 'idea'; id: string } | { kind: 'post'; id: string } | null;
@@ -183,6 +184,13 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   const waiting = useMemo(() => rows.filter(poolWaiting) as PoolIdeaRow[], [rows]);
   const madeRows = useMemo(() => poolMade(model, now, source ?? undefined), [model, now, source]);
   const board = useMemo(() => poolBoard(viewModel, startDay, 3, { ...(source ?? {}), now }), [viewModel, startDay, source, now]);
+  // Evergreen: the top of the pool is bound to the next slot from now (lib/content-type/pool-binding.ts).
+  const evergreen = config.freshness === 'evergreen';
+  const nextSlot = useMemo(() => (evergreen ? nextSlotOf(poolBoard(viewModel, model.today, 14, { ...(source ?? {}), now }), now) : null), [evergreen, viewModel, model.today, source, now]);
+  const bind = useMemo(() => (evergreen ? {
+    nextSlot,
+    judge: (row: { hasContent: boolean }) => judgeTopDrop({ evergreen, landsOnTop: true, hasContent: row.hasContent, next: nextSlot, leadDays: leadDaysFor(vertical), now: new Date() }),
+  } : undefined), [evergreen, nextSlot, vertical]);
   const slotsPerDay = useMemo(() => poolSlotsPerDay(model, source ?? undefined), [model, source]);
   const runway = poolRunway(waiting.length, slotsPerDay);
   // Full: the real open count, not the list (which is capped at 30 for every type); see seedPoolFull for which types
@@ -386,10 +394,6 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   // ── Words ──
   const many = noun.many;
   const sum = `${waiting.length} ${waiting.length === 1 ? noun.one : many} waiting · ${madeRows.length} made in the last 30 days`;
-  const madeLine = 'A made one shows its post: click the mark to open it. Made posts are archived 30 days after they were made; nothing is deleted.';
-  const ideasNote = wholeList
-    ? `${cap(many)} in line for the next post, ${order === 'rank' ? 'best rank' : 'best'} first. The top of the list goes into it. Hold and drag ${article(noun.one)} ${noun.one} to move it; drop it above the pins to pin it. Each post made from the list has a row of its own. ${madeLine}`
-    : `${cap(many)} and made posts in one order, best first. The top three waiting fill the next open slots. ${config.dragNeedsGroup ? `Pick a ${config.groupNoun === 'cities' ? 'city' : 'series'}, then hold` : 'Hold'} and drag ${article(noun.one)} ${noun.one} to move it; drop it above the pins to pin it. ${madeLine}`;
   const dragOn = moves.drag && (!config.dragNeedsGroup || group != null);
   const boardFrom = addDays(model.today, -BOARD_BACK_DAYS);
   const boardLast = addDays(model.today, BOARD_AHEAD_DAYS - 2);
@@ -444,7 +448,6 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
 
       {tab === 'settings' ? null : (
         <>
-          <p className="pl-note">{ideasNote}</p>
           {groupTabs.length ? (
             <div className="pl-groups" role="group" aria-label={config.groupNoun === 'cities' ? 'Cities' : 'Series'}>
               <button type="button" className="pl-pill" aria-pressed={group == null} onClick={() => setGroup(null)}>All {config.groupNoun} <span className="pl-pill__n">{rows.length}</span></button>
@@ -489,6 +492,7 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
                 onOrder={onOrder}
                 topN={model.slots.length}
                 generate={moves.make ? askWith : undefined}
+                bind={bind}
                 enabled={dragOn}
                 classes={{ list: 'pl-list', zone: 'pl-pinzone', grip: 'pl-grip' }}
                 renderRow={(id, handle) => {

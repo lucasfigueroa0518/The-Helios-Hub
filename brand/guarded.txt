@@ -156,3 +156,5 @@ app/campaigns/[id]/review/go-to-drafting-button.tsx
 app/campaigns/[id]/review/review-table.tsx
 app/campaigns/[id]/review/page.tsx
 components/ui/BoardFace.tsx
+components/social-hub/post/CommentsSection.tsx
+components/social-hub/health/CommentBotCard.tsx

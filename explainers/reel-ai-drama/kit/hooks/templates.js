@@ -813,7 +813,129 @@ function burn(c, t, P, R) {
   c.restore();
 }
 
-export const TEMPLATES = { flashbulb, wall_of_screens: wallOfScreens, lock_on: lockOn, rewind, darkroom, slide_carousel: slideCarousel, front_page: frontPage, burn };
+// ── Crime Board ─────────────────────────────────────────────────────────────────────────────────
+
+const CARD_W = 380;
+const CARD_B = 18;
+const STRING = '#c4161c';
+
+/** A card's size and where its pin goes: in the white border above the photo, never on a face. */
+function cardGeom(R, pin) {
+  const m = R.media[pin.asset];
+  const a = Math.min(1.4, Math.max(0.72, (m.width || 1) / (m.height || 1)));
+  const h = Math.min(CARD_W / a, 520);
+  const [cx, cy, rot] = pin.slot;
+  const d = h / 2 + CARD_B * 0.5;
+  return { m, h, cx, cy, rot, px: cx + Math.sin(rot) * d, py: cy - Math.cos(rot) * d };
+}
+
+function corkBoard(c, R) {
+  const board = R.cached('cork', W, H, (g) => {
+    g.fillStyle = '#8E6136';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = g.createPattern(R.tex('cork'), 'repeat');
+    g.fillRect(0, 0, W, H);
+    const v = g.createRadialGradient(W / 2, H * 0.55, 200, W / 2, H * 0.55, 1250);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(0,0,0,.6)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, W, H);
+  });
+  c.drawImage(board, 0, 0);
+}
+
+function pinnedCard(c, R, g, scale) {
+  const crop = coverCrop(g.m, CARD_W, g.h, { place: [0.5, 0.42] });
+  c.save();
+  c.translate(g.cx, g.cy);
+  c.rotate(g.rot);
+  c.scale(scale, scale);
+  c.shadowColor = 'rgba(0,0,0,.55)';
+  c.shadowBlur = 30 * scale;
+  c.shadowOffsetY = 16 * scale;
+  c.fillStyle = '#f4f1ea';
+  c.fillRect(-CARD_W / 2 - CARD_B, -g.h / 2 - CARD_B, CARD_W + 2 * CARD_B, g.h + CARD_B * 2.6);
+  c.shadowColor = 'transparent';
+  blit(c, R.img(g.asset), crop, -CARD_W / 2, -g.h / 2, CARD_W, g.h);
+  c.restore();
+}
+
+function pinHead(c, x, y) {
+  c.fillStyle = 'rgba(0,0,0,.35)';
+  c.beginPath();
+  c.ellipse(x + 7, y + 10, 13, 9, 0, 0, Math.PI * 2);
+  c.fill();
+  const g = c.createRadialGradient(x - 4, y - 5, 2, x, y, 15);
+  g.addColorStop(0, '#ff8a80');
+  g.addColorStop(0.45, '#d32020');
+  g.addColorStop(1, '#6e0b0b');
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(x, y, 14, 0, Math.PI * 2);
+  c.fill();
+}
+
+function stringLine(c, a, b, u) {
+  if (u <= 0) return;
+  const mx = (a.px + b.px) / 2;
+  const my = (a.py + b.py) / 2 + 26 + Math.hypot(b.px - a.px, b.py - a.py) * 0.03;
+  const end = (k) => ({ x: (1 - k) * (1 - k) * a.px + 2 * (1 - k) * k * mx + k * k * b.px, y: (1 - k) * (1 - k) * a.py + 2 * (1 - k) * k * my + k * k * b.py });
+  const path = () => {
+    c.beginPath();
+    c.moveTo(a.px, a.py);
+    for (let k = 1; k <= 24; k++) {
+      const p = end((k / 24) * u);
+      c.lineTo(p.x, p.y);
+    }
+  };
+  c.lineCap = 'round';
+  c.save();
+  c.translate(6, 9);
+  c.strokeStyle = 'rgba(0,0,0,.35)';
+  c.lineWidth = 6;
+  path();
+  c.stroke();
+  c.restore();
+  c.strokeStyle = STRING;
+  c.lineWidth = 5;
+  path();
+  c.stroke();
+}
+
+function crimeBoard(c, t, P, R) {
+  const geo = P.pins.map((p) => ({ ...cardGeom(R, p), asset: p.asset }));
+  const k = indexAt(P.pins, t);
+  // The camera sits close on the newest card, glides to the next on its words, then pulls back to the whole board.
+  const from = geo[Math.max(0, k - 1)];
+  const to = geo[k];
+  const glide = k === 0 ? 1 : eo(pr(t, P.pins[k].t - 0.05, P.pins[k].t + 0.3));
+  let cx = from.cx + (to.cx - from.cx) * glide;
+  let cy = from.cy + (to.cy - from.cy) * glide;
+  let z = 1.7;
+  const back = eo(pr(t, P.pull, P.pull + 0.75));
+  cx += (W / 2 - cx) * back;
+  cy += (H * 0.6 - cy) * back;
+  z += (1.0 - z) * back + 0.035 * pr(t, P.pull + 0.75, P.duration);
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, W, H);
+  c.save();
+  c.translate(W / 2, H * 0.6);
+  c.scale(z, z);
+  c.translate(-cx, -cy);
+  corkBoard(c, R);
+  geo.forEach((g, i) => {
+    if (t < P.pins[i].t) return;
+    const drop = eo(pr(t, P.pins[i].t, P.pins[i].t + 0.18));
+    pinnedCard(c, R, g, 1.12 - 0.12 * drop);
+  });
+  for (const l of P.links) if (t >= P.pins[l.b].t) stringLine(c, geo[l.a], geo[l.b], eo(pr(t, l.t, l.t + 0.32)));
+  geo.forEach((g, i) => {
+    if (t >= P.pins[i].t + 0.04) pinHead(c, g.px, g.py);
+  });
+  c.restore();
+}
+
+export const TEMPLATES = { flashbulb, wall_of_screens: wallOfScreens, lock_on: lockOn, rewind, darkroom, slide_carousel: slideCarousel, front_page: frontPage, burn, crime_board: crimeBoard };
 
 /** The plate images each hook needs loaded before it draws. */
 export const PLATES_NEEDED = {
@@ -825,4 +947,5 @@ export const PLATES_NEEDED = {
   slide_carousel: [PLATES.projector.key],
   front_page: [PLATES.frontpage.key, 'press'],
   burn: [],
+  crime_board: [],
 };

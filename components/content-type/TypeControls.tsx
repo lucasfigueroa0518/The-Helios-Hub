@@ -149,9 +149,9 @@ export function StoriesGenerate({ type = 'stories' }: { type?: StoryVertical }) 
 // ── Explainers: generate from a bench idea ──────────────────────────────────
 
 /** Generate one explainer topic. The cap question comes back as `ask: 'over_cap'`; the progress strip is told a render was queued. */
-export async function explainerGenerate(ideaId: string, overrideCaps: boolean): Promise<GenerateOutcome> {
+export async function explainerGenerate(ideaId: string, overrideCaps: boolean, opts?: { priority?: boolean }): Promise<GenerateOutcome> {
   const topicId = ideaId.replace(/^explainers:topic:/, '');
-  const res = await fetch(`/api/explainers/topics/${topicId}/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ overrideCaps }) });
+  const res = await fetch(`/api/explainers/topics/${topicId}/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ overrideCaps, priority: opts?.priority === true }) });
   const json = (await res.json().catch(() => ({}))) as { error?: string; ask?: string; costUsd?: number };
   if (res.ok) {
     window.dispatchEvent(new Event(PROGRESS_EVENT));
@@ -201,10 +201,10 @@ export function IdeaCycleButton() {
 // ── AI Drama Reels ──────────────────────────────────────────────────────────
 
 /** Make one pitch into a reel (POST /api/reel-ai-drama/make). The daily render and spend caps answer with a plain note. */
-export async function dramaGenerate(ideaId: string): Promise<GenerateOutcome> {
+export async function dramaGenerate(ideaId: string, _overrideCaps = false, opts?: { priority?: boolean }): Promise<GenerateOutcome> {
   const pitchId = ideaId.replace(/^reel_ai_drama:pitch:/, '');
   try {
-    const res = await fetch('/api/reel-ai-drama/make', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pitchId }) });
+    const res = await fetch('/api/reel-ai-drama/make', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pitchId, priority: opts?.priority === true }) });
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (res.ok) {
       window.dispatchEvent(new Event(PROGRESS_EVENT));
