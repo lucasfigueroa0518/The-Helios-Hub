@@ -21,11 +21,11 @@ export const POOL_STALE_MS = 3 * 86_400_000;
 /** Last Few Days refills twice a week (Friday to Tuesday is four days), so its pool is stale only after five. */
 const LFD_STALE_MS = 5 * 86_400_000;
 
-/** AI Events ranks its pool once a week (Sunday noon), and Field Notes runs one or two a week, so each is stale only after eight days. */
+/** AI Events ranks its pool once a week (Sunday noon), Field Notes runs one or two a week, and Wild Card brainstorms only on nights its stock is short, so each is stale only after eight days. */
 export const AI_EVENTS_STALE_MS = 8 * 86_400_000;
 
 export function poolStale(lastRefill: string | null | undefined, now: Date, vertical?: Vertical): boolean {
-  const limit = vertical === 'last_few_days' ? LFD_STALE_MS : (vertical === 'ai_events' || vertical === 'field_notes') ? AI_EVENTS_STALE_MS : POOL_STALE_MS;
+  const limit = vertical === 'last_few_days' ? LFD_STALE_MS : (vertical === 'ai_events' || vertical === 'field_notes' || vertical === 'wild_card') ? AI_EVENTS_STALE_MS : POOL_STALE_MS;
   return Boolean(lastRefill) && now.getTime() - Date.parse(lastRefill!) > limit;
 }
 
@@ -111,6 +111,7 @@ export const REFILL_CADENCE: Record<Vertical, string> = {
   ai_events: 'every Sunday at noon',
   field_notes: 'on each run (one or two a week)',
   reel_ai_drama: 'every night at 10 PM while fewer than five pitches wait',
+  wild_card: 'every night at 1 AM while fewer than 10 posts are in stock',
 };
 
 export function poolSummaries(ideas: readonly HubIdea[], posts?: readonly HubPost[], adjustments?: readonly IdeaAdjustment[]): PoolSummary[] {

@@ -98,6 +98,7 @@ const TYPE_NAME: Record<SpineVertical, string> = {
   ai_events: 'AI Events posts',
   field_notes: 'Field Notes posts',
   reel_ai_drama: 'AI Drama reels',
+  wild_card: 'Wild Card posts',
 };
 
 /** lib/reel-ai-drama/hub.ts DRAMA_WINDOWS, copied so placement never imports the drama backend (a test pins it). */
@@ -187,6 +188,9 @@ export async function placementRules(query: SpineQuery, vertical: SpineVertical)
     }
     case 'explainers':
       return { vertical, spaced: true, windows: named(EXPLAINER_WINDOWS, { afternoon: 'Afternoon', late: 'Late afternoon' }) };
+    case 'wild_card':
+      // Like Carousels, no routine windows: approved posts go only where its weekly slots sit on the calendar; feed posts, so spaced.
+      return { vertical, spaced: true, windows: [] };
     case 'reel_ai_drama':
       // A Main-feed reel, like Explainers: spaced from the other feed posts.
       return { vertical, spaced: true, windows: named(DRAMA_PLACEMENT_WINDOWS, { evening: 'Evening' }) };

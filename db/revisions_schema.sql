@@ -93,3 +93,8 @@ SELECT date_trunc('week', created_at) AS week,
   FROM revisions.requests
  WHERE kind = 'change' OR (kind IS NULL AND part IS NOT NULL)
  GROUP BY 1, 2, 3, 4;
+
+-- Wild Card (wild_card), planning/Wild Card/hub-contract.md: per-frame and caption revisions.
+ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_vertical_check;
+ALTER TABLE revisions.requests ADD CONSTRAINT requests_vertical_check
+    CHECK (vertical IN ('carousels', 'explainers', 'reels', 'stories', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'ai_trivia', 'real_or_ai', 'wild_card'));

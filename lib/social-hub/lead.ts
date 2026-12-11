@@ -36,7 +36,7 @@ import type { Vertical } from '@/lib/social-hub/types';
 /**
  * Days between the night a post is made and the New York day it posts, per content type (SS-1: the
  * Stories series became types of their own, so the `stories:<series>` keys went away).
- * 2: Text on Screen (`reels`), Explainers, AI Drama, Field Notes, Are you smarter than AI? (`ai_trivia`), Real or AI? (`real_or_ai`).
+ * 2: Text on Screen (`reels`), Explainers, AI Drama, Field Notes, Wild Card (an approved stock fills its slots), Are you smarter than AI? (`ai_trivia`), Real or AI? (`real_or_ai`).
  * 0: Carousels, Last Few Days, Morning Download (`stories`), and AI Events (already made a week ahead by its own clock; untouched).
  */
 export const LEAD_DAYS: Readonly<Record<Vertical, number>> = Object.freeze({
@@ -44,6 +44,7 @@ export const LEAD_DAYS: Readonly<Record<Vertical, number>> = Object.freeze({
   explainers: 2,
   reel_ai_drama: 2,
   field_notes: 2,
+  wild_card: 2,
   ai_trivia: 2,
   real_or_ai: 2,
   carousels: 0,

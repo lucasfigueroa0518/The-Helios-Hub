@@ -21,6 +21,7 @@ export const TYPE_MAX_CAP: Record<Vertical, number> = {
   ai_events: 2,
   field_notes: 1,
   reel_ai_drama: 3,
+  wild_card: 1,
 };
 
 /** A type's own limit; an unknown id gets the default. */

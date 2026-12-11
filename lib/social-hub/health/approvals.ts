@@ -27,6 +27,8 @@ export const WINDOWS: Record<Vertical, { first: [number, number]; lastEnd: [numb
   field_notes: { first: [14, 30], lastEnd: [15, 30] },
   // lib/reel-ai-drama/hub.ts DRAMA_WINDOWS (8:00–8:45 PM).
   reel_ai_drama: { first: [20, 0], lastEnd: [20, 45] },
+  // lib/social-hub/slots/times.ts USUAL.wild_card (11:30 AM–1:00 PM); its slots are wherever the calendar places them.
+  wild_card: { first: [11, 30], lastEnd: [13, 0] },
 };
 
 /** When the type's last window closes today; null once it has. Stories: 10 AM, after which a set is never scheduled. */

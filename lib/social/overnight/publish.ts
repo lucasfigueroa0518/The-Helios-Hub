@@ -35,9 +35,9 @@ export const isVideoObject = (objectPath: string): boolean => /\.mp4$/i.test(obj
 export const VIDEO_ITEM_POLL = { everyMs: 10_000, maxPolls: 60, signSeconds: 7200 } as const;
 
 /** The spine verticals that post an image set as a feed carousel. */
-export type FeedVertical = 'carousels' | 'last_few_days' | 'ai_events' | 'field_notes';
+export type FeedVertical = 'carousels' | 'last_few_days' | 'ai_events' | 'field_notes' | 'wild_card';
 
-const NOUN: Record<FeedVertical, string> = { carousels: 'carousel', last_few_days: 'Last Few Days post', ai_events: 'AI Events post', field_notes: 'Field Notes post' };
+const NOUN: Record<FeedVertical, string> = { carousels: 'carousel', last_few_days: 'Last Few Days post', ai_events: 'AI Events post', field_notes: 'Field Notes post', wild_card: 'Wild Card post' };
 
 export type Queued =
   | { queued: true; id: string }

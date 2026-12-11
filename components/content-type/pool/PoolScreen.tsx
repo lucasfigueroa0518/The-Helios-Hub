@@ -20,6 +20,7 @@ import { PostPanel } from '@/components/content-type/pool/PostPanel';
 import { TYPE_CONFIG } from '@/lib/content-type/config';
 import type { TypeBenchItem, TypeCard, TypeHubModel } from '@/lib/content-type/model';
 import { madeRowState, seedPoolFull, type PoolRowState } from '@/lib/content-type/pool-rules';
+import { wildCardNeeds, wildCardRunwayLine } from '@/lib/content-type/wild-card-needs';
 import { poolBoard, poolMade, poolRowKey, poolRows, poolRunway, poolSlotsPerDay, poolWaiting, type PoolIdeaRow, type PoolPostRow, type PoolRow } from '@/lib/content-type/pool-view';
 import type { DaySpend } from '@/lib/content-type/day-spend';
 import { fetchDaySpend } from '@/lib/content-type/day-spend-client';
@@ -193,6 +194,8 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   } : undefined), [evergreen, nextSlot, vertical]);
   const slotsPerDay = useMemo(() => poolSlotsPerDay(model, source ?? undefined), [model, source]);
   const runway = poolRunway(waiting.length, slotsPerDay);
+  // Wild Card: approved posts fill its slots, so its line is the stock and its Needs you rule (decision 5).
+  const wildNeeds = vertical === 'wild_card' ? wildCardNeeds(madeRows.map((r) => r.post), slotsPerDay) : null;
   // Full: the real open count, not the list (which is capped at 30 for every type); see seedPoolFull for which types
   // switch Seed off at the cap (Trivia and Real or AI? never do).
   const full = seedPoolFull({
@@ -402,7 +405,9 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
     <div className="pl">
       <p className="pl-sum">{sum}</p>
       {/* Last Few Days and AI Events build each post from the whole list: a days-of-topics count means nothing there. */}
-      {wholeList ? null : slotsPerDay > 0 ? (
+      {wholeList ? null : wildNeeds && slotsPerDay > 0 ? (
+        <div className="pl-runway"><span>{wildCardRunwayLine(wildNeeds)}</span></div>
+      ) : slotsPerDay > 0 ? (
         <div className="pl-runway">
           {rows.length ? (
             <>

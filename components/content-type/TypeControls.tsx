@@ -216,6 +216,26 @@ export async function dramaGenerate(ideaId: string, _overrideCaps = false, opts?
   }
 }
 
+// ── Wild Card: make one idea ────────────────────────────────────────────────
+
+/**
+ * Make it on one Wild Card idea (POST /api/wild-card/make-now, hub-wiring decision 15): queues one make_now run for the
+ * Wild Card worker, under its seed cap. A refusal (already queued, made, cut) comes back as a 409 with its note.
+ */
+export async function wildCardMake(ideaId: string): Promise<GenerateOutcome> {
+  try {
+    const res = await fetch('/api/wild-card/make-now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ideaId }) });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (res.ok) {
+      window.dispatchEvent(new Event(PROGRESS_EVENT));
+      return { ok: true };
+    }
+    return { ok: false, message: json.error ?? `Request failed (${res.status})` };
+  } catch (e) {
+    return { ok: false, message: msg(e) };
+  }
+}
+
 // ── Field Notes: make one tip ───────────────────────────────────────────────
 
 /**

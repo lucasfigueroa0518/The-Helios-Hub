@@ -13,7 +13,7 @@ import { isUnscoredSeed } from '@/lib/reels/seeds';
  * drag's key from the neighbours the browser saw, never from a number the browser sends.
  */
 
-const IDEA_ID = /^(reels|carousels|explainers|stories|last_few_days|reel_ai_drama|field_notes|ai_events|ai_trivia|real_or_ai):[A-Za-z_]+:[^\s]{1,2000}$/;
+const IDEA_ID = /^(reels|carousels|explainers|stories|last_few_days|reel_ai_drama|field_notes|ai_events|ai_trivia|real_or_ai|wild_card):[A-Za-z_]+:[^\s]{1,2000}$/;
 
 export type QueueAction =
   | { action: 'pin' | 'unpin' | 'archive'; vertical: Vertical; ideaId: string }
@@ -74,7 +74,12 @@ export async function recordQueueAction(move: QueueAction, by: string, dataset: 
       return pinIdea(q, move.vertical, move.ideaId, by);
     }
     case 'unpin': return unpinIdea(q, move.vertical, move.ideaId);
-    case 'archive': return archiveIdea(q, move.vertical, move.ideaId, by);
+    case 'archive': {
+      await archiveIdea(q, move.vertical, move.ideaId, by);
+      // Wild Card's engine keeps its own idea rows (wild_card.ideas): an archived idea is cut there too, so no night makes it.
+      if (move.vertical === 'wild_card') await (await import('@/lib/wild-card/db/ideas')).cutArchivedIdea(q, move.ideaId);
+      return;
+    }
     case 'place': return placeIdea(q, move.vertical, move.ideaId, keyFor(dataset, move), by);
     case 'reorder-pins': return reorderPins(q, move.vertical, move.order, by);
   }

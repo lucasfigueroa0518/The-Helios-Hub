@@ -18,7 +18,9 @@ const note: CapabilityNote = {
     'cannot be photographed.',
   weakAt:
     'Draws no real people, photos or screenshots itself (those come from the photo and screenshot ' +
-    'tools). Every frame is written by a Claude agent, so each costs agent time.',
+    'tools). Every frame is written by a Claude agent, so each costs agent time. In a Wild Card ' +
+    'post it draws only critter scenes, one still per frame; its glass, Soft 3D, diagrams and motion ' +
+    'are made only in reels.',
   adaptable:
     'Anything that can be drawn: a single still, a carousel of stills or a short clip. AI Drama ' +
     'forked it once already for its documentary scenes.',
@@ -30,7 +32,7 @@ const note: CapabilityNote = {
     'Not a one-call tool yet: a Claude agent writes the frame from the kit and its reference ' +
     '(explainers/world-kit/KIT-REFERENCE.md), then it is rendered. Only the Explainers job does ' +
     'this today; the Explainer reel itself is never a Wild Card output.',
-  updated: '2026-12-04',
+  updated: '2026-12-07',
 };
 
 export default note;

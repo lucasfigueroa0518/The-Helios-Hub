@@ -43,6 +43,8 @@ export type DayQuotas = {
   field_notes?: number;
   /** AI Drama Reels: its slots for the day (template), else posts_per_day; missing reads as its windows. */
   reel_ai_drama?: number;
+  /** Wild Card: its calendar slots for the day, filled by approved posts in pool order; missing reads as one. */
+  wild_card?: number;
   /** The weekdays Carousels give up to Last Few Days while its auto_run is on (LFD-02); none when missing. */
   lfdDays?: readonly number[];
   /** The calendar's slots by date (template mode), today − 7 … today + 21; null or missing while legacy. */
@@ -195,13 +197,14 @@ export function quotaCandidates(
       return { vertical, idea: null, post, locked: Boolean(post && HOLDS.has(post.status)), rank: null, moved: null, series: w.label, seriesId: w.id };
     });
   }
-  if (vertical === 'last_few_days' || vertical === 'ai_events' || vertical === 'field_notes') {
+  if (vertical === 'last_few_days' || vertical === 'ai_events' || vertical === 'field_notes' || vertical === 'wild_card') {
     // One card per slot on its days: the posts holding today's windows, then today's made posts. Last Few Days
     // has no idea pool to rank; AI Events' pool is the week's events, which go into its city posts (AE-29);
-    // Field Notes' tips go one each into a post, picked by the run, so nothing is ranked here either.
+    // Field Notes' tips go one each into a post, picked by the run, so nothing is ranked here either. Wild Card's slots take
+    // approved posts from its stock in pool order (lib/content-type/pool-binding.ts), not a day's idea.
     const quota = Math.min(quotaOn(data.dayQuotas, vertical, today) ?? 1, windows.length);
     if (quota <= 0) return [];
-    const ownIdea = vertical === 'last_few_days' ? `lfd:${today}` : vertical === 'ai_events' ? `ai_events:${today}` : `field_notes:${today}`;
+    const ownIdea = vertical === 'last_few_days' ? `lfd:${today}` : vertical === 'ai_events' ? `ai_events:${today}` : `${vertical}:${today}`;
     const mine = data.posts.filter((p) => p.vertical === vertical && !isRejected(p));
     const held = mine.filter((p) => p.nyDate === today && HOLDS.has(p.status)).sort((a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id));
     // Made for today: its own idea id, or (a cushion type, Bald-Eagle D4) an unbooked post stamped with today as its target date.
@@ -263,7 +266,7 @@ export function orderCards(cards: readonly QuotaCandidate[]): QuotaCandidate[] {
     .map((x) => x.c);
 }
 
-export const DAY_TYPES: readonly Vertical[] = ['reels', 'carousels', 'explainers', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama'];
+export const DAY_TYPES: readonly Vertical[] = ['reels', 'carousels', 'explainers', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'wild_card'];
 
 /** Every type's quota candidates for today (or a later `day`), as the day's cards in posting order. */
 export function allQuotaCandidates(data: Parameters<typeof quotaCandidates>[0], now: Date, day?: string): QuotaCandidate[] {

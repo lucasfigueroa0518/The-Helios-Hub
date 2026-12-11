@@ -17,7 +17,9 @@ export async function followPoolOrder(
   by: string,
   now = new Date(),
 ): Promise<{ moved: number }> {
-  if (TYPE_CONFIG[vertical]?.freshness !== 'evergreen' || order.length === 0) return { moved: 0 };
+  // Wild Card fills its own slots from approved posts, oldest approval first (lib/wild-card/hub/schedule.ts), so its
+  // pool order never moves bookings.
+  if (TYPE_CONFIG[vertical]?.freshness !== 'evergreen' || vertical === 'wild_card' || order.length === 0) return { moved: 0 };
   const q = (text: string, params?: unknown[]) => dbQuery(text, params as never) as never;
   const refOf = new Map(order.map((id) => [ideaRef(id), id]));
   const read = async () => {

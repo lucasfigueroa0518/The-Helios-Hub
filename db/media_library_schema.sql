@@ -128,6 +128,11 @@ ALTER TABLE media_library.sightings DROP CONSTRAINT IF EXISTS sightings_run_kind
 ALTER TABLE media_library.sightings ADD CONSTRAINT sightings_run_kind_check
     CHECK (run_kind IN ('carousel', 'story', 'backfill', 'reel_ai_drama', 'ai_trivia', 'real_or_ai'));
 
+-- 2026-12-10: Wild Card's makers (run_kind wild_card; planning/Wild Card/hub-contract.md).
+ALTER TABLE media_library.sightings DROP CONSTRAINT IF EXISTS sightings_run_kind_check;
+ALTER TABLE media_library.sightings ADD CONSTRAINT sightings_run_kind_check
+    CHECK (run_kind IN ('carousel', 'story', 'backfill', 'reel_ai_drama', 'ai_trivia', 'real_or_ai', 'wild_card'));
+
 CREATE INDEX IF NOT EXISTS idx_media_library_sightings_url ON media_library.sightings (url, at DESC);
 CREATE INDEX IF NOT EXISTS idx_media_library_sightings_at ON media_library.sightings (at DESC);
 

@@ -79,6 +79,8 @@ export const REVISION_REF_KEY: Record<Vertical, string> = {
   // SS-1: every Stories-format type revises a set (lib/publishing/actions/stories.ts).
   ai_trivia: 'setId',
   real_or_ai: 'setId',
+  // Wild Card revises one wild_card.posts row (lib/publishing/actions/wild-card.ts reads the same key).
+  wild_card: 'wildCardPostId',
 };
 
 /** The refs a post's revision box sends, or null when the post has no such ref (the box is not shown). */

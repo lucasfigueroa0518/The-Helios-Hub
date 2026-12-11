@@ -49,7 +49,9 @@ pe-relationships-sf/
 outreach brain/
 eng.traineddata
 .agents/
-.claude/
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
 .cursor/
 __MACOSX/
 skills-lock.json
@@ -106,3 +108,6 @@ explainers/design/sfx/tools/*/
 
 # design-system screenshots (npm run brand:snap)
 /brand/snapshots/
+
+# Wild Card trend node: local run folders (media, judge answers, reports)
+.wild-card/
