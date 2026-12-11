@@ -192,6 +192,13 @@ export function HomeView({
 
   function handleDragEnd(e: DragEndEvent) {
     setDraggingBoardId(null);
+    // A tap held past the touch sensor's 200ms delay starts a "drag" and
+    // dnd-kit then swallows the click, so the tile seemed dead. A drag that
+    // never moved is a tap: open the board.
+    if (Math.hypot(e.delta.x, e.delta.y) < 8) {
+      onEnterBoard(String(e.active.id));
+      return;
+    }
     const overId = e.over?.id;
     if (!overId) return;
     const boardId = String(e.active.id);
