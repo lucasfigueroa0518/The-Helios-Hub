@@ -235,11 +235,13 @@ test('toBoxRow keeps only the fields the box needs', () => {
 test('the box sends the one ref each type\'s revise verb reads', async () => {
   const { readFileSync } = await import('node:fs');
   const { REVISION_REF_KEY, revisionRefs } = await import('@/lib/revisions/box-state');
-  const FILES: Record<string, string> = { carousels: 'carousels', reels: 'reels', explainers: 'explainers', stories: 'stories', ai_trivia: 'stories', real_or_ai: 'stories', last_few_days: 'last-few-days', ai_events: 'ai-events', field_notes: 'field-notes', reel_ai_drama: 'reel-ai-drama' };
+  const FILES: Record<string, string> = { carousels: 'carousels', reels: 'reels', explainers: 'explainers', stories: 'stories', ai_trivia: 'stories', real_or_ai: 'stories', last_few_days: 'last-few-days', ai_events: 'ai-events', field_notes: 'field-notes', reel_ai_drama: 'reel-ai-drama', wild_card: 'wild-card' };
   for (const [vertical, key] of Object.entries(REVISION_REF_KEY)) {
     const src = readFileSync(`lib/publishing/actions/${FILES[vertical]}.ts`, 'utf8');
     const verbs = src.slice(src.indexOf('reviseVerbs('));
-    assert.match(verbs, new RegExp(`need\\(t, '${key}'\\)`), `${vertical} revise verbs read ${key}`);
+    // The key is written in place, or through a constant the file sets to it.
+    const named = [...src.matchAll(/const (\w+) = '(\w+)';/g)].filter((m) => m[2] === key).map((m) => m[1]);
+    assert.match(verbs, new RegExp(`need\\(t, (?:'${key}'${named.map((n) => `|${n}`).join('')})\\)`), `${vertical} revise verbs read ${key}`);
   }
   assert.deepEqual(revisionRefs('reels', { postIdeaId: 'a', videoJobId: 'b' }), { videoJobId: 'b' });
   assert.equal(revisionRefs('stories', {}), null);
