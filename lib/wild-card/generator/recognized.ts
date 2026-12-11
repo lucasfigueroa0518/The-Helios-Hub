@@ -46,7 +46,18 @@ export function recognizedSlug(name: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-const dirOf = (root: string) => path.join(root, RECOGNIZED_DIR);
+/**
+ * The bank's folder. Under the app folder (root = cwd) it follows WILD_CARD_DATA_DIR when set (the
+ * worker's media dir: <dataDir>/recognized), else .wild-card/recognized as before. Any other root (a
+ * stub run's lab folder, a test's temp folder) keeps its own bank at root/.wild-card/recognized.
+ */
+export function recognizedDir(root: string, env: NodeJS.ProcessEnv = process.env): string {
+  const data = env.WILD_CARD_DATA_DIR?.trim();
+  if (data && path.resolve(root) === path.resolve(process.cwd())) return path.join(path.resolve(data), 'recognized');
+  return path.join(root, RECOGNIZED_DIR);
+}
+
+const dirOf = (root: string) => recognizedDir(root);
 const bankPath = (root: string) => path.join(dirOf(root), 'bank.json');
 const wantedPath = (root: string) => path.join(dirOf(root), 'wanted.json');
 const filesDir = (root: string) => path.join(dirOf(root), 'files');

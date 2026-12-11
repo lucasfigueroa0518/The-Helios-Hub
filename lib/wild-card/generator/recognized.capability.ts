@@ -15,9 +15,9 @@ const note: CapabilityNote = {
   weakAt:
     'Finds only what an image search returns for the common name: obscure or very new memes, and images known by description rather than by name, often miss. A miss puts the name on a wanted list and the row then tries its fallback makes (another recognized image, then a generated stand-in or a critter); the architect sees what the bank holds through bank_lookup. Rights are those of a widely shared meme, not a licence.',
   adaptable: 'Any post that rests on a picture people recognize. The common name is the key, so the ideator and the architect must use it as people say it.',
-  runs: 'Local files under .wild-card/recognized (bank.json, files/, wanted.json). A bank miss costs one image search (about $0.001) and one Sonnet vision check (a few cents).',
+  runs: 'Local files under the Wild Card data folder\'s recognized/ (WILD_CARD_DATA_DIR on the worker, else .wild-card/recognized): bank.json, files/, wanted.json. A bank miss costs one image search (about $0.001) and one Sonnet vision check (a few cents).',
   reuse: 'Wild Card posts call it through makeAssets; findRecognized and strikeRecognized are plain functions any pipeline can call with picture deps.',
-  updated: '2026-12-06',
+  updated: '2026-12-10',
 };
 
 export default note;

@@ -41,6 +41,8 @@ export const PLAN: Record<Vertical, readonly PlanWindow[]> = {
   field_notes: [{ id: 'afternoon', label: 'Afternoon', startMinute: 14 * 60 + 30, endMinute: 15 * 60 + 30, days: [2, 5] }],
   // lib/reel-ai-drama/hub.ts DRAMA_WINDOWS (8:00–8:45 PM, every day).
   reel_ai_drama: [{ id: 'evening', label: 'Evening', startMinute: 20 * 60, endMinute: 20 * 60 + 45 }],
+  // Wild Card has no default windows: approved posts go only where its weekly slots are placed on the calendar (hub-wiring decision 1).
+  wild_card: [],
   // The Stories-format types (SS-1), one series each; a window's id is its series (the legacy schedule.slot).
   stories: [{ id: 'morning_download', label: 'Morning Download', startMinute: 8 * 60 + 30, endMinute: 10 * 60, days: EVERY_DAY }],
   ai_trivia: [{ id: 'ai_trivia', label: 'Are you smarter than AI?', startMinute: 8 * 60 + 30, endMinute: 10 * 60, days: [0, 1, 4] }],

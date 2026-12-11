@@ -122,7 +122,7 @@ export type PostFormat = (typeof POST_FORMATS)[number];
 export const MAKEABLE_FORMATS = ['photo', 'carousel'] as const satisfies readonly PostFormat[];
 
 /** The tools the post generator runs today (generator/assets.ts routes each one); charters choose among these. */
-export const MAKEABLE_TOOLS = ['ai-images', 'cutouts-and-drawings', 'explainers-world-kit', 'feed-slides', 'logo-bank', 'news-photo-finder', 'page-screenshots', 'photo-bank', 'recognized-images', 'verified-photo-finder', 'wild-card-frame-kit', 'x-post-cards'] as const;
+export const MAKEABLE_TOOLS = ['ai-images', 'cutouts-and-drawings', 'explainers-world-kit', 'feed-slides', 'logo-bank', 'news-photo-finder', 'page-screenshots', 'photo-bank', 'recognized-images', 'seed-uploads', 'verified-photo-finder', 'wild-card-frame-kit', 'x-post-cards'] as const;
 
 /**
  * Why the inspiring post works (generator.md G19, G25): the ideator names its working factors, and
@@ -171,6 +171,12 @@ export interface Idea {
   factors: WorkingFactor[];
   /** The brainstormer's case for it. Shown to Lucas; never shown to the critic. */
   whyItWorks: string;
+  /**
+   * The last date (YYYY-MM-DD) the idea still lands because it is tied to a moment; null = evergreen.
+   * The brainstorm judges it; code only compares dates (an idea past it leaves the idea pool).
+   * Absent on ideas written before the hub (read as null).
+   */
+  momentUntil?: string | null;
 }
 
 export interface ToolCallLog {
@@ -251,6 +257,12 @@ export interface Brief {
   cover: string;
   /** False when the idea no longer works without its dropped facts. */
   stands: boolean;
+  /**
+   * The last date (YYYY-MM-DD) the post still lands because it is tied to a moment; null = evergreen.
+   * The brief writer settles it; the made post copies it to posts.good_until. Absent on briefs written
+   * before the hub (read as null).
+   */
+  goodUntil?: string | null;
 }
 
 export interface BriefResult {
@@ -290,6 +302,8 @@ export interface IdeatorOptions {
   now: Date;
   /** Lucas's topic on a seeded night; null on a normal night. */
   seed: string | null;
+  /** The format the seed asks for (null or absent: the agent picks); ideas of another format fail validation. */
+  seedFormat?: 'photo' | 'carousel' | null;
   /** The night's web search budget across brainstorm and brief (default WEB_SEARCHES_PER_NIGHT). */
   searches?: number;
   /** The brainstorm and the critic (default IDEATOR_MODEL_DEFAULT). */

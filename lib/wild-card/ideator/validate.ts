@@ -67,6 +67,30 @@ function required(r: Raw, key: string, where: string, errors: string[]): string 
   return v;
 }
 
+/** A calendar date as YYYY-MM-DD that names a real day. */
+export function isIsoDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v;
+}
+
+/**
+ * moment_until / good_until → an ISO date, or null when evergreen (empty). Absent reads as null
+ * (answers written before the field; the strict schemas always send it). A date must be a real day,
+ * not before tonight.
+ */
+export function momentDate(v: unknown, a: { key: string; night?: string }, where: string, errors: string[]): string | null {
+  const d = text(v);
+  if (!d) return null;
+  if (!isIsoDate(d)) {
+    errors.push(`${where}${a.key} "${d}" is not a date as YYYY-MM-DD; give the last day it still lands, or leave it empty when it is evergreen`);
+    return null;
+  }
+  const tonight = a.night?.slice(0, 10);
+  if (tonight && d < tonight) errors.push(`${where}${a.key} ${d} is before tonight (${tonight}); give the last day it still lands, or leave it empty when it is evergreen`);
+  return d;
+}
+
 /** A factor's what and effect are one line each (generator.md G19): at most this many words. */
 export const MAX_FACTOR_WORDS = 25;
 
@@ -128,8 +152,11 @@ export const cardSlides = (card: { input: { images: { files: readonly string[] }
   return n > 0 ? n : null;
 };
 
-/** submit_ideas → ideas with ids idea-1… in submission order. `slides`: each pool card's slide count, where known. */
-export function validateIdeas(input: unknown, a: { poolIds: ReadonlySet<string>; seeded: boolean; slides?: ReadonlyMap<string, number | null> }): Check<Idea[]> {
+/**
+ * submit_ideas → ideas with ids idea-1… in submission order. `slides`: each pool card's slide count, where known.
+ * `format`: the format a seed asks for (null or absent: any makeable format); an idea of another format fails.
+ */
+export function validateIdeas(input: unknown, a: { poolIds: ReadonlySet<string>; seeded: boolean; slides?: ReadonlyMap<string, number | null>; night?: string; format?: PostFormat | null }): Check<Idea[]> {
   const raw = isObject(input) && Array.isArray(input.ideas) ? input.ideas : null;
   if (!raw) return { ok: false, errors: ['ideas is missing'] };
   const errors: string[] = [];
@@ -145,7 +172,7 @@ export function validateIdeas(input: unknown, a: { poolIds: ReadonlySet<string>;
     for (const u of urls) if (!isHttpUrl(u)) errors.push(`${where}source_urls holds "${u}", not an http(s) link`);
     // An idea with no card (seeded nights only) has no trick to borrow.
     const borrowedTrick = card ? required(r, 'borrowed_trick', where, errors) : text(r.borrowed_trick);
-    return {
+    const idea: Idea = {
       id: `idea-${i + 1}`,
       cardPostId: card || null,
       borrowedTrick,
@@ -159,7 +186,10 @@ export function validateIdeas(input: unknown, a: { poolIds: ReadonlySet<string>;
       facts: texts(r.facts),
       factors: parseFactors(r.factors, { hasCard: Boolean(card), slides: card ? (a.slides?.get(card) ?? null) : null }, where, errors),
       whyItWorks: required(r, 'why_it_works', where, errors),
+      momentUntil: momentDate(r.moment_until, { key: 'moment_until', night: a.night }, where, errors),
     };
+    if (a.format && text(r.format) && idea.format !== a.format) errors.push(`${where}format "${idea.format}": Lucas's seed asks for a ${a.format}; every idea is a ${a.format}`);
+    return idea;
   });
   return errors.length ? { ok: false, errors } : { ok: true, value: ideas };
 }
@@ -296,6 +326,7 @@ export function validateBrief(input: unknown, a: { night: string; seed: string |
     proof: Math.max(proof, 0),
     cover,
     stands: input.stands === true,
+    goodUntil: momentDate(input.good_until, { key: 'good_until', night: a.night }, '', errors),
   };
   return errors.length ? { ok: false, errors } : { ok: true, value: brief };
 }

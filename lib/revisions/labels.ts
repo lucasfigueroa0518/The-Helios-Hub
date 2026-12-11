@@ -17,4 +17,5 @@ export const VERTICAL_LABELS: Record<Vertical, string> = {
   // SS-1: the Stories split's two types of their own.
   ai_trivia: 'AI Trivia',
   real_or_ai: 'Real or AI?',
+  wild_card: 'Wild Card',
 };

@@ -5,8 +5,8 @@
  * the caption again when the words changed or the reviewer sent it an order; the review again. The last review's fails, the
  * render issues still present and every asset fallback taken become the post's flags. The asset
  * makers get the original's slides (recognized images are matched against them) and the picture deps
- * (live or stub); what they spend and the recognized images they bank go on the post. Writes post.json
- * into outDir.
+ * (live or stub), and a seeded post's own pictures, offered before any search; what they spend and the
+ * recognized images they bank go on the post. Writes post.json into outDir.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -78,6 +78,12 @@ export interface MakePostOptions {
   pictures: PictureDeps;
   /** The recognized-image bank's root (default: rootDir); a stub run passes its lab folder. */
   bankRoot?: string;
+  /**
+   * A seeded post's own pictures (local files, e.g. the seed's uploads downloaded to the run folder):
+   * the post's own materials, offered to every picture row before any stock, finder, search or
+   * generation (assets.ts). Absent on a night post.
+   */
+  seedImages?: string[];
   now?: Date;
 }
 
@@ -98,7 +104,7 @@ export async function makePost(o: MakePostOptions): Promise<Post> {
 
     step = 'Assets';
     const postId = `${c.id}-post`;
-    const made = await makeAssets({ charter: c, outDir: o.outDir, root: rootDir, browser, postId, originalSlides: originalSlides(o.card, rootDir), pictures: o.pictures, bankRoot: o.bankRoot });
+    const made = await makeAssets({ charter: c, outDir: o.outDir, root: rootDir, browser, postId, originalSlides: originalSlides(o.card, rootDir), pictures: o.pictures, bankRoot: o.bankRoot, seedImages: o.seedImages });
     const assets = made.assets;
     // Pictures are paid outside the model calls; the run's cap counts them too.
     if (tally && made.costUsd > 0) tally.costUsd += made.costUsd;

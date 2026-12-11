@@ -29,7 +29,7 @@ PROJECT="${GCP_PROJECT:-helios-influencer-network}"
 # Both worker VMs live in Montreal next to the Supabase database (ca-central-1) since 2026-11-24.
 ZONE="${SOCIAL_ZONE:-${GCP_ZONE:-northamerica-northeast1-a}}"
 INSTANCE="${SOCIAL_INSTANCE:-helios-social-worker}"
-UNITS="${SOCIAL_UNITS:-helios-reels helios-social helios-explainers helios-stories helios-publisher helios-reel-ai-drama}"
+UNITS="${SOCIAL_UNITS:-helios-reels helios-social helios-explainers helios-stories helios-publisher helios-reel-ai-drama helios-wild-card}"
 ENV_FILE="${SOCIAL_WORKER_ENV_FILE:-}"
 IAP=""
 if [[ "${GCP_SSH_IAP:-}" == "1" ]]; then
@@ -63,6 +63,11 @@ if [[ "${FORCE_DEPLOY:-}" != "1" ]]; then
     if [[ "$(psql "${DB_URL}" -Atc "SELECT to_regclass('reel_ai_drama.requests') IS NOT NULL" 2>/dev/null || true)" == "t" ]]; then
       DRAMA_INFLIGHT="UNION ALL SELECT 'ai drama job ' || id FROM reel_ai_drama.jobs WHERE status = 'running' UNION ALL SELECT 'ai drama request ' || id FROM reel_ai_drama.requests WHERE status = 'running'"
     fi
+    # Wild Card (wild_card): a running night, "Make it" or revise, or a running seed, once its schema is applied.
+    WILD_CARD_INFLIGHT=""
+    if [[ "$(psql "${DB_URL}" -Atc "SELECT to_regclass('wild_card.seeds') IS NOT NULL" 2>/dev/null || true)" == "t" ]]; then
+      WILD_CARD_INFLIGHT="UNION ALL SELECT 'wild card ' || kind || ' run ' || id FROM wild_card.runs WHERE state = 'running' UNION ALL SELECT 'wild card seed ' || id FROM wild_card.seeds WHERE state = 'running'"
+    fi
     INFLIGHT="$(psql "${DB_URL}" -Atc "
       SELECT 'carousel run ' || id FROM social.runs WHERE status = 'running'
       UNION ALL SELECT 'reels run ' || id FROM reels.runs WHERE status = 'running'
@@ -75,6 +80,7 @@ if [[ "${FORCE_DEPLOY:-}" != "1" ]]; then
       ${AI_EVENTS_INFLIGHT}
       ${FIELD_NOTES_INFLIGHT}
       ${DRAMA_INFLIGHT}
+      ${WILD_CARD_INFLIGHT}
       UNION ALL SELECT 'publish ' || id FROM social_hub.publish_attempts WHERE status IN ('creating', 'processing', 'publishing')" 2>/dev/null || echo 'CHECK_FAILED')"
     if [[ "${INFLIGHT}" == "CHECK_FAILED" ]]; then
       echo "Could not check for in-flight work; deploying anyway (FORCE_DEPLOY=1 silences this)." >&2
@@ -123,6 +129,7 @@ COPYFILE_DISABLE=1 tar -czf "${ARCHIVE}" \
   --exclude='./Claude outputs' \
   --exclude='./.explainers-local' \
   --exclude='./.stories-local' \
+  --exclude='./.wild-card' \
   --exclude='./.memes-local' \
   --exclude='./.venv-rembg' \
   --exclude='./.tmp' \
@@ -208,7 +215,7 @@ gcloud compute ssh ${IAP} "${INSTANCE}" --zone="${ZONE}" --project="${PROJECT}" 
     if systemctl is-active --quiet \${unit}; then sudo systemctl stop \${unit}; fi
   done
   sudo rm -rf /opt/helios-social/app
-  sudo mkdir -p /opt/helios-social/app /opt/helios-social/explainers/jobs /opt/helios-social/explainers/storage \${H} \${PW}
+  sudo mkdir -p /opt/helios-social/app /opt/helios-social/explainers/jobs /opt/helios-social/explainers/storage /opt/helios-social/wild-card \${H} \${PW}
   sudo tar -xzf ${REMOTE_ARCHIVE} -C /opt/helios-social/app --no-same-owner
   # the sound drop-ins: replaced when this deploy uploaded them, then linked into the app's library
   if [[ -f ${REMOTE_DROPINS} ]]; then
@@ -221,7 +228,7 @@ gcloud compute ssh ${IAP} "${INSTANCE}" --zone="${ZONE}" --project="${PROJECT}" 
     sudo chown -R helios:helios /opt/helios-social/sfx-dropins
     sudo ln -sfn /opt/helios-social/sfx-dropins /opt/helios-social/app/explainers/design/sfx/dropins
   fi
-  sudo chown -R helios:helios /opt/helios-social/app /opt/helios-social/explainers \${H} \${PW}
+  sudo chown -R helios:helios /opt/helios-social/app /opt/helios-social/explainers /opt/helios-social/wild-card \${H} \${PW}
   sudo chmod -R go-w /opt/helios-social/app && sudo chmod 755 /opt/helios-social/app
   AS_HELIOS=\"sudo -u helios env HOME=\${H} PLAYWRIGHT_BROWSERS_PATH=\${PW} HYPERFRAMES_NO_TELEMETRY=1\"
   cd /opt/helios-social/app

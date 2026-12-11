@@ -25,6 +25,8 @@ export async function handlePost(raw: unknown, deps: PostDeps): Promise<PostResu
   const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const vertical = b.vertical as SeedVerticalKey;
   if (!VERTICALS.includes(vertical)) return no(400, 'Choose a pool that takes seeds.');
+  // Wild Card seeds go to wild_card.seeds through /api/wild-card/seed (topic, link, format, notes, images), never here.
+  if (RUNNER[vertical] === 'wild_card') return no(400, 'Seed Wild Card from its own form.');
   const blurb = typeof b.blurb === 'string' ? b.blurb.trim() : '';
   if (!blurb) return no(400, 'Write a sentence or two about the idea.');
   if (blurb.length > MAX_BLURB_CHARS) return no(400, `That is ${blurb.length - MAX_BLURB_CHARS} characters over the ${MAX_BLURB_CHARS} limit. Cut that much.`);

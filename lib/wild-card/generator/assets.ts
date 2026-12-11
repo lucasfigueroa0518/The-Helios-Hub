@@ -19,6 +19,11 @@
  * - Any other tool: 'fallback', "not wired yet".
  * - A row's fallback makes (G32) run in order when its own make finds nothing; the first that makes
  *   a file stands in, flagged.
+ * - A seeded post's own pictures (MakePostOptions.seedImages) come first: a row that would find or
+ *   make a picture (every route above but the durable assets, the banks, the critters, the frame
+ *   kit, X cards and blends) is offered them by one vision pick against the element's line; a pick
+ *   stands as the asset, and only a miss goes on to the row's own route. Each own picture is
+ *   offered unused first, so the post uses all of them before it repeats one.
  *
  * Paid calls go through PictureDeps and add to the post's picture spend; past
  * MAX_IMAGE_USD_PER_POST a row takes its fallback, with the note. Blends run after every other row,
@@ -32,7 +37,7 @@ import type { Browser } from 'playwright';
 import { CAPABILITIES, LOOKS, type LookNote } from '@/lib/capabilities';
 
 import { CRITTER_REFERENCE, critterStills } from './critters';
-import { archivePhoto, blendedPicture, composerAsset, fallbackAsset, generatedPicture, imageSize, newsPhoto, pageScreenshot, PictureSpend, safeName, verifiedPhoto, type PictureCtx, type PictureDeps } from './images';
+import { archivePhoto, blendedPicture, composerAsset, elementWhat, fallbackAsset, generatedPicture, imageSize, newsPhoto, pageScreenshot, PictureSpend, safeName, savePicture, verifiedPhoto, visionJpeg, type PictureCtx, type PictureDeps } from './images';
 import { cutoutRows, logoRows, queryWords, rankByQuery } from './lookups';
 import type { MadeAsset, RecognizedEntry } from './post-types';
 import { recognizedFileFor, recognizedPicture } from './recognized';
@@ -126,6 +131,87 @@ export interface AssetsResult {
 
 const isBlend = (row: AssetRow) => isTool(row, 'ai-images') && row.inputs.length > 0;
 
+/** The routes that find or make a picture: a seeded post's own pictures are offered to these rows first. */
+export const OWN_PICTURE_TOOLS = ['ai-images', 'verified-photo-finder', 'photo-bank', 'news-photo-finder', 'page-screenshots', 'recognized-images'] as const;
+
+/**
+ * Frame-kit rows are offered them too (2026-12-10 remake: the architect set Lucas's uploaded game picture on the
+ * frame kit, so the composer drew a cartoon in its place). The vision pick decides: a frame-kit row whose element no
+ * own picture shows misses and is drawn as before.
+ */
+export const takesOwnPicture = (row: AssetRow): boolean =>
+  row.tool.trim() !== DURABLE_ASSET_TOOL && !isBlend(row) && [...OWN_PICTURE_TOOLS, ...COMPOSER_TOOLS].some((id) => isTool(row, id));
+
+/**
+ * Lucas's uploads (seed-uploads.capability.ts): the row's how starts with the upload's number; that file is the asset,
+ * as uploaded. No number, or one past the uploads, takes the row's fallback.
+ */
+async function seedUpload(ctx: Ctx, row: AssetRow, own: OwnPictures): Promise<MadeAsset> {
+  const n = Number(row.how.trim().match(/^#?(\d+)\b/)?.[1] ?? NaN);
+  const file = Number.isInteger(n) && n >= 1 ? own.files[n - 1] : undefined;
+  if (!file) return fallbackAsset(row, own.files.length ? `Lucas's uploads: no upload ${Number.isNaN(n) ? '(the how names no number)' : n} of ${own.files.length}` : "Lucas's uploads: this post has no uploads");
+  const saved = await savePicture(path.join(ctx.outDir, 'assets'), row.element, await readFile(file));
+  if (!saved) return fallbackAsset(row, `Lucas's upload ${n} could not be read`);
+  own.used.add(n - 1);
+  return { element: row.element, tool: row.tool, status: 'ready', ...saved, note: `Lucas's upload ${n} of ${own.files.length}, as uploaded`, frame: null, source: `seed:${path.basename(file)}`, costUsd: 0 };
+}
+
+/** A seeded post's own pictures, read once: the vision copies and which ones an asset already took. */
+interface OwnPictures {
+  files: string[];
+  jpegs: Map<number, Buffer | null>;
+  used: Set<number>;
+  /** Elements the pick already found nothing for (a fallback make never pays for the same pick twice). */
+  missed: Set<string>;
+}
+
+/**
+ * One vision pick over the post's own pictures for this row's element (unused ones while any are
+ * left). A pick becomes the asset; a miss returns what it cost and why, for the row's own route.
+ */
+async function ownPicture(ctx: Ctx, row: AssetRow, own: OwnPictures): Promise<{ asset: MadeAsset | null; costUsd: number; note: string }> {
+  const none = { asset: null, costUsd: 0, note: '' };
+  if (!own.files.length || own.missed.has(row.element) || !takesOwnPicture(row)) return none;
+  const all = own.files.map((_, i) => i);
+  const unused = all.filter((i) => !own.used.has(i));
+  const offered: { i: number; jpeg: Buffer }[] = [];
+  for (const i of unused.length ? unused : all) {
+    if (!own.jpegs.has(i)) own.jpegs.set(i, await readFile(own.files[i]!).then((b) => visionJpeg(b)).catch(() => null));
+    const jpeg = own.jpegs.get(i);
+    if (jpeg) offered.push({ i, jpeg });
+  }
+  if (!offered.length) return none;
+  if (!ctx.spend.allows(ctx.pictures.estimates.vision)) return { ...none, note: `the post's own pictures were not offered: ${ctx.spend.note}` };
+  const what = elementWhat(ctx.charter, row.element) || row.how;
+  let pick: Awaited<ReturnType<PictureDeps['pickPicture']>>;
+  try {
+    pick = await ctx.pictures.pickPicture({ what, candidates: offered.map((o) => o.jpeg) });
+  } catch (err) {
+    own.missed.add(row.element);
+    return { ...none, note: `the vision pick over the post's own pictures failed (${err instanceof Error ? err.message.split('\n')[0] : String(err)})` };
+  }
+  ctx.spend.add(pick.costUsd);
+  const chosen = pick.best === null ? null : offered[pick.best];
+  if (!chosen) {
+    own.missed.add(row.element);
+    return { asset: null, costUsd: pick.costUsd, note: `none of the post's ${offered.length} own pictures shows it (vision: ${pick.note})` };
+  }
+  const saved = await savePicture(path.join(ctx.outDir, 'assets'), row.element, await readFile(own.files[chosen.i]!));
+  if (!saved) return { asset: null, costUsd: pick.costUsd, note: `the post's own picture ${chosen.i + 1} could not be read` };
+  own.used.add(chosen.i);
+  const asset: MadeAsset = {
+    element: row.element,
+    tool: row.tool,
+    status: 'ready',
+    ...saved,
+    note: `the post's own picture ${chosen.i + 1} of ${own.files.length}, from Lucas's seed, picked by vision: ${pick.note}`,
+    frame: null,
+    source: `seed:${path.basename(own.files[chosen.i]!)}`,
+    costUsd: pick.costUsd,
+  };
+  return { asset, costUsd: pick.costUsd, note: '' };
+}
+
 /** Every row's MadeAssets, in row order. Files land in outDir/assets; nothing paid runs outside `pictures`. */
 export async function makeAssets(o: {
   charter: Charter;
@@ -138,6 +224,8 @@ export async function makeAssets(o: {
   pictures: PictureDeps;
   /** The recognized-image bank's root (default: root). */
   bankRoot?: string;
+  /** A seeded post's own pictures (local files): offered before any finder, search or generation. */
+  seedImages?: readonly string[];
 }): Promise<AssetsResult> {
   let own: Browser | null = null;
   const ctx: Ctx = {
@@ -155,10 +243,12 @@ export async function makeAssets(o: {
   const recognized: AssetsResult['recognized'] = { added: [], wanted: [] };
   const rows = o.charter.assets.rows;
   const byRow: MadeAsset[][] = rows.map(() => []);
+  const ownPics: OwnPictures = { files: [...(o.seedImages ?? [])], jpegs: new Map(), used: new Set(), missed: new Set() };
 
-  const make = async (row: AssetRow): Promise<MadeAsset[]> => {
+  const route = async (row: AssetRow): Promise<MadeAsset[]> => {
     if (row.tool.trim() === DURABLE_ASSET_TOOL) return durable(ctx, row);
     if (COMPOSER_TOOLS.some((id) => isTool(row, id))) return [composerAsset(row, `drawn in the frame's HTML: ${row.how}`)];
+    if (isTool(row, 'seed-uploads')) return [await seedUpload(ctx, row, ownPics)];
     if (isTool(row, 'explainers-world-kit')) return critterStills({ root: ctx.root, outDir: ctx.outDir, browser: ctx.browser, row, charter: ctx.charter });
     if (isTool(row, 'logo-bank')) return [await bank(ctx, row, logoRows(row.how, 5), 'logo bank')];
     if (isTool(row, 'cutouts-and-drawings')) return [await bank(ctx, row, cutoutRows(row.how, 5, ctx.root), 'cut-out bank')];
@@ -175,6 +265,15 @@ export async function makeAssets(o: {
       return [r.asset];
     }
     return [fallbackAsset(row, `${row.tool} is not wired yet`)];
+  };
+
+  // The post's own pictures first; a miss hands the row to its own route, carrying the pick's cost and why.
+  const make = async (row: AssetRow): Promise<MadeAsset[]> => {
+    const first = await ownPicture(ctx, row, ownPics);
+    if (first.asset) return [first.asset];
+    const made = await route(row);
+    if (!first.note) return made;
+    return made.map((m, i) => (i === 0 ? { ...m, costUsd: m.costUsd + first.costUsd, note: `${first.note}; then ${m.note}` } : m));
   };
 
   const tryMake = async (row: AssetRow): Promise<MadeAsset[]> => {

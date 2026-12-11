@@ -156,3 +156,12 @@ app/campaigns/[id]/review/go-to-drafting-button.tsx
 app/campaigns/[id]/review/review-table.tsx
 app/campaigns/[id]/review/page.tsx
 components/ui/BoardFace.tsx
+components/content-type/WildCardHub.tsx
+components/content-type/WildCardSeedForm.tsx
+components/content-type/pool/PoolScreen.tsx
+components/content-type/OneBoxSeedForm.tsx
+components/content-type/type-parts.tsx
+components/content-type/TypeControls.tsx
+components/social-hub/ui/marks.tsx
+components/social-hub/content/RunsRefresh.tsx
+app/wild-card/page.tsx

@@ -613,3 +613,34 @@ CREATE INDEX IF NOT EXISTS seed_requests_vertical_status ON social_hub.seed_requ
 -- One-box seeding v2: which runner does the work, and when a worker claimed it. Additive.
 ALTER TABLE social_hub.seed_requests ADD COLUMN IF NOT EXISTS runner text NOT NULL DEFAULT 'vercel';
 ALTER TABLE social_hub.seed_requests ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
+
+-- ════ Wild Card (wild_card), planning/Wild Card/hub-contract.md ════
+-- Restates the AI Drama section's checks with wild_card added. Wild Card books template slots only
+-- (t<minute>), a photo or carousel post; no feed mode, no series.
+ALTER TABLE social_hub.content_items DROP CONSTRAINT IF EXISTS content_items_vertical_check;
+ALTER TABLE social_hub.content_items ADD CONSTRAINT content_items_vertical_check
+    CHECK (vertical IN ('carousels', 'explainers', 'reels', 'stories', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'ai_trivia', 'real_or_ai', 'wild_card'));
+ALTER TABLE social_hub.idea_adjustments DROP CONSTRAINT IF EXISTS idea_adjustments_vertical_check;
+ALTER TABLE social_hub.idea_adjustments ADD CONSTRAINT idea_adjustments_vertical_check
+    CHECK (vertical IN ('carousels', 'explainers', 'reels', 'stories', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'ai_trivia', 'real_or_ai', 'wild_card'));
+ALTER TABLE social_hub.schedule DROP CONSTRAINT IF EXISTS schedule_slot_check;
+ALTER TABLE social_hub.schedule ADD CONSTRAINT schedule_slot_check CHECK (
+    (vertical = 'carousels' AND slot IN ('morning', 'afternoon'))
+    OR (vertical = 'explainers' AND slot IN ('afternoon', 'late'))
+    OR (vertical = 'reels' AND slot IN ('morning', 'midday', 'evening'))
+    OR (vertical = 'stories' AND slot IN ('morning_download', 'guess_the_number', 'free_vs_paid', 'ai_trivia', 'real_or_ai'))
+    OR (vertical = 'ai_trivia' AND slot = 'ai_trivia')
+    OR (vertical = 'real_or_ai' AND slot = 'real_or_ai')
+    OR (vertical = 'last_few_days' AND slot IN ('morning'))
+    OR (vertical = 'ai_events' AND slot IN ('evening', 'night'))
+    OR (vertical = 'reel_ai_drama' AND slot IN ('evening'))
+    OR (vertical = 'field_notes' AND slot = 'afternoon')  -- live in production, code not in this repo (2026-11-08)
+    OR (vertical = 'wild_card' AND slot ~ '^t[0-9]{4}$')
+    OR slot ~ '^t[0-9]{4}(:[a-z_]+)?$'
+);
+ALTER TABLE social_hub.publish_attempts DROP CONSTRAINT IF EXISTS publish_attempts_trigger_check;
+ALTER TABLE social_hub.publish_attempts ADD CONSTRAINT publish_attempts_trigger_check CHECK (
+    (vertical IN ('carousels', 'explainers', 'last_few_days', 'ai_events', 'reel_ai_drama', 'field_notes', 'wild_card') AND trigger IN ('approve', 'auto', 'force'))
+    OR (vertical = 'reels' AND trigger IN ('approve', 'auto', 'mix_test', 'force'))
+    OR (vertical IN ('stories', 'ai_trivia', 'real_or_ai') AND trigger IN ('approve', 'auto'))
+);

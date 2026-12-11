@@ -184,3 +184,52 @@ Round 4 answered. Next: the Real or AI test result, then stage 2 (each part's on
 
 To propose at the inventory stage (defaults, Lucas confirms): the night run's clock time; the idea
 pool's size; a charter that fails is replaced by the next idea, never retried in a loop.
+
+## Lucas's backlog picks (2026-12-10)
+
+Lucas picked picker numbers 1, 2, 3, 8, 11, 14, 17, 18, 20, 28 (the newest version of each idea).
+Saved with their folders in `Helios-Hub-wildcard/.wild-card/backlog-picks-2026-12-10.json`, the
+input for `scripts/wild_card_import_backlog.ts`.
+
+| # | Post | Format | Flags | Round |
+|---|---|---|---|---|
+| 1 | A CAPTCHA parody inviting you to play Real or AI | photo | 8 (grey tiles) | seeded 12-10 |
+| 2 | After a year of AI, our prompts just got more polite | photo | 0 | 12-10 |
+| 3 | Six fill-in-the-blank chatbot prompts for thinking and deciding | carousel 8 | 0 | 12-10 |
+| 8 | Chatbot vs AI agent: same request, different job | photo | 0 | 12-08 r7 |
+| 11 | Which AI chatbot sites gained and lost ground in a year | carousel 4 | 1 | 12-08 r6 |
+| 14 | Three times trusting AI went wrong, and why it happens | carousel 6 | 2 | 12-08 r6 |
+| 17 | Musk, Wang and Altman put superintelligence in three different tenses | carousel 7 | 3 | 12-07 r5 |
+| 18 | Four questions to ask before trusting an "AI beats GPT" chart | carousel 5 | 2 | 12-07 r5 |
+| 20 | Apple brings CNN, BBC and AP reporting into Siri AI | photo | 0 | 12-07 r5 |
+| 28 | Countries with the biggest share of people using AI | carousel 9 | 2 | 12-07 |
+
+Decisions on the picks (2026-12-10; Lucas: "Ok sure to both of your recommendations. Regardless,
+NONE of these posts have been approved yet. I'll need to approve or make recommendations"):
+
+20. **The imported backlog lands as `waiting`, not approved.** Amends decision 19. Lucas approves,
+    archives or revises each one in the hub like any other post.
+21. **#1 Real or AI is remade** from the same seed once seed images are built, with the game's own
+    pictures (about $0.50–2, approved); the remake replaces the grey-tile version in the import.
+22. **#17 and #20 get `good_until` 2026-12-31** (about three weeks); the other eight are evergreen.
+    Import list `Helios-Hub-wildcard/.wild-card/backlog-import-list.txt` (9 folders; #1 joins after
+    its remake). The import script now writes `waiting`, takes `<folder> <date>` lines for
+    good-until, and puts each post on the spine. Dry run checked 2026-12-10: 9 ready, 0 skipped.
+
+23. **Pause follows the hub rule (D17/D18).** Lucas 2026-12-10: "No they shouldn't" (approved posts do not
+    re-book themselves after Pause → resume). A post pulled by Pause, approved while Paused, or whose slot passed
+    while Paused stays in the pool until a person places it; the automatic fill skips it.
+
+Remake of #1 (2026-12-10, $1.76 all told): the seed path (runWildCardSeed, in memory) brainstormed a new idea ("Looked
+closer… still wrong") and first drew a cartoon in place of the game photo: the architect set the uploaded picture on
+the frame kit, which never took own pictures. Fixed in `takesOwnPicture` (frame-kit rows are offered the seed's
+pictures; the vision pick decides). Re-made post uses today's real cloud photo, no flags; imported as the 10th waiting
+post (--no-spine). The original CAPTCHA charter can't take game photos (its tiles name crosswalks, buses…): a CAPTCHA
+with game photos needs a new charter written with the seed pictures in hand.
+
+Lucas 2026-12-10: "it needs to be the captcha version. Get rid of this one." The "Looked closer" remake is archived
+(review_log reason given). The CAPTCHA idea (original seed idea-1) was made again through makeOne with today's 5 game
+pictures (about $3 across all remake attempts). Its plan named the uploads by number, which the vision pick can't
+judge, so a new tool **Lucas's uploads** (`seed-uploads`, its capability note, in MAKEABLE_TOOLS) places an upload by
+the number its row's how starts with: free, exact, no pick. The CAPTCHA post (5 game photos in the grid, VERIFY) is
+the 10th waiting post. One flag: the VERIFY label's white on orange is about 3:1 contrast.

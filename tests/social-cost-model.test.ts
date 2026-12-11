@@ -107,8 +107,8 @@ test('model: unknown-cost calls are surfaced, never priced as $0 savings', () =>
   const m = costModel(previewCost());
   assert.ok(m.unknownCalls > 0);
   assert.match(m.headline, /On pace for \$\d+/);
-  assert.equal(m.series.type.keys.map((k) => k.label).join(','), 'Text on Screen,Explainer Reels,Carousels,Morning Download,Are you smarter than AI?,Real or AI?,Last Few Days,AI Events This Week,Field Notes,AI Drama Reels');
-  assert.equal(m.budget.length, 10);
+  assert.equal(m.series.type.keys.map((k) => k.label).join(','), 'Text on Screen,Explainer Reels,Carousels,Morning Download,Are you smarter than AI?,Real or AI?,Last Few Days,AI Events This Week,Field Notes,AI Drama Reels,Wild Card');
+  assert.equal(m.budget.length, 11);
 });
 
 test('wasteSets SQL runs against the real schema: rejected stories set and failed reels job are keyed', async () => {

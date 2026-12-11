@@ -23,6 +23,7 @@ export async function brainstorm(o: IdeatorOptions & { searchBudget: number }): 
     dontCopyLines: o.dontCopy.slice(0, DONT_COPY_SHOWN).map(indexLine),
     searches: searchBudget,
     seed: o.seed,
+    night: o.night,
   });
   const r = await runToolLoop<Idea[]>({
     create: o.create,
@@ -32,7 +33,7 @@ export async function brainstorm(o: IdeatorOptions & { searchBudget: number }): 
     firstUser: [{ type: 'text', text: user }],
     runClientTool: client.run,
     submitTool: 'submit_ideas',
-    validateSubmit: (input) => validateIdeas(input, { poolIds, seeded: Boolean(o.seed), slides }),
+    validateSubmit: (input) => validateIdeas(input, { poolIds, seeded: Boolean(o.seed), slides, night: o.night, format: o.seed ? (o.seedFormat ?? null) : null }),
     searchBudget,
     maxTurns: MAX_BRAINSTORM_TURNS,
     maxTokens: BRAINSTORM_MAX_TOKENS,

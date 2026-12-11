@@ -38,7 +38,7 @@ export async function writeBrief(o: {
   // The card with its caption and post images: facts about what the post shows are checked against the post itself.
   const shown = o.card ? await cardImages(o.card, { readImage: o.readImage, rootDir: o.rootDir ?? process.cwd() }) : null;
   const cardBlock = o.card ? [cardText(o.card, { caption: true }), ...(shown?.lines ?? [])].join('\n') : null;
-  const user = renderBriefUser({ idea: o.idea, cardText: cardBlock, seed: o.seed, searches: searchBudget });
+  const user = renderBriefUser({ idea: o.idea, cardText: cardBlock, seed: o.seed, searches: searchBudget, night: o.night });
   const r = await runToolLoop<Brief>({
     create: o.create,
     model: o.model,

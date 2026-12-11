@@ -69,6 +69,7 @@ function registry(q: Query, _itemId?: string, calls = { query: 0 }): () => Promi
     reel_ai_drama: { vertical: 'reel_ai_drama' },
     ai_trivia: { vertical: 'ai_trivia' },
     real_or_ai: { vertical: 'real_or_ai' },
+    wild_card: { vertical: 'wild_card' },
   });
 }
 

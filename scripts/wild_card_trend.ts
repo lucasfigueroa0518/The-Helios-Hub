@@ -16,6 +16,13 @@
  * and every call is refused once the tally reaches it. The ideator (planning/Wild Card/ideator.md)
  * runs on the card pool in `--store`; a stub run keeps its own store in its run folder. CLAUDE.md Rule 1: a live model run needs
  * Lucas's go-ahead at the quoted price. Automated tests never run this script live.
+ *
+ * --db (the server's night, lib/wild-card/hub/trend-step.ts): the store is the wild_card tables
+ * (lib/wild-card/db/store.ts) instead of a file. The run works on a copy of them in its run folder
+ * (pools.json + card-archive.jsonl, so every stage runs unchanged), which is written back to the
+ * tables when the run ends, stopped or not; run folders go under --data-dir (WILD_CARD_DATA_DIR,
+ * default .wild-card). spend.json in the run folder holds what the run spent on models. Without --db
+ * nothing changes: the laptop file store, .wild-card/runs.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -100,6 +107,10 @@ const { values: args } = parseArgs({
     searches: { type: 'string', default: String(WEB_SEARCHES_PER_NIGHT) },
     'ideator-model': { type: 'string', default: IDEATOR_MODEL_DEFAULT },
     'brief-model': { type: 'string', default: BRIEF_MODEL_DEFAULT },
+    /** Read and write the store through the wild_card tables (the server's night). */
+    db: { type: 'boolean', default: false },
+    /** With --db: where run folders go (default WILD_CARD_DATA_DIR, else .wild-card). */
+    'data-dir': { type: 'string' },
   },
 });
 
@@ -107,7 +118,11 @@ loadEnvConfig(process.cwd(), true, { info: () => {}, error: console.error });
 
 const stub = args.stub;
 const runId = args.run ?? `${stub ? 'stub-' : ''}${new Date().toISOString().slice(0, 16).replace(/[:]/g, '')}`;
-const runDir = path.resolve('.wild-card', 'runs', runId);
+const useDb = args.db;
+if (useDb && stub) throw new Error('--db never runs with --stub: a stub run never touches the real store');
+if (useDb && args.store) throw new Error('--db reads the store from the database; leave --store out');
+const dataDir = path.resolve(args['data-dir'] ?? (process.env.WILD_CARD_DATA_DIR?.trim() || '.wild-card'));
+const runDir = useDb ? path.join(dataDir, 'runs', runId) : path.resolve('.wild-card', 'runs', runId);
 const until = args.until as Stage;
 if (!STAGES.includes(until)) throw new Error(`--until must be one of ${STAGES.join(', ')}`);
 const redoFrom = args.redo as Stage | undefined;
@@ -120,7 +135,8 @@ const SC_CREDITS = stub ? 0 : Number(args['sc-credits']);
 const CAP_USD = stub ? 1e9 : Number(args['cap-usd']);
 const CONCURRENCY = Number(args.concurrency);
 const effort = args.effort as 'low' | 'medium' | 'high' | undefined;
-const storePath = args.store ?? (stub ? path.join(runDir, 'pools.json') : path.resolve('.wild-card', 'pools.json'));
+// With --db the run works on a copy of the tables in its run folder (mirrorIn / mirrorOut below).
+const storePath = args.store ?? (stub || useDb ? path.join(runDir, 'pools.json') : path.resolve('.wild-card', 'pools.json'));
 // A stub run writes canned cards: it never touches the real store.
 if (stub && path.resolve(storePath) === path.resolve('.wild-card', 'pools.json')) {
   throw new Error('a stub run never writes the real store (.wild-card/pools.json); leave --store out or point it at a stub run');
@@ -470,14 +486,57 @@ async function stageInterpret(t: TopOut, postIds: readonly string[], judged: Jud
 
 // ---------- main ----------
 
+// ---------- --db: the tables mirrored into the run folder ----------
+
+type DbQ = import('@/lib/wild-card/db/types').Q;
+let dbQ: DbQ | null = null;
+let archivedAtStart = 0;
+
+/** The tables → pools.json + card-archive.jsonl in the run folder (a resumed run starts from the tables again). */
+async function mirrorIn(): Promise<void> {
+  const { dbQuery } = await import('@/lib/db');
+  const { loadTrendStore, readCardArchive } = await import('@/lib/wild-card/db/store');
+  dbQ = (text, params) => dbQuery(text, params as unknown[]);
+  await saveStore(storePath, await loadTrendStore(dbQ));
+  const archive = await readCardArchive(dbQ);
+  await writeFile(archivePath(storePath), archive.map((c) => `${JSON.stringify(c)}\n`).join(''));
+  archivedAtStart = archive.length;
+  log(`db: store loaded (${archive.length} archived cards)`);
+}
+
+/** The run folder's store → the tables, plus every card archived during the run. */
+async function mirrorOut(): Promise<void> {
+  if (!dbQ) return;
+  const { saveTrendStore, appendCardArchive } = await import('@/lib/wild-card/db/store');
+  const store = await loadStore(storePath);
+  await saveTrendStore(dbQ, store);
+  const archived = (await readArchive(archivePath(storePath))).slice(archivedAtStart);
+  await appendCardArchive(dbQ, archived);
+  log(`db: store saved (${store.cardPool.length} cards in the pool, ${archived.length} archived tonight)`);
+}
+
+const tally = createSpendTally();
+
 async function main(): Promise<void> {
   await mkdir(runDir, { recursive: true });
+  if (useDb) await mirrorIn();
+  try {
+    await stages();
+  } finally {
+    await writeFile(path.join(runDir, 'spend.json'), JSON.stringify({ costUsd: tally.costUsd }));
+    if (useDb) {
+      await mirrorOut();
+      await (await import('@/lib/db')).closeDbPool();
+    }
+  }
+}
+
+async function stages(): Promise<void> {
   // A stub run's folder holds canned posts and cards; resuming it live would pay to judge them.
   const stubMarker = path.join(runDir, '.stub');
   if (stub) await writeFile(stubMarker, '');
   else if (runId.startsWith('stub-') || existsSync(stubMarker)) throw new Error(`run ${runId} is a stub run; resume it with --stub`);
-  log(`run ${runId}${stub ? ' (stub: no network, canned models)' : ''} → ${path.relative(process.cwd(), runDir)}`);
-  const tally = createSpendTally();
+  log(`run ${runId}${stub ? ' (stub: no network, canned models)' : ''}${useDb ? ' (store: database)' : ''} → ${path.relative(process.cwd(), runDir)}`);
 
   let c: CollectOut;
   if (shouldRun('collect', cp('collect'))) await save('collect', (c = await stageCollect()));

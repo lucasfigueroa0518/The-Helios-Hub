@@ -73,6 +73,8 @@ export const REFILL_CAP_DEFAULT_USD: Record<Vertical, number> = {
   explainers: 1,
   reel_ai_drama: 3,
   field_notes: 0.5,
+  // Wild Card's refill is the nightly brainstorm inside its night run (about $1); the night itself is held to night_cap_usd.
+  wild_card: 1,
 };
 
 /** Default total of all refills in one New York night, in USD (D19). Stored in social_hub.settings `refill_total_cap_usd`. */

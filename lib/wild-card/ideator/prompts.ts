@@ -105,7 +105,7 @@ const BRAINSTORM_METHOD = `# How you work
 
 # What you decide
 
-You decide the idea: the card and the trick it borrows, why its post works, what the post says and where that comes from, the format, the tools that make it, the hook and the call to action. You write the hook's exact words; the post generator writes every other word and designs the look.`;
+You decide the idea: the card and the trick it borrows, why its post works, what the post says and where that comes from, the format, the tools that make it, the hook, the call to action, and whether it is tied to a moment. You write the hook's exact words; the post generator writes every other word and designs the look.`;
 
 /** Why the inspiring post works (generator.md G19, G25): named here, carried by every later step. */
 const FACTORS_SECTION = `# Why the inspiring post works
@@ -130,13 +130,18 @@ The hook keeps the shape of the inspiring post's hook, in our words for our poin
 
 ${SHORT_COPY_CHECKLIST}`;
 
+/** Whether a post is tied to a moment, and until when (hub-contract.md §Rules "Good until"): the brainstorm judges each idea, the brief settles the post. Code only compares the dates. */
+const MOMENT_SECTION = `# Tied to a moment
+
+A post is tied to a moment when it lands only while the news, launch, trend or date it rests on is still current for our audience. Its date is the last day it still lands; after that day it is neither made nor posted. A post that lands as well months from now is evergreen and has no date. Judge it from what the post says, not from when its source appeared. Tonight's date is in the message.`;
+
 /** What the post says on screen, in the viewer's own terms (post review 2, G36). */
 const VIEWER_SECTION = `# Said for the viewer
 
 Everything the post says on screen, the hook first, is put in the viewer's own terms: what they would recognize from their own life and engage with most. A source's own terms (what it measured and how it named things) and our page's own vocabulary stay off the post unless they are what stops the viewer; the caption carries the case behind the point.`;
 
 export function buildBrainstormSystem(src: PromptSources = {}): string {
-  return [BRAINSTORM_ROLE, '', references(true), '', ...cards(src, true), '', BRAINSTORM_METHOD, '', FACTORS_SECTION, '', HOOK_SECTION, '', VIEWER_SECTION].join('\n');
+  return [BRAINSTORM_ROLE, '', references(true), '', ...cards(src, true), '', BRAINSTORM_METHOD, '', FACTORS_SECTION, '', HOOK_SECTION, '', VIEWER_SECTION, '', MOMENT_SECTION].join('\n');
 }
 
 export interface BrainstormUserInput {
@@ -146,6 +151,8 @@ export interface BrainstormUserInput {
   dontCopyLines: string[];
   searches: number;
   seed: string | null;
+  /** Tonight's date (YYYY-MM-DD), for the moment judgement. */
+  night: string;
 }
 
 export function renderBrainstormUser(u: BrainstormUserInput): string {
@@ -158,6 +165,7 @@ export function renderBrainstormUser(u: BrainstormUserInput): string {
     '',
     ...(u.dontCopyLines.length ? u.dontCopyLines : ['Nothing yet.']),
     '',
+    `Tonight's date: ${u.night}.`,
     `Web searches tonight: ${u.searches}.`,
     ...(u.seed ? ['', `Tonight's topic, from Lucas: ${u.seed}`] : []),
   ].join('\n');
@@ -165,7 +173,7 @@ export function renderBrainstormUser(u: BrainstormUserInput): string {
 
 // ---------- critic ----------
 
-const CRITIC_ROLE = `You choose tonight's post for our Instagram page from a few ideas another writer proposed. You see the ideas, never the writer's reasoning.`;
+const CRITIC_ROLE = `You rank the ideas waiting to become posts on our Instagram page: ideas another writer proposed tonight and on earlier nights. The best of them become our next posts. You see the ideas, never the writer's reasoning.`;
 
 const CRITIC_METHOD = `# How you choose
 
@@ -225,7 +233,7 @@ export function renderCriticUser(pillars: PillarTitle[], ideas: Idea[], perPilla
     '# What our pillars posted, scheduled or pooled in the last 14 days',
     '',
     ...(list.length ? list : ['Nothing in the last 14 days.', '']),
-    "# Tonight's ideas",
+    '# The ideas: tonight\'s, and those still waiting from earlier nights',
     '',
     ideas.map((i) => renderIdeaForReview(i)).join('\n\n'),
   ].join('\n');
@@ -243,7 +251,7 @@ const BRIEF_METHOD = `# How you work
 4. Settle why the inspiring post works. Check the idea's factors against every slide of the post: sharpen them, re-rank them, add or drop one, so the list holds only what passes the test. The idea, its format and its hook must carry every factor that isn't left.
 5. Name what meets the eye first on the inspiring post's cover and what will meet it first on ours. Our cover always shows a picture, even where theirs shows only words. Where theirs rests on an image viewers recognize, ours shows one too. Otherwise ours shows a real picture of what our post is about, as it really is; when our post is a company's news, that is a known person from the company beside its logo. A scene with our critters takes the real picture's place only when it would clearly land harder or nothing real can picture what our post is about; then say why.
 6. Sharpen the hook. Keep why the chosen idea's opening stops the viewer, and rewrite its words only to land the same point harder; what the post is about stays the idea's. It states no fact that isn't in the brief's facts.
-7. Write the brief with submit_brief, then stop. The brief fixes what the post says, its claim and any study behind it, its format, the borrowed trick, why the inspiring post works, what meets the eye first on the cover, the hook and the call to action; the tools it names only show the post can be made. Keep the idea's other choices unless a dropped fact, a settled factor or the cover you named forces a change.
+7. Write the brief with submit_brief, then stop. The brief fixes what the post says, its claim and any study behind it, its format, the borrowed trick, why the inspiring post works, what meets the eye first on the cover, the hook, the call to action, and whether the post is tied to a moment, settled from the facts you confirmed; the tools it names only show the post can be made. Keep the idea's other choices unless a dropped fact, a settled factor or the cover you named forces a change.
 8. Write what the post says as short lines in this order, one thing per line:
    Point: the one thing the post gets across.
    We say, in order: one line for each thing the post says, in the order the viewer meets it, as many as the inspiring post says and no more; a single line is allowed. Each line says what gets across, never the words. When the inspiring post gives the viewer something to use themselves, ours gives its own on the post in full; a scene acting it out never takes its place.
@@ -252,7 +260,7 @@ const BRIEF_METHOD = `# How you work
 10. When the idea no longer works without the facts you dropped, say the brief does not stand.`;
 
 export function buildBriefSystem(src: PromptSources = {}): string {
-  return [BRIEF_ROLE, '', references(false), '', ...cards(src, false), '', BRIEF_METHOD, '', FACTORS_SECTION, '', HOOK_SECTION, '', VIEWER_SECTION].join('\n');
+  return [BRIEF_ROLE, '', references(false), '', ...cards(src, false), '', BRIEF_METHOD, '', FACTORS_SECTION, '', HOOK_SECTION, '', VIEWER_SECTION, '', MOMENT_SECTION].join('\n');
 }
 
 export interface BriefUserInput {
@@ -261,6 +269,8 @@ export interface BriefUserInput {
   cardText: string | null;
   seed: string | null;
   searches: number;
+  /** Tonight's date (YYYY-MM-DD), for the moment judgement. */
+  night: string;
 }
 
 export function renderBriefUser(u: BriefUserInput): string {
@@ -268,12 +278,14 @@ export function renderBriefUser(u: BriefUserInput): string {
     "# Tonight's idea",
     '',
     renderIdeaForReview(u.idea, true).replace(/^## .*\n/, ''),
+    `Tied to a moment, as the brainstorm judged it: ${u.idea.momentUntil ? `until ${u.idea.momentUntil}` : 'no, evergreen'}`,
     '',
     '# The card it borrows from',
     '',
     u.cardText ?? "No card: the idea comes from Lucas's topic.",
     ...(u.seed ? ['', `Tonight's topic, from Lucas: ${u.seed}`] : []),
     '',
+    `Tonight's date: ${u.night}.`,
     `Web searches tonight: ${u.searches}.`,
   ].join('\n');
 }
@@ -341,6 +353,9 @@ const FACTOR_SCHEMA = {
 };
 const factorsField = (description: string) => ({ type: 'array', items: FACTOR_SCHEMA, description });
 
+/** The moment date as submit_ideas and submit_brief take it (see MOMENT_SECTION). */
+const MOMENT_UNTIL_TEXT = 'When it is tied to a moment, the last day it still lands, as YYYY-MM-DD; empty when it is evergreen.';
+
 /** How a confirmed fact is worded (G36); the brief's facts and the charter's added facts share it. */
 export const CLAIM_TEXT = "The fact as we will state it, in the viewer's terms, saying nothing its source doesn't support.";
 
@@ -359,7 +374,7 @@ export function submitIdeasTool(toolNames: string[] = capabilityNames()): ToolDe
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['card_post_id', 'borrowed_trick', 'factors', 'says', 'source', 'source_urls', 'format', 'tools', 'hook', 'cta', 'facts', 'why_it_works'],
+            required: ['card_post_id', 'borrowed_trick', 'factors', 'says', 'source', 'source_urls', 'format', 'tools', 'hook', 'cta', 'facts', 'why_it_works', 'moment_until'],
             properties: {
               card_post_id: str("The post id of the card whose trick it borrows. Empty only on a night with Lucas's topic, when no card fits."),
               borrowed_trick: str('What it takes from the card: the format, structure, hook or visual trick.'),
@@ -373,6 +388,7 @@ export function submitIdeasTool(toolNames: string[] = capabilityNames()): ToolDe
               cta: str('The one action the post asks for.'),
               facts: { type: 'array', items: { type: 'string' }, description: 'Every fact the post or its caption would state, one per item; empty when it states none.' },
               why_it_works: str('Why our audience would stop for it, engage with it and want more from us.'),
+              moment_until: str(MOMENT_UNTIL_TEXT),
             },
           },
         },
@@ -389,7 +405,7 @@ export function submitBriefTool(toolNames: string[] = capabilityNames()): ToolDe
     input_schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['title', 'idea', 'format', 'tools', 'borrowed_trick', 'factors', 'cover', 'hook', 'cta', 'facts', 'our_claim', 'proof', 'dropped_facts', 'for_the_maker', 'stands'],
+      required: ['title', 'idea', 'format', 'tools', 'borrowed_trick', 'factors', 'cover', 'hook', 'cta', 'facts', 'our_claim', 'proof', 'dropped_facts', 'for_the_maker', 'stands', 'good_until'],
       properties: {
         title: str('A plain title of what the post is about, at most ten words.'),
         idea: str('What the post says, as short lines: "Point:", then "We say, in order:" with one line per thing, then "Stance:".'),
@@ -423,6 +439,7 @@ export function submitBriefTool(toolNames: string[] = capabilityNames()): ToolDe
         },
         for_the_maker: str("Anything else the post generator must know that isn't what the post says or how it's built (its frames, look or assets); empty when nothing."),
         stands: { type: 'boolean', description: 'False when the idea no longer works without the facts you dropped.' },
+        good_until: str(MOMENT_UNTIL_TEXT),
       },
     },
   };

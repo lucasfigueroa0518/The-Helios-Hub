@@ -1,12 +1,14 @@
 /** Shared types for one-box seeding (design 2026-11-04-one-box-seeding-design). */
 
 export type SeedVerticalKey =
-  | 'reels' | 'carousels' | 'last_few_days' | 'stories' | 'explainers' | 'field_notes' | 'ai_trivia' | 'real_or_ai' | 'reel_ai_drama';
+  | 'reels' | 'carousels' | 'last_few_days' | 'stories' | 'explainers' | 'field_notes' | 'ai_trivia' | 'real_or_ai' | 'reel_ai_drama' | 'wild_card';
 /** Who does the work after the click: Vercel (`after`) or a social-worker runner that claims the queued request. */
-export type Runner = 'vercel' | 'stories' | 'drama';
+export type Runner = 'vercel' | 'stories' | 'drama' | 'wild_card';
 export const RUNNER: Record<SeedVerticalKey, Runner> = {
   reels: 'vercel', carousels: 'vercel', last_few_days: 'vercel', stories: 'vercel', explainers: 'vercel', field_notes: 'vercel',
   ai_trivia: 'stories', real_or_ai: 'stories', reel_ai_drama: 'drama',
+  // Wild Card seeds skip social_hub.seed_requests: the type's own form writes wild_card.seeds and its worker runs them.
+  wild_card: 'wild_card',
 };
 export type Stage = 'queued' | 'claimed' | 'searching' | 'reading' | 'checking' | 'filing' | 'writing' | 'making';
 

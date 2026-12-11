@@ -35,6 +35,7 @@ import videoFinder from '@/lib/video-finder/capability';
 import wildCardFrameKit from '@/lib/wild-card/generator/capability';
 import recognizedImages from '@/lib/wild-card/generator/recognized.capability';
 import xPostCards from '@/lib/wild-card/generator/x-cards.capability';
+import seedUploads from '@/lib/wild-card/generator/seed-uploads.capability';
 
 import { renderCapabilityCard, renderLooksCard } from './card';
 import type { CapabilityNote, LookNote } from './types';
@@ -64,6 +65,7 @@ export const CAPABILITIES: readonly CapabilityNote[] = [
   wildCardFrameKit,
   recognizedImages,
   xPostCards,
+  seedUploads,
 ];
 
 export const LOOKS: readonly LookNote[] = [
