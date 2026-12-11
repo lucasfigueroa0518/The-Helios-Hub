@@ -51,6 +51,8 @@ export type AiEventsKitDeps = {
   renderCustom: (slug: string, html: string) => Promise<string>;
   /** Other image URLs for an event (its listings' posters). */
   imageCandidates: (q: Query, eventId: string) => Promise<string[]>;
+  /** The covers already stored for an event (no web request): what browse lists. Live fetching is `find`'s (imageCandidates). */
+  storedCovers?: (q: Query, eventId: string) => Promise<string[]>;
   /** The week's ranked pool for the post's city, best first (excluded events left out). */
   poolEvents: (q: Query, weekKey: string, metro: string) => Promise<PoolEvent[]>;
   /** The event as its listing gives it, and the listing's text (title, description, organizer, venue, city). */
@@ -416,7 +418,7 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
           if (query && s.revId !== query) continue;
           const id = eventIdOf(row, s);
           if (!id) continue;
-          for (const url of await deps.imageCandidates(ctx.q, id).catch(() => [])) out.push({ slide: s.revId!, url });
+          for (const url of await (deps.storedCovers?.(ctx.q, id) ?? Promise.resolve<string[]>([])).catch(() => [])) out.push({ slide: s.revId!, url });
         }
         return out.slice(0, limit);
       },
@@ -530,6 +532,10 @@ export const aiEventsKit: RevisionKit = createAiEventsKit({
   async imageCandidates(q, eventId) {
     const { liveAeDeps } = await import('./ai-events/live');
     return (await liveAeDeps()).imageCandidates(q, eventId);
+  },
+  async storedCovers(q, eventId) {
+    const { liveAeDeps } = await import('./ai-events/live');
+    return (await liveAeDeps()).storedCovers!(q, eventId);
   },
   async poolEvents(q, weekKey, metro) {
     const { liveAeDeps } = await import('./ai-events/live');

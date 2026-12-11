@@ -16,6 +16,7 @@ type Live = {
   renderSlide: (slug: string, post: RenderPost) => Promise<string[]>;
   renderCustom: (slug: string, html: string) => Promise<string>;
   imageCandidates: (q: Query, eventId: string) => Promise<string[]>;
+  storedCovers?: (q: Query, eventId: string) => Promise<string[]>;
   poolEvents: (q: Query, weekKey: string, metro: string) => Promise<PoolEvent[]>;
   listingEvent: (q: Query, eventId: string) => Promise<{ event: PickedEvent; text: string } | null>;
   posterUsed: (q: Query, url: string) => Promise<boolean>;
@@ -69,6 +70,13 @@ export async function liveAeDeps(): Promise<Live> {
       const path = `${AI_EVENTS_SLIDE_PREFIX}/${slug}/slide-01.jpg`;
       await bucket.upload(path, await renderHtmlJpeg(html), 'image/jpeg');
       return path;
+    },
+    async storedCovers(q, eventId) {
+      // The cover the event already carries: one query, no listing fetch (that is `find`'s job).
+      const own = (await q(`SELECT signals->>'coverUrl' AS cover FROM networking.events WHERE id::text = $1`, [eventId])).rows[0]?.cover as string | undefined;
+      const { safeHttpUrl } = await import('@/lib/networking/public-snapshot');
+      const url = own ? safeHttpUrl(own) : null;
+      return url ? [url] : [];
     },
     async imageCandidates(q, eventId) {
       const { resolveListingCover } = await import('@/lib/networking/covers');

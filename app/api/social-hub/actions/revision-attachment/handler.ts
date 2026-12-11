@@ -10,8 +10,12 @@ import { actionEnabled, SOCIAL_HUB_FLAGS, type HubFlags } from '@/lib/social-hub
  * `revision-attachments/`, and the attachment's url is a signed link the revision run can fetch. Unreachable
  * (404) while the `revise` flag is off; needs a session.
  */
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-/** How long an uploaded image's signed link lasts (a revision runs within minutes; an OK can take days). */
+/**
+ * 4 MB: Vercel refuses a request body over 4.5 MB before this handler runs (with a non-JSON 413), and the model
+ * takes at most 5 MB per image. The box checks the same size first (lib/revisions/box-state.ts).
+ */
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+/** How long an uploaded image's signed link lasts (a revision runs within minutes; an OK can take days, and a resume after an OK re-signs it, lib/revisions/agent.ts). */
 export const ATTACHMENT_LINK_SECONDS = 14 * 24 * 60 * 60;
 const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 
@@ -58,7 +62,7 @@ export function revisionAttachment(env: AttachmentEnv): (req: Request) => Promis
       if (!file || typeof file === 'string') return json({ ok: false, note: 'Choose an image to attach.' }, 400);
       const ext = IMAGE_TYPES[file.type.toLowerCase()];
       if (!ext) return json({ ok: false, note: 'Attach a PNG, JPEG, WebP or GIF image.' }, 400);
-      if (file.size > MAX_IMAGE_BYTES) return json({ ok: false, note: 'That image is over 10 MB.' }, 400);
+      if (file.size > MAX_IMAGE_BYTES) return json({ ok: false, note: 'That image is over 4 MB. Try a smaller one, or a screenshot of it.' }, 400);
       const month = (env.now?.() ?? new Date()).toISOString().slice(0, 7);
       const objectPath = `revision-attachments/${month}/${id}.${ext}`;
       try {

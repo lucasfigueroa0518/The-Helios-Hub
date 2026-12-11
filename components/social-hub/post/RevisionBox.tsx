@@ -333,6 +333,13 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
         <p className="sh-revise__hint">{cur.hint}</p>
       </div>
     );
+  } else if (cur?.kind === 'undoing') {
+    status = (
+      <div className="sh-revise__status" data-state="undoing">
+        <p className="sh-revise__line"><Loader size={16} aria-hidden="true" className="sh-revise__icon sh-spin" /><span><strong>Undoing…</strong> “{cur.instruction}”</span></p>
+        <p className="sh-revise__hint">{cur.hint}</p>
+      </div>
+    );
   } else if (cur?.kind === 'asking') {
     status = (
       <div className="sh-revise__status" data-state="asking">
@@ -416,6 +423,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
           </ul>
         ) : null}
         <p className="sh-revise__hint">Cost: {kit.cost}.</p>
+        {cur.undoFailed ? <p className="sh-revise__hint">{cur.undoFailed}</p> : null}
         {kit.canUndo && cur.undoMessageId ? (
           <div className="sh-revise__choices">
             <Button variant="ghost" size="sm" icon={Undo2} onClick={() => p.onUndoAll(kit.messageId)} disabled={busy != null} loading={busy === 'undo-all'}>
@@ -457,6 +465,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
     status = (
       <div className="sh-revise__status sh-revise__status--failed" data-state={cur.kind}>
         <p className="sh-revise__line"><CircleAlert size={16} aria-hidden="true" className="sh-revise__icon" /><span>{cur.note}</span></p>
+        {cur.undoFailed ? <p className="sh-revise__hint">{cur.undoFailed}</p> : null}
         {cur.undoMessageId ? (
           <div className="sh-revise__choices">
             <Button variant="ghost" size="sm" icon={Undo2} onClick={() => p.onUndoAll(cur.undoMessageId!)} disabled={busy != null} loading={busy === 'undo-all'}>Undo what was changed</Button>

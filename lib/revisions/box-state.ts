@@ -59,7 +59,29 @@ export type BoxRow = {
   setAside?: SetAside[];
   /** The two answers the agent offered with its one question. */
   choices?: [string, string] | null;
+  /** An Undo was asked for and the type's worker has not run it yet (explainers, AI Drama). */
+  undoPending?: boolean;
+  /** Why the worker's Undo of this message did not happen (kept apart from `note`). */
+  undoFailed?: string | null;
 };
+
+/** How a worker Undo that did not happen is added to the message's note; the box shows it on its own line. */
+export const UNDO_FAILED_MARK = 'Undo did not happen: ';
+const UNDO_FAILED_SEP = `\n\n${UNDO_FAILED_MARK}`;
+
+/** The note with why the worker's Undo did not happen (an earlier such reason is replaced). */
+export function withUndoFailure(note: string | null, why: string): string {
+  const own = splitUndoFailure(note).note;
+  return `${own ?? ''}${UNDO_FAILED_SEP}${why}`;
+}
+
+/** A note split into the message's own note and why its worker Undo did not happen. */
+export function splitUndoFailure(note: string | null): { note: string | null; undoFailed: string | null } {
+  if (!note) return { note, undoFailed: null };
+  const i = note.lastIndexOf(UNDO_FAILED_SEP);
+  if (i < 0) return { note, undoFailed: null };
+  return { note: note.slice(0, i) || null, undoFailed: note.slice(i + UNDO_FAILED_SEP.length).trim() || null };
+}
 
 /** The two choices of an `ask`, wherever Core stored them (`plan.choices`), or null. */
 export function choicesOf(plan: unknown): [string, string] | null {
@@ -70,7 +92,10 @@ export function choicesOf(plan: unknown): [string, string] | null {
 }
 
 export function toBoxRow(r: RevisionRow & Partial<KitRowFields>): BoxRow {
+  const split = splitUndoFailure(r.note);
   return {
+    undoPending: r.kind === 'message' && Boolean(r.undoneBy) && !r.undoneAt && r.status !== 'undone',
+    undoFailed: split.undoFailed,
     beforeFiles: r.snapshot ? r.snapshot.files : null,
     afterFiles: r.afterFiles ?? null,
     estimateUsd: r.estimateUsd ?? null,
@@ -81,7 +106,7 @@ export function toBoxRow(r: RevisionRow & Partial<KitRowFields>): BoxRow {
     status: r.status,
     instruction: r.instruction,
     question: r.question,
-    note: r.note,
+    note: split.note,
     part: r.part,
     fixKind: r.fixKind,
     stageTag: r.stageTag,
@@ -217,6 +242,8 @@ function minutesAgo(since: string | null, now: Date): string {
 
 export type Current =
   | { kind: 'revising'; id: string; instruction: string; queued: boolean; hint: string }
+  /** An Undo the type's worker will run (explainers, AI Drama put the post back from the worker's disk). */
+  | { kind: 'undoing'; id: string; instruction: string; hint: string }
   | { kind: 'asking'; id: string; instruction: string; question: string; replyTo: string; /** The two answers offered as buttons; null: a free-text reply only. */ choices: [string, string] | null }
   | {
       /** The estimate is over $2: the changes already made stay; the person's OK resumes the rest. */
@@ -240,8 +267,18 @@ export type Current =
       undoMessageId?: string | null;
       /** Present on a message made by a kit: Before | After, the changes in words, set-aside rules, cost, one Undo. */
       kit?: KitReview;
+      /** Why the last Undo of this message did not happen (a worker Undo), in plain words. */
+      undoFailed?: string | null;
     }
-  | { kind: 'blocked' | 'failed'; id: string; note: string; /** A kit message that failed part-way can still be undone as a whole. */ undoMessageId?: string | null }
+  | {
+      kind: 'blocked' | 'failed';
+      id: string;
+      note: string;
+      /** A kit message that failed part-way can still be undone as a whole. */
+      undoMessageId?: string | null;
+      /** Why the last Undo of this message did not happen (a worker Undo), in plain words. */
+      undoFailed?: string | null;
+    }
   | {
       kind: 'paused';
       id: string;
@@ -368,6 +405,13 @@ function kitChangesOf(changes: readonly BoxRow[]): KitChange[] {
   return [...changes].reverse().map((c) => ({ id: c.id, what: c.instruction, undone: c.status === 'undone' || c.undoneAt != null }));
 }
 
+/** Why a worker Undo did not happen, safe to show (raw errors get a plain stand-in). */
+function undoFailedText(m: BoxRow): string | null {
+  const t = m.undoFailed?.trim();
+  if (!t) return null;
+  return TECHNICAL.test(t) ? 'Undo didn’t happen, and the post was not changed. Try again in a moment.' : `Undo didn’t happen: ${t}`;
+}
+
 /** A finished kit message: its changes, what was set aside, the real cost, one Undo. */
 function kitReviewOf(m: BoxRow, changes: readonly BoxRow[]): KitReview {
   const lines = kitChangesOf(changes);
@@ -379,7 +423,7 @@ function kitReviewOf(m: BoxRow, changes: readonly BoxRow[]): KitReview {
     setAside: (m.setAside ?? []).map(setAsideLine),
     costUsd: m.spendUsd,
     cost: costText(m.spendUsd),
-    canUndo: m.status === 'applied' && !m.undoneAt,
+    canUndo: m.status === 'applied' && !m.undoneAt && !m.undoPending,
   };
 }
 
@@ -393,10 +437,12 @@ function kitMessageOf(m: BoxRow, changes: readonly BoxRow[], byId: ReadonlyMap<s
       summary: n ? `Done: ${n === 1 ? '1 change' : `${n} changes`} for “${askedFor(m, byId)}”.` : `Nothing needed changing for “${askedFor(m, byId)}”.`,
       kit,
       undoMessageId: n ? m.id : null,
+      undoFailed: undoFailedText(m),
     };
   }
   if (m.status === 'failed' || m.status === 'blocked') {
-    return { kind: m.status, id: m.id, note: plainNote(m.status, m.note), undoMessageId: changes.some((c) => c.status === 'applied') ? m.id : null };
+    // Agent runs log their change rows only when they finish, so a run that failed part-way has none: the snapshot is what says it may have changed the post.
+    return { kind: m.status, id: m.id, note: plainNote(m.status, m.note), undoMessageId: m.id, undoFailed: undoFailedText(m) };
   }
   return null;
 }
@@ -480,6 +526,7 @@ function currentOf(r: BoxRow, now: Date, byId: ReadonlyMap<string, BoxRow>): Cur
 
 const ANNOUNCE: Record<Current['kind'], string> = {
   revising: 'Revising…',
+  undoing: 'Undoing…',
   asking: 'A question about your change.',
   waiting_ok: 'This change needs your OK before it goes on.',
   applied: 'Done. The change is in place.',
@@ -489,6 +536,9 @@ const ANNOUNCE: Record<Current['kind'], string> = {
 };
 
 function currentFor(newest: BoxRow, changes: readonly BoxRow[], now: Date, byId: ReadonlyMap<string, BoxRow>): Current | null {
+  if (newest.undoPending) {
+    return { kind: 'undoing', id: newest.id, instruction: askedFor(newest, byId), hint: 'Putting the post back as it was before this change. It takes a minute or two; you can close this and come back.' };
+  }
   if (newest.status === 'planned') return messageOf(newest, changes, now, byId);
   if (newest.status === 'waiting_ok') return { kind: 'waiting_ok', id: newest.id, messageId: newest.id, instruction: askedFor(newest, byId), estimateUsd: newest.estimateUsd ?? null, changes: kitChangesOf(changes) };
   if (isKitMessage(newest)) {
@@ -532,13 +582,13 @@ export function revisionBoxState(rows: readonly BoxRow[], opts: { vertical: Vert
     };
   });
 
-  const polling = current?.kind === 'revising';
+  const polling = current?.kind === 'revising' || current?.kind === 'undoing';
   return {
     lock: null,
     current,
     parts,
     polling,
-    canSubmit: current?.kind !== 'revising' && current?.kind !== 'asking' && current?.kind !== 'waiting_ok',
+    canSubmit: current?.kind !== 'revising' && current?.kind !== 'undoing' && current?.kind !== 'asking' && current?.kind !== 'waiting_ok',
     prompt,
     example,
     canChange,
@@ -549,7 +599,8 @@ export function revisionBoxState(rows: readonly BoxRow[], opts: { vertical: Vert
 // ---- Attachments: an image or a link the person adds to their message (G1) ----
 
 export const MAX_ATTACHMENTS = 4;
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/** Same as the upload route's cap (app/api/social-hub/actions/revision-attachment/handler.ts): under Vercel's 4.5 MB body limit. */
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 /** The link as it will be sent (a bare "example.com/a" gets https), or null when it isn't a web address. */
 export function normalizeLink(raw: string): string | null {
@@ -578,7 +629,7 @@ export function linkProblem(raw: string, have: readonly Attachment[]): string | 
 export function imageProblem(file: { type: string; size: number }, have: readonly Attachment[]): string | null {
   if (have.length >= MAX_ATTACHMENTS) return `You can add up to ${MAX_ATTACHMENTS} things to one message.`;
   if (!file.type.startsWith('image/')) return 'Only pictures can be added. Paste a link for anything else.';
-  if (file.size > MAX_IMAGE_BYTES) return 'That picture is over 10 MB. Try a smaller one.';
+  if (file.size > MAX_IMAGE_BYTES) return 'That picture is over 4 MB. Try a smaller one, or a screenshot of it.';
   return null;
 }
 

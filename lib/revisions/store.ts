@@ -119,18 +119,21 @@ export async function changesOf(q: Query, messageId: string): Promise<RevisionRo
  * Which rows a worker claims: `only` one vertical, or every vertical but the `exclude` one. Explainer
  * revisions run in helios-explainers (only: 'explainers'); the social worker claims the rest.
  */
-export type ClaimFilter = { only?: Vertical; exclude?: Vertical };
+export type ClaimFilter = { only?: Vertical; exclude?: Vertical | Vertical[] };
+
+/** The verticals a filter leaves out, as the text[] the claim SQL compares against (null: none). */
+const excludeList = (x: Vertical | Vertical[] | undefined): string[] | null => (x === undefined ? null : Array.isArray(x) ? x : [x]);
 
 /** Oldest `requested` row (within `filter`) -> `running`, exactly once (single UPDATE, row-locked, SKIP LOCKED). */
 export async function claimNextRequested(q: Query, filter: ClaimFilter = {}): Promise<RevisionRow | null> {
   const { rows } = await q(
     `UPDATE revisions.requests SET status = 'running', started_at = now()
       WHERE id = (SELECT id FROM revisions.requests WHERE status = 'requested'
-                     AND ($1::text IS NULL OR vertical = $1) AND ($2::text IS NULL OR vertical <> $2)
+                     AND ($1::text IS NULL OR vertical = $1) AND ($2::text[] IS NULL OR vertical <> ALL($2::text[]))
                    ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
         AND status = 'requested'
       RETURNING *`,
-    [filter.only ?? null, filter.exclude ?? null],
+    [filter.only ?? null, excludeList(filter.exclude)],
   );
   return rows[0] ? toRow(rows[0]) : null;
 }
@@ -159,10 +162,10 @@ export async function failStaleRunning(
   const { rows } = await q(
     `UPDATE revisions.requests SET status = 'failed', finished_at = now(), note = $3
       WHERE status = 'running'
-        AND ($1::text IS NULL OR vertical = $1) AND ($2::text IS NULL OR vertical <> $2)
+        AND ($1::text IS NULL OR vertical = $1) AND ($2::text[] IS NULL OR vertical <> ALL($2::text[]))
         AND ($4::double precision IS NULL OR started_at IS NULL OR started_at < now() - make_interval(secs => $4::double precision))
       RETURNING id`,
-    [o.filter?.only ?? null, o.filter?.exclude ?? null, note, o.olderThanMs !== undefined ? o.olderThanMs / 1000 : null],
+    [o.filter?.only ?? null, excludeList(o.filter?.exclude), note, o.olderThanMs !== undefined ? o.olderThanMs / 1000 : null],
   );
   return rows.map((r) => String(r.id));
 }
@@ -412,9 +415,10 @@ export async function markWaitingOk(q: Query, id: string, a: { estimateUsd: numb
 
 /** A person's OK: waiting_ok -> requested with ok_usd = the estimate; the worker resumes it. False when it was not waiting. */
 export async function okWaiting(q: Query, id: string, by: string, note: string): Promise<boolean> {
+  // Not while its Undo waits for the worker (undone_by set, undone_at not yet): the OK would resume what is being undone.
   const { rows } = await q(
     `UPDATE revisions.requests SET status = 'requested', ok_usd = estimate_usd, ok_by = $2, note = $3, finished_at = NULL
-      WHERE id = $1 AND status = 'waiting_ok' RETURNING id`,
+      WHERE id = $1 AND status = 'waiting_ok' AND undone_by IS NULL RETURNING id`,
     [id, by, note],
   );
   return rows.length > 0;
@@ -451,7 +455,7 @@ export async function markMessageUndone(q: Query, id: string, by: string): Promi
   const { rows } = await q(
     `UPDATE revisions.requests r SET status = 'undone', undone_at = now(), undone_by = $2
        FROM (SELECT id, status FROM revisions.requests WHERE id = $1 FOR UPDATE) old
-      WHERE r.id = old.id AND old.status = ANY($3::text[]) AND r.snapshot IS NOT NULL
+      WHERE r.id = old.id AND old.status = ANY($3::text[]) AND r.snapshot IS NOT NULL AND r.undone_by IS NULL
       RETURNING old.status AS prior`,
     [id, by, MESSAGE_UNDOABLE],
   );
@@ -481,4 +485,44 @@ export async function laterChangedMessage(q: Query, message: RevisionRow): Promi
     [message.itemId, message.id, message.createdAt],
   );
   return rows[0] ? toRow(rows[0]) : null;
+}
+
+// ---- Undo on the worker (explainers, AI Drama: the restore needs the worker's disk) ----
+// No new status: a requested Undo is `undone_by` set while `undone_at` is still null and the status is
+// what it was. The worker that claims the type sets undone_at (status `undone`) when it starts the restore,
+// and on failure puts the status back, clears both and adds why to the note.
+
+/** Asks the type's worker to Undo a kit message. False when it can't be undone now (or an Undo is already asked). */
+export async function requestMessageUndo(q: Query, id: string, by: string): Promise<boolean> {
+  const { rows } = await q(
+    `UPDATE revisions.requests SET undone_by = $2
+      WHERE id = $1 AND kind = 'message' AND status = ANY($3::text[]) AND snapshot IS NOT NULL AND undone_by IS NULL AND undone_at IS NULL
+      RETURNING id`,
+    [id, by, MESSAGE_UNDOABLE],
+  );
+  return rows.length > 0;
+}
+
+/** The oldest asked-for Undo (within `filter`) -> `undone`, exactly once. Returns the row and the status it had. */
+export async function claimPendingUndo(q: Query, filter: ClaimFilter = {}): Promise<{ row: RevisionRow; prior: RevisionRow['status'] } | null> {
+  const { rows } = await q(
+    `UPDATE revisions.requests r SET status = 'undone', undone_at = now()
+       FROM (SELECT id, status FROM revisions.requests
+              WHERE kind = 'message' AND undone_by IS NOT NULL AND undone_at IS NULL AND snapshot IS NOT NULL
+                AND status = ANY($3::text[])
+                AND ($1::text IS NULL OR vertical = $1) AND ($2::text[] IS NULL OR vertical <> ALL($2::text[]))
+              ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) old
+      WHERE r.id = old.id
+      RETURNING r.*, old.status AS prior`,
+    [filter.only ?? null, excludeList(filter.exclude), MESSAGE_UNDOABLE],
+  );
+  return rows[0] ? { row: toRow(rows[0]), prior: rows[0].prior as RevisionRow['status'] } : null;
+}
+
+/** A worker Undo that did not happen: the message is put back as it was, with `note` (it says why). */
+export async function releasePendingUndo(q: Query, id: string, prior: RevisionRow['status'], note: string): Promise<void> {
+  await q(
+    `UPDATE revisions.requests SET status = $2, undone_at = NULL, undone_by = NULL, note = $3 WHERE id = $1 AND status = 'undone'`,
+    [id, prior, note],
+  );
 }

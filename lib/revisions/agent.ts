@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type Anthropic from '@anthropic-ai/sdk';
+import sharp from 'sharp';
 
 import { cachedSystemText, withConversationCache } from '@/lib/anthropic-cache';
 import type { Query } from '@/lib/social/store/pg';
@@ -65,6 +66,18 @@ const FACT_STEPS: readonly string[] = ['write', 'swap_item'];
  * the $2 line, it waits for the person's OK; once they OK that much, the same plan prices the same and goes on.
  */
 export const UNPRICED_STEP_USD = 10;
+/**
+ * A paid step runs without a new OK while the message's total spend plus the step's estimate stays within the
+ * allowance plus this much: room for the agent's own turns between `cost` and the step (cents each), so a plan
+ * that was priced under the line doesn't pause on its own conversation. After an OK, `cost` gets the same room.
+ */
+export const STEP_SLACK_USD = 0.25;
+/** Images sent to the model: long edge at most this (the API's own working size), re-encoded as JPEG. */
+export const IMAGE_LONG_EDGE = 1568;
+/** An image sharp can't read is sent as is only up to this size (its base64 stays under the API's 5 MB per image). */
+const RAW_IMAGE_MAX_BYTES = 3_700_000;
+/** What an image older than the latest render or view becomes in the conversation (keeps requests under the API's limits). */
+export const OLD_IMAGE_NOTE = '[an earlier image was here; view or render again to see the post as it is now]';
 const MAX_NUDGES = 2;
 const MAX_IMAGES = 8;
 const AGENT_MAX_TOKENS = 4000;
@@ -114,6 +127,11 @@ export type AgentDeps = {
   log?: (message: string, fields?: Record<string, unknown>) => void;
   /** Reads a local render image (tests stub it). */
   readFile?: (p: string) => Buffer;
+  /**
+   * A fresh link for an uploaded image attachment whose signed link may have run out (it lasts 14 days; an OK
+   * can take longer). Null leaves the link as it is. Default: re-signs links into the hub's photo bank.
+   */
+  resignAttachment?: (url: string) => Promise<string | null>;
 };
 
 // ---- Prompts ----
@@ -292,7 +310,25 @@ const refuse = (note: string): Out => textOut(false, note);
 
 const MEDIA: Record<string, Anthropic.Base64ImageSource['media_type']> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 
-function imageBlocks(run: Run, paths: readonly string[]): Anthropic.ImageBlockParam[] {
+/**
+ * An image the way the model gets it: long edge at most IMAGE_LONG_EDGE, JPEG. A full-size render sent as is
+ * can pass the API's 5 MB per image and, kept turn after turn, the 32 MB request limit (A5).
+ */
+export async function imageForApi(buf: Buffer, mediaType: Anthropic.Base64ImageSource['media_type']): Promise<{ data: string; media_type: Anthropic.Base64ImageSource['media_type'] } | null> {
+  try {
+    const out = await sharp(buf)
+      .rotate()
+      .resize({ width: IMAGE_LONG_EDGE, height: IMAGE_LONG_EDGE, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    return { data: out.toString('base64'), media_type: 'image/jpeg' };
+  } catch {
+    return buf.length <= RAW_IMAGE_MAX_BYTES ? { data: buf.toString('base64'), media_type: mediaType } : null;
+  }
+}
+
+async function imageBlocks(run: Run, paths: readonly string[]): Promise<Anthropic.ImageBlockParam[]> {
   const read = run.deps.readFile ?? ((p: string) => fs.readFileSync(p));
   const out: Anthropic.ImageBlockParam[] = [];
   for (const p of paths.slice(0, MAX_IMAGES)) {
@@ -302,13 +338,47 @@ function imageBlocks(run: Run, paths: readonly string[]): Anthropic.ImageBlockPa
     }
     const mediaType = MEDIA[path.extname(p).toLowerCase()];
     if (!mediaType) continue;
+    let buf: Buffer;
     try {
-      out.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data: read(p).toString('base64') } });
+      buf = read(p);
     } catch {
-      // A missing render file is left out; the text says how many images there are.
+      continue; // A missing render file is left out; the text says how many images there are.
     }
+    const img = await imageForApi(buf, mediaType);
+    if (img) out.push({ type: 'image', source: { type: 'base64', ...img } });
   }
   return out;
+}
+
+const isImageBlock = (b: unknown) => isObj(b) && b.type === 'image';
+const resultHasImage = (b: unknown) => isObj(b) && b.type === 'tool_result' && Array.isArray(b.content) && b.content.some(isImageBlock);
+
+/**
+ * Only the latest render or view stays as images: every image in an earlier tool result becomes a short note,
+ * so a long run never grows past the API's request size or image count (A5). The person's attachments (the
+ * first message, not tool results) stay. Changes `messages` in place, so later turns share the same prefix.
+ */
+export function pruneOldImages(messages: Anthropic.MessageParam[]): void {
+  let last = -1;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const c = messages[i]!.content;
+    if (Array.isArray(c) && c.some(resultHasImage)) {
+      last = i;
+      break;
+    }
+  }
+  for (let i = 0; i < last; i += 1) {
+    const m = messages[i]!;
+    if (!Array.isArray(m.content) || !m.content.some(resultHasImage)) continue;
+    messages[i] = {
+      ...m,
+      content: m.content.map((b) =>
+        resultHasImage(b)
+          ? { ...(b as Anthropic.ToolResultBlockParam), content: ((b as Anthropic.ToolResultBlockParam).content as unknown[]).map((c) => (isImageBlock(c) ? { type: 'text', text: OLD_IMAGE_NOTE } : c)) }
+          : b,
+      ) as typeof m.content,
+    };
+  }
 }
 
 /** The conversation as kept on the row: inline (base64) images are dropped, links kept. */
@@ -341,7 +411,7 @@ async function firstMessage(run: Run): Promise<Anthropic.MessageParam> {
     lines.push('', 'Attached to this message (pass an image\'s id to find as attachment_id, or a link as url):');
     for (const a of atts) lines.push(`- ${a.kind} ${a.id}${a.name ? ` "${a.name}"` : ''}: ${a.url}`);
   }
-  const images = imageBlocks(run, atts.filter((a: Attachment) => a.kind === 'image' && /^https?:\/\//i.test(a.url)).map((a) => a.url));
+  const images = await imageBlocks(run, atts.filter((a: Attachment) => a.kind === 'image' && /^https?:\/\//i.test(a.url)).map((a) => a.url));
   return { role: 'user', content: [...images, { type: 'text', text: lines.join('\n') }] };
 }
 
@@ -380,7 +450,7 @@ async function readGuide(run: Run, args: Record<string, unknown>): Promise<Out> 
 async function viewTool(run: Run, args: Record<string, unknown>): Promise<Out> {
   const at = typeof args.at_ms === 'number' ? args.at_ms : undefined;
   const paths = await run.kit.view(run.ctx, targetOf(args.target), at);
-  const imgs = imageBlocks(run, paths);
+  const imgs = await imageBlocks(run, paths);
   return { ok: true, summary: `${paths.length} image(s)`, content: [...imgs, { type: 'text', text: `${paths.length} image(s) of the current render.` }] };
 }
 
@@ -401,7 +471,7 @@ async function renderTool(run: Run): Promise<Out> {
   state.renderedAfterChange = true;
   state.lookAfterRender = false;
   await reload(run);
-  const imgs = imageBlocks(run, out.images);
+  const imgs = await imageBlocks(run, out.images);
   return {
     ok: true,
     summary: `rendered ${out.files.length} file(s)`,
@@ -440,7 +510,7 @@ async function lookTool(run: Run, args: Record<string, unknown>): Promise<Out> {
   const { state } = run;
   if (!isStr(args.against)) return refuse('Say what the render should now show (against).');
   if (!state.renderImages.length) return refuse('Render first: look compares the latest render.');
-  const imgs = imageBlocks(run, state.renderImages);
+  const imgs = await imageBlocks(run, state.renderImages);
   const res = await run.deps.client({
     model: AGENT_MODEL,
     max_tokens: LOOK_MAX_TOKENS,
@@ -475,6 +545,9 @@ function estimateOf(run: Run, tool: string, args: unknown): { usd: number; unkno
   }
 }
 
+/** What `cost` holds spent + plan to: the allowance, with the step slack once the person has OK'd (a resumed plan prices the same and goes on). */
+const costLimitOf = (run: Run) => run.allowanceUsd + (run.row.okUsd != null ? STEP_SLACK_USD : 0);
+
 function costTool(run: Run, args: Record<string, unknown>): Out {
   if (!Array.isArray(args.steps)) return refuse('steps must be a list of { tool, args }.');
   let total = 0;
@@ -487,11 +560,14 @@ function costTool(run: Run, args: Record<string, unknown>): Out {
   }
   total = round6(total);
   run.state.costCalled = true;
-  if (total > run.allowanceUsd + 1e-9) {
-    const note = `About ${usd(total)}, over the ${usd(run.allowanceUsd)} line: the message pauses here for the person's OK. Changes already made stay.`;
-    return { ...textOut(true, note, { usd: total, lines, waiting_for_ok: true }), stop: { kind: 'wait', estimateUsd: total } };
+  // A2: the line holds the message's whole spend, so what was already spent counts too.
+  const spent = run.state.spentUsd;
+  const all = round6(spent + total);
+  if (all > costLimitOf(run) + 1e-9) {
+    const note = `About ${usd(total)} more, ${usd(all)} in all with the ${usd(spent)} spent so far: over the ${usd(run.allowanceUsd)} line, so the message pauses here for the person's OK. Changes already made stay.`;
+    return { ...textOut(true, note, { usd: total, spent_usd: round6(spent), total_usd: all, lines, waiting_for_ok: true }), stop: { kind: 'wait', estimateUsd: all } };
   }
-  return textOut(true, `about ${usd(total)}`, { usd: total, lines });
+  return textOut(true, `about ${usd(total)}`, { usd: total, spent_usd: round6(spent), lines });
 }
 
 function askTool(run: Run, args: Record<string, unknown>): Out {
@@ -522,8 +598,15 @@ function reportTool(run: Run, args: Record<string, unknown>): Out {
   if (!state.typeChecksAfterChange) missing.push('type_checks after the last change');
   else if (state.typeChecksHard.length) missing.push(`fixing the hard type_checks items (${state.typeChecksHard.join('; ')})`);
   if (!state.lookAfterRender) missing.push('look at the latest render');
-  if (missing.length) return refuse(`report refused: still needs ${missing.join(', ')}.`);
   if (!changes.length) return refuse('Changes were made, so report each one.');
+  if (missing.length) {
+    // A1: after the extra round only report is allowed, so refusing it here would loop to the call cap (and
+    // spend). It goes through, and what is still open is said in the finish note as still missing.
+    if (state.lookMisses < 2) return refuse(`report refused: still needs ${missing.join(', ')}.`);
+    const open = state.typeChecksAfterChange && state.typeChecksHard.length ? state.typeChecksHard : [];
+    const unchecked = missing.filter((m) => !m.startsWith('fixing the hard'));
+    for (const m of [...open, ...unchecked.map((u) => `not done: ${u}`)]) if (!state.lastMisses.includes(m)) state.lastMisses.push(m);
+  }
   return { ...textOut(true, `reported ${changes.length} change(s)`), stop: { kind: 'report', changes } };
 }
 
@@ -533,6 +616,37 @@ async function unscheduleSafe(run: Run): Promise<{ ok: boolean; note: string }> 
   } catch (e) {
     return { ok: false, note: errText(e) };
   }
+}
+
+/**
+ * A3: right before a changing tool, the post's status as it is now. Approved or scheduled (it may have been
+ * approved while the message waited for an OK) goes back to review first, so it never goes out half-revised; a
+ * post that went out or was rejected meanwhile stops the message.
+ */
+async function guardStatus(run: Run): Promise<Out | null> {
+  const now = await reload(run);
+  if (!now) return { ...refuse('post gone'), stop: { kind: 'fatal', note: `The post disappeared while the revision ran, so nothing more was changed.` } };
+  if (LOCKED.includes(now.status)) return { ...refuse(`post ${now.status}`), stop: { kind: 'fatal', note: `The post became ${now.status} while the revision ran, so nothing more was changed.` } };
+  if (SEND_BACK.includes(now.status)) {
+    const back = await unscheduleSafe(run);
+    if (!back.ok) return { ...refuse('not sent back'), stop: { kind: 'fatal', note: `The post could not be sent back to review (${back.note}), so nothing more was changed.` } };
+    run.state.sentBack = true;
+    await reload(run);
+  }
+  return null;
+}
+
+/** Puts the post back to `pre` after a step failed part-way; a failed put-back stops the message (the post may be half-changed). */
+async function undoStep(run: Run, pre: Snapshot | null, why: string): Promise<Out> {
+  if (pre) {
+    try {
+      await run.kit.restore(run.deps.q, run.row.refs, pre);
+      await reload(run);
+    } catch (e) {
+      return { ...refuse(`failed: ${why}`), stop: { kind: 'fatal', note: `A step failed (${why}) and could not be undone (${errText(e)}).` } };
+    }
+  }
+  return textOut(false, `failed: ${why}`, { ok: false, error: 'failed', note: `${why}. Nothing from this step was kept.` });
 }
 
 /** A Change or Make tool, or browse: the kit's code, with the snapshot, paid-step and fact rules around it. */
@@ -546,25 +660,28 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   } catch (e) {
     return textOut(false, 'bad args', { ok: false, error: 'bad_args', note: errText(e) });
   }
+  if (!Number.isFinite(est) || est < 0) est = 0;
   if (est > 0 && !state.costCalled) return refuse(`${name} costs money: call cost with the planned paid steps first.`);
+  if (est > 0) {
+    // A2: every paid step is held to the allowance, not only the plan `cost` priced.
+    const stepUsd = est + (FACT_STEPS.includes(name) ? FACT_CHECK_ESTIMATE_USD : 0);
+    const all = round6(state.spentUsd + stepUsd);
+    if (all > run.allowanceUsd + STEP_SLACK_USD + 1e-9) {
+      const note = `Not run: ${name} costs about ${usd(stepUsd)}, ${usd(all)} in all with what was spent, over the ${usd(run.allowanceUsd)} allowed. The message pauses here for the person's OK; call it again after.`;
+      return { ...textOut(false, `waiting for an OK: ${usd(all)}`, { ok: false, error: 'waiting_for_ok', note }), stop: { kind: 'wait', estimateUsd: all } };
+    }
+  }
 
   const changing = (CHANGING_TOOLS as readonly string[]).includes(name);
   let pre: Snapshot | null = null;
   if (changing) {
+    const blocked = await guardStatus(run);
+    if (blocked) return blocked;
+    pre = await kit.snapshot(deps.q, run.row.refs);
     if (!state.snapshotTaken) {
-      // Back to review before the first change, so a scheduled post never goes out half-revised.
-      if (SEND_BACK.includes(run.ctx.post.status)) {
-        const back = await unscheduleSafe(run);
-        if (!back.ok) return { ...refuse('not sent back'), stop: { kind: 'fatal', note: `The post could not be sent back to review (${back.note}), so nothing was changed.` } };
-        state.sentBack = true;
-        await reload(run);
-      }
-      pre = await kit.snapshot(deps.q, run.row.refs);
       await saveSnapshot(deps.q, run.row.id, pre);
       run.snapshot = pre;
       state.snapshotTaken = true;
-    } else {
-      pre = await kit.snapshot(deps.q, run.row.refs);
     }
   }
 
@@ -573,11 +690,7 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   try {
     res = await impl.run(run.ctx, args);
   } catch (e) {
-    if (pre) {
-      await kit.restore(deps.q, run.row.refs, pre);
-      await reload(run);
-    }
-    return textOut(false, `failed: ${errText(e)}`, { ok: false, error: 'failed', note: `${errText(e)}. Nothing from this step was kept.` });
+    return undoStep(run, pre, errText(e));
   }
   // A kit may meter through ctx.meter, return spentUsd, or both: count the larger, never twice.
   const metered = state.spentUsd - spentBefore;
@@ -588,22 +701,25 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
     return textOut(true, res.summary, { ok: true, summary: res.summary, data: res.data });
   }
 
-  await reload(run);
-  if (res.factsChanged) {
-    const fc = await kit.factCheck(run.ctx, res.touched.map((t) => ({ element: t.element })));
-    if (fc.hard.length) {
-      await kit.restore(deps.q, run.row.refs, pre!);
-      await reload(run);
-      let again = false;
-      for (const t of res.touched) {
-        state.factRollbacks[t.element] = (state.factRollbacks[t.element] ?? 0) + 1;
-        if (state.factRollbacks[t.element]! > 1) again = true;
-      }
-      const next = again
-        ? 'This is the second time: leave it as it was and say so in the report.'
-        : 'You may try one other way.';
-      return textOut(false, `rolled back: ${fc.hard.join('; ')}`, { ok: false, error: 'fact_check_failed', rolled_back: true, hard: fc.hard, note: `The fact check failed, so this change was undone. ${next}` });
+  let factHard: string[] = [];
+  try {
+    await reload(run);
+    if (res.factsChanged) factHard = (await kit.factCheck(run.ctx, res.touched.map((t) => ({ element: t.element })))).hard;
+  } catch (e) {
+    return undoStep(run, pre, `checking the change failed: ${errText(e)}`);
+  }
+  if (factHard.length) {
+    const back = await undoStep(run, pre, 'fact check failed');
+    if (back.stop) return back;
+    let again = false;
+    for (const t of res.touched) {
+      state.factRollbacks[t.element] = (state.factRollbacks[t.element] ?? 0) + 1;
+      if (state.factRollbacks[t.element]! > 1) again = true;
     }
+    const next = again
+      ? 'This is the second time: leave it as it was and say so in the report.'
+      : 'You may try one other way.';
+    return textOut(false, `rolled back: ${factHard.join('; ')}`, { ok: false, error: 'fact_check_failed', rolled_back: true, hard: factHard, note: `The fact check failed, so this change was undone. ${next}` });
   }
   state.changed = true;
   state.renderedAfterChange = false;
@@ -647,6 +763,24 @@ async function dispatch(run: Run, name: string, input: unknown): Promise<Out> {
 }
 
 // ---- The loop ----
+
+type CacheSplit = { cache_creation?: { ephemeral_5m_input_tokens?: number | null; ephemeral_1h_input_tokens?: number | null } | null };
+
+/**
+ * A8: an agent turn's price. Its cache writes are mostly the conversation's 5-minute breakpoint (1.25x), with the
+ * tools and guide written at the 1-hour rate (2x) about once an hour; the API's split prices each at its own rate.
+ * Without the split, every write counts at the 1-hour rate (never under).
+ */
+export function priceAgentCall(usage: CompleteUsage): number {
+  const u = usage as Anthropic.Message['usage'] & CacheSplit;
+  const split = u.cache_creation;
+  if (!split) return priceCall(AGENT_MODEL, u).usd;
+  const w5m = Math.max(0, split.ephemeral_5m_input_tokens ?? 0);
+  const w1h = Math.max(0, split.ephemeral_1h_input_tokens ?? (u.cache_creation_input_tokens ?? 0) - w5m);
+  const main = priceCall(AGENT_MODEL, { ...u, cache_creation_input_tokens: w1h }, '1h').usd;
+  const short = priceCall(AGENT_MODEL, { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: w5m } as Anthropic.Message['usage'], '5m').usd;
+  return main + short;
+}
 
 const toParams = (content: AgentBlock[]): Anthropic.ContentBlockParam[] =>
   content.map((b) => (b.type === 'text' ? { type: 'text', text: b.text } : { type: 'tool_use', id: b.id, name: b.name, input: b.input }));
@@ -726,6 +860,53 @@ async function pauseForOk(run: Run, estimateUsd: number, why: string) {
   run.deps.log?.('revision_agent_waiting_ok', { id: run.row.id, estimateUsd: est });
 }
 
+/** How long a re-signed attachment link lasts (as the upload's own link, app/api/.../revision-attachment). */
+const ATTACHMENT_LINK_SECONDS = 14 * 24 * 60 * 60;
+const SIGNED_PHOTO_BANK = /\/storage\/v1\/object\/sign\/photo-bank\/([^?#]+)/;
+
+/** The default re-sign: an image uploaded in the box lives in the private photo bank under revision-attachments/. */
+async function resignPhotoBank(url: string): Promise<string | null> {
+  const m = SIGNED_PHOTO_BANK.exec(url);
+  if (!m) return null;
+  const objectPath = m[1]!.split('/').map(decodeURIComponent).join('/');
+  if (!objectPath.startsWith('revision-attachments/')) return null;
+  const [{ mediaBucket }, { PHOTO_BANK_BUCKET }] = await Promise.all([import('@/lib/media-bucket'), import('@/lib/media-library/types')]);
+  return mediaBucket(PHOTO_BANK_BUCKET).sign(objectPath, ATTACHMENT_LINK_SECONDS);
+}
+
+/**
+ * A7: on a resume after an OK, the image attachments get fresh links (a signed link lasts 14 days; an OK can
+ * come later), in the kit's ctx and in the kept conversation. A link that can't be re-signed stays as it was.
+ */
+async function refreshAttachmentLinks(run: Run): Promise<void> {
+  const resign = run.deps.resignAttachment ?? resignPhotoBank;
+  const swaps = new Map<string, string>();
+  for (const a of run.ctx.attachments) {
+    if (a.kind !== 'image' || swaps.has(a.url)) continue;
+    try {
+      const fresh = await resign(a.url);
+      if (fresh && fresh !== a.url) swaps.set(a.url, fresh);
+    } catch (e) {
+      run.deps.log?.('revision_agent_resign_failed', { id: run.row.id, error: errText(e) });
+    }
+  }
+  if (!swaps.size) return;
+  const swapText = (t: string) => {
+    let out = t;
+    for (const [from, to] of swaps) out = out.split(from).join(to);
+    return out;
+  };
+  const walk = (b: unknown): unknown => {
+    if (!isObj(b)) return b;
+    if (b.type === 'text' && typeof b.text === 'string') return { ...b, text: swapText(b.text) };
+    if (b.type === 'image' && isObj(b.source) && b.source.type === 'url' && typeof b.source.url === 'string') return { ...b, source: { ...b.source, url: swaps.get(b.source.url) ?? b.source.url } };
+    if (b.type === 'tool_result' && Array.isArray(b.content)) return { ...b, content: b.content.map(walk) };
+    return b;
+  };
+  run.ctx.attachments = run.ctx.attachments.map((a) => (swaps.has(a.url) ? { ...a, url: swaps.get(a.url)! } : a));
+  run.messages = run.messages.map((m) => (typeof m.content === 'string' ? m : { ...m, content: m.content.map(walk) as typeof m.content }));
+}
+
 /**
  * Runs one box message on a type with a kit. `row` is claimed (`running`). A row with a saved plan is a
  * resume after an OK: the conversation carries on from where it paused. Never leaves the row `running`.
@@ -757,6 +938,7 @@ export async function runAgentMessage(deps: AgentDeps, row: RevisionRow): Promis
 
     if (!plan) run.messages.push(await firstMessage(run));
     else {
+      await refreshAttachmentLinks(run);
       const last = run.messages[run.messages.length - 1];
       const ok = { type: 'text' as const, text: `The person OK'd spending up to ${usd(row.okUsd ?? run.allowanceUsd)}. Carry on from where you stopped.` };
       if (last && last.role === 'user' && Array.isArray(last.content)) last.content = [...last.content, ok];
@@ -779,8 +961,19 @@ async function loop(run: Run): Promise<void> {
   const tools = buildTools();
   const system = systemFor(kit);
   for (;;) {
-    const res = await deps.client({ model: AGENT_MODEL, max_tokens: AGENT_MAX_TOKENS, tools, system, messages: withConversationCache(run.messages) });
-    run.ctx.meter.spend(priceCall(AGENT_MODEL, res.usage as Anthropic.Message['usage']).usd);
+    pruneOldImages(run.messages);
+    let res: AgentResponse;
+    try {
+      res = await deps.client({ model: AGENT_MODEL, max_tokens: AGENT_MAX_TOKENS, tools, system, messages: withConversationCache(run.messages) });
+    } catch (e) {
+      // A4: the editor itself can't be reached (after the SDK's own retries). Work that was rendered and checked
+      // stays (Undo puts it back); a change not yet rendered is put back, so the post is never left half-made.
+      deps.log?.('revision_agent_client_failed', { id: run.row.id, error: errText(e) });
+      const why = `The editor could not be reached (${errText(e)}).`;
+      if (!state.changed || state.renderedAfterChange) return fail(run, `${why}${state.changed ? ' What was changed so far is on the post; Undo puts it back.' : ' Nothing was changed.'}`);
+      return fail(run, `${why}${await putBack(run)}`);
+    }
+    run.ctx.meter.spend(priceAgentCall(res.usage));
     run.messages.push({ role: 'assistant', content: toParams(res.content) });
     const uses = res.content.filter((b): b is Extract<AgentBlock, { type: 'tool_use' }> => b.type === 'tool_use');
 
@@ -811,7 +1004,14 @@ async function loop(run: Run): Promise<void> {
       state.toolCalls += 1;
       const seq = state.toolCalls;
       const before = state.spentUsd;
-      const out = await dispatch(run, u.name, u.input);
+      let out: Out;
+      try {
+        out = await dispatch(run, u.name, u.input);
+      } catch (e) {
+        // A4: one tool's error is that tool's result, not the end of the message (and its paid work).
+        deps.log?.('revision_agent_tool_error', { id: run.row.id, tool: u.name, error: errText(e) });
+        out = textOut(false, `failed: ${errText(e)}`, { ok: false, error: 'failed', note: `${u.name} failed: ${errText(e)}. Try another way, or say in the report what could not be done.` });
+      }
       await logToolCall(deps.q, { messageId: run.row.id, seq, tool: u.name, args: u.input ?? {}, ok: out.ok, summary: out.summary, spendUsd: round6(state.spentUsd - before) });
       results.push({ type: 'tool_result', tool_use_id: u.id, content: out.content, ...(out.ok ? {} : { is_error: true }) });
       if (out.stop) stop = out.stop;
@@ -827,7 +1027,7 @@ async function loop(run: Run): Promise<void> {
       case 'report':
         return finishReport(run, stop.changes);
       case 'wait':
-        return pauseForOk(run, stop.estimateUsd, `Waiting for an OK: the rest of this change would cost about ${usd(stop.estimateUsd)}, over the ${usd(run.allowanceUsd)} line. Changes made so far stay.`);
+        return pauseForOk(run, stop.estimateUsd, `Waiting for an OK: this change would come to about ${usd(stop.estimateUsd)} in all, over the ${usd(run.allowanceUsd)} line. Changes made so far stay.`);
       case 'overrun': {
         const est = state.spentUsd + OVERRUN_USD;
         return pauseForOk(run, est, `Paused: this change has spent ${usd(state.spentUsd)}, more than ${usd(OVERRUN_USD)} past the ${usd(run.allowanceUsd)} allowed. OK it to allow up to ${usd(est)}. Changes made so far stay.`);

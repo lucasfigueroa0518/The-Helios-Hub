@@ -65,6 +65,34 @@ export function parseAttachments(v: unknown): Attachment[] | null {
   return out;
 }
 
+const BUSY_NOTE: Record<string, string> = {
+  requested: 'Another change to this post is still being made. Wait for it to finish, then send this one.',
+  running: 'Another change to this post is still being made. Wait for it to finish, then send this one.',
+  undo_requested: 'An Undo on this post is still running. Wait for it to finish, then send this one.',
+  waiting_ok: 'Another change to this post is waiting for an OK on its cost. OK it or Undo it first.',
+  asking: 'A change to this post is waiting on your answer to its question. Answer it first.',
+};
+
+/**
+ * The status of a message on this post that is still in flight, or null: queued or running (or an Undo that runs
+ * on the worker), waiting for an OK, or a kit message that ran and ended on an open question (an answered
+ * question has a reply row; `parentId` is the question being answered now, so it doesn't count).
+ */
+export async function busyMessage(q: Query, itemId: string, parentId: string | null): Promise<string | null> {
+  const { rows } = await q(
+    `SELECT CASE WHEN r.undone_by IS NOT NULL AND r.undone_at IS NULL THEN 'undo_requested' ELSE r.status END AS status
+       FROM revisions.requests r
+      WHERE r.item_id = $1 AND r.kind = 'message' AND ($2::uuid IS NULL OR r.id <> $2::uuid)
+        AND (r.status IN ('requested', 'running', 'waiting_ok')
+             OR (r.undone_by IS NOT NULL AND r.undone_at IS NULL)
+             OR (r.status = 'asking' AND r.plan ? 'agent'
+                 AND NOT EXISTS (SELECT 1 FROM revisions.requests c WHERE c.parent_id = r.id)))
+      ORDER BY r.created_at DESC LIMIT 1`,
+    [itemId, parentId],
+  );
+  return rows.length ? String((rows[0] as { status: unknown }).status) : null;
+}
+
 /** The revision verbs, plus `okRevision` (revisions that do anything: OK a message waiting on its estimate). */
 export type RevisionVerbs = Pick<ContentActions, 'revise' | 'undoRevision' | 'continueRevision' | 'revisions'> & { okRevision: ActionFn };
 
@@ -111,6 +139,9 @@ export function reviseVerbs(deps: ReviseDeps): RevisionVerbs {
         const { rows } = await q(`SELECT 1 FROM revisions.requests WHERE parent_id = $1 LIMIT 1`, [parent.id]);
         if (rows.length) return { ok: false, note: 'That question was already answered.', status: 409 };
       }
+      // A6: one message at a time per post, here and not only in the box, so two paid runs never edit the same post.
+      const busy = await busyMessage(q, itemId, input?.parentId ?? null);
+      if (busy) return { ok: false, note: BUSY_NOTE[busy] ?? BUSY_NOTE.running!, status: 409 };
       await createRequest(q, { vertical: deps.vertical, refs: t, itemId, by, instruction, parentId: input?.parentId ?? null, kind: 'message', attachments });
       return { ok: true, note: 'Revising…' };
     },

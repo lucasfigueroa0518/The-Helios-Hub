@@ -62,3 +62,17 @@ test('revision-attachment takes a link, refuses non-images and plain http, and i
   const off = attachEnv(false);
   assert.equal((await off.handler(new Request('http://hub.test/x', { method: 'POST', body: '{}' }))).status, 404);
 });
+
+test('A7: revision-attachment refuses an image over 4 MB with a JSON note (under Vercel\'s 4.5 MB body limit); the box checks the same size', async () => {
+  const { MAX_IMAGE_BYTES } = await import('@/app/api/social-hub/actions/revision-attachment/handler');
+  const box = await import('@/lib/revisions/box-state');
+  assert.equal(MAX_IMAGE_BYTES, 4 * 1024 * 1024);
+  assert.equal(box.MAX_IMAGE_BYTES, MAX_IMAGE_BYTES);
+  const { handler, uploads } = attachEnv();
+  const form = new FormData();
+  form.set('file', new File([new Uint8Array(MAX_IMAGE_BYTES + 1)], 'big.png', { type: 'image/png' }));
+  const res = await handler(new Request('http://hub.test/x', { method: 'POST', body: form }));
+  assert.equal(res.status, 400);
+  assert.match(((await res.json()) as { note: string }).note, /over 4 MB/);
+  assert.equal(uploads.length, 0);
+});

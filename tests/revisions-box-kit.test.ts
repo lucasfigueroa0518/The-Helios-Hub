@@ -192,10 +192,11 @@ test('links: bare addresses get https; junk, duplicates and the limit are refuse
   assert.equal(linkProblem('https://b.com', []), null);
 });
 
-test('pictures: only images under 10 MB', () => {
+test('pictures: only images up to 4 MB (under Vercel\'s 4.5 MB body limit)', () => {
   assert.equal(imageProblem({ type: 'image/png', size: 1000 }, []), null);
   assert.match(imageProblem({ type: 'application/pdf', size: 1000 }, [])!, /Only pictures/);
-  assert.match(imageProblem({ type: 'image/png', size: 11 * 1024 * 1024 }, [])!, /10 MB/);
+  assert.equal(imageProblem({ type: 'image/png', size: 4 * 1024 * 1024 }, []), null);
+  assert.match(imageProblem({ type: 'image/png', size: 4 * 1024 * 1024 + 1 }, [])!, /4 MB/);
 });
 
 test('attachmentFrom accepts the bare route answer or one wrapped in `attachment`; rejects anything else', () => {

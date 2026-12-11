@@ -77,10 +77,17 @@ export const liveLfdKitDeps: LfdKitDeps = {
       | { queues?: Record<string, Array<{ key: string; headline: string }>> }
       | undefined;
     const heads = Object.values(run?.queues ?? {}).flat();
+    // One query for every headline (intake.items is ~15k rows and not indexed on headline): newest sighting of each.
+    const hits = new Map<string, { url: string; source_name: string; body: string }>();
+    if (heads.length) {
+      const { rows } = await q(
+        `SELECT DISTINCT ON (headline) headline, url, source_name, body FROM intake.items WHERE headline = ANY($1::text[]) ORDER BY headline, last_seen_at DESC`,
+        [[...new Set(heads.map((h) => h.headline))]],
+      ).catch(() => ({ rows: [] as Array<Record<string, unknown>> }));
+      for (const r of rows as Array<{ headline: string; url: string; source_name: string; body: string }>) hits.set(r.headline, r);
+    }
     for (const h of heads) {
-      const hit = (await q(`SELECT url, source_name, body FROM intake.items WHERE headline = $1 ORDER BY last_seen_at DESC LIMIT 1`, [h.headline]).catch(() => ({ rows: [] }))).rows[0] as
-        | { url: string; source_name: string; body: string }
-        | undefined;
+      const hit = hits.get(h.headline);
       if (hit?.url) out.push({ key: h.key, headline: h.headline, url: hit.url, outlet: hit.source_name, body: hit.body ?? '' });
     }
     const { readOpenSeeds } = await import('@/lib/lfd/seeds');

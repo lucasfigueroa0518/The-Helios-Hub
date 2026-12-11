@@ -23,14 +23,15 @@ async function plan(input: SlideInput, o: { frame?: Reframe; darkenCap: number }
 }
 
 export async function livePlanSlide(input: SlideInput, o: { frame?: Reframe; darkenCap: number }) {
-  const { withBrowser } = await import('@/lib/field-notes/render/render');
+  const { withBrowser } = await import(/* webpackIgnore: true */ '@/lib/field-notes/render/render');
   const layout = await withBrowser((browser) => plan(input, o, browser));
   return { placementFailed: layout.placementFailed, ...(layout.failReason ? { failReason: layout.failReason } : {}) };
 }
 
 export async function liveDrawSlide(input: SlideInput, o: DrawOptions): Promise<DrawnSlide> {
   const [{ withBrowser, renderSlide }, { darkenPhoto }, { OFF_BLACK_HEX }] = await Promise.all([
-    import('@/lib/field-notes/render/render'),
+    // Worker only (tsx): kept out of the web bundle, which forbids react-dom/server (SlideView).
+    import(/* webpackIgnore: true */ '@/lib/field-notes/render/render'),
     import('@/lib/field-notes/render/darken'),
     import('@/lib/field-notes/render/contrast'),
   ]);

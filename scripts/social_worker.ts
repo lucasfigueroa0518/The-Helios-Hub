@@ -425,7 +425,7 @@ async function main(): Promise<void> {
 
   // Targeted Revisions left `running` by the previous process (deploy, OOM, systemd restart) end
   // `failed` with a plain note, never requeued; this worker's rows only (explainers are helios-explainers').
-  await startUpRevisions({ query: async () => query, filter: { exclude: 'explainers' }, log });
+  await startUpRevisions({ query: async () => query, filter: { exclude: ['explainers', 'reel_ai_drama'] }, log });
 
   try {
     let runAt = nextRun();
@@ -759,8 +759,9 @@ async function main(): Promise<void> {
       }
 
       // Targeted Revisions a person queued from the hub (only those rows; never a sweep): interpret, then ask back or run.
-      // Explainer revisions are helios-explainers' (they run a render session in its job folders and memory budget).
-      const revised = await claimAndRunRevisions({ q: query, complete: reviseComplete, agent: reviseAgent, notify: async (m) => log('revision_notice', { message: m }), now: () => new Date(), log, filter: { exclude: 'explainers' } }).catch((error) => {
+      // Explainer revisions are helios-explainers' and AI Drama revisions helios-reel-ai-drama's (they run renders in their
+      // own job folders and memory budgets: helios-social is capped at 4G and a scene render blocks this loop for up to 15 minutes).
+      const revised = await claimAndRunRevisions({ q: query, complete: reviseComplete, agent: reviseAgent, notify: async (m) => log('revision_notice', { message: m }), now: () => new Date(), log, filter: { exclude: ['explainers', 'reel_ai_drama'] } }).catch((error) => {
         // Logged once per distinct error (e.g. before db/revisions_schema.sql is applied), not every poll.
         const text = errorText(error);
         if (text !== lastRevisionsError) log('revisions_claim_failed', { error: text });

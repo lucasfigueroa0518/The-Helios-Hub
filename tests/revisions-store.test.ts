@@ -184,3 +184,19 @@ test('failStaleRunning with olderThanMs fails only rows running longer than that
   assert.equal((await getRequest(q, young))!.status, 'running');
   assert.equal((await getRequest(q, fresh))!.status, 'running');
 });
+
+test('a filter can leave out several verticals at once (the social worker leaves out explainers and AI Drama)', async () => {
+  const { failStaleRunning } = await import('@/lib/revisions/store');
+  const { q, itemId } = await setup();
+  const mk = async (vertical: string) => {
+    const r = await createRequest(q, { vertical: vertical as never, refs: { postId: 'p1' }, itemId, by: 'tommy', instruction: 'x' });
+    await q(`UPDATE revisions.requests SET status = 'running' WHERE id = $1`, [r.id]);
+    return r.id;
+  };
+  const carousel = await mk('carousels');
+  const drama = await mk('reel_ai_drama');
+  const explainer = await mk('explainers');
+  assert.deepEqual(await failStaleRunning(q, { filter: { exclude: ['explainers', 'reel_ai_drama'] } }), [carousel]);
+  assert.deepEqual(await failStaleRunning(q, { filter: { only: 'reel_ai_drama' } }), [drama]);
+  assert.deepEqual(await failStaleRunning(q, { filter: { exclude: ['reel_ai_drama'] } }), [explainer]);
+});

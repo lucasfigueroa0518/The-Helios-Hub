@@ -16,10 +16,10 @@ import type { Query } from '@/lib/social/store/pg';
 
 import { runAgentMessage, type AgentClient } from './agent';
 import { hasAnyCap, noCapNote } from './caps';
-import { runRevision } from './engine';
+import { runPendingUndo, runRevision } from './engine';
 import { planEdits, type Complete, type Skipped } from './editor';
 import { VERTICAL_LABELS, descriptionFor, kitFor } from './registry';
-import { addSpend, claimNextRequested, createChange, earlierOf, failStaleRunning, getRequest, markAsking, markEnded, markPlanned, threadOf, type ClaimFilter } from './store';
+import { addSpend, claimNextRequested, claimPendingUndo, createChange, earlierOf, failStaleRunning, getRequest, markAsking, markEnded, markPlanned, threadOf, type ClaimFilter } from './store';
 import type { RevisionRow } from './types';
 
 export type RevisionWorkerDeps = {
@@ -73,13 +73,23 @@ export async function startUpRevisions(o: {
   }
 }
 
-/** Claims and handles up to `max` requested rows. Returns how many it claimed. */
+/**
+ * Claims and handles up to `max` rows: first the Undos people asked for on this worker's types (explainers and
+ * AI Drama restore from this machine's disk, engine.ts WORKER_UNDO), then requested rows. Returns how many it claimed.
+ */
 export async function claimAndRunRevisions(deps: RevisionWorkerDeps): Promise<number> {
   const max = deps.max ?? 3;
   let n = 0;
   // Belt and braces beside the start-up sweep: this worker's rows stuck `running` for hours.
   const stale = await failStaleRunning(deps.q, { filter: deps.filter, olderThanMs: STALE_RUNNING_MS });
   if (stale.length) deps.log?.('revisions_stale_swept', { ids: stale });
+  while (n < max) {
+    const undo = await claimPendingUndo(deps.q, deps.filter);
+    if (!undo) break;
+    n += 1;
+    const out = await runPendingUndo({ q: deps.q, notify: deps.notify, now: deps.now }, undo.row, undo.prior);
+    deps.log?.(out.ok ? 'revision_undone' : 'revision_undo_refused', { id: undo.row.id, vertical: undo.row.vertical, note: out.note });
+  }
   while (n < max) {
     const row = await claimNextRequested(deps.q, deps.filter);
     if (!row) break;

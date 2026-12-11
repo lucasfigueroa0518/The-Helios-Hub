@@ -227,7 +227,7 @@ test('toBoxRow keeps only the fields the box needs', () => {
   const out = toBoxRow(full);
   assert.deepEqual(Object.keys(out).sort(), [
     'afterFiles', 'attachments', 'beforeFiles', 'capUsd', 'ceilingUsd', 'choices', 'createdAt', 'estimateUsd', 'finishedAt', 'fixKind', 'id', 'instruction', 'kind',
-    'messageId', 'note', 'overrideUsd', 'parentId', 'part', 'question', 'setAside', 'spendUsd', 'stageTag', 'startedAt', 'status', 'undoneAt',
+    'messageId', 'note', 'overrideUsd', 'parentId', 'part', 'question', 'setAside', 'spendUsd', 'stageTag', 'startedAt', 'status', 'undoFailed', 'undoPending', 'undoneAt',
   ]);
   assert.equal(JSON.stringify(out).includes('item-secret'), false);
   assert.equal(JSON.stringify(out).includes('tommy@'), false);

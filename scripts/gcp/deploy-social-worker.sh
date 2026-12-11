@@ -63,6 +63,11 @@ if [[ "${FORCE_DEPLOY:-}" != "1" ]]; then
     if [[ "$(psql "${DB_URL}" -Atc "SELECT to_regclass('reel_ai_drama.requests') IS NOT NULL" 2>/dev/null || true)" == "t" ]]; then
       DRAMA_INFLIGHT="UNION ALL SELECT 'ai drama job ' || id FROM reel_ai_drama.jobs WHERE status = 'running' UNION ALL SELECT 'ai drama request ' || id FROM reel_ai_drama.requests WHERE status = 'running'"
     fi
+    # A Targeted Revision mid-run (any type: the agent may be paying for a render); joins once its schema is applied.
+    REVISIONS_INFLIGHT=""
+    if [[ "$(psql "${DB_URL}" -Atc "SELECT to_regclass('revisions.requests') IS NOT NULL" 2>/dev/null || true)" == "t" ]]; then
+      REVISIONS_INFLIGHT="UNION ALL SELECT 'revision ' || id FROM revisions.requests WHERE status = 'running'"
+    fi
     INFLIGHT="$(psql "${DB_URL}" -Atc "
       SELECT 'carousel run ' || id FROM social.runs WHERE status = 'running'
       UNION ALL SELECT 'reels run ' || id FROM reels.runs WHERE status = 'running'
@@ -75,6 +80,7 @@ if [[ "${FORCE_DEPLOY:-}" != "1" ]]; then
       ${AI_EVENTS_INFLIGHT}
       ${FIELD_NOTES_INFLIGHT}
       ${DRAMA_INFLIGHT}
+      ${REVISIONS_INFLIGHT}
       UNION ALL SELECT 'publish ' || id FROM social_hub.publish_attempts WHERE status IN ('creating', 'processing', 'publishing')" 2>/dev/null || echo 'CHECK_FAILED')"
     if [[ "${INFLIGHT}" == "CHECK_FAILED" ]]; then
       echo "Could not check for in-flight work; deploying anyway (FORCE_DEPLOY=1 silences this)." >&2
