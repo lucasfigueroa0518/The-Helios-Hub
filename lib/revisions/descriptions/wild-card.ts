@@ -32,7 +32,7 @@ export type WildCardRevisionDeps = {
   logReview: (q: Q, postId: string, action: 'revise', reason?: string | null, by?: string | null) => Promise<void>;
   updatePost: (q: Q, id: string, patch: { caption?: string; frames?: FrameRef[] }) => Promise<void>;
   unschedule: (q: Query, postId: string) => Promise<{ ok: boolean; note: string }>;
-  /** lib/wild-card/hub/seed.ts undoRevise: puts back the version a finished revise run replaced. */
+  /** lib/wild-card/hub/undo.ts undoRevise: puts back the version a finished revise run replaced. */
   undoRevise: (q: Q, runId: string) => Promise<void>;
 };
 
@@ -184,5 +184,5 @@ export const wildCardDescription: ContentTypeDescription = createWildCardDescrip
     const { unscheduleItem } = await import('@/lib/social/overnight/schedule');
     return unscheduleItem(q, item);
   },
-  undoRevise: async (q, runId) => (await import('@/lib/wild-card/hub/seed')).undoRevise({ q, runId }),
+  undoRevise: async (q, runId) => (await import('@/lib/wild-card/hub/undo')).undoRevise({ q, runId }),
 });

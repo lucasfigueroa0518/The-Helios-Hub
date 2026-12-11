@@ -27,6 +27,9 @@ import type { FrameRef, WildCardSeedRow } from '@/lib/wild-card/db/types';
 import type { PartRef } from '@/lib/revisions/types';
 
 import { dbHub, liveEngine, type Engine, type HubDb, type JobBase } from './deps';
+import type { PreviousVersion } from './undo';
+
+export { undoRevise, type PreviousVersion } from './undo';
 import { storePostFrames } from './frames';
 import { CapStop, cardOf, IDEAS_ESTIMATE_USD, makeOne, nyToday, reserve, type SeedContext } from './make';
 import { brainstormIdeas, pillarsFor, rankIdeas, saveStore, upkeepCards } from './night';
@@ -204,12 +207,6 @@ export function reviseScope(part: PartRef | null): ReviseScope {
   return { kind: 'post' };
 }
 
-/** The version a revise replaced, kept in its run's payload for Undo. */
-export interface PreviousVersion {
-  caption: string;
-  frames: FrameRef[];
-  post: Post | null;
-}
 
 /** Frame numbers whose HTML changed (or that are new) between two composer results. */
 export function changedFrames(before: Pick<ComposerResult, 'frames'>, after: Pick<ComposerResult, 'frames'>): number[] {
@@ -341,14 +338,3 @@ export async function revisePost(o: JobBase & { postId: string; part: PartRef | 
   return { costUsd: spent };
 }
 
-/** Puts back the version a revise run replaced (its payload's `previous`); its cost stays spent. */
-export async function undoRevise(o: { q: JobBase['q']; runId: string; db?: HubDb; by?: string | null }): Promise<void> {
-  const db = o.db ?? dbHub(o.q);
-  const run = await db.getRun(o.runId);
-  const previous = run?.payload.previous as PreviousVersion | undefined;
-  if (!run?.ref || !previous) throw new Error(`revise run ${o.runId} has no version to undo`);
-  if (run.payload.undoneAt) throw new Error(`revise run ${o.runId} was already undone`);
-  await db.updatePost(run.ref, { post: previous.post, caption: previous.caption, frames: previous.frames });
-  await db.logReview(run.ref, 'revise', `undo: ${String(run.payload.instruction ?? '').slice(0, 900)}`, o.by ?? null);
-  await db.updateRun(run.id, { payload: { ...run.payload, undoneAt: new Date().toISOString() } });
-}
