@@ -162,6 +162,11 @@ async function main(): Promise<void> {
   const { newAnthropic } = await import('@/lib/anthropic-client');
   let revisionsClient: ReturnType<typeof newAnthropic> | null = null;
   /** The revisions editor's call; its system block arrives already cached (lib/revisions/editor.ts). */
+  // Revisions that do anything: the tool-using agent for types with a kit (lib/revisions/agent.ts).
+  const reviseAgent: import('@/lib/revisions/agent').AgentClient = async (req) => {
+    revisionsClient ??= newAnthropic();
+    return (await import('@/lib/revisions/agent')).anthropicAgentClient(revisionsClient)(req);
+  };
   const reviseComplete: import('@/lib/revisions/editor').Complete = async (req) => {
     revisionsClient ??= newAnthropic();
     const res = await revisionsClient.messages.create({ model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages });
@@ -173,6 +178,7 @@ async function main(): Promise<void> {
     return claimAndRunRevisions({
       q: await socialQuery(),
       complete: reviseComplete,
+      agent: reviseAgent,
       notify: async (m) => log('revision_notice', { message: m }),
       now: () => new Date(),
       log,

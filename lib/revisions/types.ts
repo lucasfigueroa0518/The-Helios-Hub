@@ -2,6 +2,8 @@ import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
 import type { Vertical } from '@/lib/social-hub/types';
 
+import type { Attachment, SetAside, Snapshot } from './kit';
+
 export type { Vertical };
 
 /** The longest instruction a person can type (the route's parser and the `revise` verb both check it). */
@@ -23,6 +25,8 @@ export type RevisionStatus =
   | 'failed'
   | 'paused_at_cap'
   | 'paused_at_ceiling'
+  /** A kit message whose cost estimate is over the line (or whose spend ran past its OK): waits for a person's OK (CONTRACT §5.3). */
+  | 'waiting_ok'
   | 'undone';
 
 /**
@@ -92,6 +96,18 @@ export type RevisionRow = {
   finishedAt: string | null;
   undoneAt: string | null;
   undoneBy: string | null;
+  /** Kit messages (CONTRACT §7): the recipe and files before the first change; Undo restores it. */
+  snapshot: Snapshot | null;
+  /** Files after the last render, for the before/after view. */
+  afterFiles: string[] | null;
+  /** The estimate a `waiting_ok` message waits on. */
+  estimateUsd: number | null;
+  /** The amount a person OK'd, and who. */
+  okUsd: number | null;
+  okBy: string | null;
+  attachments: Attachment[];
+  /** House rules the edit set aside on purpose (D16), shown on the review screen. */
+  setAside: SetAside[];
 };
 
 // ---- Task 2: the per-content-type description ----

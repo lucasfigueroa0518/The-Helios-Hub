@@ -9,15 +9,16 @@
  * Each content type's action file passes its spine query and how to find the
  * post's spine item from its refs (the revisions log is keyed by that item).
  */
-import type { ActionOutcome, ActionTarget, ContentActions } from '@/lib/publishing/actions/types';
+import type { ActionFn, ActionInput, ActionOutcome, ActionTarget, ContentActions } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
 import { findContentItem } from '@/lib/social-hub/spine';
 import type { Vertical } from '@/lib/social-hub/types';
 
 import { REVISION_REF_KEY } from './box-state';
 import { hasAnyCap, noCapNote } from './caps';
-import { continueAfterCeiling, restoreOriginal, undoMessage, undoRevision, type EngineDeps } from './engine';
-import { VERTICAL_LABELS, descriptionFor } from './registry';
+import { continueAfterCeiling, okMessage, restoreOriginal, undoMessage, undoRevision, type EngineDeps } from './engine';
+import type { Attachment } from './kit';
+import { VERTICAL_LABELS, descriptionFor, kitFor } from './registry';
 import { createRequest, getRequest, recentForItem } from './store';
 import { INSTRUCTION_MAX_CHARS, type PartRef } from './types';
 
@@ -43,10 +44,34 @@ const bad = (note: string): ActionOutcome => ({ ok: false, note, status: 400 });
 const GONE: ActionOutcome = { ok: false, note: 'The post is gone.', status: 409 };
 const conflict = (o: { ok: boolean; note: string }): ActionOutcome => (o.ok ? o : { ...o, status: 409 });
 
+/** What the revise verb also takes on a type with a kit (G1): images uploaded through revision-attachment, or links. */
+export type RevisionInput = ActionInput & { attachments?: Attachment[] };
+export const MAX_ATTACHMENTS = 6;
+
+/** A well-formed attachment list (https only, short ids and names), or null. */
+export function parseAttachments(v: unknown): Attachment[] | null {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > MAX_ATTACHMENTS) return null;
+  const out: Attachment[] = [];
+  for (const a of v) {
+    const o = a as Record<string, unknown> | null;
+    if (!o || typeof o !== 'object') return null;
+    if (typeof o.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(o.id)) return null;
+    if (o.kind !== 'image' && o.kind !== 'link') return null;
+    if (typeof o.url !== 'string' || o.url.length > 2000 || !/^https:\/\//i.test(o.url)) return null;
+    if (o.name !== undefined && (typeof o.name !== 'string' || o.name.length > 200)) return null;
+    out.push({ id: o.id, kind: o.kind, url: o.url, ...(typeof o.name === 'string' ? { name: o.name } : {}) });
+  }
+  return out;
+}
+
+/** The revision verbs, plus `okRevision` (revisions that do anything: OK a message waiting on its estimate). */
+export type RevisionVerbs = Pick<ContentActions, 'revise' | 'undoRevision' | 'continueRevision' | 'revisions'> & { okRevision: ActionFn };
+
 const validPart = (p: PartRef | undefined): p is PartRef =>
   !!p && typeof p.kind === 'string' && typeof p.key === 'string' && p.kind.trim() !== '' && p.key.trim() !== '';
 
-export function reviseVerbs(deps: ReviseDeps): Pick<ContentActions, 'revise' | 'undoRevision' | 'continueRevision' | 'revisions'> {
+export function reviseVerbs(deps: ReviseDeps): RevisionVerbs {
   const label = VERTICAL_LABELS[deps.vertical];
   const engine = (q: Query): EngineDeps => ({
     q,
@@ -61,15 +86,21 @@ export function reviseVerbs(deps: ReviseDeps): Pick<ContentActions, 'revise' | '
       if (instruction.length > INSTRUCTION_MAX_CHARS) return bad(`Keep it under ${INSTRUCTION_MAX_CHARS} characters.`);
       if (input?.parentId !== undefined && !UUID.test(input.parentId)) return bad('That question is not on this post.');
 
-      const desc = descriptionFor(deps.vertical);
-      if (!desc) return { ok: false, note: `Revisions are not available for ${label} yet.`, status: 409 };
+      const attachments = parseAttachments((input as RevisionInput | undefined)?.attachments);
+      if (!attachments) return bad(`Attach up to ${MAX_ATTACHMENTS} images or https links.`);
+
+      // A type with a kit runs the agent (no caps: the cost is shown, and over $2 it waits for an OK, D2/D9).
+      const kit = kitFor(deps.vertical);
+      const desc = kit ? null : descriptionFor(deps.vertical);
+      if (!kit && !desc) return { ok: false, note: `Revisions are not available for ${label} yet.`, status: 409 };
+      if (!kit && attachments.length) return bad(`${label} can’t take attachments yet.`);
       // Refused here, not after a paid interpreter call: with no approved cap nothing could run.
-      if (!hasAnyCap(deps.vertical)) return { ok: false, note: noCapNote(deps.vertical), status: 409 };
+      if (!kit && !hasAnyCap(deps.vertical)) return { ok: false, note: noCapNote(deps.vertical), status: 409 };
 
       const q = await deps.query();
       const itemId = await deps.itemOf(q, t);
       if (!itemId) return GONE;
-      const snap = await desc.load(q, t);
+      const snap = kit ? await kit.load(q, t) : await desc!.load(q, t);
       if (!snap) return GONE;
       if (LOCKED.has(snap.status)) return { ok: false, note: `This ${label} post is ${snap.status} and can no longer be revised.`, status: 409 };
 
@@ -80,7 +111,7 @@ export function reviseVerbs(deps: ReviseDeps): Pick<ContentActions, 'revise' | '
         const { rows } = await q(`SELECT 1 FROM revisions.requests WHERE parent_id = $1 LIMIT 1`, [parent.id]);
         if (rows.length) return { ok: false, note: 'That question was already answered.', status: 409 };
       }
-      await createRequest(q, { vertical: deps.vertical, refs: t, itemId, by, instruction, parentId: input?.parentId ?? null, kind: 'message' });
+      await createRequest(q, { vertical: deps.vertical, refs: t, itemId, by, instruction, parentId: input?.parentId ?? null, kind: 'message', attachments });
       return { ok: true, note: 'Revising…' };
     },
 
@@ -100,6 +131,16 @@ export function reviseVerbs(deps: ReviseDeps): Pick<ContentActions, 'revise' | '
       const p = { kind: part.kind, key: part.key };
       const out = input?.original ? await restoreOriginal(engine(q), itemId, p, by) : await undoRevision(engine(q), itemId, p, by);
       return conflict(out);
+    },
+
+    /** OK a kit message waiting on its cost estimate: `{ messageId }`; the worker resumes it. */
+    async okRevision(t, by, input) {
+      const id = input?.messageId;
+      if (!id || !UUID.test(id)) return bad('Say which revision to OK.');
+      const q = await deps.query();
+      const itemId = await deps.itemOf(q, t);
+      if (!itemId) return GONE;
+      return conflict(await okMessage(engine(q), itemId, id, by));
     },
 
     async continueRevision(t, by, input) {

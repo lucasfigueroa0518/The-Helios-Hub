@@ -201,6 +201,11 @@ async function main(): Promise<void> {
    * already cached (lib/revisions/editor.ts, cachedSystemText); the client is made on first use.
    */
   let revisionsClient: ReturnType<typeof newAnthropic> | null = null;
+  // Revisions that do anything: the tool-using agent for types with a kit (lib/revisions/agent.ts).
+  const reviseAgent: import('@/lib/revisions/agent').AgentClient = async (req) => {
+    revisionsClient ??= newAnthropic();
+    return (await import('@/lib/revisions/agent')).anthropicAgentClient(revisionsClient)(req);
+  };
   const reviseComplete: import('@/lib/revisions/editor').Complete = async (req) => {
     revisionsClient ??= newAnthropic();
     const res = await revisionsClient.messages.create({ model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages });
@@ -755,7 +760,7 @@ async function main(): Promise<void> {
 
       // Targeted Revisions a person queued from the hub (only those rows; never a sweep): interpret, then ask back or run.
       // Explainer revisions are helios-explainers' (they run a render session in its job folders and memory budget).
-      const revised = await claimAndRunRevisions({ q: query, complete: reviseComplete, notify: async (m) => log('revision_notice', { message: m }), now: () => new Date(), log, filter: { exclude: 'explainers' } }).catch((error) => {
+      const revised = await claimAndRunRevisions({ q: query, complete: reviseComplete, agent: reviseAgent, notify: async (m) => log('revision_notice', { message: m }), now: () => new Date(), log, filter: { exclude: 'explainers' } }).catch((error) => {
         // Logged once per distinct error (e.g. before db/revisions_schema.sql is applied), not every poll.
         const text = errorText(error);
         if (text !== lastRevisionsError) log('revisions_claim_failed', { error: text });

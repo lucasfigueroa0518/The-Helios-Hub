@@ -1,10 +1,13 @@
 'use client';
 
-import { CircleAlert, CircleCheck, Loader, MessageCircleQuestion, Pause, RotateCcw, Undo2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, Link2, Loader, MessageCircleQuestion, Paperclip, Pause, RotateCcw, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { useHubRefresh } from '@/components/social-hub/nav/useHubRefresh';
-import { allowedAmount, overrideProblem, plainPostNote, restoreClick, revisionBoxState, type BoxRow, type BoxState, type PartControl } from '@/lib/revisions/box-state';
+import { BeforeAfter } from '@/components/social-hub/post/BeforeAfter';
+import { Button } from '@/components/ui/Button';
+import { allowedAmount, attachmentFrom, attachmentLabel, imageProblem, linkProblem, normalizeLink, overrideProblem, plainPostNote, restoreClick, revisionBoxState, type BoxRow, type BoxState, type PartControl } from '@/lib/revisions/box-state';
+import type { Attachment } from '@/lib/revisions/kit';
 // The server's own limit; types.ts has type-only imports, so it is safe in the browser.
 import { INSTRUCTION_MAX_CHARS, type PartRef } from '@/lib/revisions/types';
 import type { Vertical } from '@/lib/social-hub/types';
@@ -14,11 +17,13 @@ const REVISE = '/api/social-hub/actions/revise';
 const UNDO = '/api/social-hub/actions/undo-revision';
 const CONTINUE = '/api/social-hub/actions/continue-revision';
 const READ = '/api/social-hub/actions/revisions';
+const ATTACH = '/api/social-hub/actions/revision-attachment';
+const OK = '/api/social-hub/actions/ok-revision';
 
 const POLL_MS = 4000;
 
 type Note = { ok: boolean; text: string };
-type Busy = null | 'submit' | 'reply' | 'continue' | 'undo-all' | `undo:${string}` | `restore:${string}`;
+type Busy = null | 'submit' | 'reply' | 'continue' | 'ok' | 'attach' | 'undo-all' | `undo:${string}` | `restore:${string}`;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
@@ -42,6 +47,16 @@ export type RevisionBoxViewProps = {
   onUndo: (p: PartControl, original: boolean) => void;
   /** Undo every change one box message made. */
   onUndoAll: (messageId: string) => void;
+  /** Answer the one question with one of its two choices. */
+  onChoose?: (choice: string) => void;
+  /** OK the estimate of a message that is waiting for it. */
+  onOk?: (messageId: string) => void;
+  /** What the person added to the message being typed (an image or a link). */
+  attachments?: Attachment[];
+  onAttachFile?: (file: File) => void;
+  /** Resolves true when the link was added (the field then clears). */
+  onAttachLink?: (raw: string) => Promise<boolean> | void;
+  onRemoveAttachment?: (id: string) => void;
 };
 
 /**
@@ -60,6 +75,7 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null, dock = f
   const [reply, setReply] = useState('');
   const [amount, setAmount] = useState('');
   const [armed, setArmed] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [now, setNow] = useState(() => new Date());
   const refsKey = JSON.stringify(refs);
   const wasActive = useRef(false);
@@ -144,8 +160,9 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null, dock = f
   async function submit() {
     const instruction = text.trim();
     if (!instruction || !state.canSubmit || busy) return;
-    if (await post(REVISE, { instruction }, 'submit')) {
+    if (await post(REVISE, { instruction, ...(attachments.length ? { attachments } : {}) }, 'submit')) {
       setText('');
+      setAttachments([]);
       await load();
     }
   }
@@ -165,6 +182,59 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null, dock = f
     if (await post(CONTINUE, { revisionId: state.current.revisionId, overrideUsd: n }, 'continue')) {
       await load();
     }
+  }
+
+  async function choose(choice: string) {
+    if (state.current?.kind !== 'asking' || busy) return;
+    if (await post(REVISE, { instruction: choice, parentId: state.current.replyTo }, 'reply')) {
+      setReply('');
+      await load();
+    }
+  }
+
+  async function okIt(messageId: string) {
+    if (busy) return;
+    if (await post(OK, { target: refs, messageId }, 'ok')) await load();
+  }
+
+  /** Sends the picture or link to the hub's storage; the chip shows what came back. */
+  async function addAttachment(request: () => Promise<Response>): Promise<boolean> {
+    setBusy('attach');
+    setNote(null);
+    try {
+      const res = await request();
+      const out = (await res.json().catch(() => ({}))) as { note?: string };
+      const added = res.ok ? attachmentFrom(out) : null;
+      if (added) setAttachments((list) => [...list, added]);
+      else setNote({ ok: false, text: plainPostNote(false, out.note) });
+      return added != null;
+    } catch {
+      setNote({ ok: false, text: 'Couldn’t reach the hub. Check your connection and try again.' });
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function attachFile(file: File) {
+    const problem = imageProblem(file, attachments);
+    if (problem) {
+      setNote({ ok: false, text: problem });
+      return;
+    }
+    const body = new FormData();
+    body.append('file', file);
+    await addAttachment(() => fetch(ATTACH, { method: 'POST', body }));
+  }
+
+  async function attachLink(raw: string): Promise<boolean> {
+    const problem = linkProblem(raw, attachments);
+    const url = normalizeLink(raw);
+    if (problem || !url) {
+      setNote({ ok: false, text: problem || 'Paste a link first.' });
+      return false;
+    }
+    return addAttachment(() => fetch(ATTACH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }));
   }
 
   async function undo(p: PartControl, original: boolean) {
@@ -217,6 +287,12 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null, dock = f
       onContinue={() => void keepGoing()}
       onUndo={(p, original) => void undo(p, original)}
       onUndoAll={(messageId) => void undoAll(messageId)}
+      onChoose={(c) => void choose(c)}
+      onOk={(id) => void okIt(id)}
+      attachments={attachments}
+      onAttachFile={(f) => void attachFile(f)}
+      onAttachLink={attachLink}
+      onRemoveAttachment={(id) => setAttachments((list) => list.filter((a) => a.id !== id))}
     />
   );
 }
@@ -240,6 +316,10 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
   const canId = `${id}-can`;
   const replyId = `${id}-reply`;
   const amountId = `${id}-amount`;
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [link, setLink] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const attachments = p.attachments ?? [];
   const cur = state.current;
   const disabled = Boolean(state.lock);
   const problem = cur?.kind === 'paused' ? overrideProblem(cur, p.amount) : null;
@@ -258,7 +338,14 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
       <div className="sh-revise__status" data-state="asking">
         <p className="sh-revise__line"><MessageCircleQuestion size={16} aria-hidden="true" className="sh-revise__icon" /><span><strong>One question first.</strong> {cur.question}</span></p>
         <p className="sh-revise__hint">You asked: “{cur.instruction}”</p>
-        <label className="sh-revise__label" htmlFor={replyId}>Your answer</label>
+        {cur.choices ? (
+          <div className="sh-revise__choices" role="group" aria-label="Pick an answer">
+            {cur.choices.map((c) => (
+              <Button key={c} variant="secondary" onClick={() => p.onChoose?.(c)} disabled={busy != null || !p.onChoose}>{c}</Button>
+            ))}
+          </div>
+        ) : null}
+        <label className="sh-revise__label" htmlFor={replyId}>{cur.choices ? 'Or say it your way' : 'Your answer'}</label>
         <div className="sh-revise__inline">
           <input
             id={replyId}
@@ -279,6 +366,63 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
             Answer
           </button>
         </div>
+      </div>
+    );
+  } else if (cur?.kind === 'waiting_ok') {
+    status = (
+      <div className="sh-revise__status sh-revise__status--paused" data-state="waiting_ok">
+        <p className="sh-revise__line"><Pause size={16} aria-hidden="true" className="sh-revise__icon" /><span><strong>Needs your OK.</strong> {cur.estimateUsd != null ? `The rest of “${cur.instruction}” would cost about ${usd(cur.estimateUsd)}.` : `The rest of “${cur.instruction}” would cost more than $2.`}</span></p>
+        {cur.changes.length ? (
+          <>
+            <p className="sh-revise__hint">Already changed, no cost:</p>
+            <ul className="sh-revise__made" aria-label="Already changed">
+              {cur.changes.map((c) => (
+                <li key={c.id} className="sh-revise__made-item"><CircleCheck size={14} aria-hidden="true" className="sh-revise__tick" /><span>{c.what}</span></li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        <div className="sh-revise__choices">
+          <Button variant="primary" onClick={() => p.onOk?.(cur.messageId)} disabled={busy != null || !p.onOk} loading={busy === 'ok'}>
+            {cur.estimateUsd != null ? `OK, spend up to ${usd(cur.estimateUsd)}` : 'OK, go ahead'}
+          </Button>
+          <Button variant="ghost" icon={Undo2} onClick={() => p.onUndoAll(cur.messageId)} disabled={busy != null} loading={busy === 'undo-all'}>
+            Don’t, and undo these
+          </Button>
+        </div>
+      </div>
+    );
+  } else if (cur?.kind === 'applied' && cur.kit) {
+    const kit = cur.kit;
+    status = (
+      <div className="sh-revise__status sh-revise__status--done" data-state="applied" data-kit="">
+        <p className="sh-revise__line"><CircleCheck size={16} aria-hidden="true" className="sh-revise__icon" /><span>{cur.summary}</span></p>
+        <BeforeAfter before={kit.before} after={kit.after} label="this post" />
+        {kit.changes.length ? (
+          <ul className="sh-revise__made" aria-label="What changed">
+            {kit.changes.map((c) => (
+              <li key={c.id} className="sh-revise__made-item" data-state={c.undone ? 'undone' : 'done'}>
+                {c.undone ? <Undo2 size={14} aria-hidden="true" className="sh-revise__tick" /> : <CircleCheck size={14} aria-hidden="true" className="sh-revise__tick" />}
+                <span>{c.what}{c.undone ? ' (undone)' : null}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {kit.setAside.length ? (
+          <ul className="sh-revise__made" aria-label="House rules set aside">
+            {kit.setAside.map((line) => (
+              <li key={line} className="sh-revise__made-item"><CircleAlert size={14} aria-hidden="true" className="sh-revise__tick" /><span>{line}</span></li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="sh-revise__hint">Cost: {kit.cost}.</p>
+        {kit.canUndo && cur.undoMessageId ? (
+          <div className="sh-revise__choices">
+            <Button variant="ghost" size="sm" icon={Undo2} onClick={() => p.onUndoAll(kit.messageId)} disabled={busy != null} loading={busy === 'undo-all'}>
+              Undo
+            </Button>
+          </div>
+        ) : null}
       </div>
     );
   } else if (cur?.kind === 'applied') {
@@ -313,6 +457,11 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
     status = (
       <div className="sh-revise__status sh-revise__status--failed" data-state={cur.kind}>
         <p className="sh-revise__line"><CircleAlert size={16} aria-hidden="true" className="sh-revise__icon" /><span>{cur.note}</span></p>
+        {cur.undoMessageId ? (
+          <div className="sh-revise__choices">
+            <Button variant="ghost" size="sm" icon={Undo2} onClick={() => p.onUndoAll(cur.undoMessageId!)} disabled={busy != null} loading={busy === 'undo-all'}>Undo what was changed</Button>
+          </div>
+        ) : null}
       </div>
     );
   } else if (cur?.kind === 'paused') {
@@ -379,6 +528,47 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
                 onKeyDown={sendOnModEnter(p.onSubmit)}
                 disabled={busy != null}
               />
+              {p.onAttachFile && p.onAttachLink ? (
+                <div className="sh-revise__attach">
+                  {attachments.length ? (
+                    <ul className="sh-revise__chips" aria-label="Added to this message">
+                      {attachments.map((a) => (
+                        <li key={a.id} className="sh-revise__chip">
+                          {a.kind === 'image' ? <Paperclip size={12} aria-hidden="true" /> : <Link2 size={12} aria-hidden="true" />}
+                          <span className="sh-revise__chip-text">{attachmentLabel(a)}</span>
+                          <button type="button" className="sh-revise__chip-x" aria-label={`Remove ${attachmentLabel(a)}`} onClick={() => p.onRemoveAttachment?.(a.id)} disabled={busy != null}><X size={12} aria-hidden="true" /></button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <div className="sh-revise__inline">
+                    <input ref={fileRef} type="file" accept="image/*" hidden tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) p.onAttachFile?.(f); }} />
+                    <Button variant="ghost" size="sm" icon={Paperclip} onClick={() => fileRef.current?.click()} disabled={busy != null} loading={busy === 'attach'}>Add a picture</Button>
+                    <Button variant="ghost" size="sm" icon={Link2} onClick={() => setLinkOpen((o) => !o)} disabled={busy != null} aria-expanded={linkOpen}>Add a link</Button>
+                  </div>
+                  {linkOpen ? (
+                    <div className="sh-revise__inline">
+                      <input
+                        className="hx-input sh-revise__input"
+                        type="url"
+                        inputMode="url"
+                        aria-label="Link to add"
+                        placeholder="Paste a link"
+                        value={link}
+                        onChange={(e) => setLink(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void Promise.resolve(p.onAttachLink?.(link)).then((ok) => { if (ok) { setLink(''); setLinkOpen(false); } });
+                          }
+                        }}
+                        disabled={busy != null}
+                      />
+                      <Button size="sm" onClick={() => void Promise.resolve(p.onAttachLink?.(link)).then((ok) => { if (ok) { setLink(''); setLinkOpen(false); } })} disabled={busy != null || !link.trim()}>Add</Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="sh-revise__bar">
                 {state.canChange ? <span className="sh-revise__can" id={canId}>You can change {state.canChange}.</span> : null}
                 <span className="sh-revise__count" id={countId} aria-live="off">{p.text.length}/{INSTRUCTION_MAX_CHARS}</span>

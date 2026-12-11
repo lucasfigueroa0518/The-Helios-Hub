@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BOX_HINTS, MADE_TOGETHER, canChangeText } from '@/lib/revisions/box-hints';
+import { BOX_HINTS, KIT_CAN_CHANGE, KIT_VERTICALS, MADE_TOGETHER, canChangeText, listedCanChange } from '@/lib/revisions/box-hints';
+import { KITS } from '@/lib/revisions/kits';
 import { VERTICAL_LABELS } from '@/lib/revisions/labels';
 import { descriptionFor } from '@/lib/revisions/registry';
 import type { Vertical } from '@/lib/social-hub/types';
@@ -34,6 +35,11 @@ test('hints are plain words: no code names, a real sample sentence, and "text on
 });
 
 test('canChangeText reads as a sentence fragment', () => {
-  assert.equal(canChangeText('ai_events'), 'a slide’s photo, the title, host or place and a slide’s layout');
-  assert.equal(canChangeText('reels'), 'the words on screen, the background image, the video’s movement and the color grade');
+  assert.equal(listedCanChange('ai_events'), 'a slide’s photo, the title, host or place and a slide’s layout');
+  assert.equal(listedCanChange('reels'), 'the words on screen, the background image, the video’s movement and the color grade');
+});
+
+test('kit types say they can change anything, and the box’s kit list matches the registered kits', () => {
+  assert.deepEqual([...KIT_VERTICALS].sort(), Object.keys(KITS).sort());
+  for (const v of KIT_VERTICALS) assert.equal(canChangeText(v), KIT_CAN_CHANGE);
 });

@@ -6,13 +6,31 @@
 import type { Vertical } from '@/lib/social-hub/types';
 
 import { BOX_HINTS, canChangeText } from './box-hints';
+import type { Attachment, SetAside, Snapshot } from './kit';
 import { VERTICAL_LABELS } from './labels';
 import type { FixKind, PartRef, RevisionRow, RevisionStatus } from './types';
+
+/** A kit-path message can also wait for the person's OK on its cost estimate (CONTRACT §7). */
+export type BoxStatus = RevisionStatus | 'waiting_ok';
+
+/**
+ * The columns Core adds to RevisionRow (CONTRACT §7). Declared here as optional so the box compiles
+ * before and after Core's types land; once RevisionRow has them the intersection is a no-op.
+ */
+export type KitRowFields = {
+  snapshot: Snapshot | null;
+  afterFiles: string[] | null;
+  estimateUsd: number | null;
+  okUsd: number | null;
+  okBy: string | null;
+  attachments: Attachment[];
+  setAside: SetAside[];
+};
 
 /** The fields of a revision row the box needs; never the refs, who asked, before/after or the model's reading. */
 export type BoxRow = {
   id: string;
-  status: RevisionStatus;
+  status: BoxStatus;
   instruction: string;
   question: string | null;
   note: string | null;
@@ -31,10 +49,34 @@ export type BoxRow = {
   /** 'message': what a person typed; 'change': one change planned from it (messageId); null: a request from before one-box revisions. */
   kind: 'message' | 'change' | null;
   messageId: string | null;
+  // ---- Revisions that do anything (kit path). Absent on rows from the old path. ----
+  /** The files before the message's first change (`snapshot.files`); non-null marks a kit-path message. */
+  beforeFiles?: string[] | null;
+  /** The files after the final render. */
+  afterFiles?: string[] | null;
+  estimateUsd?: number | null;
+  attachments?: Attachment[];
+  setAside?: SetAside[];
+  /** The two answers the agent offered with its one question. */
+  choices?: [string, string] | null;
 };
 
-export function toBoxRow(r: RevisionRow): BoxRow {
+/** The two choices of an `ask`, wherever Core stored them (`plan.choices`), or null. */
+export function choicesOf(plan: unknown): [string, string] | null {
+  const c = (plan as { choices?: unknown } | null)?.choices;
+  if (!Array.isArray(c) || c.length !== 2) return null;
+  const [a, b] = c;
+  return typeof a === 'string' && typeof b === 'string' && a.trim() && b.trim() ? [a.trim(), b.trim()] : null;
+}
+
+export function toBoxRow(r: RevisionRow & Partial<KitRowFields>): BoxRow {
   return {
+    beforeFiles: r.snapshot ? r.snapshot.files : null,
+    afterFiles: r.afterFiles ?? null,
+    estimateUsd: r.estimateUsd ?? null,
+    attachments: r.attachments ?? [],
+    setAside: r.setAside ?? [],
+    choices: choicesOf(r.plan),
     id: r.id,
     status: r.status,
     instruction: r.instruction,
@@ -175,7 +217,17 @@ function minutesAgo(since: string | null, now: Date): string {
 
 export type Current =
   | { kind: 'revising'; id: string; instruction: string; queued: boolean; hint: string }
-  | { kind: 'asking'; id: string; instruction: string; question: string; replyTo: string }
+  | { kind: 'asking'; id: string; instruction: string; question: string; replyTo: string; /** The two answers offered as buttons; null: a free-text reply only. */ choices: [string, string] | null }
+  | {
+      /** The estimate is over $2: the changes already made stay; the person's OK resumes the rest. */
+      kind: 'waiting_ok';
+      id: string;
+      messageId: string;
+      instruction: string;
+      estimateUsd: number | null;
+      /** What was already changed while waiting (clear, free changes). */
+      changes: KitChange[];
+    }
   | {
       kind: 'applied';
       id: string;
@@ -186,8 +238,10 @@ export type Current =
       skipped?: string | null;
       /** The message whose changes "Undo all" takes back; null when fewer than two are still in place. */
       undoMessageId?: string | null;
+      /** Present on a message made by a kit: Before | After, the changes in words, set-aside rules, cost, one Undo. */
+      kit?: KitReview;
     }
-  | { kind: 'blocked' | 'failed'; id: string; note: string }
+  | { kind: 'blocked' | 'failed'; id: string; note: string; /** A kit message that failed part-way can still be undone as a whole. */ undoMessageId?: string | null }
   | {
       kind: 'paused';
       id: string;
@@ -200,6 +254,23 @@ export type Current =
       needsAmount: boolean;
       notified: boolean;
     };
+
+/** One change a kit message reported, in plain words (the change row's `instruction`). */
+export type KitChange = { id: string; what: string; undone: boolean };
+
+/** What the review screen shows under a finished kit message. */
+export type KitReview = {
+  messageId: string;
+  before: string[];
+  after: string[];
+  changes: KitChange[];
+  /** "House rule set aside: …" lines. */
+  setAside: string[];
+  costUsd: number;
+  cost: string;
+  /** Undo restores the whole message; offered while it is in place. */
+  canUndo: boolean;
+};
 
 /** One change a box message made, as the box lists it. */
 export type ChangeLine = { id: string; label: string; instruction: string; state: 'done' | 'undone' | 'not_made'; note: string | null };
@@ -278,6 +349,58 @@ function askedFor(r: BoxRow, byId: ReadonlyMap<string, BoxRow>): string {
   return parent?.instruction ?? r.instruction;
 }
 
+/** A message made by a kit has a snapshot (CONTRACT §7); old-path rows never do. */
+export const isKitMessage = (r: BoxRow): boolean => r.kind === 'message' && r.beforeFiles != null;
+
+/** A dollar amount in plain words: "free", "under $0.01", "$0.12". */
+export function costText(n: number): string {
+  if (!(n > 0)) return 'Free';
+  return n < 0.01 ? 'Under $0.01' : money(n);
+}
+
+export function setAsideLine(s: SetAside): string {
+  const rule = s.rule.trim().replace(/[.\s]+$/, '');
+  const where = s.where.trim();
+  return `House rule set aside: ${rule}${where ? ` (${where})` : ''}.`;
+}
+
+function kitChangesOf(changes: readonly BoxRow[]): KitChange[] {
+  return [...changes].reverse().map((c) => ({ id: c.id, what: c.instruction, undone: c.status === 'undone' || c.undoneAt != null }));
+}
+
+/** A finished kit message: its changes, what was set aside, the real cost, one Undo. */
+function kitReviewOf(m: BoxRow, changes: readonly BoxRow[]): KitReview {
+  const lines = kitChangesOf(changes);
+  return {
+    messageId: m.id,
+    before: m.beforeFiles ?? [],
+    after: m.afterFiles ?? [],
+    changes: lines,
+    setAside: (m.setAside ?? []).map(setAsideLine),
+    costUsd: m.spendUsd,
+    cost: costText(m.spendUsd),
+    canUndo: m.status === 'applied' && !m.undoneAt,
+  };
+}
+
+function kitMessageOf(m: BoxRow, changes: readonly BoxRow[], byId: ReadonlyMap<string, BoxRow>): Current | null {
+  if (m.status === 'applied') {
+    const kit = kitReviewOf(m, changes);
+    const n = kit.changes.length;
+    return {
+      kind: 'applied',
+      id: m.id,
+      summary: n ? `Done: ${n === 1 ? '1 change' : `${n} changes`} for “${askedFor(m, byId)}”.` : `Nothing needed changing for “${askedFor(m, byId)}”.`,
+      kit,
+      undoMessageId: n ? m.id : null,
+    };
+  }
+  if (m.status === 'failed' || m.status === 'blocked') {
+    return { kind: m.status, id: m.id, note: plainNote(m.status, m.note), undoMessageId: changes.some((c) => c.status === 'applied') ? m.id : null };
+  }
+  return null;
+}
+
 /** A planned box message, from its change rows: still running, paused on one, or how it ended. */
 function messageOf(m: BoxRow, changes: readonly BoxRow[], now: Date, byId: ReadonlyMap<string, BoxRow>): Current | null {
   const oldestFirst = [...changes].reverse();
@@ -334,7 +457,9 @@ function currentOf(r: BoxRow, now: Date, byId: ReadonlyMap<string, BoxRow>): Cur
       return { kind: 'revising', id: r.id, instruction: askedFor(r, byId), queued: r.status === 'requested', hint };
     }
     case 'asking':
-      return { kind: 'asking', id: r.id, instruction: askedFor(r, byId), question: r.question?.trim() || 'Can you say a bit more about what to change?', replyTo: r.id };
+      return { kind: 'asking', id: r.id, instruction: askedFor(r, byId), question: r.question?.trim() || 'Can you say a bit more about what to change?', replyTo: r.id, choices: r.choices ?? null };
+    case 'waiting_ok':
+      return { kind: 'waiting_ok', id: r.id, messageId: r.id, instruction: askedFor(r, byId), estimateUsd: r.estimateUsd ?? null, changes: [] };
     case 'applied':
       return { kind: 'applied', id: r.id, summary: `Done: “${askedFor(r, byId)}”${r.part ? ` (${partLabel(r.part)})` : ''}.` };
     case 'blocked':
@@ -356,11 +481,22 @@ function currentOf(r: BoxRow, now: Date, byId: ReadonlyMap<string, BoxRow>): Cur
 const ANNOUNCE: Record<Current['kind'], string> = {
   revising: 'Revising…',
   asking: 'A question about your change.',
+  waiting_ok: 'This change needs your OK before it goes on.',
   applied: 'Done. The change is in place.',
   blocked: 'The change was not made.',
   failed: 'The change was not made.',
   paused: 'The change is paused.',
 };
+
+function currentFor(newest: BoxRow, changes: readonly BoxRow[], now: Date, byId: ReadonlyMap<string, BoxRow>): Current | null {
+  if (newest.status === 'planned') return messageOf(newest, changes, now, byId);
+  if (newest.status === 'waiting_ok') return { kind: 'waiting_ok', id: newest.id, messageId: newest.id, instruction: askedFor(newest, byId), estimateUsd: newest.estimateUsd ?? null, changes: kitChangesOf(changes) };
+  if (isKitMessage(newest)) {
+    const kit = kitMessageOf(newest, changes, byId);
+    if (kit) return kit;
+  }
+  return currentOf(newest, now, byId);
+}
 
 export function revisionBoxState(rows: readonly BoxRow[], opts: { vertical: Vertical; lock?: string | null; now?: Date }): BoxState {
   const now = opts.now ?? new Date();
@@ -376,7 +512,7 @@ export function revisionBoxState(rows: readonly BoxRow[], opts: { vertical: Vert
   // An answered question is history: its reply row (newer) is what the box shows.
   const newest = sorted.find((r) => r.kind !== 'change');
   const changesOf = (id: string) => sorted.filter((r) => r.kind === 'change' && r.messageId === id);
-  const current = !newest ? null : newest.status === 'planned' ? messageOf(newest, changesOf(newest.id), now, byId) : currentOf(newest, now, byId);
+  const current = !newest ? null : currentFor(newest, changesOf(newest.id), now, byId);
 
   const groups = new Map<string, BoxRow[]>();
   for (const r of sorted) {
@@ -402,10 +538,113 @@ export function revisionBoxState(rows: readonly BoxRow[], opts: { vertical: Vert
     current,
     parts,
     polling,
-    canSubmit: current?.kind !== 'revising' && current?.kind !== 'asking',
+    canSubmit: current?.kind !== 'revising' && current?.kind !== 'asking' && current?.kind !== 'waiting_ok',
     prompt,
     example,
     canChange,
     announce: current ? ANNOUNCE[current.kind] : '',
   };
+}
+
+// ---- Attachments: an image or a link the person adds to their message (G1) ----
+
+export const MAX_ATTACHMENTS = 4;
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+/** The link as it will be sent (a bare "example.com/a" gets https), or null when it isn't a web address. */
+export function normalizeLink(raw: string): string | null {
+  const text = raw.trim();
+  if (!text || /\s/.test(text)) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
+  try {
+    const u = new URL(withScheme);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.') ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Why a typed link can't be added, or null (empty: nothing to say yet). */
+export function linkProblem(raw: string, have: readonly Attachment[]): string | null {
+  if (!raw.trim()) return '';
+  if (have.length >= MAX_ATTACHMENTS) return `You can add up to ${MAX_ATTACHMENTS} things to one message.`;
+  const url = normalizeLink(raw);
+  if (!url) return 'That doesn’t look like a web address. Paste the full link.';
+  if (have.some((a) => a.url === url)) return 'That link is already added.';
+  return null;
+}
+
+/** Why a chosen file can't be added, or null. */
+export function imageProblem(file: { type: string; size: number }, have: readonly Attachment[]): string | null {
+  if (have.length >= MAX_ATTACHMENTS) return `You can add up to ${MAX_ATTACHMENTS} things to one message.`;
+  if (!file.type.startsWith('image/')) return 'Only pictures can be added. Paste a link for anything else.';
+  if (file.size > MAX_IMAGE_BYTES) return 'That picture is over 10 MB. Try a smaller one.';
+  return null;
+}
+
+/** A chip's words: the file's name, or the link's address without the scheme. */
+export function attachmentLabel(a: Attachment): string {
+  if (a.name?.trim()) return a.name.trim();
+  return a.url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+}
+
+/** The attachment a route answered with (bare, or wrapped in `attachment`), or null when it isn't one. */
+export function attachmentFrom(out: unknown): Attachment | null {
+  const o = ((out as { attachment?: unknown } | null)?.attachment ?? out) as Partial<Attachment> | null;
+  if (!o || typeof o.id !== 'string' || typeof o.url !== 'string' || (o.kind !== 'image' && o.kind !== 'link')) return null;
+  return { id: o.id, kind: o.kind, url: o.url, ...(typeof o.name === 'string' ? { name: o.name } : {}) };
+}
+
+// ---- Before | After on a finished kit message (CONTRACT §9) ----
+
+const VIDEO_EXT = /\.(mp4|mov|m4v|webm)$/i;
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif|avif)$/i;
+const extOf = (url: string) => url.split(/[?#]/)[0] ?? '';
+
+export type BeforeAfterSlide = {
+  /** 1-based position among the slides shown. */
+  n: number;
+  src: string;
+  /** Changed, new or removed: marked on screen. */
+  mark: 'changed' | 'new' | 'removed' | null;
+};
+
+export type BeforeAfterPlan =
+  | { mode: 'slides'; before: BeforeAfterSlide[]; after: BeforeAfterSlide[]; changedCount: number }
+  | { mode: 'video'; before: string | null; after: string | null }
+  | { mode: 'none' };
+
+/**
+ * What to draw from a message's `snapshot.files` and `after_files`. A video if either list has one;
+ * otherwise the slides in order. A slide is marked when its file isn't in the other side (so an inserted
+ * slide marks one slide, not every one after it).
+ * A post made of several videos (AI Trivia's frames) shows the first one that changed, next to the one
+ * it replaced at the same place; a single video shows before and after.
+ */
+export function beforeAfterPlan(beforeFiles: readonly string[], afterFiles: readonly string[]): BeforeAfterPlan {
+  const videos = (files: readonly string[]) => files.filter((f) => VIDEO_EXT.test(extOf(f)));
+  const bvs = videos(beforeFiles);
+  const avs = videos(afterFiles);
+  if (bvs.length || avs.length) {
+    const inBefore = new Set(bvs);
+    const i = avs.findIndex((v) => !inBefore.has(v));
+    if (i < 0) return { mode: 'video', before: bvs[0] ?? null, after: avs[0] ?? null };
+    return { mode: 'video', before: bvs[Math.min(i, bvs.length - 1)] ?? null, after: avs[i]! };
+  }
+  const imgs = (files: readonly string[]) => files.filter((f) => IMAGE_EXT.test(extOf(f)));
+  const b = imgs(beforeFiles);
+  const a = imgs(afterFiles);
+  if (!b.length && !a.length) return { mode: 'none' };
+  const inB = new Set(b);
+  const inA = new Set(a);
+  const slides = (own: string[], other: Set<string>, otherCount: number, gone: 'new' | 'removed'): BeforeAfterSlide[] =>
+    own.map((src, i) => ({
+      n: i + 1,
+      src,
+      // Same number of slides: a file the other side lacks was swapped. Different numbers: it was added or taken out.
+      mark: other.has(src) ? null : own.length === otherCount ? 'changed' : gone,
+    }));
+  const before = slides(b, inA, a.length, 'removed');
+  const after = slides(a, inB, b.length, 'new');
+  return { mode: 'slides', before, after, changedCount: after.filter((s) => s.mark).length };
 }

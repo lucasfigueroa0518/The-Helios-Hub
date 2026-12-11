@@ -256,7 +256,7 @@ export async function runAiEvents(d: AiEventsEngineDeps, input: AiEventsRunInput
         upload: d.upload,
       });
       const tier = ranking?.tier ?? 'gates';
-      const saved = { runId: input.runId, eventIds: city.picks.map((p) => p.id), cities: [city], render, caption: render.caption, slideObjects, metro, barTier: tier };
+      const saved = { runId: input.runId, eventIds: city.picks.map((p) => p.id), cities: [city], render, caption: own?.captionLocked && own.caption ? own.caption : render.caption, slideObjects, metro, barTier: tier };
       let postId: string;
       if (own) {
         if (!(await updatePostRender(q, own.id, renderVersion, saved))) throw new Error(`the ${metro} post ${own.id} left review while it was rebuilt`);

@@ -11,8 +11,24 @@
 import type { Query } from '@/lib/social/store/pg';
 
 import { CeilingReached, capFor, createCostMeter, noCapNote } from './caps';
-import { VERTICAL_LABELS, descriptionFor } from './registry';
-import { changesOf, getRequest, latestApplied, listForItem, markApplied, markEnded, markRunning, markUndone, requeueWithOverride, unmarkUndone } from './store';
+import { VERTICAL_LABELS, descriptionFor, kitFor } from './registry';
+import {
+  changesOf,
+  getRequest,
+  laterChangedMessage,
+  latestApplied,
+  listForItem,
+  markApplied,
+  markChangesUndone,
+  markEnded,
+  markMessageUndone,
+  markRunning,
+  markUndone,
+  okWaiting,
+  requeueWithOverride,
+  unmarkMessageUndone,
+  unmarkUndone,
+} from './store';
 import { RevisionFailure, type ContentTypeDescription, type CostMeter, type PartRef, type PartState, type PostSnapshot, type RevisionResult, type RevisionRow } from './types';
 
 export type EngineDeps = { q: Query; notify: (msg: string) => Promise<void>; now: () => Date };
@@ -274,6 +290,8 @@ export async function undoRevision(deps: EngineDeps, itemId: string, part: PartR
 export async function undoMessage(deps: EngineDeps, itemId: string, messageId: string, by: string): Promise<EngineOutcome> {
   const message = await getRequest(deps.q, messageId);
   if (!message || message.itemId !== itemId || message.kind !== 'message') return { ok: false, note: 'That revision is not on this post.' };
+  // A kit message (revisions that do anything): Undo restores its snapshot, the whole message at once.
+  if (message.snapshot || (message.status === 'waiting_ok' && kitFor(message.vertical))) return undoKitMessage(deps, message, by);
   const applied = newestAppliedFirst((await changesOf(deps.q, messageId)).filter((r) => r.status === 'applied' && r.part));
   if (!applied.length) return { ok: false, note: 'Nothing from that revision is still in place.' };
 
@@ -381,5 +399,82 @@ export async function continueAfterCeiling(deps: EngineDeps, id: string, by: str
   if (!(await requeueWithOverride(deps.q, id, overrideUsd, note))) {
     return { ok: false, note: 'Only a paused revision can be continued; nothing changed.' };
   }
+  return { ok: true, note };
+}
+
+// ---- Kit messages (revisions that do anything, CONTRACT §5) ----
+
+/**
+ * Undo of a kit message: puts the post back to the snapshot taken before its first change, and marks the
+ * message and its change rows undone. Refused while the message runs, and when a later message changed the
+ * post again (restoring under it would drop that one too: undo the later one first). A `waiting_ok` message
+ * with no snapshot made no change: it just ends undone ("Don't, and undo these"). Approved or scheduled posts
+ * go back to review first; nothing re-approves. Rows and files are never deleted.
+ */
+async function undoKitMessage(deps: EngineDeps, message: RevisionRow, by: string): Promise<EngineOutcome> {
+  const { q } = deps;
+  const label = VERTICAL_LABELS[message.vertical];
+  if (message.status === 'undone') return { ok: false, note: 'That revision was already undone; nothing changed.' };
+  if (message.status === 'running' || message.status === 'requested') return { ok: false, note: 'That revision is still running. Undo it once it finishes.' };
+
+  if (!message.snapshot) {
+    // Only a waiting message gets here: nothing was changed, so ending it is the whole undo.
+    const { rows } = await q(
+      `UPDATE revisions.requests SET status = 'undone', undone_at = now(), undone_by = $2, finished_at = COALESCE(finished_at, now())
+        WHERE id = $1 AND status = 'waiting_ok' AND snapshot IS NULL RETURNING id`,
+      [message.id, by],
+    );
+    return rows.length ? { ok: true, note: 'Stopped that revision; nothing had been changed.' } : { ok: false, note: 'That revision changed meanwhile; nothing was undone. Try again.' };
+  }
+
+  const kit = kitFor(message.vertical);
+  if (!kit) return { ok: false, note: `Revisions are not available for ${label} yet.` };
+  const later = await laterChangedMessage(q, message);
+  if (later) return { ok: false, note: `A later revision (“${later.instruction.slice(0, 80)}”) changed this post again. Undo that one first.` };
+  const post = await kit.load(q, message.refs);
+  if (!post) return { ok: false, note: `This ${label} post could not be found.` };
+  if (post.status === 'published' || post.status === 'rejected') return { ok: false, note: `This ${label} post is ${post.status} and can no longer be changed.` };
+
+  // Claim first, so two Undos can't both restore.
+  const prior = await markMessageUndone(q, message.id, by);
+  if (!prior) return { ok: false, note: 'That revision can’t be undone now; nothing changed.' };
+  const release = () => unmarkMessageUndone(q, message.id, prior);
+
+  let sentBack = false;
+  if (post.status === 'approved' || post.status === 'scheduled') {
+    let back: EngineOutcome;
+    try {
+      back = await kit.unschedule(q, message.refs);
+    } catch (e) {
+      back = { ok: false, note: errText(e) };
+    }
+    if (!back.ok) {
+      await release();
+      return { ok: false, note: `The post could not be sent back to review (${back.note}), so nothing changed.` };
+    }
+    sentBack = true;
+  }
+  try {
+    await kit.restore(q, message.refs, message.snapshot);
+  } catch (e) {
+    await release();
+    const review = sentBack ? ' The post was sent back to review and stays there.' : '';
+    return { ok: false, note: `Putting the post back failed and it did not change: ${errText(e)}.${review}` };
+  }
+  await markChangesUndone(q, message.id, by);
+  return { ok: true, note: `Undid that revision: the post is back as it was before it.${sentBack ? ' It was sent back to review.' : ''}` };
+}
+
+/**
+ * A person's OK on a kit message waiting for it (`waiting_ok`): OK'd up to its estimate, queued again; the
+ * worker resumes the run from where it paused.
+ */
+export async function okMessage(deps: EngineDeps, itemId: string, messageId: string, by: string): Promise<EngineOutcome> {
+  const message = await getRequest(deps.q, messageId);
+  if (!message || message.itemId !== itemId || message.kind !== 'message') return { ok: false, note: 'That revision is not on this post.' };
+  if (message.status !== 'waiting_ok') return { ok: false, note: 'That revision is not waiting for an OK; nothing changed.' };
+  const amount = message.estimateUsd ?? 0;
+  const note = `OK'd by ${by} up to ${usd(amount)}. Carrying on…`;
+  if (!(await okWaiting(deps.q, message.id, by, note))) return { ok: false, note: 'That revision is not waiting for an OK; nothing changed.' };
   return { ok: true, note };
 }

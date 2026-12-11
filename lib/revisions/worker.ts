@@ -4,7 +4,8 @@
  * (lib/revisions/editor.ts, one Sonnet call): it either asks one question back (`asking`) or
  * queues one change row per change asked for and ends `planned`. A change row, and a row
  * continued past its cap or ceiling, carries its interpretation and goes straight to the
- * engine (lib/revisions/engine.ts runRevision).
+ * engine (lib/revisions/engine.ts runRevision). A box message on a type with a kit
+ * (lib/revisions/kits) is instead one agent run (lib/revisions/agent.ts runAgentMessage).
  *
  * Only rows a person queued from the hub are ever touched (CLAUDE.md Rule 2:
  * no sweeps). A claimed row never stays `running`: every failure before the
@@ -13,16 +14,22 @@
  */
 import type { Query } from '@/lib/social/store/pg';
 
+import { runAgentMessage, type AgentClient } from './agent';
 import { hasAnyCap, noCapNote } from './caps';
 import { runRevision } from './engine';
-import { planEdits, type Complete, type EarlierMessage, type Skipped, type ThreadTurn } from './editor';
-import { VERTICAL_LABELS, descriptionFor } from './registry';
-import { addSpend, claimNextRequested, createChange, failStaleRunning, getRequest, markAsking, markEnded, markPlanned, recentForItem, type ClaimFilter } from './store';
+import { planEdits, type Complete, type Skipped } from './editor';
+import { VERTICAL_LABELS, descriptionFor, kitFor } from './registry';
+import { addSpend, claimNextRequested, createChange, earlierOf, failStaleRunning, getRequest, markAsking, markEnded, markPlanned, threadOf, type ClaimFilter } from './store';
 import type { RevisionRow } from './types';
 
 export type RevisionWorkerDeps = {
   q: Query;
   complete: Complete;
+  /**
+   * The tool-using client for types with a kit (revisions that do anything, lib/revisions/agent.ts).
+   * Left out, a kit type's message fails with a plain note (the worker script wires anthropicAgentClient).
+   */
+  agent?: AgentClient;
   notify: (msg: string) => Promise<void>;
   now: () => Date;
   /** Rows handled per tick (default 3), so revisions never starve the rest of the loop. */
@@ -82,46 +89,6 @@ export async function claimAndRunRevisions(deps: RevisionWorkerDeps): Promise<nu
   return n;
 }
 
-/** The box conversation this message closes, oldest first: each earlier message and the question it got. */
-async function threadOf(q: Query, row: RevisionRow): Promise<ThreadTurn[]> {
-  const chain: RevisionRow[] = [];
-  let parentId = row.parentId;
-  // A reply chain is short; the bound only guards a malformed loop.
-  for (let i = 0; parentId && i < 20; i += 1) {
-    const parent = await getRequest(q, parentId);
-    if (!parent) break;
-    chain.unshift(parent);
-    parentId = parent.parentId;
-  }
-  const turns: ThreadTurn[] = [];
-  for (const r of chain) {
-    turns.push({ who: 'person', text: r.instruction });
-    if (r.question) turns.push({ who: 'editor', text: r.question });
-  }
-  turns.push({ who: 'person', text: row.instruction });
-  return turns;
-}
-
-const OUTCOME: Partial<Record<RevisionRow['status'], string>> = {
-  asking: 'asked a question',
-  planned: 'changes made',
-  applied: 'changed',
-  undone: 'changed, then undone',
-  failed: 'not made',
-  blocked: 'not made',
-};
-
-/** Earlier messages on this post, not in this conversation, so "look at my previous requests" can be read. */
-async function earlierOf(q: Query, row: RevisionRow, thread: ThreadTurn[]): Promise<EarlierMessage[]> {
-  const inThread = new Set(thread.filter((t) => t.who === 'person').map((t) => t.text));
-  const rows = await recentForItem(q, row.itemId, 30);
-  return rows
-    .filter((r) => r.id !== row.id && r.kind !== 'change' && !inThread.has(r.instruction))
-    .slice(0, 6)
-    .reverse()
-    .map((r) => ({ text: r.instruction, outcome: OUTCOME[r.status] ?? r.status }));
-}
-
 /** The note on a message whose editor left things out: what, and why, in the person's words. */
 function skippedNote(skipped: Skipped[]): string | null {
   if (!skipped.length) return null;
@@ -139,6 +106,13 @@ async function handle(deps: RevisionWorkerDeps, row: RevisionRow): Promise<void>
     if (row.interpretation) {
       await runRevision({ q, notify: deps.notify, now: deps.now }, row);
       deps.log?.(row.kind === 'change' ? 'revision_change_ran' : 'revision_continued', { id: row.id, vertical: row.vertical });
+      return;
+    }
+    // A box message on a type with a kit is one agent run (it also resumes a message OK'd past its estimate).
+    if (row.kind === 'message' && kitFor(row.vertical)) {
+      if (!deps.agent) return await fail(`Revisions for ${label} need the revision agent, which this worker does not have yet. Nothing was changed.`);
+      await runAgentMessage({ q, client: deps.agent, notify: deps.notify, now: deps.now, log: deps.log }, row);
+      deps.log?.('revision_agent_ran', { id: row.id, vertical: row.vertical });
       return;
     }
     const desc = descriptionFor(row.vertical);

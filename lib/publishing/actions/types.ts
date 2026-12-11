@@ -28,7 +28,9 @@ export type ActionVerb =
   | 'delete'
   | 'revise'
   | 'undoRevision'
-  | 'continueRevision';
+  | 'continueRevision'
+  /** Revisions that do anything: go ahead with a message waiting for an OK over $2. */
+  | 'okRevision';
 
 /**
  * What a verb may carry besides its target: the day and window for `place`
@@ -51,6 +53,8 @@ export type ActionInput = {
   messageId?: string;
   revisionId?: string;
   overrideUsd?: number;
+  /** `revise`: photos or links attached in the box (lib/revisions/kit.ts Attachment). */
+  attachments?: readonly import('@/lib/revisions/kit').Attachment[];
 };
 
 export type ActionFn = (target: ActionTarget, by: string, input?: ActionInput) => Promise<ActionOutcome>;

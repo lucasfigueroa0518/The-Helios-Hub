@@ -162,11 +162,11 @@ export function reelAiDramaActions(deps: {
 
   const WHAT: Record<string, string> = {
     approve: 'approve it', reject: 'reject it', publishNow: 'queue it to publish', regenerate: 'queue a new reel', unschedule: 'unschedule it',
-    delete: 'delete it', place: 'schedule it', reschedule: 'move it', revise: 'start the change', undoRevision: 'undo the change', continueRevision: 'continue the change',
+    delete: 'delete it', place: 'schedule it', reschedule: 'move it', revise: 'start the change', undoRevision: 'undo the change', continueRevision: 'continue the change', okRevision: 'go ahead with the change',
   };
   const wrapped = Object.fromEntries(
     Object.entries(verbs).map(([verb, fn]) => [verb, safe(WHAT[verb] ?? verb, fn as ActionFn)]),
-  ) as Omit<ContentActions, 'vertical' | 'revisions'>;
+  ) as Omit<ContentActions, 'vertical' | 'revisions'> & { okRevision: ActionFn };
 
   return { vertical: 'reel_ai_drama', ...wrapped, revisions: revisionsReader() };
 
@@ -185,13 +185,13 @@ export function reelAiDramaActions(deps: {
     });
   }
 
-  function revisionVerbs(): Pick<ContentActions, 'revise' | 'undoRevision' | 'continueRevision'> {
+  function revisionVerbs(): Pick<ContentActions, 'revise' | 'undoRevision' | 'continueRevision'> & { okRevision: ActionFn } {
     const v = reviseSet();
     const guarded =
       (fn: ActionFn | undefined): ActionFn =>
       async (t, by, input) =>
         (await revisionsQuery()) ? fn!(t, by, input) : { ok: false, note: DRAMA_REVISIONS_NOT_SHARED, status: 409 };
-    return { revise: guarded(v.revise), undoRevision: guarded(v.undoRevision), continueRevision: guarded(v.continueRevision) };
+    return { revise: guarded(v.revise), undoRevision: guarded(v.undoRevision), continueRevision: guarded(v.continueRevision), okRevision: guarded(v.okRevision) };
   }
 
   function revisionsReader(): NonNullable<ContentActions['revisions']> {

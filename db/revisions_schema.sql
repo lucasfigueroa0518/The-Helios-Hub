@@ -93,3 +93,39 @@ SELECT date_trunc('week', created_at) AS week,
   FROM revisions.requests
  WHERE kind = 'change' OR (kind IS NULL AND part IS NOT NULL)
  GROUP BY 1, 2, 3, 4;
+
+-- Revisions that do anything (2026-12-10, planning/Social Hub/2026-12-10-revisions-do-anything/CONTRACT.md §7).
+-- A box message on a type with a kit is one tool-using agent run. The message row carries the snapshot taken
+-- before its first change (Undo restores it), the files after its last render, the cost OK, the person's
+-- attachments and the house rules it set aside. Additive; rows are never deleted.
+ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_vertical_check;
+ALTER TABLE revisions.requests ADD CONSTRAINT requests_vertical_check
+    CHECK (vertical IN ('carousels', 'explainers', 'reels', 'stories', 'last_few_days', 'ai_events',
+                        'field_notes', 'reel_ai_drama', 'ai_trivia', 'real_or_ai'));
+ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_status_check;
+ALTER TABLE revisions.requests ADD CONSTRAINT requests_status_check
+    CHECK (status IN ('requested', 'asking', 'running', 'planned', 'applied', 'blocked',
+                      'failed', 'paused_at_cap', 'paused_at_ceiling', 'waiting_ok', 'undone'));
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS snapshot jsonb;
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS after_files jsonb;
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS estimate_usd numeric(12, 6);
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS ok_usd numeric(12, 6);
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS ok_by text;
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS attachments jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS set_aside jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+-- Every tool call an agent run made, in order: the review screen's "what it did" list and debugging.
+CREATE TABLE IF NOT EXISTS revisions.tool_calls (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    message_id  uuid NOT NULL REFERENCES revisions.requests (id),
+    seq         int NOT NULL,
+    tool        text NOT NULL,
+    args        jsonb NOT NULL DEFAULT '{}'::jsonb,
+    ok          boolean NOT NULL,
+    summary     text,
+    spend_usd   numeric(12, 6) NOT NULL DEFAULT 0,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (message_id, seq)
+);
+CREATE INDEX IF NOT EXISTS idx_revisions_tool_calls_message
+    ON revisions.tool_calls (message_id, seq);

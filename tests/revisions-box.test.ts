@@ -222,11 +222,12 @@ test('toBoxRow keeps only the fields the box needs', () => {
     stageTag: 'copy_write', fixKind: 'wording', part: slide3, capUsd: 0.5, ceilingUsd: 1.5, overrideUsd: null, spendUsd: 0.01,
     before: { copy: 'old', files: ['a.png'] }, after: { copy: 'new', files: ['b.png'] }, note: null,
     createdAt: NOW.toISOString(), startedAt: NOW.toISOString(), finishedAt: NOW.toISOString(), undoneAt: null, undoneBy: null,
+    snapshot: null, afterFiles: null, estimateUsd: null, okUsd: null, okBy: null, attachments: [], setAside: [],
   };
   const out = toBoxRow(full);
   assert.deepEqual(Object.keys(out).sort(), [
-    'capUsd', 'ceilingUsd', 'createdAt', 'finishedAt', 'fixKind', 'id', 'instruction', 'kind', 'messageId', 'note', 'overrideUsd', 'parentId', 'part',
-    'question', 'spendUsd', 'stageTag', 'startedAt', 'status', 'undoneAt',
+    'afterFiles', 'attachments', 'beforeFiles', 'capUsd', 'ceilingUsd', 'choices', 'createdAt', 'estimateUsd', 'finishedAt', 'fixKind', 'id', 'instruction', 'kind',
+    'messageId', 'note', 'overrideUsd', 'parentId', 'part', 'question', 'setAside', 'spendUsd', 'stageTag', 'startedAt', 'status', 'undoneAt',
   ]);
   assert.equal(JSON.stringify(out).includes('item-secret'), false);
   assert.equal(JSON.stringify(out).includes('tommy@'), false);
