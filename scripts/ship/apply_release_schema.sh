@@ -42,7 +42,13 @@ build() {
   {
     echo '\set ON_ERROR_STOP on'
     echo 'BEGIN;'
-    for f in "${FILES[@]}"; do echo "\\echo == $f"; echo "\\i $f"; done
+    # A file's own top-level BEGIN;/COMMIT; would end the release's one transaction early (2026-12-11 it committed a
+    # dry run), so each file runs from a copy with those lines commented out. PL/pgSQL BEGIN/END blocks are untouched.
+    for f in "${FILES[@]}"; do
+      local copy="$OUT/$(echo "$f" | tr '/' '_')"
+      sed -E 's/^[[:space:]]*(BEGIN|COMMIT|ROLLBACK|END|START TRANSACTION)[[:space:]]*;[[:space:]]*$/-- (release transaction) &/I' "$f" > "$copy"
+      echo "\\echo == $f"; echo "\\i $copy"
+    done
     echo "\\o $OUT/after.tsv"
     echo '\pset format unaligned'
     echo '\pset tuples_only on'

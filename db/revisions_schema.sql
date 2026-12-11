@@ -74,7 +74,7 @@ ALTER TABLE revisions.requests ADD CONSTRAINT requests_error_category_check
 ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_status_check;
 ALTER TABLE revisions.requests ADD CONSTRAINT requests_status_check
     CHECK (status IN ('requested', 'asking', 'running', 'planned', 'applied', 'blocked',
-                      'failed', 'paused_at_cap', 'paused_at_ceiling', 'undone'));
+                      'failed', 'paused_at_cap', 'paused_at_ceiling', 'undone', 'waiting_ok'));
 
 CREATE INDEX IF NOT EXISTS idx_revisions_requests_message
     ON revisions.requests (message_id) WHERE message_id IS NOT NULL;

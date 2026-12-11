@@ -117,6 +117,14 @@ What the script does:
 
 Its output is the record: files applied, CHECKs changed, and before/after snapshots.
 
+**Done 2026-12-11, and what went wrong.** The first dry run committed. `db/settings_standard_states.sql` carries its
+own `BEGIN;`/`COMMIT;`, and its `COMMIT` ended the release transaction early, so the release schema was applied for
+real. Every change only added, except one: `revisions.requests_status_check` lost `waiting_ok`, a value production
+allowed that no code on GitHub or this Mac knows (probably Tommy's unpushed revisions work, applied by hand; no row
+used it). The guard reported the loss. `waiting_ok` was restored the same minute, and `db/revisions_schema.sql` now
+lists it. The script now comments out a file's own top-level `BEGIN;`/`COMMIT;` so the files run inside its one
+transaction; a rerun dry run stayed in it and found 0 CHECK changes (production matches the release).
+
 ## 6. Ship
 
 1. Apply the schema (§5) **before** the merge, so the new code never meets an old CHECK. Every change only adds a
