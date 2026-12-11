@@ -6,6 +6,7 @@ import { RunTodayButton } from '@/components/social-hub/content/HubControls';
 import { TodayStrip } from '@/components/social-hub/content/TodayStrip';
 import { DataNotes } from '@/components/social-hub/DataNotes';
 import { HubLink } from '@/components/social-hub/nav/HubNav';
+import { PostLink } from '@/components/social-hub/nav/PostLink';
 import { PageHead } from '@/components/social-hub/ui/PageHead';
 import { Badge, EmptyState, ListRow, TypeMark } from '@/components/ui/parts';
 import type { AllProgress } from '@/lib/content-type/progress';
@@ -60,6 +61,9 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
   const todayLabel = dayName === dateLabel(day) ? undefined : dateLabel(day);
   const stripTitle = !later ? 'Today’s Content' : dayName === 'Tomorrow' ? 'Tomorrow’s Content' : `Content for ${dayName}`;
   const booked = today.filter((c) => c.locked).length;
+  // Comment bot (lib/comments): replies waiting for a tap, linking to the post with the most.
+  const withReplies = dataset.posts.filter((p) => p.repliesWaiting).sort((x, y) => (y.repliesWaiting ?? 0) - (x.repliesWaiting ?? 0));
+  const replies = { total: withReplies.reduce((n, p) => n + (p.repliesWaiting ?? 0), 0), first: withReplies[0] ?? null };
   const tabs = Array.from({ length: AHEAD_DAYS + 1 }, (_, i) => ({ i, label: i === 0 ? 'Today' : dayWord(addDays(m.today, i), now) }));
 
   return (
@@ -74,6 +78,7 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
             {' · '}
             {toApprove ? <><span className="sh-needs-count">{toApprove} to approve</span>{first ? ` · first by ${clock(first.toISOString())}` : null}</> : 'nothing to approve'}
             {summary.length ? <> · <strong>{summary.join(' · ')}</strong></> : null}
+            {replies.total ? <> · <PostLink id={replies.first!.id} label={`${replies.total} comment replies need you. Open the post`}><Badge state="needs">{plural(replies.total, 'reply', 'replies')} waiting</Badge></PostLink></> : null}
           </>
         )}
       />

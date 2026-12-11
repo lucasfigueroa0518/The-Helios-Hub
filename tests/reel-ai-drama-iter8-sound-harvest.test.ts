@@ -200,7 +200,8 @@ test('stopping the music needs a stated reason; a section\'s gain stays in the r
     { action: 'drop', frame: 2, word: null, offset: 0, why: ' ' },
   ], stingers: [{ kind: 'silence', frame: 3, word: null, offset: 0, dur: 0.5, why: '' }] }, REEL(), LIB);
   assert.deepEqual(r.cues.music.map((m) => m.action), ['start']);
-  assert.equal(r.cues.music[0].gain, GAIN_RANGE[0]);
+  // The opening song is always clearly heard (2026-12-10): it plays at the top of the range, not the clamped floor.
+  assert.equal(r.cues.music[0].gain, GAIN_RANGE[1]);
   assert.equal(r.cues.stingers.length, 0);
   assert.equal(r.problems.filter((p) => p.includes('stated reason')).length, 2);
 });

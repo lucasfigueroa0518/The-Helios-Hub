@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { PostLink } from '@/components/social-hub/nav/PostLink';
 import { Menu } from '@/components/social-hub/ui/Menu';
 import { typeStyle } from '@/components/social-hub/ui/marks';
+import { Badge } from '@/components/ui/parts';
 import { clockLabel, GRID, LAST_START, DAY_START } from '@/lib/social-hub/slots/times';
 import type { FeedMode } from '@/lib/social-hub/slots/types';
 import { chipNames, CARD_MINUTES, type BoardCard, type BoardPost } from '@/lib/social-hub/views/week';
@@ -95,6 +96,7 @@ export function SlotCard({ card, top, when, editable, dimmed, faded, open, dragP
           {lead ? lead.value : 'Posted'}
         </span>
       ) : null}
+      {posted?.repliesWaiting ? <span title={`${posted.repliesWaiting} comment ${posted.repliesWaiting === 1 ? 'reply needs' : 'replies need'} you`}><Badge state="needs">{posted.repliesWaiting}</Badge></span> : null}
       {card.status === 'missed' ? <span className="sh-board__missed" aria-hidden="true">Didn’t post</span> : null}
       {card.booked && card.status !== 'posted' && card.status !== 'missed' ? <span className="sh-board__mark" aria-hidden="true" title="A post is booked for this slot" /> : null}
       {card.locked && card.status !== 'posted' && card.status !== 'missed' ? <Lock size={11} className="sh-board__lock" aria-hidden="true" /> : null}
@@ -119,7 +121,7 @@ export function SlotCard({ card, top, when, editable, dimmed, faded, open, dragP
       onClick={select ? () => select.onToggle() : undefined}
     >
       {linked ? (
-        <PostLink id={linked.id} className="sh-board__open" label={`${cardLabel(card, when)}${lead ? `, ${lead.label}` : ''}. Open the post`}>
+        <PostLink id={linked.id} className="sh-board__open" label={`${cardLabel(card, when)}${lead ? `, ${lead.label}` : ''}${posted?.repliesWaiting ? `, ${posted.repliesWaiting} comment replies need you` : ''}. Open the post`}>
           {face}
         </PostLink>
       ) : (

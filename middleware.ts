@@ -106,6 +106,8 @@ function isProtectedPage(pathname: string): boolean {
     || pathname.startsWith('/carousels/')
     || pathname === '/field-notes'
     || pathname.startsWith('/field-notes/')
+    || pathname === '/wild-card'
+    || pathname.startsWith('/wild-card/')
     || pathname === '/last-few-days'
     || pathname.startsWith('/last-few-days/')
     || pathname === '/ai-events'
@@ -187,6 +189,8 @@ export const config = {
     '/explainers/:path*',
     '/reel-ai-drama',
     '/reel-ai-drama/:path*',
+    '/wild-card',
+    '/wild-card/:path*',
     '/reels',
     '/reels/:path*',
     '/stories',

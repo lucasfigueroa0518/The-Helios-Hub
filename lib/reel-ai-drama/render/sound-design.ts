@@ -15,7 +15,8 @@ import {
   STINGER_KINDS,
   STINGER_LIBRARY,
 } from '@/explainers/reel-ai-drama/kit/sound.mjs';
-import { dropinStingers, findLibraryDir, loadAmbience, loadLibrary } from '@/explainers/design/sfx/library.mjs';
+import { asStinger, dropinStingers, findLibraryDir, isDropin, loadAmbience, loadLibrary } from '@/explainers/design/sfx/library.mjs';
+import { riserIntoHits, ruleRisers, shortlistRisers } from '@/lib/reel-ai-drama/render/risers';
 import { cachedSystemText, withToolCache } from '@/lib/anthropic-cache';
 import type { MessageUsageLike } from '@/lib/anthropic-pricing';
 import type { Queryable } from '@/lib/explainers/db';
@@ -40,6 +41,10 @@ export const MUSIC_GAP_MAX = 8;
  * deliberate: a swell with its full rise, or a riser of at least `riser` seconds, peaking within `peak` of it. Then it
  * still lasts at most `held`.
  */
+/** The opening song's least level (the top of the bed's range) and how long nothing may stop it. */
+export const OPENING_MUSIC_GAIN = GAIN_RANGE[1];
+export const OPENING_MUSIC_HOLD = 3;
+
 export const VOICE_STOP = { free: 0.5, peak: 0.25, riser: 1.5, held: 2 };
 
 export type CueAnchor = { frame: number; word: number | null; offset: number };
@@ -100,6 +105,9 @@ export function soundLibrary(projectDir: string, root: string = process.cwd()) {
   const stingers = Object.fromEntries(
     Object.entries(STINGER_LIBRARY as Record<string, Stinger[]>).map(([kind, list]) => [kind, [...list.filter((e) => have.has(e.id)), ...(dropins[kind] ?? [])]]),
   ) as Record<string, Stinger[]>;
+  // Lucas's riser shortlist, when set, is the riser menu (risers.ts): any listed riser the library holds, drop-in or bank.
+  const allRisers = [...((STINGER_LIBRARY as Record<string, Stinger[]>).riser ?? []).filter((e) => have.has(e.id)), ...(catalog as { id: string }[]).filter(isDropin).map((e) => asStinger(e) as Stinger)];
+  stingers.riser = shortlistRisers(stingers.riser ?? [], allRisers);
   return { stingers, ambience: ambience.map((a) => ({ id: a.id, tags: a.tags ?? [], duration: a.duration })) };
 }
 export type SoundLibrary = ReturnType<typeof soundLibrary>;
@@ -381,6 +389,11 @@ export function validateCues(raw: RawCues, reel: Reel, lib: SoundLibrary): { cue
     problems.push(`riser landing at ${s.t}s: resolves into nothing (no hit, sub or music entry there); dropped`);
     return false;
   });
+  // Risers way more (Lucas, 2026-12-10): every hit and sub past the opening gets one building into it; then each riser keeps
+  // the rules (one riser at most twice a reel, never twice in a row).
+  const intoHits = riserIntoHits(stingers, (h, dur) => ({ t: h.t, kind: 'riser' as const, dur, gain: (STINGER_GAIN as Record<string, number>).riser, id: null, at: h.at, why: 'a riser builds into every hit' }));
+  if (intoHits) problems.push(`code added ${intoHits} riser${intoHits === 1 ? '' : 's'} building into hits that had none`);
+  stingers = ruleRisers(stingers, lib.stingers.riser ?? [], problems);
   // Density.
   const count = { silence: 0, whoosh: 0, spot: 0 };
   stingers = stingers.filter((s) => {
@@ -552,6 +565,17 @@ function repairMusic(music: MusicCue[], stingers: readonly StingerCue[], reel: R
     if (first) Object.assign(first, { t: 0, at: anchorAt(0) });
     else music.push({ t: 0, action: 'start', style: null, gain: BED_VOLUME, at: anchorAt(0), why: 'music from the first instant' });
     sort();
+  }
+  // Every reel opens on a song, clearly heard (Lucas, 2026-12-10): the first start plays at OPENING_MUSIC_GAIN or more, and
+  // nothing stops it inside the first OPENING_MUSIC_HOLD seconds.
+  const opening = music.find((m) => m.action === 'start' && m.t <= 0.3);
+  if (opening && opening.gain < OPENING_MUSIC_GAIN) opening.gain = OPENING_MUSIC_GAIN;
+  for (let i = music.length - 1; i >= 0; i--) {
+    const m = music[i];
+    if ((m.action === 'drop' || m.action === 'cut') && m.t < OPENING_MUSIC_HOLD) {
+      problems.push(`music ${m.action} at ${m.t}s: the opening song plays through its first ${OPENING_MUSIC_HOLD}s; dropped`);
+      music.splice(i, 1);
+    }
   }
   const silences = stingers.filter((s) => s.kind === 'silence');
   for (const gap of musicGaps(music, silences, end)) {

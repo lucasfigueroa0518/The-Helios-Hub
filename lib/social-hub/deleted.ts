@@ -19,6 +19,7 @@ const IDEA_ID: Partial<Record<Vertical, (ref: string) => string>> = {
   explainers: (ref) => `explainers:topic:${ref}`,
   reels: (ref) => `reels:idea:${ref}`,
   reel_ai_drama: (ref) => `reel_ai_drama:pitch:${ref}`,
+  wild_card: (ref) => `wild_card:idea:${ref}`,
 };
 
 export async function readDeleted(q: HubQuery): Promise<DeletedItem[]> {

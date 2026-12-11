@@ -8,12 +8,17 @@
 
 export type QueueBody =
   | { vertical: string; action: 'pin' | 'unpin' | 'archive'; ideaId: string }
-  | { vertical: string; action: 'place'; ideaId: string; aboveId: string | null; belowId: string | null; up: boolean }
-  | { vertical: string; action: 'reorder-pins'; order: string[] };
+  | ({ vertical: string; action: 'place'; ideaId: string; aboveId: string | null; belowId: string | null; up: boolean } & Follow)
+  | ({ vertical: string; action: 'reorder-pins'; order: string[] } & Follow);
 
-export async function postQueue(body: QueueBody): Promise<void> {
+/** Evergreen pools: the order the person now sees and the next slot, so the schedule follows (pool-follow.ts). */
+type Follow = { poolOrder?: string[]; nextSlot?: { nyDate: string; slot: string } | null };
+
+/** Answers the route's note (a move that stood but whose schedule could not follow), or null. */
+export async function postQueue(body: QueueBody): Promise<string | null> {
   // keepalive: the pool screen flushes a pending archive on pagehide, so the request must outlive the tab.
   const res = await fetch('/api/content-type/idea-queue', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  const json = (await res.json().catch(() => ({}))) as { error?: string; note?: string | null };
   if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
+  return json.note ?? null;
 }

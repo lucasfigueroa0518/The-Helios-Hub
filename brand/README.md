@@ -4,6 +4,9 @@ The design system for the hub's own screens. It decides how every page looks;
 it never decides what a page does. Decided by Lucas on 2026-12-09
 (`planning/Design System/DECISIONS.md`).
 
+This is one of three Helios brands, and only for the hub app. Client-facing work uses
+classic Helios; content the hub makes uses its look notes. See `BRAND.md` at the repo root.
+
 | File | What it is |
 | --- | --- |
 | `style.md` | The one-page style: references, space, type, depth, colour, motion, content, banned list. Read it first. |
@@ -20,7 +23,8 @@ fails if the generated files drift.
 2. **Parts** (`components/ui`). Button, badge, segmented control, type mark, text field, menu, toast, panel, list row, number tile, and the media parts (thumbnail, post card, media frame, opened post, placeholder). Styles in `components/ui/hx.css`, built only from tokens.
 3. **Hub components.** Page heads, pools, day columns and the rest, rebuilt from the parts.
 4. **Page patterns.** Twelve patterns cover the hub's pages.
-5. **Content looks.** Reels, carousels and stories keep their own looks (`*.look.ts`) and only borrow colour and type from here.
+
+Content looks are not a layer of this brand. Reels, carousels and stories start from classic Helios and their own look notes (`*.look.ts`), never from here (`BRAND.md`).
 
 ## Using it
 - Wrap a page (or a section during migration) in `className="hx"`, import `@/brand/tokens.css` and `@/components/ui/hx.css`, and load Inter as `--font-inter` (see `app/design/layout.tsx`).

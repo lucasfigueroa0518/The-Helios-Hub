@@ -54,7 +54,7 @@ test('a usable image is large enough, not unconfirmed, and its face is not too c
 });
 
 test('every primary hook is offered when its gate passes; Front Page only as a backup', () => {
-  assert.deepEqual(ids(hookOptions(rich(), [SOURCE])), ['burn', 'darkroom', 'flashbulb', 'lock_on', 'rewind', 'slide_carousel', 'wall_of_screens']);
+  assert.deepEqual(ids(hookOptions(rich(), [SOURCE])), ['burn', 'crime_board', 'darkroom', 'flashbulb', 'lock_on', 'rewind', 'slide_carousel', 'wall_of_screens']);
   assert.equal(frontPageBackup(rich(), [SOURCE])?.id, 'front_page');
   assert.equal(frontPageBackup(rich(), []), null, 'no source, no front page');
 });
@@ -74,7 +74,7 @@ test('the fallback chain: three-image wall, then Front Page, then Darkroom', () 
 
 test('each gate removes its hook when its assets are missing', () => {
   const none = hookOptions(inventory([asset(), asset(), place()]), []);
-  assert.deepEqual(ids(none), ['burn', 'darkroom', 'lock_on'], 'three images: no wall, carousel, flashbulb (two of one person), rewind or front page');
+  assert.deepEqual(ids(none), ['burn', 'crime_board', 'darkroom', 'lock_on'], 'three images: no wall, carousel, flashbulb (two of one person), rewind or front page; three varied images make a crime board');
   assert.ok(!ids(hookOptions(rich(), [])).includes('front_page'), 'no source, no front page');
   assert.ok(!ids(hookOptions(inventory([asset({ flags: [] })]), [])).includes('darkroom'), 'no confirmed photo, no darkroom');
   const closeUps = inventory([1, 2, 3].map(() => asset({ face: { x: 0.3, y: 0.2, w: 0.4, h: 0.45 } })));
@@ -133,7 +133,8 @@ test('an ineligible or missing choice becomes the code\'s, with a flag', () => {
 
 test('the fallback chain: three images on the wall, then a darkroom print, then the blueprint', () => {
   const three = inventory([asset({ flags: [], face: { x: 0.3, y: 0.2, w: 0.4, h: 0.45 } }), place({ flags: ['text_heavy'] }), place({ flags: ['text_heavy'] })]);
-  const a = resolveHook(null, hookOptions(three, []), { inventory: three, sources: [], words: LINE }) as HookChoice;
+  // Three varied images qualify Crime Board; the chain is what runs when it doesn't (e.g. resting).
+  const a = resolveHook(null, hookOptions(three, []).filter((o) => o.id !== 'crime_board'), { inventory: three, sources: [], words: LINE }) as HookChoice;
   assert.equal(a.id, 'wall_of_screens');
   assert.equal(a.fallback, 'wall_of_screens_3');
   assert.equal(a.beats.length, 3);

@@ -405,8 +405,8 @@ export type Blueprint = {
   sounds: { kind: string; what: string; on: BlueprintWords; dur?: number }[];
 };
 
-/** The eight opening hooks (ITERATION-12-CONTRACT). The director picks by meaning among those whose asset gate passes. */
-export const HOOK_IDS = ['flashbulb', 'wall_of_screens', 'lock_on', 'rewind', 'darkroom', 'slide_carousel', 'front_page', 'burn'] as const;
+/** The nine opening hooks (ITERATION-12-CONTRACT; crime_board 2026-12-10). The director picks by meaning among those whose asset gate passes and that aren't resting. */
+export const HOOK_IDS = ['flashbulb', 'wall_of_screens', 'lock_on', 'rewind', 'darkroom', 'slide_carousel', 'front_page', 'burn', 'crime_board'] as const;
 export type HookId = (typeof HOOK_IDS)[number];
 /** An image, in order, landing on exact spoken words. Code does crops, timing and sound. */
 export type HookBeat = { asset: string; on: BlueprintWords };

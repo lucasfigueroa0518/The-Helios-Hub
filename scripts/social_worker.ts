@@ -422,6 +422,11 @@ async function main(): Promise<void> {
   // `failed` with a plain note, never requeued; this worker's rows only (explainers are helios-explainers').
   await startUpRevisions({ query: async () => query, filter: { exclude: 'explainers' }, log });
 
+  // Comment bot (db/comments_schema.sql): its own loop beside this one, so a long run never holds up replies.
+  // Does nothing until comments.settings.enabled is turned on from the hub's Health page.
+  const { runCommentLoop } = await import('@/lib/comments/worker');
+  const commentLoop = runCommentLoop({ query, stopping: () => stopping, log, sleep }).catch((error) => log('comments_loop_failed', { error: errorText(error) }));
+
   try {
     let runAt = nextRun();
     let sweepAt = nextSweep();
@@ -883,6 +888,8 @@ async function main(): Promise<void> {
       await sleep(POLL_MS, () => stopping);
     }
   } finally {
+    stopping = true;
+    await commentLoop;
     await closeDbPool().catch(() => undefined);
   }
 }
