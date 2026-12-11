@@ -221,9 +221,11 @@ test('R3 run: when every made post ahead fails to book, the night makes its own 
   const engine = stubEngine(query, { config: { questionsApproved: true }, bookMade: async () => (tries++, { scheduled: false, note: 'No Field Notes window is open.' }) });
   const r = await carryOutFieldNotesRun(worker(query, engine), await scheduledRun(query, '2026-11-06'));
   assert.equal(r.status, 'ok', r.note);
-  assert.equal(tries, 2, 'both made posts were tried');
+  assert.equal(tries, 3, 'both made posts were tried, then the new post tried its day (2026-12-11 fill)');
   const run = (await query<{ record: Record<string, any> }>(`SELECT record FROM field_notes.runs WHERE id = $1`, [r.runId])).rows[0]!;
   assert.equal(run.record.madeRing.bookingFailures.length, 2);
+  assert.equal(run.record.booked.day, '2026-11-06');
+  assert.ok(run.record.booked.failed, 'a failed booking of the new post is recorded, the run still ok');
 });
 
 test('R3 run: unused seeds the run takes on its own do not beat a better made post; a pin does', async () => {
@@ -253,7 +255,7 @@ test('R3 run: unused seeds the run takes on its own do not beat a better made po
     settings: { photoRestPosts: 8, maxPendingDrafts: 3, tipExpiryDays: 30, darkenCap: 0.45 },
   });
   assert.equal(res.ok && res.outcome, 'saved', JSON.stringify(res.ok ? res.outcome : res.error));
-  assert.equal(tries, 0, 'a pinned tip makes the new post lead');
+  assert.equal(tries, 1, 'a pinned tip makes the new post lead; only the new post is booked onto its day');
 });
 
 test('R3 run: a better new post is made; a person’s Generate never consults the ring', async () => {
@@ -265,7 +267,7 @@ test('R3 run: a better new post is made; a person’s Generate never consults th
   const engine = stubEngine(query, { config: { questionsApproved: true }, bookMade: async () => (tries++, { scheduled: true, id: 'x', publishAt: 'x' }) });
   const r = await carryOutFieldNotesRun(worker(query, engine), await scheduledRun(query, '2026-11-06'));
   assert.equal(r.status, 'ok', r.note);
-  assert.equal(tries, 0, 'the new post outranks the made one');
+  assert.equal(tries, 1, 'the new post outranks the made one and is booked onto its day, unapproved (2026-12-11)');
 
   const { query: q2 } = await freshDb();
   await addPool(q2, 6);

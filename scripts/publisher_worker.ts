@@ -143,6 +143,13 @@ async function main(): Promise<void> {
     for (const v of notLive) if (await isPaused(v)) paused.push(v);
     const passed = await cancelPassedSlots(query, notLive, paused);
     if (passed.length) log('slot_passed', { cancelled: passed.length, slots: passed });
+    // Field Notes in Approval: the passed post rolls to the next open slot, still waiting for approval (2026-12-11).
+    const fnPassed = passed.filter((p) => p.vertical === 'field_notes' && !paused.includes('field_notes' as PublishDriver['vertical'])).map((p) => p.id);
+    if (fnPassed.length) {
+      const { rollPassedFieldNotes } = await import('@/lib/field-notes/schedule');
+      const rolled = await rollPassedFieldNotes(query as never, fnPassed).catch((error) => [{ postId: '', note: errorText(error) }]);
+      if (rolled.length) log('slot_rolled', { vertical: 'field_notes', rolled });
+    }
   };
   try {
     while (!stopping) {
