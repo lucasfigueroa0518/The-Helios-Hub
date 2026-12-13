@@ -2,7 +2,7 @@
  * The Real or AI? daily run (CONTRACT.md §4 Owner A, RA-16): ROA_PER_DAY candidates a
  * pool day (8 since 2026-11-18), half real and half AI.
  *
- *   specs   one roa-write@3 call (Sonnet, settings.models.copy, no web search); validate.ts keeps the balance
+ *   specs   one roa-write@6 call (Sonnet, settings.models.copy, no web search); validate.ts keeps the balance
  *   images  AI: gpt-image-2 portrait. Real: the bank, then Commons Featured/Quality and NASA. Twin: the real photo,
  *           then the AI image from the same scene's prompt (skipped whole when no real photo is found). An AI image
  *           that fails the screen is made once more from the same prompt (RA-22: lost AI images left the sets
@@ -47,7 +47,7 @@ import { readRoaHistory, readRoaKnown } from './history';
 import { intakeCandidate, type IntakeDeps, type IntakeItem, type IntakeOutcome } from './intake';
 import { readPoolMix, thinSubjects } from './map';
 import { ROA_WRITE, type RoaWriteMaterial, type RoaWriteOut } from './prompts';
-import { findRealPhotos } from './real';
+import { findScreenedReal } from './real';
 import { liveRoaVisionTransport, screenImage, type RoaVisionTransport, type ScreenResult } from './screen';
 import { NO_AI_SUBJECTS, ROA_MAX_ROUNDS, ROA_PER_DAY, roaPooledTarget, roaTruthTarget, SUBJECTS, TRAP_TRUTH, type Truth } from './types';
 import { validateSpecs, type RoaSpec } from './validate';
@@ -215,20 +215,15 @@ export async function runRoaSpec(ctx: RoaSpecCtx, s: RoaSpec, opts: RoaSpecOpts 
     return o;
   };
   // Real cells: fetch several photos, screen them all (Jev is near-free), keep the one most viewers would call AI (R1).
+  // While none passes, the next batch of search results is screened, up to REAL_MAX_SCREENED (2026-12-13).
   const realOnce = async (words: string) => {
-    const photos = await findRealPhotos({ fetch: ctx.fetch, bank: ctx.bank, avoidUrls: ctx.avoidUrls, avoidKeys: ctx.avoidKeys, log: (m) => rec.notes.push(m), finder: ctx.finder, used: ctx.used }, { subject: s.subject, words });
-    if (!photos.length) return null;
-    const scored: Array<{ photo: (typeof photos)[number]; screened: ScreenResult }> = [];
-    for (const photo of photos) {
-      try {
-        scored.push({ photo, screened: await screenImage({ db, vision: ctx.vision }, { ...photo, truth: 'real' }) });
-      } catch (err) {
-        rec.notes.push(`real screen ${photo.imageKey}: ${msg(err)}`);
-      }
-    }
+    const scored = await findScreenedReal(
+      { fetch: ctx.fetch, bank: ctx.bank, avoidUrls: ctx.avoidUrls, avoidKeys: ctx.avoidKeys, log: (m) => rec.notes.push(m), finder: ctx.finder, used: ctx.used },
+      { subject: s.subject, words, wide: s.trap === 'everyday' },
+      (photo) => screenImage({ db, vision: ctx.vision }, { ...photo, truth: 'real' }),
+      (photo, err) => rec.notes.push(`real screen ${photo.imageKey}: ${msg(err)}`),
+    );
     if (!scored.length) return null;
-    const rank = (x: (typeof scored)[number]) => (x.screened.pass ? 1 : 0) * 10 + x.screened.difficulty;
-    scored.sort((a, b) => rank(b) - rank(a));
     const best = scored[0]!;
     rec.notes.push(`real ${s.subject}.${s.trap}: screened ${scored.length}, kept ${best.screened.difficulty.toFixed(2)} (others ${scored.slice(1).map((x) => x.screened.difficulty.toFixed(2)).join(', ') || 'none'})`);
     return { ...best.photo, screened: best.screened };
@@ -244,7 +239,7 @@ export async function runRoaSpec(ctx: RoaSpecCtx, s: RoaSpec, opts: RoaSpecOpts 
   };
   const ai = async () => {
     if (opts.beforeImage && !(await opts.beforeImage())) return null;
-    const made = await generateAiImage({ db, image: ctx.image, now }, s.aiPrompt);
+    const made = await generateAiImage({ db, image: ctx.image, now }, s.aiPrompt, s.subject);
     rec.imageUsd = Number((rec.imageUsd + made.usd).toFixed(4));
     opts.onImageUsd?.(made.usd);
     if (made.costNote) rec.notes.push(made.costNote);

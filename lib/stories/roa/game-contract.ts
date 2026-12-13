@@ -16,7 +16,7 @@ export type RoaReveal = {
   payoff: RoaPayoff;
   /** `effort` only: what it took (real) or would have taken (AI) to get the shot. ≤ 10 words, ≤ 70 chars. */
   line?: string;
-  /** `prompt` only: the prompt that made the image, ≤ 25 words. Shown under the heading "The prompt". */
+  /** `prompt` only: the prompt that made the image, ≤ 30 words. Shown under the heading "The prompt". */
   prompt?: string;
   /** `camera` and `origin` only: the card, already worded. */
   receipt?: RoaReceipt;

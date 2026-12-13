@@ -68,14 +68,24 @@ type CommonsPage = {
   imageinfo?: Array<{ url?: string; thumburl?: string; descriptionurl?: string; width?: number; height?: number; extmetadata?: Record<string, { value?: unknown }>; metadata?: unknown }>;
 };
 
-/** Commons Featured and Quality pictures matching the words. */
-export function commonsSearchUrl(words: string): string {
+/**
+ * Commons search options. `wide` (Real or AI?'s `everyday` rounds, 2026-12-13): all of Commons, no Featured/Quality
+ * category filter, so ordinary photos come back; each wide find must carry camera EXIF (make/model), which turns away
+ * scans, maps and graphics.
+ */
+export type CommonsOpts = { minHeight: number; wide?: boolean };
+
+/** A wide search turns away files whose text mentions signs, shopfronts or logos (2026-12-13: everyday finds were dropped for readable text and brands). */
+export const WIDE_EXCLUDE = '-sign -signs -signage -logo -shopfront -storefront -advertisement -billboard';
+
+/** Commons Featured and Quality pictures matching the words (all of Commons when `wide`). */
+export function commonsSearchUrl(words: string, opts: { wide?: boolean } = {}): string {
   const q = new URLSearchParams({
     action: 'query',
     format: 'json',
     formatversion: '2',
     generator: 'search',
-    gsrsearch: `${words} incategory:${COMMONS_CATEGORIES} filetype:bitmap`,
+    gsrsearch: opts.wide ? `${words} ${WIDE_EXCLUDE} filetype:bitmap` : `${words} incategory:${COMMONS_CATEGORIES} filetype:bitmap`,
     gsrnamespace: '6',
     gsrlimit: String(ARCHIVE_RESULTS),
     prop: 'imageinfo',
@@ -91,8 +101,8 @@ export function commonsSearchUrl(words: string): string {
  * Commons Featured and Quality pictures for the words: at least `minHeight` tall, with a licence and an author. Commons
  * hosts free licences only, so every find is `open`.
  */
-export async function searchCommons(http: typeof fetch, words: string, opts: { minHeight: number }): Promise<ArchiveFind[]> {
-  const body = (await getJson(http, commonsSearchUrl(words))) as { query?: { pages?: CommonsPage[] | Record<string, CommonsPage> } };
+export async function searchCommons(http: typeof fetch, words: string, opts: CommonsOpts): Promise<ArchiveFind[]> {
+  const body = (await getJson(http, commonsSearchUrl(words, { wide: opts.wide }))) as { query?: { pages?: CommonsPage[] | Record<string, CommonsPage> } };
   const pages = body?.query?.pages;
   const list: CommonsPage[] = Array.isArray(pages) ? pages : pages ? Object.values(pages) : [];
   const out: ArchiveFind[] = [];
@@ -106,6 +116,7 @@ export async function searchCommons(http: typeof fetch, words: string, opts: { m
     if (!licence || !artist) continue;
     const year = yearOf(strip(m.DateTimeOriginal?.value));
     const camera = commonsCamera(ii.metadata);
+    if (opts.wide && !camera?.body) continue; // a wide find without a camera's make/model is a scan or a graphic
     out.push({
       source: 'commons',
       page: ii.descriptionurl,

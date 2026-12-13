@@ -7,6 +7,7 @@ import { toCostRows, type CarouselStageSplit, type CarouselVendorSplit } from '@
 import { classifyWaste, wasteSets } from '@/lib/social-hub/cost-page/waste';
 import { explainersHubQuery, liveHubQuery, type HubQuery } from '@/lib/social-hub/db';
 import { readinessFor } from '@/lib/social-hub/health/readiness';
+import { datasetSplit } from '@/lib/social-hub/views/ad-split';
 import { loadForPage } from '@/lib/social-hub/live';
 import { buildLedger, readCosts } from '@/lib/social-hub/queries/costs';
 import { addDays, nyDayStart } from '@/lib/social-hub/time';
@@ -208,6 +209,8 @@ export async function loadCostPage(email: string, params: Params, now: Date): Pr
       bill: !p.vertical && p.mode === 'all' ? billCheck(bill, ledger.rows, p.from, p.to) : null,
       prevLabel: p.range === 'month' ? 'last month' : `the ${daysIn(p.from, p.to)} days before`,
       monthTotals: scopedMonthTotals(cRows, scope), bestEverCpi,
+      // Ad spend has no type: shown when the page shows every type (off-hub posts add $0 to making cost).
+      adSpend: p.vertical ? null : datasetSplit(posts, 'error' in loaded ? undefined : loaded.offHub, p.from, p.to),
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };

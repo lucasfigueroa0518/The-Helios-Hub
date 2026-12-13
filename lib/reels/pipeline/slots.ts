@@ -15,7 +15,7 @@ import {
   saveDayPenalty,
   selectFilledIdeas,
 } from '@/lib/reels/locks';
-import { reelClosings, shipStoredCopy, writeTargetCopy, type IdeaCopyOutcome } from '@/lib/reels/pipeline/copy';
+import { shipStoredCopy, writeTargetCopy, type IdeaCopyOutcome } from '@/lib/reels/pipeline/copy';
 import { loadMadeSlotIdeas, placedIdeas, reusableVideos } from '@/lib/reels/pipeline/fill';
 import { putOnSlate, reelsMovesQuery, REEL_SKIP } from '@/lib/reels/pipeline/promote';
 import { markPromoteUsed, readMoves, recordPromoteSkip, withSkip } from '@/lib/social-hub/moves-store';
@@ -168,7 +168,6 @@ export async function generatePassingReels(input: {
   }
   if (placed.size > 0) console.info(`[reels] placed by a person, not made again tonight: ${[...placed].join(', ')}`);
   const outcomes = new Map<string, IdeaCopyOutcome>();
-  const closings = reelClosings();
   let usd = 0;
   const failures: string[] = [];
 
@@ -186,7 +185,6 @@ export async function generatePassingReels(input: {
         model: model || COPY_MODEL,
         rewrite,
         shipMiss: false,
-        closings,
       });
       outcomes.set(idea.id, outcome);
       usd += outcome.usd;
@@ -209,7 +207,7 @@ export async function generatePassingReels(input: {
         outcome.variants,
         line.lineIndex,
         outcome,
-        { jev: input.jev, closings },
+        { jev: input.jev },
       );
       if (!shipped.ok) failures.push(`${idea.id}: ${shipped.error ?? 'could not ship the best line'}`);
     },

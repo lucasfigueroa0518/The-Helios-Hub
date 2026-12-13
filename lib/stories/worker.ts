@@ -55,6 +55,7 @@ import {
   markPublishing,
   recordFrameContainer,
   recordFramePublished,
+  recordStoryPermalink,
   recordHistory,
   recordInsights,
   rejectSetsGoneOnSpine,
@@ -276,17 +277,23 @@ async function publishOne(deps: WorkerDeps, setId: string, series: Series): Prom
     await failSet(deps.db, setId, `frames without a rendered JPEG: ${missing.map((f) => f.seq).join(', ')}`);
     return true;
   }
+  const meta = deps.meta();
   const result = await publishSet(
     got.frames.map((f) => ({ id: f.id, seq: f.seq, storagePath: f.storage_path!, media: f.media })),
     {
-      meta: deps.meta(),
+      meta,
       // The account gate reads the reserve and records its reading on the spine (D44).
       gateQuery: (text, params) => deps.db.query(text, params) as never,
       storage: deps.storage(),
       sleep: deps.sleep,
       now: deps.now,
       onContainer: (frameId, containerId) => recordFrameContainer(deps.db, frameId, containerId),
-      onPublished: (frameId, mediaId, at) => recordFramePublished(deps.db, frameId, mediaId, at),
+      onPublished: async (frameId, mediaId, at) => {
+        await recordFramePublished(deps.db, frameId, mediaId, at);
+        // The Story's link for the calendar (decision E). Never fails the publish; the off-hub sync fills any it missed.
+        const link = await meta.permalink?.(mediaId).catch(() => null);
+        if (link) await recordStoryPermalink(deps.db, mediaId, link).catch(() => undefined);
+      },
     },
   );
   if (!result.ok) {

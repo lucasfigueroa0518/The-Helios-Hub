@@ -1,7 +1,7 @@
 /**
  * The Real or AI? one-box seed (one-box seeding v2, spec "Real or AI?"), run by the Stories worker after it claims the request.
  *
- *   writer   one roa-seed@1 call (roa-write@3's rules plus the seed rule; the person's subject only in the user turn). Every
+ *   writer   one roa-seed@4 call (roa-write@6's rules plus the seed rule; the person's subject only in the user turn). Every
  *            writer call is priced from the exact request before it is made (cached prefix at the 1-hour write rate, the user
  *            turn, ROA_SEED_MAX_TOKENS output) and is not made when that might pass the ledger; its actual cost goes in the
  *            ledger. Subject `none`: failed before any photo search or image.

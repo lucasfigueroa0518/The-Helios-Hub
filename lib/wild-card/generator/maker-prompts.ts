@@ -175,7 +175,8 @@ export function buildCaptionSystem(voice: string): string {
 - The caption continues the post's one point and opens no second story.
 - It carries what the charter says the caption carries.
 - It adds what a viewer who liked the post would want next, and ends on the post's call to action.
-- It states a fact only when it is one of the charter's facts, exactly as the fact gives it.`,
+- It states a fact only when it is one of the charter's facts, exactly as the fact gives it.
+- It never writes a line about our page and never names Helios: code adds that line after the caption.`,
   ].join('\n\n');
 }
 

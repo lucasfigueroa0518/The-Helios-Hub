@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 import { createHistory, undoChunks, type Command, type Tab } from '@/components/social-hub/calendar/history';
 import { useHubRefresh } from '@/components/social-hub/nav/useHubRefresh';
 import { DayAgenda } from '@/components/social-hub/calendar/DayAgenda';
-import { DayTimePicker, Floating, SlotCard, TIME_OPTIONS, type SlimPost } from '@/components/social-hub/calendar/SlotCard';
+import { DayTimePicker, Floating, OffHubCard, SlotCard, TIME_OPTIONS, type OffHubCardPost, type SlimPost } from '@/components/social-hub/calendar/SlotCard';
 import dynamic from 'next/dynamic';
 import { Menu } from '@/components/social-hub/ui/Menu';
 import { sourceSeries, sourceVertical, useBoardDrag, type DragSource } from '@/components/social-hub/calendar/useBoardDrag';
@@ -130,6 +130,8 @@ export function WeekBoard(props: {
   dim: Vertical | null;
   /** The preview: its Schedules saves, oldest first, each applied once to the week on screen (schedule-sandbox.tsx). */
   scheduleChanges?: readonly ScheduleChange[];
+  /** Posts made outside the hub this week (read only; each opens on Instagram). */
+  offHub?: ReadonlyArray<OffHubCardPost & { nyDate: string }>;
 }) {
   const { pending: refreshPending, refresh } = useHubRefresh();
   const { caps, editable, sandbox } = props;
@@ -741,7 +743,8 @@ export function WeekBoard(props: {
                   </header>
                   <div className="sh-board__axis" data-day={i}>
                     {HOURS.map((m) => <span key={m} className={`sh-board__line${m === 720 ? ' is-noon' : ''}`} style={{ top: pct(m) }} aria-hidden="true" />)}
-                    {cards.length === 0 ? <p className="sh-board__empty">Nothing made.</p> : null}
+                    {cards.length === 0 && !props.offHub?.some((p) => p.nyDate === c.nyDate) ? <p className="sh-board__empty">Nothing made.</p> : null}
+                    {props.offHub?.filter((p) => p.nyDate === c.nyDate).map((p) => <OffHubCard key={p.id} post={p} top={yForMinute(p.minute, AXIS)} />)}
                     {cards.map((card) => (
                       <SlotCard
                         key={card.key}
@@ -785,6 +788,7 @@ export function WeekBoard(props: {
                   }) : null}
                   {blocked ? <span className="sh-board__blocked" aria-hidden="true">Last Few Days day: no Carousels</span> : null}
                   {c.isToday && clock.nowMinute >= 480 && clock.nowMinute <= 1260 ? <span className="sh-board__now" style={{ top: pct(clock.nowMinute) }} aria-hidden="true" /> : null}
+                  {props.offHub?.filter((p) => p.nyDate === c.nyDate).map((p) => <OffHubCard key={p.id} post={p} top={yForMinute(p.minute, AXIS)} />)}
                   {cards.length === 0 && !drag.dragging ? <p className="sh-board__empty">Nothing posts. {editable ? 'Drag a type here.' : ''}</p> : null}
                   {cards.map((card) => (
                     <SlotCard

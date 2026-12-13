@@ -179,8 +179,8 @@ test('daily: four candidates, 2 real and 2 AI, stored and pooled, recorded once 
 
 test('daily: a visible tell is archived (screen) and made once more, AI rounds keep their prompt, and the record survives a writer failure', async () => {
   const { db } = await openLocalStoriesDb();
-  // Calls 1 and 2 are the first real photo's glance and subject box; the first AI image's glance is call 3. It shows a tell at a glance.
-  const vision = stubVision((n) => (n === 3 ? { glance_tell: 0.9 } : { subtle_tell: 0.2 }));
+  // Calls 1-4 are the first real cell's two photos (its words, then the broader rung: 2026-12-13), each a glance and a subject box; the first AI image's glance is call 5. It shows a tell at a glance.
+  const vision = stubVision((n) => (n === 5 ? { glance_tell: 0.9 } : { subtle_tell: 0.2 }));
   const res = await runRoaDaily({ db, write: writer(() => ({ effort: 'unclear', line: '' })), settings: DEFAULT_SETTINGS, now: NOW, vision, image: stubImages(), fetch: stubFetch(), storage: storage(), maxRounds: 1 });
   assert.equal(res.ran, true);
   if (!res.ran) return;

@@ -1,8 +1,8 @@
 /**
- * roa-screen@4 (CONTRACT.md §1, R4, RA-6, RA-17, RA-22, RA-23, RA-28): the Jev vision screen.
+ * roa-screen@5 (CONTRACT.md §1, R4, RA-6, RA-17, RA-22, RA-23, RA-28): the Jev vision screen.
  * @1 wording approved by Lucas 2026-11-15 (RA-19); clear_subject and off_putting added 2026-11-16 from his lab
  * feedback (RA-22); @3 asks that the subject sit whole and well placed in the frame (RA-23, approved); @4 boxes the
- * subject so the slide text keeps off it (RA-28). Bump the version on any change.
+ * subject so the slide text keeps off it (RA-28); @5 lets a whole place be the subject: clear_subject asks for a clear scene or subject (prompt audit #3, Lucas 2026-12-13). Bump the version on any change.
  *
  * One set, asked in up to four calls (screen.ts), each with the image and the
  * experimental images header:
@@ -32,7 +32,7 @@ export const CLOSE_CONTEXT = 'This image is AI-made. It will be shown to viewers
 
 export const ROA_SCREEN = defineQuestionSet({
   id: 'roa-screen',
-  version: 'roa-screen@4',
+  version: 'roa-screen@5',
   questions: {
     glance_tell: noul(
       `Picture a typical viewer glancing at this image for about three seconds on a phone. Would they spot at least one sign that it is AI-made: ${TELL_CATEGORIES}?`,
@@ -54,8 +54,8 @@ export const ROA_SCREEN = defineQuestionSet({
       true: 'Some text, letters or numbers can be read.',
       false: 'Nothing in it can be read.',
     }),
-    clear_subject: noul('Seen on a phone screen at a glance, does this image show one clear subject that a viewer recognises straight away, whole and well placed in the frame?', {
-      true: 'One clear subject is recognisable at a glance and sits whole and well placed in the frame.',
+    clear_subject: noul('Seen on a phone screen at a glance, does this image show a clear scene or subject a viewer takes in at a glance, whole and well placed in the frame? A whole place, such as a park or a street, can be the subject.', {
+      true: 'A clear scene or subject is taken in at a glance and sits whole and well placed in the frame.',
       false: 'No clear subject, or it is cut off or pushed to an edge: the frame reads as empty, murky, cropped or confusing at a glance.',
     }),
     off_putting: noul(

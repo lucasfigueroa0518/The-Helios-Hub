@@ -67,6 +67,10 @@
  * any refresh the hub queued (refresh-on-visit): account pull, carousel
  * insights, and the Trial Reels insights poll (its own claim and cooldown).
  *
+ * Off-hub Instagram posts + Meta ad spend: every 4 hours (so a 24 h story made outside the hub is never missed),
+ * list the account's recent media and live stories, record any the hub didn't publish (lib/instagram/off-hub-sync.ts),
+ * and, only when META_AD_ACCOUNT_ID is set, the last 7 days of ad spend (lib/instagram/ad-spend.ts). Graph reads only.
+ *
  * Social Hub Health: a 7:30 AM morning report (read-only) into
  * social_hub.health_reports, capped at 10 minutes so a hung query can't stall
  * this loop (a timeout logs health_report_failed).
@@ -130,6 +134,8 @@ async function main(): Promise<void> {
   const { checkRenderFit } = await import('@/lib/social/render/fit-check');
   const { closeDbPool } = await import('@/lib/db');
   const hub = await import('@/lib/instagram/account-sweep');
+  const offHubSync = await import('@/lib/instagram/off-hub-sync');
+  const adSpend = await import('@/lib/instagram/ad-spend');
   const { createGraph } = await import('@/lib/instagram/graph');
   const { pollDueInsights } = await import('@/lib/reels/media-insights/poll');
   const { publisherOwnsPublishing } = await import('@/lib/publishing/publisher');
@@ -438,6 +444,8 @@ async function main(): Promise<void> {
     let hubSweepAt = nextHubSweep();
     let healthAt = nextHealthReport();
     let igPhotoSyncAt = nextIgPhotoSync();
+    // First off-hub pass a minute after start, then every OFF_HUB_SYNC_EVERY_MS.
+    let offHubAt = Date.now() + 60_000;
     let lastInsights = 0;
     let lastRerunError: string | null = null;
     let lastRevisionsError: string | null = null;
@@ -627,6 +635,23 @@ async function main(): Promise<void> {
           if (id) await hubSweep(id, false);
         }
         hubSweepAt = nextHubSweep();
+        continue;
+      }
+
+      if (Date.now() >= offHubAt) {
+        offHubAt = Date.now() + offHubSync.OFF_HUB_SYNC_EVERY_MS;
+        if (metaConfigured()) {
+          try {
+            const graph = createGraph();
+            const stats = await offHubSync.runOffHubSync({ query, call: graph.call, igUserId: graph.igUserId });
+            log('off_hub_sync_complete', { ...stats, errors: stats.errors.slice(0, 5) });
+          } catch (error) {
+            log('off_hub_sync_failed', { error: errorText(error) });
+          }
+        }
+        await adSpend.runAdSpendSync({ query })
+          .then((stats) => log('ad_spend_sync_complete', stats.skipped ? { skipped: stats.skipped } : { ...stats, errors: stats.errors.slice(0, 5) }))
+          .catch((error) => log('ad_spend_sync_failed', { error: errorText(error) }));
         continue;
       }
 

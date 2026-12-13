@@ -13,7 +13,7 @@ import type { HubPost } from '@/lib/social-hub/types';
  * name, state, and what to do about it. `compact` drops the actions where
  * the same item already sits in Needs you above.
  */
-export function LineupItem({ post, o, showTime = true, compact = false, past = false }: { post: HubPost; o: Offerer; showTime?: boolean; compact?: boolean; past?: boolean }) {
+export function LineupItem({ post, o, showTime = true, compact = false, past = false, instagram = false }: { post: HubPost; o: Offerer; showTime?: boolean; compact?: boolean; past?: boolean; /** The calendar: a published post opens on Instagram (off-hub plan, decision E). */ instagram?: boolean }) {
   const { state, menu } = o.offer(post);
   const when = post.postedAt ?? post.publishAt;
   const metric = post.status === 'published' ? metricWithTypical(post, LEAD_METRIC[post.format], o.typical) : null;
@@ -28,7 +28,9 @@ export function LineupItem({ post, o, showTime = true, compact = false, past = f
           <TypeMark vertical={post.vertical} />
           <StateBadge state={state} />
         </div>
-        <PostLink id={post.id} className="sh-item__name">{displayName(post)}</PostLink>
+        {instagram && post.status === 'published' && post.permalink
+          ? <a className="sh-item__name" href={post.permalink} target="_blank" rel="noopener noreferrer">{displayName(post)}</a>
+          : <PostLink id={post.id} className="sh-item__name">{displayName(post)}</PostLink>}
         {compact ? (
           <span className="sh-item__line">Also under Needs you</span>
         ) : (

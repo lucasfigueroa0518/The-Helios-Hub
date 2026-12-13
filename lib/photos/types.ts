@@ -65,6 +65,10 @@ export type PhotoNeed = {
   /** YYYY-MM-DD of the event (else publish date), or null. */
   storyDate: string | null;
   specificity: Specificity;
+  /** Search all of Wikimedia Commons, not only Featured/Quality pictures; each such find must carry camera EXIF (make/model). Real or AI?'s `everyday` rounds. */
+  wideCommons?: boolean;
+  /** Search NASA only when the need's kind is `space` (Real or AI?, 2026-12-13: a sky search got NASA Sun images). */
+  nasaOnlyForSpace?: boolean;
   /** The set's cover frame: no logo, and the profile's cover size floor. */
   cover?: boolean;
 };

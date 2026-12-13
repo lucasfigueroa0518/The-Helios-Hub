@@ -11,10 +11,11 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { briefSuperIntelligenceForce } from '@/fixtures/social/briefs';
 import { sifDraftHandoff } from '@/fixtures/social/drafts';
-import { buildLineInstruction, type RecentClosing } from '@/lib/social/captions/build-line';
-import { CAPTION_SHARED_RULES, HELIOS_CONTEXT } from '@/lib/social/captions/helios-context';
+import { HELIOS_CONTEXT } from '@/lib/social/captions/helios-context';
+import { heliosLine, longestHeliosLine } from '@/lib/social/captions/helios-line';
 import { joinCaption, runCaptioner } from '@/lib/social/captioner/captioner';
-import { CAPTIONER_CAROUSEL_RULES, CAPTIONER_CLOSING, CAPTIONER_INTRO, CAPTIONER_SYSTEM, SUBMIT_CAPTION_TOOL, captionerUserMessage } from '@/lib/social/captioner/prompt';
+import { CAPTIONER_CAROUSEL_RULES, CAPTIONER_CLOSING, CAPTIONER_INTRO, SUBMIT_CAPTION_TOOL, captionerSystem, captionerUserMessage } from '@/lib/social/captioner/prompt';
+import { readHeliosVoice } from '@/lib/social/voice/voice';
 import { applySilentFixes } from '@/lib/social/mechanical/checks';
 import { withJoinedCaption } from '@/lib/social/pipeline/mechanical-stage';
 import { STAGE_MODELS } from '@/lib/social/pipeline/models';
@@ -52,20 +53,17 @@ const NEWS = {
   text: "The White House now has a task force for super intelligence, and it has 120 days to say what that means.\n\nTrump announced the Super Intelligence Force in a Sunday post on Truth Social. National intelligence director Jay Clayton will lead it, the Wall Street Journal reports.\n\nIts charter reportedly asks for plans against SI-enabled threats while preventing overregulation.\n\nThat is a short clock for a big question.\n\nWhat would you want that report to settle first?",
   facts: ['F1', 'F2', 'F3', 'N1', 'F6'],
 };
-const READ = {
-  text: 'For a law firm, the rules on AI tools may get looser before they get tighter, and Helios would tell its partners to keep client files out of any tool they could not switch off tomorrow.',
-  facts: ['F6'],
-};
-const good = () => ({ news: structuredClone(NEWS), read: structuredClone(READ) });
+const SEED = 'sif';
+/** The code-written Helios line (caption voice, 2026-12-13): the model writes only news. */
+const READ = { text: heliosLine('carousels', SEED), facts: [] as string[] };
+/** As posted: the mechanical stage's silent fixes curl the apostrophes. */
+const POSTED_READ = READ.text.replace(/'/g, '\u2019');
+const good = () => ({ news: structuredClone(NEWS) });
+const CAPTIONER_SYSTEM = captionerSystem();
 
-const closings: RecentClosing[] = [
-  { closing: 'Send this to the person on your team still copying leads by hand.', buildLine: false, createdAt: new Date('2026-10-18T02:00:00Z') },
-  { closing: 'Which part of your week would you hand to an agent first?', buildLine: true, createdAt: new Date('2026-10-17T02:00:00Z') },
-];
-
-const run = (responses: Anthropic.Message[], recent: RecentClosing[] = [], include = false) => {
+const run = (responses: Anthropic.Message[]) => {
   const s = scripted(responses);
-  return { s, result: runCaptioner(brief, draft(), recent, include, { create: s.create }) };
+  return { s, result: runCaptioner(brief, draft(), SEED, { create: s.create }) };
 };
 
 // ── Prompt ──────────────────────────────────────────────────────────────
@@ -76,7 +74,8 @@ test('system is static and cached', async () => {
   assert.ok(r.ok, r.ok ? '' : r.detail);
   const req = s.requests[0];
   assert.equal(req.system[0].text, CAPTIONER_SYSTEM);
-  assert.ok(CAPTIONER_SYSTEM.includes(HELIOS_CONTEXT));
+  assert.ok(!CAPTIONER_SYSTEM.includes(HELIOS_CONTEXT));
+  assert.ok(CAPTIONER_SYSTEM.includes(readHeliosVoice()));
   assert.equal(req.system[0].cache_control?.type, 'ephemeral');
   assert.equal(req.tools.length, 1);
   assert.equal(req.tools[0].name, 'submit_caption');
@@ -86,41 +85,19 @@ test('system is static and cached', async () => {
   assert.deepEqual(STAGE_MODELS.captioner, { model: 'claude-sonnet-5-5', effort: 'medium' });
 });
 
-test('per-post inputs go in the user message', async () => {
-  const { s, result } = run([msg('tool_use', [submit(good())])], closings, true);
-  assert.ok((await result).ok);
-  const user = s.requests[0].messages[0].content as string;
-  for (const c of closings) {
-    assert.ok(user.includes(c.closing), c.closing);
-    assert.ok(!CAPTIONER_SYSTEM.includes(c.closing));
-  }
-  assert.ok(user.includes(buildLineInstruction(true)));
-  assert.ok(!CAPTIONER_SYSTEM.includes(buildLineInstruction(true)) && !CAPTIONER_SYSTEM.includes(buildLineInstruction(false)));
-  // The final slides and the BRIEF ride along too.
-  assert.ok(user.includes('Announced on Truth Social') && user.includes('120 days'));
-  assert.ok(user.includes('BRIEF\n{'));
-});
-
-test('captionerUserMessage: slides, the BRIEF as the Writer sees it, closings, then the build-line instruction', () => {
+test('captionerUserMessage: the final slides, then the BRIEF as the Writer sees it; no closings or build line', () => {
   const { filled } = draft();
-  const m = captionerUserMessage(filled, brief, closings, false);
+  const m = captionerUserMessage(filled, brief);
   assert.ok(m.startsWith('SLIDES'));
   assert.ok(m.includes(`BRIEF\n${JSON.stringify(brief, null, 2)}`));
   assert.ok(m.includes(filled.cover));
-  for (const s of filled.slides) {
-    assert.ok(m.includes(s.headline.text), s.headline.text);
-    if (s.body) assert.ok(m.includes(s.body.text), s.body.text);
-  }
-  assert.ok(m.indexOf('SLIDES') < m.indexOf('BRIEF') && m.indexOf('BRIEF') < m.indexOf(closings[0]!.closing));
-  assert.ok(m.trimEnd().endsWith(buildLineInstruction(false)));
-  // An empty closings log adds no block.
-  assert.ok(!captionerUserMessage(filled, brief, [], false).includes('Recent captions'));
+  assert.doesNotMatch(m, /Recent captions|include_build_line/);
 });
 
 test('CAPTIONER_SYSTEM retires the wire framing', () => {
   assert.doesNotMatch(CAPTIONER_SYSTEM, /Reuters/);
   assert.doesNotMatch(CAPTIONER_SYSTEM, /No opinions/);
-  assert.match(CAPTIONER_SYSTEM, /the Helios line/);
+  assert.match(CAPTIONER_SYSTEM, /Never name Helios/);
   assert.ok(!CAPTIONER_SYSTEM.includes('—'), 'no em dashes');
   assert.ok(!CAPTIONER_SYSTEM.includes('${'), 'no unrendered template');
   // Review fixes (2026-10-19): the caption's sentence-length rule lives here, not in the shared VOICE_BLOCK.
@@ -131,10 +108,10 @@ test('CAPTIONER_SYSTEM retires the wire framing', () => {
   assert.match(CAPTIONER_CAROUSEL_RULES, /at most one clause about an earlier event/);
 });
 
-test('CAPTIONER_SYSTEM = intro, Helios context, shared rules, carousel rules, voice, checked rules, closing; pinned to the prompts file', () => {
+test('captionerSystem = intro, Helios voice, carousel rules, slide voice list, checked rules, closing; pinned to the prompts file', () => {
   assert.equal(
     CAPTIONER_SYSTEM,
-    [CAPTIONER_INTRO, HELIOS_CONTEXT, CAPTION_SHARED_RULES, CAPTIONER_CAROUSEL_RULES, `## Voice\n\n${VOICE_BLOCK}`, renderRulesFor('captioner'), CAPTIONER_CLOSING].join('\n\n'),
+    [CAPTIONER_INTRO, `# Helios voice\n\n${readHeliosVoice()}`, CAPTIONER_CAROUSEL_RULES, `## Slide voice list\n\n${VOICE_BLOCK}`, renderRulesFor('captioner'), CAPTIONER_CLOSING].join('\n\n'),
   );
   const [intro, carousel, checked, closing] = codeBlocks('## 9. Captioner');
   assert.equal(CAPTIONER_INTRO, intro);
@@ -144,59 +121,44 @@ test('CAPTIONER_SYSTEM = intro, Helios context, shared rules, carousel rules, vo
   assert.equal(renderRulesFor('captioner'), CAPTIONER_CHECKED_RULES);
 });
 
-test('carousel shape (Task 8b): news ends on a specific question, read is the one-or-two-sentence Helios line', () => {
-  assert.match(CAPTIONER_CAROUSEL_RULES, /news: everything before the Helios line/);
+test('carousel shape: news ends on a specific question; code adds the Helios line', () => {
   assert.match(CAPTIONER_CAROUSEL_RULES, /one plain, surprising sentence/);
   assert.match(CAPTIONER_CAROUSEL_RULES, /2 or 3 short paragraphs/);
   assert.match(CAPTIONER_CAROUSEL_RULES, /so-what line/);
   assert.match(CAPTIONER_CAROUSEL_RULES, /Last, one short, specific question/);
-  assert.match(CAPTIONER_CAROUSEL_RULES, /read: the Helios line, one or two plain sentences that close the caption/);
-  assert.doesNotMatch(CAPTIONER_CAROUSEL_RULES, /1 or 2 short paragraphs that close the caption/);
-  assert.doesNotMatch(CAPTIONER_CAROUSEL_RULES, /End where the story wants/);
+  assert.match(CAPTIONER_CAROUSEL_RULES, /code adds that line after your caption/);
+  assert.doesNotMatch(CAPTIONER_CAROUSEL_RULES, /recent closing|include_build_line|read:/);
   const schema = SUBMIT_CAPTION_TOOL.input_schema as any;
   assert.match(schema.properties.news.properties.text.description, /question/);
-  assert.match(schema.properties.read.properties.text.description, /Helios line/);
+  assert.deepEqual(Object.keys(schema.properties), ['news']);
 });
 
 test('the posted carousel caption ends on the question, then the Helios line, then the Source line', () => {
   const { filled } = draft();
   const joined = withJoinedCaption({ ...filled, caption: structuredClone(NEWS), caption_read: structuredClone(READ) });
   const text = applySilentFixes(joined, brief).draft.caption.text;
-  const at = text.indexOf(READ.text);
+  const at = text.indexOf(POSTED_READ);
   assert.ok(at > 0, 'the read is in the caption');
   assert.ok(text.slice(0, at).trimEnd().endsWith('settle first?'), 'the question ends the news part');
   assert.ok(text.slice(0, at).endsWith('?\n\n'));
-  assert.match(text.slice(at + READ.text.length), /^\n\nSource: [^\n]+\.$/);
+  assert.match(text.slice(at + POSTED_READ.length), /^\n\nSource: [^\n]+\.$/);
 });
 
-test('SUBMIT_CAPTION_TOOL: news and read, each text plus facts', () => {
+test('SUBMIT_CAPTION_TOOL: news only, text plus facts', () => {
   assert.equal(SUBMIT_CAPTION_TOOL.name, 'submit_caption');
   const schema = SUBMIT_CAPTION_TOOL.input_schema as any;
-  assert.deepEqual(schema.required, ['news', 'read']);
-  for (const k of ['news', 'read']) assert.deepEqual(schema.properties[k].required, ['text', 'facts']);
+  assert.deepEqual(schema.required, ['news']);
+  assert.deepEqual(schema.properties.news.required, ['text', 'facts']);
 });
 
 // ── Code check (one retry) ──────────────────────────────────────────────
 
-test('runCaptioner returns the two parts; joinCaption puts the news first', async () => {
+test('runCaptioner returns the news and the code-written Helios line; joinCaption puts the news first', async () => {
   const r = await run([msg('tool_use', [submit(good())])]).result;
   assert.ok(r.ok);
   assert.deepEqual(r.value, { news: NEWS, read: READ });
   assert.equal(r.retries, 0);
   assert.equal(joinCaption(r.value), `${NEWS.text}\n\n${READ.text}`);
-});
-
-test('check rejects read without Helios', async () => {
-  const bad = good();
-  bad.read = { text: 'This matters for agencies.', facts: [] };
-  const { s, result } = run([msg('tool_use', [submit(bad)]), msg('tool_use', [submit(good())])]);
-  const r = await result;
-  assert.ok(r.ok);
-  assert.equal(s.requests.length, 2);
-  const last = s.requests[1].messages.at(-1).content[0];
-  assert.equal(last.type, 'tool_result');
-  assert.equal(last.is_error, true);
-  assert.match(last.content, /Helios/);
 });
 
 test('check rejects unknown fact ids in news', async () => {
@@ -208,14 +170,6 @@ test('check rejects unknown fact ids in news', async () => {
   assert.match(s.requests[1].messages.at(-1).content[0].content, /F99/);
 });
 
-test('check rejects unknown fact ids in read', async () => {
-  const bad = good();
-  bad.read.facts = ['F42'];
-  const { s, result } = run([msg('tool_use', [submit(bad)]), msg('tool_use', [submit(good())])]);
-  assert.ok((await result).ok);
-  assert.match(s.requests[1].messages.at(-1).content[0].content, /F42/);
-});
-
 test('check rejects a hashtag or a Source line', async () => {
   for (const extra of [' #AI', '\nSource: TechCrunch.', '\nPhotos: Getty.']) {
     const bad = good();
@@ -224,48 +178,26 @@ test('check rejects a hashtag or a Source line', async () => {
     assert.ok((await result).ok, extra);
     assert.equal(s.requests.length, 2, extra);
   }
-  const bad = good();
-  bad.read.text += ' #agents';
-  const { s, result } = run([msg('tool_use', [submit(bad)]), msg('tool_use', [submit(good())])]);
-  assert.ok((await result).ok);
-  assert.equal(s.requests.length, 2);
 });
 
-test('check runs the voice list and the length limit with room for the Source and Photos lines', async () => {
+test('check runs the voice list and a length limit that leaves room for the longest Helios line', async () => {
   const voice = good();
-  voice.read.text = 'At Helios we think this will unlock a lot for a law firm.';
+  voice.news.text = `${NEWS.text}\n\nThis will unlock a lot.`;
   const v = run([msg('tool_use', [submit(voice)]), msg('tool_use', [submit(good())])]);
   assert.ok((await v.result).ok);
   assert.match(v.s.requests[1].messages.at(-1).content[0].content, /unlock/);
 
   const long = good();
-  // Pad the news to a 2,000-character caption: under the 2,200 cap, over the 1,900 left after the Source and Photos room.
-  const pad = 2000 - joinCaption(good()).length - 2;
-  long.news.text = `${NEWS.text}\n\n${'Trump announced the force on Truth Social. '.repeat(60).slice(0, pad - 1)}.`;
-  assert.ok(joinCaption(long).length <= 2200 && joinCaption(long).length + 300 > 2200, 'under the hard limit, over it with headroom');
+  const limit = 1900 - 2 - longestHeliosLine('carousels').length;
+  long.news.text = `${NEWS.text}\n\n${'Trump announced the force on Truth Social. '.repeat(60)}`.slice(0, limit + 5);
   const l = run([msg('tool_use', [submit(long)]), msg('tool_use', [submit(good())])]);
   assert.ok((await l.result).ok);
-  assert.match(l.s.requests[1].messages.at(-1).content[0].content, /1,900|1900/);
-});
-
-test('a style problem (voice) only blocks the first attempt; a missing Helios still fails after the retry', async () => {
-  const voice = good();
-  voice.read.text = 'At Helios we think this will unlock a lot for a law firm.';
-  const v = await run([msg('tool_use', [submit(voice)]), msg('tool_use', [submit(voice)])]).result;
-  assert.ok(v.ok, 'voice is a warning on the retry, like the Writer');
-
-  const bad = good();
-  bad.read = { text: 'This matters for agencies.', facts: [] };
-  const h = await run([msg('tool_use', [submit(bad)]), msg('tool_use', [submit(bad)])]).result;
-  assert.ok(!h.ok);
-  assert.equal(h.reason, 'malformed-output');
-  assert.match(h.detail, /Helios/);
+  assert.match(l.s.requests[1].messages.at(-1).content[0].content, /length/);
 });
 
 test('hashtags and Source/Photos lines block only the first attempt; the retry passes and the mechanical stage strips them', async () => {
   const bad = good();
   bad.news.text = `${NEWS.text} #AI\n#policy #agents\nSource: TechCrunch.\nPhotos: Getty.`;
-  bad.read.text = `${READ.text} #Helios`;
   const { s, result } = run([msg('tool_use', [submit(bad)]), msg('tool_use', [submit(bad)])]);
   const r = await result;
   assert.ok(r.ok, r.ok ? '' : r.detail);
@@ -279,11 +211,11 @@ test('hashtags and Source/Photos lines block only the first attempt; the retry p
   assert.doesNotMatch(text, /#/, 'no hashtag survives');
   assert.doesNotMatch(text, /TechCrunch\.|Photos:/, 'the model-written credit lines are gone');
   assert.equal(text.match(/^Source: /gm)?.length, 1, 'one Source line, the code-built one');
-  assert.ok(text.includes(`settle first?\n\n${READ.text}\n\nSource: `), text);
+  assert.ok(text.includes(`settle first?\n\n${POSTED_READ}\n\nSource: `), text);
   assert.ok(fixes.some((f) => f.id === 'F6'), 'the strip is logged');
 });
 
-test('Helios in the read, claim tags and the length limit stay hard on the retry', async () => {
+test('claim tags and the length limit stay hard on the retry', async () => {
   const tag = good();
   tag.news.facts = ['F99'];
   const t = await run([msg('tool_use', [submit(tag)]), msg('tool_use', [submit(tag)])]).result;
@@ -300,13 +232,11 @@ test('Helios in the read, claim tags and the length limit stay hard on the retry
 test('a malformed submission is rejected with the shape errors', async () => {
   const { s, result } = run([msg('tool_use', [submit({ news: 'just text' })]), msg('tool_use', [submit(good())])]);
   assert.ok((await result).ok);
-  assert.match(s.requests[1].messages.at(-1).content[0].content, /news|read/);
+  assert.match(s.requests[1].messages.at(-1).content[0].content, /news/);
 });
 
 test('Task 8b part 2: carousel emoji and industry rules', () => {
   assert.match(CAPTIONER_CAROUSEL_RULES, /at most two emoji/i);
-  assert.match(CAPTIONER_CAROUSEL_RULES, /never in read/i);
-  assert.match(CAPTIONER_CAROUSEL_RULES, /the industry from the Helios context that best matches this story/);
   assert.match(CAPTIONER_CHECKED_RULES, /at most two emoji, none in read/);
   assert.doesNotMatch(CAPTIONER_CHECKED_RULES, /no emoji/);
   // The Writer's and Editor's checked rules keep the ban.
@@ -315,19 +245,12 @@ test('Task 8b part 2: carousel emoji and industry rules', () => {
   assert.match(VOICE_BLOCK, /emoji/);
 });
 
-test('two emoji in news pass; an emoji in read, or a third, goes back once', async () => {
+test('two emoji in news pass; a third goes back once', async () => {
   const two = good();
   two.news.text = `🚨 ${NEWS.text} 👇`;
   const ok = run([msg('tool_use', [submit(two)])]);
   assert.ok((await ok.result).ok);
   assert.equal(ok.s.requests.length, 1);
-
-  const inRead = good();
-  inRead.read.text = `${READ.text} 🚀`;
-  const r = run([msg('tool_use', [submit(inRead)]), msg('tool_use', [submit(good())])]);
-  assert.ok((await r.result).ok);
-  assert.equal(r.s.requests.length, 2);
-  assert.match(r.s.requests[1].messages.at(-1).content[0].content, /read: no emoji in the Helios line/);
 
   const three = good();
   three.news.text = `🚨 ${NEWS.text} 🔥 👇`;
@@ -337,27 +260,16 @@ test('two emoji in news pass; an emoji in read, or a third, goes back once', asy
 });
 
 test('fix round 1: the news part has no opinion; the so-what line is its one casual aside', () => {
-  assert.match(CAPTIONER_CAROUSEL_RULES, /Third person, no opinion and no "we\." The so-what line is the news part's one casual aside; opinion and "we" live in read\./);
+  assert.match(CAPTIONER_CAROUSEL_RULES, /Third person, no opinion and no "we\." The so-what line is the one casual aside\./);
 });
 
-test('copy fix (2026-10-20): the carousel caption is the take, about 500 to 900 characters, not a recap', () => {
-  assert.match(CAPTIONER_CAROUSEL_RULES, /about 500 to 900 characters in all, the Helios line included, before the credits and Source line/);
+test('the carousel caption is the take, about 400 to 750 characters, not a recap', () => {
+  assert.match(CAPTIONER_CAROUSEL_RULES, /about 400 to 750 characters in all, before the line about the page/);
   assert.match(CAPTIONER_CAROUSEL_RULES, /Every paragraph is one or two sentences/);
-  assert.match(CAPTIONER_CAROUSEL_RULES, /Then 2 or 3 short paragraphs on what happened, one or two sentences each/);
   assert.match(CAPTIONER_CAROUSEL_RULES, /Cut secondary facts the slides already carry/);
   assert.match(CAPTIONER_CAROUSEL_RULES, /The caption is the take, not a recap/);
-  assert.doesNotMatch(CAPTIONER_CAROUSEL_RULES, /At most one attribution clause/);
   assert.match(CAPTIONER_CAROUSEL_RULES, /Attribute a claim only where it is contested or comes from a single source/);
-  assert.match(CAPTIONER_CAROUSEL_RULES, /Keep any hedge \("says," "reportedly," "up to"\) whose removal would change what a reader believes/);
-  assert.doesNotMatch(CAPTIONER_CAROUSEL_RULES, /4 to 6 short paragraphs|2 to 4 short paragraphs/);
   assert.match(CAPTIONER_CAROUSEL_RULES, /Usually one comes before the hook, at the start of the first line of news, and one right after the closing question/);
-  assert.match(CAPTIONER_CAROUSEL_RULES, /read: the Helios line, one or two plain sentences that close the caption/);
-  assert.match(CAPTIONER_CAROUSEL_RULES, /A follow invite is rare: at most a short clause, never the default\./);
   const schema = SUBMIT_CAPTION_TOOL.input_schema as any;
-  assert.match(schema.properties.news.properties.text.description, /500 to 900 characters/);
-  assert.match(schema.properties.read.properties.text.description, /one concrete point/);
-  assert.doesNotMatch(schema.properties.read.properties.text.description, /doing something specific it builds/);
-  // Fix round 2: the good-read fixture follows the rules itself: one industry, no build or service claim.
-  assert.doesNotMatch(READ.text, /At Helios we would build|insurance|systems you own/);
-  assert.match(READ.text, /^For a law firm,/);
+  assert.match(schema.properties.news.properties.text.description, /400 to 750 characters/);
 });

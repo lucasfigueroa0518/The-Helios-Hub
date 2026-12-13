@@ -51,7 +51,7 @@ test('proof: real "place, year · credit" within 60 chars; AI names the model or
   assert.ok(proofOf({ kind: 'dataset', dataset: 'Some Dataset', id: '1' }).includes('Some Dataset'));
 });
 
-test('specs: balance 2 real + 2 AI (a twin is one of each), one subject per spec, prompt ≤ 25 words', () => {
+test('specs: balance 2 real + 2 AI (a twin is one of each), one subject per spec, prompt ≤ 30 words', () => {
   const ok = validateSpecs([
     { subject: 'space', trap: 'twin', search_words: 'aurora over lake', ai_prompt: 'Phone photo of an aurora over a lake' },
     { subject: 'travel_spots', trap: 'amateur', search_words: '', ai_prompt: 'Hobbyist photo of a harbour town' },
@@ -61,13 +61,13 @@ test('specs: balance 2 real + 2 AI (a twin is one of each), one subject per spec
   assert.deepEqual(ok.specs.map((s) => s.trap), ['twin', 'amateur', 'impossible']);
   assert.match(ok.rejected[0]!.problems.join(), /over the balance/);
   const bad = validateSpecs([
-    { subject: 'food', trap: 'amateur', search_words: '', ai_prompt: Array.from({ length: 26 }, () => 'word').join(' ') },
+    { subject: 'food', trap: 'amateur', search_words: '', ai_prompt: Array.from({ length: 31 }, () => 'word').join(' ') },
     { subject: 'food', trap: 'too_perfect', search_words: 'cake', ai_prompt: '' },
     { subject: 'food', trap: 'impossible', search_words: 'cake', ai_prompt: '' },
     { subject: 'nowhere', trap: 'amateur', search_words: '', ai_prompt: 'x' },
   ], 2);
   assert.deepEqual(bad.specs.map((s) => `${s.subject}.${s.trap}`), ['food.too_perfect']);
-  assert.match(bad.rejected.map((r) => r.problems.join()).join('|'), /26 words[\s\S]*already used[\s\S]*subject: nowhere/);
+  assert.match(bad.rejected.map((r) => r.problems.join()).join('|'), /31 words[\s\S]*already used[\s\S]*subject: nowhere/);
 });
 
 test('import manifest: no provenance, no kind, a real-side kind, or marked real is refused', () => {
@@ -97,9 +97,9 @@ test('screen: Jev box edges become a TellBox; degenerate boxes are none', () => 
 });
 
 test('prompts: registered, DRAFT, cached-stable, one wording for the tell categories, no fixed copy; the reveal never names a tell (RA-26)', () => {
-  assert.ok(STORIES_PROMPTS.map((p) => p.id).includes('roa-write@3'));
+  assert.ok(STORIES_PROMPTS.map((p) => p.id).includes('roa-write@6'));
   assert.ok(STORIES_PROMPTS.map((p) => p.id).includes('roa-reveal@2'));
-  assert.ok(STORIES_QUESTION_SETS.map((s) => s.version).includes('roa-screen@4'));
+  assert.ok(STORIES_QUESTION_SETS.map((s) => s.version).includes('roa-screen@5'));
   // The five tell categories: worded once, rendered by the screen. The reveal judges the effort gap only (RA-26).
   assert.ok(String(ROA_SCREEN.questions.glance_tell.instructions).includes(TELL_CATEGORIES));
   assert.ok(String(ROA_SCREEN.questions.subtle_tell.instructions).includes(TELL_CATEGORIES));

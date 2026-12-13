@@ -74,7 +74,8 @@ export async function writeCopy(
   }
 
   try {
-    const call = parseCopyReport(block.input);
+    const seed = input.heliosSeed ?? (input.members.find((m) => m.role === 'primary') ?? input.members[0])?.url ?? '';
+    const call = parseCopyReport(block.input, seed);
     return { version: prompt.version, message, call, error: null };
   } catch (error) {
     return {

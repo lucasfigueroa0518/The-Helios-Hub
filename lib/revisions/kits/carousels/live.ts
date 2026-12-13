@@ -69,7 +69,7 @@ export const liveCarouselsKitDeps: CarouselsKitDeps = {
     return { headline: s.headline.text, ...(s.body ? { body: s.body.text } : {}) };
   },
 
-  async rewriteCaption({ brief, draft, instruction }, m) {
+  async rewriteCaption({ brief, draft, instruction, seed }, m) {
     const [{ runCaptioner, joinCaption }, { fillDraft }, { buildSourceLine, withSourceLine, stripCaptionStrays }] = await Promise.all([
       import('@/lib/social/captioner/captioner'),
       import('@/lib/social/writer/draft'),
@@ -78,7 +78,7 @@ export const liveCarouselsKitDeps: CarouselsKitDeps = {
     type B = Parameters<typeof runCaptioner>[0];
     type D = Parameters<typeof fillDraft>[0];
     const filled = fillDraft(draft as D, brief as B);
-    const r = await runCaptioner(brief as B, { submission: draft as D, filled }, [], false, { create: withInstruction(await meteredSonnet(m), instruction) });
+    const r = await runCaptioner(brief as B, { submission: draft as D, filled }, seed, { create: withInstruction(await meteredSonnet(m), instruction) });
     if (m.stopped()) m.halt();
     if (!r.ok) return { error: r.detail || r.reason };
     // The mechanical stage's F6 and F5, as the pipeline finishes a caption.

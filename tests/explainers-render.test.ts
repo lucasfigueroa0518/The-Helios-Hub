@@ -42,7 +42,6 @@ import { briefMarkdown, isExplainers41, isExplainers42, kitImportClosure, KIT_EN
 import { addTopics, getJob, getTopic, listArtifacts, listLintViolations, requestRender, claimNextJob } from '@/lib/explainers/repository';
 import type { AnalogyCandidate, GapCandidate, GapNote } from '@/lib/explainers/types';
 import { CaptionError, type CaptionFacts, type CaptionOptions } from '@/lib/explainers/caption';
-import type { RecentClosing } from '@/lib/social/captions/build-line';
 import type { JevTransport } from '@/lib/reels/jev/runner';
 import { DEFAULT_SETTINGS, saveSetting } from '@/lib/explainers/settings';
 import { localArtifactStore } from '@/lib/explainers/storage';

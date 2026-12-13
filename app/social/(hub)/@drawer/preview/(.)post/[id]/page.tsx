@@ -4,6 +4,7 @@ import { assertPreviewAllowed } from '@/lib/social-hub/preview';
 import { FIXTURE_NOW, previewDataset } from '@/tests/fixtures/social-hub/preview-dataset';
 
 import '@/app/social/(hub)/post-view.css';
+import '@/components/social-hub/post/review.css';
 
 export const dynamic = 'force-dynamic';
 

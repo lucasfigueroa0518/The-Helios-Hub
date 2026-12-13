@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import '@/components/ui/hx.css';
 import '@/components/hub-home/home.css';
 
+import { HomeSiteStats } from '@/components/hub-home/HomeSiteStats';
 import { HubHome } from '@/components/hub-home/HubHome';
 import { LoginForm } from '@/app/login-form';
 import { loadHome } from '@/lib/home/loadHome';
@@ -19,7 +20,7 @@ export default async function HomePage() {
       loadHome(session.userId, session.email),
       loadSocialHome(new Date()),
     ]);
-    return <HubHome data={data} social={social} />;
+    return <HubHome data={data} social={social} site={<Suspense fallback={null}><HomeSiteStats /></Suspense>} />;
   }
 
   return (

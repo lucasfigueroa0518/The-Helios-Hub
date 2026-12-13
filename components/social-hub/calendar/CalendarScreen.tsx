@@ -9,7 +9,7 @@ import { SourceSwitch, WeekBoard, type ReadyItem } from '@/components/social-hub
 import { SandboxWeekBoard, ScheduleSandbox } from '@/components/social-hub/calendar/schedule-sandbox';
 import { SchedulesMenu } from '@/components/social-hub/calendar/SchedulesMenu';
 import { ToastHosts } from '@/components/social-hub/calendar/toast-slot';
-import type { SlimPost } from '@/components/social-hub/calendar/SlotCard';
+import { IgMark, type SlimPost } from '@/components/social-hub/calendar/SlotCard';
 import { thumbOf } from '@/components/social-hub/ui/Thumb';
 import { TypeToggles } from '@/components/social-hub/calendar/CalendarControls';
 import { LineupItem } from '@/components/social-hub/content/LineupItem';
@@ -28,7 +28,7 @@ import { isStorySeries, type ResolvedSlot, type SlotsByDate, type SlotSource, ty
 import { actionEnabled, SOCIAL_HUB_FLAGS } from '@/lib/social-hub/flags';
 import { withParams, type HubParams } from '@/lib/social-hub/links';
 import { metricSpec } from '@/lib/social-hub/metrics';
-import { addDays, dayLabel, isDayKey, monthLabel, monthOf, nyDateOf, shiftMonth, WEEKDAY_SHORT } from '@/lib/social-hub/time';
+import { addDays, dayLabel, isDayKey, monthLabel, monthOf, nyDateOf, nyDayStart, shiftMonth, timeLabel, WEEKDAY_SHORT } from '@/lib/social-hub/time';
 import { isVertical, typeHref, verticalInfo, VERTICAL_IDS } from '@/lib/social-hub/verticals';
 import { daySlots, monthModel, totalLabel, type DayCell, type DaySlot } from '@/lib/social-hub/views/calendar';
 import { displayName, plural, shortDate, whenInline } from '@/lib/social-hub/views/format';
@@ -104,7 +104,17 @@ const onBoard = (p: HubPost) => ON_BOARD.has(p.status) || (p.status === 'cancell
 /** A post as the board needs it: small enough to send to the client. */
 function slim(p: HubPost, typical?: Typicals): SlimPost {
   const refs = Object.fromEntries(Object.entries(contentRefs(p)).filter((e): e is [string, string] => typeof e[1] === 'string'));
-  return { id: p.id, vertical: p.vertical, nyDate: p.nyDate, slot: p.slot, status: p.status, statusNote: p.statusNote, publishAt: p.publishAt, postedAt: p.postedAt, approval: { required: p.approval.required, approvedAt: p.approval.approvedAt }, name: displayName(p), refs, thumb: thumbOf(p.media).src, repliesWaiting: p.repliesWaiting, lead: typical ? leadNumber(p, typical) : null };
+  return { id: p.id, vertical: p.vertical, nyDate: p.nyDate, slot: p.slot, status: p.status, statusNote: p.statusNote, publishAt: p.publishAt, postedAt: p.postedAt, approval: { required: p.approval.required, approvedAt: p.approval.approvedAt }, name: displayName(p), refs, thumb: thumbOf(p.media).src, repliesWaiting: p.repliesWaiting, lead: typical ? leadNumber(p, typical) : null, permalink: p.status === 'published' ? p.permalink : null };
+}
+
+const OFF_HUB_LABEL = { feed: 'Post', reel: 'Reel', story: 'Story' } as const;
+
+/** Posts made outside the hub on the board's days, at their New York time (kept on the 8 AM–9 PM board). */
+function offHubCards(dataset: HubDataset, dates: ReadonlySet<string | undefined>) {
+  return (dataset.offHub?.posts ?? []).filter((p) => dates.has(p.nyDate)).map((p) => {
+    const minute = Math.round((Date.parse(p.postedAt) - nyDayStart(p.nyDate).getTime()) / 60_000);
+    return { id: p.id, nyDate: p.nyDate, minute: Math.min(Math.max(minute, 8 * 60), 21 * 60 - 30), label: OFF_HUB_LABEL[p.format], when: dayLabel(p.nyDate), permalink: p.permalink };
+  });
 }
 
 /** Ready to place (decision 16): made, approved or not, with no slot (the Content page's "Made, waiting for a slot"). */
@@ -145,6 +155,7 @@ function WeekScreen({ dataset, base, params, now, week }: { dataset: HubDataset;
     editable,
     sandbox,
     dim,
+    offHub: offHubCards(dataset, dates),
   };
   const screen = (
     <div className="hx sh-week">
@@ -273,7 +284,7 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
           prevHref={href({ day: addDays(day, -1), month: null })}
           nextHref={href({ day: addDays(day, 1), month: null })}
         >
-          <DayList posts={dataset.posts} day={day} types={types} now={now} o={o} base={base} carouselOff={dataset.dayQuotas?.lfdDays ?? []} slots={dataset.dayQuotas?.slots ?? null} />
+          <DayList posts={dataset.posts} offHub={dataset.offHub?.posts ?? []} day={day} types={types} now={now} o={o} base={base} carouselOff={dataset.dayQuotas?.lfdDays ?? []} slots={dataset.dayQuotas?.slots ?? null} />
         </DaySheet>
       ) : null}
     </div>
@@ -325,13 +336,25 @@ function Cell({ cell, href, metric }: { cell: DayCell; href: string; metric: Met
   );
 }
 
-function DayList({ posts, day, types, now, o, base, carouselOff, slots: calendarSlots }: { posts: HubDataset['posts']; day: string; types: ReadonlySet<Vertical>; now: Date; o: ReturnType<typeof offerer>; base: string; carouselOff: readonly number[]; slots: SlotsByDate | null }) {
+function DayList({ posts, offHub, day, types, now, o, base, carouselOff, slots: calendarSlots }: { posts: HubDataset['posts']; offHub: NonNullable<HubDataset['offHub']>['posts']; day: string; types: ReadonlySet<Vertical>; now: Date; o: ReturnType<typeof offerer>; base: string; carouselOff: readonly number[]; slots: SlotsByDate | null }) {
   const slots = daySlots(posts, day, types, now, carouselOff, calendarSlots);
-  if (slots.length === 0) return <div className="sh-empty"><strong>Nothing on this day</strong>No content was placed and no slots are open.</div>;
+  const outside = offHub.filter((p) => p.nyDate === day);
+  if (slots.length === 0 && outside.length === 0) return <div className="sh-empty"><strong>Nothing on this day</strong>No content was placed and no slots are open.</div>;
   return (
     <ul className="sh-list">
+      {outside.map((p) => (
+        <li key={p.id} className="sh-item sh-item--past">
+          <span className="sh-item__time">{timeLabel(p.postedAt)}</span>
+          <div className="sh-item__main">
+            <div className="sh-item__meta" title="Posted outside the hub"><IgMark /><span className="sh-state">Posted outside the hub</span></div>
+            {p.permalink
+              ? <a className="sh-item__name" href={p.permalink} target="_blank" rel="noopener noreferrer">{OFF_HUB_LABEL[p.format]} · open on Instagram</a>
+              : <span className="sh-item__name">{OFF_HUB_LABEL[p.format]}</span>}
+          </div>
+        </li>
+      ))}
       {slots.map((s) => s.kind === 'post' ? (
-        <LineupItem key={s.post.id} post={s.post} o={o} past={(s.at ?? '') < now.toISOString()} />
+        <LineupItem key={s.post.id} post={s.post} o={o} past={(s.at ?? '') < now.toISOString()} instagram />
       ) : (
         <li key={`${s.vertical}-${s.window.id}`} className="sh-item sh-item--open">
           <span className="sh-item__time">{minuteLabel(s.window.startMinute)}</span>

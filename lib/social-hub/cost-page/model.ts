@@ -1,3 +1,4 @@
+import type { AdSplit } from '@/lib/social-hub/views/ad-split';
 import { cacheCovered } from '@/lib/social-hub/cost-page/cache-covered';
 import { VENDOR_META, STAGE_META, type Stage, type VendorGroup } from '@/lib/social-hub/cost-page/normalize';
 import type { CostMode } from '@/lib/social-hub/cost-page/params';
@@ -115,6 +116,8 @@ export type CostInput = {
   bill?: { billedMicros: number; trackedMicros: number; days: number; rangeDays: number } | null;
   /** What the waste comparison compares with ("last month", "the 7 days before"). Optional for fixtures. */
   prevLabel?: string;
+  /** Meta ad / boost spend for the range, its own line, never in totalMicros (decision D). Optional for fixtures. */
+  adSpend?: AdSplit | null;
 };
 
 export type CostModel = {
@@ -127,6 +130,7 @@ export type CostModel = {
   rejection: Array<{ vertical: Vertical; label: string; rate: number | null }>;
   caching: { savedMicros: number; withoutMicros: number; covered: Vertical[] };
   bill: CostInput['bill'] | null; prevLabel: string;
+  adSpend: AdSplit | null;
 };
 
 const usd0 = (m: number) => `$${Math.round(m / 1e6)}`;
@@ -230,5 +234,6 @@ export function costModel(i: CostInput): CostModel {
     rejection: i.readiness.map((r) => ({ vertical: r.vertical, label: verticalInfo(r.vertical).label, rate: r.rate === null ? null : 1 - r.rate })),
     caching: { ...i.caching, covered: cacheCovered(i.vertical) },
     bill: i.bill ?? null, prevLabel: i.prevLabel ?? 'last month',
+    adSpend: i.adSpend ?? null,
   };
 }

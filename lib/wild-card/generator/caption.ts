@@ -1,12 +1,14 @@
 /**
  * The caption (makers-contract.md §1 step 4): one Sonnet call in the page's one voice. System =
  * buildCaptionSystem(readHeliosVoice()), cached; user = the charter's glance and frames with the
- * finished words, then the rendered frames in order. Plain text out. No Helios line yet: there is no
- * Wild Card line type, and its wording belongs to the caption voice (open for Lucas).
+ * finished words, then the rendered frames in order. Plain text out. The model never writes the
+ * Helios line: makePost appends heliosLine('wild_card', post id) once, at final assembly, after any
+ * reviewer fix pass (withHeliosLine), so no fix can strip or rewrite it.
  */
 import type Anthropic from '@anthropic-ai/sdk';
 
 import { cachedSystemText } from '@/lib/anthropic-cache';
+import { heliosLine } from '@/lib/social/captions/helios-line';
 import { readHeliosVoice } from '@/lib/social/voice/voice';
 import { emptyStats, errorText, recordUsage, StepError } from '@/lib/wild-card/ideator/loop';
 import { assertUnderCap, imageBlock, readImageFromDisk, RUN_CACHE_TTL, SpendCapError, type MessagesCreate, type ReadImage, type SpendTally } from '@/lib/wild-card/trend/llm';
@@ -51,6 +53,13 @@ export function captionFromMessage(message: Anthropic.Message): string {
   const unquoted = /^"[\s\S]*"$/.test(text) && !text.slice(1, -1).includes('"') ? text.slice(1, -1).trim() : text;
   if (!unquoted) throw new Error('No caption in the reply');
   return unquoted;
+}
+
+/** The posted caption: the model's caption, a blank line, then the code-written Helios line. `seed` is the post id. */
+export function withHeliosLine(caption: string, seed: string): string {
+  const line = heliosLine('wild_card', seed);
+  const body = caption.trim();
+  return body.endsWith(line) ? body : `${body}\n\n${line}`;
 }
 
 export interface WriteCaptionOptions {

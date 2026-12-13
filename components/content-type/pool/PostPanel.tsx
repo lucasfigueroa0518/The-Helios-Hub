@@ -5,9 +5,16 @@ import { ArrowUpRight, Check } from 'lucide-react';
 
 import { Badge, ScoreSection, SidePanel } from '@/components/content-type/pool/bits';
 import { ActionBar } from '@/components/social-hub/house/ActionBar';
+import { CaptionMore } from '@/components/social-hub/post/CaptionMore';
+import { RevisionBox } from '@/components/social-hub/post/RevisionBox';
+import '@/components/social-hub/post/review.css';
+import { TypeMark } from '@/components/ui/parts';
 import { Segmented } from '@/components/ui/Segmented';
 import { fromHubMedia, MediaSpread } from '@/components/ui/media-base';
 import type { TypeCard } from '@/lib/content-type/model';
+import { lockReason, revisionRefs } from '@/lib/revisions/box-state';
+import { actionEnabled } from '@/lib/social-hub/flags';
+import { verticalInfo } from '@/lib/social-hub/verticals';
 import type { PoolRowState } from '@/lib/content-type/pool-rules';
 import { runStatusText, type RunSnapshot } from '@/lib/content-type/run-status';
 import type { HubIdea, HubPost } from '@/lib/social-hub/types';
@@ -40,18 +47,18 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
   const { post, offer } = card;
   const when = post.postedAt ?? post.publishAt;
   const status = run && run.state !== 'failed' ? runStatusText(run, now) : null;
-  return (
-    <SidePanel title={displayName(post)} label="Post details" onClose={onClose}>
-      {versions.length > 1 ? (
-        <div className="pl-versions">
-          <Segmented
-            label="Versions"
-            value={post.id}
-            onChange={onVersion}
-            options={versions.map((v, i) => ({ value: v.post.id, label: `v${versions.length - i}${i === 0 ? ' · current' : ''}${v.post.generatedAt ? `, ${shortDate(v.post.generatedAt)}` : ''}` }))}
-          />
-        </div>
-      ) : null}
+  const versionToggle = versions.length > 1 ? (
+    <div className="pl-versions">
+      <Segmented
+        label="Versions"
+        value={post.id}
+        onChange={onVersion}
+        options={versions.map((v, i) => ({ value: v.post.id, label: `v${versions.length - i}${i === 0 ? ' · current' : ''}${v.post.generatedAt ? `, ${shortDate(v.post.generatedAt)}` : ''}` }))}
+      />
+    </div>
+  ) : null;
+  const runLines = (
+    <>
       {status ? <p className="pl-run">{status}</p> : null}
       {run?.state === 'failed' ? (
         <div className="pl-err pl-err--lead">
@@ -59,6 +66,44 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
           {run.error ? <code>{run.error}</code> : null}
         </div>
       ) : null}
+    </>
+  );
+
+  // Not posted yet: the same review layout as the Social drawer (drawer option 1, 2026-12-10). Preview, caption,
+  // then Revise and Approve pinned at the bottom; every other action sits in the ⋯ menu.
+  if (post.status !== 'published') {
+    const menu = offer.menu;
+    const reviewMenu = { primary: menu.primary, secondary: [], more: [...menu.secondary, ...menu.more], links: [], offNote: menu.offNote };
+    const reviseRefs = revisionRefs(post.vertical, post.refs);
+    return (
+      <SidePanel title={displayName(post)} label="Post details" onClose={onClose}>
+        <div className="hx sh sh-review">
+          {versionToggle}
+          {runLines}
+          <p className="sh-review__type">
+            <TypeMark type={post.vertical} label={verticalInfo(post.vertical).label} />
+            {state === 'needs_you' || state === 'failed' ? <Badge state={state} /> : null}
+            <span>{when ? `${shortDate(when)} ${clock(when)}` : post.slot ? post.slot.label : 'No slot yet'}</span>
+          </p>
+          <Media key={post.id} post={post} making={state === 'making'} failed={state === 'failed'} />
+          {post.description ? <CaptionMore text={post.description} /> : <p className="pl-meta">No caption.</p>}
+          {offer.state.line ? <p className="pl-meta">{offer.state.line}</p> : null}
+          {extras ? <div className="pl-extras">{extras}</div> : null}
+          <div className="sh-review__foot">
+            {!readOnly && actionEnabled('revise') && reviseRefs ? (
+              <RevisionBox key={post.id} vertical={post.vertical} refs={reviseRefs} lock={lockReason({ status: post.status, stateId: offer.state.id })} dock />
+            ) : null}
+            <ActionBar menu={reviewMenu} readOnly={readOnly} align="start" />
+          </div>
+        </div>
+      </SidePanel>
+    );
+  }
+
+  return (
+    <SidePanel title={displayName(post)} label="Post details" onClose={onClose}>
+      {versionToggle}
+      {runLines}
       <p className="pl-status">
         {state === 'needs_you' || state === 'failed' ? <Badge state={state} /> : null}
         <span>

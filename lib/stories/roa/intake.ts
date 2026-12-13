@@ -3,7 +3,7 @@
  * run and the import script (CONTRACT.md §4 steps 3–5):
  *
  *   check     truth, trap and provenance agree; provenance complete; never a used image   → rejected (nothing stored)
- *   screen    Jev roa-screen@4; a fail                                                    → archived, reason `screen`
+ *   screen    Jev roa-screen@5; a fail                                                    → archived, reason `screen`
  *   room      RA-28: the reveal must fit beside the subject (layout.ts hasRoom); no room → pooled `gameOnly` for the
  *             web game (no text on its image), which the Stories never pick (problem `game_only`)
  *   reveal    RA-26 payoff: AI → its prompt (an AI image not ours, or a prompt over the cap → archived, reason

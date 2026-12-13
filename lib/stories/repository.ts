@@ -463,6 +463,14 @@ export async function recordFramePublished(db: Queryable, frameId: string, media
   await projectFrameSet(db, frameId);
 }
 
+/**
+ * A published frame's permalink onto the set's hub attempt (it carries the first live frame's media id), so the
+ * calendar opens the Story on Instagram. Only fills an empty one; a later frame's id matches no attempt and no-ops.
+ */
+export async function recordStoryPermalink(db: Queryable, mediaId: string, permalink: string): Promise<void> {
+  await db.query(`UPDATE social_hub.publish_attempts SET permalink = $2 WHERE media_id = $1 AND permalink IS NULL`, [mediaId, permalink]);
+}
+
 /* ── History (repeat checks) ──────────────────────────────────────── */
 
 export async function recordHistory(db: Queryable, series: Series, keys: string[], setId: string | null): Promise<void> {

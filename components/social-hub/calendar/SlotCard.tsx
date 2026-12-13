@@ -24,7 +24,49 @@ export type SlimPost = BoardPost & {
   thumb: string | null;
   /** A posted post's lead number vs typical ("13.6K", "2.1×"), and the words for its label; null before it posts or before insights land. */
   lead?: { value: string; vs: string | null; label: string } | null;
+  /** The post on Instagram once it went out: a posted card opens it there (off-hub plan, decision E). */
+  permalink?: string | null;
 };
+
+/** The small Instagram mark on a post made outside the hub (no brand icon in lucide). */
+export function IgMark() {
+  return (
+    <svg className="sh-board__ig" width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A post made outside the hub, on its day at its time: looks like a posted card, carries the IG mark, opens on Instagram. */
+export type OffHubCardPost = { id: string; minute: number; label: string; when: string; permalink: string | null };
+
+export function OffHubCard({ post, top }: { post: OffHubCardPost; top: number }) {
+  const style: CSSProperties = {
+    top: `${(top / AXIS) * 100}%`,
+    height: `calc(${(CARD_MINUTES / AXIS) * 100}% - 2px)`,
+    left: '4px',
+    right: '4px',
+  };
+  const label = `${post.label}, ${post.when}, ${clockLabel(post.minute)}, posted outside the hub`;
+  const face = (
+    <>
+      <span className="sh-board__time" aria-hidden="true">{shortClock(post.minute)}</span>
+      <span className="sh-board__name" aria-hidden="true"><span className="sh-board__short">{post.label}</span></span>
+      <span className="sh-board__lead" aria-hidden="true" title="Posted outside the hub"><IgMark /></span>
+    </>
+  );
+  return (
+    <div className="sh-board__card" style={style} data-status="posted" data-off-hub="true">
+      {post.permalink ? (
+        <a className="sh-board__open" href={post.permalink} target="_blank" rel="noopener noreferrer" aria-label={`${label}. Open on Instagram`}>{face}</a>
+      ) : (
+        <div className="sh-board__open" aria-label={label} title="Posted outside the hub">{face}</div>
+      )}
+    </div>
+  );
+}
 
 const AXIS = 21 * 60 - 8 * 60;
 
@@ -120,7 +162,11 @@ export function SlotCard({ card, top, when, editable, dimmed, faded, open, dragP
       // In select mode the whole card toggles, the Trial / Main tag included.
       onClick={select ? () => select.onToggle() : undefined}
     >
-      {linked ? (
+      {posted?.permalink ? (
+        <a className="sh-board__open" href={posted.permalink} target="_blank" rel="noopener noreferrer" aria-label={`${cardLabel(card, when)}${lead ? `, ${lead.label}` : ''}. Open on Instagram`}>
+          {face}
+        </a>
+      ) : linked ? (
         <PostLink id={linked.id} className="sh-board__open" label={`${cardLabel(card, when)}${lead ? `, ${lead.label}` : ''}${posted?.repliesWaiting ? `, ${posted.repliesWaiting} comment replies need you` : ''}. Open the post`}>
           {face}
         </PostLink>

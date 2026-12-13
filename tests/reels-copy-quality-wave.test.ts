@@ -7,6 +7,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { heliosLine } from '@/lib/social/captions/helios-line';
+
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Questions, SystemOneResult } from '@typesafe-ai/sdk';
 
@@ -82,7 +84,8 @@ test('a trailing call to action or hashtag line is posted once, even with a labe
 });
 
 /** v28: every post closes on a builder's read that names Helios; v29 posts it last, after the call to action. */
-const READ = 'For a dental practice, the front desk stops retyping intake forms. Helios builds that kind of handoff.';
+/** copy-caption-v31: the Helios line is code-written; parseCopyReport with no seed uses ''. */
+const READ = heliosLine('text_on_screen', '');
 
 function reportInput(caption: string, extra: Record<string, unknown> = {}) {
   return {
@@ -94,8 +97,7 @@ function reportInput(caption: string, extra: Record<string, unknown> = {}) {
     tension: 'A deputy chased plates and a judge threw the case out.',
     on_screen_copies: ['Strong line one here', 'Strong line two here'],
     caption,
-    builder_read: READ,
-    call_to_action: 'Send this to the friend who built an app.',
+      call_to_action: 'Send this to the friend who built an app.',
     outcome_note: '',
     hashtags: ['#AI', '#Security', '#Apps'],
     sources: [],
@@ -248,7 +250,7 @@ test('earlier copies go into the uncached task block only when the idea returns'
 // ── D-238 to D-244, D-249: wording lives where it should ───────────────────
 
 test('the v17 tests stay in copy-caption-v18 and the precedence order is unchanged', () => {
-  assert.equal(COPY_PROMPT_VERSION, 'copy-caption-v30');
+  assert.equal(COPY_PROMPT_VERSION, 'copy-caption-v31');
   assert.match(COPY_SKILL, /2\. The bucket's other rules: its caption structure, its resolution, and any guardrail\./);
   assert.match(COPY_SKILL, /5\. Everything else in this skill\./);
   assert.doesNotMatch(COPY_SKILL, /Apply the framework's hook formulas/);

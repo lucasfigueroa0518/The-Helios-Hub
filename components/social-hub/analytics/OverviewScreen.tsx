@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import type { CSSProperties } from 'react';
 
 import { Delta, KpiStrip, Sparkline } from '@/components/social-hub/analytics/KpiStrip';
 import { PostsTable } from '@/components/social-hub/analytics/PostsTable';
@@ -17,6 +18,79 @@ import { formatMetric, formatMetricKey, metricSpec, metricsFor } from '@/lib/soc
 import { nyDateOf, rangeLabel } from '@/lib/social-hub/time';
 import { verticalInfo } from '@/lib/social-hub/verticals';
 import { ANALYTICS_TOP_POSTS, overviewKpis, parseQuery, trendSeries, typeRows } from '@/lib/social-hub/views/analytics';
+import { datasetSplit, type AdSplit } from '@/lib/social-hub/views/ad-split';
+
+const count = (n: number) => Math.round(n).toLocaleString('en-US');
+const share = (part: number, whole: number) => `${whole > 0 ? Math.round((Math.min(part, whole) / whole) * 100) : 0}%`;
+
+/**
+ * Organic and paid apart (decisions B, D): reach and interactions with Meta's paid part split out, and posts made
+ * outside the hub counted in (they stay out of the per-type rows). The split is an estimate: reach isn't additive.
+ * Before ads are connected it is one quiet line; with nothing to show it is not drawn.
+ */
+function PaidSplit({ split }: { split: AdSplit }) {
+  const outside = split.offHub.posts > 0
+    ? `${split.offHub.posts} ${split.offHub.posts === 1 ? 'post' : 'posts'} made outside the hub add ${count(split.offHub.reach)} reach and ${count(split.offHub.interactions)} interactions.`
+    : null;
+  if (!split.connected || split.spendMicros === 0) {
+    if (!outside && split.connected) return null;
+    return <p className="sh-subtle">{[outside, split.connected ? null : 'Ad spend: not connected.'].filter(Boolean).join(' ')}</p>;
+  }
+  const tile = (label: string, total: number, organic: number, paid: number) => (
+    <div className="hx-tile">
+      <span className="hx-tile__label">{label}</span>
+      <span className="hx-tile__value">{count(total)}</span>
+      <div className="hx-meter" style={{ '--hx-meter-spent': share(organic, organic + paid) } as CSSProperties}>
+        <span className="hx-meter__bar" aria-hidden="true" />
+        <span>Organic {count(organic)} · Paid {count(paid)}</span>
+      </div>
+    </div>
+  );
+  return (
+    <section className="sh-section" aria-labelledby="paid">
+      <div className="sh-section__head">
+        <h2 className="sh-title" id="paid">Organic and paid</h2>
+        <span className="sh-subtle">Paid is what Meta&apos;s ads report; organic is the rest, an estimate.</span>
+      </div>
+      <div className="hx-tiles">
+        {tile('Reach', split.reach.total, split.reach.organic, split.reach.paid)}
+        {tile('Interactions', split.interactions.total, split.interactions.organic, split.interactions.paid)}
+        <div className="hx-tile">
+          <span className="hx-tile__label">Cost per 1k paid reach</span>
+          <span className="hx-tile__value">{split.per1kPaidReachMicros == null ? '—' : formatUsd(split.per1kPaidReachMicros)}</span>
+          <span className="hx-tile__delta">{formatUsd(split.spendMicros)} over {count(split.reach.paid)} paid reach{split.unmatchedMicros > 0 ? ` · ${formatUsd(split.unmatchedMicros)} unmatched` : ''}</span>
+        </div>
+      </div>
+      {split.rows.length > 0 ? (
+        <div className="hx-panel__body sh-ax-sheet">
+          <div className="sh-table-wrap">
+            <table className="sh-table sh-table--rows">
+              <thead>
+                <tr>
+                  <th scope="col">Post</th>
+                  <th scope="col" className="sh-num">Organic reach</th>
+                  <th scope="col" className="sh-num">Paid reach</th>
+                  <th scope="col" className="sh-num">Ad spend</th>
+                </tr>
+              </thead>
+              <tbody>
+                {split.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td>{r.label}{r.nyDate ? ` · ${r.nyDate}` : ''}{r.offHub ? <span className="sh-subtle"> · outside the hub</span> : null}</td>
+                    <td className="sh-num">{count(r.organicReach)}</td>
+                    <td className="sh-num">{count(r.paidReach)}</td>
+                    <td className="sh-num">{formatUsd(r.spendMicros)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+      {outside ? <p className="sh-subtle">{outside}</p> : null}
+    </section>
+  );
+}
 
 /** Analytics overview (BRIEFS.md §3): how the account is doing, which type carries it, then the posts. */
 /** The overview answers "how are we doing"; the full list is one click away. */
@@ -31,6 +105,7 @@ export function OverviewScreen({ dataset, base, params, now }: { dataset: HubDat
   const spec = metricSpec(q.metric);
   const account = summarizeAccount(dataset.account, q.range);
   const metrics = metricsFor(['reel', 'feed', 'story']).map((m) => ({ value: m.key, label: m.label }));
+  const split = datasetSplit(dataset.posts, dataset.offHub, q.range.from ?? '0000-01-01', q.range.to);
 
   return (
     <div className="hx sh-ax">
@@ -38,6 +113,7 @@ export function OverviewScreen({ dataset, base, params, now }: { dataset: HubDat
       <Toolbar range={q.range.id} from={q.range.from} to={q.range.to} today={nyDateOf(now)!} metric={q.metric} metrics={metrics} />
 
       <KpiStrip kpis={kpis} emphasis={q.metric} />
+      <PaidSplit split={split} />
 
       <section className="sh-section" aria-labelledby="trend">
         <div className="sh-section__head"><h2 className="sh-title" id="trend">{spec.label} by type</h2></div>

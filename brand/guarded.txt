@@ -17,6 +17,7 @@ components/social-hub/post/PostView.tsx
 components/social-hub/post/BeforeAfter.tsx
 components/social-hub/post/RevisionBox.tsx
 app/social/(hub)/post-view.css
+components/social-hub/post/review.css
 components/social-hub/content/ContentScreen.tsx
 components/social-hub/content/TodayStrip.tsx
 components/social-hub/content/CardMedia.tsx
@@ -63,6 +64,7 @@ app/social/(hub)/hub-ops-hx.css
 app/hub-shell.css
 components/hub-shell/HubSidebar.tsx
 components/hub-shell/icons.tsx
+components/hub-home/HomeSiteStats.tsx
 components/hub-home/HubHome.tsx
 components/hub-home/WelcomeClock.tsx
 components/hub-home/home.css
@@ -170,3 +172,4 @@ components/social-hub/content/RunsRefresh.tsx
 app/wild-card/page.tsx
 components/social-hub/DataNotes.tsx
 components/social-hub/DataNotesBadge.tsx
+components/social-hub/content/LineupItem.tsx

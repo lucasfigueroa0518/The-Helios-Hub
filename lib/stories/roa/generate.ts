@@ -15,7 +15,7 @@ import { generateBackground } from '@/lib/reels/visual/image';
 import type { StoriesDb } from '@/lib/stories/db';
 import { recordCost, type CostEvent } from '@/lib/stories/repository';
 
-import type { Provenance } from './types';
+import type { Provenance, Subject } from './types';
 
 /** Stored candidates: long side at most this, JPEG at this quality, metadata stripped. */
 export const STORE_MAX_SIDE = 2048;
@@ -66,8 +66,17 @@ export type MadeImage = { jpeg: Buffer; imageKey: string; provenance: Extract<Pr
 /** Sent to the image model after every prompt (not shown on the reveal): real photos never look printed, so AI ones must not. */
 export const AI_IMAGE_SUFFIX = ' Full-bleed digital photo filling the whole frame: no border, frame, white edge, film grain, faded print, polaroid, scan or paper texture.';
 
-export async function generateAiImage(deps: { db: StoriesDb; image: RoaImageGen; now: Date }, prompt: string): Promise<MadeImage & { costNote?: string }> {
-  const { png, usage } = await deps.image(prompt + AI_IMAGE_SUFFIX);
+/** Added before AI_IMAGE_SUFFIX for ground-level scenes only: space images look from orbit or up at the sky (prompt audit #4). */
+export const EYE_LEVEL_LINE = ' Camera held at eye level and pointed roughly straight ahead, with the far side of the scene or the horizon in view; never angled down at the floor or ground.';
+
+/** Subjects whose camera is not a person standing on the ground. */
+const NOT_GROUND_LEVEL: readonly Subject[] = ['space'];
+
+/** The suffix for one subject's AI image. */
+export const aiImageSuffix = (subject: Subject) => (NOT_GROUND_LEVEL.includes(subject) ? '' : EYE_LEVEL_LINE) + AI_IMAGE_SUFFIX;
+
+export async function generateAiImage(deps: { db: StoriesDb; image: RoaImageGen; now: Date }, prompt: string, subject: Subject): Promise<MadeImage & { costNote?: string }> {
+  const { png, usage } = await deps.image(prompt + aiImageSuffix(subject));
   const jpeg = await toJpeg(png);
   const costNote = await recordImageCost(deps.db, usage.usd);
   return {

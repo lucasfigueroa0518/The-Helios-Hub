@@ -65,6 +65,7 @@
 .sh-board__card[data-over-cap='true'] { box-shadow: none; outline: 1px dashed var(--hx-color-dash); outline-offset: -1px; }
 .sh-board__card[data-open='true'] { z-index: 4; box-shadow: 0 0 0 2px var(--hx-color-ink); }
 .sh-board__card[data-selected='true'] { z-index: 3; box-shadow: 0 0 0 2px var(--hx-color-orange-ink); background: var(--hx-color-orange-wash); }
+.sh-board__ig { flex: none; color: var(--hx-color-muted); }
 .sh-board__check { flex: none; margin-right: -2px; color: var(--hx-color-orange-ink); }
 
 /* Trial / Main: quiet grey words, still a button. */
