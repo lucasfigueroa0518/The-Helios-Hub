@@ -390,10 +390,10 @@ test('50/50: each truth aims for half the target; a later round plans only the s
   assert.equal(roaTruthTarget(7), 4);
   assert.deepEqual(roaRoundPlan({ real: 0, ai: 0 }), { real: 0, ai: 0 });
   assert.deepEqual(roaRoundPlan({ real: 3, ai: 0 }), { real: 10, ai: 0 }, 'short only of real: a round of real photos');
-  assert.deepEqual(roaRoundPlan({ real: 0, ai: 2 }), { real: 0, ai: 8 }, 'AI is held to the 8 subjects it may use');
+  assert.deepEqual(roaRoundPlan({ real: 0, ai: 2 }), { real: 0, ai: 9 }, 'AI is held to the 9 subjects it may use');
   assert.deepEqual(roaRoundPlan({ real: 3, ai: 2 }), { real: 6, ai: 4 });
   assert.deepEqual(roaRoundPlan({ real: 5, ai: 1 }), { real: 8, ai: 2 });
-  assert.deepEqual(roaRoundPlan({ real: 1, ai: 9 }), { real: 1, ai: 8 }, 'at least one try for each short truth');
+  assert.deepEqual(roaRoundPlan({ real: 1, ai: 9 }), { real: 1, ai: 9 }, 'at least one try for each short truth');
 });
 
 test('50/50: the validator holds a per-truth plan; a real-only round drops AI specs and twins', () => {

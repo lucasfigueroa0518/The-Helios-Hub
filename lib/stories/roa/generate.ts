@@ -64,7 +64,7 @@ export type MadeImage = { jpeg: Buffer; imageKey: string; provenance: Extract<Pr
  * there is no tell to circle, RA-17). The cost row is component `roa-image`; see recordImageCost.
  */
 /** Sent to the image model after every prompt (not shown on the reveal): real photos never look printed, so AI ones must not. */
-export const AI_IMAGE_SUFFIX = ' Full-bleed digital photo filling the whole frame: no border, frame, white edge, film grain, faded print, polaroid, scan or paper texture.';
+export const AI_IMAGE_SUFFIX = ' Camera held at eye level and pointed roughly straight ahead, with the far side of the scene or the horizon in view; never angled down at the floor or ground. Full-bleed digital photo filling the whole frame: no border, frame, white edge, film grain, faded print, polaroid, scan or paper texture.';
 
 export async function generateAiImage(deps: { db: StoriesDb; image: RoaImageGen; now: Date }, prompt: string): Promise<MadeImage & { costNote?: string }> {
   const { png, usage } = await deps.image(prompt + AI_IMAGE_SUFFIX);

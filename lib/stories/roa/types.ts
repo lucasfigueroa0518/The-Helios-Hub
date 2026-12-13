@@ -36,7 +36,8 @@ export type Subject =
   | 'space'
   | 'vehicles'
   | 'crowds_events'
-  | 'old_photos';
+  | 'old_photos'
+  | 'parks_gardens';
 export const SUBJECTS: readonly Subject[] = [
   'nature_weather',
   'animals',
@@ -48,6 +49,8 @@ export const SUBJECTS: readonly Subject[] = [
   'vehicles',
   'crowds_events',
   'old_photos',
+  // Added 2026-12-13 from the realism lab (planning/Real or AI/realism-lab-2026-12-13): AI parks/playgrounds and gardens rated 3/3 real.
+  'parks_gardens',
 ];
 
 /**

@@ -20,6 +20,7 @@ export const SUBJECT_TEXT: Record<Subject, string> = {
   space: 'spaceflight and astronomy where the subject is bright and fills the frame (sunlit planets and moons, Earth from orbit, launches and hardware by day), with no people in view',
   vehicles: 'cars, trains, boats, aircraft and other transport',
   crowds_events: 'gatherings seen from a distance, where no one can be identified',
+  parks_gardens: 'neighbourhood parks, playgrounds and gardens (community gardens, backyard vegetable beds, public garden paths) in ordinary daylight, seen from eye level with the far side of the scene in view',
   old_photos: 'scenes photographed decades ago, in the colours and styles of their time (the image itself, never a print, border or paper look)',
 };
 
