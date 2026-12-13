@@ -21,6 +21,7 @@ import { allocate, itemCosts, withItemCosts, type CostLedger, type ItemCosts } f
 import { agreement, buildLedger, type CostReads } from '@/lib/social-hub/queries/costs';
 import { dedupeSources } from '@/lib/social-hub/sources';
 import type { AccountRead } from '@/lib/social-hub/queries/account';
+import type { OffHubRead } from '@/lib/social-hub/queries/off-hub';
 import type { HubIdea, HubPost, HubSource, Vertical } from '@/lib/social-hub/types';
 
 export type VerticalReads = {
@@ -74,6 +75,8 @@ export type HubDataset = {
   fieldNotesPublishingLive?: boolean;
   /** The week the AI Events pool shows, and whether Pin / Exclude still change it; null when unread. */
   aiEventsWeek?: AiEventsWeek | null;
+  /** Posts made outside the hub and Meta ad spend (lib/social-hub/queries/off-hub.ts); never in `posts`, rankings or pools. */
+  offHub?: OffHubRead;
   loadedAt: string;
 };
 

@@ -160,7 +160,7 @@ const shared = unstable_cache(
     rebuilding = { startedAt: Date.now(), promise };
     return promise;
   },
-  ['social-hub-dataset', deployment, 'v7-stamped-checks'],
+  ['social-hub-dataset', deployment, 'v8-off-hub'],
   { revalidate: 60, tags: [HUB_DATA_TAG, ...VERTICAL_IDS.map(hubDataTag)] },
 );
 

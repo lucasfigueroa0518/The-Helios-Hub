@@ -8,6 +8,7 @@ import { readLastFewDays } from '@/lib/social-hub/queries/last-few-days';
 import { readAiEvents } from '@/lib/social-hub/queries/ai-events';
 import { readFieldNotes } from '@/lib/social-hub/queries/field-notes';
 import { readAccount } from '@/lib/social-hub/queries/account';
+import { EMPTY_OFF_HUB, readOffHub } from '@/lib/social-hub/queries/off-hub';
 import { readCosts } from '@/lib/social-hub/queries/costs';
 import { readExplainers } from '@/lib/social-hub/queries/explainers';
 import { readReelAiDramaIfReady } from '@/lib/social-hub/queries/reel-ai-drama';
@@ -137,7 +138,7 @@ export async function loadCostPart(q: HubQuery = liveHubQuery, explainersQ: Prom
  */
 export async function loadDataset(q: HubQuery = liveHubQuery, now = new Date(), costs?: Promise<CostPart>, reads?: VerticalReads): Promise<HubDataset> {
   const explainersQ = explainersHandle(q);
-  const [verticals, costPart, quota, snapshot, account, adjustments, dayQuotas, deleted, lfdPublishingLive, rejected] = await Promise.all([
+  const [verticals, costPart, quota, snapshot, account, adjustments, dayQuotas, deleted, lfdPublishingLive, rejected, offHub] = await Promise.all([
     reads ?? readAll(q, explainersQ, now),
     costs ?? loadCostPart(q, explainersQ),
     readLatestQuota(q).catch(() => null),
@@ -150,6 +151,8 @@ export async function loadDataset(q: HubQuery = liveHubQuery, now = new Date(), 
     // SELECT only (lib/lfd/settings.ts): Live is the state (D16, stateOf), never the raw key; unreadable reads as off.
     readLfdSettings(q).then((s) => postsToInstagram(stateOf(s.autoRun, s.publishingLive).state)).catch(() => false),
     readRejected(q).catch(() => []),
+    // Off-hub posts and ad spend: empty before their migration, never a failure.
+    readOffHub(q).catch(() => EMPTY_OFF_HUB),
   ]);
   // The sweep's snapshot wins over a publisher's refusal message when it is newer.
   const newest = [snapshot, quota].filter((x): x is { text: string | null; at: string | null } => Boolean(x?.at))
@@ -157,5 +160,5 @@ export async function loadDataset(q: HubQuery = liveHubQuery, now = new Date(), 
   const dataset = withRejections(withoutDeleted(buildDataset(verticals, costPart, now, newest, account), deleted), rejected);
   // B8: moves last until their idea is made; used ones are marked here and drop out. A failure never fails the page.
   const active = await consumeMoves(q, adjustments, dataset.posts).catch(() => adjustments);
-  return { ...dataset, adjustments: active, dayQuotas, lfdPublishingLive };
+  return { ...dataset, adjustments: active, dayQuotas, lfdPublishingLive, offHub };
 }

@@ -19,6 +19,8 @@ export interface StoriesMetaClient extends Pick<InstagramContainerOps, 'publishi
   publishContainer(containerId: string): Promise<string>;
   /** Posts published through the API in the last 24 hours, and the cap (100 per Meta's docs). */
   publishingQuota(): Promise<{ used: number; total: number } | null>;
+  /** The published Story's Instagram link, stored at publish so the calendar can open it (off-hub plan, decision E). */
+  permalink?(mediaId: string): Promise<string | null>;
 }
 
 /** Kept for callers that catch it by name; it is the shared not-configured error. */
@@ -44,6 +46,7 @@ export function createStoriesMetaClient(opts: { token: string; igUserId: string;
       return { state, status };
     },
     publishContainer: ops.publishContainer,
+    permalink: ops.permalink,
     publishingLimit: ops.publishingLimit,
     async publishingQuota() {
       const { quotaUsage, quotaTotal } = await ops.publishingLimit();

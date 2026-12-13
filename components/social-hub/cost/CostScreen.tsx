@@ -55,6 +55,20 @@ function BillLine({ bill }: { bill: NonNullable<CostModel['bill']> }) {
   );
 }
 
+/** Meta ad / boost spend: its own line, never in the total above (decision D). Unconfigured reads as a quiet "not connected". */
+function AdSpendLine({ ad, makingMicros }: { ad: NonNullable<CostModel['adSpend']>; makingMicros: number }) {
+  if (!ad.connected) return <p className="sh-ops-meta">Ad spend: not connected</p>;
+  const boosted = `Meta boosts, ${ad.boostedPosts} ${ad.boostedPosts === 1 ? 'post' : 'posts'}`;
+  return (
+    <p className="sh-ops-meta">
+      Ad spend {money(ad.spendMicros)} · {boosted}
+      {ad.unmatchedMicros > 0 ? ` · ${money(ad.unmatchedMicros)} unmatched` : ''}
+      {' '}· not in the total above · making plus ads {money(makingMicros + ad.spendMicros)}
+      <InfoPop title="Ad spend">From the Meta Marketing API, synced every few hours, the last 7 days re-read. Each ad is matched to the post it promotes; spend on an ad with no post we know is unmatched. Posts made outside the hub add $0 to making cost; ad spend counts whoever made the post.</InfoPop>
+    </p>
+  );
+}
+
 const ratio = (a: number, b: number) => (b > 0 ? Math.min(1, Math.max(0, a / b)) : 0);
 
 /** Cost (spec: social health and cost §6): what the machine spent, whether that's on pace, what it was worth, and what was wasted. */
@@ -85,6 +99,7 @@ export function CostScreen({ model, params, posts, base }: { model: CostModel; p
         <p className="sh-ops-meta">{eyebrow(params, model.monthClosed)}</p>
         <h1 className="sh-ops-lede">{model.headline}</h1>
         {model.bill && <BillLine bill={model.bill} />}
+        {model.adSpend && <AdSpendLine ad={model.adSpend} makingMicros={model.totalMicros} />}
         <div className="sh-cost-pace">
           <div className="sh-cost-pace__track">
             <i className={`sh-cost-pace__fill${pace.underWatch ? '' : ' is-over'}`} style={{ transform: `scaleX(${ratio(pace.spentMicros, pace.watchMicros)})` }} />

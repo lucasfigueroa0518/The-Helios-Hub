@@ -131,7 +131,9 @@ function Row({ card, past, editable, dimmed, onOpen, onFlip }: {
   const canFlip = editable && !card.locked && card.feedMode != null;
   return (
     <li className="sh-agenda__row" style={typeStyle(card.vertical)} data-status={card.status} data-past={past ? 'true' : undefined} data-dimmed={dimmed ? 'true' : undefined}>
-      {linked ? (
+      {posted?.permalink ? (
+        <a className="sh-agenda__open" href={posted.permalink} target="_blank" rel="noopener noreferrer" aria-label={`${clockLabel(card.startMinute)}, ${names.full}: ${posted.name}, ${lead ? lead.label : 'posted'}. Open on Instagram`}>{main}</a>
+      ) : linked ? (
         <PostLink id={linked.id} className="sh-agenda__open" label={`${clockLabel(card.startMinute)}, ${names.full}: ${linked.name}, ${posted ? (lead ? lead.label : 'posted') : card.statusText}. Open the post`}>{main}</PostLink>
       ) : (
         <button type="button" className="sh-agenda__open" aria-haspopup="dialog" onClick={(e) => onOpen(card, e.currentTarget)}>{main}</button>
