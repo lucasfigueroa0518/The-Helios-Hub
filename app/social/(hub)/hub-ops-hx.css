@@ -131,6 +131,8 @@
 .sh-cost-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
 .sh-ops-total { font: var(--hx-weight-semibold) var(--hx-size-kpi)/1.1 var(--hx-font-body); letter-spacing: var(--hx-tracking-numbers); font-variant-numeric: tabular-nums; }
 .sh-cost .sh-ops-lede { font-weight: var(--hx-weight-regular); }
+.sh-cost-bill { margin: 8px 0 0; max-width: 64ch; }
+.sh-cost-bill.is-gap b { color: var(--hx-color-amber); font-weight: var(--hx-weight-medium); }
 .sh-cost-pace { max-width: 560px; margin-top: 10px; }
 .sh-cost-pace__track { position: relative; height: 6px; border-radius: var(--hx-radius-pill); background: var(--hx-color-track); }
 .sh-cost-pace__fill { position: absolute; inset: 0; border-radius: var(--hx-radius-pill); background: var(--hx-color-green); transform-origin: left; }

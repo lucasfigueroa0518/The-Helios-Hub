@@ -8,7 +8,9 @@ type Params = { get(name: string): string | null };
 export const MAX_CUSTOM_DAYS = 366;
 
 export type CostRange = '7d' | '30d' | 'month' | 'custom';
-export type CostParams = { range: CostRange; from: string; to: string; vertical: Vertical | null; mode: 'production' | 'development' };
+/** `all` (the default) counts every ledger row: the bill is the bill, whatever stage a pipeline is in. */
+export type CostMode = 'all' | 'production' | 'development';
+export type CostParams = { range: CostRange; from: string; to: string; vertical: Vertical | null; mode: CostMode };
 
 /**
  * Pure. The Cost page's URL: range (7d, 30d, this month, custom from/to), type and mode.
@@ -18,7 +20,8 @@ export function parseCostParams(p: Params, now: Date): CostParams {
   const today = nyDateOf(now)!;
   const type = p.get('type');
   const vertical: Vertical | null = isVertical(type) ? type : null;
-  const mode = p.get('mode') === 'development' ? 'development' : 'production';
+  const m = p.get('mode');
+  const mode: CostMode = m === 'development' || m === 'production' ? m : 'all';
   const r = p.get('range');
   if (r === '7d') return { range: '7d', from: addDays(today, -6), to: today, vertical, mode };
   if (r === '30d') return { range: '30d', from: addDays(today, -29), to: today, vertical, mode };

@@ -29,7 +29,7 @@ function costHref(base: string, p: CostParams, changes: { type?: Vertical | null
   if (p.range === 'custom') { q.set('from', p.from); q.set('to', p.to); }
   const type = 'type' in changes ? changes.type : p.vertical;
   if (type) q.set('type', type);
-  if (p.mode === 'development') q.set('mode', 'development');
+  if (p.mode !== 'all') q.set('mode', p.mode);
   const s = q.toString();
   return `${base}/analytics/cost${s ? `?${s}` : ''}`;
 }
@@ -37,7 +37,22 @@ function costHref(base: string, p: CostParams, changes: { type?: Vertical | null
 function eyebrow(p: CostParams, monthClosed: boolean): string {
   const month = new Date(`${p.to.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
   const when = p.range === 'month' ? `${month}${monthClosed ? '' : ' so far'}` : `${shortDay(p.from)}–${shortDay(p.to)}`;
-  return `${when} · ${p.mode} · usage only`;
+  return `${when} · ${p.mode === 'all' ? 'all spend' : `${p.mode} only`} · usage only`;
+}
+
+/** Anthropic's own bill for the range against what the pipelines' ledgers recorded as Claude spend on the same days. */
+function BillLine({ bill }: { bill: NonNullable<CostModel['bill']> }) {
+  const gap = bill.billedMicros - bill.trackedMicros;
+  const coverage = bill.days < bill.rangeDays ? ` (the report covers ${bill.days} of these ${bill.rangeDays} days)` : '';
+  return (
+    <p className={`sh-ops-meta sh-cost-bill${gap > 1_000_000 ? ' is-gap' : ''}`}>
+      Anthropic billed {money(bill.billedMicros)}{coverage}; the pipelines recorded {money(bill.trackedMicros)} of Claude spend on those days.{' '}
+      {gap > 1_000_000
+        ? <b>{money(gap)} isn&apos;t in any pipeline&apos;s ledger and is not in the total above.</b>
+        : 'They match within a dollar.'}
+      <InfoPop title="Anthropic bill">From Anthropic&apos;s cost report, synced daily. It is for the whole API key, so it also holds spend no pipeline records (lab and local runs, scripts). Report days are UTC and the ledgers use New York days, so a single day can be off by a late-evening run.</InfoPop>
+    </p>
+  );
 }
 
 const ratio = (a: number, b: number) => (b > 0 ? Math.min(1, Math.max(0, a / b)) : 0);
@@ -69,6 +84,7 @@ export function CostScreen({ model, params, posts, base }: { model: CostModel; p
         </p>
         <p className="sh-ops-meta">{eyebrow(params, model.monthClosed)}</p>
         <h1 className="sh-ops-lede">{model.headline}</h1>
+        {model.bill && <BillLine bill={model.bill} />}
         <div className="sh-cost-pace">
           <div className="sh-cost-pace__track">
             <i className={`sh-cost-pace__fill${pace.underWatch ? '' : ' is-over'}`} style={{ transform: `scaleX(${ratio(pace.spentMicros, pace.watchMicros)})` }} />
@@ -191,7 +207,7 @@ export function CostScreen({ model, params, posts, base }: { model: CostModel; p
               <b className="sh-cost-waste__n hx-num">{money(wasted, 1)} <span>wasted · {model.waste.pct}% of spend</span></b>
               {wasteDelta !== null && wasteDelta !== 0 && (
                 <span className={`sh-ops-meta hx-num${wasteDelta > 0 ? ' sh-ops-good' : ''}`}>
-                  {wasteDelta > 0 ? '−' : '+'}{Math.abs(wasteDelta)} pts vs last month
+                  {wasteDelta > 0 ? '−' : '+'}{Math.abs(wasteDelta)} pts vs {model.prevLabel}
                 </span>
               )}
             </div>

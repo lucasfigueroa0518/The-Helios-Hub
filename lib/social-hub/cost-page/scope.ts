@@ -1,11 +1,12 @@
 import type { CostLedger } from '@/lib/social-hub/cost';
 import type { CostRow } from '@/lib/social-hub/cost-page/rows';
+import type { CostMode } from '@/lib/social-hub/cost-page/params';
 import type { Vertical } from '@/lib/social-hub/types';
 
 /** What the Cost page is filtered to: one type (or all) and one mode. */
-export type CostScope = { vertical: Vertical | null; mode: 'production' | 'development' };
+export type CostScope = { vertical: Vertical | null; mode: CostMode };
 
-const inScope = (s: CostScope, vertical: Vertical, mode: 'production' | 'development') => mode === s.mode && (!s.vertical || vertical === s.vertical);
+export const inScope = (s: CostScope, vertical: Vertical, mode: 'production' | 'development') => (s.mode === 'all' || mode === s.mode) && (!s.vertical || vertical === s.vertical);
 
 /**
  * Pure. The ledger's items within the scope: each item's total and first day come only from

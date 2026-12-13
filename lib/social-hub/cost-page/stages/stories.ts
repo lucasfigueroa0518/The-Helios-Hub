@@ -7,6 +7,8 @@ export const STORIES_STAGES: Record<string, Stage> = {
   'gtn-prescore': 'research', 'gtn-rescore': 'research', 'gtn-extract': 'research', 'gtn-question': 'writing',
   'gtn-pick': 'research', 'gtn-gate': 'research', 'gtn-same-subject': 'research',
   'trivia-write': 'writing', 'trivia-score': 'research', 'trivia-check': 'research', 'trivia-music': 'visuals',
+  'trivia-game-check': 'research', 'trivia-shorten': 'writing', 'trivia-direct': 'writing', 'trivia-opponent': 'research',
+  'news-shortlist': 'research',
   'roa-write': 'writing', 'roa-image': 'visuals', 'roa-screen': 'research', 'roa-reveal': 'writing',
   // Free vs. Paid is retired (Real or AI? replaces it); its components stay so its past spend still sorts.
   'fvp-score': 'research', 'fvp-pair': 'research', 'fvp-verify': 'writing', 'fvp-copy': 'writing',

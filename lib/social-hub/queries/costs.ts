@@ -11,8 +11,13 @@ import { readDramaCosts, type DramaCostEventRow, type DramaRenderedRow } from '@
  * (social.runs.total_usd split by the run record's per-story costs),
  * stories.cost_events, Last Few Days runs (lfd.runs Claude and Jev spend,
  * on the post each run made), and AI Events runs (ai_events.runs Jev spend,
- * on the week's post). Denormalized totals (jobs.spend_usd, sets.spend_usd)
- * are never added; they are only checked against the rows (`agreement`).
+ * on the week's post), central intake's shared scoring (intake.cost_events) and
+ * AI Events' networking ingest (networking.cost_events). Denormalized totals
+ * (jobs.spend_usd, sets.spend_usd) are checked against the rows (`agreement`);
+ * the one exception is an Explainers or AI Drama job whose spend_usd is above
+ * the sum of its cost rows: the difference is real spend that never reached
+ * the ledger (jobs written outside the pipeline's recordCost), so it is added
+ * once, on that job, as "job spend with no cost rows".
  */
 
 const NY = `'America/New_York'`;
@@ -50,7 +55,32 @@ export type CostReads = {
   /** AI Drama Reels cost_events and finished jobs (lib/reel-ai-drama/hub.ts readDramaCosts), on the explainers handle. Optional the same way. */
   dramaEvents?: DramaCostEventRow[];
   dramaRendered?: DramaRenderedRow[];
+  /** Explainers / AI Drama jobs whose spend_usd exceeds Σ their cost rows by over a cent: `usd` is the difference. Optional the same way. */
+  explainerJobGaps?: JobGapRow[];
+  dramaJobGaps?: JobGapRow[];
+  /** Central intake Jev scoring, summed per component and New York day (the table holds tens of thousands of tiny rows). Optional the same way. */
+  intakeDays?: Array<{ component: string; ny_date: string; usd: string }>;
+  /** AI Events networking ingest, summed per component, vendor and New York day. Optional the same way. */
+  networkingDays?: Array<{ component: string; vendor: string; ny_date: string; usd: string }>;
 };
+
+export type JobGapRow = { job_id: string; production: boolean; ny_date: string; usd: string };
+
+/** A job's spend_usd above Σ its cost rows (`schema` is explainers or reel_ai_drama). */
+const jobGapSql = (schema: string) => `SELECT j.id::text AS job_id, (j.mode = 'production') AS production,
+       ${day('COALESCE(j.finished_at, j.started_at, j.requested_at)')} AS ny_date,
+       (j.spend_usd - COALESCE(e.usd, 0))::text AS usd
+  FROM ${schema}.jobs j
+  LEFT JOIN (SELECT job_id, sum(usd) AS usd FROM ${schema}.cost_events WHERE job_id IS NOT NULL GROUP BY job_id) e ON e.job_id = j.id
+ WHERE j.spend_usd - COALESCE(e.usd, 0) > 0.01`;
+
+/** Which type central intake's scorecard calls serve (lib/intake/orders.ts): the reels score feeds Text on Screen, the story scorecards Carousels, field-notes-score Field Notes. */
+export function intakeVertical(component: string): 'reels' | 'carousels' | 'field_notes' {
+  const name = component.split('@')[0]!;
+  if (name === 'field-notes-score') return 'field_notes';
+  if (name === 'story-scoring' || name === 'major-news' || name === 'story-builder') return 'carousels';
+  return 'reels';
+}
 
 /** Trial Reels activities whose spend belongs to one post idea (lib/reels/analytics/rollups.ts). */
 export const REEL_DIRECT_COMPONENTS = [
@@ -112,9 +142,14 @@ export const COST_SQL = {
                           ${day('COALESCE(r.started_at, r.requested_at)')} AS ny_date,
                           (SELECT p.id::text FROM field_notes.posts p WHERE p.run_id = r.id ORDER BY p.created_at DESC LIMIT 1) AS post_id
                      FROM field_notes.runs r WHERE r.status IN ('ok', 'partial', 'failed')`,
+  explainerJobGaps: jobGapSql('explainers'),
+  intakeDays: `SELECT component, ${day('created_at')} AS ny_date, sum(usd)::text AS usd FROM intake.cost_events GROUP BY 1, 2`,
+  networkingDays: `SELECT component, vendor, ${day('created_at')} AS ny_date, sum(usd)::text AS usd FROM networking.cost_events GROUP BY 1, 2, 3`,
 } as const;
 
-const EXPLAINER_KEYS = new Set<keyof typeof COST_SQL>(['explainerEvents', 'explainerRendered']);
+const EXPLAINER_KEYS = new Set<keyof typeof COST_SQL>(['explainerEvents', 'explainerRendered', 'explainerJobGaps']);
+/** Reads whose schema may be missing on a database: those read as no spend, never as a cost-read failure. */
+const OPTIONAL_KEYS = new Set<keyof typeof COST_SQL>(['lfdRuns', 'aiEventsRuns', 'fieldNotesRuns', 'intakeDays', 'networkingDays', 'explainerJobGaps']);
 
 /**
  * Explainer rows come from the explainers handle; when it can't be opened
@@ -129,15 +164,21 @@ export async function readCosts(q: HubQuery, explainersQ: Promise<HubQuery> | Hu
   });
   const results = await Promise.all(keys.map((key) => {
     // A database without the lfd schema reads as no Last Few Days spend, never as a cost-read failure.
-    if (key === 'lfdRuns' || key === 'aiEventsRuns' || key === 'fieldNotesRuns') return q(COST_SQL[key]).catch(() => ({ rows: [] }));
-    if (!EXPLAINER_KEYS.has(key)) return q(COST_SQL[key]);
-    return eq ? eq(COST_SQL[key]) : Promise.resolve({ rows: [] });
+    const on = EXPLAINER_KEYS.has(key) ? eq : q;
+    if (!on) return Promise.resolve({ rows: [] });
+    return OPTIONAL_KEYS.has(key) ? on(COST_SQL[key]).catch(() => ({ rows: [] })) : on(COST_SQL[key]);
   }));
   const reads = Object.fromEntries(keys.map((key, i) => [key, results[i]!.rows])) as unknown as CostReads;
   // AI Drama Reels share the explainers handle. A database without the drama schema reads as no drama spend.
-  const drama = eq ? await readDramaCosts(eq).catch(() => ({ events: [], rendered: [] })) : { events: [], rendered: [] };
+  const [drama, dramaGaps] = eq
+    ? await Promise.all([
+        readDramaCosts(eq).catch(() => ({ events: [], rendered: [] })),
+        eq<JobGapRow>(jobGapSql('reel_ai_drama')).then((r) => r.rows).catch(() => [] as JobGapRow[]),
+      ])
+    : [{ events: [], rendered: [] }, [] as JobGapRow[]];
   reads.dramaEvents = drama.events;
   reads.dramaRendered = drama.rendered;
+  reads.dramaJobGaps = dramaGaps;
   return missing ? { ...reads, explainersMissing: missing } : reads;
 }
 
@@ -287,6 +328,29 @@ export function buildLedger(r: CostReads): { rows: LedgerRow[]; pools: Pool[] } 
     const jev = toMicros(run.jev_usd);
     if (claude > 0) rows.push({ id: `${pool}:claude`, vertical: 'field_notes', nyDate: run.ny_date, micros: claude, target, label: 'writing and editing', vendor: 'anthropic', mode: 'production' });
     if (jev > 0) rows.push({ id: `${pool}:jev`, vertical: 'field_notes', nyDate: run.ny_date, micros: jev, target, label: 'tip scoring (jev)', vendor: 'jev', mode: 'production' });
+  }
+  // ── Explainers / AI Drama: job spend that never reached cost_events, direct to that job (see the header).
+  for (const [vertical, gaps] of [['explainers', r.explainerJobGaps ?? []], ['reel_ai_drama', r.dramaJobGaps ?? []]] as const) {
+    for (const g of gaps) {
+      const micros = toMicros(g.usd);
+      if (micros > 0) rows.push({ id: `${vertical}:gap:${g.job_id}`, vertical, nyDate: g.ny_date, micros, target: { kind: 'item', item: `${vertical}:${g.job_id}` }, label: 'job spend with no cost rows', vendor: 'anthropic', mode: mode(g.production) });
+    }
+  }
+  // ── Central intake: shared scoring for every pool; it picks, it makes no post, so it stays unattributed (the cost of choosing) under the type it serves.
+  for (const d of r.intakeDays ?? []) {
+    const micros = toMicros(d.usd);
+    if (micros <= 0) continue;
+    const pool = `intake:${d.component}:${d.ny_date}`;
+    pools.push({ key: pool, items: [] });
+    rows.push({ id: pool, vertical: intakeVertical(d.component), nyDate: d.ny_date, micros, target: { kind: 'pool', pool }, label: `intake ${d.component}`, vendor: 'jev', mode: 'production' });
+  }
+  // ── AI Events networking ingest: picks events, makes no post; unattributed under AI Events.
+  for (const d of r.networkingDays ?? []) {
+    const micros = toMicros(d.usd);
+    if (micros <= 0) continue;
+    const pool = `networking:${d.component}:${d.vendor}:${d.ny_date}`;
+    pools.push({ key: pool, items: [] });
+    rows.push({ id: pool, vertical: 'ai_events', nyDate: d.ny_date, micros, target: { kind: 'pool', pool }, label: `networking ${d.component}`, vendor: d.vendor, mode: 'production' });
   }
   return { rows, pools };
 }

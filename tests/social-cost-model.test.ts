@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { cacheCovered, cacheSavings, readCacheRows } from '@/lib/social-hub/cost-page/caching';
-import { parseCostParams } from '@/lib/social-hub/cost-page/load';
+import { billCheck, parseCostParams } from '@/lib/social-hub/cost-page/load';
+import { buildLedger, intakeVertical } from '@/lib/social-hub/queries/costs';
 import { costModel, dailySeries, hoverCompare, pace, spikeDrivers } from '@/lib/social-hub/cost-page/model';
 import { stageOf, vendorOf } from '@/lib/social-hub/cost-page/normalize';
 import type { CostRow } from '@/lib/social-hub/cost-page/rows';
 import { scopedItems, scopedMonthTotals, scopedSpend, scopedUnattributed } from '@/lib/social-hub/cost-page/scope';
-import type { CostLedger } from '@/lib/social-hub/cost';
+import { allocate, type CostLedger } from '@/lib/social-hub/cost';
 import { classifyWaste } from '@/lib/social-hub/cost-page/waste';
 
 import { previewCost } from './fixtures/social-hub/cost-fixture';
@@ -199,7 +200,7 @@ test('"New low" chip needs a prior best to beat; a type with none gets no chip',
 
 test('cost params: defaults to this month, production, all types; custom needs valid days', () => {
   const now = new Date('2026-10-13T16:00:00Z');
-  assert.deepEqual(parseCostParams(new URLSearchParams(''), now), { range: 'month', from: '2026-10-01', to: '2026-10-13', vertical: null, mode: 'production' });
+  assert.deepEqual(parseCostParams(new URLSearchParams(''), now), { range: 'month', from: '2026-10-01', to: '2026-10-13', vertical: null, mode: 'all' });
   assert.equal(parseCostParams(new URLSearchParams('range=7d'), now).from, '2026-10-07');
   assert.equal(parseCostParams(new URLSearchParams('range=custom&from=2026-09-01&to=2026-09-30'), now).to, '2026-09-30');
   assert.equal(parseCostParams(new URLSearchParams('range=custom&from=nope'), now).range, 'month');
@@ -221,8 +222,9 @@ test('waste chip: equal percentages read "same as last month"; otherwise down or
   const spend = 91_900_000;
   const chip = (prevWastePct: number, wasteMicros: number) => costModel({ ...base, prevWastePct, waste: { rejected: wasteMicros, failed: 0, expired: 0, selection: 0, spend } }).chips.find((c) => c.id === 'waste')!.text;
   assert.equal(chip(21, Math.round(spend * 0.21)), 'Waste 21%, same as last month');
-  assert.equal(chip(30, Math.round(spend * 0.21)), 'Waste 21%, down from 30%');
-  assert.equal(chip(10, Math.round(spend * 0.21)), 'Waste 21%, up from 10%');
+  assert.equal(chip(30, Math.round(spend * 0.21)), 'Waste 21%, down from 30% last month');
+  assert.equal(chip(10, Math.round(spend * 0.21)), 'Waste 21%, up from 10% last month');
+  assert.equal(costModel({ ...base, prevWastePct: 30, prevLabel: 'the 7 days before', waste: { rejected: Math.round(spend * 0.21), failed: 0, expired: 0, selection: 0, spend } }).chips.find((c) => c.id === 'waste')!.text, 'Waste 21%, down from 30% the 7 days before');
 });
 
 test('cost scope: items, unattributed spend, spend and months follow the type and mode filters', () => {
@@ -254,6 +256,8 @@ test('cost scope: items, unattributed spend, spend and months follow the type an
   assert.deepEqual([...scopedItems(ledger, { vertical: 'carousels', mode: 'development' }, '2026-10-01', '2026-10-31').itemMicros], [['carousels:c', 7]]);
   assert.equal(scopedUnattributed(ledger, carProd, '2026-10-01', '2026-10-31'), 11);
   assert.equal(scopedUnattributed(ledger, { vertical: null, mode: 'production' }, '2026-10-01', '2026-10-31'), 24);
+  // `all` (the page default) counts every mode.
+  assert.ok(scopedUnattributed(ledger, { vertical: null, mode: 'all' }, '2026-10-01', '2026-10-31') >= scopedUnattributed(ledger, { vertical: null, mode: 'production' }, '2026-10-01', '2026-10-31'));
   assert.equal(scopedUnattributed(ledger, { vertical: null, mode: 'development' }, '2026-10-01', '2026-10-31'), 0);
 
   const rows = [
@@ -267,4 +271,33 @@ test('cost scope: items, unattributed spend, spend and months follow the type an
   assert.equal(scopedSpend(rows, { vertical: null, mode: 'development' }, '2026-10-01', '2026-10-31'), 8_000_000);
   assert.deepEqual(scopedMonthTotals(rows, carProd), [{ month: '2026-09', micros: 1_000_000 }, { month: '2026-10', micros: 2_000_000 }]);
   assert.deepEqual(scopedMonthTotals(rows, { vertical: null, mode: 'development' }), [{ month: '2026-10', micros: 8_000_000 }]);
+});
+
+test('intake and networking spend count once, unattributed, under the type each serves', () => {
+  const { rows, pools } = buildLedger({
+    reelEvents: [], reelKling: [], reelWeights: [], reelProduced: [], explainerEvents: [], explainerRendered: [], carouselRuns: [], storyEvents: [], storySets: [],
+    intakeDays: [
+      { component: 'grouping', ny_date: '2026-11-02', usd: '0.10' },
+      { component: 'story-scoring@4', ny_date: '2026-11-02', usd: '0.20' },
+      { component: 'field-notes-score@3', ny_date: '2026-11-02', usd: '0.30' },
+    ],
+    networkingDays: [{ component: 'event-pick', vendor: 'jev', ny_date: '2026-11-02', usd: '0.05' }],
+  });
+  const ledger = allocate(rows, pools);
+  assert.equal(ledger.allocations.length, 0);
+  assert.deepEqual(ledger.unattributed.map((u) => [u.vertical, u.micros]).sort(), [['ai_events', 50_000], ['carousels', 200_000], ['field_notes', 300_000], ['reels', 100_000]]);
+  assert.equal(intakeVertical('major-news@3'), 'carousels');
+  assert.equal(stageOf('reels', 'intake grouping'), 'research');
+});
+
+test('bill check: Anthropic report vs Claude ledger rows on the days it covers', () => {
+  const bill = [{ day: '2026-11-28', micros: 145_000_000 }, { day: '2026-11-29', micros: 130_000_000 }];
+  const rows = [
+    { nyDate: '2026-11-28', micros: 14_000_000, vendor: 'anthropic' },
+    { nyDate: '2026-11-29', micros: 4_000_000, vendor: 'web_search' },
+    { nyDate: '2026-11-29', micros: 9_000_000, vendor: 'jev' },
+    { nyDate: '2026-11-30', micros: 50_000_000, vendor: 'anthropic' },
+  ];
+  assert.deepEqual(billCheck(bill, rows, '2026-11-28', '2026-11-30'), { billedMicros: 275_000_000, trackedMicros: 18_000_000, days: 2, rangeDays: 3 });
+  assert.equal(billCheck([], rows, '2026-11-28', '2026-11-30'), null);
 });
