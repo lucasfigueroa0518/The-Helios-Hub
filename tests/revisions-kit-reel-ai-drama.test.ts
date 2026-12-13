@@ -187,7 +187,8 @@ test('S6: generate is priced at what one made picture really costs, the make ste
   const fx = await fixture();
   const ctx = await ctxOf(fx);
   assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'image', brief: 'a dealer' }, ctx.post), DRAMA_MAKE_USD);
-  assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'clip', brief: 'a dealer' }, ctx.post), DRAMA_MAKE_USD);
+  // A clip is refused for free (stills only), so it is priced at nothing.
+  assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'clip', brief: 'a dealer' }, ctx.post), 0);
   // The kit keeps its own copy (make.ts would pull image code into the hub); they must stay equal.
   assert.equal(DRAMA_MAKE_USD, MAKE_ESTIMATE_USD);
   assert.ok(DRAMA_MAKE_USD < DRAMA_MAKE_CAP_USD, 'the cap stays the ceiling, not the price');

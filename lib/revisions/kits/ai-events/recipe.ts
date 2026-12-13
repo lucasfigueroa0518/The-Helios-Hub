@@ -190,7 +190,7 @@ export function codeCopy(row: Pick<AeRow, 'metro' | 'cities' | 'weekKey'>, role:
 
 // ── fields ─────────────────────────────────────────────────────────────────
 
-type Def = { kind: FieldKind; options?: readonly string[]; limit?: string; facts?: boolean; pick?: boolean };
+type Def = { kind: FieldKind; options?: readonly string[]; limit?: string; facts?: boolean; pick?: boolean; locked?: string };
 
 const PICK: Record<string, Def> = {
   when: { kind: 'text', facts: true, pick: true },
@@ -205,7 +205,9 @@ const PICK: Record<string, Def> = {
 export const ROLE_FIELDS: Record<AeSlide['role'], Record<string, Def>> = {
   cover: { lead: { kind: 'text', facts: true }, lit: { kind: 'text' }, week: { kind: 'text', facts: true }, cta: { kind: 'text' } },
   rank: {
-    rank: { kind: 'number', facts: true },
+    // The rank ties the slide to its event (event_ids[rank - 1]): setting it would show one event's words over
+    // another's listing, so it is read-only. Order changes go through arrange move; another event through swap_item.
+    rank: { kind: 'number', facts: true, locked: "the rank ties the slide to its event in the ranking; use arrange move to change the slide order, or swap_item to show a different event" },
     ...PICK,
     layout: { kind: 'enum', options: AE_LAYOUTS },
     treat: { kind: 'enum', options: AE_TREATS },
@@ -239,6 +241,7 @@ export function getField(slide: AeSlideRow, field: string): unknown {
 export function setField(slide: AeSlideRow, field: string, value: unknown): string | null {
   const def = fieldDef(slide, field);
   if (!def) return `Slide ${slide.revId} has no field "${field}".`;
+  if (def.locked) return `${field} can't be set: ${def.locked}.`;
   if (def.kind === 'enum' && (typeof value !== 'string' || !def.options!.includes(value))) return `${field} must be one of ${def.options!.join(', ')}.`;
   if (def.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) return `${field} must be a number.`;
   if ((def.kind === 'text' || def.kind === 'media') && typeof value !== 'string') return `${field} must be text.`;
@@ -293,6 +296,7 @@ function slideFields(s: AeSlideRow): FieldDef<AeRecipe>[] {
     kind: d.kind,
     ...(d.options ? { options: [...d.options] } : {}),
     ...(d.limit ? { limit: d.limit } : {}),
+    ...(d.locked ? { locked: d.locked } : {}),
     what: whatOf(field, d),
     element: id,
     ...(d.facts ? { facts: true } : {}),

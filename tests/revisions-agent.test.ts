@@ -462,6 +462,38 @@ test('view never hands the model a video as a picture (live 2026-12-13: an Expla
   });
 });
 
+test('a render that draws no frames (caption-only video change) needs no look: report goes through (audit A1)', async () => {
+  const f = fakeKit();
+  const render = f.kit.render;
+  f.kit.render = async (ctx, touched) => ({ ...(await render(ctx, touched)), images: [] });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([
+      [tu('set', { path: 'caption', value: 'New caption' })],
+      [tu('render'), tu('type_checks')],
+      [tu('report', { changes: [{ what: 'Caption rewritten', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })],
+    ]);
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal(s.lookReqs.length, 0, 'no look call was made or needed');
+    assert.ok(s.agentReqs.length <= 4, 'no loop');
+  });
+});
+
+test('a bare-string target reaches every tool as a target, never as none (audit A3)', async () => {
+  const f = fakeKit('carousels', { writeUsd: 0.2 });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([
+      [tu('cost', { steps: [{ tool: 'write', args: { target: 'slides/1/headline' } }] })],
+      [tu('write', { target: 'slides/1/headline', brief: 'shorter' })],
+      [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+      [tu('report', { changes: [{ what: 'Slide 2 headline', errorCategory: 'typo', stageTag: 'copy_write', tools: ['write'] }] })],
+    ]);
+    await run(q, itemId, s.client);
+    assert.equal(f.post.recipe.slides[1]!.headline, 'written: shorter', 'slide 2 changed, not the default slide 1');
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline');
+  });
+});
+
 test('what was asked and not changed goes in notDone: a miss in the note, never a change row (live 2026-12-13)', async () => {
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {

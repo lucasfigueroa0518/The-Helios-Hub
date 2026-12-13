@@ -259,7 +259,19 @@ export type Current =
   | { kind: 'revising'; id: string; instruction: string; queued: boolean; hint: string }
   /** An Undo the type's worker will run (explainers, AI Drama put the post back from the worker's disk). */
   | { kind: 'undoing'; id: string; instruction: string; hint: string }
-  | { kind: 'asking'; id: string; instruction: string; question: string; replyTo: string; /** The two answers offered as buttons; null: a free-text reply only. */ choices: [string, string] | null }
+  | {
+      kind: 'asking';
+      id: string;
+      instruction: string;
+      question: string;
+      replyTo: string;
+      /** The two answers offered as buttons; null: a free-text reply only. */
+      choices: [string, string] | null;
+      /** The clear changes already made before the question (audit 2026-12-13 A7: they had no Undo). */
+      changes?: KitChange[];
+      /** The message whose changes Undo takes back; null when nothing is in place. */
+      undoMessageId?: string | null;
+    }
   | {
       /** The estimate is over $2: the changes already made stay; the person's OK resumes the rest. */
       kind: 'waiting_ok';
@@ -273,6 +285,8 @@ export type Current =
       spentUsd: number;
       /** What was already changed while waiting (clear, free changes). */
       changes: KitChange[];
+      /** Why the last "Don't, and undo" did not happen (a worker Undo), in plain words (audit 2026-12-13 A7). */
+      undoFailed?: string | null;
     }
   | {
       kind: 'applied';
@@ -577,7 +591,12 @@ function currentFor(newest: BoxRow, changes: readonly BoxRow[], now: Date, byId:
     return { kind: 'undoing', id: newest.id, instruction: askedFor(newest, byId), hint: 'Putting the post back as it was before this change. It takes a minute or two; you can close this and come back.' };
   }
   if (newest.status === 'planned') return messageOf(newest, changes, now, byId);
-  if (newest.status === 'waiting_ok') return { kind: 'waiting_ok', id: newest.id, messageId: newest.id, instruction: askedFor(newest, byId), estimateUsd: newest.estimateUsd ?? null, lines: newest.okLines ?? [], spentUsd: newest.spendUsd, changes: kitChangesOf(changes) };
+  if (newest.status === 'asking' && isKitMessage(newest)) {
+    const made = kitChangesOf(changes);
+    const base = currentOf(newest, now, byId);
+    if (base?.kind === 'asking' && made.length) return { ...base, changes: made, undoMessageId: made.some((c) => !c.undone) ? newest.id : null };
+  }
+  if (newest.status === 'waiting_ok') return { kind: 'waiting_ok', id: newest.id, messageId: newest.id, instruction: askedFor(newest, byId), estimateUsd: newest.estimateUsd ?? null, lines: newest.okLines ?? [], spentUsd: newest.spendUsd, changes: kitChangesOf(changes), undoFailed: undoFailedText(newest) };
   if (isKitMessage(newest)) {
     const kit = kitMessageOf(newest, changes, byId);
     if (kit) return kit;

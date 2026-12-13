@@ -153,8 +153,24 @@ test('G1: find takes a person-supplied photo link; render draws from it', async 
   okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 's2' }, url: 'https://up.test/team.jpg' }));
   const s = (await recipe(kit, q)).slides[1]!;
   assert.equal(s.photoUrl, 'https://up.test/team.jpg');
-  await kit.render(await ctxFor(kit, q), [{ element: 's2', what: 'media' }]);
+  // Fetched once when set (the same fetch the render uses, so a bad link is refused up front), once by the render.
   assert.deepEqual(calls.fetched, ['https://up.test/team.jpg']);
+  await kit.render(await ctxFor(kit, q), [{ element: 's2', what: 'media' }]);
+  assert.deepEqual(calls.fetched, ['https://up.test/team.jpg', 'https://up.test/team.jpg']);
+});
+
+test('G1: an http photo link is refused up front with a plain reason (the render fetches https only); nothing placed', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const before = await recipe(kit, q);
+  const viaFind = await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 's2' }, url: 'http://up.test/team.jpg' });
+  assert.equal(viaFind.ok, false);
+  assert.match(viaFind.ok ? '' : viaFind.note, /https/);
+  const viaSet = await kit.tools.set!.run(await ctxFor(kit, q), { path: 'slides/s2/photo_url', value: 'http://up.test/team.jpg' });
+  assert.equal(viaSet.ok, false);
+  assert.match(viaSet.ok ? '' : viaSet.note, /https/);
+  assert.deepEqual(await recipe(kit, q), before);
+  assert.deepEqual(calls.fetched, []);
 });
 
 test('swap_item brings a waiting tip through the Writer (metered), rebuilds the caption and moves tip statuses', async () => {

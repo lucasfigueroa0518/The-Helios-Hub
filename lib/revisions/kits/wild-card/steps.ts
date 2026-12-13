@@ -5,7 +5,7 @@
  *
  * Each maker call gets a fresh SpendTally; what the tally shows after it is charged to the message's meter at once.
  */
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type Anthropic from '@anthropic-ai/sdk';
@@ -20,7 +20,7 @@ import { changedFrames } from '@/lib/wild-card/hub/seed';
 import { createSpendTally, type MessagesCreate, type SpendTally } from '@/lib/wild-card/trend/llm';
 
 import type { Metered } from '../../toolbox';
-import type { StepIn, WildCardSteps } from '../wild-card';
+import { swapPicture, type StepIn, type WildCardSteps } from '../wild-card';
 
 export type StepEngine = Pick<Engine, 'writeWords' | 'composePost' | 'writeCaption' | 'reviewPost' | 'upload' | 'download'>;
 
@@ -38,7 +38,19 @@ export type WildCardStepOptions = {
   storeFrames?: typeof storePostFrames;
   now?: () => Date;
   log?: (line: string) => void;
+  /** The bytes of a picture the person gave (a link or an upload's url); tests stub it. */
+  fetchImage?: (source: string) => Promise<Buffer>;
 };
+
+/** A link's or a local file's bytes; a link must answer with an image. */
+async function fetchImageLive(source: string): Promise<Buffer> {
+  if (!/^https?:\/\//i.test(source)) return readFile(source.replace(/^file:/, ''));
+  const res = await fetch(source);
+  const type = res.headers.get('content-type') ?? '';
+  if (!res.ok) throw new Error(`the picture at ${source} could not be fetched (HTTP ${res.status})`);
+  if (type && !type.startsWith('image/')) throw new Error(`${source} is not a picture (${type})`);
+  return Buffer.from(await res.arrayBuffer());
+}
 
 const exists = (file: string) => stat(file).then(() => true, () => false);
 
@@ -172,6 +184,29 @@ export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
       const stats: CallStats[] = [];
       const review = await call(m, stats, (tally) => engine.reviewPost({ create, charter: p.charter, words: p.words, caption: i.caption, frames, images, tally, capUsd }));
       return { ...p, caption: i.caption, review, firstReview: null, flags: postFlags(review, p.composed.issues, p.assets), ...spentOn(p, m, start, stats) };
+    },
+
+    async picture(i, m) {
+      const p = i.post;
+      const start = m.spent;
+      const stamp = stampOf();
+      const dir = dirOf(i.postId, stamp);
+      await needAssets(p);
+      await mkdir(dir, { recursive: true });
+      const bytes = await (o.fetchImage ?? fetchImageLive)(i.source);
+      if (!bytes.length) throw new Error('the picture given is empty');
+      const ext = (/\.(png|jpe?g|webp|gif)(?:[?#]|$)/i.exec(i.source)?.[1] ?? 'jpg').toLowerCase();
+      const file = path.join(dir, `frame-${i.n}-${i.element}.${ext}`);
+      await writeFile(file, bytes);
+      const assets = swapPicture(p, i.n, i.element, file, i.source);
+      const images = await inspiring(p);
+      const order = `frame ${i.n}: use the new picture for ${i.element} (\`${file}\`) in place of the old one; keep the frame's words, layout and everything else as it was.`;
+      const stats: CallStats[] = [];
+      const composed = await call(m, stats, (tally) =>
+        engine.composePost({ create, charter: p.charter, words: p.words, assets, images, outDir: dir, fixOrders: [order], tally, capUsd, root: o.rootDir }),
+      );
+      const stored = await storeChanged(i, p.composed, composed, stamp);
+      return { post: { ...p, assets, composed, flags: postFlags(p.review, composed.issues, assets), ...spentOn(p, m, start, stats) }, frames: stored.frames, changed: stored.changed };
     },
 
     async images(i) {

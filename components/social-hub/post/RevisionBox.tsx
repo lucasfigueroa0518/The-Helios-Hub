@@ -368,6 +368,19 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
       <div className="sh-revise__status" data-state="asking">
         <p className="sh-revise__line"><MessageCircleQuestion size={16} aria-hidden="true" className="sh-revise__icon" /><span><strong>One question first.</strong> {cur.question}</span></p>
         <p className="sh-revise__hint">You asked: “{cur.instruction}”</p>
+        {cur.changes?.length ? (
+          <>
+            <p className="sh-revise__hint">Already changed:</p>
+            <ul className="sh-revise__made" aria-label="Already changed">
+              {cur.changes.map((c) => (
+                <li key={c.id} className="sh-revise__made-item"><CircleCheck size={14} aria-hidden="true" className="sh-revise__tick" /><span>{c.what}</span></li>
+              ))}
+            </ul>
+            {cur.undoMessageId ? (
+              <Button variant="ghost" size="sm" icon={Undo2} onClick={() => p.onUndoAll(cur.undoMessageId!)} disabled={busy != null} loading={busy === 'undo-all'}>Undo these</Button>
+            ) : null}
+          </>
+        ) : null}
         {cur.choices ? (
           <div className="sh-revise__choices" role="group" aria-label="Pick an answer">
             {cur.choices.map((c) => (
@@ -422,6 +435,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
             </ul>
           </>
         ) : null}
+        {cur.undoFailed ? <p className="sh-revise__hint">{cur.undoFailed}</p> : null}
         <div className="sh-revise__choices">
           <Button variant="primary" onClick={() => p.onOk?.(cur.messageId)} disabled={busy != null || !p.onOk} loading={busy === 'ok'}>
             {cur.estimateUsd != null ? `OK, spend up to ${usd(cur.estimateUsd)}` : 'OK, go ahead'}

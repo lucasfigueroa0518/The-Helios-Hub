@@ -47,12 +47,14 @@ export type Pick<T> = { item: T; by: 'url' | 'topic' | 'first' } | { none: strin
 /**
  * The pool item for a topic or a link (see the file header). `unit` names an entry in the refusals ("story");
  * `links: false` keeps "ask for a link" out of them (a type that can't take a link); `match: 'all'` needs every word
- * of the topic in the item's words (the first such item in pool order) instead of the best overlap.
+ * of the topic in the item's words (the first such item in pool order) instead of the best overlap; `match: 'most'`
+ * takes the item containing the most of the topic's words, as long as it holds at least half of them (ties: pool
+ * order), so a natural topic ("OpenAI funding news") still finds its story when one word is not in the headline.
  */
 export function pickItem<T>(
   items: readonly T[],
   want: { topic?: string; url?: string },
-  opts: { text?: (t: T) => string; urls?: (t: T) => string[]; unit?: string; links?: boolean; match?: 'best' | 'all' } = {},
+  opts: { text?: (t: T) => string; urls?: (t: T) => string[]; unit?: string; links?: boolean; match?: 'best' | 'all' | 'most' } = {},
 ): Pick<T> {
   const unit = opts.unit ?? 'item';
   const text = opts.text ?? itemText;
@@ -74,6 +76,18 @@ export function pickItem<T>(
         const own = text(it).toLowerCase();
         return [...w].every((x) => own.includes(x));
       });
+    } else if (opts.match === 'most') {
+      const need = Math.max(1, Math.ceil(w.size / 2));
+      let score = 0;
+      for (const it of items) {
+        const own = text(it).toLowerCase();
+        let n = 0;
+        for (const x of w) if (own.includes(x)) n += 1;
+        if (n >= need && n > score) {
+          score = n;
+          best = it;
+        }
+      }
     } else {
       let score = 0;
       for (const it of items) {

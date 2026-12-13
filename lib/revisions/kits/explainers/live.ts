@@ -247,7 +247,7 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
         if (fs.existsSync(local)) {
           const out = path.join(projectDir, 'renders', `at-${Math.round(atMs)}-${Date.now()}.png`);
           const r = exec('ffmpeg', ['-v', 'error', '-y', '-ss', (atMs / 1000).toFixed(3), '-i', local, '-frames:v', '1', out], projectDir);
-          if (r.status === 0) return [out];
+          if (r.status === 0 && fs.existsSync(out)) return [out];
         }
       }
       if (sheet) return [await signArtifact(sheet.path)];

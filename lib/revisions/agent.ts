@@ -469,7 +469,19 @@ async function firstMessage(run: Run): Promise<Anthropic.MessageParam> {
 
 // ---- The engine's tools ----
 
+/**
+ * A target written as a bare string is the same target in short: "slides/2/headline" (a path) or "slide:3" (an
+ * element). Read once for every tool (audit 2026-12-13 A3): unread, a kit took it as no target and acted on its
+ * default element, and swap_item swapped the whole post.
+ */
+const bareTarget = (v: string): Target => (v.includes('/') ? { path: v } : { element: v });
+
+function withTarget(args: Record<string, unknown>): Record<string, unknown> {
+  return typeof args.target === 'string' && args.target.trim() ? { ...args, target: bareTarget(args.target.trim()) } : args;
+}
+
 function targetOf(v: unknown): Target | undefined {
+  if (typeof v === 'string' && v.trim()) return bareTarget(v.trim());
   if (!isObj(v)) return undefined;
   const t: Target = {};
   if (typeof v.path === 'string') t.path = v.path;
@@ -535,13 +547,19 @@ async function renderTool(run: Run): Promise<Out> {
   state.renderImages = mergeRenderImages(state.renderImages, out.images);
   state.pendingTouched = [];
   state.renderedAfterChange = true;
-  state.lookAfterRender = false;
+  // A render that draws no frames (a caption-only change on a video) leaves look nothing to compare: it is not
+  // asked for, or look refuses, report refuses, and the message loops to the call cap (audit 2026-12-13, A1).
+  const nothingDrawn = state.renderImages.length === 0;
+  state.lookAfterRender = nothingDrawn;
   await reload(run);
   const imgs = await imageBlocks(run, out.images);
+  const note = nothingDrawn
+    ? 'This render drew no frames (a caption or other change that shows in no picture), so there is nothing to look at: no look is needed. If something you changed should show on the post, put it in notDone.'
+    : undefined;
   return {
     ok: true,
-    summary: `rendered ${out.files.length} file(s)`,
-    content: [...imgs, { type: 'text', text: JSON.stringify({ files: out.files, images: out.images.length }) }],
+    summary: nothingDrawn ? `rendered ${out.files.length} file(s), no frames to look at` : `rendered ${out.files.length} file(s)`,
+    content: [...imgs, { type: 'text', text: JSON.stringify({ files: out.files, images: imgs.length, ...(note ? { note } : {}) }) }],
   };
 }
 
@@ -575,7 +593,13 @@ function parseLook(text: string): { matches: boolean; misses: string[] } {
 async function lookTool(run: Run, args: Record<string, unknown>): Promise<Out> {
   const { state } = run;
   if (!isStr(args.against)) return refuse('Say what the render should now show (against).');
-  if (!state.renderImages.length) return refuse('Render first: look compares what this message rendered.');
+  if (!state.renderImages.length) {
+    if (state.renderedAfterChange) {
+      state.lookAfterRender = true;
+      return textOut(true, 'nothing to look at', { note: 'The latest render drew no frames, so there is nothing to compare. Report; anything that should show on the post goes in notDone.' });
+    }
+    return refuse('Render first: look compares what this message rendered.');
+  }
   const imgs = await imageBlocks(run, state.renderImages);
   const res = await run.deps.client({
     model: AGENT_MODEL,
@@ -606,7 +630,7 @@ function estimateOf(run: Run, tool: string, args: unknown, plan?: CostPlan): { u
   try {
     // A target written as a bare element ("scene:02") is the same target as { element } (live 2026-12-13: cost
     // priced two scene rebuilds at $0 because the scene was not found, then the rebuild itself came to $3.45).
-    const a = isObj(args) ? (typeof args.target === 'string' ? { ...args, target: { element: args.target } } : args) : {};
+    const a = isObj(args) ? withTarget(args) : {};
     const n = (impl.estimateUsd as (a: unknown, p: LoadedPost, plan?: CostPlan) => number)(a, run.ctx.post, plan);
     return { usd: (Number.isFinite(n) && n > 0 ? n : 0) + factCheckOf(run, tool, a) };
   } catch (e) {
@@ -811,7 +835,7 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
 
 async function dispatch(run: Run, name: string, input: unknown): Promise<Out> {
   if (!(TOOL_NAMES as readonly string[]).includes(name)) return refuse(`There is no tool called ${name}.`);
-  const args = isObj(input) ? input : {};
+  const args = withTarget(isObj(input) ? input : {});
   if (run.state.lookMisses >= 2 && name !== 'report') return refuse('You have had your extra round after look missed. Call report now and say what still misses.');
   switch (name as ToolName) {
     case 'read_post': {

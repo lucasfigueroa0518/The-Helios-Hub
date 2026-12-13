@@ -24,12 +24,12 @@
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
 import type { FrameRef, Q } from '@/lib/wild-card/db/types';
-import type { Post, WrittenSlot } from '@/lib/wild-card/generator/post-types';
+import type { MadeAsset, Post, WrittenSlot } from '@/lib/wild-card/generator/post-types';
 import { REVISE_ESTIMATES } from '@/lib/wild-card/hub/revise-estimates';
 
 import { CAPTION_MAX, statusOf, WILD_CARD_STAGE_TAGS, wildCardDescription, type PostRow } from '../descriptions/wild-card';
 import { onceUsd, type ArgsOf, type CheckResult, type CostPlan, type KitCtx, type LoadedPost, type RevisionKit, type SetAside, type Snapshot, type Target, type ToolImpl, type ToolResult, type Touched } from '../kit';
-import { bad, clone, commit, createKit, errText, failed, guardOf, isResult, metered, notFound, paid, staleNote, viewOf, withSpent, working, type ElementDef, type FieldDef, type Metered, type TypeAdapter } from '../toolbox';
+import { bad, clone, commit, createKit, errText, failed, guardOf, isResult, metered, notFor, notFound, paid, staleNote, viewOf, withSpent, working, type ElementDef, type FieldDef, type Metered, type TypeAdapter } from '../toolbox';
 
 export { CAPTION_MAX };
 
@@ -54,6 +54,8 @@ export interface WildCardSteps {
   redraw(i: StepIn & { orders: string[] }, m: Metered): Promise<{ post: Post; frames: FrameRef[]; changed: number[] }>;
   /** The reviewer on the post as it is: the post with its new review and flags. */
   review(i: StepIn & { caption: string }, m: Metered): Promise<Post>;
+  /** Frame n's picture for `element` replaced by the picture at `source` (a link or an upload), then the composer draws that frame again. */
+  picture(i: StepIn & { n: number; element: string; source: string }, m: Metered): Promise<{ post: Post; frames: FrameRef[]; changed: number[] }>;
   /** The stored frames as local image files the agent can look at, in order. */
   images(i: { postId: string; frames: FrameRef[] }): Promise<string[]>;
 }
@@ -73,6 +75,8 @@ export const WILD_CARD_KIT_ESTIMATES = {
   caption: REVISE_ESTIMATES.caption + REVISE_ESTIMATES.reviewer,
   /** A frame or the whole post: writer, composer, caption (whenever the words change), reviewer. */
   remake: REVISE_ESTIMATES.writer + REVISE_ESTIMATES.composer + REVISE_ESTIMATES.caption + REVISE_ESTIMATES.reviewer,
+  /** A given picture on one frame (find): the composer draws that frame again, then the reviewer. */
+  picture: REVISE_ESTIMATES.composer + REVISE_ESTIMATES.reviewer,
   /** One word slot set exactly: the composer draws its frame again, then the reviewer. */
   words: REVISE_ESTIMATES.composer + REVISE_ESTIMATES.reviewer,
 };
@@ -91,7 +95,7 @@ const GUIDE: RevisionKit['guide'] = {
   ].join('\n'),
   design: [
     'Helios look: bold type, the brand’s orange and green, the frame kit’s cards, icons and rules, pictures the asset makers made for this post.',
-    'The composer draws every frame; new pictures cannot be found or made here. A frame’s look or layout changes by remaking it with design and a brief.',
+    'The composer draws every frame around the pictures the asset makers made. A frame’s picture changes only with find on that frame (frame-<n>) and a picture the person gives: an attached image (attachment_id) or a link (url); the composer then draws the frame again with it. Nothing here searches for or makes a picture, and write and design keep the pictures. A frame’s look or layout changes by remaking it with design and a brief.',
   ].join('\n'),
   rules: [
     'Every claim rests on the charter’s facts; the reviewer’s facts checks are hard.',
@@ -105,6 +109,57 @@ const GUIDE: RevisionKit['guide'] = {
     'Targets: caption, frame-<n>, post',
   ].join('\n'),
 };
+
+/** find with nothing to put in: Wild Card has no web finder or picture maker in a revision, only a picture the person gives. */
+export const NO_SOURCE_NOTE =
+  'A Wild Card revision can’t search for or make a new picture: it puts in a picture the person gives. Ask them to attach the image or paste its link, then use find on that frame with it.';
+/** generate: there is no picture maker in a revision. */
+export const NO_MAKER_NOTE =
+  'A Wild Card revision can’t make a new picture (the asset makers run only when the post is made). Use find on the frame with an attached image or a link instead.';
+
+/** The picture element on frame n: the first asset row (not drawn by the composer) for an element the frame carries. */
+export function pictureElementOf(post: Post, n: number): string | null {
+  const frame = post.charter.frames.frames.find((f) => f.n === n);
+  if (!frame) return null;
+  const names = new Set(frame.elements.map((e) => e.name));
+  const rows = post.assets.filter((a) => names.has(a.element) && a.status !== 'composer' && (a.frame === null || a.frame === n));
+  return (rows.find((a) => a.file) ?? rows[0])?.element ?? null;
+}
+
+/**
+ * The post's assets with frame n's picture for `element` replaced by `file`. One file shared by several frames is
+ * split into one per frame first, so the other frames keep the old picture.
+ */
+export function swapPicture(post: Post, n: number, element: string, file: string, source: string): MadeAsset[] {
+  const others = post.charter.frames.frames.filter((f) => f.n !== n && f.elements.some((e) => e.name === element)).map((f) => f.n);
+  const fresh = (base: Partial<MadeAsset>): MadeAsset => ({
+    element,
+    tool: base.tool ?? 'revision',
+    status: 'ready',
+    file,
+    width: null,
+    height: null,
+    note: 'a picture given in a revision',
+    frame: n,
+    source,
+    costUsd: 0,
+  });
+  const out: MadeAsset[] = [];
+  let done = false;
+  for (const a of post.assets) {
+    if (a.element !== element) out.push(a);
+    else if (a.frame === n) {
+      if (!done) out.push(fresh(a));
+      done = true;
+    } else if (a.frame === null) {
+      for (const f of others) if (!post.assets.some((x) => x.element === element && x.frame === f)) out.push({ ...a, frame: f });
+      if (!done) out.push(fresh(a));
+      done = true;
+    } else out.push(a);
+  }
+  if (!done) out.push(fresh({}));
+  return out;
+}
 
 const asQ = (q: Query): Q => q as unknown as Q;
 const postIdOf = (refs: ActionTarget) => refs.wildCardPostId ?? '';
@@ -339,6 +394,38 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
     };
   }
 
+  /** find: a picture the person gives (an attachment or a link) in place of one frame's picture, and that frame drawn again. */
+  const findTool: ToolImpl<ArgsOf<'find'>> = {
+    estimateUsd(a, post: LoadedPost, plan?: CostPlan) {
+      const w = whereOf(post.recipe as WcRecipe, a.target);
+      if (!w || w.kind !== 'frame') return 0;
+      return REVISE_ESTIMATES.composer + onceUsd(plan, 'wc:reviewer', REVISE_ESTIMATES.reviewer);
+    },
+    async run(ctx, a): Promise<ToolResult> {
+      const g = await guardOf(adapter, ctx, 'find', a);
+      if (g) return g;
+      const r = working<WcRecipe>(ctx);
+      const w = whereOf(r, a.target);
+      if (!w || w.kind !== 'frame') return notFound('find puts a picture on one frame: target frame-<n>.');
+      const attachment = a.attachment_id ? ctx.attachments.find((x) => x.id === a.attachment_id) : undefined;
+      if (a.attachment_id && !attachment) return notFound(`There is no attachment ${a.attachment_id} on this message.`);
+      const source = attachment?.url ?? a.url?.trim();
+      if (!source) return notFor(NO_SOURCE_NOTE);
+      if (!r.post) return failed(NO_MADE);
+      const element = pictureElementOf(r.post, w.n);
+      if (!element) return bad(`frame ${w.n} has no picture (the composer draws it all); its look changes with design.`);
+      const m = metered(ctx.meter);
+      const steps = await stepsOf(ctx);
+      const out = await paid(m, `the new picture on frame ${w.n}`, () => steps.picture({ ...stepIn(r), n: w.n, element, source }, m));
+      await charge(ctx, r.id, m);
+      if (isResult(out)) return withSpent(out, m.spent);
+      toReview.add(ctx);
+      const next: WcRecipe = { ...r, frames: out.frames, post: { ...out.post, caption: r.caption } };
+      const touched: Touched[] = (out.changed.length ? out.changed : [w.n]).map((n) => ({ element: frameId(n), what: 'look' as const }));
+      return commit(adapter, ctx, { next, summary: `New picture on frame ${w.n} (${element}); frame${out.changed.length === 1 ? '' : 's'} ${out.changed.join(', ') || 'none'} drawn again.`, touched, factsChanged: false, spentUsd: m.spent });
+    },
+  };
+
   /** True when this message already changed the caption (it differs from the message's snapshot): a remake keeps it. */
   async function captionChangedThisMessage(q: Query, r: WcRecipe): Promise<boolean> {
     const { rows } = await q(
@@ -362,10 +449,8 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
     label: 'Wild Card',
     stageTags: WILD_CARD_KIT_STAGE_TAGS,
     guide: GUIDE,
-    without: ['find'],
     notFor: {
-      find: 'Wild Card pictures are made for the post by its asset makers; a new picture can’t be found here. Remake the frame with design instead.',
-      generate: 'Wild Card pictures are made for the post by its asset makers; remake the frame with design instead.',
+      generate: NO_MAKER_NOTE,
       arrange: 'A Wild Card post keeps the frames its charter planned; remake the whole post (write or design on post) to change its shape.',
       time: 'Wild Card frames are stills; there is no timeline.',
       voice: 'Wild Card has no voice.',
@@ -486,7 +571,7 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
 
     // Escape hatch (TOOLBOX.md): write and design run Lucas's own makers, which change the frames and store new files
     // themselves, so they can't come back as a field patch.
-    overrides: { write: makerTool('write'), design: makerTool('design') },
+    overrides: { write: makerTool('write'), design: makerTool('design'), find: findTool },
   };
 
   return createKit(adapter);

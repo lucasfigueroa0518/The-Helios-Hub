@@ -55,6 +55,7 @@ import {
   houseAside,
   lineOf,
   MUSIC_ACTIONS,
+  newId,
   NULLABLE,
   planRender,
   READ_ONLY,
@@ -64,6 +65,7 @@ import {
   sec,
   timeOp,
   touchedOf,
+  type Media,
   type RenderPlan,
   type VideoRecipe,
   type VideoRules,
@@ -300,8 +302,44 @@ function dynamicField(r: VideoRecipe, path: string, rules: VideoRules, knock?: K
   if (over) return lineOf(r, over[1]!) ? override(over[1]!, rules, knock) : null;
   const brief = /^scenes\/([^/]+)\/design_brief$/.exec(path);
   if (brief && sceneOf(r, brief[1])) return def(path, 'text', rules, knock, { get: (x) => sceneOf(x, brief[1])?.design_brief ?? null });
+  // A new picture piece on a frame that has none (a frame arrange add or split made): its first field adds it.
+  const piece = /^scenes\/([^/]+)\/media\/([^/]+)\/(url|credit|prompt)$/.exec(path);
+  if (piece && rules.media) {
+    const s = sceneOf(r, piece[1]);
+    if (!s || s.code_owned || s.media.length) return null;
+    return def(path, piece[3] === 'url' ? 'media' : 'text', rules, knock, {
+      get: () => null,
+      apply: (x, v) => {
+        const sc = sceneOf(x, piece[1]);
+        if (!sc) return `no scene ${piece[1]}`;
+        if (!sc.media.some((m) => m.id === piece[2])) sc.media.push(blankPiece(piece[2]!));
+        return applyAt(x, path, v, rules);
+      },
+    });
+  }
+  // A first spoken line on a frame that has none (a frame arrange add made): setting its text adds it, unvoiced.
+  const line = /^scenes\/([^/]+)\/lines\/([^/]+)\/text$/.exec(path);
+  if (line) {
+    const s = sceneOf(r, line[1]);
+    if (!s || s.lines.length || lineOf(r, line[2]!)) return null;
+    return def(path, 'text', rules, knock, {
+      get: () => null,
+      apply: (x, v) => {
+        const sc = sceneOf(x, line[1]);
+        if (!sc) return `no scene ${line[1]}`;
+        if (!sc.lines.some((l) => l.id === line[2])) sc.lines.push({ id: line[2]!, text: '', on_screen: null, pause_ms: 0, speed: null, fact_ids: [], voiced: false });
+        return applyAt(x, path, v, rules);
+      },
+    });
+  }
   return null;
 }
+
+/** An empty picture piece (its url, credit and prompt are set right after). */
+export const blankPiece = (id: string): Media => ({ id, asset: null, url: null, credit: null, license: null, treatment: '', crop: null, on: '', made: false, prompt: null });
+
+/** The path a first spoken line takes on a frame with none: scenes/<frame>/lines/<new id>/text. */
+export const newLinePath = (r: VideoRecipe, sceneId: string) => `scenes/${sceneId}/lines/${newId('L', [...r.scenes.map((s) => s.id), ...allLines(r).map((x) => x.line.id)])}/text`;
 
 function resolveTarget(r: VideoRecipe, rules: VideoRules, t: Target): { element: string; path?: string } | null {
   const path = normPath(t.path ?? '');
@@ -552,9 +590,12 @@ export function videoAdapter(spec: VideoSpec): TypeAdapter<VideoRecipe> {
       const target = lineTarget(r, a.target);
       const at = (field: string) => `scenes/${target!.scene.id}/lines/${target!.line.id}/${field}`;
       const patch: Patch = [];
+      // A frame with no line yet (arrange add) takes a first line: its words, then voice records it.
+      const empty = !target && a.text != null ? sceneOf(r, a.target?.element ?? a.target?.path) : null;
       if (a.text != null) {
-        if (!target) return bad('new words need one line as the target (target.path scenes/<scene>/lines/<line>)');
-        patch.push({ path: at('text'), value: a.text });
+        if (empty && !empty.lines.length) patch.push({ path: newLinePath(r, empty.id), value: a.text });
+        else if (!target) return bad('new words need one line as the target (target.path scenes/<scene>/lines/<line>), or a frame with no line yet');
+        else patch.push({ path: at('text'), value: a.text });
       }
       if (a.pause_ms != null) {
         if (!target) return bad('a pause needs one line as the target');

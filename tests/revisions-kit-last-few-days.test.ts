@@ -257,3 +257,22 @@ test('writes are refused outside review; tools not for this type say so', async 
   const t = await kit.tools.voice!.run(ctx, { target: {}, op: 'redo' } as never);
   assert.equal(t.ok === false && t.error, 'not_for_this_type');
 });
+
+test('arrange cover with a story target and kind mosaic sets the mosaic (not that story\'s meme)', async () => {
+  const { q, id } = await seed();
+  const kit = createLastFewDaysKit(stubs().deps);
+  ok(await kit.tools.arrange!.run(await ctxFor(kit, q, id), { op: 'cover', target: { element: 'story-1' }, kind: 'mosaic' }));
+  const cover = (await recipe(kit, q, id)).render.slides[0]!.lfdCover!;
+  assert.equal(cover.meme, undefined);
+  assert.equal(cover.image, undefined);
+});
+
+test('swap_item topic matches on most words: a natural topic finds its story; an unrelated one is refused', async () => {
+  const { q, id } = await seed();
+  const kit = createLastFewDaysKit(stubs().deps);
+  ok(await kit.tools.swap_item!.run(await ctxFor(kit, q, id), { target: { element: 'story-2' }, topic: 'Google Gemini schools news' }));
+  assert.equal((await recipe(kit, q, id)).stories[1]!.key, 'p1');
+  const none = await kit.tools.swap_item!.run(await ctxFor(kit, q, id), { target: { element: 'story-3' }, topic: 'Microsoft funding news' });
+  assert.equal(none.ok, false);
+  assert.equal((await recipe(kit, q, id)).stories[2]!.key, 'k3');
+});

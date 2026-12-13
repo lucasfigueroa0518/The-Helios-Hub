@@ -355,7 +355,8 @@ export function rawField(r: FnRecipe, path: string): FieldDef<FnRecipe> | null {
     get: (x) => slideAt(x, id)?.photoUrl ?? '',
     apply: (x, v) => {
       const s = slideAt(x, id)!;
-      if (typeof v !== 'string' || !/^https?:\/\//i.test(v)) return 'a photo link must be an http(s) link.';
+      // The render fetches the link https only (liveFetchImage): an http link would be placed and then fail the draw.
+      if (typeof v !== 'string' || !/^https:\/\//i.test(v)) return 'a photo link must be an https link (the slide is drawn from https links only).';
       s.photoUrl = v;
       s.photoId = '';
       delete s.frame;

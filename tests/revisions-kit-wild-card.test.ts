@@ -188,7 +188,7 @@ test('design the whole post: every frame remade, the caption written again from 
   // design on the caption is refused, for free.
   const capDesign = await kit.tools.design!.run(ctx, { target: { element: 'caption' }, brief: 'x' });
   assert.equal(capDesign.ok, false);
-  assert.equal(kit.tools.find!.notForThisType !== undefined, true);
+  assert.equal(kit.tools.find!.notForThisType, undefined, 'find puts a given picture on a frame (revisions-kit-wild-card-pictures.test.ts)');
 });
 
 test('a published post is refused, and nothing is spent', async () => {

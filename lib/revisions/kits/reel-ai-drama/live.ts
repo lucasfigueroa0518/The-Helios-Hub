@@ -10,6 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import type { Queryable } from '@/lib/explainers/db';
@@ -283,12 +284,18 @@ export function liveDramaKitDeps(): DramaKitDeps {
         if (fs.existsSync(local)) {
           const out = path.join(projectDir, 'renders', `at-${Math.round(atMs)}-${Date.now()}.png`);
           const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', (atMs / 1000).toFixed(3), '-i', local, '-frames:v', '1', out]);
-          if (r.status === 0) return [out];
+          if (r.status === 0 && fs.existsSync(out)) return [out];
         }
       }
       const { signArtifact } = await import('@/lib/explainers/storage');
-      const p = sheet ?? video;
-      return p ? [await signArtifact(p.path)] : [];
+      if (sheet) return [await signArtifact(sheet.path)];
+      if (!video) return [];
+      // No contact sheet: a still from the video, never the video itself (the model cannot read an .mp4 as a
+      // picture and the whole request fails; same as Explainers, audit 2026-12-13 A2).
+      const url = await signArtifact(video.path);
+      const still = path.join(os.tmpdir(), `drama-still-${randomUUID()}.png`);
+      const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', ((atMs ?? 1000) / 1000).toFixed(3), '-i', url, '-frames:v', '1', still]);
+      return r.status === 0 && fs.existsSync(still) ? [still] : [];
     },
 
     unscheduleJob: async (d, jobId) => (await import('@/lib/reel-ai-drama/publish/schedule')).unscheduleDramaJob(d, jobId),

@@ -12,7 +12,9 @@
  *   write                                 the type's own writer-revise (lib/reel-ai-drama/writing/writer.ts reviseScript).
  *   voice                                 HeyGen, the changed frames only.
  *   find                                  a picture from a link or an upload (G1), credit kept, into the inventory.
- *   generate                              a made picture (the production's own make step: drawn, never photoreal).
+ *   generate                              a made picture (the production's own make step: drawn, never photoreal); stills only.
+ *   find / generate on a frame with no picture (a frame `arrange add` or `split` made) add a new piece to it;
+ *   voice with text on a frame with no line adds its first line.
  *   design                                a custom piece of code in a frame (the creative pass's custom pieces).
  *   swap_item                             a new reel from another pool pitch for the same slot.
  *   render (G4)                           project files → voice → pace → compile → assemble → render, stored under
@@ -31,11 +33,11 @@ import type { Asset } from '@/lib/reel-ai-drama/types';
 import { DEFAULT_SETTINGS as DRAMA_DEFAULT_SETTINGS } from '@/lib/reel-ai-drama/settings';
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 
-import type { BrowsePool, CheckResult, RevisionKit, SetAside, Snapshot, Target } from '../kit';
+import type { ArgsOf, BrowsePool, CheckResult, KitCtx, RevisionKit, SetAside, Snapshot, Target, ToolImpl, ToolResult } from '../kit';
 
 import { copyBack, copyOut, pruneCopies, SNAPSHOT_PATHS } from './explainers/files';
-import { clone, lazyKit, type LazyKit } from '../toolbox';
-import { numbersIn, type VideoRecipe, type VideoRules } from './explainers/video-core';
+import { bad, clone, lazyKit, notFor, type LazyKit } from '../toolbox';
+import { newId, numbersIn, sceneOf, type Scene, type VideoRecipe, type VideoRules } from './explainers/video-core';
 import { createVideoKit, videoShape, type VideoSpec } from './explainers/video-kit';
 import { addText, captionText, cuesOf, draftOf, dramaStatus, dropSheetsAfter, isJobId, planOf, readDramaJob, readRows, sheetSeqOf, sideOf, toRecipe, type DramaJob, type DramaRows, type Pointer } from './reel-ai-drama/files';
 import { rebuildReel, type DramaSteps } from './reel-ai-drama/rebuild';
@@ -85,7 +87,7 @@ const GUIDE: RevisionKit['guide'] = {
   fields: [
     'scenes/<frame id>/name, on_screen, shows, shots, duration_ms, hold_ms, transition, camera, look (the ground), style, motion (the arrangement)',
     'scenes/<frame id>/lines/<line id>/text, on_screen, pause_ms, speed',
-    'scenes/<frame id>/media/<piece id>/url, credit, treatment, crop, on, prompt',
+    'scenes/<frame id>/media/<piece id>/url, credit, treatment, crop, on, prompt (find or generate on a frame with no piece adds one)',
     'voice/voice_id, voice/speed, voice/pronounce/<word>; captions/on, captions/overrides/<line id>',
     'music/on, music/track, music/level_db, music/changes/<id>/…; sfx/on, sfx/events/<id>/…; mix/…; syncs/<id>/what',
     'caption/text, caption/hashtags, cover/at_ms, cover/url',
@@ -131,7 +133,7 @@ export const DRAMA_MAKE_CAP_USD = 0.4;
  * make.ts MAKE_ESTIMATE_USD), not its $0.40 cap (Tommy, 2026-12-13: "Always the real cost"; the cap still stops it).
  */
 export const DRAMA_MAKE_USD = 0.08; // = make.ts MAKE_ESTIMATE_USD (not imported: the kit stays light; a test pins them equal)
-export const DRAMA_ESTIMATES = { voicePerLine: 0.05, write: 0.25, find: 0, generate: { image: DRAMA_MAKE_USD, clip: DRAMA_MAKE_USD }, design: 0.15, factsPerLine: 0.002 };
+export const DRAMA_ESTIMATES = { voicePerLine: 0.05, write: 0.25, find: 0, generate: { image: DRAMA_MAKE_USD, clip: 0 }, design: 0.15, factsPerLine: 0.002 };
 
 /**
  * What a new AI Drama production costs (M2), at its real cost: what this reel really spent. Only a reel with no
@@ -148,8 +150,12 @@ const DRAMA_SNAPSHOT_PATHS = [...SNAPSHOT_PATHS, 'sound_cues.json'];
 /** The kit's own rows in their empty state (what restore writes when the snapshot had none). */
 const emptyRows = (recipe: VideoRecipe) => ({ revision_recipe: JSON.stringify(sideOf(recipe)), cover: JSON.stringify({ cover_at_ms: null, cover_url: null }) });
 
+/** Why `generate` refuses a clip: the make step makes stills only (live.ts makePicture). */
+export const DRAMA_CLIP_NOTE = 'AI Drama reels are made from still pictures: the make step draws stills only, so a clip can’t be made here. Use generate with kind image (the camera moves over it).';
+
 export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
   const jobIdOf = (refs: ActionTarget) => (isJobId(refs.jobId) ? refs.jobId : null);
+
   /** Read with the post (estimates are synchronous): the live per-reel cap and each reel's own cap. */
   let liveCap: number | null = null;
   const jobCaps = new Map<string, number>();
@@ -341,6 +347,7 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
         return { patch: placePicture(recipe, target, out.asset), spentUsd: out.usd };
       },
       async generate(ctx, recipe, target, kind, brief) {
+        if (kind !== 'image') throw new Error(DRAMA_CLIP_NOTE);
         const { job, rows } = await need(ctx.refs);
         const out = await deps.makePicture({ job, rows, brief, kind });
         return { patch: [...placePicture(recipe, target, out.asset), ...mediaPrompt(recipe, target, brief)], spentUsd: out.usd };
@@ -408,7 +415,37 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
       setUsd: () => 0,
     },
   };
-  return createVideoKit(spec);
+  return withPictureChecks(createVideoKit(spec));
+}
+
+/** The frame a find or generate target names (`scene:<id>`, `scenes/<id>/…`, or a frame number), and the piece if it names one. */
+function targetScene(r: VideoRecipe, t: Target | undefined): { scene: Scene | null; piece: string | null } {
+  const m = /^scenes\/([^/]+)(?:\/media\/([^/]+))?/.exec(t?.path ?? '');
+  const key = m?.[1] ?? (t?.element ?? '').replace(/^scene:/, '');
+  return { scene: key ? sceneOf(r, key) : null, piece: m?.[2] ?? null };
+}
+
+/**
+ * Free refusals before a paid picture step: generate refuses a clip (stills only), and find or generate on the
+ * code-built close (it takes no picture). A frame with no picture yet takes a new piece (placePicture).
+ */
+function withPictureChecks(kit: RevisionKit): RevisionKit {
+  const closed = (ctx: KitCtx, target: Target | undefined): ToolResult | null => {
+    const r = ctx.post.recipe as VideoRecipe;
+    const { scene } = targetScene(r, target);
+    return scene && scene.code_owned && !scene.media.length ? bad(`frame ${scene.number} (${scene.name}) is built by code and takes no picture; name another frame, e.g. ${pictureTargetHint(r)}`) : null;
+  };
+  const find = kit.tools.find;
+  const generate = kit.tools.generate;
+  const tools = { ...kit.tools };
+  if (find) tools.find = { ...find, run: async (ctx, a) => closed(ctx, a.target) ?? find.run(ctx, a) } satisfies ToolImpl<ArgsOf<'find'>>;
+  if (generate) {
+    tools.generate = {
+      ...generate,
+      run: async (ctx, a) => (a.kind === 'clip' ? notFor(DRAMA_CLIP_NOTE) : (closed(ctx, a.target) ?? generate.run(ctx, a))),
+    } satisfies ToolImpl<ArgsOf<'generate'>>;
+  }
+  return { ...kit, tools };
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -421,22 +458,33 @@ function linesOf(r: VideoRecipe, t: Target): string[] {
   return s ? s.lines.map((l) => l.id) : [];
 }
 
+/** The piece a picture goes in: the one the path names, the frame's lead piece, or a new piece on a frame with none. */
+function pieceFor(r: VideoRecipe, t: Target): { sid: string; pid: string } {
+  const m = /^scenes\/([^/]+)\/media\/([^/]+)/.exec(t.path ?? '');
+  if (m) return { sid: m[1]!, pid: m[2]! };
+  const { scene: s } = targetScene(r, t);
+  if (!s) throw new Error(`there is no frame ${t.element ?? t.path ?? '(none named)'}; name one as ${pictureTargetHint(r)}`);
+  if (s.media[0]) return { sid: s.id, pid: s.media[0].id };
+  if (s.code_owned) throw new Error(`frame ${s.number} is built by code (${s.name}) and takes no picture; name another frame, e.g. ${pictureTargetHint(r)}`);
+  return { sid: s.id, pid: newId('pic', r.scenes.flatMap((x) => x.media.map((y) => y.id))) };
+}
+
 /** Put an inventory picture in the targeted piece (its url; the asset id follows the url at save). */
 function placePicture(r: VideoRecipe, t: Target, a: Asset): { path: string; value: unknown }[] {
-  const m = /^scenes\/([^/]+)\/media\/([^/]+)/.exec(t.path ?? '');
+  const { sid, pid } = pieceFor(r, t);
   const url = a.url ?? `file:${a.file}`;
-  if (m) return [{ path: `scenes/${m[1]}/media/${m[2]}/url`, value: url }, { path: `scenes/${m[1]}/media/${m[2]}/credit`, value: a.credit }];
-  const sid = (t.element ?? '').replace(/^scene:/, '');
-  const s = r.scenes.find((x) => x.id === sid);
-  const lead = s?.media[0];
-  if (!s || !lead) throw new Error('find and generate need a picture to replace (target.path scenes/<frame>/media/<piece>)');
-  return [{ path: `scenes/${s.id}/media/${lead.id}/url`, value: url }, { path: `scenes/${s.id}/media/${lead.id}/credit`, value: a.credit }];
+  return [{ path: `scenes/${sid}/media/${pid}/url`, value: url }, { path: `scenes/${sid}/media/${pid}/credit`, value: a.credit }];
+}
+/** A real picture target on this reel, for an error: scenes/<frame>/media/<piece>, or scene:<frame>. */
+function pictureTargetHint(r: VideoRecipe): string {
+  const s = r.scenes.find((x) => x.media.length);
+  if (s) return `scenes/${s.id}/media/${s.media[0]!.id} or scene:${s.id}`;
+  const any = r.scenes.find((x) => !x.code_owned) ?? r.scenes[0];
+  return any ? `scene:${any.id}` : 'scene:<frame id> (read_post lists them)';
 }
 function mediaPrompt(r: VideoRecipe, t: Target, brief: string) {
-  const m = /^scenes\/([^/]+)\/media\/([^/]+)/.exec(t.path ?? '');
-  const sid = m?.[1] ?? (t.element ?? '').replace(/^scene:/, '');
-  const pid = m?.[2] ?? r.scenes.find((x) => x.id === sid)?.media[0]?.id;
-  return pid ? [{ path: `scenes/${sid}/media/${pid}/prompt`, value: brief }] : [];
+  const { sid, pid } = pieceFor(r, t);
+  return [{ path: `scenes/${sid}/media/${pid}/prompt`, value: brief }];
 }
 
 /** Hard: a number on screen or spoken that no line of the original script carried (the fact sheet is the writer's). */

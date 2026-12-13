@@ -27,6 +27,7 @@ import type { Photo } from '@/lib/stories/render/types';
 
 import type { CheckResult, KitCtx, RevisionKit, SetAside, Target, Touched } from '../kit';
 import { bad, clone, createKit, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFor, notFound, same, suppliedPhoto, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
+import { pickItem } from '../toolbox/pools';
 import type { PostSnapshot } from '../types';
 
 import {
@@ -863,7 +864,9 @@ function lfdAdapter(deps: LfdKitDeps, mods: Mods): TypeAdapter<LfdRecipe> {
         const c = coverOf(r.render);
         if (!c?.lfdCover) return bad('This post has no cover slide.');
         const kind = a.kind?.trim() ?? '';
-        if (/^\d+$/.test(kind) || i >= 0) {
+        // A story number, or a story target with no kind (or kind meme), puts that story's meme on the cover; a named
+        // mode (mosaic, ai_image) always means that mode, whatever story was targeted.
+        if (/^\d+$/.test(kind) || (i >= 0 && (!kind || kind === 'meme'))) {
           const s = r.stories[/^\d+$/.test(kind) ? Number(kind) - 1 : i];
           if (!s || !isMeme(s)) return bad('Only a meme story\'s picture can become the cover; use generate for an AI cover.');
           c.lfdCover.meme = { url: s.photo.src };
@@ -875,10 +878,18 @@ function lfdAdapter(deps: LfdKitDeps, mods: Mods): TypeAdapter<LfdRecipe> {
       }
       return bad(`arrange ${a.op} is not something Last Few Days does (remove, move, add, cover).`);
     },
-    // browse lists 20 by default (50 at most); a swap topic must match every word of a headline (as before the toolbox).
-    rules: { minElements: 5, maxElements: 6, count: (r) => r.stories.length, unit: 'stories', browseLimit: 20, browseMax: 50, itemUnit: 'story', itemMatch: 'all' },
+    // browse lists 20 by default (50 at most). A swap topic takes the waiting story whose headline holds the most of
+    // its words, at least half of them (pools.pickItem below): a natural topic ("OpenAI funding news") finds its story.
+    rules: { minElements: 5, maxElements: 6, count: (r) => r.stories.length, unit: 'stories', browseLimit: 20, browseMax: 50, itemUnit: 'story' },
 
     pools: {
+      /** The swap's pick: a link exactly (one not waiting goes to the remake as is), a topic by most words, else the best. */
+      async pickItem(ctx, _r, _target, a) {
+        const list = await this.items!(ctx, undefined, 50);
+        const pick = pickItem(list, { topic: a.topic, url: a.url }, { unit: 'story', match: 'most', text: (x) => (x as PoolStory).headline });
+        if ('item' in pick) return { item: pick.item };
+        return a.url?.trim() ? {} : notFound(pick.none);
+      },
       async items(ctx, query, limit) {
         const rec = ctx.post.recipe as LfdRecipe;
         const keys = new Set(rec.stories.map((s) => s.key));

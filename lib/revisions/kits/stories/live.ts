@@ -352,6 +352,47 @@ export const liveStoriesKitDeps: StoriesKitDeps = {
     return res.line ? { line: res.line } : { none: `the writer chose the ${res.payoff} card, not an effort line` };
   },
 
+  // A swap whose pool has no open image of the round's truth: the daily run's own spec path (runRoaSpec) for one image
+  // of that truth, on the round's subject. Real: the photo finder (bank, Commons, NASA; free). AI: the image model, each
+  // image charged to the meter and refused once it has stopped. Both are screened, get their reveal and are pooled.
+  async roaMake(q, { truth, like, topic }, m) {
+    const [{ openRoaRun, runRoaSpec }, { liveStoriesDb }, { loadSettings }, { poolDay }, { normalizeSearchWords, promptProblems }, { TRAP_TRUTH, NO_AI_SUBJECTS, SUBJECTS }, { createBankReader }] = await Promise.all([
+      import('@/lib/stories/roa/daily'),
+      import('@/lib/stories/db'),
+      import('@/lib/stories/settings'),
+      import('@/lib/stories/pool'),
+      import('@/lib/stories/roa/validate'),
+      import('@/lib/stories/roa/types'),
+      import('@/lib/media-library/reader'),
+    ]);
+    type Row = RoaPoolPayload & { specText?: string };
+    const rowOf = async (key: string): Promise<Row | null> => ((await q(`SELECT payload FROM stories.pool WHERE series = 'real_or_ai' AND key = $1`, [key])).rows[0]?.payload as Row | undefined) ?? null;
+    // The round's own pool row (used or not): its subject, trap and the words or prompt it was made from.
+    const old = like.key ? await rowOf(like.key).catch(() => null) : null;
+    const prov = like.provenance;
+    let subject = old?.c.subject && SUBJECTS.includes(old.c.subject) ? old.c.subject : truth === 'ai' ? 'animals' : 'nature_weather';
+    if (truth === 'ai' && NO_AI_SUBJECTS.includes(subject)) subject = 'animals';
+    const oldTrap = old?.c.trap && old.c.trap !== 'twin' ? old.c.trap : null;
+    const trap = oldTrap && TRAP_TRUTH[oldTrap] === truth ? oldTrap : truth === 'real' ? 'too_perfect' : 'amateur';
+    const plain = subject.replace(/_/g, ' ');
+    const words = normalizeSearchWords(topic || (truth === 'real' ? old?.specText : '') || ('place' in prov && prov.place) || plain);
+    const prompt = [topic, prov.kind === 'generated' ? prov.prompt : '', old?.specText].find((x) => x && !promptProblems(x).length) ?? '';
+    if (truth === 'ai' && !prompt) return { p: null, tried: 'nothing: there is no prompt to make an AI image from (give one as the topic)' };
+    const what = truth === 'real' ? `searched the photo bank, Wikimedia Commons and NASA for "${words}"` : `made an AI image from "${prompt}"`;
+
+    const settings = await loadSettings(liveStoriesDb);
+    const now = new Date();
+    const rec = { pooled: [], archived: [], rejected: [], notes: [], imageUsd: 0 } as Parameters<typeof openRoaRun>[1];
+    const bank = createBankReader({ query: (text, params) => q(text, params) as never });
+    const { ctx } = await openRoaRun({ db: liveStoriesDb, sourceDb: asDb(q), write: await create(m), settings, now, bank, photoBank: null }, rec, poolDay(now));
+    const res = await runRoaSpec(ctx, { subject, trap, searchWords: words, aiPrompt: prompt }, { beforeImage: () => !m.stopped(), onImageUsd: (usd) => m.spend(usd) });
+    const key = res.pooled[0];
+    const p = key ? await rowOf(key) : null;
+    if (p) return { p, tried: what };
+    const why = [...rec.archived.flatMap((a) => a.problems), ...res.rejected.flatMap((r) => r.problems)];
+    return { p: null, tried: `${what}${why.length ? `, and nothing passed (${why.join('; ')})` : ', and nothing passed'}` };
+  },
+
   async markPool(q, series, keys, used) {
     if (!keys.length) return;
     await q(`UPDATE stories.pool SET used_at = ${used ? 'now()' : 'NULL'} WHERE series = $1 AND key = ANY($2::text[])`, [series, keys]);

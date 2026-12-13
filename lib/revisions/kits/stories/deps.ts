@@ -6,7 +6,7 @@
 import type { Query } from '@/lib/social/store/pg';
 import type { PhotoStory } from '@/lib/news-photos/candidates';
 import type { Frame, Photo, StoryVideo } from '@/lib/stories/render/types';
-import type { RoaPoolPayload } from '@/lib/stories/roa/types';
+import type { RoaPoolPayload, RoaRound, Truth } from '@/lib/stories/roa/types';
 import type { CritterDirection } from '@/lib/stories/trivia/render/critter';
 import type { FactCheck, TriviaPoolPayload } from '@/lib/stories/trivia/types';
 
@@ -85,6 +85,14 @@ export type StoriesKitDeps = {
   roaPhoto(p: RoaPoolPayload): Promise<{ photo: Photo; subject?: { top: number; bottom: number; left: number; right: number } }>;
   /** roa-reveal (the series' reveal writer, with the image) for a new effort line; `brief` rides along as a note. */
   roaLine(input: { setId: string; p: RoaPoolPayload; brief: string }, m: Metered): Promise<{ line: string } | { none: string }>;
+  /**
+   * When the pool has no open image of a round's drawn truth: one image of that truth made the way the daily run makes
+   * one (daily.ts runRoaSpec): real, the photo finder (photo bank, then Wikimedia Commons and NASA; free, with licence and
+   * credit in its provenance, never a used photo); AI, the series' image model (paid, charged to `m`). Either way it is
+   * screened, gets its reveal and is pooled. `like` is the round being replaced (its subject and words), `topic` the
+   * person's words. Returns the pooled payload, or null, and what was tried. Optional: without it a swap uses the pool only.
+   */
+  roaMake?(q: Query, input: { setId: string; truth: Truth; like: RoaRound; topic?: string }, m: Metered): Promise<{ p: RoaPoolPayload | null; tried: string }>;
   /** Mark pool rows used (true) or open again (false). */
   markPool(q: Query, series: 'ai_trivia' | 'real_or_ai', keys: string[], used: boolean): Promise<void>;
   /** A fair coin for a new round's truth (Real or AI? draws each round 50/50). */

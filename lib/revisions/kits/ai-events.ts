@@ -21,6 +21,7 @@ import type { Query } from '@/lib/social/store/pg';
 
 import type { CheckResult, KitCtx, RenderOut, RevisionKit, SetAside, Snapshot, Target, ToolResult, Touched } from '../kit';
 import { notForThisType } from '../kit';
+import { pickItem } from '../toolbox/pools';
 import { bad, clone, createKit, errText, failed, notFound, ok, same, staleNote, type Change, type Engines, type Metered, type TypeAdapter } from '../toolbox';
 import { eventIdOf, pickProblems, postFactProblems, typeProblems, type ListingLookup } from './ai-events/checks';
 import {
@@ -75,7 +76,7 @@ const GUIDE = {
   steps: `An AI Events post is one city's ranked carousel for one week, made with no model: the week's events are ranked (pins, partners, then score), the top ten form the city's list, and code builds every word from the picks. Slides in order: the cover (how many AI networking events the city has this week, "Ranked.", the week and the calendar call to action), three or four rank spotlights from #2 down to the last ranked event, the tease that holds #1 back for the website, and the closing slide for the free calendar. Each rank slide shows the event's day and time, title, host and venue from its listing, its icon chosen from the event's format, and the organizer's poster when it has one. The Instagram caption is built by code from the count, the city, what is true of #1 (selling out, free or big) and its day, the link line and 4 to 6 hashtags; a hand-edited caption is locked and kept when the slides change. The look (spotlight, glass, daylight, orb) is drawn for the whole post and is not repeated within two posts. Slides are drawn in a headless browser at 1080x1350 and stored as JPEGs; a changed slide is drawn again to a new file.`,
   design: `Helios design system for AI Events: orange (#FF5E1A) and green (#138510) are the only accents, on the look's own ground (spotlight: a lit stage from above on black; glass: obsidian with frosted panes and the mark low with a halo; daylight: editorial white with dark tiles and an orange glowing call to action; orb: a massive headline with the mark large on the right). Headlines are Pragmatica Extended bold with tight tracking; body text is Roboto. Rank slides set the event large with an outlined rank numeral (ghost: one huge numeral behind the poster; panorama: each numeral straddles the seam into the next slide); layouts are poster (the poster over the text), ambient (the poster on its own blurred light) or type (no poster). Posters are always shown whole. The Helios mark appears only on the closing slide, with clear space around it. No emoji, no exclamation marks, no clip art; icons are Lucide line icons.`,
   rules: `House rules (an edit may set them aside on this post; the review screen notes it): copy limits (title 80, host 36, place 36 characters), no emoji or exclamation marks, rank order follows the ranking, posters shown whole and not reused within 20 days, the look not repeated within two posts, #1 never named in the caption or on a slide, 4 to 6 hashtags. Never bends: an event's day, time, title, host and venue come only from that event's listing; a correction must use the listing's own words. The cover's count and week and any number in the caption come from the post's data.`,
-  fields: `Paths: post/look (the whole post's look). slides/<id>/<field> per slide, where <id> is the slide's stable id (s1, s2, …; it stays with the slide when slides move). Cover: lead, lit, week, cta. Rank: rank, when, title, host (stored with "Hosted by "), place, icon, image (the poster URL; empty for none), layout (poster, ambient, type), treat (ghost, panorama, none). Tease: lead, lit, rank, label, cta. Closing: eyebrow, lead, lit, site, line, cta, handle. Every slide: alt_text, custom_html (a custom design that replaces the template for that slide; empty removes it). caption/text (the whole caption; editing it locks it), caption/hashtags, caption/locked (false rebuilds the caption from the picks). swap_item on a rank slide brings in another event from the week's ranked pool; arrange add with kind rank adds the next pool event, kind tease, cta or cover adds that fixed slide, kind custom adds a blank slide for design.`,
+  fields: `Paths: post/look (the whole post's look). slides/<id>/<field> per slide, where <id> is the slide's stable id (s1, s2, …; it stays with the slide when slides move). Cover: lead, lit, week, cta. Rank: rank (read-only: it ties the slide to its event; reorder with arrange move), when, title, host (stored with "Hosted by "), place, icon, image (the poster URL; empty for none), layout (poster, ambient, type), treat (ghost, panorama, none). Tease: lead, lit, rank, label, cta. Closing: eyebrow, lead, lit, site, line, cta, handle. Every slide: alt_text, custom_html (a custom design that replaces the template for that slide; empty removes it). caption/text (the whole caption; editing it locks it), caption/hashtags, caption/locked (false rebuilds the caption from the picks). swap_item on a rank slide brings in another event from the week's ranked pool only (browse pool items lists them; a new link can't be used); arrange add with kind rank adds the next pool event, kind tease, cta or cover adds that fixed slide, kind custom adds a blank slide for design.`,
 };
 
 const DESIGN_SYSTEM = `AI Events design system.\n${GUIDE.design}`;
@@ -83,6 +84,9 @@ const DESIGN_SYSTEM = `AI Events design system.\n${GUIDE.design}`;
 // ── the adapter ────────────────────────────────────────────────────────────
 
 type RankSlide = Extract<AeSlide, { role: 'rank' }>;
+
+/** The swap refusal's pointer: a swap picks only from this week's ranked pool, never a new link. */
+const ONLY_POOL = "swap_item can only pick from this week's ranked events for this city (not a new link); browse with pool items lists them, with their ids and links.";
 
 export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
   const read = async (q: Query, refs: ActionTarget) => readAePost(q, postIdOf(refs));
@@ -251,7 +255,7 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
       const want = (item as { id?: string } | undefined)?.id;
       const u = url?.replace(/\/+$/, '').toLowerCase();
       const pick = want ? pool.find((p) => p.event.id === want) : u ? pool.find((p) => p.event.rsvpUrl.replace(/\/+$/, '').toLowerCase() === u) : undefined;
-      if (!pick) return notFound('No event in the week\'s pool matches that.');
+      if (!pick) return notFound(`No event in the week's pool matches that. ${ONLY_POOL}`);
       const rank = slide.aiEvents.rank;
       const notes = await placeEvent(ctx.q, row, next, slide, pick.event, rank);
       const setAside = pick.rank !== rank ? [{ rule: 'Rank slides follow the ranking', where: `slide ${id} (pool rank ${pick.rank} shown as #${rank})` }] : [];
@@ -360,7 +364,9 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
       score: 'AI Events has no music or sound.',
       browse: 'AI Events slides are stills with no music, sound effects or voice.',
     },
-    rules: { browseLimit: 10, browseMax: 40, itemUnit: 'event' },
+    // A swap can only bring in an event already in the week's ranked pool (remake places pool events only), so a new
+    // link can never work: no "ask for a link" in the refusals.
+    rules: { browseLimit: 10, browseMax: 40, itemUnit: 'event', itemsTakeLinks: false },
 
     async load(q, refs) {
       const row = await read(q, refs);
@@ -403,6 +409,12 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
     arrange,
 
     pools: {
+      /** The pool pick, with a refusal that says the swap only picks from this week's ranked events and how to see them. */
+      async pickItem(ctx, _r, _target, a) {
+        const list = await adapter.pools!.items!(ctx, undefined, 50);
+        const pick = pickItem(list, { topic: a.topic, url: a.url }, { unit: 'event', links: false });
+        return 'item' in pick ? { item: pick.item } : notFound(`${pick.none} ${ONLY_POOL}`);
+      },
       async items(ctx, query, limit) {
         const hay = query ?? '';
         return (await poolOf(ctx, ctx.post.recipe as AeRecipe))

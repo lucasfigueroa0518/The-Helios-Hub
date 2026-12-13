@@ -475,11 +475,15 @@ export async function markChangesUndone(q: Query, messageId: string, by: string)
   );
 }
 
-/** A later kit message on the same post that changed it and is not undone (restoring under it would drop its changes). */
+/**
+ * A later kit message on the same post that changed it and is not undone (restoring under it would drop its changes).
+ * A blocked message changed nothing and a failed one put the post back, so neither holds an earlier Undo
+ * (audit 2026-12-13 A7: a refused second try blocked Undo of a real first change).
+ */
 export async function laterChangedMessage(q: Query, message: RevisionRow): Promise<RevisionRow | null> {
   const { rows } = await q(
     `SELECT * FROM revisions.requests
-      WHERE item_id = $1 AND kind = 'message' AND id <> $2 AND snapshot IS NOT NULL AND status <> 'undone'
+      WHERE item_id = $1 AND kind = 'message' AND id <> $2 AND snapshot IS NOT NULL AND status NOT IN ('undone', 'blocked', 'failed')
         AND (created_at, id) > ($3::timestamptz, $2::uuid)
       ORDER BY created_at, id LIMIT 1`,
     [message.itemId, message.id, message.createdAt],

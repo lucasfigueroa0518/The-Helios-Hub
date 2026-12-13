@@ -14,6 +14,7 @@ import type { Query } from '@/lib/social/store/pg';
 import { roaPoolKey, ROA_ROUNDS, type RoaPoolPayload, type RoaQuestionData, type RoaRevealData, type RoaRound, type RoaSetPayload, type Truth } from '@/lib/stories/roa/types';
 import { candidateProblems, lineProblems, promptProblems, proofOf, proofProblems, provenanceTruth } from '@/lib/stories/roa/validate';
 import { revealCopy } from '@/lib/stories/build/real-or-ai';
+import { ROA_IMAGE_WORST_USD } from '@/lib/seed/one-box/workers/roa';
 import type { FrameData } from '@/lib/stories/render/types';
 
 import type { CheckResult, RevisionKit, SetAside, Target, ToolResult, Touched } from '../kit';
@@ -29,6 +30,18 @@ export const ROA_STAGE_TAGS = ['pick', 'reveal', 'render'] as const;
 export const ROA_WRITE_USD = 0.04;
 /** A swap reads the pool and signs one image: no model. */
 export const ROA_SWAP_USD = 0;
+/**
+ * A swap whose pool has no open image of the round's truth makes one (deps.roaMake, the daily run's own spec path). Real:
+ * the photo finder is free (photo bank, Commons, NASA); intake writes its reveal (one reveal-writer call, ROA_WRITE_USD).
+ * The Jev screens are near-free and not priced.
+ */
+export const ROA_MAKE_REAL_USD = ROA_WRITE_USD;
+/**
+ * AI: one image at the most a Real or AI? image has measured (ROA_IMAGE_WORST_USD, the one-box seed's figure) plus its
+ * reveal. A second image is made only when the screen fails the first (daily.ts AI_ATTEMPTS); the meter records what is
+ * really spent.
+ */
+export const ROA_MAKE_AI_USD = Math.round((ROA_IMAGE_WORST_USD + ROA_WRITE_USD) * 100) / 100;
 const BACKDROPS = ['black', 'cream', 'orange', 'green'];
 /** Raw copy keys set may not write: the round's truth, its number and its image follow the image's provenance. */
 const LOCKED = /^(truth|round|role|photo\/src|photo)(\/|$)/;
@@ -263,6 +276,10 @@ function noteSwap(r: SetRecipe, from: string | null, to: string): void {
 }
 
 export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
+  /** Per set, per round: whether the pool had an open image of the round's truth when the post was last loaded. */
+  const openAt = new Map<string, boolean[]>();
+  const base = storiesBase(deps, { series: 'real_or_ai', keys: (x) => roaOf(x).rounds.map((k) => k.key).filter(Boolean) });
+
   /** The best open pool image of this truth for this set: passes the build's checks, not on the set, a new subject. */
   async function pick(q: Query, r: SetRecipe, truth: Truth, except: number, topic?: string): Promise<RoaPoolPayload | null> {
     const { pool, used } = await deps.roaPool(q, r.set.id);
@@ -296,7 +313,23 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
     stageTags: ROA_STAGE_TAGS,
     guide: GUIDE,
     // Pool images a swap or a new round took are marked used when it is saved and go back to the pool on Undo.
-    ...storiesBase(deps, { series: 'real_or_ai', keys: (x) => roaOf(x).rounds.map((k) => k.key).filter(Boolean) }),
+    ...base,
+    // The load notes, per round, whether the pool can serve a swap, so swap_item's estimate knows when it will make one.
+    async load(q, refs) {
+      const got = await base.load(q, refs);
+      if (got && deps.roaMake) {
+        const r = got.recipe;
+        try {
+          const rounds = roaOf(r).rounds;
+          const open: boolean[] = [];
+          for (const [i, x] of rounds.entries()) open.push(Boolean(await pick(q, r, x.truth, i)));
+          openAt.set(r.set.id, open);
+        } catch {
+          openAt.delete(r.set.id);
+        }
+      }
+      return got;
+    },
     elements: elementsOf,
     field: (r, path) => storiesField(r, path, (keys) => (LOCKED.test(keys.join('/')) ? LOCKED_WHY : null)),
     resolveTarget(r, t) {
@@ -311,7 +344,7 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
     notFor: {
       time: 'Real or AI? frames are still images; there is no timing.',
       find: 'A Real or AI? image must come with its provenance, so it comes from the pool: swap_item.',
-      generate: 'A new image would need its truth drawn first; swap_item takes a pool image of the drawn truth.',
+      generate: 'A new image would need its truth drawn first; swap_item takes a pool image of the drawn truth, or makes one of it when the pool has none open.',
       voice: 'Real or AI? has no voiceover.',
       score: 'Real or AI? Stories carry no sound.',
       browse: 'Real or AI? has only its image pool (browse items).',
@@ -322,10 +355,23 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
     estimates: {
       write: () => ROA_WRITE_USD,
       design: () => DESIGN_ESTIMATE_USD,
-      swap_item: () => ROA_SWAP_USD,
+      // Free from the pool; when the pool may have no open image of the round's truth (or a topic narrows it, or the
+      // pool was not read), the price of making one: the worst case, priced honestly.
+      swap_item: (args, post) => {
+        const r = post.recipe as SetRecipe;
+        if (!deps.roaMake || args.url) return ROA_SWAP_USD;
+        const rd = targetRound(r, args.target, 'swap_item');
+        const was = isResult(rd) ? undefined : roaOf(r).rounds[rd.n - 1];
+        if (!was || isResult(rd)) return ROA_SWAP_USD;
+        if (!args.topic && openAt.get(r.set.id)?.[rd.n - 1] === true) return ROA_SWAP_USD;
+        return was.truth === 'ai' ? ROA_MAKE_AI_USD : ROA_MAKE_REAL_USD;
+      },
     },
 
     pools: {
+      // swap_item picks in the remake (the round's drawn truth, the topic), which makes an image when the pool has none
+      // open of that truth: an empty pool is no reason to refuse before it runs.
+      pickItem: async () => ({}),
       async items(ctx, query) {
         const r = ctx.post.recipe as SetRecipe;
         const { pool, used } = await deps.roaPool(ctx.q, r.set.id);
@@ -362,8 +408,11 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
 
       designer: storiesDesigner(deps, GUIDE.design, (f) => (f.role === 'roa_reveal' ? [revealData(f).truth, revealData(f).line, revealData(f).proof].filter(Boolean).join(' · ') : 'the question: the image alone')),
 
-      /** A round gets a new pool image of its drawn truth (the 50/50 rule): never a link, never the other truth. */
-      async remake(ctx, i) {
+      /**
+       * A round gets a new pool image of its drawn truth (the 50/50 rule): never a link, never the other truth. When the
+       * pool has none open, one of that truth is made the builder's way (deps.roaMake) and pooled first.
+       */
+      async remake(ctx, i, m) {
         if (i.url) return bad('A Real or AI? image comes from the pool only: its truth must be known from its provenance.');
         const r = i.recipe;
         const rd = targetRound(r, i.target, 'swap_item');
@@ -372,14 +421,29 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
         const roa = clone(roaOf(r));
         const was = roa.rounds[n];
         if (!was) return notFound(`Round ${rd.n} has no drawn truth in the set's record.`);
-        const p = await pick(ctx.q, r, was.truth, n, i.topic);
-        if (!p) return notFound(`The pool has no open ${was.truth} image that fits${i.topic ? ` "${i.topic}"` : ''}; the round keeps its drawn truth, so only a ${was.truth} image can replace it.`);
+        let p = await pick(ctx.q, r, was.truth, n, i.topic);
+        let made: string | null = null;
+        const none = `The pool has no open ${was.truth} image that fits${i.topic ? ` "${i.topic}"` : ''}; the round keeps its drawn truth, so only a ${was.truth} image can replace it.`;
+        if (!p) {
+          if (!deps.roaMake) return notFound(none);
+          const got = await deps.roaMake(ctx.q, { setId: r.set.id, truth: was.truth, like: was, ...(i.topic ? { topic: i.topic } : {}) }, m);
+          m.check();
+          // The made image must carry the drawn truth in its provenance, or it is not used.
+          const fits = got.p && got.p.c.truth === was.truth && provenanceTruth(got.p.c.provenance) === was.truth && !got.p.gameOnly;
+          if (!fits) {
+            const found = got.p ? ` It got one that can't stand in (${got.p.gameOnly ? 'only room for the web game' : `its provenance says ${provenanceTruth(got.p.c.provenance)}`}).` : '';
+            return notFound(`${none} It tried to make one: ${got.tried}.${found} Round ${rd.n} is unchanged; try swap_item again with other words as its topic.`);
+          }
+          p = got.p!;
+          made = got.tried;
+        }
         await fill(r, rd.question!, rd.reveal!, rd.n, p);
         roa.rounds[n] = roundRec(p);
         r.set.payload.roa = roa;
         noteSwap(r, was.key, roundRec(p).key);
         // The image's provenance is its fact; the code checks (roaFacts) run on render, no paid check is needed.
-        return { change: { next: r, summary: `Round ${rd.n} has a new ${was.truth} image from the pool (difficulty ${p.screen.difficulty.toFixed(2)}).`, touched: [{ element: rd.question!.id, what: 'media' }, { element: rd.reveal!.id, what: 'media' }], factsChanged: false, data: { key: roundRec(p).key } } };
+        const from = made ? `made for it, since the pool had none open (${made}); proof: ${proofOf(p.c.provenance)}` : 'from the pool';
+        return { change: { next: r, summary: `Round ${rd.n} has a new ${was.truth} image ${from} (difficulty ${p.screen.difficulty.toFixed(2)}).`, touched: [{ element: rd.question!.id, what: 'media' }, { element: rd.reveal!.id, what: 'media' }], factsChanged: false, data: { key: roundRec(p).key } } };
       },
     },
 

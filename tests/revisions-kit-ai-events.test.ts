@@ -312,3 +312,30 @@ test('S3: a refused save leaves the caption lock as it was (the lock is in the s
   assert.equal((rows[0] as { caption_locked: boolean }).caption_locked, false, 'the lock did not flip on a refused save');
   assert.deepEqual(await recipe(kit, q), before);
 });
+
+test('swap_item with a link not in the week\'s pool is refused, says the swap picks only ranked events and points to browse', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const before = await recipe(kit, q);
+  const res = await kit.tools.swap_item!.run(await ctxFor(kit, q), { target: { element: rankId(before, 2) }, url: 'https://lu.ma/some-new-event' });
+  assert.equal(res.ok, false);
+  const note = res.ok ? '' : res.note;
+  assert.doesNotMatch(note, /Ask the person for a link/);
+  assert.match(note, /only pick from this week's ranked events/);
+  assert.match(note, /browse/);
+  assert.deepEqual(await recipe(kit, q), before);
+});
+
+test('a rank slide\'s rank is read-only (it ties the slide to its event); arrange move is the way to reorder', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const before = await recipe(kit, q);
+  const id = rankId(before, 2);
+  const post = (await kit.load(q, REFS))!;
+  const view = post.view.elements.flatMap((e) => e.fields).find((f) => f.path === `slides/${id}/rank`)!;
+  assert.match(String(view.limit), /can't be set: .*arrange move/);
+  const res = await kit.tools.set!.run(await ctxFor(kit, q), { path: `slides/${id}/rank`, value: 3 });
+  assert.equal(res.ok, false);
+  assert.match(res.ok ? '' : res.note, /arrange move/);
+  assert.deepEqual(await recipe(kit, q), before);
+});

@@ -333,3 +333,19 @@ test('no media files at all: nothing to draw', () => {
   assert.deepEqual(beforeAfterPlan([], []), { mode: 'none' });
   assert.deepEqual(beforeAfterPlan(['a.json'], ['b.txt']), { mode: 'none' });
 });
+
+test('asking after clear changes: the changes are listed with an Undo (audit 2026-12-13 A7)', () => {
+  const m = kitMessage({ status: 'asking', question: 'Which photo?', choices: ['The CEO', 'The office'] });
+  const rows = [m, changeRow(m.id, 'Headline shortened')];
+  const s = revisionBoxState(rows, { vertical: 'carousels', now: NOW });
+  assert.equal(s.current?.kind, 'asking');
+  const html = view(rows);
+  assert.match(html, /Headline shortened/);
+  assert.match(html, />Undo these</);
+});
+
+test('waiting_ok shows why a "Don’t, and undo" did not happen (audit 2026-12-13 A7)', () => {
+  const m = row({ kind: 'message', status: 'waiting_ok', instruction: 'Redo scene 2', estimateUsd: 3.45, undoFailed: 'the post files were busy' });
+  const html = view([m]);
+  assert.match(html, /Undo didn’t happen: the post files were busy/);
+});

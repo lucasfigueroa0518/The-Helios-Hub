@@ -122,6 +122,16 @@ const REFRAMES: Reframe[] = [
 // ── the adapter ────────────────────────────────────────────────────────────
 
 export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
+  /** A photo link the slide can be drawn from: fetched the way the render fetches it, or refused with the reason. */
+  async function photoLinkCheck(_ctx: KitCtx, _r: FnRecipe, v: unknown): Promise<string | null> {
+    if (typeof v !== 'string' || !/^https:\/\//i.test(v)) return 'a photo link must be an https link (the slide is drawn from https links only).';
+    try {
+      await deps.fetchImage(v);
+      return null;
+    } catch (e) {
+      return `the photo link can't be used (${errText(e)}); give a direct https image link that does not redirect, or attach the photo.`;
+    }
+  }
   const prefix = deps.prefix ?? 'field-notes';
   const read = (q: Query, refs: ActionTarget) => readFnPost(q, postIdOf(refs));
 
@@ -253,6 +263,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
       if (!slide) return notFound(`There is no slide ${id ?? '(none named)'} on this post.`);
       const given = givenUrl(i);
       if (given && 'error' in given) return bad(given.error);
+      if (given && !/^https:\/\//i.test(given.url)) return bad('A photo link must be https: the slide is drawn from https links only.');
       const setAside: SetAside[] = [];
       if (given) {
         setAside.push({ rule: 'Photos come from the team\'s own photo pool', where: `slide ${id}` });
@@ -435,7 +446,12 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
 
     // A photo set by id must be one of the Field Notes pool's (the pool is a database read, so it is a field check).
     elements: (r) => elementsOf(r).map((e) => ({ ...e, fields: e.fields.map((f) => (/\/photo$/.test(f.path) ? { ...f, check: inPool } : f)) })),
-    field: rawField,
+    // A photo link is fetched here exactly as the render will (deps.fetchImage: https only, public address, no
+    // redirects, size cap), so a link the draw would refuse is refused up front with its reason, not placed.
+    field: (r, p) => {
+      const f = rawField(r, p);
+      return f && { ...f, check: photoLinkCheck };
+    },
 
     resolveTarget(r, x) {
       const id = targetElement(x);
