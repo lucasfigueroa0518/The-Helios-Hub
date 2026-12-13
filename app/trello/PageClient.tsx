@@ -56,7 +56,6 @@ function usePrefetchWhenIdle(loaders: ReadonlyArray<() => Promise<unknown>>) {
 const paneEnter = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -6 },
   transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] as const },
 };
 
@@ -138,7 +137,6 @@ export default function PageClient({ initial }: { initial: LoadedWorkspace }) {
         />
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <AnimatePresence mode="wait">
             <motion.div
               key={
                 s.activeView === "board"
@@ -262,7 +260,6 @@ export default function PageClient({ initial }: { initial: LoadedWorkspace }) {
                 />
               )}
             </motion.div>
-          </AnimatePresence>
         </div>
       </div>
 
