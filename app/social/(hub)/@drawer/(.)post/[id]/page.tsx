@@ -7,6 +7,7 @@ import { signOpenedPost } from '@/lib/social-hub/views/story-frames';
 import { getSession } from '@/lib/session';
 
 import '@/app/social/(hub)/post-view.css';
+import '@/components/social-hub/post/review.css';
 
 export const dynamic = 'force-dynamic';
 

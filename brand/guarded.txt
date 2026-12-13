@@ -17,6 +17,7 @@ components/social-hub/post/PostView.tsx
 components/social-hub/post/BeforeAfter.tsx
 components/social-hub/post/RevisionBox.tsx
 app/social/(hub)/post-view.css
+components/social-hub/post/review.css
 components/social-hub/content/ContentScreen.tsx
 components/social-hub/content/TodayStrip.tsx
 components/social-hub/content/CardMedia.tsx
