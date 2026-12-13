@@ -158,3 +158,5 @@ app/campaigns/[id]/review/page.tsx
 components/ui/BoardFace.tsx
 components/social-hub/post/CommentsSection.tsx
 components/social-hub/health/CommentBotCard.tsx
+components/social-hub/DataNotes.tsx
+components/social-hub/DataNotesBadge.tsx

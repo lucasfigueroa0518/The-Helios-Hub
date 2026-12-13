@@ -34,9 +34,8 @@ export function OverviewScreen({ dataset, base, params, now }: { dataset: HubDat
 
   return (
     <div className="hx sh-ax">
-      <PageHead title="Analytics" aside={rangeLabel(q.range)} meta={`${posts.length.toLocaleString('en-US')} posts went out · compared with the ${q.range.id === 'all' ? 'whole history' : 'same span just before'}`} />
+      <PageHead title="Analytics" after={<DataNotes dataset={dataset} cost />} aside={rangeLabel(q.range)} meta={`${posts.length.toLocaleString('en-US')} posts went out · compared with the ${q.range.id === 'all' ? 'whole history' : 'same span just before'}`} />
       <Toolbar range={q.range.id} from={q.range.from} to={q.range.to} today={nyDateOf(now)!} metric={q.metric} metrics={metrics} />
-      <DataNotes dataset={dataset} cost />
 
       <KpiStrip kpis={kpis} emphasis={q.metric} />
 

@@ -133,6 +133,16 @@
 p.sh-subtle { max-width: 75ch; }
 .sh-lead { margin: 0; max-width: 70ch; font-size: var(--sh-fs-section); line-height: 1.45; text-wrap: pretty; }
 .sh-note--failed { background: var(--sh-failed-wash); color: var(--sh-failed-ink); }
+/* Data notes: a "!" beside the page title; the list opens in the float card (DataNotesBadge). */
+.sh-notes { margin-left: var(--hx-space-2); vertical-align: middle; font: var(--hx-weight-regular) var(--hx-size-small)/1.4 var(--hx-font-body); letter-spacing: var(--hx-tracking-body); }
+.sh-notes__btn { border-radius: var(--hx-radius-pill); }
+.sh-notes__btn--failed, .sh-notes__btn--failed svg { color: var(--hx-color-failed); }
+.hx-pop > .sh-notes__card { display: block; width: min(520px, 90vw); max-width: none; }
+.sh-notes__card ul { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.sh-notes__card li { padding: var(--hx-space-1) var(--hx-space-2); line-height: 1.45; overflow-wrap: anywhere; color: var(--hx-color-muted); }
+.sh-notes__card li + li { border-top: 1px solid var(--hx-color-line); }
+.sh-notes__card li.is-failed { color: var(--hx-color-failed); }
+.sh-notes__card code { font-family: var(--hx-font-mono); font-size: var(--hx-size-label); color: var(--hx-color-ink); }
 .sh-empty { padding: 28px 24px; text-align: center; color: var(--color-text-muted); }
 .sh-empty strong { display: block; margin-bottom: 4px; color: var(--color-text); font-size: var(--sh-fs-section); font-weight: var(--font-weight-semibold); }
 

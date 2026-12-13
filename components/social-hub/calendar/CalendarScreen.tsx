@@ -150,6 +150,7 @@ function WeekScreen({ dataset, base, params, now, week }: { dataset: HubDataset;
     <div className="hx sh-week">
       <PageHead
         title={weekLabel(week.monday)}
+        after={<DataNotes dataset={dataset} />}
         actions={
           <>
             <ViewToggle path={path} view="week" />
@@ -162,7 +163,6 @@ function WeekScreen({ dataset, base, params, now, week }: { dataset: HubDataset;
           </>
         }
       />
-      <DataNotes dataset={dataset} />
       {actionEnabled('editSlots') ? <SourceSwitch source={week.source} readOnly={week.readOnly || week.sandbox} facts={week.switchFacts} /> : null}
       {dim ? (
         <p className="sh-subtle sh-week__focus">
@@ -206,6 +206,7 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
     <div className="hx sh-week">
       <PageHead
         title={monthLabel(month)}
+        after={<DataNotes dataset={dataset} />}
         actions={
           <>
           <ViewToggle path={path} view="month" />
@@ -218,7 +219,6 @@ function MonthScreen({ dataset, base, params, now, weekFailed = false }: { datas
         }
       />
       {weekFailed ? <p className="sh-note sh-note--failed" role="status">The week couldn’t load, so this is the month. Try again in a moment.</p> : null}
-      <DataNotes dataset={dataset} />
 
       <dl className="sh-summary" aria-label={`${monthLabel(month)} at a glance`}>
         <div>

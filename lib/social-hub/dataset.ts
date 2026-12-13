@@ -50,8 +50,10 @@ export type HubDataset = {
   staleNote?: string;
   /** The allocated ledger (§8a); null when the cost reads failed. */
   cost: CostLedger | null;
-  /** Cost read failures and denormalized-total disagreements, shown as notes. */
+  /** Cost read failures, shown as failed notes. */
   costNotes: string[];
+  /** Denormalized totals that disagree with their rows (`agreement()`): informational, not a failure. */
+  costChecks?: string[];
   /** Newest quota message the publishers logged, if any (Content House header). */
   latestQuota: { text: string | null; at: string | null } | null;
   /** `social_hub` account tables: absent until applied (Phase 2), then filled by the collector. */
@@ -125,7 +127,7 @@ const ORDER: Vertical[] = ['reels', 'explainers', 'carousels', 'stories', 'ai_tr
  * from the content (views/cached-dataset.ts): an action changes a post, not
  * what it cost, so it should not re-read and re-allocate the whole ledger.
  */
-export type CostPart = { kind: 'cost-part'; ledger: CostLedger | null; items: ItemCosts | null; notes: string[] };
+export type CostPart = { kind: 'cost-part'; ledger: CostLedger | null; items: ItemCosts | null; notes: string[]; checks?: string[] };
 
 export function buildCostPart(costReads: CostReads | Error | null): CostPart {
   const notes: string[] = [];
@@ -136,10 +138,10 @@ export function buildCostPart(costReads: CostReads | Error | null): CostPart {
   if (!costReads) return { kind: 'cost-part', ledger: null, items: null, notes };
   const { rows, pools } = buildLedger(costReads);
   const ledger = allocate(rows, pools);
-  notes.push(...agreement(costReads));
+  const checks = agreement(costReads);
   const missing = (costReads as CostReads & { explainersMissing?: string }).explainersMissing;
   if (missing) notes.push(`Explainer costs not included: ${missing}`);
-  return { kind: 'cost-part', ledger, items: itemCosts(ledger), notes };
+  return { kind: 'cost-part', ledger, items: itemCosts(ledger), notes, checks };
 }
 
 function isCostPart(costs: CostReads | Error | CostPart | null): costs is CostPart {
@@ -172,12 +174,13 @@ export function buildDataset(
   const part = isCostPart(costReads) ? costReads : buildCostPart(costReads);
   const cost = part.ledger;
   const costNotes = part.notes;
+  const costChecks = part.checks ?? [];
   const costed = part.items ? withItemCosts(posts, part.items) : posts;
   costed.sort((a, b) => (b.postedAt ?? b.publishAt ?? '').localeCompare(a.postedAt ?? a.publishAt ?? '') || a.id.localeCompare(b.id));
   const ai = reads.ai_events && !(reads.ai_events instanceof Error) ? reads.ai_events : null;
   const fn = reads.field_notes && !(reads.field_notes instanceof Error) ? reads.field_notes : null;
   return {
-    posts: costed, ideas, sources: dedupeSources(costed), errors, cost, costNotes, latestQuota, account,
+    posts: costed, ideas, sources: dedupeSources(costed), errors, cost, costNotes, costChecks, latestQuota, account,
     ...(ai ? { aiEventsWeek: ai.week, aiEventsPublishingLive: ai.publishingLive } : {}),
     ...(fn ? { fieldNotesPublishingLive: fn.publishingLive } : {}),
     loadedAt: now.toISOString(),

@@ -71,6 +71,7 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
       <PageHead
         title={dayName}
         aside={todayLabel}
+        after={<DataNotes dataset={dataset} />}
         actions={controls && !later ? <RunTodayButton /> : undefined}
         meta={(
           <>
@@ -87,7 +88,6 @@ export function ContentScreen({ dataset, base, now, libraries, progress, misses,
           <HubLink key={t.i} className="hx-seg__opt" href={t.i ? `${base}?ahead=${t.i}` : base} aria-current={t.i === ahead ? 'page' : undefined} history="replace">{t.label}</HubLink>
         ))}
       </nav>
-      <DataNotes dataset={dataset} />
       {/* The preview reads fixtures: nothing to poll, and the API would answer 401. */}
       {controls ? <RunsRefresh active={inFlight} known={inFlightKey(runs)} runs={inFlightRuns(runs)} /> : null}
 

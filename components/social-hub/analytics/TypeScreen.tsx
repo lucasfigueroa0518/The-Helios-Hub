@@ -47,7 +47,7 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
   return (
     <div className="hx sh-ax">
       <Breadcrumbs crumbs={crumbsFor(base, path)} />
-      <PageHead title={info.label} aside={rangeLabel(q.range)} meta={`${posts.length.toLocaleString('en-US')} posts went out${Object.keys(q.filters).length ? ' with these filters' : ''}`} />
+      <PageHead title={info.label} after={<DataNotes dataset={dataset} cost />} aside={rangeLabel(q.range)} meta={`${posts.length.toLocaleString('en-US')} posts went out${Object.keys(q.filters).length ? ' with these filters' : ''}`} />
       <Toolbar
         range={q.range.id}
         from={q.range.from}
@@ -56,7 +56,6 @@ export function TypeScreen({ dataset, base, vertical, params, now }: { dataset: 
         metrics={metrics}
         extra={<Filters options={options.map((o) => ({ factor: o.factor, values: o.values }))} active={q.filters} />}
       />
-      <DataNotes dataset={dataset} cost />
 
       <KpiStrip kpis={kpis} emphasis={q.metric} />
 
