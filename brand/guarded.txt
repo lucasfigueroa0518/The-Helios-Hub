@@ -14,6 +14,7 @@ components/social-hub/house/action-layer.tsx
 components/social-hub/post/PostDrawer.tsx
 components/social-hub/post/PostScreen.tsx
 components/social-hub/post/PostView.tsx
+components/social-hub/post/BeforeAfter.tsx
 components/social-hub/post/RevisionBox.tsx
 app/social/(hub)/post-view.css
 components/social-hub/content/ContentScreen.tsx
@@ -158,5 +159,14 @@ app/campaigns/[id]/review/page.tsx
 components/ui/BoardFace.tsx
 components/social-hub/post/CommentsSection.tsx
 components/social-hub/health/CommentBotCard.tsx
+components/content-type/WildCardHub.tsx
+components/content-type/WildCardSeedForm.tsx
+components/content-type/pool/PoolScreen.tsx
+components/content-type/OneBoxSeedForm.tsx
+components/content-type/type-parts.tsx
+components/content-type/TypeControls.tsx
+components/social-hub/ui/marks.tsx
+components/social-hub/content/RunsRefresh.tsx
+app/wild-card/page.tsx
 components/social-hub/DataNotes.tsx
 components/social-hub/DataNotesBadge.tsx

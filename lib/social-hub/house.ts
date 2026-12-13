@@ -154,6 +154,7 @@ const PUBLISH_CONFIRM: Record<Vertical, string> = {
   last_few_days: 'This Last Few Days post goes out now instead of in its slot. Publishing counts as your approval, and its waiting slot is released so it can’t post twice.',
   ai_events: 'This AI Events post goes out now instead of in its Sunday slot. Publishing counts as your approval, and its waiting slot is released so it can’t post twice.',
   field_notes: 'This Field Notes post goes out now instead of in its slot. Publishing counts as your approval, and its waiting slot is released so it can’t post twice.',
+  wild_card: 'This Wild Card post goes out now instead of in its slot. Publishing counts as your approval, and its waiting slot is released so it can’t post twice.',
 };
 
 /** Something to post: a video, slides or frames. A render that failed has none. */
@@ -208,6 +209,14 @@ export function actionsFor(post: HubPost, ctx: { quota: Quota | null; typicalCos
       disabled: post.refs.fieldNotesPostId ? null : 'This content can’t be found any more.',
     });
   }
+  if (post.vertical === 'wild_card' && !rejected && !post.approval.approvedAt && (post.status === 'ready' || (post.status === 'scheduled' && post.approval.required))) {
+    // A Wild Card post waiting for review is approved into the stock; approved posts fill its slots in pool order (hub-wiring decision 5).
+    plans.push({
+      kind: 'post', action: 'approveContent', label: 'Approve', endpoint: '/api/social-hub/actions/approve-content',
+      body: { vertical: 'wild_card', refs: { wildCardPostId: post.refs.wildCardPostId ?? null } },
+      disabled: post.refs.wildCardPostId ? null : 'This content can’t be found any more.',
+    });
+  }
   if (post.status === 'scheduled' && post.approval.required && !post.approval.approvedAt) {
     if (post.vertical === 'carousels' && post.refs.scheduleId) {
       plans.push({ kind: 'post', action: 'approveCarousel', label: 'Approve', endpoint: '/api/social-hub/actions/approve-carousel', body: { scheduleId: post.refs.scheduleId }, disabled: null });
@@ -232,7 +241,9 @@ export function actionsFor(post: HubPost, ctx: { quota: Quota | null; typicalCos
               ? { aiEventsPostId: post.refs.aiEventsPostId }
               : post.vertical === 'field_notes'
                 ? { fieldNotesPostId: post.refs.fieldNotesPostId }
-                : { setId: post.refs.setId };
+                : post.vertical === 'wild_card'
+                  ? { wildCardPostId: post.refs.wildCardPostId }
+                  : { setId: post.refs.setId };
     const missing = Object.values(refs).some((v) => !v);
     // A type on the idea queue (pool standard, 2026-10-21) archives instead of rejecting: the same stop, and the idea is
     // archived too so no refill brings it back.
@@ -292,7 +303,8 @@ export function actionsFor(post: HubPost, ctx: { quota: Quota | null; typicalCos
           : post.vertical === 'last_few_days' ? post.refs.lfdPostId
             : post.vertical === 'ai_events' ? post.refs.aiEventsPostId
               : post.vertical === 'field_notes' ? post.refs.fieldNotesPostId
-                : post.refs.setId;
+                : post.vertical === 'wild_card' ? post.refs.wildCardPostId
+                  : post.refs.setId;
     const skipped = post.status === 'skipped' ? 'Story sets that miss their window are never reused.' : null;
     plans.push({
       kind: 'post', action: 'hardPublish', label: 'Hard publish', endpoint: '/api/social-hub/actions/hard-publish',
@@ -358,6 +370,8 @@ export function contentRefs(post: HubPost): Record<string, string | undefined> {
       return { aiEventsPostId: post.refs.aiEventsPostId };
     case 'field_notes':
       return { fieldNotesPostId: post.refs.fieldNotesPostId };
+    case 'wild_card':
+      return { wildCardPostId: post.refs.wildCardPostId };
   }
 }
 

@@ -1,6 +1,6 @@
 import type { HubQuery } from '@/lib/social-hub/db';
 import { reasonFor } from '@/lib/social-hub/health/reasons';
-import { emptyReport, funnelFrom, publishingFor, quotaDay, withPublishing, type Reporter } from '@/lib/social-hub/health/reporters/shared';
+import { emptyReport, funnelFrom, publishingFor, withPublishing, type Reporter } from '@/lib/social-hub/health/reporters/shared';
 import { cycleBounds } from '@/lib/social-hub/health/time';
 import type { FailureEvent } from '@/lib/social-hub/health/types';
 
@@ -61,7 +61,6 @@ export const reportFieldNotes: Reporter = async (q: HubQuery, { night, posting }
     spendUsd: runs.reduce((n, r) => n + r.total_usd, 0),
     nearCap: runs.some((r) => r.cap_usd > 0 && r.total_usd >= 0.9 * r.cap_usd),
   };
-  // The date the night's run filled (its ny_date), else the steady-state N+2.
-  const slotDay = runs.map((r) => r.ny_date?.slice(0, 10)).find((d): d is string => !!d) ?? quotaDay(night, 'field_notes');
-  return withPublishing(base, posting, await publishingFor(q, 'field_notes', night, slotDay), slotDay);
+  // The date the night's run filled (its ny_date), else the steady-state N+2 (nightDates).
+  return withPublishing(base, posting, await publishingFor(q, 'field_notes', night, runs.map((r) => r.ny_date)));
 };

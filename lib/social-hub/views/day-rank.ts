@@ -7,6 +7,7 @@ import { isRejected } from '@/lib/social-hub/views/state';
 import { capQueued, queueTags } from '@/lib/social-hub/queue';
 import { curriculumLead, ringOrder, ringRule, type RingEntry } from '@/lib/social-hub/ring';
 import { movesFor, type IdeaAdjustment, type MoveTag } from '@/lib/social-hub/views/moves';
+import { lastMissedBooking } from '@/lib/social-hub/views/week';
 
 /**
  * The day's ranking and its quota candidates (Lucas, 2026-10-09).
@@ -43,6 +44,8 @@ export type DayQuotas = {
   field_notes?: number;
   /** AI Drama Reels: its slots for the day (template), else posts_per_day; missing reads as its windows. */
   reel_ai_drama?: number;
+  /** Wild Card: its calendar slots for the day, filled by approved posts in pool order; missing reads as one. */
+  wild_card?: number;
   /** The weekdays Carousels give up to Last Few Days while its auto_run is on (LFD-02); none when missing. */
   lfdDays?: readonly number[];
   /** The calendar's slots by date (template mode), today − 7 … today + 21; null or missing while legacy. */
@@ -84,6 +87,18 @@ export type QuotaCandidate = {
 
 const OPEN = new Set(['idea_only', 'content_ready']);
 const HOLDS = new Set(['scheduled', 'publishing', 'published']);
+
+/**
+ * A made post still belongs to the day it was meant to go out (Tommy 2026-12-04): when its last booking's slot
+ * passed without it (the publisher's sweep, a missed approval), it is shown on that slot's day, not the day it was
+ * made, until it is booked again. Null when it holds a slot of its own, went out, or its last booking wasn't missed.
+ */
+export function missedOn(post: HubPost): string | null {
+  return lastMissedBooking(post)?.nyDate ?? null;
+}
+
+/** Made, unposted content whose last booking was a missed slot on `day`. */
+const missedMadeOn = (p: HubPost, day: string) => p.status === 'ready' && hasMedia(p) && !isRejected(p) && missedOn(p) === day;
 
 /**
  * A type's open ideas in today's order: the queue's (score order, then the moves). `_now` is kept for callers.
@@ -195,17 +210,19 @@ export function quotaCandidates(
       return { vertical, idea: null, post, locked: Boolean(post && HOLDS.has(post.status)), rank: null, moved: null, series: w.label, seriesId: w.id };
     });
   }
-  if (vertical === 'last_few_days' || vertical === 'ai_events' || vertical === 'field_notes') {
+  if (vertical === 'last_few_days' || vertical === 'ai_events' || vertical === 'field_notes' || vertical === 'wild_card') {
     // One card per slot on its days: the posts holding today's windows, then today's made posts. Last Few Days
     // has no idea pool to rank; AI Events' pool is the week's events, which go into its city posts (AE-29);
-    // Field Notes' tips go one each into a post, picked by the run, so nothing is ranked here either.
+    // Field Notes' tips go one each into a post, picked by the run, so nothing is ranked here either. Wild Card's slots take
+    // approved posts from its stock in pool order (lib/content-type/pool-binding.ts), not a day's idea.
     const quota = Math.min(quotaOn(data.dayQuotas, vertical, today) ?? 1, windows.length);
     if (quota <= 0) return [];
-    const ownIdea = vertical === 'last_few_days' ? `lfd:${today}` : vertical === 'ai_events' ? `ai_events:${today}` : `field_notes:${today}`;
+    const ownIdea = vertical === 'last_few_days' ? `lfd:${today}` : vertical === 'ai_events' ? `ai_events:${today}` : `${vertical}:${today}`;
     const mine = data.posts.filter((p) => p.vertical === vertical && !isRejected(p));
     const held = mine.filter((p) => p.nyDate === today && HOLDS.has(p.status)).sort((a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id));
     // Made for today: its own idea id, or (a cushion type, Bald-Eagle D4) an unbooked post stamped with today as its target date.
-    const made = mine.filter((p) => !held.includes(p) && (p.idea?.id === ownIdea || p.nyDate === today) && (p.status === 'generating' || (p.status === 'ready' && hasMedia(p))));
+    // Or made earlier and booked for today, until the sweep cleared that slot: it still belongs to today.
+    const made = mine.filter((p) => !held.includes(p) && (((p.idea?.id === ownIdea || p.nyDate === today) && (p.status === 'generating' || (p.status === 'ready' && hasMedia(p)))) || missedMadeOn(p, today)));
     const posts: Array<HubPost | null> = [...held, ...made].slice(0, quota);
     if (!posts.length) posts.push(null);
     return posts.map((post) => ({ vertical, idea: null, post, locked: Boolean(post && HOLDS.has(post.status)), rank: null, moved: null }));
@@ -232,11 +249,15 @@ export function quotaCandidates(
   const full = dayRanking(data.ideas, vertical, data.adjustments ?? [], now, data.posts, today);
   // The ring decides (2026-11-28 S1–S6): the day's open slots are the top of the ring, each with its content if it has
   // any. A made idea wins only by its place in the ring, never by being made.
-  const held = locked;
+  // A made post booked for today whose slot passed without it keeps its card today, after the held slots.
+  const missed = data.posts
+    .filter((p) => p.vertical === vertical && !locked.includes(p) && missedMadeOn(p, today))
+    .sort((a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id));
+  const held = [...locked, ...missed].slice(0, quota);
   const ranking = full.filter((r) => !held.some((p) => ideaOwns(r.idea, p)));
   const out: QuotaCandidate[] = held.map((post) => {
     const r = full.find((x) => ideaOwns(x.idea, post));
-    return { vertical, idea: r?.idea ?? null, post, locked: true, rank: r?.rank ?? null, moved: r?.moved ?? null, tag: r?.tag ?? null };
+    return { vertical, idea: r?.idea ?? null, post, locked: HOLDS.has(post.status), rank: r?.rank ?? null, moved: r?.moved ?? null, tag: r?.tag ?? null };
   });
   for (const r of ranking.slice(0, quota - held.length)) {
     out.push({ vertical, idea: r.idea, post: contentFor(r.idea, data.posts), locked: false, rank: r.rank, moved: r.moved, tag: r.tag });
@@ -263,7 +284,7 @@ export function orderCards(cards: readonly QuotaCandidate[]): QuotaCandidate[] {
     .map((x) => x.c);
 }
 
-export const DAY_TYPES: readonly Vertical[] = ['reels', 'carousels', 'explainers', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama'];
+export const DAY_TYPES: readonly Vertical[] = ['reels', 'carousels', 'explainers', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'wild_card'];
 
 /** Every type's quota candidates for today (or a later `day`), as the day's cards in posting order. */
 export function allQuotaCandidates(data: Parameters<typeof quotaCandidates>[0], now: Date, day?: string): QuotaCandidate[] {

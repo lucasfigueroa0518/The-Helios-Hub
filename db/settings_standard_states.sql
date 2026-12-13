@@ -19,7 +19,7 @@
 --
 -- Tables and keys, from the code: social.settings (Carousels; auto_run, publishing_live), reels.settings (Text on
 -- Screen; auto_run), explainers.settings (auto_render), reel_ai_drama.settings (auto), lfd.settings,
--- ai_events.settings, field_notes.settings (auto_run), stories.settings (`series` row: series[s].auto; `types`
+-- ai_events.settings, field_notes.settings (auto_run), wild_card.settings (auto_run), stories.settings (`series` row: series[s].auto; `types`
 -- row: types[v].publishingLive; engine-wide fallbacks publishing_live, daily_cap_usd; lib/stories/settings.ts).
 --
 -- ── Verify read-only (never a session-level SET through DATABASE_URL: it is the transaction pooler; CLAUDE.md) ──
@@ -33,6 +33,7 @@
 --     UNION ALL SELECT 'last_few_days',  key, value FROM lfd.settings         WHERE key IN ('auto_run','publishing_live','require_approval','pool_refill_cap_usd')
 --     UNION ALL SELECT 'ai_events',      key, value FROM ai_events.settings   WHERE key IN ('auto_run','publishing_live','require_approval','pool_refill_cap_usd')
 --     UNION ALL SELECT 'field_notes',    key, value FROM field_notes.settings WHERE key IN ('auto_run','publishing_live','require_approval','pool_refill_cap_usd')
+--     UNION ALL SELECT 'wild_card',      key, value FROM wild_card.settings   WHERE key IN ('auto_run','publishing_live','require_approval','pool_refill_cap_usd')
 --     UNION ALL SELECT 'stories',        key, value FROM stories.settings     WHERE key IN ('series','types','require_approval','publishing_live')
 --     ORDER BY 1, 2; ROLLBACK;"
 --
@@ -63,7 +64,8 @@ BEGIN
       ('reel_ai_drama.settings',   'auto',        'false', 3.00),  -- per weekly development session
       ('lfd.settings',             'auto_run',    'false', 1.00),
       ('ai_events.settings',       'auto_run',    'false', 0.50),
-      ('field_notes.settings',     'auto_run',    'false', 0.50)
+      ('field_notes.settings',     'auto_run',    'false', 0.50),
+      ('wild_card.settings',       'auto_run',    'false', 7.00)   -- the night cap (night_cap_usd, decision 4)
     ) AS t(tbl, gen_key, gen_if_absent, refill_cap)
   LOOP
     IF to_regclass(r.tbl) IS NULL THEN

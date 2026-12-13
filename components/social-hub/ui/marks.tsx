@@ -18,6 +18,7 @@ import {
   Presentation,
   ScanEye,
   SkipForward,
+  Spade,
   Sparkles,
   TriangleAlert,
   Upload,
@@ -41,6 +42,7 @@ export const TYPE_ICON: Record<Vertical, LucideIcon> = {
   // SS-1: the Stories split's two types of their own.
   ai_trivia: Brain,
   real_or_ai: ScanEye,
+  wild_card: Spade,
 };
 
 const STATE_ICON: Record<StateIcon, LucideIcon> = {

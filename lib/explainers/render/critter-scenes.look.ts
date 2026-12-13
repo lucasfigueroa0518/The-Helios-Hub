@@ -14,10 +14,13 @@ const look: LookNote = {
     'explainers/world-kit/animals.js',
     'explainers/world-kit/drawn.js',
     'explainers/world-kit/set.js',
+    'explainers/world-kit/lens.js',
+    'explainers/world-kit/light.js',
     'explainers/world-kit/analogy.js',
     'explainers/world-kit/props',
     'explainers/world-kit/reference/critter-d',
     'explainers/recipe/house-style.md',
+    'lib/wild-card/generator/critters.ts',
   ],
   fits:
     'Comic or everyday moments acted out: an analogy, a relatable situation, a little scene with ' +
@@ -36,11 +39,15 @@ const look: LookNote = {
     },
   ],
   never:
-    'Never people or hands: critters are the only characters, and animals are never critters. No ' +
-    'mouth or brows, nothing over the eyes, nothing worn but one head piece or a bow tie. Two ' +
-    'signifiers per critter at most. Orange for the hero and at most one more thing. No grain.',
+    'Never people or hands: critters are the only characters, and animals are never critters. A ' +
+    'critter is its own character: it never stands in for the viewer, the "me" of a post, a real ' +
+    'person, a real product, or any AI, named or not. It always stands inside a scene drawn with ' +
+    'it, never cut out onto another ' +
+    'picture or a plain background. No mouth or brows, nothing over the eyes, nothing worn but one ' +
+    'head piece or a bow tie. Two signifiers per critter at most. Orange for the hero and at most ' +
+    'one more thing. No grain.',
   madeWith: ['explainers-world-kit'],
-  updated: '2026-12-04',
+  updated: '2026-12-07',
 };
 
 export default look;

@@ -112,6 +112,9 @@ export type WeekPost = {
   hook: string;
   look: string;
   renderVersion: number;
+  /** The saved caption, and whether a hand edit locked it (G2: a rebuild keeps a locked caption). */
+  caption: string | null;
+  captionLocked: boolean;
 };
 
 /**
@@ -125,14 +128,19 @@ export const AI_EVENTS_POST_GONE_SQL = `(p.status = 'review' AND ${itemGoneSql('
  * AE-29). `metro` names the city; without it, any of the week's posts.
  */
 export async function weekPost(q: HubQuery, weekKey: string, metro?: string): Promise<WeekPost | null> {
-  const { rows } = await q<{ id: string; slug: string; status: WeekPost['status']; hook: string; look: string; render_version: number }>(
-    `SELECT id::text AS id, slug, status, hook, look, render_version FROM ai_events.posts p
+  const { rows } = await q<{ id: string; slug: string; status: WeekPost['status']; hook: string; look: string; render_version: number; caption: string | null; caption_locked: boolean }>(
+    // caption_locked through to_jsonb: before db/revisions_kit_slides_b.sql is applied the column is missing and reads unlocked.
+    `SELECT id::text AS id, slug, status, hook, look, render_version, caption,
+            coalesce((to_jsonb(p)->>'caption_locked')::boolean, false) AS caption_locked
+       FROM ai_events.posts p
       WHERE week_key = $1 AND status <> 'rejected' AND NOT ${AI_EVENTS_POST_GONE_SQL} AND ($2::text IS NULL OR metro = $2)
       ORDER BY created_at DESC LIMIT 1`,
     [weekKey, metro ?? null],
   );
   const r = rows[0];
-  return r ? { id: r.id, slug: r.slug, status: r.status, hook: r.hook, look: r.look, renderVersion: Number(r.render_version) } : null;
+  return r
+    ? { id: r.id, slug: r.slug, status: r.status, hook: r.hook, look: r.look, renderVersion: Number(r.render_version), caption: r.caption, captionLocked: r.caption_locked === true }
+    : null;
 }
 
 /**
@@ -198,13 +206,23 @@ export async function insertPost(q: HubQuery, slug: string, p: SavedPost): Promi
   return rows[0]!.id;
 }
 
-/** A rebuild: the same row gets the new picks, render and slides; its hook, look, spine item and slot stay. Review posts only. */
-export async function updatePostRender(q: HubQuery, postId: string, renderVersion: number, p: Omit<SavedPost, 'weekKey' | 'nyDate' | 'hook' | 'look'>): Promise<boolean> {
+/**
+ * A rebuild: the same row gets the new picks, render and slides; its hook, look, spine item and slot stay. Review posts only.
+ * `captionLocked`, when given, is written in the same guarded statement (a refused save changes nothing); left out,
+ * the column is not named, so a database without it (db/revisions_kit_slides_b.sql) still saves.
+ */
+export async function updatePostRender(
+  q: HubQuery,
+  postId: string,
+  renderVersion: number,
+  p: Omit<SavedPost, 'weekKey' | 'nyDate' | 'hook' | 'look'> & { captionLocked?: boolean },
+): Promise<boolean> {
+  const lock = p.captionLocked === undefined ? '' : ', caption_locked = $10';
   const { rows } = await q<{ id: string }>(
     `UPDATE ai_events.posts SET run_id = $2, event_ids = $3, cities = $4::jsonb, render = $5::jsonb, caption = $6, render_version = $7,
-            slide_objects = $8::jsonb, fit_problems = '[]'::jsonb, render_problems = '[]'::jsonb, bar_tier = coalesce($9, bar_tier), updated_at = now()
+            slide_objects = $8::jsonb, fit_problems = '[]'::jsonb, render_problems = '[]'::jsonb, bar_tier = coalesce($9, bar_tier)${lock}, updated_at = now()
       WHERE id = $1 AND status = 'review' RETURNING id`,
-    [postId, p.runId, p.eventIds, JSON.stringify(p.cities), JSON.stringify(p.render), p.caption, renderVersion, JSON.stringify(p.slideObjects), p.barTier ?? null],
+    [postId, p.runId, p.eventIds, JSON.stringify(p.cities), JSON.stringify(p.render), p.caption, renderVersion, JSON.stringify(p.slideObjects), p.barTier ?? null, ...(p.captionLocked === undefined ? [] : [p.captionLocked])],
   );
   return rows.length > 0;
 }

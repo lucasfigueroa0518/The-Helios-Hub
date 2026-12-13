@@ -35,7 +35,7 @@ import {
   type ExplainersDeps,
 } from '@/lib/revisions/descriptions/explainers';
 import { restoreOriginal, runRevision, undoRevision } from '@/lib/revisions/engine';
-import { descriptionFor, registerDescription, restoreRegistryForTest } from '@/lib/revisions/registry';
+import { clearRegistryForTest, descriptionFor, registerDescription, restoreRegistryForTest } from '@/lib/revisions/registry';
 import { claimNextRequested, createRequest, getRequest, markRunning } from '@/lib/revisions/store';
 import type { Interpretation, PartRef } from '@/lib/revisions/types';
 import type { Query } from '@/lib/social/store/pg';
@@ -679,6 +679,8 @@ test('a revise request made through the Explainers verbs lands where the worker 
       return explainersHandle;
     },
   });
+  // This checks the old (description) path: hide the static kits so the Explainers kit does not take over.
+  clearRegistryForTest();
   registerDescription(desc);
   // The verb refuses a type with no approved cap at submit (final wave), so explainers get one here.
   setCapsForTest({ explainers: { wording: { capUsd: 5, ceilingUsd: 10 } } });

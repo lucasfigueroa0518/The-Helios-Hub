@@ -46,6 +46,6 @@ export function makeReelAiDramaReporter(hubQ?: HubQuery) {
       spendUsd: health.cost.usd,
       unknownCostCalls: health.cost.unknown,
     };
-    return withPublishing(base, posting, await publishingFor(hubQ ?? q, 'reel_ai_drama', night));
+    return withPublishing(base, posting, await publishingFor(hubQ ?? q, 'reel_ai_drama', night, health.jobs.map((j) => j.forDate)));
   };
 }

@@ -4,14 +4,17 @@
 // and set `updated`. The template list is read from the catalog, so it never goes stale.
 import type { CapabilityNote } from '@/lib/capabilities/types';
 import { TEMPLATE_CATALOG } from '@/lib/memes/catalog';
+import { BANNED_TEMPLATES } from '@/lib/memes/gate';
+
+const APPROVED = TEMPLATE_CATALOG.filter((t) => !BANNED_TEMPLATES[t.id]);
 
 const note: CapabilityNote = {
   id: 'memes',
   name: 'Memes',
   paths: ['lib/memes'],
   makes:
-    `1080x1350 image memes on ${TEMPLATE_CATALOG.length} approved classic templates ` +
-    `(${TEMPLATE_CATALOG.map((t) => t.name).join(', ')}), with captions written to a story's ` +
+    `1080x1350 image memes on ${APPROVED.length} approved classic templates ` +
+    `(${APPROVED.map((t) => t.name).join(', ')}), with captions written to a story's ` +
     'turns and companies shown as their logo plus exact name.',
   strongAt: 'Fast, recognisable humour formats; placement rules keep words off faces.',
   weakAt:

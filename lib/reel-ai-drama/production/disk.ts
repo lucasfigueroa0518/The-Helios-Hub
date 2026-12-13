@@ -1,7 +1,8 @@
 /**
  * Job folders on the worker's disk. A job keeps about 0.8 GB locally (render, voice, harvest), and the VM's disk would
- * fill in about a week of nightly reels. Once a job is delivered its files are in the bucket and nothing reads the
- * folder again (revisions only change the caption), so finished folders are removed. A failed job keeps its folder
+ * fill in about a week of nightly reels. Once a job is delivered its files are in the bucket, but scene-level revisions
+ * (lib/revisions/kits/reel-ai-drama.ts) work in the folder, so a finished folder is kept FINISHED_KEEP_DAYS (D17: 7 days)
+ * and then removed. A failed job keeps its folder
  * long enough to be retried (it resumes from what it paid for); a queued or running job is never touched.
  * Only for bucket storage: with local storage the folder holds the only copy of the video.
  */
@@ -10,8 +11,8 @@ import path from 'node:path';
 
 import type { Queryable } from '@/lib/explainers/db';
 
-/** Days a delivered or killed job's folder stays. */
-export const FINISHED_KEEP_DAYS = 1;
+/** Days a delivered or killed job's folder stays: long enough for scene-level revisions (D17, 2026-12-10: 1 → 7). */
+export const FINISHED_KEEP_DAYS = 7;
 /** Days a failed job's folder stays, for a retry. */
 export const FAILED_KEEP_DAYS = 5;
 

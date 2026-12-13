@@ -26,6 +26,8 @@ const LEGACY_START: Record<Exclude<Vertical, StoryVertical>, ReadonlyArray<{ id:
   field_notes: [FIELD_NOTES_WINDOW],
   // lib/reel-ai-drama/hub.ts DRAMA_WINDOWS, copied so slot code never imports the drama backend (a test pins it).
   reel_ai_drama: [{ id: 'evening', startMinute: 1200 }],
+  // Wild Card started after the free-time cutover: no window ids to map.
+  wild_card: [],
 };
 
 export function legacyKey(vertical: Vertical, slot: string): { startMinute: number; series: StorySeries | null } | null {

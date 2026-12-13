@@ -137,6 +137,47 @@ async function main(): Promise<void> {
     });
   }
 
+  // AI Drama Targeted Revisions (the social worker leaves these rows alone: a scene render is heavy and runs in the
+  // job folders on this machine). The revisions log is in the main database, so this runs only when drama shares it.
+  const revisionsShared = process.env.EXPLAINERS_DB === 'supabase' && !process.env.EXPLAINERS_DATABASE_URL?.trim();
+  const revisionsFilter = { only: 'reel_ai_drama' } as const;
+  if (!revisionsShared) log('revisions_off', { reason: 'AI Drama keeps its own database, so its revisions are refused.' });
+  {
+    const { socialQuery } = await import('@/lib/social/store');
+    const { startUpRevisions } = await import('@/lib/revisions/worker');
+    // The daemon is the only one: a row of ours still `running` died with the previous process (never in --once).
+    if (!once) await startUpRevisions({ query: revisionsShared ? socialQuery : null, filter: revisionsFilter, log });
+  }
+  let revisionsClient: ReturnType<typeof import('@/lib/anthropic-client').newAnthropic> | null = null;
+  const anthropicClient = async () => (revisionsClient ??= (await import('@/lib/anthropic-client')).newAnthropic());
+  let lastRevisionsError: string | null = null;
+  const revisionsStep = async (): Promise<void> => {
+    if (!revisionsShared || !anthropicApiKey) return;
+    const [{ socialQuery }, { claimAndRunRevisions }] = await Promise.all([import('@/lib/social/store'), import('@/lib/revisions/worker')]);
+    const release = holdAwake();
+    try {
+      await claimAndRunRevisions({
+        q: await socialQuery(),
+        complete: async (req) => {
+          const res = await (await anthropicClient()).messages.create({ model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages });
+          return { text: res.content.map((b) => (b.type === 'text' ? b.text : '')).join(''), usage: res.usage };
+        },
+        agent: async (req) => (await import('@/lib/revisions/agent')).anthropicAgentClient(await anthropicClient())(req),
+        notify: async (m) => log('revision_notice', { message: m }),
+        now: () => new Date(),
+        log,
+        max: 1,
+        filter: revisionsFilter,
+      });
+    } catch (error) {
+      const text = errorText(error);
+      if (text !== lastRevisionsError) log('revisions_claim_failed', { error: text });
+      lastRevisionsError = text;
+    } finally {
+      release();
+    }
+  };
+
   const resumes = new Map<string, number>();
   const runNext = async (): Promise<boolean> => {
     if (!anthropicApiKey || !heygenApiKey) return false;
@@ -194,7 +235,7 @@ async function main(): Promise<void> {
   while (!stopping) {
     const now = new Date();
     await runPollPass(
-      dramaPollSteps({
+      [...dramaPollSteps({
         // A person's Develop / Calibrate click, queued by the app.
         requests: async () => {
           if (!anthropicApiKey) return;
@@ -266,7 +307,7 @@ async function main(): Promise<void> {
           const result = await pollDramaInsights(db, createExplainerInsightsClient({ token: process.env.META_USER_ACCESS_TOKEN! }));
           if (result.considered > 0) log('insights_complete', { ...result });
         },
-      }),
+      }), ['revisions', revisionsStep]],
       (name, error) => log('step_failed', { step: name, error: errorText(error) }),
     );
     try {

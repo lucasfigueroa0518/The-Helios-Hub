@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HOOK_REST, restedOptions, type HookOption } from '@/lib/reel-ai-drama/hooks/eligibility';
 import { RISER_MAX_USES, riserIntoHits, ruleRisers, shortlistRisers } from '@/lib/reel-ai-drama/render/risers';
-// @ts-expect-error plain JS kit module
 import { hookScore, planHook } from '@/explainers/reel-ai-drama/kit/hooks/plan.js';
 
 const opt = (id: HookOption['id']): HookOption => ({ id, meaning: '', needs: '', assets: [] });
@@ -26,7 +25,7 @@ test('crime board plans pins, strings and a pull-back, and scores them', () => {
   const words = 'they were all connected to the same quiet money all along'.split(' ').map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
   const cueAt = (ws: { text: string; start: number }[], on: string) => ws.find((w) => w.text === on.split(' ')[0])?.start ?? null;
   const choice = { id: 'crime_board', beats: [{ asset: 'a', on: 'they' }, { asset: 'b', on: 'connected' }, { asset: 'c', on: 'same' }, { asset: 'd', on: 'money' }], charged: 'money' };
-  const plan = planHook(choice, { words, duration: 4, cueAt });
+  const plan = planHook(choice, { words: words as unknown as never[], duration: 4, cueAt });
   assert.equal(plan.pins.length, 4);
   assert.ok(plan.links.length >= 5, 'sequential strings plus cross strings');
   assert.ok(plan.pull >= plan.pins[3].t);

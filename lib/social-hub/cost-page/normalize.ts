@@ -24,6 +24,8 @@ export const VENDOR_META: Record<VendorGroup, { label: string; color: string }> 
 
 /** Ordered keyword rules; first match wins. One table for every type (component names differ, words don't). */
 const STAGE_RULES: ReadonlyArray<[RegExp, Stage]> = [
+  // Central intake and networking ingest only choose what to make.
+  [/^(intake|networking) /, 'research'],
   [/kling|video|render|motion|heygen|tts|bgm|sfx|song|music/i, 'video'],
   [/background|image|frame|photo|visual|color|scene|design|vision|\btag\b|song-tag/i, 'visuals'],
   [/score|rank|idea|research|search|dedupe|duplicate|select|jev|generator|feed|story-match|reporter/i, 'research'],

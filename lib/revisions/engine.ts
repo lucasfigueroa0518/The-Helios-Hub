@@ -10,9 +10,29 @@
  */
 import type { Query } from '@/lib/social/store/pg';
 
+import { withUndoFailure } from './box-state';
 import { CeilingReached, capFor, createCostMeter, noCapNote } from './caps';
-import { VERTICAL_LABELS, descriptionFor } from './registry';
-import { changesOf, getRequest, latestApplied, listForItem, markApplied, markEnded, markRunning, markUndone, requeueWithOverride, unmarkUndone } from './store';
+import type { LoadedPost, RevisionKit } from './kit';
+import { VERTICAL_LABELS, descriptionFor, kitFor } from './registry';
+import {
+  changesOf,
+  getRequest,
+  laterChangedMessage,
+  latestApplied,
+  listForItem,
+  markApplied,
+  markChangesUndone,
+  markEnded,
+  markMessageUndone,
+  markRunning,
+  markUndone,
+  okWaiting,
+  releasePendingUndo,
+  requestMessageUndo,
+  requeueWithOverride,
+  unmarkMessageUndone,
+  unmarkUndone,
+} from './store';
 import { RevisionFailure, type ContentTypeDescription, type CostMeter, type PartRef, type PartState, type PostSnapshot, type RevisionResult, type RevisionRow } from './types';
 
 export type EngineDeps = { q: Query; notify: (msg: string) => Promise<void>; now: () => Date };
@@ -274,6 +294,8 @@ export async function undoRevision(deps: EngineDeps, itemId: string, part: PartR
 export async function undoMessage(deps: EngineDeps, itemId: string, messageId: string, by: string): Promise<EngineOutcome> {
   const message = await getRequest(deps.q, messageId);
   if (!message || message.itemId !== itemId || message.kind !== 'message') return { ok: false, note: 'That revision is not on this post.' };
+  // A kit message (revisions that do anything): Undo restores its snapshot, the whole message at once.
+  if (message.snapshot || (message.status === 'waiting_ok' && kitFor(message.vertical))) return undoKitMessage(deps, message, by);
   const applied = newestAppliedFirst((await changesOf(deps.q, messageId)).filter((r) => r.status === 'applied' && r.part));
   if (!applied.length) return { ok: false, note: 'Nothing from that revision is still in place.' };
 
@@ -381,5 +403,161 @@ export async function continueAfterCeiling(deps: EngineDeps, id: string, by: str
   if (!(await requeueWithOverride(deps.q, id, overrideUsd, note))) {
     return { ok: false, note: 'Only a paused revision can be continued; nothing changed.' };
   }
+  return { ok: true, note };
+}
+
+// ---- Kit messages (revisions that do anything, CONTRACT §5) ----
+
+/**
+ * Types whose Undo runs on their own worker (the explainers job folder, the AI Drama project folder; Wild Card's
+ * revisions all run on the Wild Card worker, which owns its working files): their Undo is asked for here and run by the
+ * worker that claims the type (runPendingUndo, from its revisions tick). Every other type undoes right here, on the hub.
+ */
+export const WORKER_UNDO: ReadonlySet<RevisionRow['vertical']> = new Set(['explainers', 'reel_ai_drama', 'wild_card']);
+
+export const CHANGED_AFTER_NOTE = 'This post changed after that revision, so Undo would overwrite it.';
+
+/**
+ * True when the post's files moved on after the message (a pipeline rebuild, a meme placed, a manual edit):
+ * a file the message left is gone, or a file is there that neither the message nor the snapshot had.
+ * A post already back at its snapshot's files is fine (a failed run that put itself back). A message with
+ * no after-files (it never rendered) has nothing to compare, so it is not refused.
+ */
+export function changedAfterMessage(message: Pick<RevisionRow, 'afterFiles' | 'snapshot'>, files: readonly string[]): boolean {
+  const after = message.afterFiles;
+  if (!after) return false;
+  const before = message.snapshot?.files ?? [];
+  const now = new Set(files);
+  const beforeSet = new Set(before);
+  if (beforeSet.size === now.size && [...beforeSet].every((f) => now.has(f))) return false;
+  const afterSet = new Set(after);
+  return after.some((f) => !now.has(f)) || files.some((f) => !afterSet.has(f) && !beforeSet.has(f));
+}
+
+/** What both Undo paths check before touching the post: no later message on top, the post is there and editable, and unchanged since. */
+async function undoGuard(q: Query, kit: RevisionKit, message: RevisionRow): Promise<{ post: LoadedPost } | EngineOutcome> {
+  const label = VERTICAL_LABELS[message.vertical];
+  const later = await laterChangedMessage(q, message);
+  if (later) return { ok: false, note: `A later revision (“${later.instruction.slice(0, 80)}”) changed this post again. Undo that one first.` };
+  const post = await kit.load(q, message.refs);
+  if (!post) return { ok: false, note: `This ${label} post could not be found.` };
+  if (post.status === 'published' || post.status === 'rejected') return { ok: false, note: `This ${label} post is ${post.status} and can no longer be changed.` };
+  if (changedAfterMessage(message, post.files)) return { ok: false, note: CHANGED_AFTER_NOTE };
+  return { post };
+}
+
+/** Sends an approved/scheduled post back to review, then restores the snapshot. Never throws. */
+async function putBackSnapshot(q: Query, kit: RevisionKit, message: RevisionRow, post: LoadedPost): Promise<{ ok: boolean; note: string; sentBack: boolean }> {
+  let sentBack = false;
+  if (post.status === 'approved' || post.status === 'scheduled') {
+    let back: EngineOutcome;
+    try {
+      back = await kit.unschedule(q, message.refs);
+    } catch (e) {
+      back = { ok: false, note: errText(e) };
+    }
+    if (!back.ok) return { ok: false, note: `The post could not be sent back to review (${back.note}), so nothing changed.`, sentBack };
+    sentBack = true;
+  }
+  try {
+    await kit.restore(q, message.refs, message.snapshot!);
+  } catch (e) {
+    const review = sentBack ? ' The post was sent back to review and stays there.' : '';
+    return { ok: false, note: `Putting the post back failed and it did not change: ${errText(e)}.${review}`, sentBack };
+  }
+  return { ok: true, note: `Undid that revision: the post is back as it was before it.${sentBack ? ' It was sent back to review.' : ''}`, sentBack };
+}
+
+/**
+ * Undo of a kit message: puts the post back to the snapshot taken before its first change, and marks the
+ * message and its change rows undone. Refused while the message runs, when a later message changed the
+ * post again (restoring under it would drop that one too: undo the later one first), and when the post's
+ * files changed after the message (a pipeline write Undo would overwrite). A `waiting_ok` message
+ * with no snapshot made no change: it just ends undone ("Don't, and undo these"). Approved or scheduled posts
+ * go back to review first; nothing re-approves. Rows and files are never deleted. For WORKER_UNDO types the
+ * Undo is only asked for here; the type's worker runs it (runPendingUndo).
+ */
+async function undoKitMessage(deps: EngineDeps, message: RevisionRow, by: string): Promise<EngineOutcome> {
+  const { q } = deps;
+  const label = VERTICAL_LABELS[message.vertical];
+  if (message.status === 'undone') return { ok: false, note: 'That revision was already undone; nothing changed.' };
+  if (message.status === 'running' || message.status === 'requested') return { ok: false, note: 'That revision is still running. Undo it once it finishes.' };
+  if (message.undoneBy && !message.undoneAt) return { ok: false, note: 'That revision is already being undone.' };
+
+  if (!message.snapshot) {
+    // Only a waiting message gets here: nothing was changed, so ending it is the whole undo.
+    const { rows } = await q(
+      `UPDATE revisions.requests SET status = 'undone', undone_at = now(), undone_by = $2, finished_at = COALESCE(finished_at, now())
+        WHERE id = $1 AND status = 'waiting_ok' AND snapshot IS NULL RETURNING id`,
+      [message.id, by],
+    );
+    return rows.length ? { ok: true, note: 'Stopped that revision; nothing had been changed.' } : { ok: false, note: 'That revision changed meanwhile; nothing was undone. Try again.' };
+  }
+
+  const kit = kitFor(message.vertical);
+  if (!kit) return { ok: false, note: `Revisions are not available for ${label} yet.` };
+  const guard = await undoGuard(q, kit, message);
+  if (!('post' in guard)) return guard;
+
+  if (WORKER_UNDO.has(message.vertical)) {
+    if (!(await requestMessageUndo(q, message.id, by))) return { ok: false, note: 'That revision can’t be undone now; nothing changed.' };
+    return { ok: true, note: 'Undoing that revision. The post goes back in a minute or two.' };
+  }
+
+  // Claim first, so two Undos can't both restore.
+  const prior = await markMessageUndone(q, message.id, by);
+  if (!prior) return { ok: false, note: 'That revision can’t be undone now; nothing changed.' };
+  const out = await putBackSnapshot(q, kit, message, guard.post);
+  if (!out.ok) {
+    await unmarkMessageUndone(q, message.id, prior);
+    return { ok: false, note: out.note };
+  }
+  await markChangesUndone(q, message.id, by);
+  return { ok: true, note: out.note };
+}
+
+/**
+ * The worker side of a WORKER_UNDO type's Undo. `row` is already claimed (claimPendingUndo: status `undone`,
+ * `prior` its status before). Runs the same checks as the hub (a later message, the post's state, files
+ * changed since) on this machine, then restores. On any refusal or failure the message goes back to `prior`
+ * with why added to its note, so the box shows it. Never throws.
+ */
+export async function runPendingUndo(deps: EngineDeps, row: RevisionRow, prior: RevisionRow['status']): Promise<EngineOutcome> {
+  const { q } = deps;
+  const label = VERTICAL_LABELS[row.vertical];
+  const by = row.undoneBy ?? 'someone';
+  const giveBack = async (note: string): Promise<EngineOutcome> => {
+    try {
+      await releasePendingUndo(q, row.id, prior, withUndoFailure(row.note, note));
+    } catch (e) {
+      console.error(`[revisions] ${row.id}: the Undo did not happen and the message could not be put back: ${errText(e)}`);
+    }
+    return { ok: false, note };
+  };
+  try {
+    const kit = kitFor(row.vertical);
+    if (!kit) return await giveBack(`Revisions are not available for ${label} yet.`);
+    const guard = await undoGuard(q, kit, row);
+    if (!('post' in guard)) return await giveBack(guard.note);
+    const out = await putBackSnapshot(q, kit, row, guard.post);
+    if (!out.ok) return await giveBack(out.note);
+    await markChangesUndone(q, row.id, by);
+    return { ok: true, note: out.note };
+  } catch (e) {
+    return giveBack(`Undo stopped on an unexpected error: ${errText(e)}. The post may need a look.`);
+  }
+}
+
+/**
+ * A person's OK on a kit message waiting for it (`waiting_ok`): OK'd up to its estimate, queued again; the
+ * worker resumes the run from where it paused.
+ */
+export async function okMessage(deps: EngineDeps, itemId: string, messageId: string, by: string): Promise<EngineOutcome> {
+  const message = await getRequest(deps.q, messageId);
+  if (!message || message.itemId !== itemId || message.kind !== 'message') return { ok: false, note: 'That revision is not on this post.' };
+  if (message.status !== 'waiting_ok') return { ok: false, note: 'That revision is not waiting for an OK; nothing changed.' };
+  const amount = message.estimateUsd ?? 0;
+  const note = `OK'd by ${by} up to ${usd(amount)}. Carrying on…`;
+  if (!(await okWaiting(deps.q, message.id, by, note))) return { ok: false, note: 'That revision is not waiting for an OK; nothing changed.' };
   return { ok: true, note };
 }

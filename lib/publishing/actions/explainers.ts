@@ -169,7 +169,7 @@ export function explainerActions(deps: {
    * Revision rows go where the social worker claims them (the revisions query); the post itself is
    * read by the description through the explainers handle. Refused when the two are not one database.
    */
-  function revisions(): Pick<ContentActions, 'revise' | 'undoRevision' | 'continueRevision' | 'revisions'> {
+  function revisions(): Pick<ContentActions, 'revise' | 'undoRevision' | 'continueRevision' | 'revisions'> & { okRevision: ActionFn } {
     const NOT_SHARED = 'Explainer changes are not available here: explainers keep their own database on this setup, not the shared database the revisions worker reads. Nothing was changed.';
     const query = async (): Promise<Query | null> => (deps.revisionsQuery ? deps.revisionsQuery() : ((await spineQuery()) as unknown as Query));
     const verbs = reviseVerbs({
@@ -187,6 +187,7 @@ export function explainerActions(deps: {
       revise: guarded(verbs.revise),
       undoRevision: guarded(verbs.undoRevision),
       continueRevision: guarded(verbs.continueRevision),
+      okRevision: guarded(verbs.okRevision),
       // Not shared: there are no revision rows to show (a submit answers with NOT_SHARED).
       revisions: async (t) => ((await query()) ? verbs.revisions!(t) : []),
     };

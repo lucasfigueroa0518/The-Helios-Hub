@@ -222,11 +222,12 @@ test('toBoxRow keeps only the fields the box needs', () => {
     stageTag: 'copy_write', fixKind: 'wording', part: slide3, capUsd: 0.5, ceilingUsd: 1.5, overrideUsd: null, spendUsd: 0.01,
     before: { copy: 'old', files: ['a.png'] }, after: { copy: 'new', files: ['b.png'] }, note: null,
     createdAt: NOW.toISOString(), startedAt: NOW.toISOString(), finishedAt: NOW.toISOString(), undoneAt: null, undoneBy: null,
+    snapshot: null, afterFiles: null, estimateUsd: null, okUsd: null, okBy: null, attachments: [], setAside: [],
   };
   const out = toBoxRow(full);
   assert.deepEqual(Object.keys(out).sort(), [
-    'capUsd', 'ceilingUsd', 'createdAt', 'finishedAt', 'fixKind', 'id', 'instruction', 'kind', 'messageId', 'note', 'overrideUsd', 'parentId', 'part',
-    'question', 'spendUsd', 'stageTag', 'startedAt', 'status', 'undoneAt',
+    'afterFiles', 'attachments', 'beforeFiles', 'capUsd', 'ceilingUsd', 'choices', 'createdAt', 'estimateUsd', 'finishedAt', 'fixKind', 'id', 'instruction', 'kind',
+    'messageId', 'note', 'overrideUsd', 'parentId', 'part', 'question', 'setAside', 'spendUsd', 'stageTag', 'startedAt', 'status', 'undoFailed', 'undoPending', 'undoneAt',
   ]);
   assert.equal(JSON.stringify(out).includes('item-secret'), false);
   assert.equal(JSON.stringify(out).includes('tommy@'), false);
@@ -235,11 +236,13 @@ test('toBoxRow keeps only the fields the box needs', () => {
 test('the box sends the one ref each type\'s revise verb reads', async () => {
   const { readFileSync } = await import('node:fs');
   const { REVISION_REF_KEY, revisionRefs } = await import('@/lib/revisions/box-state');
-  const FILES: Record<string, string> = { carousels: 'carousels', reels: 'reels', explainers: 'explainers', stories: 'stories', ai_trivia: 'stories', real_or_ai: 'stories', last_few_days: 'last-few-days', ai_events: 'ai-events', field_notes: 'field-notes', reel_ai_drama: 'reel-ai-drama' };
+  const FILES: Record<string, string> = { carousels: 'carousels', reels: 'reels', explainers: 'explainers', stories: 'stories', ai_trivia: 'stories', real_or_ai: 'stories', last_few_days: 'last-few-days', ai_events: 'ai-events', field_notes: 'field-notes', reel_ai_drama: 'reel-ai-drama', wild_card: 'wild-card' };
   for (const [vertical, key] of Object.entries(REVISION_REF_KEY)) {
     const src = readFileSync(`lib/publishing/actions/${FILES[vertical]}.ts`, 'utf8');
     const verbs = src.slice(src.indexOf('reviseVerbs('));
-    assert.match(verbs, new RegExp(`need\\(t, '${key}'\\)`), `${vertical} revise verbs read ${key}`);
+    // The key is written in place, or through a constant the file sets to it.
+    const named = [...src.matchAll(/const (\w+) = '(\w+)';/g)].filter((m) => m[2] === key).map((m) => m[1]);
+    assert.match(verbs, new RegExp(`need\\(t, (?:'${key}'${named.map((n) => `|${n}`).join('')})\\)`), `${vertical} revise verbs read ${key}`);
   }
   assert.deepEqual(revisionRefs('reels', { postIdeaId: 'a', videoJobId: 'b' }), { videoJobId: 'b' });
   assert.equal(revisionRefs('stories', {}), null);

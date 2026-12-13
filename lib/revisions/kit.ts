@@ -1,0 +1,175 @@
+/**
+ * Revisions that do anything: the shared contract every content type's kit plugs into.
+ * Spec: planning/Social Hub/2026-12-10-revisions-do-anything/CONTRACT.md (§4).
+ *
+ * The agent (lib/revisions/agent.ts) calls the shared tools (lib/revisions/tools/schemas.ts). The engine
+ * implements the Look, Check and Talk tools on top of the kit; each kit implements the Change and Make
+ * tools plus `browse` for its own type. Tool names and argument shapes never vary by type.
+ */
+import type { ActionTarget } from '@/lib/publishing/actions/types';
+import type { Query } from '@/lib/social/store/pg';
+
+import type { CostMeter, ErrorCategory, PostSnapshot, Vertical } from './types';
+
+/** Every shared tool, in the fixed order the tools array is sent. */
+export const TOOL_NAMES = [
+  // A. Look
+  'read_post',
+  'read_guide',
+  'view',
+  'browse',
+  // B. Change what exists (never calls a model)
+  'set',
+  'arrange',
+  'time',
+  // C. Make something new (runs the type's own generation code)
+  'write',
+  'find',
+  'generate',
+  'voice',
+  'score',
+  'design',
+  'swap_item',
+  // D. Check
+  'fact_check',
+  'type_checks',
+  'render',
+  'look',
+  // E. Talk to the person
+  'cost',
+  'ask',
+  'report',
+] as const;
+export type ToolName = (typeof TOOL_NAMES)[number];
+
+/** Tools each kit implements. The rest are implemented once by the engine on top of the kit. */
+export const KIT_TOOLS = ['browse', 'set', 'arrange', 'time', 'write', 'find', 'generate', 'voice', 'score', 'design', 'swap_item'] as const;
+export type KitToolName = (typeof KIT_TOOLS)[number];
+
+/** Change and Make tools: the first of these in a message triggers the snapshot. */
+export const CHANGING_TOOLS: readonly KitToolName[] = ['set', 'arrange', 'time', 'write', 'find', 'generate', 'voice', 'score', 'design', 'swap_item'];
+
+/** A field, a whole element (slide, scene, caption, cover, music…), or a moment in a video. */
+export type Target = { path?: string; element?: string; at_ms?: number };
+
+export type GuideSection = 'steps' | 'design' | 'rules' | 'fields' | 'hub_design';
+export type BrowsePool = 'photos' | 'items' | 'music' | 'sfx' | 'voices';
+
+export type ToolArgs = {
+  read_post: Record<string, never>;
+  read_guide: { section: GuideSection };
+  view: { target?: Target; at_ms?: number };
+  browse: { pool: BrowsePool; query?: string; limit?: number };
+  set: { path: string; value: unknown };
+  arrange: { op: 'add' | 'remove' | 'move' | 'split' | 'merge' | 'duplicate' | 'cover'; target: Target; to?: number; kind?: string };
+  time: { op: 'place' | 'move' | 'remove'; what: string; at_ms: number; end_ms?: number };
+  write: { target: Target; brief: string };
+  find: { target: Target; query?: string; url?: string; attachment_id?: string };
+  generate: { target: Target; kind: 'image' | 'clip'; brief: string };
+  voice: { target: Target; text?: string; voice?: string; speed?: number; pause_ms?: number; say_as?: string };
+  score: { op: 'music' | 'sfx' | 'mix'; target?: Target; pick?: string; query?: string; level_db?: number };
+  design: { target: Target; brief: string };
+  swap_item: { target: Target; topic?: string; url?: string };
+  fact_check: { targets?: Target[] };
+  type_checks: Record<string, never>;
+  render: Record<string, never>;
+  look: { against: string };
+  cost: { steps: { tool: string; args: Record<string, unknown> }[] };
+  ask: { question: string; target: Target; choices: [string, string] };
+  report: { changes: ReportedChange[] };
+};
+export type ArgsOf<T extends ToolName> = ToolArgs[T];
+
+export type FieldKind = 'text' | 'color' | 'enum' | 'number' | 'media' | 'time' | 'bool';
+
+/** One editable field. `path` is kit-defined and stable within a post; `set` takes it as is. */
+export type FieldView = { path: string; kind: FieldKind; value: unknown; options?: string[]; limit?: string };
+
+/** The recipe as the agent sees it: every element of the post with its editable fields. */
+export type RecipeView = {
+  vertical: Vertical;
+  status: PostSnapshot['status'];
+  elements: { id: string; kind: string; label: string; fields: FieldView[] }[];
+};
+
+export type TouchedWhat = 'words' | 'media' | 'look' | 'structure' | 'timing' | 'sound';
+/** An element a tool changed, so `render` redraws only those and runs their downstream steps (G3). */
+export type Touched = { element: string; what: TouchedWhat };
+
+/** A house rule the edit broke on purpose (D16); shown on the review screen. */
+export type SetAside = { rule: string; where: string };
+
+export type ToolError = 'not_for_this_type' | 'bad_args' | 'not_found' | 'failed';
+export type ToolResult =
+  | {
+      ok: true;
+      summary: string;
+      touched: Touched[];
+      spentUsd: number;
+      setAside?: SetAside[];
+      /** True when the change can alter a fact; the engine then runs the fact check on `touched`. */
+      factsChanged?: boolean;
+      /** Optional extra data for the agent (e.g. browse results, ids). Kept small. */
+      data?: unknown;
+    }
+  | { ok: false; error: ToolError; note: string; spentUsd: number };
+
+/** `hard` never bends (fact check, quotes and numbers only from the source, Real or AI? 50/50). `soft` = house rules set aside. */
+export type CheckResult = { hard: string[]; soft: SetAside[] };
+
+/** The recipe and its files before the first change of a message; Undo restores it. */
+export type Snapshot = { recipe: unknown; files: string[] };
+
+/** One change as the agent reports it; one `kind = 'change'` row each (the error trends log). */
+export type ReportedChange = { what: string; errorCategory: ErrorCategory; stageTag: string; tools: string[] };
+
+/** Something the person attached in the box (G1). Images live in the hub's media storage. */
+export type Attachment = { id: string; kind: 'image' | 'link'; url: string; name?: string };
+
+export type LoadedPost = { status: PostSnapshot['status']; recipe: unknown; view: RecipeView; files: string[] };
+
+export type KitCtx = {
+  q: Query;
+  refs: ActionTarget;
+  post: LoadedPost;
+  meter: CostMeter;
+  attachments: readonly Attachment[];
+  now: () => Date;
+};
+
+export type ToolImpl<A> = {
+  /** Cost estimate in USD before running; 0 for free tools. */
+  estimateUsd(args: A, post: LoadedPost): number;
+  run(ctx: KitCtx, args: A): Promise<ToolResult>;
+  /**
+   * Set when the type doesn't have this tool and says why: `run` answers not_for_this_type with this reason, and
+   * coverage does not count the tool.
+   */
+  notForThisType?: string;
+};
+
+/** Rendered output: file paths stored on the post, and images (absolute local paths or https URLs) the agent can look at. */
+export type RenderOut = { files: string[]; images: string[] };
+
+export interface RevisionKit {
+  vertical: Vertical;
+  label: string;
+  stageTags: readonly string[];
+  /** Static text about how this type is made. Goes in the cached system prompt; never restates the shared instructions. No example posts or edits. */
+  guide: { steps: string; design: string; rules: string; fields: string };
+  load(q: Query, refs: ActionTarget): Promise<LoadedPost | null>;
+  snapshot(q: Query, refs: ActionTarget): Promise<Snapshot>;
+  restore(q: Query, refs: ActionTarget, snap: Snapshot): Promise<void>;
+  tools: Partial<{ [T in KitToolName]: ToolImpl<ArgsOf<T>> }>;
+  factCheck(ctx: KitCtx, targets?: Target[]): Promise<CheckResult>;
+  typeChecks(ctx: KitCtx): Promise<CheckResult>;
+  /** Renders the current recipe's touched elements and runs the type's downstream steps (G3, G4). */
+  render(ctx: KitCtx, touched: Touched[]): Promise<RenderOut>;
+  /** Current render images for `view` (optionally one element or a moment). */
+  view(ctx: KitCtx, target?: Target, atMs?: number): Promise<string[]>;
+  unschedule(q: Query, refs: ActionTarget): Promise<{ ok: boolean; note: string }>;
+  /** A kit built on first use (lazyKit) is built once this resolves, so its estimates are real. The agent awaits it first. */
+  ready?(): Promise<void>;
+}
+
+export const notForThisType = (note: string): ToolResult => ({ ok: false, error: 'not_for_this_type', note, spentUsd: 0 });

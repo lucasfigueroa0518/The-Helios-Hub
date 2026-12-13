@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { revisionsRead } from '@/app/api/social-hub/actions/revisions/handler';
+
+const noSign = async () => new Map<string, string>();
 import { carouselActions } from '@/lib/publishing/actions/carousels';
 import { reelActions } from '@/lib/publishing/actions/reels';
 import type { ContentActions } from '@/lib/publishing/actions/types';
@@ -69,13 +71,14 @@ function registry(q: Query, _itemId?: string, calls = { query: 0 }): () => Promi
     reel_ai_drama: { vertical: 'reel_ai_drama' },
     ai_trivia: { vertical: 'ai_trivia' },
     real_or_ai: { vertical: 'real_or_ai' },
+    wild_card: { vertical: 'wild_card' },
   });
 }
 
 test('unreachable while the revise flag is off: 404, no session read, no DB read', async () => {
   let sessionRead = false;
   const neverActions = (async () => { throw new Error('must not be called'); }) as never;
-  const GET = actionReadRoute(revisionsRead(neverActions), { flags: ALL_OFF, session: async () => { sessionRead = true; return { email: 'x' }; } });
+  const GET = actionReadRoute(revisionsRead(neverActions, noSign), { flags: ALL_OFF, session: async () => { sessionRead = true; return { email: 'x' }; } });
   const res = await GET(get(`vertical=carousels&postId=${U}`));
   assert.equal(res.status, 404);
   assert.equal(sessionRead, false);
@@ -83,13 +86,13 @@ test('unreachable while the revise flag is off: 404, no session read, no DB read
 
 test('needs a session like the sibling routes', async () => {
   const neverActions = (async () => { throw new Error('must not be called'); }) as never;
-  const GET = actionReadRoute(revisionsRead(neverActions), on({ session: async () => null }));
+  const GET = actionReadRoute(revisionsRead(neverActions, noSign), on({ session: async () => null }));
   assert.equal((await GET(get(`vertical=carousels&postId=${U}`))).status, 401);
 });
 
 test('validates the vertical and the refs', async () => {
   const neverActions = (async () => { throw new Error('must not be called'); }) as never;
-  const GET = actionReadRoute(revisionsRead(neverActions), on());
+  const GET = actionReadRoute(revisionsRead(neverActions, noSign), on());
   for (const qs of ['', `postId=${U}`, `vertical=nope&postId=${U}`, 'vertical=carousels', 'vertical=carousels&postId=not-a-uuid', `vertical=carousels&post-id%3B=${U}`]) {
     assert.equal((await GET(get(qs))).status, 400, qs);
   }
@@ -107,7 +110,7 @@ test('returns only the safe fields of the item\'s rows, newest first', async () 
   await new Promise((r) => setTimeout(r, 5));
   const second = await createRequest(q, { vertical: 'carousels', refs: { postId: U }, itemId, by: 'tommy@helios.test', instruction: 'brighter photo' });
 
-  const GET = actionReadRoute(revisionsRead(registry(q, itemId)), on());
+  const GET = actionReadRoute(revisionsRead(registry(q, itemId), noSign), on());
   const res = await GET(get(`vertical=carousels&postId=${U}`));
   assert.equal(res.status, 200);
   assert.match(res.headers.get('cache-control') ?? '', /no-store/);
@@ -124,7 +127,7 @@ test('returns only the safe fields of the item\'s rows, newest first', async () 
 
 test('a post with no spine item yet has no rows, and the read creates none', async () => {
   const { q } = await setupRevisionsDb();
-  const GET = actionReadRoute(revisionsRead(registry(q)), on());
+  const GET = actionReadRoute(revisionsRead(registry(q), noSign), on());
   for (const qs of [`vertical=carousels&postId=${W}`, `vertical=reels&videoJobId=${W}`]) {
     const res = await GET(get(qs));
     assert.equal(res.status, 200, qs);
@@ -140,7 +143,7 @@ test('the poll only reads, for carousels and text on screen alike', async () => 
   const reel = await spineItem(q, 'reels', W);
   await createRequest(q, { vertical: 'carousels', refs: { postId: U }, itemId: carousel, by: 'x', instruction: 'shorter' });
   await createRequest(q, { vertical: 'reels', refs: { videoJobId: W }, itemId: reel, by: 'x', instruction: 'bigger words' });
-  const GET = actionReadRoute(revisionsRead(registry(q)), on());
+  const GET = actionReadRoute(revisionsRead(registry(q), noSign), on());
   const a = (await (await GET(get(`vertical=carousels&postId=${U}`))).json()) as { rows: Array<{ instruction: string }> };
   const b = (await (await GET(get(`vertical=reels&videoJobId=${W.toUpperCase()}`))).json()) as { rows: Array<{ instruction: string }> };
   assert.deepEqual(a.rows.map((r) => r.instruction), ['shorter']);
@@ -149,7 +152,7 @@ test('the poll only reads, for carousels and text on screen alike', async () => 
 
 test('a type without the read answers 409 with no rows', async () => {
   const { q } = await setupRevisionsDb();
-  const GET = actionReadRoute(revisionsRead(registry(q)), on());
+  const GET = actionReadRoute(revisionsRead(registry(q), noSign), on());
   const res = await GET(get(`vertical=stories&setId=${U}`));
   assert.equal(res.status, 409);
 });
@@ -157,7 +160,7 @@ test('a type without the read answers 409 with no rows', async () => {
 test('refresh=1 drops the type\'s cached hub read so the revised preview shows; a plain poll does not', async () => {
   const { q } = await setupRevisionsDb();
   const tags: string[] = [];
-  const GET = actionReadRoute(revisionsRead(registry(q)), on({ revalidate: (t) => tags.push(t) }));
+  const GET = actionReadRoute(revisionsRead(registry(q), noSign), on({ revalidate: (t) => tags.push(t) }));
   await GET(get(`vertical=carousels&postId=${U}`));
   assert.deepEqual(tags, []);
   await GET(get(`vertical=carousels&postId=${U}&refresh=1`));
@@ -167,7 +170,7 @@ test('refresh=1 drops the type\'s cached hub read so the revised preview shows; 
 test('a database failure is a plain note, never the raw error', async () => {
   await setupRevisionsDb();
   const broken: Query = (async () => { throw new Error('connect ECONNREFUSED 10.0.0.1:6543'); }) as never;
-  const GET = actionReadRoute(revisionsRead(registry(broken)), on());
+  const GET = actionReadRoute(revisionsRead(registry(broken), noSign), on());
   const res = await GET(get(`vertical=carousels&postId=${U}`));
   assert.equal(res.status, 500);
   const note = ((await res.json()) as { note: string }).note;

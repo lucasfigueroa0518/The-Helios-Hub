@@ -10,6 +10,7 @@ import { lastFewDaysActions } from './last-few-days';
 import { aiEventsActions } from './ai-events';
 import { fieldNotesActions } from './field-notes';
 import { reelAiDramaActions } from './reel-ai-drama';
+import { wildCardActions } from './wild-card';
 import type { ContentActions } from './types';
 
 /** Whether a type's stored pair is the Live state (settings standard D16): posts go to Instagram only then. */
@@ -49,6 +50,7 @@ export async function liveContentActions(): Promise<Record<Vertical, ContentActi
     fnManual,
     drama,
     carouselRefill,
+    wildCard,
   ] = await Promise.all([
     import('@/lib/social/store'),
     import('@/lib/social/overnight/schedule'),
@@ -81,6 +83,7 @@ export async function liveContentActions(): Promise<Record<Vertical, ContentActi
     import('@/lib/field-notes/manual'),
     import('@/lib/reel-ai-drama/hub'),
     import('@/lib/social/refill'),
+    import('@/lib/publishing/drivers/wild-card'),
   ]);
   const db = storiesDb.liveStoriesDb;
   const storiesSpine = (text: string, params?: unknown[]) => db.query(text, params) as Promise<{ rows: any[] }>;
@@ -213,6 +216,13 @@ export async function liveContentActions(): Promise<Record<Vertical, ContentActi
       placeItem: placement.placeItem,
       rescheduleItem: placement.rescheduleItem,
       revisionsQuery: async () => (process.env.EXPLAINERS_DB === 'supabase' && !process.env.EXPLAINERS_DATABASE_URL?.trim() ? socialQuery() : null),
+    }),
+    // Approve sets the review state and the spine approval; approved posts fill Wild Card slots in the pool's order.
+    wild_card: wildCardActions({
+      query: socialQuery,
+      store: wildCard.liveWildCardPublishStore,
+      placeItem: placement.placeItem,
+      rescheduleItem: placement.rescheduleItem,
     }),
   };
 }

@@ -19,11 +19,18 @@ import { DEFAULT_AI_EVENTS_RUN_CAP_USD } from '@/lib/ai-events/config';
 import { DEFAULT_FIELD_NOTES_RUN_CAP_USD } from '@/lib/field-notes/config';
 import { SERIES_OF_VERTICAL, type StoryVertical } from '@/lib/social-hub/story-types';
 import { readDramaDailySpendCap } from '@/lib/reel-ai-drama/hub-read';
+import { SETTING_DEFAULTS as WILD_CARD_DEFAULTS } from '@/lib/wild-card/db/types';
 
 export { parseCostParams } from '@/lib/social-hub/cost-page/params';
 export type { CostParams, CostRange } from '@/lib/social-hub/cost-page/params';
 
 type Params = { get(name: string): string | null };
+
+function daysIn(from: string, to: string): number {
+  let n = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) n++;
+  return n;
+}
 
 /** Defaults when a setting is missing or unreadable (lib/stories/settings.ts, lib/explainers/settings.ts). */
 /**
@@ -72,7 +79,7 @@ async function watches(eq: HubQuery | null, to: string): Promise<Record<Vertical
     for (let d = 1; d <= days; d++) if (weekdays.includes(new Date(Date.UTC(y, m - 1, d)).getUTCDay())) n++;
     return n;
   };
-  const [mdCap, explainersCap, runCap, lfdCap, aiEventsCap, fieldNotesCap, dramaCap, triviaCap, roaCap, mdDays, triviaDays, roaDays] = await Promise.all([
+  const [mdCap, explainersCap, runCap, lfdCap, aiEventsCap, fieldNotesCap, dramaCap, triviaCap, roaCap, mdDays, triviaDays, roaDays, wildCardCap] = await Promise.all([
     storyTypeCap('stories'),
     settingNumber(eq, `SELECT value FROM explainers.settings WHERE key = 'daily_spend_cap_usd'`),
     settingNumber(liveHubQuery, `SELECT value FROM social.settings WHERE key = 'run_cap_usd'`),
@@ -85,6 +92,7 @@ async function watches(eq: HubQuery | null, to: string): Promise<Record<Vertical
     storyDays('stories'),
     storyDays('ai_trivia'),
     storyDays('real_or_ai'),
+    settingNumber(liveHubQuery, `SELECT value FROM wild_card.settings WHERE key = 'night_cap_usd'`),
   ]);
   return {
     // Two posts a week: its cap for each one this month can hold.
@@ -102,7 +110,38 @@ async function watches(eq: HubQuery | null, to: string): Promise<Record<Vertical
     carousels: (runCap ?? DEFAULT_RUN_CAP_USD) * days,
     // Daily production cap (reel_ai_drama.settings daily_spend_cap_usd, launch default $20) × days.
     reel_ai_drama: (dramaCap ?? DRAMA_DAILY_CAP_USD) * days,
+    // The night cap (wild_card.settings night_cap_usd, $7) × days; seeds and Make it spend from their own cap on top.
+    wild_card: (wildCardCap ?? WILD_CARD_DEFAULTS.nightCapUsd) * days,
   };
+}
+
+/** Ledger vendors that Anthropic bills: Claude tokens and its web_search tool. */
+const BILLED_VENDORS = new Set(['anthropic', 'carousel-claude', 'web_search']);
+
+/**
+ * Anthropic's own daily cost report (outreach.anthropic_cost_report_days, synced by the orchestration worker) for the
+ * range, against the ledgers' Claude spend on the days the report covers. Report days are UTC, ledger days New York,
+ * so a single day can be off by a late-evening run; a range evens it out. Null when there is no report for the range.
+ */
+async function readBill(q: HubQuery, from: string, to: string): Promise<Array<{ day: string; micros: number }>> {
+  try {
+    const { rows } = await q<{ day: string; usd: string }>(
+      `SELECT day_utc::text AS day, sum(amount_usd)::text AS usd FROM outreach.anthropic_cost_report_days
+        WHERE day_utc BETWEEN $1::date AND $2::date GROUP BY 1`,
+      [from, to],
+    );
+    return rows.map((r) => ({ day: r.day, micros: Math.round(Number(r.usd) * 1e6) }));
+  } catch {
+    return [];
+  }
+}
+
+export function billCheck(bill: ReadonlyArray<{ day: string; micros: number }>, ledgerRows: ReadonlyArray<{ nyDate: string; micros: number; vendor?: string }>, from: string, to: string): CostInput['bill'] {
+  if (!bill.length) return null;
+  const days = new Set(bill.map((b) => b.day));
+  const billedMicros = bill.reduce((n, b) => n + b.micros, 0);
+  const trackedMicros = ledgerRows.filter((r) => days.has(r.nyDate) && BILLED_VENDORS.has(r.vendor ?? '')).reduce((n, r) => n + r.micros, 0);
+  return { billedMicros, trackedMicros, days: days.size, rangeDays: daysIn(from, to) };
 }
 
 /** Reads only. Never throws: a failure comes back as `{ error }`. A missing Explainers database never fails the page. */
@@ -113,7 +152,7 @@ export async function loadCostPage(email: string, params: Params, now: Date): Pr
     const scope = { vertical: p.vertical, mode: p.mode };
     // Every read below needs only the params and the Explainers handle, so they run as one wave
     // instead of seven round trips in a row.
-    const [reads, { rows: stages }, loaded, sets, cacheRows, watchUsd, readiness] = await Promise.all([
+    const [reads, { rows: stages }, loaded, sets, cacheRows, watchUsd, readiness, bill] = await Promise.all([
       readCosts(liveHubQuery, eq ?? Promise.reject(new Error('Explainers database not available'))),
       liveHubQuery<{ id: string; s: Record<string, number> | null; claude: number; jev: number | null; total: number }>(
         `SELECT id::text, cost_by_stage AS s, claude_usd::float8 AS claude, jev_usd::float8 AS jev, total_usd::float8 AS total
@@ -124,6 +163,7 @@ export async function loadCostPage(email: string, params: Params, now: Date): Pr
       readCacheRows(liveHubQuery, eq, nyDayStart(p.from).toISOString(), nyDayStart(addDays(p.to, 1)).toISOString(), scope),
       watches(eq, p.to),
       readinessFor(liveHubQuery, now),
+      readBill(liveHubQuery, p.from, p.to),
     ]);
     const { rows, pools } = buildLedger(reads);
     const ledger = allocate(rows, pools);
@@ -140,8 +180,9 @@ export async function loadCostPage(email: string, params: Params, now: Date): Pr
     const inRange = scopedItems(ledger, scope, p.from, p.to);
     const waste = classifyWaste({ ...inRange, published, inFlight, unattributedMicros: scopedUnattributed(ledger, scope, p.from, p.to), now, spendMicros, ...sets });
 
+    // The period before this one: the whole previous month for a month range, else the same number of days just before.
     const prevTo = addDays(p.from, -1);
-    const prevFrom = `${prevTo.slice(0, 7)}-01`;
+    const prevFrom = p.range === 'month' ? `${prevTo.slice(0, 7)}-01` : addDays(prevTo, -(daysIn(p.from, p.to) - 1));
     const prevSpend = scopedSpend(cRows, scope, prevFrom, prevTo);
     const prevWaste = classifyWaste({ ...scopedItems(ledger, scope, prevFrom, prevTo), published, inFlight: new Set(), unattributedMicros: 0, now, spendMicros: prevSpend, ...sets });
     const prevWastePct = prevSpend > 0 ? Math.round(((prevWaste.rejected + prevWaste.failed + prevWaste.expired) / prevSpend) * 100) : null;
@@ -163,6 +204,9 @@ export async function loadCostPage(email: string, params: Params, now: Date): Pr
     return {
       rows: cRows, from: p.from, to: p.to, now, vertical: p.vertical, mode: p.mode, watchUsd, posts, waste, prevWastePct,
       readiness, caching,
+      // The bill has no type or mode: compare it only when the page shows everything.
+      bill: !p.vertical && p.mode === 'all' ? billCheck(bill, ledger.rows, p.from, p.to) : null,
+      prevLabel: p.range === 'month' ? 'last month' : `the ${daysIn(p.from, p.to)} days before`,
       monthTotals: scopedMonthTotals(cRows, scope), bestEverCpi,
     };
   } catch (error) {

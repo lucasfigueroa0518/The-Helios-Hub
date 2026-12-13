@@ -167,6 +167,28 @@ export async function readProgress(type: Vertical): Promise<ProgressItem[]> {
       requestedAt: r.requestedAt, startedAt: r.startedAt, typicalSeconds: r.state === 'failed' ? null : typicalSeconds, forDate: r.forDate,
     }));
   }
+  if (type === 'wild_card') {
+    // wild_card.runs (planning/Wild Card/hub-contract.md §Tables): the night, a seed, a Make it (ref = the idea) or a revise.
+    const { rows } = await dbQuery(
+      `SELECT id::text, kind, state, ref::text AS ref, created_at::text AS requested_at, started_at::text AS started_at
+         FROM wild_card.runs WHERE state IN ('queued', 'running') ORDER BY created_at`,
+    );
+    if (!rows.length) return [];
+    const typicalFor = typicalByKey(
+      `SELECT extract(epoch FROM finished_at - started_at) AS secs FROM wild_card.runs
+        WHERE kind = $1 AND state = 'done' AND started_at IS NOT NULL AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 15`,
+    );
+    const LABEL: Record<string, string> = { night: 'Wild Card night', seed: 'Wild Card seed', make_now: 'Wild Card post', revise: 'Wild Card revise' };
+    const out: ProgressItem[] = [];
+    for (const r of rows) {
+      const secs = await typicalFor(r.kind);
+      out.push({
+        id: r.id, label: LABEL[r.kind] ?? 'Wild Card run', state: r.state === 'running' ? 'running' : 'queued', stage: null, error: null,
+        topicId: r.kind === 'make_now' ? r.ref : null, requestedAt: r.requested_at, startedAt: r.started_at, typicalSeconds: secs,
+      });
+    }
+    return out;
+  }
   return [];
 }
 
@@ -176,6 +198,7 @@ export type AllProgress = Record<'carousels' | 'stories' | 'explainers', Progres
   ai_events?: ProgressItem[];
   field_notes?: ProgressItem[];
   reel_ai_drama?: ProgressItem[];
+  wild_card?: ProgressItem[];
   /** The Stories-format types split out of Stories (SS-1); missing reads as none. */
   ai_trivia?: ProgressItem[];
   real_or_ai?: ProgressItem[];
@@ -184,6 +207,6 @@ export type AllProgress = Record<'carousels' | 'stories' | 'explainers', Progres
 /** Every type's runs in flight, for the Content page's cards and tiles. A type that cannot be read shows nothing in flight. */
 export async function readAllProgress(): Promise<AllProgress> {
   const one = (t: Vertical) => readProgress(t).then((items) => items.filter((i) => i.state !== 'failed')).catch(() => [] as ProgressItem[]);
-  const [carousels, stories, explainers, lastFewDays, aiEvents, fieldNotes, drama, trivia, roa] = await Promise.all([one('carousels'), one('stories'), one('explainers'), one('last_few_days'), one('ai_events'), one('field_notes'), one('reel_ai_drama'), one('ai_trivia'), one('real_or_ai')]);
-  return { carousels, stories, explainers, last_few_days: lastFewDays, ai_events: aiEvents, field_notes: fieldNotes, reel_ai_drama: drama, ai_trivia: trivia, real_or_ai: roa };
+  const [carousels, stories, explainers, lastFewDays, aiEvents, fieldNotes, drama, trivia, roa, wildCard] = await Promise.all([one('carousels'), one('stories'), one('explainers'), one('last_few_days'), one('ai_events'), one('field_notes'), one('reel_ai_drama'), one('ai_trivia'), one('real_or_ai'), one('wild_card')]);
+  return { carousels, stories, explainers, last_few_days: lastFewDays, ai_events: aiEvents, field_notes: fieldNotes, reel_ai_drama: drama, ai_trivia: trivia, real_or_ai: roa, wild_card: wildCard };
 }

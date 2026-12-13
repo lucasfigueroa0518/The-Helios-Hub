@@ -31,11 +31,12 @@ export function renderCapabilityCard(notes: readonly CapabilityNote[]): string {
  * The house-looks card: every registered look as plain prose, assembled at run time. Asset paths
  * stay out of the card (models judge from the description); the generator gets them from the notes.
  */
-export function renderLooksCard(looks: readonly LookNote[]): string {
+export function renderLooksCard(looks: readonly LookNote[], intro?: string): string {
   const parts = [
     '# How our posts look',
-    'Every look below belongs to the whole page. A post of the same kind borrows its look, and a ' +
-      'post about a series carries that series\u2019 durable assets, so the page reads as one brand.',
+    intro ??
+      'Every look below belongs to the whole page. A post of the same kind borrows its look, and a ' +
+        'post about a series carries that series\u2019 durable assets, so the page reads as one brand.',
   ];
   for (const l of [...looks].sort((a, b) => a.name.localeCompare(b.name))) {
     const assets = l.durableAssets.map((a) => a.what).join('; ');

@@ -32,6 +32,10 @@ import morningDownload from '@/lib/stories/render/morning-download.look';
 import realOrAi from '@/lib/stories/roa/render/real-or-ai.look';
 import areYouSmarterThanAi from '@/lib/stories/trivia/render/smarter-than-ai.look';
 import videoFinder from '@/lib/video-finder/capability';
+import wildCardFrameKit from '@/lib/wild-card/generator/capability';
+import recognizedImages from '@/lib/wild-card/generator/recognized.capability';
+import xPostCards from '@/lib/wild-card/generator/x-cards.capability';
+import seedUploads from '@/lib/wild-card/generator/seed-uploads.capability';
 
 import { renderCapabilityCard, renderLooksCard } from './card';
 import type { CapabilityNote, LookNote } from './types';
@@ -58,6 +62,10 @@ export const CAPABILITIES: readonly CapabilityNote[] = [
   feedSlides,
   storyFrames,
   fieldNotesSlides,
+  wildCardFrameKit,
+  recognizedImages,
+  xPostCards,
+  seedUploads,
 ];
 
 export const LOOKS: readonly LookNote[] = [
@@ -76,12 +84,17 @@ export const LOOKS: readonly LookNote[] = [
   statementReels,
 ];
 
-/** The capability card, assembled fresh from the notes on every call. */
-export function capabilityCard(): string {
-  return renderCapabilityCard(CAPABILITIES);
+/** The capability card, assembled fresh from the notes on every call; `ids` narrows it to the tools a caller runs. */
+export function capabilityCard(ids?: readonly string[]): string {
+  return renderCapabilityCard(ids ? CAPABILITIES.filter((c) => ids.includes(c.id)) : CAPABILITIES);
+}
+
+/** The names of the tools `ids` lists, in registry order. */
+export function toolNamesFor(ids: readonly string[]): string[] {
+  return CAPABILITIES.filter((c) => ids.includes(c.id)).map((c) => c.name);
 }
 
 /** The house-looks card, assembled fresh from the look notes on every call. */
-export function houseLooksCard(): string {
-  return renderLooksCard(LOOKS);
+export function houseLooksCard(intro?: string): string {
+  return renderLooksCard(LOOKS, intro);
 }

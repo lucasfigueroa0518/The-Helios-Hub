@@ -238,7 +238,7 @@ test('the real ledgers reconcile end to end, with the expected attribution per v
   assert.ok(fromCache.cost, 'a ledger still reads as present (DataNotes)');
 });
 
-test('a disagreement between a denormalized total and its rows is reported, not added', async () => {
+test('job spend above its cost rows is reported and the difference counted once on that job', async () => {
   const { pg, query } = await openHubTestDb();
   await seedHubFixture(pg);
   await pg.exec(`UPDATE explainers.jobs SET spend_usd = 9 WHERE id = '${IDS.job2}'`);
@@ -247,7 +247,14 @@ test('a disagreement between a denormalized total and its rows is reported, not 
   assert.equal(notes.length, 1);
   assert.match(notes[0]!, /spend_usd 9/);
   const { rows, pools } = buildLedger(costs);
-  assert.equal(itemTotals(allocate(rows, pools)).get(`explainers:${IDS.job2}`), 2_900_000, 'the rows win; the total is only checked');
+  assert.equal(itemTotals(allocate(rows, pools)).get(`explainers:${IDS.job2}`), 9_000_000, 'rows plus the unrecorded difference = spend_usd');
+  assert.equal(rows.filter((r) => r.id === `explainers:gap:${IDS.job2}`).length, 1);
+  // A job total below its rows is only reported: the rows win, nothing is subtracted.
+  await pg.exec(`UPDATE explainers.jobs SET spend_usd = 1 WHERE id = '${IDS.job2}'`);
+  const low = await readCosts(query);
+  assert.equal(agreement(low).length, 1);
+  const l = buildLedger(low);
+  assert.equal(itemTotals(allocate(l.rows, l.pools)).get(`explainers:${IDS.job2}`), 2_900_000);
 });
 
 test('carousel run story costs above total_usd are reported, never allocated as negative money', async () => {

@@ -397,7 +397,7 @@ async function roaGameIfDue(deps: WorkerDeps, now: Date): Promise<void> {
       const day = poolDay(now);
       if (!logged.has(`roa-supply:${day}`)) {
         const supply = await roaSupply(deps.db, now);
-        once(`roa-supply:${day}`, () => log(`roa-game: supply ${supply.perDay}/day over ${supply.days} days${supply.low ? ' — LOW: raise ROA_PER_DAY to 10' : ''}`));
+        once(`roa-supply:${day}`, () => log(`roa-game: supply ${supply.perDay}/day over ${supply.days} days${supply.low ? ' — LOW: raise ROA_POOLED_TARGET (lib/stories/roa/types.ts)' : ''}`));
       }
     }
     const date = await roaDayToBuild(deps.db, launch, now);

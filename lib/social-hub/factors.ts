@@ -107,6 +107,13 @@ export const VERTICAL_FACTORS: Record<Vertical, FactorDef[]> = {
     { id: 'slot', label: 'Posting slot' },
     { id: 'approval', label: 'Approval' },
   ],
+  wild_card: [
+    { id: 'format', label: 'Photo or carousel' },
+    { id: 'source', label: 'Made by' },
+    { id: 'frames', label: 'Frame count' },
+    { id: 'moment', label: 'Evergreen or tied to a moment' },
+    { id: 'slot', label: 'Posting slot' },
+  ],
 };
 
 /** Factors on offer: shared ones always; a vertical's native ones only when it alone is in view. */

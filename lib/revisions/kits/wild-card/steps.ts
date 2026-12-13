@@ -1,0 +1,189 @@
+/**
+ * The Wild Card kit's paid steps: Lucas's makers in fix mode, as lib/wild-card/hub/seed.ts revisePost runs them (the
+ * same Engine object its resolve() gives it), but without its database writes: the kit saves the result through the
+ * shared toolbox, so Undo and the stale check work like every other type. Worker only: it pulls the generator.
+ *
+ * Each maker call gets a fresh SpendTally; what the tally shows after it is charged to the message's meter at once.
+ */
+import { mkdir, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import type Anthropic from '@anthropic-ai/sdk';
+
+import type { FrameRef } from '@/lib/wild-card/db/types';
+import { orderLine, postFlags } from '@/lib/wild-card/generator/make-post';
+import type { CallStats } from '@/lib/wild-card/ideator/types';
+import type { Post, RenderedFrame } from '@/lib/wild-card/generator/post-types';
+import type { Engine } from '@/lib/wild-card/hub/deps';
+import { storePostFrames } from '@/lib/wild-card/hub/frames';
+import { changedFrames } from '@/lib/wild-card/hub/seed';
+import { createSpendTally, type MessagesCreate, type SpendTally } from '@/lib/wild-card/trend/llm';
+
+import type { Metered } from '../../toolbox';
+import type { StepIn, WildCardSteps } from '../wild-card';
+
+export type StepEngine = Pick<Engine, 'writeWords' | 'composePost' | 'writeCaption' | 'reviewPost' | 'upload' | 'download'>;
+
+export type WildCardStepOptions = {
+  engine: StepEngine;
+  create: MessagesCreate;
+  /** Revision working folders and downloaded frames go under dataDir/revisions/<postId>/. */
+  dataDir: string;
+  rootDir: string;
+  /** Each maker call's own cap (the meter holds the message's line). */
+  capUsd: number;
+  /** The inspiring post's slides, when its card is still on this machine (revisePost reads them the same way). */
+  inspiring?: (post: Post) => Promise<Anthropic.ImageBlockParam[]>;
+  /** storePostFrames (tests stub it: it converts real PNGs). */
+  storeFrames?: typeof storePostFrames;
+  now?: () => Date;
+  log?: (line: string) => void;
+};
+
+const exists = (file: string) => stat(file).then(() => true, () => false);
+
+export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
+  const { engine, create, capUsd } = o;
+  const store = o.storeFrames ?? storePostFrames;
+  const now = o.now ?? (() => new Date());
+  const log = o.log ?? ((line: string) => console.log(`[wild-card revise] ${line}`));
+  const stampOf = () => now().toISOString().replace(/[-:]/g, '').slice(0, 15);
+  const dirOf = (postId: string, stamp: string) => path.join(o.dataDir, 'revisions', postId, stamp);
+
+  /** One maker call on a fresh tally; what it spent is charged to the meter (also when it throws). */
+  async function call<T>(m: Metered, stats: CallStats[], fn: (tally: SpendTally) => Promise<T & { stats?: CallStats }>): Promise<T> {
+    m.check();
+    const tally = createSpendTally();
+    try {
+      const out = await fn(tally);
+      if (out.stats) stats.push(out.stats);
+      return out;
+    } finally {
+      if (tally.costUsd > 0) m.spend(tally.costUsd);
+    }
+  }
+
+  async function inspiring(post: Post): Promise<Anthropic.ImageBlockParam[]> {
+    if (!o.inspiring) return [];
+    try {
+      return await o.inspiring(post);
+    } catch (e) {
+      log(`the inspiring post's slides could not be read: ${e instanceof Error ? e.message : String(e)}`);
+      return [];
+    }
+  }
+
+  /** The frames as they stand: the made PNGs where the post was made on this machine, else the stored JPEGs. */
+  async function framesNow(i: StepIn, dir: string): Promise<RenderedFrame[]> {
+    const made = i.post.composed.rendered;
+    if (made.length === i.frames.length && (await Promise.all(made.map((f) => exists(f.png)))).every(Boolean)) return made;
+    const into = path.join(dir, 'before');
+    await mkdir(into, { recursive: true });
+    const out: RenderedFrame[] = [];
+    for (const [k, f] of i.frames.entries()) {
+      const file = path.join(into, `frame-${k + 1}.jpg`);
+      await writeFile(file, await engine.download(f.path));
+      out.push({ n: k + 1, png: file });
+    }
+    return out;
+  }
+
+  /** The composer needs the post's ready assets on this disk (revisePost refuses the same way). */
+  async function needAssets(p: Post): Promise<void> {
+    const files = p.assets.filter((a) => a.status === 'ready' && a.file).map((a) => a.file!);
+    const gone = (await Promise.all(files.map(async (f) => ((await exists(f)) ? null : f)))).filter(Boolean);
+    if (gone.length) throw new Error(`this post's working files are not on this machine (${gone.length} assets, e.g. ${gone[0]}); only its caption and words can change`);
+  }
+
+  /** Only frames whose HTML changed go to the bucket, under a fresh name; the others keep their files. */
+  async function storeChanged(i: StepIn, before: Post['composed'], after: Post['composed'], stamp: string): Promise<{ frames: FrameRef[]; changed: number[] }> {
+    const changed = changedFrames(before, after);
+    const byN = new Map(after.rendered.map((f) => [f.n, f.png]));
+    const stored = await store(i.postId, changed.map((n) => byN.get(n)!), { upload: engine.upload, numbers: changed, tag: `r${stamp}` });
+    const next = [...i.frames];
+    changed.forEach((n, k) => (next[n - 1] = stored[k]!));
+    log(`revise ${i.postId}: frames ${changed.join(', ') || 'none'} changed`);
+    return { frames: next.slice(0, after.rendered.length), changed };
+  }
+
+  const spentOn = (p: Post, m: Metered, before: number, stats: CallStats[]): Pick<Post, 'costUsd' | 'stats'> => ({ costUsd: p.costUsd + (m.spent - before), stats: [...p.stats, ...stats] });
+
+  return {
+    async remake(i, m) {
+      const p = i.post;
+      const start = m.spent;
+      const stamp = stampOf();
+      const dir = dirOf(i.postId, stamp);
+      await needAssets(p);
+      const images = await inspiring(p);
+      const note = `Note from the review: ${i.note}`;
+      const order = orderLine({ to: 'writer', frame: i.scope.kind === 'frame' ? i.scope.n : null, element: null, fix: note });
+      const stats: CallStats[] = [];
+      const w = await call(m, stats, (tally) => engine.writeWords({ create, charter: p.charter, images, fix: { words: p.words, orders: [order] }, tally, capUsd }));
+      const wordsChanged = JSON.stringify(w.words.slots) !== JSON.stringify(p.words.slots);
+      const composed = await call(m, stats, (tally) =>
+        engine.composePost({ create, charter: p.charter, words: w.words, assets: p.assets, images, outDir: dir, fixOrders: [order], tally, capUsd, root: o.rootDir }),
+      );
+      let caption = p.caption;
+      // A caption set earlier in this message is kept: the remake never writes over the person's own caption.
+      const rewrite = !i.keepCaption && (wordsChanged || i.scope.kind === 'post');
+      if (rewrite) {
+        const c = await call(m, stats, (tally) =>
+          engine.writeCaption({ create, charter: p.charter, words: w.words, frames: composed.rendered, fix: i.scope.kind === 'post' ? { caption, orders: [note] } : undefined, tally, capUsd, rootDir: o.rootDir }),
+        );
+        caption = c.caption;
+      }
+      const stored = await storeChanged(i, p.composed, composed, stamp);
+      const post: Post = { ...p, words: w.words, composed, caption, flags: postFlags(p.review, composed.issues, p.assets), ...spentOn(p, m, start, stats) };
+      return { post, caption, frames: stored.frames, changed: stored.changed, captionRewritten: rewrite && caption !== p.caption };
+    },
+
+    async caption(i, m) {
+      const p = i.post;
+      const start = m.spent;
+      const stamp = stampOf();
+      const frames = await framesNow(i, dirOf(i.postId, stamp));
+      const stats: CallStats[] = [];
+      const c = await call(m, stats, (tally) =>
+        engine.writeCaption({ create, charter: p.charter, words: p.words, frames, fix: { caption: i.caption, orders: [`Note from the review: ${i.note}`] }, tally, capUsd, rootDir: o.rootDir }),
+      );
+      return { caption: c.caption, post: { ...p, caption: c.caption, ...spentOn(p, m, start, stats) } };
+    },
+
+    async redraw(i, m) {
+      const p = i.post;
+      const start = m.spent;
+      const stamp = stampOf();
+      await needAssets(p);
+      const images = await inspiring(p);
+      const stats: CallStats[] = [];
+      const composed = await call(m, stats, (tally) =>
+        engine.composePost({ create, charter: p.charter, words: p.words, assets: p.assets, images, outDir: dirOf(i.postId, stamp), fixOrders: i.orders, tally, capUsd, root: o.rootDir }),
+      );
+      const stored = await storeChanged(i, p.composed, composed, stamp);
+      return { post: { ...p, composed, flags: postFlags(p.review, composed.issues, p.assets), ...spentOn(p, m, start, stats) }, frames: stored.frames, changed: stored.changed };
+    },
+
+    async review(i, m) {
+      const p = i.post;
+      const start = m.spent;
+      const frames = await framesNow(i, dirOf(i.postId, stampOf()));
+      const images = await inspiring(p);
+      const stats: CallStats[] = [];
+      const review = await call(m, stats, (tally) => engine.reviewPost({ create, charter: p.charter, words: p.words, caption: i.caption, frames, images, tally, capUsd }));
+      return { ...p, caption: i.caption, review, firstReview: null, flags: postFlags(review, p.composed.issues, p.assets), ...spentOn(p, m, start, stats) };
+    },
+
+    async images(i) {
+      const dir = path.join(o.dataDir, 'revisions', i.postId, 'view');
+      await mkdir(dir, { recursive: true });
+      const out: string[] = [];
+      for (const f of i.frames) {
+        const file = path.join(dir, path.basename(f.path));
+        if (!(await exists(file))) await writeFile(file, await engine.download(f.path));
+        out.push(file);
+      }
+      return out;
+    },
+  };
+}

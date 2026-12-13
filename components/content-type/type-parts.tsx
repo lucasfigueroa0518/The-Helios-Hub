@@ -8,6 +8,7 @@ import { ExplainersHub } from '@/components/content-type/ExplainersHub';
 import { FieldNotesHub } from '@/components/content-type/FieldNotesHub';
 import { ReelAiDramaHub } from '@/components/content-type/ReelAiDramaHub';
 import { RAD_TAB_KEYS, ReelAiDramaSettingsForm } from '@/components/content-type/ReelAiDramaSettingsForm';
+import { WildCardHub } from '@/components/content-type/WildCardHub';
 import type { TypeHub } from '@/components/content-type/TypeHub';
 import { FieldNotesRunButton } from '@/components/field-notes/FieldNotesRunButton';
 import type { PageVertical } from '@/lib/content-type/config';
@@ -92,4 +93,6 @@ export const TYPE_PARTS: Record<PageVertical, AnyParts> = {
     ),
     hub: ReelAiDramaHub,
   }),
+  // Wild Card (hub-wiring decision 6): no header buttons; the night runs on its worker, a seed and Make it are the pool's own.
+  wild_card: defineParts({ actions: () => null, hub: WildCardHub }),
 };

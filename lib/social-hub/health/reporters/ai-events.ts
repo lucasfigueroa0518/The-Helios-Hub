@@ -48,10 +48,10 @@ export async function snapshotStale(q: HubQuery, at: Date): Promise<{ stale: boo
 }
 
 /**
- * AI Events' night. Its Sunday 9:30 AM run and its posts (Miami, then Boston) both fall in
- * Monday's cycle (night N runs 08:00 on N−1 to 07:30 on N), so Monday's night reports
- * them: the scheduled builds in the cycle, and Sunday's slot as "yesterday" (publishingFor
- * reads N−1). quotaFor maps the same way. A manual Generate or Rebuild post is a person's,
+ * AI Events' night. Its Sunday 5:30 AM run falls in Sunday's cycle (night N runs 08:00 on
+ * N−1 to 07:30 on N; at 9:30 AM, before 2026-12-06, it fell in Monday's), so Sunday's night
+ * reports the run and owes that day's posts (quotaFor), and Monday's reports Sunday's slots
+ * as "yesterday" (publishingFor reads N−1), like every same-day type. A manual Generate or Rebuild post is a person's,
  * not the night's. A scheduled run skipped because the week already had a post (a person
  * made it) counts as made. The calendar snapshot older than SNAPSHOT_STALE_DAYS is flagged
  * on every night, due or not.

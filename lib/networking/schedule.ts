@@ -1,12 +1,12 @@
 /**
- * When the weekly ingest runs (AE-08): Sunday from 09:00 America/New_York, so the AI Events
- * ranking at 12:00 PM reads a fresh pool. The worker clock is UTC, so the zone is explicit.
+ * When the weekly ingest runs (AE-08): Sunday from 05:00 America/New_York, so the AI Events
+ * ranking at 5:30 AM reads a fresh pool (09:00 until 2026-12-06, when the ranking moved from 9:30 to 5:30 AM). The worker clock is UTC, so the zone is explicit.
  * Before this change the job was keyed by the UTC ISO week and so ran Monday 00:00 UTC
  * (Sunday about 8 PM ET), after the Sunday evening post.
  */
 export const INGEST_TIMEZONE = 'America/New_York';
 export const INGEST_WEEKDAY = 0;
-export const INGEST_HOUR = 9;
+export const INGEST_HOUR = 5;
 
 export type WeeklyIngestDecision =
   | { due: false }

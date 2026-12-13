@@ -18,12 +18,13 @@ const EXPECTED: Record<Vertical, { noun: PoolConfig['noun']['one']; order: PoolC
   field_notes: { noun: 'tip', order: 'score', make: true },
   ai_events: { noun: 'event', order: 'rank', make: false },
   reel_ai_drama: { noun: 'pitch', order: 'rank', make: true },
+  wild_card: { noun: 'idea', order: 'rank', make: true },
 };
 
 const TYPES = Object.keys(TYPE_CONFIG) as Vertical[];
 
 test('every type has a pool block matching the contract table', () => {
-  assert.equal(TYPES.length, 10);
+  assert.equal(TYPES.length, 11);
   for (const type of TYPES) {
     const pool = TYPE_CONFIG[type].pool;
     const want = EXPECTED[type];

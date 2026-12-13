@@ -1,0 +1,41 @@
+[Unit]
+Description=Helios Wild Card worker (seeds, Make it, revise, the 1:00 AM night; one job at a time)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Non-root, as the other social units. systemd reads EnvironmentFile as root before dropping to helios,
+# so worker.env stays mode 600.
+User=helios
+Group=helios
+Environment=HOME=/opt/helios-social/home
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/helios-social/ms-playwright
+# worker.env must carry, for this unit:
+#   DATABASE_URL=…                                   (the Supabase database with the wild_card schema)
+#   ANTHROPIC_API_KEY=…                              (the project key; there is no .env.local on the VM)
+#   WILD_CARD_DATA_DIR=/opt/helios-social/wild-card  (run folders, card images, recognized bank: outside the app dir,
+#                                                     which every deploy replaces)
+#   SCRAPECREATORS_API_KEY=… and the bucket keys the engine reads (lib/media-bucket.ts)
+# The schema is applied by hand first (npm run db:wild-card); the worker never runs DDL.
+# Host: the social VM, beside helios-reel-ai-drama (hub-wiring.md decision 17). Deployed with the other social units;
+# it stays off until `sudo systemctl enable --now helios-wild-card` there.
+WorkingDirectory=/opt/helios-social/app
+EnvironmentFile=/opt/helios-social/worker.env
+ExecStart=/usr/bin/npm run wild-card:worker
+Restart=always
+RestartSec=15
+KillSignal=SIGTERM
+# mixed: SIGTERM goes to the main process only (npm → the worker), so the job in hand and its child processes (the
+# trend script, headless Chromium) are not killed under it; at TimeoutStopSec every process left gets SIGKILL.
+KillMode=mixed
+# SIGTERM lets the job in hand finish (a night makes up to three posts). Past this it is killed and failed at the
+# next start; a killed night keeps its date and is not run again that night.
+TimeoutStopSec=3600
+# Headless Chromium renders frames; no video. Below the two renderers' 6G each.
+MemoryHigh=3G
+MemoryMax=4G
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

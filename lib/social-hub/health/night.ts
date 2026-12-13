@@ -5,6 +5,7 @@ import { reportCarousels } from '@/lib/social-hub/health/reporters/carousels';
 import { reportLastFewDays } from '@/lib/social-hub/health/reporters/last-few-days';
 import { reportAiEvents } from '@/lib/social-hub/health/reporters/ai-events';
 import { reportFieldNotes } from '@/lib/social-hub/health/reporters/field-notes';
+import { reportWildCard } from '@/lib/social-hub/health/reporters/wild-card';
 import { makeExplainersReporter } from '@/lib/social-hub/health/reporters/explainers';
 import { makeReelAiDramaReporter } from '@/lib/social-hub/health/reporters/reel-ai-drama';
 import { reportReels } from '@/lib/social-hub/health/reporters/reels';
@@ -30,6 +31,7 @@ export const REPORTERS: Record<Vertical, (h: Handles) => Promise<{ q: HubQuery; 
   explainers: async (h) => ({ q: await h.explainersQ(), run: makeExplainersReporter(h.q) }),
   // Drama lives on the explainers handle; publishing is read on the hub handle.
   reel_ai_drama: async (h) => ({ q: await h.explainersQ(), run: makeReelAiDramaReporter(h.q) }),
+  wild_card: async (h) => ({ q: h.q, run: reportWildCard }),
 };
 
 export async function publisherTone(q: HubQuery, now: Date): Promise<Tone> {

@@ -385,7 +385,7 @@ const DAILY_BEFORE = {
 test('runRoaDaily still pools the same rows for the existing daily fixture', async () => {
   const { db } = await openLocalStoriesDb();
   const write = stubWriter({ submit_specs: () => ({ specs: DAILY_SPECS }), submit_reveal: () => ({ effort: 'large', line: 'A drone flew it at dawn over the lake' }) });
-  const res = await runRoaDaily({ db, write, settings: DEFAULT_SETTINGS, now: new Date('2026-11-17T09:00:00Z'), vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: { async upload() {} }, photoBank: null });
+  const res = await runRoaDaily({ db, write, settings: DEFAULT_SETTINGS, now: new Date('2026-11-17T09:00:00Z'), vision: stubVision(), image: stubImages(), fetch: stubFetch(), storage: { async upload() {} }, photoBank: null, maxRounds: 1 });
   assert.equal(res.ran, true);
   if (!res.ran) return;
   const { pooled, archived, rejected, imageUsd, notes, specs } = res;

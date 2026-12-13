@@ -451,6 +451,7 @@
   /* Field Notes: olive, clear of the other type hues and of Signal Orange. */
   --sh-v-field_notes: #6b7a3a;
   --sh-v-reel_ai_drama: #d1495b;
+  --sh-v-wild_card: #0079bf;
   /* Stories split (SS-1): AI Trivia violet and Real or AI? slate, clear of Morning Download's lilac and the reel cyans. */
   --sh-v-ai_trivia: #7c5cd6;
   --sh-v-real_or_ai: #5d6d8a;
@@ -861,7 +862,7 @@ p.sh-subtle { max-width: 75ch; }
 .pl-title {
   display: flex; align-items: center; gap: 10px;
   --sh-v-reels: #14b8c4; --sh-v-explainers: #4169e1; --sh-v-carousels: #138510; --sh-v-stories: #c377e0;
-  --sh-v-last_few_days: #e0529c; --sh-v-ai_events: #b8860b; --sh-v-field_notes: #6b7a3a; --sh-v-reel_ai_drama: #d1495b;
+  --sh-v-last_few_days: #e0529c; --sh-v-ai_events: #b8860b; --sh-v-field_notes: #6b7a3a; --sh-v-reel_ai_drama: #d1495b; --sh-v-wild_card: #0079bf;
 }
 .pl-title__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pl-dot); flex: none; }
 /* ── Settings tab (settings standard D8, D9; CONTRACT.md §2) ── */

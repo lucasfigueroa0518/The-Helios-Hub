@@ -11,6 +11,7 @@ import { readAccount } from '@/lib/social-hub/queries/account';
 import { readCosts } from '@/lib/social-hub/queries/costs';
 import { readExplainers } from '@/lib/social-hub/queries/explainers';
 import { readReelAiDramaIfReady } from '@/lib/social-hub/queries/reel-ai-drama';
+import { readWildCardIfReady } from '@/lib/social-hub/queries/wild-card';
 import { readLatestQuota } from '@/lib/social-hub/queries/quota';
 import { latestQuotaSnapshot } from '@/lib/social-hub/refresh';
 import { readReels } from '@/lib/social-hub/queries/reels';
@@ -42,8 +43,8 @@ function explainersShareMain(q: HubQuery): boolean {
 }
 
 // AI Drama Reels live on the explainers' connection (schema reel_ai_drama), so they go wherever explainers go.
-const SPINE_WITH_EXPLAINERS: readonly Vertical[] = ['carousels', 'reels', 'explainers', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama'];
-const SPINE_WITHOUT_EXPLAINERS: readonly Vertical[] = ['carousels', 'reels', 'last_few_days', 'ai_events', 'field_notes'];
+const SPINE_WITH_EXPLAINERS: readonly Vertical[] = ['carousels', 'reels', 'explainers', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'wild_card'];
+const SPINE_WITHOUT_EXPLAINERS: readonly Vertical[] = ['carousels', 'reels', 'last_few_days', 'ai_events', 'field_notes', 'wild_card'];
 
 type SpineLazy = { get: () => Promise<SpineRead>; stories: () => ReturnType<typeof readStories> };
 const spineSlot = new AsyncLocalStorage<SpineLazy>();
@@ -91,6 +92,7 @@ export async function readOne(q: HubQuery, vertical: Vertical, now = new Date(),
   if (vertical === 'carousels') return readCarousels(q, spine);
   if (vertical === 'last_few_days') return readLastFewDays(q, spine);
   if (vertical === 'ai_events') return readAiEvents(q, spine, now);
+  if (vertical === 'wild_card') return readWildCardIfReady(q, spine);
   return readFieldNotes(q, spine);
 }
 
@@ -108,7 +110,7 @@ export async function readAll(q: HubQuery = liveHubQuery, explainersQ: Promise<H
   const dramaSpine = (eq: HubQuery) => (shared ? mainSpine : readSpine(eq, ['reel_ai_drama']));
   const storiesRead = readStories(q);
   storiesRead.catch(() => undefined); // each Stories-format type reports the failure itself
-  const [reels, explainers, carousels, stories, aiTrivia, realOrAi, lastFewDays, aiEvents, fieldNotes, reelAiDrama] = await Promise.all([
+  const [reels, explainers, carousels, stories, aiTrivia, realOrAi, lastFewDays, aiEvents, fieldNotes, reelAiDrama, wildCard] = await Promise.all([
     settle(mainSpine.then((spine) => readReels(q, spine))),
     settle(explainersQ.then(async (eq) => readExplainers(eq, await explainersSpine(eq)))),
     settle(mainSpine.then((spine) => readCarousels(q, spine))),
@@ -119,8 +121,9 @@ export async function readAll(q: HubQuery = liveHubQuery, explainersQ: Promise<H
     settle(mainSpine.then((spine) => readAiEvents(q, spine, now))),
     settle(mainSpine.then((spine) => readFieldNotes(q, spine))),
     settle(explainersQ.then(async (eq) => readReelAiDramaIfReady(eq, await dramaSpine(eq)))),
+    settle(mainSpine.then((spine) => readWildCardIfReady(q, spine))),
   ]);
-  return { reels, explainers, carousels, stories, ai_trivia: aiTrivia, real_or_ai: realOrAi, last_few_days: lastFewDays, ai_events: aiEvents, field_notes: fieldNotes, reel_ai_drama: reelAiDrama };
+  return { reels, explainers, carousels, stories, ai_trivia: aiTrivia, real_or_ai: realOrAi, last_few_days: lastFewDays, ai_events: aiEvents, field_notes: fieldNotes, reel_ai_drama: reelAiDrama, wild_card: wildCard };
 }
 
 /** Read and allocate the cost ledger on its own (it is cached apart from the content; views/cached-dataset.ts). */

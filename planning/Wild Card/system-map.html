@@ -1,0 +1,408 @@
+<title>Wild Card System Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one wide left-to-right flow diagram, a detail panel beside it (stacks under it on phones). */
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --fg: #1d1c1a; --muted: #6b675f; --line: #c9c4ba;
+  --accent: #e2601b; --accent-soft: #fbe6d9; --ok: #2f7d4f; --ok-soft: #e1f0e6; --box: #ffffff; --group: #ecebe6;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161614; --panel: #1f1e1b; --fg: #ecebe6; --muted: #a39f96; --line: #4a4740;
+  --accent: #f07a3a; --accent-soft: #3a2419; --ok: #5cbf86; --ok-soft: #1c3326; --box: #23221f; --group: #1c1b19; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #161614; --panel: #1f1e1b; --fg: #ecebe6; --muted: #a39f96; --line: #4a4740;
+  --accent: #f07a3a; --accent-soft: #3a2419; --ok: #5cbf86; --ok-soft: #1c3326; --box: #23221f; --group: #1c1b19; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); }
+.wrap { padding-block: 24px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1480px; margin: 0 auto; display: grid; gap: 20px; }
+header h1 { font-family: var(--display); font-weight: 600; font-size: 1.6rem; margin: 0 0 4px; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; line-height: 1.5; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+@media (max-width: 1000px) { .main { grid-template-columns: minmax(0, 1fr); } }
+figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+.scroll { overflow-x: auto; }
+svg { display: block; width: 100%; min-width: 860px; height: auto; color: var(--fg); font-family: var(--body); }
+figcaption { font-size: 12px; color: var(--muted); padding: 8px 4px 0; }
+.n { cursor: pointer; }
+.n rect.b { fill: var(--box); stroke: var(--line); stroke-width: 1.2; }
+.n:hover rect.b, .n:focus rect.b { stroke: var(--fg); }
+.n:focus { outline: none; }
+.n.sel rect.b { stroke: var(--accent); stroke-width: 2.4; }
+.n text { fill: currentColor; font-size: 12.5px; }
+.n text.t { font-weight: 600; font-size: 13px; }
+.n text.s { fill: var(--muted); font-size: 11px; }
+.grp { fill: var(--group); stroke: var(--line); stroke-dasharray: 4 3; }
+.glabel { fill: var(--muted); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+.ar { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+.al { fill: var(--muted); font-size: 10.5px; }
+.badge-open { fill: var(--accent); }
+.badge-ok { fill: var(--ok); }
+.budget { fill: var(--accent-soft); }
+.budget-t { fill: var(--accent); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+aside { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); min-width: 0; }
+aside h2 { font-family: var(--display); font-size: 1.2rem; margin: 0 0 2px; }
+aside .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
+aside h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 0 6px; }
+aside p, aside li { font-size: 13.5px; line-height: 1.5; }
+aside ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.q { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 13.5px; line-height: 1.45; }
+.q b { display: block; margin-bottom: 2px; }
+.q .rec { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.d { background: var(--ok-soft); border-radius: 8px; padding: 8px 12px; font-size: 13.5px; line-height: 1.45; }
+.hint { color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .n rect.b { transition: stroke .15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Wild Card System Map</h1>
+    <p>How one original post a day gets made, from outside posts and hub content to your review queue. Click any box to see what it does, what's decided, and what's still open.</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--ok)"></i>Decided</span>
+      <span><i class="dot" style="background:var(--accent)"></i>Has open questions</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <figure>
+      <div class="scroll">
+      <svg viewBox="0 0 1180 600" role="img" aria-label="Flow: four outside sources feed the Trend and Strategy node, which collects, scores, interprets and banks posts. The bank plus hub content, page rules and seeded requests feed the ideator, which writes one brief. The post generator makes it with hub tools, the reviewer fixes it, it goes to the review queue, Lucas approves, and performance flows back as analytics.">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor" opacity=".55"/>
+          </marker>
+        </defs>
+
+        <!-- budget band -->
+        <rect class="budget" x="270" y="6" width="890" height="22" rx="4"/>
+        <text class="budget-t" x="715" y="21" text-anchor="middle">DAILY RUN · $5 ALL-IN (RESEARCH + IDEAS + MAKING) · 1 POST</text>
+
+        <!-- source groups -->
+        <rect class="grp" x="12" y="34" width="216" height="290" rx="8"/>
+        <text class="glabel" x="22" y="50">Outside posts · how to say it</text>
+        <rect class="grp" x="12" y="340" width="216" height="186" rx="8"/>
+        <text class="glabel" x="22" y="356">Our own data</text>
+
+        <!-- arrows: sources -> node -->
+        <line class="ar" x1="220" y1="89" x2="268" y2="89" marker-end="url(#arr)"/>
+        <line class="ar" x1="220" y1="159" x2="268" y2="159" marker-end="url(#arr)"/>
+        <line class="ar" x1="220" y1="229" x2="268" y2="229" marker-end="url(#arr)"/>
+        <line class="ar" x1="220" y1="299" x2="268" y2="299" marker-end="url(#arr)"/>
+
+        <!-- node group -->
+        <rect class="grp" x="270" y="40" width="230" height="302" rx="8" style="stroke-dasharray:none"/>
+        <text class="glabel" x="282" y="58">Trend &amp; Strategy node</text>
+
+        <!-- analytics -> node -->
+        <polyline class="ar" points="220,395 385,395 385,345" marker-end="url(#arr)"/>
+        <text class="al" x="300" y="388">what worked for us</text>
+
+        <!-- node -> ideator (from taste bank) -->
+        <polyline class="ar" points="485,314 515,314 515,205 548,205" marker-end="url(#arr)"/>
+        <text class="al" x="520" y="196" text-anchor="start"></text>
+
+        <!-- hub -> ideator -->
+        <polyline class="ar" points="220,480 530,480 530,268 548,268" marker-end="url(#arr)"/>
+        <text class="al" x="300" y="473">what to say</text>
+
+        <!-- page brain -> ideator -->
+        <line class="ar" x1="645" y1="110" x2="645" y2="148" marker-end="url(#arr)"/>
+        <text class="al" x="652" y="133">rules</text>
+
+        <!-- seeded -> ideator -->
+        <line class="ar" x1="655" y1="330" x2="655" y2="302" marker-end="url(#arr)"/>
+        <text class="al" x="662" y="320">topic</text>
+
+        <!-- ideator -> generator -->
+        <line class="ar" x1="740" y1="225" x2="788" y2="225" marker-end="url(#arr)"/>
+        <text class="al" x="764" y="216" text-anchor="middle">1 brief</text>
+
+        <!-- tools -> generator -->
+        <line class="ar" x1="875" y1="320" x2="875" y2="302" marker-end="url(#arr)"/>
+
+        <!-- generator -> reviewer -->
+        <line class="ar" x1="960" y1="195" x2="998" y2="195" marker-end="url(#arr)"/>
+        <text class="al" x="979" y="186" text-anchor="middle">draft</text>
+        <line class="ar" x1="1080" y1="220" x2="1080" y2="243" marker-end="url(#arr)"/>
+        <line class="ar" x1="1080" y1="295" x2="1080" y2="318" marker-end="url(#arr)"/>
+
+        <!-- loop back -->
+        <polyline class="ar" points="1080,370 1080,578 6,578 6,389 10,389" marker-end="url(#arr)" stroke-dasharray="5 4"/>
+        <text class="al" x="600" y="572" text-anchor="middle">performance of our posts (once posting)</text>
+
+        <!-- SOURCES -->
+        <g class="n" data-id="watchlist" tabindex="0" role="button" aria-label="Watchlist accounts">
+          <rect class="b" x="20" y="62" width="200" height="54" rx="7"/>
+          <text class="t" x="32" y="84">Watchlist accounts</text>
+          <text class="s" x="32" y="102">Meta Business Discovery · free</text>
+          <circle class="badge-ok" cx="208" cy="74" r="5"/>
+        </g>
+        <g class="n" data-id="hashtags" tabindex="0" role="button" aria-label="Niche hashtags">
+          <rect class="b" x="20" y="132" width="200" height="54" rx="7"/>
+          <text class="t" x="32" y="154">Niche hashtags</text>
+          <text class="s" x="32" y="172">Meta top posts · free</text>
+          <circle class="badge-ok" cx="208" cy="144" r="5"/>
+        </g>
+        <g class="n" data-id="allig" tabindex="0" role="button" aria-label="All of Instagram">
+          <rect class="b" x="20" y="202" width="200" height="54" rx="7"/>
+          <text class="t" x="32" y="224">All of Instagram</text>
+          <text class="s" x="32" y="242">ScrapeCreators · paid</text>
+          <circle class="badge-ok" cx="208" cy="214" r="5"/>
+        </g>
+        <g class="n" data-id="roundups" tabindex="0" role="button" aria-label="Trend roundups and memes">
+          <rect class="b" x="20" y="272" width="200" height="46" rx="7"/>
+          <text class="t" x="32" y="292">Trend roundups + memes</text>
+          <text class="s" x="32" y="308">Later, Ramdam, Imgflip · free</text>
+          <circle class="badge-open" cx="208" cy="284" r="5"/>
+        </g>
+        <g class="n" data-id="analytics" tabindex="0" role="button" aria-label="Our analytics">
+          <rect class="b" x="20" y="366" width="200" height="50" rx="7"/>
+          <text class="t" x="32" y="387">Our analytics</text>
+          <text class="s" x="32" y="404">once we start posting</text>
+          <circle class="badge-open" cx="208" cy="378" r="5"/>
+        </g>
+        <g class="n" data-id="hub" tabindex="0" role="button" aria-label="Hub content">
+          <rect class="b" x="20" y="440" width="200" height="78" rx="7"/>
+          <text class="t" x="32" y="461">Hub content</text>
+          <text class="s" x="32" y="479">news · field notes · drama</text>
+          <text class="s" x="32" y="494">real-or-AI · trivia · events</text>
+          <circle class="badge-ok" cx="208" cy="452" r="5"/>
+        </g>
+
+        <!-- NODE STEPS -->
+        <g class="n" data-id="collect" tabindex="0" role="button" aria-label="Collect">
+          <rect class="b" x="285" y="66" width="200" height="36" rx="7"/>
+          <text class="t" x="297" y="81">1 · Collect</text>
+          <text class="s" x="297" y="95">~300 posts · save files</text>
+          <circle class="badge-ok" cx="473" cy="76" r="5"/>
+        </g>
+        <line class="ar" x1="385" y1="102" x2="385" y2="110" marker-end="url(#arr)"/>
+        <g class="n" data-id="rules" tabindex="0" role="button" aria-label="Free rules">
+          <rect class="b" x="285" y="112" width="200" height="36" rx="7"/>
+          <text class="t" x="297" y="127">2 · Free rules</text>
+          <text class="s" x="297" y="141">reels ≤10 s · no ads · code only</text>
+          <circle class="badge-ok" cx="473" cy="122" r="5"/>
+        </g>
+        <line class="ar" x1="385" y1="148" x2="385" y2="156" marker-end="url(#arr)"/>
+        <g class="n" data-id="score" tabindex="0" role="button" aria-label="Score">
+          <rect class="b" x="285" y="158" width="200" height="36" rx="7"/>
+          <text class="t" x="297" y="173">3 · Score</text>
+          <text class="s" x="297" y="187">free math · keep top ~50</text>
+          <circle class="badge-open" cx="473" cy="168" r="5"/>
+        </g>
+        <line class="ar" x1="385" y1="194" x2="385" y2="202" marker-end="url(#arr)"/>
+        <g class="n" data-id="feas" tabindex="0" role="button" aria-label="Feasibility check">
+          <rect class="b" x="285" y="204" width="200" height="36" rx="7"/>
+          <text class="t" x="297" y="219">4 · Can we make it?</text>
+          <text class="s" x="297" y="233">1 cheap vision call · fails closed</text>
+          <circle class="badge-ok" cx="473" cy="214" r="5"/>
+        </g>
+        <line class="ar" x1="385" y1="240" x2="385" y2="248" marker-end="url(#arr)"/>
+        <g class="n" data-id="interpret" tabindex="0" role="button" aria-label="Interpret">
+          <rect class="b" x="285" y="250" width="200" height="36" rx="7"/>
+          <text class="t" x="297" y="265">5 · Interpret ~15</text>
+          <text class="s" x="297" y="279">why it worked, what to borrow</text>
+          <circle class="badge-open" cx="473" cy="260" r="5"/>
+        </g>
+        <line class="ar" x1="385" y1="286" x2="385" y2="294" marker-end="url(#arr)"/>
+        <g class="n" data-id="bank" tabindex="0" role="button" aria-label="Taste bank">
+          <rect class="b" x="285" y="296" width="200" height="36" rx="7"/>
+          <text class="t" x="297" y="311">6 · Taste bank</text>
+          <text class="s" x="297" y="325">interpreted top posts</text>
+          <circle class="badge-open" cx="473" cy="306" r="5"/>
+        </g>
+
+        <!-- PAGE BRAIN -->
+        <g class="n" data-id="brain" tabindex="0" role="button" aria-label="Page brain">
+          <rect class="b" x="550" y="40" width="190" height="70" rx="7"/>
+          <text class="t" x="562" y="62">Page brain</text>
+          <text class="s" x="562" y="80">why we exist · Helios pushes</text>
+          <text class="s" x="562" y="96">what it can make · design rules</text>
+          <circle class="badge-ok" cx="728" cy="52" r="5"/>
+        </g>
+
+        <!-- IDEATOR -->
+        <g class="n" data-id="ideator" tabindex="0" role="button" aria-label="Wild Card ideator">
+          <rect class="b" x="550" y="150" width="190" height="150" rx="7"/>
+          <text class="t" x="562" y="174">Wild Card ideator</text>
+          <text class="s" x="562" y="196">one original brief:</text>
+          <text class="s" x="562" y="214">· the idea</text>
+          <text class="s" x="562" y="230">· the format</text>
+          <text class="s" x="562" y="246">· the post it borrows from</text>
+          <text class="s" x="562" y="262">· the CTA</text>
+          <text class="s" x="562" y="286">✓ no overlap with pillars</text>
+          <circle class="badge-ok" cx="728" cy="162" r="5"/>
+        </g>
+        <polyline class="ar" points="740,428 762,428 762,282 742,282" marker-end="url(#arr)"/>
+        <text class="al" x="766" y="420">your answers</text>
+        <g class="n" data-id="ask" tabindex="0" role="button" aria-label="Ask us lane">
+          <rect class="b" x="570" y="400" width="170" height="58" rx="7"/>
+          <text class="t" x="582" y="421">"Ask us" lane</text>
+          <text class="s" x="582" y="438">requests to you + Tommy:</text>
+          <text class="s" x="582" y="452">photos, clips, takes</text>
+          <circle class="badge-ok" cx="728" cy="412" r="5"/>
+        </g>
+        <g class="n" data-id="seeded" tabindex="0" role="button" aria-label="Seeded request">
+          <rect class="b" x="570" y="332" width="170" height="50" rx="7"/>
+          <text class="t" x="582" y="353">Seeded request</text>
+          <text class="s" x="582" y="370">"Make a post about X"</text>
+          <circle class="badge-ok" cx="728" cy="344" r="5"/>
+        </g>
+
+        <!-- GENERATOR + TOOLS -->
+        <g class="n" data-id="generator" tabindex="0" role="button" aria-label="Post generator">
+          <rect class="b" x="790" y="150" width="170" height="150" rx="7"/>
+          <text class="t" x="802" y="174">Post generator</text>
+          <text class="s" x="802" y="196">makes it from scratch</text>
+          <text class="s" x="802" y="214">reel · carousel · photo</text>
+          <text class="s" x="802" y="230">· story</text>
+          <text class="s" x="802" y="252">no routing to other</text>
+          <text class="s" x="802" y="268">content pipelines</text>
+          <circle class="badge-open" cx="948" cy="162" r="5"/>
+        </g>
+        <g class="n" data-id="tools" tabindex="0" role="button" aria-label="Hub tools">
+          <rect class="b" x="790" y="322" width="170" height="150" rx="7"/>
+          <text class="t" x="802" y="344">Hub tools</text>
+          <text class="s" x="802" y="364">photo banks (incl. yours)</text>
+          <text class="s" x="802" y="380">meme generator</text>
+          <text class="s" x="802" y="396">design systems</text>
+          <text class="s" x="802" y="412">SFX · narration voice</text>
+          <text class="s" x="802" y="428">captions voice</text>
+          <text class="s" x="802" y="444">hooks · writing libraries</text>
+          <circle class="badge-ok" cx="948" cy="334" r="5"/>
+        </g>
+
+        <!-- REVIEW CHAIN -->
+        <g class="n" data-id="reviewer" tabindex="0" role="button" aria-label="Reviewer">
+          <rect class="b" x="1000" y="170" width="160" height="50" rx="7"/>
+          <text class="t" x="1012" y="191">Reviewer</text>
+          <text class="s" x="1012" y="208">fixes what slipped through</text>
+          <circle class="badge-open" cx="1148" cy="182" r="5"/>
+        </g>
+        <g class="n" data-id="queue" tabindex="0" role="button" aria-label="Review queue">
+          <rect class="b" x="1000" y="245" width="160" height="50" rx="7"/>
+          <text class="t" x="1012" y="266">Review queue</text>
+          <text class="s" x="1012" y="283">same as other formats</text>
+          <circle class="badge-ok" cx="1148" cy="257" r="5"/>
+        </g>
+        <g class="n" data-id="approve" tabindex="0" role="button" aria-label="You approve">
+          <rect class="b" x="1000" y="320" width="160" height="50" rx="7"/>
+          <text class="t" x="1012" y="341">You approve</text>
+          <text class="s" x="1012" y="358">→ posts to Instagram</text>
+          <circle class="badge-ok" cx="1148" cy="332" r="5"/>
+        </g>
+      </svg>
+      </div>
+      <figcaption>Outside posts teach the agent how to say things; hub content gives it what to say. The ideator joins the two into one brief a day.</figcaption>
+    </figure>
+
+    <aside id="panel" aria-live="polite"></aside>
+  </div>
+</div>
+
+<script>
+const D = {
+  watchlist: { t: "Watchlist accounts", s: "Source · Meta Business Discovery (free, official)",
+    does: ["Nightly pull of the latest posts from the 54 pages you kept (AI, tech, science, humor, brands with a voice, builders).", "Every format: photos, carousels (each slide), videos and reels.", "Per post: the media file, caption, likes, comments, reposts, date, link; views on reels only."],
+    decided: ["Free and official; we already have the Meta credentials.", "55 pages picked by you from two served batches (watchlist-picks.md). Your 5 loves count double.", "Auto-prune: a page with nothing in the bank for 30 days is dropped and flagged to you.", "Personal accounts Meta can't read come in through ScrapeCreators."],
+    open: [] },
+  hashtags: { t: "Niche hashtags", s: "Source · Meta hashtag top posts (free, official)",
+    does: ["Top posts for a hashtag: photos, carousels and feed videos today (reels reportedly from Feb 2027).", "Likes and comments; no views, no usernames.", "Limit: 30 different hashtags per 7 days."],
+    decided: ["In v1.", "20 fixed: AI (#ai #artificialintelligence #chatgpt #aitools #generativeai #openai #claudeai #aiart), tech (#tech #technews #futuretech #coding #techhumor), science and learning (#science #sciencefacts #studytips #learnsomethingnew), work (#productivity #startup #sidehustle).", "10 slots rotate weekly through hashtags trending in the bank."],
+    open: [] },
+  allig: { t: "All of Instagram", s: "Source · ScrapeCreators (paid, key is set)",
+    does: ["Hashtag search (Google-indexed posts, all formats, likes + comments).", "Trending reels from the last 7 days.", "Reels keyword search and transcripts.", "This is how the agent sees trends outside our niche."],
+    decided: ["In v1. API key is in .env.local (free credits nearly used; buy the $47 / 25k pack before the first run).", "~60–80 calls a night: trending reels (formats and sounds only); broad hashtags #memes #relatable #funny #didyouknow #facts #lifehacks #explained #infographic #nerdhumor #studymotivation; AI keywords \"AI tool\", \"ChatGPT tips\", \"AI news\", \"AI meme\"."],
+    open: [] },
+  roundups: { t: "Trend roundups + memes", s: "Source · free editorial feeds",
+    does: ["Later and Ramdam: weekly write-ups of what's trending on Instagram, with example posts and audio.", "Imgflip: the 100 most-used meme templates this month. Know Your Meme: trending memes."],
+    decided: ["Free."],
+    open: [["How often?", "Roundups weekly (that's how often they update); memes daily."]] },
+  analytics: { t: "Our analytics", s: "Feedback · once we start posting",
+    does: ["How our own posts perform, fed back so the agent learns what works for our audience."],
+    decided: [],
+    open: [["When does this switch on?", "Later phase. v1 runs on outside taste; once we have ~2–3 weeks of posts, our results start weighting the scoring."]] },
+  hub: { t: "Hub content", s: "Source · what we already have",
+    does: ["Top scored news, Field Notes tips, Reel AI Drama stories, Real-or-AI photos, AYSTAI trivia, networking events."],
+    decided: ["Read as a lookup; the agent never runs those pipelines.", "Hub content (or a trend itself) is usually \"what to say\"; outside posts are \"how to say it\" (format, hook, look).", "Outside posts can also supply what to say: stories, news, tweet screenshots, angles. Borrow freely; the only check is that facts we state are true."],
+    open: [] },
+  rules: { t: "2 · Free rules", s: "Feasibility filter, free half (code only)",
+    does: ["Reels over 10 seconds are out (ScrapeCreators gives the length; for Meta posts we read it from the saved file).", "Video slides inside carousels follow the same rule.", "Paid partnerships and ads are out.", "Photos and carousels always pass this step."],
+    decided: ["Runs before scoring because it's free. Full spec: feasibility-filter.md.", "Paid partnerships/ads out and carousel video slides follow reel rules: kept."],
+    open: [] },
+  feas: { t: "4 · Can we make it?", s: "Feasibility filter, paid half (one cheap vision call)",
+    does: ["Runs only on the top ~50 after scoring (~$0.13–0.25 a night).", "Model reports in a fixed form: person speaking on camera? every visual element tagged (text, illustration, real photo, AI image, logo, animation, screenshot, meme template, other), what each real photo shows, the meme template's name, and whether it's a personal post.", "Code decides: on-camera speaker or any \"other\" asset → out; real photo the photo finder can't supply → out; meme not in our 60-template catalog or Imgflip's top 100 → out; personal posts → \"Ask us\" lane."],
+    decided: ["Your rules: reels ≤10 s, no on-camera dialogue, faceless voice OK (ElevenLabs, your voice), only feasible assets.", "Score first, then this check: decided by cost.", "Meme on Imgflip but not in our catalog: feasible, flagged for you in the review queue.", "Unsure → out, counted apart. Over 20% unsure in a night flags the run in the hub with those posts listed."],
+    open: [] },
+  collect: { t: "1 · Collect", s: "Trend & Strategy node",
+    does: ["Pulls from all sources once a day, drops duplicates, and saves media files right away (file links expire).", "Stores every post with its numbers and its account's follower count."],
+    decided: ["The daily run happens overnight, so a finished post is in your queue by morning.", "Step 1 is settled: watchlist, search lists, pull sizes, format mix."],
+    open: [] },
+  score: { t: "3 · Score", s: "Trend & Strategy node",
+    does: ["Gives every post a 0–100 score against its own baseline: the page's last ~25 posts, or a rolling 30-day pool for each search lane and hashtag.", "Log scale + robust z (median and MAD), thin baselines pulled toward the middle, then turned into a percentile.", "Keeps the top ~50 for the feasibility check. Pure math, no model cost."],
+    decided: ["Engagement = likes + 3× comments.", "No hard 2× bar; the floor is the page's own median.", "Freshness bonus for the last 7 days; nothing over 30 days old; posts under 24 h wait a night.", "Final ~15: the most usable posts, at most 3 per page, no quotas (score breaks ties).", "Love pages +5 points (lowered from +10 after the free dry run).", "Spec: scoring.md."],
+    open: [] },
+  interpret: { t: "5 · Interpret", s: "Trend & Strategy node",
+    does: ["A vision model reads each of the ~15 slotted posts (all slides, or 5 reel frames) with its caption and score.", "Writes a fixed card: format, hook (exact words + type), skeleton, look, tone, why it worked (with evidence), borrow how, borrow what (facts marked to check), audience fit.", "Reuses the feasibility answers (assets, ring, meme, personal) instead of asking again. Spec: interpret.md."],
+    decided: ["Only the survivors (~15 a day, mixed formats) are interpreted: about $0.20–0.40 a day.", "Every field must point at something concrete in the post; empty or generic cards are rejected by code."],
+    open: [["Pull the top ~20 comments per post (~$0.03 a night)?", "Yes: comments are the best evidence for why it worked."]] },
+  bank: { t: "6 · Taste bank", s: "Trend & Strategy node",
+    does: ["A library of interpreted top posts the ideator draws from. Pluggable: other systems could read it later."],
+    decided: ["Hub view: a Taste bank tab in the Wild Card section, each night's cards with thumbs up/down and an optional note.", "Thumbs never block the nightly post.", "The ideator reads the last 7 days plus every thumbs-up card."],
+    open: [["What does a thumb do?", "Up: kept as a lasting reference the ideator leans on. Down: removed and saved as a \"don't copy this\" example."], ["How long do cards stay?", "Rolling 30 days; thumbs-up cards stay until you remove them."]] },
+  brain: { t: "Page brain", s: "Standing rules the ideator always reads",
+    does: ["Why the page exists: get better at AI, build an AI community, subtly advertise Helios.", "What people want: knowledge, resources, entertainment.", "What to push when it fits: Helios services, experience and community; our games; the site.", "What it can make well (scope rules) and the design systems."],
+    decided: ["All from IDEA.md §2, §5, §7."],
+    open: [] },
+  ideator: { t: "Wild Card ideator", s: "Turns taste + substance into one brief",
+    does: ["Reads the taste bank, hub content and page brain.", "Writes one original brief: the idea, the format, the post it borrows taste from, and the CTA."],
+    decided: ["Original ideas only; picks the format itself in daily mode.", "Brainstorms 3–5 ideas, picks the best, keeps the rest in a short backlog for later days.", "Pillar overlap check before a brief is final: topic (nothing a pillar posted, scheduled or pooled in ~14 days) and territory (each pillar's subject + signature format). Blocked ideas are logged.", "Can route a personality-driven idea to the \"Ask us\" lane instead of faking it."],
+    open: [] },
+  ask: { t: "\"Ask us\" lane", s: "Personal content from you and Tommy",
+    does: ["When a personality-driven post works elsewhere, the agent asks you or Tommy for what it needs: a photo of where you're working, a short clip, a voice note, your take on something.", "Once you answer, it makes the post in that page's style, like Field Notes does with your everyday photos."],
+    decided: ["In v1, as its own track: the daily post never waits on it.", "At most 2 open requests; each expires after ~5 days; an answered request becomes a post on the next run."],
+    open: [["Where in the hub do requests show up?", "Next to the review queue, so it's one place to check each morning."]] },
+  seeded: { t: "Seeded request", s: "You start it: \"Make a post about X\"",
+    does: ["Skips the daily pick; the ideator builds the brief around your topic.", "Format: you choose, or the agent does."],
+    decided: ["Up to $5 per seeded post, on top of the daily $5.", "Format picked by you OR the agent."],
+    open: [] },
+  generator: { t: "Post generator", s: "Makes the post from scratch",
+    does: ["Builds the post the brief describes, in any format: reel, carousel, photo or story, using the hub tools."],
+    decided: ["No routing to existing content pipelines (carousels, trial reels, LFD, MD, Explainers, Drama)."],
+    open: [["What's v1's \"easy to make\" list?", "We define it when we get to this step: which formats, which tools, and what it must never attempt."]] },
+  tools: { t: "Hub tools", s: "Parts the generator can use inside a post",
+    does: ["Photo bank; your and Tommy's everyday photo bank; meme generator; design systems (Helios incl. MD/LFD, Explainers, Reel AI Drama); SFX libraries; narration voice; captions voice; visual hooks; writing libraries."],
+    decided: ["Tools yes, full pipelines no."],
+    open: [] },
+  reviewer: { t: "Reviewer", s: "The safety net",
+    does: ["Checks the finished post and fixes errors that slipped through before it reaches you."],
+    decided: [],
+    open: [["If it finds a problem, block or fix?", "Fix once, then send it to the queue with the problem flagged. Never silently drop the day's post."]] },
+  queue: { t: "Review queue", s: "Social Hub",
+    does: ["The same review queue the other formats use."],
+    decided: ["Same queue as other formats."], open: [] },
+  approve: { t: "You approve", s: "Human gate",
+    does: ["You approve the good ones; approved posts go to Instagram."],
+    decided: ["Nothing posts without your approval."], open: [] }
+};
+const panel = document.getElementById('panel');
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function show(id){
+  const d = D[id]; if(!d) return;
+  document.querySelectorAll('.n').forEach(g=>g.classList.toggle('sel', g.dataset.id===id));
+  let h = `<h2>${esc(d.t)}</h2><div class="sub">${esc(d.s)}</div><h3>What it does</h3><ul>${d.does.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  if(d.decided.length) h += `<h3>Decided</h3>${d.decided.map(x=>`<div class="d">${esc(x)}</div>`).join('')}`;
+  if(d.open.length) h += `<h3>Open · my recommendation</h3>${d.open.map(q=>`<div class="q"><b>${esc(q[0])}</b><div class="rec">Rec: ${esc(q[1])}</div></div>`).join('')}`;
+  panel.innerHTML = h;
+}
+document.querySelectorAll('.n').forEach(g=>{
+  g.addEventListener('click',()=>show(g.dataset.id));
+  g.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); show(g.dataset.id);} });
+});
+show('ideator');
+</script>

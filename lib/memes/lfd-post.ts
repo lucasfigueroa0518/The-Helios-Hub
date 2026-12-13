@@ -66,7 +66,7 @@ export type PostMemesDeps = {
 
 export type PostMemesResult = { placed: number; gated: number; skipped?: string; costUsd: number };
 
-type PostRow = { id: string; slug: string; ny_date: string; stories: Array<SavedStory & { meme?: PostMeme }>; caption: string };
+type PostRow = { id: string; slug: string; ny_date: string; stories: Array<SavedStory & { meme?: PostMeme }>; caption: string; caption_locked?: boolean };
 
 export const COOLDOWN_DAYS = 90;
 const textOf = (s: SavedStory) => [s.setup, s.body].filter(Boolean).join(' ');
@@ -101,7 +101,10 @@ export async function addMemesToPost(d: PostMemesDeps, postId: string): Promise<
     d.log('lfd_memes_skipped', { postId, reason: skipped });
     return { placed: 0, gated: 0, skipped, costUsd: 0 };
   }
-  const { rows } = await d.query<PostRow>(`SELECT id::text AS id, slug, ny_date::text AS ny_date, stories, caption FROM lfd.posts WHERE id = $1`, [postId]);
+  const { rows } = await d.query<PostRow>(// caption_locked through to_jsonb: before db/revisions_kit_slides_a.sql is applied the column is missing and reads unlocked.
+    `SELECT id::text AS id, slug, ny_date::text AS ny_date, stories, caption,
+            coalesce((to_jsonb(p)->>'caption_locked')::boolean, false) AS caption_locked
+       FROM lfd.posts p WHERE id = $1`, [postId]);
   const post = rows[0];
   if (!post || !Array.isArray(post.stories) || post.stories.length === 0) return { placed: 0, gated: 0, skipped: 'no post', costUsd: 0 };
   const stories = post.stories;
@@ -221,7 +224,8 @@ export async function addMemesToPost(d: PostMemesDeps, postId: string): Promise<
   });
   // Memes change the photos and order, never the words: keep the run's caption (model lines and Helios line)
   // and rebuild only its credits. render.caption here is buildPost's template, so it must not overwrite a model caption.
-  const caption = recreditCaption(post.caption, stories.map(readyFromSaved), newStories.map(readyFromSaved)) ?? post.caption;
+  // G2: a caption a person edited is locked, and stays exactly as they wrote it (credits included).
+  const caption = post.caption_locked ? post.caption : (recreditCaption(post.caption, stories.map(readyFromSaved), newStories.map(readyFromSaved)) ?? post.caption);
   await d.query(
     `UPDATE lfd.posts SET stories = $2::jsonb, render = $3::jsonb, caption = $4, slide_objects = $5::jsonb WHERE id = $1`,
     [postId, JSON.stringify(newStories), JSON.stringify({ ...savedRender, caption }), caption, JSON.stringify(slideObjects)],

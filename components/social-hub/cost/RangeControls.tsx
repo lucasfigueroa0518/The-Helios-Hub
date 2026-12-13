@@ -38,7 +38,8 @@ export function RangeControls({ params }: { params: CostParams }) {
           <button type="button" className="hx-seg__opt" aria-expanded={custom} aria-pressed={params.range === 'custom'} onClick={() => setCustom((c) => !c)}>Custom</button>
         </nav>
         <nav className="hx-seg" aria-label="Mode">
-          <HubLink className="hx-seg__opt" href={hrefWith({ mode: null })} history="replace" aria-current={current(params.mode === 'production')}>Production</HubLink>
+          <HubLink className="hx-seg__opt" href={hrefWith({ mode: null })} history="replace" aria-current={current(params.mode === 'all')}>All spend</HubLink>
+          <HubLink className="hx-seg__opt" href={hrefWith({ mode: 'production' })} history="replace" aria-current={current(params.mode === 'production')}>Production</HubLink>
           <HubLink className="hx-seg__opt" href={hrefWith({ mode: 'development' })} history="replace" aria-current={current(params.mode === 'development')}>Development</HubLink>
         </nav>
       </div>
