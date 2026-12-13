@@ -8,7 +8,6 @@ import test from 'node:test';
 
 import { briefSuperIntelligenceForce } from '@/fixtures/social/briefs';
 import { sifDraftHandoff } from '@/fixtures/social/drafts';
-import { memoryClosings } from '@/lib/social/captions/closings-store';
 import { captionAndCheck, type CaptionCheckStages } from '@/lib/social/pipeline/caption-check';
 import { createMechanicalStage, joinAndFix } from '@/lib/social/pipeline/mechanical-stage';
 import { MAX_FRESH_CAPTIONS } from '@/lib/social/pipeline/orchestrator';
@@ -88,13 +87,4 @@ test('captionAndCheck: a fresh draft or a failure stops with the stage and reaso
   const aside = await captionAndCheck(stubStages([{ ok: false, reasonCode: 'main-claim-false', detail: 'false', costUsd: 0 }]).stages, edited(), brief);
   assert.equal(aside.kind, 'stopped');
   if (aside.kind === 'stopped') assert.deepEqual([aside.stage, aside.reasonCode], ['fact-checker', 'main-claim-false']);
-});
-
-test('memoryClosings: newest first, capped to the window, never touches the shared log', async () => {
-  const log = memoryClosings(2);
-  assert.deepEqual(await log.recent(), []);
-  await log.record('a', 'one', false);
-  await log.record('b', 'two', true);
-  await log.record('c', 'three', false);
-  assert.deepEqual((await log.recent()).map((r) => [r.closing, r.buildLine]), [['three', false], ['two', true]]);
 });

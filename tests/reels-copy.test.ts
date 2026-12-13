@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
+import { heliosLine } from '@/lib/social/captions/helios-line';
+
 import type Anthropic from '@anthropic-ai/sdk';
 
 import {
@@ -167,7 +169,7 @@ test('the account grows an audience, and the copy has two jobs in order (D-211)'
   assert.match(COPY_SKILL, /There is no sales pitch, no list of Helios services, and no claim about Helios clients or results/);
   assert.match(COPY_SKILL, /no sales pitch, no list of Helios services, and no claim about Helios clients or results\./);
   // v29: the Helios line posts last, after the call to action.
-  assert.match(COPY_SKILL, /The Helios line ends the post, after the call to action and before the hashtags\./);
+  assert.match(COPY_SKILL, /Code adds that line after the call to action\./);
   assert.match(COPY_SKILL, /Helios never speaks in the first person in the on-screen copy or in the news part of the caption/);
   assert.match(COPY_SKILL, /it is a complete thought with tension, never a fact that stops/);
   assert.match(COPY_SKILL, /A first-time viewer understands the copy on one read/);
@@ -204,7 +206,7 @@ test('the writer states a viewer stake, and both copies and the caption tell one
   const properties = Object.keys(REPORT_COPY_TOOL.input_schema.properties);
   assert.ok(properties.indexOf('viewer_stake') < properties.indexOf('on_screen_copies'));
   assert.ok(REPORT_COPY_TOOL.input_schema.required.includes('viewer_stake'));
-  assert.equal(COPY_PROMPT_VERSION, 'copy-caption-v30');
+  assert.equal(COPY_PROMPT_VERSION, 'copy-caption-v31');
 });
 
 test('the pre-limit writer is preserved as a Threads candidate and stays off the reel path', () => {
@@ -403,7 +405,8 @@ const screen = 'Ninety five percent of pilots stall.\nThe model is rarely why.';
 const otherScreen = 'Enterprise pilots stall before launch.\nThe model is rarely why.';
 
 /** v28: every post closes on a builder's read that names Helios; v29 posts it last, after the call to action. */
-const READ = 'For a law firm, intake that answers itself is now a weekend job. Helios builds that kind of handoff.';
+/** copy-caption-v31: the Helios line is code-written; parseCopyReport with no seed uses ''. */
+const READ = heliosLine('text_on_screen', '');
 
 const goodInput = {
   hook_drafts: ['a', 'b', 'c'],
@@ -414,7 +417,6 @@ const goodInput = {
   tension: 'A deputy chased plates and a judge threw the case out.',
   on_screen_copies: [screen, otherScreen],
   caption: 'First line that fits the fold.\n\nMore detail, per TechCrunch.',
-  builder_read: READ,
   call_to_action: 'Send this to the person who owns your AI pilot.',
   hashtags: ['#AI', 'enterprise', '#MLOps'],
   sources: [{ name: 'TechCrunch', url: 'https://techcrunch.com/a' }],

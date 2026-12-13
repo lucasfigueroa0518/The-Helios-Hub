@@ -9,8 +9,6 @@
  * for a fresh draft). The stages are the live ones (createScriptCaptionStages);
  * the scripts keep their own Writer → Editor and fresh-draft loops.
  */
-import type { ClosingsLog } from '@/lib/social/captions/closings-store';
-import { memoryClosings } from '@/lib/social/captions/closings-store';
 import type { FactCheckResult } from '@/lib/social/factcheck/factcheck';
 import type { JevAsk } from '@/lib/social/jev/client';
 import type { MessagesCreate } from '@/lib/social/reporter/reporter';
@@ -52,11 +50,9 @@ export async function captionAndCheck(stages: CaptionCheckStages, edited: Draft,
 
 /**
  * The live captioner, Fact-checker and mechanical stages for a script, with
- * every captioner and Fact-checker result kept for the script's report. The
- * closings log defaults to one in memory, so a dev run never writes the shared
- * log or moves the live build-line ceiling.
+ * every captioner and Fact-checker result kept for the script's report.
  */
-export function createScriptCaptionStages(deps: { create: MessagesCreate; jev: JevAsk; closings?: ClosingsLog }): {
+export function createScriptCaptionStages(deps: { create: MessagesCreate; jev?: JevAsk }): {
   stages: CaptionCheckStages;
   captioner: CaptionerRun[];
   factCheck: FactCheckResult[];
@@ -67,7 +63,7 @@ export function createScriptCaptionStages(deps: { create: MessagesCreate; jev: J
     captioner,
     factCheck,
     stages: {
-      caption: createCaptionerStage({ create: deps.create, jev: deps.jev, closings: deps.closings ?? memoryClosings(), onResult: (_id, r) => captioner.push(r) }),
+      caption: createCaptionerStage({ create: deps.create, onResult: (_id, r) => captioner.push(r) }),
       factCheck: createFactCheckStage({ create: deps.create, onResult: (_id, r) => factCheck.push(r) }),
       mechanical: createMechanicalStage(),
     },

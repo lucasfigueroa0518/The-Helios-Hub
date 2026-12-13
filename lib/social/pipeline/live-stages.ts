@@ -3,12 +3,12 @@
  * its offline test use the same assembly (checkpoint run, Tommy
  * 2026-10-06):
  *
- *   selection (Jev) → Reporter → Writer → Editor → captioner (Jev build
- *   fit + Claude) → Fact-checker → mechanical (text fixes + checks, M7) →
+ *   selection (Jev) → Reporter → Writer → Editor → captioner (Claude;
+ *   code-written Helios line) → Fact-checker → mechanical (text fixes + checks, M7) →
  *   design (basic photos with the
  *   stock vision check, photo credit check, render-fit and dropped-text checks)
  *
- * Every client is injected (Claude `create`, Jev, the caption closings log,
+ * Every client is injected (Claude `create`, Jev,
  * page reader, HTTP, the fit check), so tests pass fakes and nothing here reaches a live service
  * by itself.
  *
@@ -24,7 +24,6 @@ import { createSizeProbe } from '@/lib/social/photos/size';
 import { priceAnthropicMessages, type MessageUsageLike } from '@/lib/anthropic-pricing';
 import type { PhotoBank } from '@/lib/media-library/bank';
 import type { JevAsk } from '@/lib/social/jev/client';
-import type { ClosingsLog } from '@/lib/social/captions/closings-store';
 import type { PhotoDeps } from '@/lib/social/photos/find';
 import type { UsedPhotoLog } from '@/lib/social/photos/used-photos';
 import { createTagSheet } from '@/lib/social/photos/tag-sheet';
@@ -111,8 +110,6 @@ export type LiveStagesDeps = {
   score: PipelineStages['score'];
   create: MessagesCreate;
   jev: JevAsk;
-  /** The carousel caption closings (closingsLog(query, 'carousel')): recent closings for the captioner and the build-line ceiling. */
-  closings: ClosingsLog;
   budget: RunBudget;
   readPage: (url: string) => Promise<PageRead>;
   isWellKnown: IsWellKnown;
@@ -180,7 +177,7 @@ export function createLiveStages(deps: LiveStagesDeps): { stages: PipelineStages
   const create = deps.budget.guard(deps.create);
   let reporterRuns = 0;
 
-  const caption = createCaptionerStage({ create, jev: deps.jev, closings: deps.closings, onResult: (id, r) => log(id).captioner.push(r) });
+  const caption = createCaptionerStage({ create, onResult: (id, r) => log(id).captioner.push(r) });
   const factCheck = createFactCheckStage({ create, onResult: (id, r) => log(id).factCheck.push(r) });
   // The photo vision check on top stock candidates (Tommy, 2026-10-06), under the same budget guard.
   const vision = createVisionCheck({ create, http: deps.http });

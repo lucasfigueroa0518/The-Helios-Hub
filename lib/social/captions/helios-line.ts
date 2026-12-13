@@ -4,7 +4,7 @@
  * claims about how Helios relates to a story. A hash of (type, seed) picks one of BASES × VALUES[type],
  * so the same post always gets the same line and a re-render keeps it.
  */
-export type HeliosLineType = 'lfd' | 'field_notes' | 'ai_drama' | 'explainers';
+export type HeliosLineType = 'lfd' | 'field_notes' | 'ai_drama' | 'explainers' | 'carousels' | 'text_on_screen' | 'wild_card';
 
 /** `{value}` is filled from VALUES. Every value must read well in every base. */
 export const HELIOS_LINE_BASES: readonly string[] = [
@@ -23,6 +23,9 @@ export const HELIOS_LINE_VALUES: Readonly<Record<HeliosLineType, readonly string
   field_notes: ['AI tips you can try today', 'AI workflows worth stealing'],
   ai_drama: ['real stories from inside AI', 'stories about the people and fights shaping AI'],
   explainers: ['AI explained in plain words', 'AI ideas made simple'],
+  carousels: ['AI breakdowns you can save', 'AI ideas told one slide at a time'],
+  text_on_screen: ['quick AI takes', 'AI news in a few seconds'],
+  wild_card: ['AI surprises worth a look', 'fun corners of AI'],
 };
 
 /** FNV-1a: small, stable across runtimes, good enough to spread seeds over a few combos. */

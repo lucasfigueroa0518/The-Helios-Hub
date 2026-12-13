@@ -19,7 +19,7 @@ import type { CallStats, PoolCard } from '@/lib/wild-card/ideator/types';
 import { resolveImagePath, SpendCapError, type MessagesCreate, type ReadImage, type SpendTally } from '@/lib/wild-card/trend/llm';
 
 import { makeAssets } from './assets';
-import { writeCaption } from './caption';
+import { withHeliosLine, writeCaption } from './caption';
 import { composePost } from './composer';
 import type { PictureDeps } from './images';
 import { MAX_FIX_PASSES, type CheckGroup, type ComposerResult, type FixOrder, type MadeAsset, type Post, type RenderIssue, type Review, type Words } from './post-types';
@@ -179,7 +179,8 @@ export async function makePost(o: MakePostOptions): Promise<Post> {
       words,
       assets,
       composed,
-      caption,
+      // The Helios line is appended here, after every fix pass, so the reviewer and fixes never touch it.
+      caption: withHeliosLine(caption, postId),
       review,
       firstReview,
       flags: [...passFlags, ...postFlags(review, composed.issues, assets)],

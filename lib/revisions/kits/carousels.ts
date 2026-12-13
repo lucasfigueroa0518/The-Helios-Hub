@@ -99,7 +99,7 @@ export type CarouselsKitDeps = {
   /** The Editor with the person's request riding along: new words for slide `slide` (1 = the chosen cover). */
   rewrite: (input: { brief: unknown; draft: unknown; slide: number; instruction: string }, m: Metered) => Promise<{ headline?: string; body?: string } | { error: string }>;
   /** The captioner with the person's request riding along: the caption as the pipeline finishes it. */
-  rewriteCaption: (input: { brief: unknown; draft: unknown; instruction: string }, m: Metered) => Promise<{ caption: string } | { error: string }>;
+  rewriteCaption: (input: { brief: unknown; draft: unknown; instruction: string; seed: string }, m: Metered) => Promise<{ caption: string } | { error: string }>;
   /** One custom slide design (HTML). Charges the meter. */
   design: (input: DesignInput, m: Metered) => Promise<{ html: string; note?: string }>;
   /** The idea pool: the newest run's shortlist and the person's seeds (free). */
@@ -698,7 +698,7 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
         if (!row?.brief || !rec.draft) return failed('This carousel has no saved brief and draft, so its writer cannot run.');
         if (t.element === 'caption') {
           if (t.path && t.path !== 'caption') return bad(`The captioner writes the caption; set ${t.path} with the exact words instead.`);
-          const r = await deps.rewriteCaption({ brief: row.brief, draft: rec.draft, instruction: personRequestLine('the Instagram caption', i.brief) }, m);
+          const r = await deps.rewriteCaption({ brief: row.brief, draft: rec.draft, instruction: personRequestLine('the Instagram caption', i.brief), seed: row.story_id ?? row.id }, m);
           m.check();
           if ('error' in r) return failed(`The captioner could not write it (${r.error}).`, m.spent);
           return { patch: [{ path: 'caption', value: r.caption }] };

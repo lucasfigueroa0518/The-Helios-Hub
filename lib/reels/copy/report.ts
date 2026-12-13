@@ -5,7 +5,7 @@ import {
   textArtifacts,
 } from '@/lib/reels/copy/clean-text';
 import type { BucketId } from '@/lib/reels/scoring/decide';
-import { HELIOS_NAME } from '@/lib/social/captions/helios-context';
+import { heliosLine } from '@/lib/social/captions/helios-line';
 
 /**
  * The writer's tool, and the checks code runs on what comes back. Checks are
@@ -90,12 +90,7 @@ export const REPORT_COPY_TOOL = {
       caption: {
         type: 'string',
         description:
-          'The final caption body, ending where the bucket structure ends. Leave out the call to action, the Helios line, and the hashtags. They are posted from their own fields after the caption, in that order, so writing them here posts them twice. This one caption pays out every on-screen copy. Short paragraphs, with a real blank line between them. A caption that is one block is a failed report. The caption, the call to action, the Helios line, and the hashtags together must stay within 2,200 characters.',
-      },
-      builder_read: {
-        type: 'string',
-        description:
-          'The Helios line, also called the builder\'s read. It ends the post, after the call to action and before the hashtags, and is not part of the caption field. One or two sentences: a builder\'s take on what this story changes for someone running marketing, sales, or ops at a business like the ones in the Helios context. It names Helios once.',
+          'The final caption body, ending where the bucket structure ends. Leave out the call to action, any line about Helios or this page, and the hashtags. Code posts the call to action, then a Helios line it writes itself, then the hashtags after the caption, so writing them here posts them twice. This one caption pays out every on-screen copy. Short paragraphs, with a real blank line between them. A caption that is one block is a failed report. The caption, the call to action, and the hashtags together must stay within 2,000 characters, leaving room for the Helios line code adds.',
       },
       call_to_action: {
         type: 'string',
@@ -135,7 +130,6 @@ export const REPORT_COPY_TOOL = {
       'tension',
       'on_screen_copies',
       'caption',
-      'builder_read',
       'call_to_action',
       'outcome_note',
       'hashtags',
@@ -149,7 +143,7 @@ export type CopyCall = {
   onScreenCopies: string[];
   viewerStake: string;
   caption: string;
-  /** v28. The Helios line, the one place Helios is named. v29 posts it last, after the call to action; it is not in `caption`. */
+  /** The Helios line, code-written by heliosLine('text_on_screen'); posted after the call to action, never in `caption`. */
   builderRead: string;
   callToAction: string;
   hashtags: string[];
@@ -213,25 +207,8 @@ export function isTextArtifactError(error: string | null | undefined): boolean {
   return typeof error === 'string' && error.startsWith(TEXT_ARTIFACT_ERROR);
 }
 
-/** v28. The prefix that marks a report failed for its builder's read, so the call can be retried. */
-export const BUILDER_READ_ERROR = 'report_copy builder_read';
-
-export function isBuilderReadError(error: string | null | undefined): boolean {
-  return typeof error === 'string' && error.startsWith(BUILDER_READ_ERROR);
-}
-
 function squash(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
-}
-
-/**
- * v29. The Helios line names Helios. It posts last, after the call to action,
- * and the call to action never names Helios, so there is no exemption.
- */
-function checkBuilderRead(read: string): void {
-  if (!HELIOS_NAME.test(read)) {
-    throw new CopyReportError(`${BUILDER_READ_ERROR} does not name Helios. Name Helios once, lightly, in the Helios line.`);
-  }
 }
 
 /**
@@ -293,11 +270,15 @@ function onScreenCopies(value: unknown): string[] {
   return copies;
 }
 
-export function parseCopyReport(input: unknown): CopyCall {
+/**
+ * `heliosSeed` must be stable for the post (its post idea id): the Helios line is code-written
+ * (heliosLine('text_on_screen', seed); planning/Caption Voice/PLAN.md), never by the model.
+ */
+export function parseCopyReport(input: unknown, heliosSeed = ''): CopyCall {
   if (!input || typeof input !== 'object') throw new CopyReportError('report_copy input is not an object.');
   const record = input as Record<string, unknown>;
   const callToAction = text(record, 'call_to_action', true);
-  const builderRead = text(record, 'builder_read', true);
+  const builderRead = heliosLine('text_on_screen', heliosSeed);
   const written = captionWithBreaks(stripCaptionTail(text(record, 'caption', true), callToAction, 2));
   const call: CopyCall = {
     onScreenCopies: onScreenCopies(record.on_screen_copies),
@@ -323,7 +304,6 @@ export function parseCopyReport(input: unknown): CopyCall {
   if (leftovers.length > 0) {
     throw new CopyReportError(`${TEXT_ARTIFACT_ERROR} ${leftovers.join('; ')}.`);
   }
-  checkBuilderRead(call.builderRead);
   return call;
 }
 
