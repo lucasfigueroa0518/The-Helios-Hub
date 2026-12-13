@@ -127,10 +127,10 @@ function fieldsOfRound(r: SetRecipe, rd: Round): FieldDef[] {
         return null;
       }, { ...(facts ? { facts: true } : {}), limit });
     out.push(
-      words('line', d.line, true, 'the effort line: at most 10 words, 70 characters; setting it makes the payoff the effort line'),
+      words('line', d.line, true, `the effort line: at most 10 words, 70 characters; setting it makes the payoff the effort line. ${GAME_ONLY}`),
       words('proof', d.proof, true, 'at most 60 characters; names where the image came from'),
     );
-    if (d.payoff === 'prompt' || d.prompt) out.push(words('prompt', d.prompt, true, 'the prompt that made the image, at most 25 words'));
+    if (d.payoff === 'prompt' || d.prompt) out.push(words('prompt', d.prompt, true, `the prompt that made the image, at most 25 words. ${GAME_ONLY}`));
     out.push(words('cta', d.cta, false, 'the call to action; only the last reveal shows one'));
     out.push(field(`${p}/payoff`, 'enum', d.payoff, v.id, 'words', (rr, val) => {
       const s = asText(val) as RoaRevealData['payoff'] | null;
@@ -142,10 +142,17 @@ function fieldsOfRound(r: SetRecipe, rd: Round): FieldDef[] {
       if (!s || !['effort', 'prompt', 'camera', 'origin'].includes(s)) return 'effort, prompt, camera or origin';
       replaceCopy(rr, cur, { ...dd, payoff: s } as FrameData);
       return null;
-    }, { options: ['effort', 'prompt', 'camera', 'origin'] }));
+    }, { options: ['effort', 'prompt', 'camera', 'origin'], limit: GAME_ONLY }));
   }
   return lockSent(out, q, v);
 }
+
+/**
+ * The Story's reveal draws only the verdict and the proof (lib/stories/roa/render/RoaSlide.tsx, Lucas 2026-12-01):
+ * the payoff, effort line and prompt show only in the web game's reveal. Said on each field, so a request about
+ * text on the Story's reveal is never answered by changing text no one sees there (live 2026-12-13).
+ */
+const GAME_ONLY = 'Not drawn on the Story (its reveal shows only the verdict and the proof); only the web game’s reveal shows it.';
 
 function elementsOf(r: SetRecipe): ElementDef[] {
   const els: ElementDef[] = [];
@@ -155,7 +162,7 @@ function elementsOf(r: SetRecipe): ElementDef[] {
     for (const f of [rd.question, rd.reveal]) {
       if (!f) continue;
       const own = fields.filter((d) => d.element === f.id);
-      els.push({ id: f.id, kind: f.role, label: `Frame ${f.seq}: round ${rd.n} ${f.role === 'roa_question' ? 'question (the image alone)' : `reveal (${truth}, ${revealData(f).payoff} payoff)`}${overlayOf(f.copy) ? ', with a custom design layer' : ''}`, fields: own });
+      els.push({ id: f.id, kind: f.role, label: `Frame ${f.seq}: round ${rd.n} ${f.role === 'roa_question' ? 'question (the image alone)' : `reveal (${truth}; on the Story: the verdict and the proof only)`}${overlayOf(f.copy) ? ', with a custom design layer' : ''}`, fields: own });
     }
   }
   return els;

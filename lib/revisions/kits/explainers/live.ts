@@ -11,6 +11,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -249,8 +250,14 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
           if (r.status === 0) return [out];
         }
       }
-      const p = sheet ?? video;
-      return p ? [await signArtifact(p.path)] : [];
+      if (sheet) return [await signArtifact(sheet.path)];
+      if (!video) return [];
+      // No contact sheet: a still from the video, never the video itself (live 2026-12-13: the agent was handed the
+      // .mp4's link as a picture and the whole revision failed).
+      const url = await signArtifact(video.path);
+      const out = path.join(os.tmpdir(), `explainer-still-${randomUUID()}.png`);
+      const r = exec('ffmpeg', ['-v', 'error', '-y', '-ss', ((atMs ?? 1000) / 1000).toFixed(3), '-i', url, '-frames:v', '1', out], os.tmpdir());
+      return r.status === 0 && fs.existsSync(out) ? [out] : [];
     },
 
     unscheduleJob: (d, jobId) => liveExplainersDeps.unscheduleJob(d, jobId),

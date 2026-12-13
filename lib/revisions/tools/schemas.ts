@@ -170,7 +170,7 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
     ),
   },
   report: {
-    description: 'Finish the message: one entry per change made, in plain words, with the error it fixed, the pipeline stage tag and the tools used.',
+    description: 'Finish the message: one entry per change made, in plain words, with the error it fixed, the pipeline stage tag and the tools used. Only changes actually made go in changes; anything asked for that was not changed goes in notDone.',
     input_schema: obj(
       {
         changes: {
@@ -184,6 +184,11 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
             },
             ['what', 'errorCategory', 'stageTag', 'tools'],
           ),
+        },
+        notDone: {
+          type: 'array',
+          description: 'Each thing the person asked for that was not changed, in one plain sentence saying what and why (e.g. "Frame 3 keeps its photo: the pool has no real image to swap in").',
+          items: { type: 'string' },
         },
       },
       ['changes'],

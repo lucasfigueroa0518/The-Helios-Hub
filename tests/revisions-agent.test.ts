@@ -450,6 +450,33 @@ test('look missing twice: one more round, then only report is allowed', async ()
   });
 });
 
+test('view never hands the model a video as a picture (live 2026-12-13: an Explainer with no contact sheet failed)', async () => {
+  const f = fakeKit();
+  f.kit.view = async () => ['https://example.test/jobs/j/video.mp4?token=x', 'https://example.test/s0.png?token=y'];
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('view')], [tu('report', { changes: [] })]]);
+    await run(q, itemId, s.client);
+    const shown = JSON.stringify(resultsOf(s.agentReqs[1]!));
+    assert.doesNotMatch(shown, /video\.mp4/);
+    assert.match(shown, /s0\.png/);
+  });
+});
+
+test('what was asked and not changed goes in notDone: a miss in the note, never a change row (live 2026-12-13)', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([
+      [tu('set', { path: 'slides/0/headline', value: 'A' })],
+      [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+      [tu('report', { changes: [{ what: 'Headline shortened', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }], notDone: ['Slide 2 keeps its photo: no other photo fits.'] })],
+    ]);
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied');
+    assert.match(row.note ?? '', /Changed: Headline shortened\. Still not as asked: Slide 2 keeps its photo: no other photo fits\./);
+    assert.equal((await listForItem(q, itemId)).filter((x) => x.kind === 'change').length, 1, 'only the change made is a change row');
+  });
+});
+
 test('the worker runs a kit type\'s message through the agent, and fails plainly without an agent client', async () => {
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {
