@@ -1,6 +1,6 @@
 import { costOfPosts } from '@/lib/social-hub/cost';
 import { mean, metricSpec, postMetric } from '@/lib/social-hub/metrics';
-import { addDays, dateTimeLabel, inRange } from '@/lib/social-hub/time';
+import { addDays, dateTimeLabel, inRange, nyDateOf } from '@/lib/social-hub/time';
 import { isStoryVertical } from '@/lib/social-hub/story-types';
 import { VERTICALS, verticalInfo } from '@/lib/social-hub/verticals';
 import { needsPerson } from '@/lib/social-hub/views/state';
@@ -59,6 +59,16 @@ export function timeLeft(post: HubPost, now: Date): string | null {
 
 export function todayPosts(posts: readonly HubPost[], today: string): HubPost[] {
   return posts.filter((p) => p.nyDate === today && p.status !== 'ready').sort(bySoonest);
+}
+
+/** Hub home: today's and tomorrow's slots (New York days), soonest first, no limit. Approvals after tomorrow stay off. */
+export function homeSlots(posts: readonly HubPost[], now: Date): { today: string; tomorrow: string; posts: HubPost[] } {
+  const today = nyDateOf(now) ?? '';
+  const tomorrow = today ? addDays(today, 1) : '';
+  const list = today
+    ? posts.filter((p) => (p.nyDate === today || p.nyDate === tomorrow) && (p.status !== 'ready' || needsPerson(p, now))).sort(bySoonest)
+    : [];
+  return { today, tomorrow, posts: list };
 }
 
 export function onDeck(posts: readonly HubPost[]): HubPost[] {

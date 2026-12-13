@@ -1,6 +1,6 @@
 import { BoardFace } from '@/components/ui/BoardFace';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { Badge, TypeMark } from '@/components/ui';
 import { Ghost, type HxMedia } from '@/components/ui/media-base';
@@ -62,15 +62,14 @@ function BoardThumb({ board }: { board: HomeBoard }) {
 
 const DEFAULT_ACCENT = 'var(--hx-color-orange)';
 
-export function HubHome({ data, social }: { data: HomePayload; social?: SocialHome }) {
+export function HubHome({ data, social, site }: { data: HomePayload; social?: SocialHome; site?: ReactNode }) {
   const boardsStatus = homeSectionStatus(data.boards.length, data.unavailable?.boards === true);
   const dashboardsStatus = homeSectionStatus(data.projects.length, data.unavailable?.projects === true);
   const stats = data.outreachStats;
   const outreachStatus = homeSectionStatus((stats?.liveCampaignsCount ?? 0) + (stats?.totalSent ?? 0), data.unavailable?.campaigns === true);
-  const approvals = social?.approvals;
+  const content = social?.content;
   const performance = social?.performance;
-  const today = social?.today;
-  const hasAside = Boolean(performance || today);
+  const hasAside = Boolean(performance);
 
   let sideNote: ReactNode = null;
   if (social?.unavailable) sideNote = <p className="hub-home__empty">{SOCIAL_UNAVAILABLE}</p>;
@@ -84,24 +83,28 @@ export function HubHome({ data, social }: { data: HomePayload; social?: SocialHo
         </header>
         {sideNote}
 
-        {approvals ? (
+        {content ? (
           <section className="hub-home__section">
-            <Head title="Needs your approval" href="/social" action={approvals.total > 0 ? `Open Content · ${approvals.total}` : 'Open Content'} />
-            {approvals.items.length === 0 ? (
-              <p className="hub-home__empty">Nothing waiting on you</p>
+            <Head title="Content" href="/social" action={content.needs > 0 ? `Open Content · ${content.needs} need you` : 'Open Content'} />
+            {content.items.length === 0 ? (
+              <p className="hub-home__empty">Nothing scheduled today or tomorrow</p>
             ) : (
               <ul className="hub-home__wall">
-                {approvals.items.map((p) => (
-                  <li key={p.id}>
-                    <Link href={p.href} className="hub-home-cover">
-                      <span className={`hub-home-cover__media${p.feed ? ' is-feed' : ''}`}>
-                        <Cover media={p.media} title={p.title} />
-                        <span className="hub-home-cover__badge"><Badge state="needs">Needs you</Badge></span>
-                      </span>
-                      <span className="hub-home-cover__title">{p.title}</span>
-                      <span className="hub-home-cover__meta"><TypeMark type={p.vertical} label={p.typeLabel} />{p.when ? <span> · {p.when}</span> : null}</span>
-                    </Link>
-                  </li>
+                <li className="hub-home__split is-first">Today<span className="hx-muted"> · {content.today}</span></li>
+                {content.items.map((p, i) => (
+                  <Fragment key={p.id}>
+                    {p.tomorrow && !content.items[i - 1]?.tomorrow ? <li className="hub-home__split">Tomorrow<span className="hx-muted"> · {content.tomorrow}</span></li> : null}
+                    <li>
+                      <Link href={p.href} className="hub-home-cover">
+                        <span className={`hub-home-cover__media${p.feed ? ' is-feed' : ''}`}>
+                          <Cover media={p.media} title={p.title} />
+                        </span>
+                        <span className="hub-home-cover__title">{p.title}</span>
+                        <span className="hub-home-cover__meta"><TypeMark type={p.vertical} label={p.typeLabel} />{p.time ? <span> · <b className="hx-num">{p.time}</b></span> : null}</span>
+                        <Badge state={p.state}>{p.stateLabel}</Badge>
+                      </Link>
+                    </li>
+                  </Fragment>
                 ))}
               </ul>
             )}
@@ -153,6 +156,7 @@ export function HubHome({ data, social }: { data: HomePayload; social?: SocialHo
                 </div>
               ))}
             </div>
+            {site}
             {performance.top.length === 0 ? (
               <p className="hub-home__empty">No posts in the last 7 days</p>
             ) : (
@@ -167,22 +171,6 @@ export function HubHome({ data, social }: { data: HomePayload; social?: SocialHo
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-        ) : null}
-
-        {today ? (
-          <section>
-            <Head title="Today" href="/social/calendar" action="Calendar" />
-            {today.length === 0 ? <p className="hub-home__empty">Nothing posts today</p> : (
-              <ol className="hub-home__today">
-                {today.map((t) => (
-                  <li key={t.id} className={t.next ? 'is-next' : t.done ? 'is-done' : undefined}>
-                    {t.next ? <span className="hx-pulse" aria-hidden="true" /> : <i aria-hidden="true" />}
-                    <Link href={t.href}><b className="hx-num">{t.next ? `Up next ${t.time}` : t.time}</b> · {t.typeLabel}</Link>
-                  </li>
-                ))}
-              </ol>
             )}
           </section>
         ) : null}

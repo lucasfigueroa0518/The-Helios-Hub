@@ -64,6 +64,7 @@ app/social/(hub)/hub-ops-hx.css
 app/hub-shell.css
 components/hub-shell/HubSidebar.tsx
 components/hub-shell/icons.tsx
+components/hub-home/HomeSiteStats.tsx
 components/hub-home/HubHome.tsx
 components/hub-home/WelcomeClock.tsx
 components/hub-home/home.css

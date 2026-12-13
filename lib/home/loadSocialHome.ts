@@ -1,14 +1,16 @@
 import 'server-only';
 
+import type { BadgeState } from '@/components/ui/parts';
 import { fromHubMedia, type HxMedia } from '@/components/ui/media-base';
 import { SOCIAL_HUB_FLAGS } from '@/lib/social-hub/flags';
-import { needsApproval, timeLeft, todayPosts } from '@/lib/social-hub/house';
+import { homeSlots } from '@/lib/social-hub/house';
 import { HUB_BASE } from '@/lib/social-hub/links';
 import { postHref } from '@/lib/social-hub/ids';
 import { formatMetric, metricValue } from '@/lib/social-hub/metrics';
-import { nyDateOf, timeLabel } from '@/lib/social-hub/time';
+import { timeLabel } from '@/lib/social-hub/time';
 import type { HubPost, Vertical } from '@/lib/social-hub/types';
 import { verticalInfo } from '@/lib/social-hub/verticals';
+import { needsPerson } from '@/lib/social-hub/views/state';
 import { analyticsTablePosts, overviewKpis, parseQuery } from '@/lib/social-hub/views/analytics';
 import { loadHubDataset } from '@/lib/social-hub/views/cached-dataset';
 import { signVisibleStoryFrames } from '@/lib/social-hub/views/story-frames';
@@ -17,18 +19,29 @@ export type HomePost = { id: string; href: string; title: string; vertical: Vert
 
 /** What Home shows from the Social Hub (migration 8, "The wall"). Small and serialisable. */
 export type SocialHome = {
-  approvals: { total: number; items: Array<HomePost & { when: string | null }> } | null;
+  /** Today's and tomorrow's slots (Q1-Q4, mockup hub-home-today-tomorrow); `needs` counts only these. */
+  content: { needs: number; today: string; tomorrow: string; items: Array<HomePost & { time: string; state: BadgeState; stateLabel: string; tomorrow: boolean }> } | null;
   performance: {
     kpis: Array<{ label: string; value: string; delta: string; up: boolean }>;
     top: Array<HomePost & { views: string }>;
   } | null;
-  today: Array<{ id: string; href: string; time: string; title: string; typeLabel: string; done: boolean; next: boolean }> | null;
   unavailable: boolean;
 };
 
-export const HOME_APPROVALS_SHOWN = 8;
 const HOME_TOP_POSTS = 3;
-const HOME_TODAY_SHOWN = 6;
+
+function slotState(p: HubPost, now: Date): { state: BadgeState; stateLabel: string } {
+  if (needsPerson(p, now)) return { state: 'needs', stateLabel: 'Needs you' };
+  if (p.status === 'generating') return { state: 'making', stateLabel: 'Making' };
+  if (p.status === 'published') return { state: 'published', stateLabel: 'Posted' };
+  if (p.status === 'failed') return { state: 'failed', stateLabel: 'Failed' };
+  return { state: 'scheduled', stateLabel: 'Scheduled' };
+}
+
+function shortDay(nyDate: string): string {
+  const [y, m, d] = nyDate.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d!, 12)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
 
 function delta(value: number | null, previous: number | null): { text: string; up: boolean } {
   if (value == null || previous == null || previous === 0) return { text: '—', up: true };
@@ -51,7 +64,7 @@ function homePost(p: HubPost): HomePost {
 export async function loadSocialHome(now: Date): Promise<SocialHome> {
   const showApprovals = SOCIAL_HUB_FLAGS.views.house;
   const showPerformance = SOCIAL_HUB_FLAGS.views.analytics;
-  const empty: SocialHome = { approvals: null, performance: null, today: null, unavailable: false };
+  const empty: SocialHome = { content: null, performance: null, unavailable: false };
   if (!showApprovals && !showPerformance) return empty;
   let dataset;
   try {
@@ -61,19 +74,24 @@ export async function loadSocialHome(now: Date): Promise<SocialHome> {
   }
   const all = dataset.posts;
 
-  const waiting = showApprovals ? needsApproval(all, now) : [];
+  const slots = showApprovals ? homeSlots(all, now) : null;
   const q = parseQuery({ range: '7d' }, null, now);
   const overview = showPerformance ? overviewKpis(all, q, null) : null;
   const top = overview ? analyticsTablePosts(overview.posts, q, HOME_TOP_POSTS).items : [];
 
   // Only the covers on screen get signed story frames, as the Social Hub does.
-  const shown = new Set([...waiting.slice(0, HOME_APPROVALS_SHOWN), ...top].map((p) => p.id));
+  const shown = new Set([...(slots?.posts ?? []), ...top].map((p) => p.id));
   const signed = await signVisibleStoryFrames(dataset, shown).catch(() => dataset);
   const byId = new Map(signed.posts.map((p) => [p.id, p]));
   const fresh = (p: HubPost) => byId.get(p.id) ?? p;
 
-  const approvals: SocialHome['approvals'] = showApprovals
-    ? { total: waiting.length, items: waiting.slice(0, HOME_APPROVALS_SHOWN).map((p) => ({ ...homePost(fresh(p)), when: timeLeft(p, now) })) }
+  const content: SocialHome['content'] = slots
+    ? {
+      needs: slots.posts.filter((p) => needsPerson(p, now)).length,
+      today: slots.today ? shortDay(slots.today) : '',
+      tomorrow: slots.tomorrow ? shortDay(slots.tomorrow) : '',
+      items: slots.posts.map((p) => ({ ...homePost(fresh(p)), time: timeLabel(p.postedAt ?? p.publishAt), ...slotState(p, now), tomorrow: p.nyDate === slots.tomorrow })),
+    }
     : null;
 
   const performance: SocialHome['performance'] = overview
@@ -88,19 +106,5 @@ export async function loadSocialHome(now: Date): Promise<SocialHome> {
     }
     : null;
 
-  let today: SocialHome['today'] = null;
-  if (showApprovals) {
-    const todayKey = nyDateOf(now);
-    const list = todayKey ? todayPosts(all, todayKey) : [];
-    let nextMarked = false;
-    today = list.slice(0, HOME_TODAY_SHOWN).map((p) => {
-      const at = p.postedAt ?? p.publishAt;
-      const done = p.status === 'published';
-      const next = !nextMarked && !done && p.status === 'scheduled' && !!p.publishAt && Date.parse(p.publishAt) > now.getTime();
-      if (next) nextMarked = true;
-      return { id: p.id, href: postHref(HUB_BASE, p.id), time: timeLabel(at), title: p.name, typeLabel: verticalInfo(p.vertical).label, done, next };
-    });
-  }
-
-  return { approvals, performance, today, unavailable: false };
+  return { content, performance, unavailable: false };
 }
