@@ -9,7 +9,7 @@ export function voiceTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'voice'>>
   const own = adapter.voice;
   if (!own) return undefined;
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'voice', a, post, 0),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'voice', a, post, 0, plan),
     async run(ctx, a) {
       if (a.speed != null && !Number.isFinite(Number(a.speed))) return bad('speed is a number.');
       if (a.pause_ms != null && (!Number.isFinite(Number(a.pause_ms)) || Number(a.pause_ms) < 0)) return bad('pause_ms is a time in milliseconds.');

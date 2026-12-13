@@ -113,10 +113,33 @@ test('voice re-records only the changed line, and render runs the chain downstre
   assert.deepEqual(rows.map((r) => r.storage_path), [OLD_VIDEO, fresh], 'the old pointer stays; a new one is added');
 });
 
+test('a scene is priced at its real cost: the job’s spend over its scenes; only a job with no spend uses the cap share (live 2026-12-13)', () => {
+  assert.equal(explainersSceneUsd(54, 23.3, 7), 3.33, 'a $23.30 Explainer of 7 scenes: $3.33 a scene, not $13.50');
+  assert.equal(explainersSceneUsd(8, 0, 3), 2, 'no recorded spend: a quarter of the cap');
+  assert.equal(explainersSceneUsd(null, null, 0), 2, 'nothing known: a quarter of the default cap');
+});
+
+test('one cost plan prices a scene once, however many of its fields it changes (live 2026-12-13: $81 for 3 scenes)', async () => {
+  const fx = await fixture();
+  const ctx = await ctxOf(fx);
+  const set = fx.kit.tools.set!;
+  const scene = set.estimateUsd({ path: 'scenes/02-gap/shows', value: 'x' }, ctx.post);
+  assert.ok(scene > 0);
+  const plan = {};
+  const steps = [
+    set.estimateUsd({ path: 'scenes/02-gap/shows', value: 'x' }, ctx.post, plan),
+    set.estimateUsd({ path: 'scenes/02-gap/shots', value: 'x' }, ctx.post, plan),
+    fx.kit.tools.arrange!.estimateUsd({ op: 'add', target: {}, to: 3 }, ctx.post, plan),
+  ];
+  assert.deepEqual(steps, [scene, 0, scene], 'the second field of a scene already rebuilt adds nothing; another scene still counts');
+  // Without a plan each step is still priced alone (the per-step check before a paid step runs).
+  assert.equal(set.estimateUsd({ path: 'scenes/02-gap/shots', value: 'x' }, ctx.post), scene);
+});
+
 test('a frame’s look rebuilds that frame only, at the scene rebuild’s cost', async () => {
   const fx = await fixture();
   const ctx = await ctxOf(fx);
-  assert.equal(fx.kit.tools.set!.estimateUsd({ path: 'scenes/02-gap/shows', value: 'x' }, ctx.post), 2, 'a quarter of the per-reel cap');
+  assert.equal(fx.kit.tools.set!.estimateUsd({ path: 'scenes/02-gap/shows', value: 'x' }, ctx.post), explainersSceneUsd(8, 2, 3), 'the job’s real $2 spend over its 3 scenes');
   const r = okOf(await fx.kit.tools.set!.run(ctx, { path: 'scenes/02-gap/shows', value: 'The critter opens the mailbox' }));
   await fx.kit.render(ctx, r.touched);
   assert.deepEqual(fx.rebuilt, ['02-gap']);
@@ -203,8 +226,8 @@ test('stale write: a reel changed after the agent read it is not overwritten (it
 test('M1: every change that leaves a scene to rebuild is priced per scene rebuilt (design, name, design_brief, add, split; a pin is refused)', async () => {
   const fx = await fixture();
   const ctx = await ctxOf(fx);
-  const scene = explainersSceneUsd(8); // the job's $8 cap × the rebuild share: what the render meter may charge a scene
-  assert.equal(scene, 2);
+  const scene = explainersSceneUsd(8, 2, 3); // the job's real $2 spend over its 3 scenes
+  assert.equal(scene, 0.67);
   const t = fx.kit.tools;
   // design on a code-built scene: its brief sends it to the scene builder at render.
   assert.equal(t.design!.estimateUsd({ target: { element: 'scene:01-opener' }, brief: 'a custom opener' }, ctx.post), scene);
@@ -229,14 +252,17 @@ test('M1: every change that leaves a scene to rebuild is priced per scene rebuil
   assert.deepEqual(fx.rebuilt, ['01-opener']);
 });
 
-test('M2: swap_item queues a whole new Explainer, so it is priced at one production and needs the $2 OK', async () => {
+test('M2: swap_item queues a whole new Explainer, priced at what making this one really cost', async () => {
   const fx = await fixture();
   const ctx = await ctxOf(fx);
   const est = fx.kit.tools.swap_item!.estimateUsd({ target: {}, topic: 'RAG' }, ctx.post);
-  assert.equal(est, explainersProductionUsd(null, 8));
-  assert.ok(est >= 8 && est > OK_LINE_USD, `priced ${est}`);
-  // The live per-reel cap a new render would get is read with the post.
-  const live = await fixture({ perReelCapUsd: 12 });
+  assert.equal(est, 2, 'the job’s real $2 spend, not its $8 cap (Tommy 2026-12-13: always the real cost)');
+  // Only a reel with no recorded spend falls back to the cap a new render runs under.
+  assert.equal(explainersProductionUsd(null, 8), 8);
+  assert.equal(explainersProductionUsd(12, 8, 0), 12);
+  assert.ok(explainersProductionUsd(null, 8) > OK_LINE_USD);
+  // A reel with no recorded spend: the live per-reel cap a new render would get, read with the post.
+  const live = await fixture({ perReelCapUsd: 12, spendUsd: 0 });
   const ctx2 = await ctxOf(live);
   assert.equal(live.kit.tools.swap_item!.estimateUsd({ target: {}, topic: 'RAG' }, ctx2.post), 12);
 });

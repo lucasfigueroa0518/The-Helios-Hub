@@ -11,6 +11,7 @@ import type {
   ArgsOf,
   Attachment,
   BrowsePool,
+  CostPlan,
   FieldKind,
   KitCtx,
   KitToolName,
@@ -82,7 +83,7 @@ export type FieldDef<R> = {
   /** The house rules this value sets aside (D16), read after `apply` on the changed recipe: kept by set and by patches. */
   asides?(r: R, value: unknown): SetAside[];
   /** The render-time cost a change to this field causes (a text on screen grade, an Explainers scene rebuild). */
-  knockOnUsd?(value: unknown, r: R): number;
+  knockOnUsd?(value: unknown, r: R, plan?: CostPlan): number;
 };
 
 export type ElementDef<R> = { id: string; kind: string; label: string; fields: FieldDef<R>[] };
@@ -193,6 +194,10 @@ export interface TypeAdapter<R> {
   factCheck: RevisionKit['factCheck'];
   typeChecks: RevisionKit['typeChecks'];
   unschedule: RevisionKit['unschedule'];
+  /** What one `factCheck` of this type really costs (RevisionKit.factCheckUsd). */
+  factCheckUsd?: number;
+  /** False when the type's swap never changes a checked fact (it starts a new post, or the item was checked when made). */
+  swapChecksFacts?: boolean;
 
   // The type's own structural tools (the shared layer validates the op vocabulary and min/max only).
   arrange?(ctx: KitCtx, r: R, args: ArgsOf<'arrange'>): Promise<Change<R> | ToolResult>;
@@ -205,7 +210,7 @@ export interface TypeAdapter<R> {
   engines?: Engines<R>;
   /** Photo URLs the finder must not reuse beyond those on the post (the 20-day published ledger). */
   heldPhotos?(ctx: KitCtx): Promise<ReadonlySet<string>>;
-  estimates?: Partial<{ [T in KitToolName]: (args: ArgsOf<T>, post: LoadedPost) => number }>;
+  estimates?: Partial<{ [T in KitToolName]: (args: ArgsOf<T>, post: LoadedPost, plan?: CostPlan) => number }>;
   /** Escape hatch: a whole tool replaced. Each use needs a one-line why next to it. */
   overrides?: Partial<RevisionKit['tools']>;
   /** Tools this type doesn't have even though a shared general engine exists (e.g. a type with no photos: `find`). */

@@ -335,7 +335,8 @@ export const joinCaption = (c: { text: string; hashtags: string[] }) => (c.hasht
 // ── The database side (the Explainers handle) ──────────────────────────────
 
 export type Pointer = { path: string; bytes: number | null; location: 'local' | 'bucket' };
-export type JobInfo = { id: string; topic_id: string; status: string; stage: string | null; opener: string | null; requested_at: string; spend_usd: number; spend_cap_usd: number; topic: string; source: string | null };
+/** `production_usd`: what making the reel really cost, its spend without the revision rebuilds recorded since (`revision:` events). */
+export type JobInfo = { id: string; topic_id: string; status: string; stage: string | null; opener: string | null; requested_at: string; spend_usd: number; spend_cap_usd: number; production_usd?: number; topic: string; source: string | null };
 export type Latest = { video: Pointer | null; sheet: Pointer | null; caption: string | null; storyboard: string | null };
 
 const POSTING_SQL = (j: string) =>
@@ -351,15 +352,16 @@ export const jobIdOf = (refs: ActionTarget) => (UUID.test(refs.jobId ?? '') ? re
 export async function readJob(db: Queryable, refs: ActionTarget): Promise<JobInfo | null> {
   const id = jobIdOf(refs);
   if (!id) return null;
-  const { rows } = await db.query<JobInfo & { spend_usd: string | number; spend_cap_usd: string | number }>(
+  const { rows } = await db.query<JobInfo & { spend_usd: string | number; spend_cap_usd: string | number; production_usd: string | number }>(
     `SELECT j.id::text AS id, j.topic_id::text AS topic_id, j.status, j.stage, j.opener, j.requested_at::text AS requested_at, j.spend_usd, j.spend_cap_usd,
+            j.spend_usd - coalesce((SELECT sum(e.usd) FROM explainers.cost_events e WHERE e.job_id = j.id AND e.component LIKE 'revision:%'), 0) AS production_usd,
             coalesce(t.title, '') AS topic, t.source_url AS source
        FROM explainers.jobs j LEFT JOIN explainers.topics t ON t.id = j.topic_id WHERE j.id = $1`,
     [id],
   );
   const r = rows[0];
   if (!r || (refs.topicId && refs.topicId !== r.topic_id)) return null;
-  return { ...r, spend_usd: Number(r.spend_usd), spend_cap_usd: Number(r.spend_cap_usd) };
+  return { ...r, spend_usd: Number(r.spend_usd), spend_cap_usd: Number(r.spend_cap_usd), production_usd: Number(r.production_usd) };
 }
 
 export async function latestOf(db: Queryable, jobId: string): Promise<Latest> {

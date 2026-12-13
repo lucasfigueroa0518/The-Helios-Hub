@@ -54,12 +54,22 @@ import type { DesignInput } from './carousels/design-live';
 // ── Constants ────────────────────────────────────────────────────────
 
 export const CAROUSELS_KIT_STAGE_TAGS = ['writer', 'editor', 'captioner', 'fact-check', 'photo', 'layout', 'canvas', 'design', 'render', 'selection'] as const;
-/** One Claude call held at the pipeline's per-call reserve (lib/social/pipeline/live-stages.ts CALL_RESERVE_USD). */
+/** One Claude call held at the pipeline's per-call reserve (lib/social/pipeline/live-stages.ts CALL_RESERVE_USD): a ceiling, not a price. */
 export const CALL_USD = 0.2;
 /** One photo-chain search for one slide (descriptions/carousels.ts CAROUSEL_PHOTO_SWAP_ESTIMATE_USD). */
 export const PHOTO_USD = 0.05;
-/** A swap starts one pinned carousel run under the run cap (lib/social/overnight/config.ts DEFAULT_RUN_CAP_USD). */
+/** A swap's run is held to the run cap (lib/social/overnight/config.ts DEFAULT_RUN_CAP_USD); it is priced at what runs really cost. */
 export const SWAP_USD = 2;
+
+/**
+ * What the paid steps really cost, from recorded runs (Tommy, 2026-12-13: "Always the real cost"): the median of
+ * finished manual runs (a swap is one), and the median per stage in `social.runs.cost_by_stage` (editor = a slide
+ * rewrite, captioner = a caption rewrite, design, fact-checker). Read with the post (`recordedCosts`, hourly); these
+ * are the medians measured 2026-12-13, used when the runs can't be read.
+ */
+export type RecordedCosts = { swap: number; write: number; caption: number; design: number; factCheck: number };
+export const RECORDED_FALLBACK: RecordedCosts = { swap: 0.79, write: 0.21, caption: 0.06, design: 0.07, factCheck: 0.04 };
+const RECORDED_TTL_MS = 60 * 60 * 1000;
 export const LIMITS = { cover: 90, headline: 45, headlineMin: 15, body: 140, slide: 168, quote: 140, caption: 2200 } as const;
 const MAX_SLIDES = 10;
 
@@ -111,6 +121,8 @@ export type CarouselsKitDeps = {
   /** Photos published in the last 20 days (CI-32). */
   ledger: (q: Query, now: Date) => Promise<Iterable<string>>;
   unschedule: (q: Query, postId: string) => Promise<{ ok: boolean; note: string }>;
+  /** Recorded medians (RecordedCosts); a figure it can't read is left out and RECORDED_FALLBACK's is used. */
+  recordedCosts?: (q: Query) => Promise<Partial<RecordedCosts>>;
   newId?: () => string;
 };
 
@@ -609,6 +621,16 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
   const rowOf = (ctx: KitCtx) => readRow(ctx.q, postIdOf(ctx.refs));
 
   const asides = (path: string, value: unknown, after: CarouselRecipe) => setAsides(mods, path, value, after);
+  let costs: RecordedCosts = { ...RECORDED_FALLBACK };
+  let costsAt = 0;
+  async function readCosts(q: Query) {
+    if (!deps.recordedCosts || Date.now() - costsAt < RECORDED_TTL_MS) return;
+    costsAt = Date.now();
+    const got = await deps.recordedCosts(q).catch(() => ({}) as Partial<RecordedCosts>);
+    const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+    costs = { ...RECORDED_FALLBACK, ...Object.fromEntries(Object.entries(got).filter(([, v]) => ok(v))) };
+  }
+  const isCaptionTarget = (t: { element?: string; path?: string } | undefined) => t?.element === 'caption' || (t?.path ?? '').startsWith('caption');
   const adapter: TypeAdapter<CarouselRecipe> = {
     vertical: 'carousels',
     label: 'Carousels',
@@ -619,6 +641,7 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
     async load(q, refs) {
       const row = await readRow(q, postIdOf(refs));
       if (!row) return null;
+      await readCosts(q);
       return { status: await statusOf(q, row), recipe: recipeOf(row), files: [...row.slide_objects] };
     },
 
@@ -778,12 +801,18 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
       },
     },
 
+    // Recorded costs. The fact check a write or a fact field causes is priced by the agent (factCheckUsd), once.
     estimates: {
-      write: () => CALL_USD * 2, // the writer call, then the fact check it triggers
+      write: (a) => (isCaptionTarget(a.target) ? costs.caption : costs.write),
       find: (a) => (a.url || a.attachment_id ? 0 : PHOTO_USD),
-      design: () => CALL_USD * 2,
-      swap_item: () => SWAP_USD,
+      design: () => costs.design,
+      swap_item: () => costs.swap,
     },
+    get factCheckUsd() {
+      return costs.factCheck;
+    },
+    // A swap starts a new post (the run checks its own facts); this one is not fact-checked.
+    swapChecksFacts: false,
 
     async factCheck(ctx, targets) {
       const row = await rowOf(ctx);

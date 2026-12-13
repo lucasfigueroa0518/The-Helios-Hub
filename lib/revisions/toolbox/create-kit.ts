@@ -11,7 +11,7 @@
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
 
-import { KIT_TOOLS, type KitCtx, type KitToolName, type LoadedPost, type RevisionKit, type ToolImpl, type ToolResult } from '../kit';
+import { KIT_TOOLS, type CostPlan, type KitCtx, type KitToolName, type LoadedPost, type RevisionKit, type ToolImpl, type ToolResult } from '../kit';
 
 import { viewOf } from './fields';
 import { notFor } from './results';
@@ -91,6 +91,10 @@ export function createKit<R>(adapter: TypeAdapter<R>, opts: ToolboxOptions = {})
     },
     view: (ctx, target, atMs) => adapter.view(ctx, target, atMs),
     unschedule: (q, refs) => adapter.unschedule(q, refs),
+    // Read each time: a type may learn its real price with the post (Carousels' recorded costs).
+    get factCheckUsd() {
+      return adapter.factCheckUsd;
+    },
   };
 }
 
@@ -115,14 +119,18 @@ export function lazyKit(vertical: RevisionKit['vertical'], label: string, stageT
     pending ??= build().then((k) => (real = k));
     return pending;
   };
-  type AnyTool = { estimateUsd(a: unknown, post: LoadedPost): number; run(ctx: KitCtx, a: unknown): Promise<ToolResult> };
+  type AnyTool = { estimateUsd(a: unknown, post: LoadedPost, plan?: CostPlan): number; run(ctx: KitCtx, a: unknown): Promise<ToolResult>; checksFacts?(a: unknown, post: LoadedPost): boolean };
   const tools: Record<string, AnyTool> = {};
   for (const name of shape.tools) {
     tools[name] = {
-      estimateUsd: (a, post) => {
+      estimateUsd: (a, post, plan) => {
         if (!real) throw new Error(`${label}: the kit is not built yet, so this step can't be priced (await kit.ready() first)`);
         const t = (real.tools as Record<string, AnyTool | undefined>)[name];
-        return t ? t.estimateUsd(a, post) : 0;
+        return t ? t.estimateUsd(a, post, plan) : 0;
+      },
+      checksFacts: (a, post) => {
+        const t = real ? (real.tools as Record<string, AnyTool | undefined>)[name] : undefined;
+        return t?.checksFacts ? t.checksFacts(a, post) : name === 'write' || name === 'swap_item';
       },
       run: async (ctx, a) => {
         const t = ((await get()).tools as Record<string, AnyTool | undefined>)[name];
@@ -149,5 +157,9 @@ export function lazyKit(vertical: RevisionKit['vertical'], label: string, stageT
     render: async (ctx, t) => (await get()).render(ctx, t),
     view: async (ctx, t, at) => (await get()).view(ctx, t, at),
     unschedule: async (q, refs) => (await get()).unschedule(q, refs),
+    // Read once built (the agent awaits ready() before pricing anything).
+    get factCheckUsd() {
+      return real?.factCheckUsd;
+    },
   };
 }

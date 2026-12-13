@@ -55,10 +55,14 @@ const STORY_LIST = 'stories';
 // ── Constants ────────────────────────────────────────────────────────
 
 export const LFD_KIT_STAGE_TAGS = ['pick', 'write', 'ground', 'photo', 'meme', 'cover', 'caption', 'design', 'render'] as const;
-/** A story rewrite: one news-writer call and its Haiku checks (descriptions/last-few-days.ts LFD_WORDING_ESTIMATE_USD). */
+/**
+ * A story rewrite: one news-writer call and its Haiku checks (descriptions/last-few-days.ts LFD_WORDING_ESTIMATE_USD,
+ * which already holds the fact checks before and after, so nothing more is added for them).
+ */
 export const WRITE_USD = 0.2;
-/** One photo rung run plus a builder story's harvest cap (LFD_PHOTO_SWAP_ESTIMATE_USD + BUILDER_HARVEST_CAP_USD). */
-export const PHOTO_USD = 0.25;
+/** One photo rung run (LFD_PHOTO_SWAP_ESTIMATE_USD); a builder story also harvests, up to BUILDER_HARVEST_CAP_USD. */
+export const PHOTO_USD = 0.1;
+export const BUILDER_HARVEST_USD = 0.15;
 /** The AI cover: the prompt writer, Jev's direction and one fal image (lib/lfd/cover LFD_COVER_WRITER_ESTIMATE_USD + FAL_COVER_IMAGE_USD), plus Jev. */
 export const COVER_USD = 0.06 + 0.1 + 0.01;
 /** One custom design call (carousels/design-live.ts DESIGN_ESTIMATE_USD) and the fact check it triggers. */
@@ -1017,12 +1021,22 @@ function lfdAdapter(deps: LfdKitDeps, mods: Mods): TypeAdapter<LfdRecipe> {
     },
 
     estimates: {
-      write: (a) => (isCaption(a.target) ? WRITE_USD : WRITE_USD + FACT_USD),
-      find: (a) => (a.url || a.attachment_id ? 0 : PHOTO_USD),
+      // WRITE_USD holds the fact checks; the agent adds the type's own check price once (factCheckUsd) for a step
+      // that can change a fact, so it is not added here too.
+      write: () => WRITE_USD,
+      // Only a builder story harvests on top of the photo rung.
+      find: (a, post) => {
+        if (a.url || a.attachment_id) return 0;
+        const rec = post.recipe as LfdRecipe;
+        const k = storyOf(rec, a.target);
+        return PHOTO_USD + (rec.stories?.[k]?.lane === 'builder' ? BUILDER_HARVEST_USD : 0);
+      },
       generate: () => COVER_USD,
       design: () => DESIGN_USD,
-      swap_item: () => WRITE_USD + PHOTO_USD + FACT_USD,
+      swap_item: () => WRITE_USD + PHOTO_USD,
     },
+    // The kit's own check after a step: one Haiku call per story, about a cent (FACT_USD is the generous hold).
+    factCheckUsd: 0.01,
     async factCheck(ctx, targets) {
       const row = await readRow(ctx.q, postIdOf(ctx.refs));
       if (!row) return { hard: ['This Last Few Days post could not be found.'], soft: [] };

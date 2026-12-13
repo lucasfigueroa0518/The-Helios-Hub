@@ -14,7 +14,7 @@ export function designTool<R>(adapter: TypeAdapter<R>, opts: ToolboxOptions): To
   const own = adapter.engines?.designer;
   const engine = own ?? generalDesigner(adapter, opts);
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'design', a, post, own ? 0 : DESIGN_ESTIMATE_USD),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'design', a, post, own ? 0 : DESIGN_ESTIMATE_USD, plan),
     async run(ctx, a) {
       const brief = briefOf(a.brief);
       if (!brief && needsBrief(adapter, 'design')) return bad('design needs a brief: what the part should show that its template has no setting for.');

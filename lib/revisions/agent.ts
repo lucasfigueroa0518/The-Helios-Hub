@@ -30,6 +30,7 @@ import {
   TOOL_NAMES,
   type Attachment,
   type CheckResult,
+  type CostPlan,
   type GuideSection,
   type KitCtx,
   type KitToolName,
@@ -60,6 +61,21 @@ export const LOOK_ESTIMATE_USD = 0.03;
 /** Added in `cost` for steps that usually change facts: a kit's fact check may run a small model check (metered via ctx.meter). */
 export const FACT_CHECK_ESTIMATE_USD = 0.02;
 const FACT_STEPS: readonly string[] = ['write', 'swap_item'];
+
+/**
+ * The fact check a step causes, at the type's real price: a step that can change a fact (the tool says, else write
+ * and swap_item) runs the kit's check once (kitTool), so it is priced once, outside the tool's own estimate.
+ */
+function factCheckOf(run: Pick<Run, 'kit' | 'ctx'>, tool: string, args: Record<string, unknown>): number {
+  const impl = run.kit.tools[tool as KitToolName] as { checksFacts?(a: unknown, p: LoadedPost): boolean } | undefined;
+  let checks: boolean;
+  try {
+    checks = impl?.checksFacts ? impl.checksFacts(args, run.ctx.post) : FACT_STEPS.includes(tool);
+  } catch {
+    checks = FACT_STEPS.includes(tool);
+  }
+  return checks ? (run.kit.factCheckUsd ?? FACT_CHECK_ESTIMATE_USD) : 0;
+}
 /**
  * S4: a step whose estimate throws can't be priced, so `cost` counts it at this ceiling instead of $0: the largest
  * thing one step can start, a whole production (AI Drama's per-reel cap, $10, lib/reel-ai-drama/settings.ts). Over
@@ -162,6 +178,7 @@ export const SHARED_INSTRUCTIONS = [
 export const LOOK_INSTRUCTION = [
   'You check a rendered social media post against a change a person asked for. You get the render images, what the person asked, and what the render should now show.',
   'Say whether the render shows the change as asked, judging only what is visible. List each thing that misses in one short plain sentence; an empty list when it matches.',
+  'Sound (music, voice, loudness, sound effects) cannot be seen in images: never list it as a miss. A change that is only about sound matches.',
   'Reply with a single JSON object and nothing else: {"matches": true|false, "misses": ["..."]}',
 ].join('\n');
 
@@ -226,13 +243,46 @@ export type AgentState = {
   spentUsd: number;
   factRollbacks: Record<string, number>;
   nudges: number;
+  /** What the estimate that paused for an OK pays for, one line per paid step (the box shows them with the OK). */
+  okLines?: OkLine[];
 };
+
+/** One paid step of an estimate, in the person's words: what it does and about what it costs. */
+export type OkLine = { what: string; usd: number };
+
+/** A tool's plain name, for a step the agent gave no words for. */
+const STEP_WORDS: Record<string, string> = {
+  set: 'Change a setting',
+  arrange: 'Rearrange the post',
+  time: 'Change the timing',
+  write: 'Rewrite words',
+  find: 'Find a photo or clip',
+  generate: 'Make a new picture or clip',
+  voice: 'Record the voice',
+  score: 'Music and sound',
+  design: 'Redesign',
+  swap_item: 'Swap in something new',
+  look: 'Check the result',
+};
+
+/** The paid steps of an estimate as the person reads them: steps with the same words add up; free steps are left out. */
+export function okLinesOf(steps: readonly { tool: string; what?: unknown; usd: number }[]): OkLine[] {
+  const by = new Map<string, number>();
+  for (const s of steps) {
+    if (!(s.usd > 0)) continue;
+    const what = (typeof s.what === 'string' && s.what.trim()) || STEP_WORDS[s.tool] || s.tool;
+    by.set(what, (by.get(what) ?? 0) + s.usd);
+  }
+  return [...by.entries()].map(([what, usd]) => ({ what, usd: round6(usd) }));
+}
 
 /** What a kit message keeps in its `plan` column: the run (for a resume) and the question's two choices (the box's buttons). */
 export type AgentPlan = {
   agent: { messages: Anthropic.MessageParam[]; state: AgentState };
   choices?: [string, string];
   ask?: { question: string; target: Target; choices: [string, string] };
+  /** What the estimate waiting for an OK pays for (the box lists them). */
+  okLines?: OkLine[];
 };
 
 function initState(row: RevisionRow): AgentState {
@@ -454,6 +504,20 @@ async function viewTool(run: Run, args: Record<string, unknown>): Promise<Out> {
   return { ok: true, summary: `${paths.length} image(s)`, content: [...imgs, { type: 'text', text: `${paths.length} image(s) of the current render.` }] };
 }
 
+/** A render image's frame: its file path without the query (a signed link) or the kit's `.rev<id>` version mark. */
+export const frameKey = (url: string): string => (url.split(/[?#]/)[0] ?? url).replace(/\.rev[A-Za-z0-9]+(?=\.[A-Za-z0-9]+$)/, '');
+
+/**
+ * The images `look` checks: every frame this message rendered, not only the last render's. A render redraws only
+ * the frames its changes touched, so a later render (frame 2's photo) must not hide an earlier one (frame 5's
+ * colour); a newer image of the same frame replaces the older one. In frame order.
+ */
+export function mergeRenderImages(had: readonly string[], fresh: readonly string[]): string[] {
+  const byFrame = new Map<string, string>();
+  for (const u of [...had, ...fresh]) byFrame.set(frameKey(u), u);
+  return [...byFrame.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, u]) => u);
+}
+
 async function renderTool(run: Run): Promise<Out> {
   const { state } = run;
   const seen = new Set<string>();
@@ -466,7 +530,7 @@ async function renderTool(run: Run): Promise<Out> {
   const out = await run.kit.render(run.ctx, touched);
   // Stored as the kit wrote them: the before/after view compares file names (versioned by the kit).
   state.afterFiles = out.files;
-  state.renderImages = out.images;
+  state.renderImages = mergeRenderImages(state.renderImages, out.images);
   state.pendingTouched = [];
   state.renderedAfterChange = true;
   state.lookAfterRender = false;
@@ -509,7 +573,7 @@ function parseLook(text: string): { matches: boolean; misses: string[] } {
 async function lookTool(run: Run, args: Record<string, unknown>): Promise<Out> {
   const { state } = run;
   if (!isStr(args.against)) return refuse('Say what the render should now show (against).');
-  if (!state.renderImages.length) return refuse('Render first: look compares the latest render.');
+  if (!state.renderImages.length) return refuse('Render first: look compares what this message rendered.');
   const imgs = await imageBlocks(run, state.renderImages);
   const res = await run.deps.client({
     model: AGENT_MODEL,
@@ -532,14 +596,15 @@ async function lookTool(run: Run, args: Record<string, unknown>): Promise<Out> {
 }
 
 /** A step's price, or `unknown` (with why) when its estimate throws: never counted as $0 (S4). */
-function estimateOf(run: Run, tool: string, args: unknown): { usd: number; unknown?: string } {
+function estimateOf(run: Run, tool: string, args: unknown, plan?: CostPlan): { usd: number; unknown?: string } {
   if (tool === 'look') return { usd: LOOK_ESTIMATE_USD };
   if (!(KIT_TOOLS as readonly string[]).includes(tool)) return { usd: 0 };
   const impl = run.kit.tools[tool as KitToolName];
   if (!impl) return { usd: 0 };
   try {
-    const n = (impl.estimateUsd as (a: unknown, p: LoadedPost) => number)(isObj(args) ? args : {}, run.ctx.post);
-    return { usd: (Number.isFinite(n) && n > 0 ? n : 0) + (FACT_STEPS.includes(tool) ? FACT_CHECK_ESTIMATE_USD : 0) };
+    const a = isObj(args) ? args : {};
+    const n = (impl.estimateUsd as (a: unknown, p: LoadedPost, plan?: CostPlan) => number)(a, run.ctx.post, plan);
+    return { usd: (Number.isFinite(n) && n > 0 ? n : 0) + factCheckOf(run, tool, a) };
   } catch (e) {
     return { usd: UNPRICED_STEP_USD, unknown: errText(e) };
   }
@@ -552,9 +617,13 @@ function costTool(run: Run, args: Record<string, unknown>): Out {
   if (!Array.isArray(args.steps)) return refuse('steps must be a list of { tool, args }.');
   let total = 0;
   const lines: string[] = [];
+  const priced: { tool: string; what?: unknown; usd: number }[] = [];
+  // One plan for the whole list: a kit prices each step on the post as the earlier steps leave it (no double count).
+  const plan: CostPlan = {};
   for (const s of args.steps) {
     if (!isObj(s) || typeof s.tool !== 'string') continue;
-    const n = estimateOf(run, s.tool, s.args);
+    const n = estimateOf(run, s.tool, s.args, plan);
+    priced.push({ tool: s.tool, what: s.what, usd: n.usd });
     total += n.usd;
     lines.push(n.unknown ? `${s.tool}: could not be priced (${n.unknown}); counted as ${usd(n.usd)}` : `${s.tool}: ${usd(n.usd)}`);
   }
@@ -564,6 +633,7 @@ function costTool(run: Run, args: Record<string, unknown>): Out {
   const spent = run.state.spentUsd;
   const all = round6(spent + total);
   if (all > costLimitOf(run) + 1e-9) {
+    run.state.okLines = okLinesOf(priced);
     const note = `About ${usd(total)} more, ${usd(all)} in all with the ${usd(spent)} spent so far: over the ${usd(run.allowanceUsd)} line, so the message pauses here for the person's OK. Changes already made stay.`;
     return { ...textOut(true, note, { usd: total, spent_usd: round6(spent), total_usd: all, lines, waiting_for_ok: true }), stop: { kind: 'wait', estimateUsd: all } };
   }
@@ -664,7 +734,7 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   if (est > 0 && !state.costCalled) return refuse(`${name} costs money: call cost with the planned paid steps first.`);
   if (est > 0) {
     // A2: every paid step is held to the allowance, not only the plan `cost` priced.
-    const stepUsd = est + (FACT_STEPS.includes(name) ? FACT_CHECK_ESTIMATE_USD : 0);
+    const stepUsd = est + factCheckOf(run, name, args);
     const all = round6(state.spentUsd + stepUsd);
     if (all > run.allowanceUsd + STEP_SLACK_USD + 1e-9) {
       const note = `Not run: ${name} costs about ${usd(stepUsd)}, ${usd(all)} in all with what was spent, over the ${usd(run.allowanceUsd)} allowed. The message pauses here for the person's OK; call it again after.`;
@@ -787,7 +857,8 @@ const toParams = (content: AgentBlock[]): Anthropic.ContentBlockParam[] =>
 
 function planOf(run: Run): AgentPlan {
   const a = run.state.asked;
-  return { agent: { messages: forStorage(run.messages), state: run.state }, ...(a ? { choices: a.choices, ask: a } : {}) };
+  const ok = run.state.okLines?.length ? { okLines: run.state.okLines } : {};
+  return { agent: { messages: forStorage(run.messages), state: run.state }, ...ok, ...(a ? { choices: a.choices, ask: a } : {}) };
 }
 
 function finishNote(run: Run, changes: ReportedChange[]): string {

@@ -149,7 +149,14 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
       {
         steps: {
           type: 'array',
-          items: obj({ tool: { type: 'string', enum: [...TOOL_NAMES] }, args: { type: 'object' } }, ['tool', 'args']),
+          items: obj(
+            {
+              tool: { type: 'string', enum: [...TOOL_NAMES] },
+              args: { type: 'object' },
+              what: { type: 'string', description: 'What the step does, in a few plain words the person reads if the estimate needs their OK (e.g. "Rebuild scene 4\'s picture").' },
+            },
+            ['tool', 'args'],
+          ),
         },
       },
       ['steps'],

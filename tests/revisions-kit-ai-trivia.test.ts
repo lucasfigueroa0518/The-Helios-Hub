@@ -119,7 +119,7 @@ test('find and voice are not for this type, in its own words', async () => {
   assert.ok(kit.tools.find!.notForThisType && kit.tools.voice!.notForThisType, 'not counted as coverage');
 });
 
-test('S5: swap_item is priced for its worst case (three trivia checks and the critter direction), never below it', async () => {
+test('S5: swap_item is priced at its typical real cost (one trivia check and the critter direction); retries are spent and recorded', async () => {
   const { q, setId } = await seed();
   const pool: TriviaPoolPayload[] = [2, 3, 4].map((n) => ({ ...POOL[0]!, q: { ...POOL[0]!.q, cellId: `cell${n}`, question: `Question ${n}: what does the T in GPT stand for?` } }));
   let checks = 0;
@@ -133,8 +133,9 @@ test('S5: swap_item is priced for its worst case (three trivia checks and the cr
   const ctx = await ctxOf(kit, q, setId);
   const est = kit.tools.swap_item!.estimateUsd({ target: { element: 'question' } }, ctx.post);
   assert.equal(est, TRIVIA_SWAP_USD);
-  assert.ok(est >= 3 * TRIVIA_CHECK_USD + TRIVIA_DIRECT_USD - 1e-9, `priced ${est}`);
+  assert.ok(Math.abs(est - (TRIVIA_CHECK_USD + TRIVIA_DIRECT_USD)) < 1e-9, `priced ${est}`);
   ok(await kit.tools.swap_item!.run(ctx, { target: { element: 'question' } }));
   assert.equal(checks, 3);
-  assert.ok(ctx.meter.spent <= est + 1e-9, `spent ${ctx.meter.spent} against an estimate of ${est}`);
+  // Two failed checks were real spend: the meter records all of it, above the typical estimate.
+  assert.ok(Math.abs(ctx.meter.spent - (3 * TRIVIA_CHECK_USD + TRIVIA_DIRECT_USD)) < 1e-9, `spent ${ctx.meter.spent}`);
 });

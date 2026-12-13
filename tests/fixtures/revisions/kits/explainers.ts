@@ -81,7 +81,7 @@ export const OLD_VIDEO = `jobs/${JOB}/video.mp4`;
 export type VoiceHooks = { during?: () => Promise<void>; fail?: (projectDir: string) => void };
 export type Fx = { swaps: string[]; kit: RevisionKit; db: ExplainersDb; q: Query; pg: PGlite; root: string; jobsRoot: string; dir: string; storage: string; calls: string[]; voiced: number[][]; rebuilt: string[]; hooks: VoiceHooks };
 
-export async function fixture(o: { folder?: boolean; perReelCapUsd?: number; unscheduleJob?: ExplainersKitDeps['unscheduleJob'] } = {}): Promise<Fx> {
+export async function fixture(o: { folder?: boolean; perReelCapUsd?: number; spendUsd?: number; unscheduleJob?: ExplainersKitDeps['unscheduleJob'] } = {}): Promise<Fx> {
   const { pg } = await openKitDb();
   const db: ExplainersDb = {
     query: async (t, p) => (await pg.query(t, p)) as never,
@@ -91,8 +91,8 @@ export async function fixture(o: { folder?: boolean; perReelCapUsd?: number; uns
   await db.query(`INSERT INTO explainers.topics (id, title, origin, status) VALUES ($1, 'What is a webhook? 30 seconds', 'manual', 'rendered')`, [TOPIC]);
   await db.query(
     `INSERT INTO explainers.jobs (id, topic_id, status, stage, trigger, mode, spend_usd, spend_cap_usd, orchestrator_model, frame_worker_model, opener, requested_at, finished_at)
-     VALUES ($1, $2, 'ok', 'caption', 'click', 'development', 2, 8, 'm', 'm', 'paper-rip', now(), now())`,
-    [JOB, TOPIC],
+     VALUES ($1, $2, 'ok', 'caption', 'click', 'development', $3, 8, 'm', 'm', 'paper-rip', now(), now())`,
+    [JOB, TOPIC, o.spendUsd ?? 2],
   );
   await db.query(`INSERT INTO explainers.artifacts (job_id, kind, content) VALUES ($1, 'storyboard', $2)`, [JOB, STORYBOARD]);
   await db.query(`INSERT INTO explainers.artifacts (job_id, kind, storage_path, bytes, storage_location) VALUES ($1, 'video', $2, 9, 'bucket')`, [JOB, OLD_VIDEO]);

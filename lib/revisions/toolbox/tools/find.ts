@@ -15,7 +15,7 @@ export function findTool<R>(adapter: TypeAdapter<R>, opts: ToolboxOptions): Tool
   const own = adapter.engines?.photo;
   const engine = own ?? generalPhoto(adapter, opts);
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'find', a, post, own || a.url || a.attachment_id ? 0 : PHOTO_ESTIMATE_USD),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'find', a, post, own || a.url || a.attachment_id ? 0 : PHOTO_ESTIMATE_USD, plan),
     async run(ctx, a) {
       const g = await guardOf(adapter, ctx, 'find', a);
       if (g) return g;

@@ -126,16 +126,20 @@ export type DramaKitDeps = {
 /** The most one made picture may spend: the make step's cap (live.ts makePicture, `makeAssets(..., { maxUsd })`). */
 export const DRAMA_MAKE_CAP_USD = 0.4;
 
-/** A made picture is priced at its cap, the most it can spend (S6). */
-export const DRAMA_ESTIMATES = { voicePerLine: 0.05, write: 0.25, find: 0, generate: { image: DRAMA_MAKE_CAP_USD, clip: DRAMA_MAKE_CAP_USD }, design: 0.15, factsPerLine: 0.002 };
+/**
+ * A made picture is priced at what one really costs, the make step's own per-picture price (lib/reel-ai-drama/render/
+ * make.ts MAKE_ESTIMATE_USD), not its $0.40 cap (Tommy, 2026-12-13: "Always the real cost"; the cap still stops it).
+ */
+export const DRAMA_MAKE_USD = 0.08; // = make.ts MAKE_ESTIMATE_USD (not imported: the kit stays light; a test pins them equal)
+export const DRAMA_ESTIMATES = { voicePerLine: 0.05, write: 0.25, find: 0, generate: { image: DRAMA_MAKE_USD, clip: DRAMA_MAKE_USD }, design: 0.15, factsPerLine: 0.002 };
 
 /**
- * What one AI Drama production can spend (M2): a new reel runs under the per-reel cap (Settings `per_reel_cap_usd`,
- * the run estimate `dramaRunCostUsd` in lib/reel-ai-drama/requests.ts). Priced at the larger of the live setting (read
- * with the post), this reel's own cap and the shipped default (lib/reel-ai-drama/settings.ts DEFAULT_SETTINGS, $10).
+ * What a new AI Drama production costs (M2), at its real cost: what this reel really spent. Only a reel with no
+ * recorded spend falls back to the cap a new reel runs under (live setting, this reel's cap, the shipped default
+ * lib/reel-ai-drama/settings.ts DEFAULT_SETTINGS $10: the largest).
  */
-export const dramaProductionUsd = (liveCapUsd: number | null | undefined, jobCapUsd: number | null | undefined): number =>
-  Math.max(liveCapUsd ?? 0, jobCapUsd ?? 0, DRAMA_DEFAULT_SETTINGS.per_reel_cap_usd);
+export const dramaProductionUsd = (liveCapUsd: number | null | undefined, jobCapUsd: number | null | undefined, spentUsd?: number | null): number =>
+  spentUsd != null && spentUsd > 0 ? Math.round(spentUsd * 100) / 100 : Math.max(liveCapUsd ?? 0, jobCapUsd ?? 0, DRAMA_DEFAULT_SETTINGS.per_reel_cap_usd);
 
 /** `sheetSeq`: the newest contact_sheet row's seq when the snapshot was taken (absent on snapshots made before it was kept). */
 type DramaSnap = { recipe: VideoRecipe; rows: Record<string, string | null>; caption: string | null; video: Pointer | null; sheet: Pointer | null; copy: string | null; sheetSeq?: number };
@@ -149,6 +153,7 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
   /** Read with the post (estimates are synchronous): the live per-reel cap and each reel's own cap. */
   let liveCap: number | null = null;
   const jobCaps = new Map<string, number>();
+  const jobSpend = new Map<string, number>();
 
   async function load(refs: ActionTarget) {
     const id = jobIdOf(refs);
@@ -157,6 +162,7 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
     const job = await readDramaJob(db, id);
     if (!job) return null;
     jobCaps.set(job.id, Number(job.spend_cap_usd) || 0);
+    jobSpend.set(job.id, Number(job.spend_usd) || 0);
     if (deps.perReelCapUsd) liveCap = await deps.perReelCapUsd().catch(() => liveCap);
     const [rows, st, cap] = await Promise.all([readRows(db, id), dramaStatus(db, id), deps.dramaCaption(db, id)]);
     if (!st) return null;
@@ -396,8 +402,8 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
       design: () => DRAMA_ESTIMATES.design,
       find: DRAMA_ESTIMATES.find,
       generate: DRAMA_ESTIMATES.generate,
-      // A whole new production for the slot (M2), at its cap.
-      swap: (recipe) => dramaProductionUsd(liveCap, jobCaps.get(recipe.job_id)),
+      // A whole new production for the slot (M2), at what this one really cost.
+      swap: (recipe) => dramaProductionUsd(liveCap, jobCaps.get(recipe.job_id), jobSpend.get(recipe.job_id)),
       // Every frame is compiled by code: a field change costs nothing until a voice is needed (voice says so).
       setUsd: () => 0,
     },

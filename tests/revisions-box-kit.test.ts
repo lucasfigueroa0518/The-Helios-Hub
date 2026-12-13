@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { RevisionBoxView, type RevisionBoxViewProps } from '@/components/social-hub/post/RevisionBox';
 import {
-  attachmentFrom, attachmentLabel, beforeAfterPlan, choicesOf, costText, imageProblem, linkProblem, normalizeLink, revisionBoxState, toBoxRow, MAX_ATTACHMENTS,
+  attachmentFrom, attachmentLabel, beforeAfterPlan, choicesOf, costText, missesOf, imageProblem, linkProblem, normalizeLink, revisionBoxState, toBoxRow, MAX_ATTACHMENTS,
   type BoxRow,
 } from '@/lib/revisions/box-state';
 import type { Vertical } from '@/lib/social-hub/types';
@@ -127,6 +127,31 @@ test('waiting_ok with no estimate still says what it needs', () => {
   assert.match(html, />OK, go ahead</);
 });
 
+test('waiting_ok: what the estimate pays for, line by line, and what was already spent (live 2026-12-13: a bare $81.16)', () => {
+  const m = row({ kind: 'message', status: 'waiting_ok', instruction: 'Louder music; book 4 weeks ahead', estimateUsd: 10.15, spendUsd: 0.11, okLines: [{ what: 'Rebuild scenes 4, 5 and 7', usd: 9.99 }, { what: 'Record one changed line', usd: 0.05 }] });
+  const html = view([m]);
+  assert.match(html, /about \$10\.15, with the \$0\.11 spent so far/);
+  assert.match(html, /Rebuild scenes 4, 5 and 7: about \$9\.99/);
+  assert.match(html, /Record one changed line: about \$0\.05/);
+  assert.match(html, /Don’t, and undo</, 'no list of changes, so no "these"');
+  assert.deepEqual(toBoxRow({ ...(m as object), plan: { okLines: [{ what: 'x', usd: 1 }, { what: 'free', usd: 0 }, { nope: 1 }] }, snapshot: null } as never).okLines, [{ what: 'x', usd: 1 }]);
+});
+
+test('a finished kit message whose check still misses says so: partly done, each miss listed (audit 2026-12-13)', () => {
+  const note = 'Changed: frame 5 uses the green design; story 2 has a new photo. Still not as asked: frame 5 is still orange; not done: look at the latest render. Cost $0.42.';
+  assert.deepEqual(missesOf(note), ['frame 5 is still orange', 'Not checked: look at the latest render']);
+  assert.deepEqual(missesOf('Changed: x. House rules set aside: r (w). Cost $0.10.'), []);
+  assert.deepEqual(missesOf('Changed: x. Still not as asked: a. House rules set aside: r (w). The post was sent back to review. Cost $0.10.'), ['a']);
+  const m = kitMessage({ note });
+  const rows = [m, changeRow(m.id, 'Frame 5 uses the green design')];
+  const s = revisionBoxState(rows, { vertical: 'stories', now: NOW });
+  assert.equal(s.announce, 'Partly done. Some of it isn’t as you asked yet.');
+  const html = view(rows, {}, 'stories');
+  assert.match(html, /Partly done: 1 change/);
+  assert.match(html, /Still not as you asked: frame 5 is still orange/);
+  assert.doesNotMatch(html, /Done: 1 change/);
+});
+
 // ---- asking ----
 
 test('asking: the one question, its two choices as buttons, and a free-text reply', () => {
@@ -239,6 +264,24 @@ test('slides: aligned in order; a replaced slide is marked on both sides; unchan
   assert.equal(plan.changedCount, 1);
 });
 
+test('a Stories set with video frames shows the stills that changed, not its unchanged first clip (live 2026-12-13)', () => {
+  const set = 'sets/59d69d65';
+  const before = [`${set}/01-opener.jpg`, `${set}/02-story.jpg`, `${set}/03-story.mp4`, `${set}/03-story.jpg`, `${set}/04-story.mp4`, `${set}/04-story.jpg`, `${set}/05-story.jpg`, `${set}/06-story.jpg`, `${set}/07-closer.jpg`];
+  const after = before.map((f) => f.replace('02-story.jpg', '02-story.rev1.jpg').replace('05-story.jpg', '05-story.rev2.jpg'));
+  const plan = beforeAfterPlan(before, after);
+  assert.equal(plan.mode, 'slides');
+  if (plan.mode !== 'slides') return;
+  assert.equal(plan.changedCount, 2);
+  assert.deepEqual(plan.after.filter((s) => s.mark).map((s) => s.src), [`${set}/02-story.rev1.jpg`, `${set}/05-story.rev2.jpg`]);
+  // The clip frames show as clips with their stills, in their places.
+  assert.deepEqual(plan.after.filter((s) => s.video).map((s) => [s.n, s.src, s.poster]), [[3, `${set}/03-story.mp4`, `${set}/03-story.jpg`], [4, `${set}/04-story.mp4`, `${set}/04-story.jpg`]]);
+  // A changed clip and a changed still in one message both show (audit 2026-12-13: the clip alone hid frame 5).
+  const both = beforeAfterPlan(before, before.map((f) => f.replace('03-story.mp4', '03-story.rev3.mp4').replace('03-story.jpg', '03-story.rev3.jpg').replace('05-story.jpg', '05-story.rev3.jpg')));
+  if (both.mode !== 'slides') throw new Error('slides');
+  assert.deepEqual(both.after.filter((s) => s.mark).map((s) => s.n), [3, 5]);
+  assert.deepEqual(beforeAfterPlan(['jobs/j/video.mp4'], ['jobs/j/video.rev4.mp4']), { mode: 'video', before: 'jobs/j/video.mp4', after: 'jobs/j/video.rev4.mp4' });
+});
+
 test('slides: an inserted slide marks one slide, not every slide after it; a removed one is marked removed', () => {
   const b = slideFiles(3);
   const inserted = beforeAfterPlan(b, [b[0]!, 'https://cdn.test/n/new.png', b[1]!, b[2]!]);
@@ -258,11 +301,32 @@ test('video: two players from the first video of each list; non-media files are 
   assert.match(html, /Play both from the start/);
 });
 
-test('several videos (AI Trivia frames): the first changed one, next to the one it replaced; nothing changed shows the first', () => {
+test('several clip frames (AI Trivia): every frame in order as a clip with its still, the changed ones marked', () => {
   const b = ['f1.mp4', 'f1.jpg', 'f2.mp4', 'f2.jpg', 'f3.mp4', 'f3.jpg'].map((f) => `https://cdn.test/a/${f}`);
   const a = [b[0]!, b[1]!, b[2]!, b[3]!, 'https://cdn.test/r1/f3.mp4', 'https://cdn.test/r1/f3.jpg'];
-  assert.deepEqual(beforeAfterPlan(b, a), { mode: 'video', before: 'https://cdn.test/a/f3.mp4', after: 'https://cdn.test/r1/f3.mp4' });
-  assert.deepEqual(beforeAfterPlan(b, b), { mode: 'video', before: 'https://cdn.test/a/f1.mp4', after: 'https://cdn.test/a/f1.mp4' });
+  const plan = beforeAfterPlan(b, a);
+  if (plan.mode !== 'slides') throw new Error('slides');
+  assert.deepEqual(plan.after.map((s) => [s.src, s.video, s.poster, s.mark]), [
+    [b[0], true, b[1], null],
+    [b[2], true, b[3], null],
+    ['https://cdn.test/r1/f3.mp4', true, 'https://cdn.test/r1/f3.jpg', 'changed'],
+  ]);
+  const same = beforeAfterPlan(b, b);
+  if (same.mode !== 'slides') throw new Error('slides');
+  assert.equal(same.changedCount, 0);
+});
+
+test('two clips changed (AI Trivia): both show, not only the first (audit 2026-12-13)', () => {
+  const b = ['t/01.mp4', 't/01.jpg', 't/02.mp4', 't/02.jpg', 't/03.mp4', 't/03.jpg'];
+  const plan = beforeAfterPlan(b, b.map((f) => f.replace('01.mp4', '01.reva.mp4').replace('03.mp4', '03.revb.mp4')));
+  if (plan.mode !== 'slides') throw new Error('slides');
+  assert.deepEqual(plan.after.filter((s) => s.mark).map((s) => s.src), ['t/01.reva.mp4', 't/03.revb.mp4']);
+});
+
+test('one video and what sits beside it (Explainers sheet; text on screen still, background and raw clip) shows the video', () => {
+  assert.deepEqual(beforeAfterPlan(['jobs/j/video.mp4', 'jobs/j/contact-sheet.jpg'], ['jobs/j/video.rev4.mp4', 'jobs/j/contact-sheet.rev4.jpg']), { mode: 'video', before: 'jobs/j/video.mp4', after: 'jobs/j/video.rev4.mp4' });
+  const tos = ['v/reel.mp4', 'v/frame.png', 'v/background.png', 'v/raw.mp4'];
+  assert.deepEqual(beforeAfterPlan(tos, ['v/reel.rev9.mp4', 'v/frame.png', 'v/background.png', 'v/raw.rev9.mp4']), { mode: 'video', before: 'v/reel.mp4', after: 'v/reel.rev9.mp4' });
 });
 
 test('no media files at all: nothing to draw', () => {

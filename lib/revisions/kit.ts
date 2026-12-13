@@ -137,10 +137,34 @@ export type KitCtx = {
   now: () => Date;
 };
 
+/**
+ * Scratch shared by the steps of one `cost` call (see ToolImpl.estimateUsd): the post as the earlier steps leave it
+ * (`recipe`), and the shared work already priced (`once`: one redraw of the post, one reviewer pass, one new still).
+ */
+export type CostPlan = { recipe?: unknown; once?: Record<string, true> };
+
+/** `usd` the first time a cost call prices shared work `key`, 0 after (no plan: always `usd`, a step priced alone). */
+export function onceUsd(plan: CostPlan | undefined, key: string, usd: number): number {
+  if (!plan) return usd;
+  plan.once ??= {};
+  if (plan.once[key]) return 0;
+  plan.once[key] = true;
+  return usd;
+}
+
 export type ToolImpl<A> = {
-  /** Cost estimate in USD before running; 0 for free tools. */
-  estimateUsd(args: A, post: LoadedPost): number;
+  /**
+   * Cost estimate in USD before running; 0 for free tools. `plan` is one scratch object per `cost` call, shared by
+   * its steps in order: a kit may keep the post as the earlier steps leave it there, so a step that redoes work an
+   * earlier step already pays for (two fields of one rebuilt scene) is not priced twice.
+   */
+  estimateUsd(args: A, post: LoadedPost, plan?: CostPlan): number;
   run(ctx: KitCtx, args: A): Promise<ToolResult>;
+  /**
+   * Whether this step can change a fact, so the agent prices the kit's fact check on it (the check runs when the
+   * result says `factsChanged`). Absent: write and swap_item do, the rest don't.
+   */
+  checksFacts?(args: A, post: LoadedPost): boolean;
   /**
    * Set when the type doesn't have this tool and says why: `run` answers not_for_this_type with this reason, and
    * coverage does not count the tool.
@@ -168,6 +192,8 @@ export interface RevisionKit {
   /** Current render images for `view` (optionally one element or a moment). */
   view(ctx: KitCtx, target?: Target, atMs?: number): Promise<string[]>;
   unschedule(q: Query, refs: ActionTarget): Promise<{ ok: boolean; note: string }>;
+  /** What one fact check of this type really costs (the agent adds it to a step that can change a fact). Absent: FACT_CHECK_ESTIMATE_USD. */
+  factCheckUsd?: number;
   /** A kit built on first use (lazyKit) is built once this resolves, so its estimates are real. The agent awaits it first. */
   ready?(): Promise<void>;
 }

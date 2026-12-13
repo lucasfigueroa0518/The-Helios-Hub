@@ -9,7 +9,7 @@ export function scoreTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'score'>>
   const own = adapter.score;
   if (!own) return undefined;
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'score', a, post, 0),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'score', a, post, 0, plan),
     run(ctx, a) {
       if (!(SCORE_OPS as readonly string[]).includes(a.op)) return Promise.resolve(bad(`score op is one of: ${SCORE_OPS.join(', ')}.`));
       if (a.level_db != null && !Number.isFinite(Number(a.level_db))) return Promise.resolve(bad('level_db is a number of decibels.'));

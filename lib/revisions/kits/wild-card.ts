@@ -28,7 +28,7 @@ import type { Post, WrittenSlot } from '@/lib/wild-card/generator/post-types';
 import { REVISE_ESTIMATES } from '@/lib/wild-card/hub/revise-estimates';
 
 import { CAPTION_MAX, statusOf, WILD_CARD_STAGE_TAGS, wildCardDescription, type PostRow } from '../descriptions/wild-card';
-import type { ArgsOf, CheckResult, KitCtx, LoadedPost, RevisionKit, SetAside, Snapshot, Target, ToolImpl, ToolResult, Touched } from '../kit';
+import { onceUsd, type ArgsOf, type CheckResult, type CostPlan, type KitCtx, type LoadedPost, type RevisionKit, type SetAside, type Snapshot, type Target, type ToolImpl, type ToolResult, type Touched } from '../kit';
 import { bad, clone, commit, createKit, errText, failed, guardOf, isResult, metered, notFound, paid, staleNote, viewOf, withSpent, working, type ElementDef, type FieldDef, type Metered, type TypeAdapter } from '../toolbox';
 
 export { CAPTION_MAX };
@@ -250,7 +250,9 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
           ...(room ? { limit: room } : {}),
           facts: true,
           note: 'the composer draws the frame again at render',
-          knockOnUsd: () => WILD_CARD_KIT_ESTIMATES.words,
+          // One composer pass at render redraws every frame whose words changed, and the reviewer runs once per message
+          // (typeChecks): within one cost call each is priced once, however many slots change.
+          knockOnUsd: (_v, _r, plan) => onceUsd(plan, 'wc:redraw', REVISE_ESTIMATES.composer) + onceUsd(plan, 'wc:reviewer', REVISE_ESTIMATES.reviewer),
           get: (x) => x.post?.words.slots.find((y) => y.frame === s.frame && y.element === s.element)?.text ?? '',
           apply(x, v) {
             const text = String(v).trim();
@@ -286,11 +288,13 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
   /** write and design: the caption step, or Lucas's revise for one frame or the whole post. */
   function makerTool(tool: 'write' | 'design'): ToolImpl<ArgsOf<'write'>> {
     return {
-      estimateUsd(a, post: LoadedPost) {
+      estimateUsd(a, post: LoadedPost, plan?: CostPlan) {
         const w = whereOf(post.recipe as WcRecipe, a.target);
         if (!w) return 0;
-        if (w.kind === 'caption') return tool === 'write' ? WILD_CARD_KIT_ESTIMATES.caption : 0;
-        return WILD_CARD_KIT_ESTIMATES.remake;
+        // The reviewer runs once per message (typeChecks), so a cost call prices it once.
+        const reviewer = onceUsd(plan, 'wc:reviewer', REVISE_ESTIMATES.reviewer);
+        if (w.kind === 'caption') return tool === 'write' ? REVISE_ESTIMATES.caption + reviewer : 0;
+        return WILD_CARD_KIT_ESTIMATES.remake - REVISE_ESTIMATES.reviewer + reviewer;
       },
       async run(ctx, a): Promise<ToolResult> {
         const brief = typeof a.brief === 'string' ? a.brief.trim() : '';

@@ -9,7 +9,7 @@ export function generateTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'gener
   const engine = adapter.engines?.media;
   if (!engine) return undefined;
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'generate', a, post, 0),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'generate', a, post, 0, plan),
     async run(ctx, a) {
       const brief = briefOf(a.brief);
       if (!brief && needsBrief(adapter, 'generate')) return bad('generate needs a brief: what the picture or clip should show.');

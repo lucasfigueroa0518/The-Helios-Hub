@@ -63,7 +63,19 @@ export type BoxRow = {
   undoPending?: boolean;
   /** Why the worker's Undo of this message did not happen (kept apart from `note`). */
   undoFailed?: string | null;
+  /** What an estimate waiting for an OK pays for (the agent's plan `okLines`). */
+  okLines?: OkLine[];
 };
+
+/** One paid step of an estimate waiting for an OK: what it does, about what it costs. */
+export type OkLine = { what: string; usd: number };
+
+/** The paid steps of the estimate a message waits on, wherever the agent stored them (`plan.okLines`). */
+export function okLinesOf(plan: unknown): OkLine[] {
+  const raw = (plan as { okLines?: unknown } | null)?.okLines;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((l): l is OkLine => !!l && typeof (l as OkLine).what === 'string' && typeof (l as OkLine).usd === 'number' && (l as OkLine).usd > 0);
+}
 
 /** How a worker Undo that did not happen is added to the message's note; the box shows it on its own line. */
 export const UNDO_FAILED_MARK = 'Undo did not happen: ';
@@ -102,6 +114,7 @@ export function toBoxRow(r: RevisionRow & Partial<KitRowFields>): BoxRow {
     attachments: r.attachments ?? [],
     setAside: r.setAside ?? [],
     choices: choicesOf(r.plan),
+    okLines: okLinesOf(r.plan),
     id: r.id,
     status: r.status,
     instruction: r.instruction,
@@ -254,6 +267,10 @@ export type Current =
       messageId: string;
       instruction: string;
       estimateUsd: number | null;
+      /** What the estimate pays for, one line per paid step (empty for a message from before they were kept). */
+      lines: OkLine[];
+      /** Already spent on this message; the estimate includes it. */
+      spentUsd: number;
       /** What was already changed while waiting (clear, free changes). */
       changes: KitChange[];
     }
@@ -305,6 +322,8 @@ export type KitReview = {
   changes: KitChange[];
   /** "House rule set aside: …" lines. */
   setAside: string[];
+  /** What the final check says still isn't as asked, one plain line each (empty when it all matched). */
+  misses: string[];
   costUsd: number;
   cost: string;
   /** Undo restores the whole message; offered while it is in place. */
@@ -423,20 +442,36 @@ function kitReviewOf(m: BoxRow, changes: readonly BoxRow[]): KitReview {
     after: m.afterFiles ?? [],
     changes: lines,
     setAside: (m.setAside ?? []).map(setAsideLine),
+    misses: missesOf(m.note),
     costUsd: m.spendUsd,
     cost: costText(m.spendUsd),
     canUndo: m.status === 'applied' && !m.undoneAt && !m.undoPending,
   };
 }
 
+/**
+ * What the agent's finish note says still misses (agent.ts finishNote: "Still not as asked: a; b."), one line each.
+ * The note's other parts each start with a fixed phrase, so the list ends where the next one starts.
+ */
+export function missesOf(note: string | null | undefined): string[] {
+  const m = /Still not as asked: ([\s\S]*?)\.(?= House rules set aside:| The post was sent back| Cost \$|$)/.exec(note ?? '');
+  if (!m) return [];
+  return m[1]!.split('; ').map((s) => s.trim()).filter(Boolean).map((s) => s.replace(/^not done: /, 'Not checked: '));
+}
+
 function kitMessageOf(m: BoxRow, changes: readonly BoxRow[], byId: ReadonlyMap<string, BoxRow>): Current | null {
   if (m.status === 'applied') {
     const kit = kitReviewOf(m, changes);
     const n = kit.changes.length;
+    const made = n === 1 ? '1 change' : `${n} changes`;
     return {
       kind: 'applied',
       id: m.id,
-      summary: n ? `Done: ${n === 1 ? '1 change' : `${n} changes`} for “${askedFor(m, byId)}”.` : `Nothing needed changing for “${askedFor(m, byId)}”.`,
+      summary: !n
+        ? `Nothing needed changing for “${askedFor(m, byId)}”.`
+        : kit.misses.length
+          ? `Partly done: ${made} for “${askedFor(m, byId)}”, but some of it isn’t as you asked yet.`
+          : `Done: ${made} for “${askedFor(m, byId)}”.`,
       kit,
       undoMessageId: n ? m.id : null,
       undoFailed: undoFailedText(m),
@@ -507,7 +542,7 @@ function currentOf(r: BoxRow, now: Date, byId: ReadonlyMap<string, BoxRow>): Cur
     case 'asking':
       return { kind: 'asking', id: r.id, instruction: askedFor(r, byId), question: r.question?.trim() || 'Can you say a bit more about what to change?', replyTo: r.id, choices: r.choices ?? null };
     case 'waiting_ok':
-      return { kind: 'waiting_ok', id: r.id, messageId: r.id, instruction: askedFor(r, byId), estimateUsd: r.estimateUsd ?? null, changes: [] };
+      return { kind: 'waiting_ok', id: r.id, messageId: r.id, instruction: askedFor(r, byId), estimateUsd: r.estimateUsd ?? null, lines: r.okLines ?? [], spentUsd: r.spendUsd, changes: [] };
     case 'applied':
       return { kind: 'applied', id: r.id, summary: `Done: “${askedFor(r, byId)}”${r.part ? ` (${partLabel(r.part)})` : ''}.` };
     case 'blocked':
@@ -542,7 +577,7 @@ function currentFor(newest: BoxRow, changes: readonly BoxRow[], now: Date, byId:
     return { kind: 'undoing', id: newest.id, instruction: askedFor(newest, byId), hint: 'Putting the post back as it was before this change. It takes a minute or two; you can close this and come back.' };
   }
   if (newest.status === 'planned') return messageOf(newest, changes, now, byId);
-  if (newest.status === 'waiting_ok') return { kind: 'waiting_ok', id: newest.id, messageId: newest.id, instruction: askedFor(newest, byId), estimateUsd: newest.estimateUsd ?? null, changes: kitChangesOf(changes) };
+  if (newest.status === 'waiting_ok') return { kind: 'waiting_ok', id: newest.id, messageId: newest.id, instruction: askedFor(newest, byId), estimateUsd: newest.estimateUsd ?? null, lines: newest.okLines ?? [], spentUsd: newest.spendUsd, changes: kitChangesOf(changes) };
   if (isKitMessage(newest)) {
     const kit = kitMessageOf(newest, changes, byId);
     if (kit) return kit;
@@ -594,7 +629,7 @@ export function revisionBoxState(rows: readonly BoxRow[], opts: { vertical: Vert
     prompt,
     example,
     canChange,
-    announce: current ? ANNOUNCE[current.kind] : '',
+    announce: !current ? '' : current.kind === 'applied' && current.kit?.misses.length ? 'Partly done. Some of it isn’t as you asked yet.' : ANNOUNCE[current.kind],
   };
 }
 
@@ -655,9 +690,13 @@ const IMAGE_EXT = /\.(png|jpe?g|webp|gif|avif)$/i;
 const extOf = (url: string) => url.split(/[?#]/)[0] ?? '';
 
 export type BeforeAfterSlide = {
-  /** 1-based position among the slides shown. */
+  /** 1-based position among the frames shown. */
   n: number;
+  /** The frame's still, or its clip when `video`. */
   src: string;
+  /** The frame is a clip: `src` plays, `poster` is its still (when the post keeps one). */
+  video?: boolean;
+  poster?: string;
   /** Changed, new or removed: marked on screen. */
   mark: 'changed' | 'new' | 'removed' | null;
 };
@@ -667,37 +706,58 @@ export type BeforeAfterPlan =
   | { mode: 'video'; before: string | null; after: string | null }
   | { mode: 'none' };
 
+/** A file's frame: its path without the query, the kit's `.rev<id>` version mark and the extension (`03-story.rev2.mp4` → `03-story`). */
+const frameOf = (f: string) => extOf(f).replace(/\.rev[A-Za-z0-9]+(?=\.[A-Za-z0-9]+$)/, '').replace(/\.[A-Za-z0-9]+$/, '');
+
+type Frame = { key: string; files: string[]; video: string | null; still: string | null };
+
+function framesOf(files: readonly string[]): Frame[] {
+  const by = new Map<string, Frame>();
+  for (const f of files) {
+    const isVideo = VIDEO_EXT.test(extOf(f));
+    if (!isVideo && !IMAGE_EXT.test(extOf(f))) continue;
+    const key = frameOf(f);
+    const fr = by.get(key) ?? { key, files: [], video: null, still: null };
+    fr.files.push(f);
+    if (isVideo) fr.video ??= f;
+    else fr.still ??= f;
+    by.set(key, fr);
+  }
+  return [...by.values()];
+}
+
 /**
- * What to draw from a message's `snapshot.files` and `after_files`. A video if either list has one;
- * otherwise the slides in order. A slide is marked when its file isn't in the other side (so an inserted
- * slide marks one slide, not every one after it).
- * A post made of several videos (AI Trivia's frames) shows the first one that changed, next to the one
- * it replaced at the same place; a single video shows before and after.
+ * What to draw from a message's `snapshot.files` and `after_files`. A post that is one video (with at most a contact
+ * sheet or still beside it: Explainers, AI Drama, text on screen) shows the video before and after. Any other post
+ * shows every frame in order, a clip as a player (with its still as the poster), so nothing a change made is hidden:
+ * a Stories set's changed still and changed clip both show (live 2026-12-13: an unchanged first clip hid the frames
+ * the change made). A frame is marked when its files differ: changed, or new / removed when it is on one side only.
  */
 export function beforeAfterPlan(beforeFiles: readonly string[], afterFiles: readonly string[]): BeforeAfterPlan {
-  const videos = (files: readonly string[]) => files.filter((f) => VIDEO_EXT.test(extOf(f)));
-  const bvs = videos(beforeFiles);
-  const avs = videos(afterFiles);
-  if (bvs.length || avs.length) {
-    const inBefore = new Set(bvs);
-    const i = avs.findIndex((v) => !inBefore.has(v));
-    if (i < 0) return { mode: 'video', before: bvs[0] ?? null, after: avs[0] ?? null };
-    return { mode: 'video', before: bvs[Math.min(i, bvs.length - 1)] ?? null, after: avs[i]! };
-  }
-  const imgs = (files: readonly string[]) => files.filter((f) => IMAGE_EXT.test(extOf(f)));
-  const b = imgs(beforeFiles);
-  const a = imgs(afterFiles);
+  const b = framesOf(beforeFiles);
+  const a = framesOf(afterFiles);
   if (!b.length && !a.length) return { mode: 'none' };
-  const inB = new Set(b);
-  const inA = new Set(a);
-  const slides = (own: string[], other: Set<string>, otherCount: number, gone: 'new' | 'removed'): BeforeAfterSlide[] =>
-    own.map((src, i) => ({
-      n: i + 1,
-      src,
-      // Same number of slides: a file the other side lacks was swapped. Different numbers: it was added or taken out.
-      mark: other.has(src) ? null : own.length === otherCount ? 'changed' : gone,
-    }));
-  const before = slides(b, inA, a.length, 'removed');
-  const after = slides(a, inB, b.length, 'new');
-  return { mode: 'slides', before, after, changedCount: after.filter((s) => s.mark).length };
+  // Frames of clips carry their own still (a Stories or AI Trivia frame: 03-story.mp4 + 03-story.jpg). A post whose
+  // videos are not such frames is one video (the reel, maybe its raw clip, a contact sheet or still beside it).
+  const hasVideo = [...b, ...a].some((f) => f.video);
+  const clipFrames = [...b, ...a].some((f) => f.video && f.still);
+  if (hasVideo && !clipFrames) return { mode: 'video', before: b.find((f) => f.video)?.video ?? null, after: a.find((f) => f.video)?.video ?? null };
+  // The same number of frames: frame i before is frame i after (a type may render into a new folder, so names can
+  // differ). Different numbers: a frame matches by name, and one on a side only is new or removed.
+  const byIndex = b.length === a.length;
+  const bBy = new Map(b.map((f) => [f.key, f]));
+  const aBy = new Map(a.map((f) => [f.key, f]));
+  const same = (x: Frame, y: Frame) => x.files.length === y.files.length && x.files.every((f) => y.files.includes(f));
+  const slides = (own: Frame[], others: Frame[], otherBy: Map<string, Frame>, gone: 'new' | 'removed'): BeforeAfterSlide[] => {
+    const otherFiles = new Set(others.flatMap((f) => f.files));
+    return own.map((f, i) => {
+      const o = byIndex ? others[i] : otherBy.get(f.key);
+      const mark = o ? (same(f, o) ? null : 'changed') : f.files.every((x) => otherFiles.has(x)) ? null : gone;
+      const base = { n: i + 1, mark } as const;
+      return f.video ? { ...base, src: f.video, video: true, ...(f.still ? { poster: f.still } : {}) } : { ...base, src: f.still! };
+    });
+  };
+  const before = slides(b, a, aBy, 'removed');
+  const after = slides(a, b, bBy, 'new');
+  return { mode: 'slides', before, after, changedCount: after.filter((x) => x.mark).length };
 }

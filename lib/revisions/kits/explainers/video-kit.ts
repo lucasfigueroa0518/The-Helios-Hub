@@ -12,7 +12,7 @@
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
 
-import { KIT_TOOLS, type Attachment, type BrowsePool, type CheckResult, type KitCtx, type RenderOut, type RevisionKit, type Snapshot, type Target, type Touched } from '@/lib/revisions/kit';
+import { KIT_TOOLS, type Attachment, type BrowsePool, type CheckResult, type CostPlan, type KitCtx, type RenderOut, type RevisionKit, type Snapshot, type Target, type Touched } from '@/lib/revisions/kit';
 import type { PostSnapshot } from '@/lib/revisions/types';
 import {
   applyPatch,
@@ -156,7 +156,7 @@ const PARTS = ['voice', 'captions', 'music', 'sfx', 'mix', 'syncs', 'caption', '
 // ── Fields ─────────────────────────────────────────────────────────────────
 
 /** The render-time cost of setting `value` at `path` on `r` (D16 knock-on: scene rebuilds, re-recorded lines). */
-type Knock = (path: string, value: unknown, r: VideoRecipe) => number;
+type Knock = (path: string, value: unknown, r: VideoRecipe, plan?: CostPlan) => number;
 
 function def(path: string, kind: FieldDef<VideoRecipe>['kind'], rules: VideoRules, knock: Knock | undefined, extra: Partial<FieldDef<VideoRecipe>> = {}): FieldDef<VideoRecipe> {
   const t = touchedOf(path)[0]!;
@@ -175,7 +175,7 @@ function def(path: string, kind: FieldDef<VideoRecipe>['kind'], rules: VideoRule
     apply: (r, v) => applyAt(r, path, path === 'caption/hashtags' && Array.isArray(v) ? v.join(' ') : v, rules),
     // House rules a value sets aside (a non-cut transition, the hashtag count).
     asides: (r) => houseAside(r, path, rules),
-    ...(knock ? { knockOnUsd: (v: unknown, r: VideoRecipe) => knock(path, v, r) } : {}),
+    ...(knock ? { knockOnUsd: (v: unknown, r: VideoRecipe, plan?: CostPlan) => knock(path, v, r, plan) } : {}),
     ...extra,
   };
 }
@@ -351,6 +351,26 @@ export function linesFor(r: VideoRecipe, t: Target | undefined) {
   return scene ? scene.lines : [];
 }
 
+/** The words fields a writer may rewrite under a target (explainers/live.ts writableFields: the same paths). */
+function writablePaths(r: VideoRecipe, t: Target | undefined): string[] {
+  if (!t?.path && !t?.element) return [];
+  const want = t?.path ?? (t?.element?.startsWith('scene:') ? `scenes/${t.element.slice(6)}/` : t?.element?.startsWith('line:') ? `/lines/${t.element.slice(5)}/` : (t?.element ?? ''));
+  const out: string[] = [];
+  for (const s of r.scenes) {
+    const paths = [`scenes/${s.id}/name`, `scenes/${s.id}/on_screen`, `scenes/${s.id}/shows`, `scenes/${s.id}/shots`, ...s.lines.map((l) => `scenes/${s.id}/lines/${l.id}/text`)];
+    for (const p of paths) if (!want || p.startsWith(want) || p.includes(want) || want.startsWith(p)) out.push(p);
+  }
+  return out;
+}
+
+function fieldValue(r: VideoRecipe, p: string): unknown {
+  const m = /^scenes\/([^/]+)\/(?:lines\/([^/]+)\/text|(name|on_screen|shows|shots))$/.exec(p);
+  const scene = m ? sceneOf(r, m[1]) : null;
+  if (!scene) return null;
+  if (m![2]) return scene.lines.find((l) => l.id === m![2])?.text ?? null;
+  return (scene as unknown as Record<string, unknown>)[m![3]!] ?? null;
+}
+
 /** A scene render rebuilds through the type's scene builder (files.ts runSteps): stale, not custom code, not a bank mount. */
 const rebuilds = (s: VideoRecipe['scenes'][number]) => s.stale && !s.custom_html && !(s.code_owned && !s.design_brief);
 
@@ -367,7 +387,7 @@ export function changeUsd(prev: VideoRecipe, next: VideoRecipe, est: Pick<VideoS
   const scenes = next.scenes.filter((s) => rebuilds(s) && !was.has(s.id)).length;
   const unvoiced = new Set(allLines(prev).filter((x) => !x.line.voiced).map((x) => x.line.id));
   const lines = allLines(next).filter((x) => !x.line.voiced && !unvoiced.has(x.line.id)).length;
-  return cents(scenes * (est.sceneUsd?.(next) ?? 0) + lines * est.voicePerLine);
+  return cents(scenes * (est.sceneUsd?.(prev) ?? 0) + lines * est.voicePerLine);
 }
 
 /**
@@ -391,17 +411,24 @@ export function videoAdapter(spec: VideoSpec): TypeAdapter<VideoRecipe> {
   const { rules } = spec;
   const est = spec.estimates;
   const gone = () => failed(spec.folderGoneNote);
-  /** What a change costs at render, by what it leaves stale (M1); a change that refuses costs nothing. */
-  const priced = (r: VideoRecipe, make: (c: VideoRecipe) => VideoRecipe | null): number => {
+  /**
+   * What a change costs at render, by what it leaves stale (M1); a change that refuses costs nothing. Within one
+   * `cost` call (`plan`), each step is priced on the post as the earlier steps leave it, so a scene two steps both
+   * mark (its `shows` and its `shots`) is one rebuild, not two.
+   */
+  const priced = (r: VideoRecipe, make: (c: VideoRecipe) => VideoRecipe | null, plan?: CostPlan): number => {
+    const base = (plan?.recipe as VideoRecipe | undefined) ?? r;
     try {
-      const next = make(clone(r));
-      return next ? changeUsd(r, next, est) : 0;
+      const next = make(clone(base));
+      if (!next) return 0;
+      if (plan) plan.recipe = next;
+      return changeUsd(base, next, est);
     } catch {
       return 0;
     }
   };
-  const knock: Knock = (path, value, r) =>
-    (est.setUsd?.(path, r) ?? 0) + priced(r, (c) => (applyAt(c, path, path === 'caption/hashtags' && Array.isArray(value) ? value.join(' ') : value, rules) ? null : c));
+  const knock: Knock = (path, value, r, plan) =>
+    (est.setUsd?.(path, r) ?? 0) + priced(r, (c) => (applyAt(c, path, path === 'caption/hashtags' && Array.isArray(value) ? value.join(' ') : value, rules) ? null : c), plan);
   const elements = (r: VideoRecipe) => videoElements(r, rules, knock);
 
   /** What each change in this process stored, by the working copy it wrote (see write). */
@@ -662,34 +689,49 @@ export function videoAdapter(spec: VideoSpec): TypeAdapter<VideoRecipe> {
     // the lines it leaves to record (`changeUsd` on a copy), never by its path text. `set` is priced per field
     // (knockOnUsd, the same `knock`).
     estimates: {
-      set: (a, post) => knock(normPath(a.path), a.value, post.recipe as VideoRecipe),
-      arrange: (a, post) => {
+      set: (a, post, plan) => knock(normPath(a.path), a.value, post.recipe as VideoRecipe, plan),
+      arrange: (a, post, plan) => {
         if (a.op === 'cover') return 0;
         return priced(post.recipe as VideoRecipe, (c) => {
           const out = arrangeScenes(c, { op: a.op, target: a.target ?? {}, to: a.to, kind: a.kind }, rules);
           return isResult(out) ? null : out.next;
-        });
+        }, plan);
       },
-      time: (a, post) =>
+      time: (a, post, plan) =>
         priced(post.recipe as VideoRecipe, (c) => {
           const out = timeOp(c, a, rules);
           return isResult(out) ? null : out.next;
-        }),
-      write: () => est.write,
-      voice: (a, post) => {
+        }, plan),
+      // The writer can rewrite every words field under its target (scene names, on-screen words, what a scene shows,
+      // its shots, the spoken lines), so it is priced as if it does: the scenes that leaves to rebuild and the lines to
+      // record (a rewrite of scene 3 is a scene rebuild, not a $0.08 call).
+      write: (a, post, plan) =>
+        est.write +
+        priced(post.recipe as VideoRecipe, (c) => {
+          const paths = writablePaths(c, a.target);
+          for (const p of paths) applyAt(c, p, `${String(fieldValue(c, p) ?? '')} (rewritten)`, rules);
+          return paths.length ? c : null;
+        }, plan),
+      voice: (a, post, plan) => {
         const r = post.recipe as VideoRecipe;
-        const voiceWide = a.voice != null || (a.speed != null && !lineTarget(r, a.target));
+        const base = (plan?.recipe as VideoRecipe | undefined) ?? r;
+        const voiceWide = a.voice != null || (a.speed != null && !lineTarget(base, a.target));
         // The target's lines plus every line a change left unvoiced: voice records them all (N3).
-        const scope = new Set([...linesFor(r, a.target).map((l) => l.id), ...allLines(r).filter((x) => !x.line.voiced).map((x) => x.line.id)]);
-        return (voiceWide ? allLines(r).length : Math.max(1, scope.size)) * est.voicePerLine;
+        const scope = new Set([...linesFor(base, a.target).map((l) => l.id), ...allLines(base).filter((x) => !x.line.voiced).map((x) => x.line.id)]);
+        if (voiceWide) for (const x of allLines(base)) scope.add(x.line.id);
+        // A line an earlier step of this cost call already left to record (a changed text, a new voice) was priced there.
+        const voicedBefore = new Set(allLines(r).filter((x) => x.line.voiced).map((x) => x.line.id));
+        const pricedEarlier = plan?.recipe ? allLines(base).filter((x) => !x.line.voiced && voicedBefore.has(x.line.id)).map((x) => x.line.id) : [];
+        for (const id of pricedEarlier) scope.delete(id);
+        return (scope.size || (pricedEarlier.length ? 0 : 1)) * est.voicePerLine;
       },
       score: (a) => (a.op === 'music' && (a.pick || a.query) ? est.music : 0),
       // The designer's own price, plus the rebuild a design brief causes at render (a code-built scene included).
-      design: (a, post) => {
+      design: (a, post, plan) => {
         const r = post.recipe as VideoRecipe;
         const scene = sceneOf(r, a.target?.element ?? a.target?.path);
         if (!scene) return 0;
-        return est.design(scene.id, r) + priced(r, (c) => (applyAt(c, `scenes/${scene.id}/design_brief`, a.brief ?? 'a design brief', rules) ? null : c));
+        return est.design(scene.id, r) + priced(r, (c) => (applyAt(c, `scenes/${scene.id}/design_brief`, a.brief ?? 'a design brief', rules) ? null : c), plan);
       },
       find: () => est.find,
       generate: (a) => est.generate[a.kind] ?? est.generate.image,

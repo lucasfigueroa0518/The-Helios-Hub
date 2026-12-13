@@ -105,6 +105,28 @@ export const liveCarouselsKitDeps: CarouselsKitDeps = {
     return { storyId: r.id, title: r.title };
   },
 
+  async recordedCosts(q) {
+    // Medians of the most recent finished runs: the last 20 manual ones (a swap is one), and the stage costs of the last 50.
+    const { rows } = await q(
+      `WITH done AS (SELECT * FROM social.runs WHERE status = 'ok' AND total_usd > 0),
+            r AS (SELECT * FROM done ORDER BY coalesce(finished_at, requested_at) DESC NULLS LAST LIMIT 50),
+            m AS (SELECT * FROM done WHERE trigger = 'manual' ORDER BY coalesce(finished_at, requested_at) DESC NULLS LAST LIMIT 20),
+            s AS (SELECT e.key, e.value::numeric AS usd FROM r, jsonb_each_text(coalesce(r.cost_by_stage, '{}'::jsonb)) e WHERE e.value ~ '^[0-9.]+$' AND e.value::numeric > 0)
+       SELECT (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY total_usd) FROM m) AS swap,
+              (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) FROM s WHERE key = 'editor') AS write,
+              (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) FROM s WHERE key = 'captioner') AS caption,
+              (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) FROM s WHERE key = 'design') AS design,
+              (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) FROM s WHERE key = 'fact-checker') AS "factCheck"`,
+    );
+    const row = (rows[0] ?? {}) as Record<string, unknown>;
+    const out: Record<string, number> = {};
+    for (const k of ['swap', 'write', 'caption', 'design', 'factCheck']) {
+      const n = Number(row[k]);
+      if (Number.isFinite(n) && n > 0) out[k] = Math.round(n * 100) / 100;
+    }
+    return out;
+  },
+
   async startRun(q, storyId) {
     const [{ requestRun }, { DEFAULT_RUN_CAP_USD }] = await Promise.all([import('@/lib/social/overnight/runs'), import('@/lib/social/overnight/config')]);
     return requestRun(q, 'manual', { capUsd: DEFAULT_RUN_CAP_USD, hookPass: true, storyIds: [storyId] });

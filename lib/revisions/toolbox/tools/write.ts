@@ -13,7 +13,7 @@ export function writeTool<R>(adapter: TypeAdapter<R>, opts: ToolboxOptions): Too
   const own = adapter.engines?.writer;
   const engine = own ?? generalWriter(adapter, opts);
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'write', a, post, own ? 0 : WRITER_ESTIMATE_USD),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'write', a, post, own ? 0 : WRITER_ESTIMATE_USD, plan),
     async run(ctx, a) {
       const brief = briefOf(a.brief);
       if (!brief && needsBrief(adapter, 'write')) return bad('write needs a brief: what the new words should do.');

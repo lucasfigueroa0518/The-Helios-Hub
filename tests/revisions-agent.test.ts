@@ -8,7 +8,7 @@ import test from 'node:test';
 import type { Query } from '@/lib/social/store/pg';
 
 import { reviseVerbs } from '@/lib/revisions/actions';
-import { IMAGE_LONG_EDGE, MAX_TOOL_CALLS, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
+import { IMAGE_LONG_EDGE, MAX_TOOL_CALLS, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
 import { okMessage, undoMessage, type EngineDeps } from '@/lib/revisions/engine';
 import { TOOL_NAMES, notForThisType, type LoadedPost, type RevisionKit, type Snapshot } from '@/lib/revisions/kit';
 import { clearRegistryForTest, registerKit, restoreRegistryForTest } from '@/lib/revisions/registry';
@@ -678,4 +678,12 @@ test('A8: conversation cache writes are priced at the 5-minute rate, tools and g
   const all1h = priceAgentCall({ ...base, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 1_000_000 } } as never);
   assert.ok(Math.abs(all1h / all5m - 2 / 1.25) < 1e-9);
   assert.equal(priceAgentCall(base), all1h, 'no split: never priced under');
+});
+
+test('look sees every frame this message rendered: a later render keeps an earlier one, a newer copy of a frame replaces it (live 2026-12-13)', () => {
+  const u = (f: string) => `https://x.test/sign/stories/sets/s/${f}?token=t${f.length}`;
+  const first = [u('05-story.revw7d.jpg')];
+  const second = [u('01-opener.revbcf.jpg'), u('02-story.revbcf.jpg')];
+  assert.deepEqual(mergeRenderImages(first, second), [u('01-opener.revbcf.jpg'), u('02-story.revbcf.jpg'), u('05-story.revw7d.jpg')]);
+  assert.deepEqual(mergeRenderImages(mergeRenderImages(first, second), [u('05-story.revzz9.jpg')]), [u('01-opener.revbcf.jpg'), u('02-story.revbcf.jpg'), u('05-story.revzz9.jpg')]);
 });

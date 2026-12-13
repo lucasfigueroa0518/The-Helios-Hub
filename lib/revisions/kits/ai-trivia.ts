@@ -30,13 +30,17 @@ import { asNumber, asText, clone, field, frameOf, lockSent, overlayOf, readRecip
 export const TRIVIA_STAGE_TAGS = ['pick', 'check', 'direct', 'render'] as const;
 /** The trivia check with up to 3 web searches (Sonnet + $0.01 a search), rounded up. */
 export const TRIVIA_CHECK_USD = 0.08;
-export const TRIVIA_WRITE_USD = 0.06 + TRIVIA_CHECK_USD;
+/** The writer call alone: the trivia check after it is the kit's factCheck, priced once by the agent (factCheckUsd). */
+export const TRIVIA_WRITE_USD = 0.06;
 /** The critter direction a swapped question gets (one small call). */
 export const TRIVIA_DIRECT_USD = 0.03;
 /** swap_item tries this many pool questions through the trivia check before giving up. */
 export const TRIVIA_SWAP_TRIES = 3;
-/** swap_item at its worst case (S5): every try checked, then the critter directed. */
-export const TRIVIA_SWAP_USD = Math.round((TRIVIA_SWAP_TRIES * TRIVIA_CHECK_USD + TRIVIA_DIRECT_USD) * 100) / 100;
+/**
+ * swap_item at what it usually costs (Tommy, 2026-12-13: "Always the real cost"): the first pool question checked,
+ * then the critter directed. A question that fails its check costs one more check per try, up to TRIVIA_SWAP_TRIES.
+ */
+export const TRIVIA_SWAP_USD = Math.round((TRIVIA_CHECK_USD + TRIVIA_DIRECT_USD) * 100) / 100;
 export const LETTERS: TriviaLetter[] = ['A', 'B', 'C', 'D'];
 export const BODIES = ['orange', 'green', 'ink', 'white'];
 const EMOJI = new RegExp(EMOJI_RUN.source, 'u');
@@ -289,6 +293,10 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
       design: () => DESIGN_ESTIMATE_USD,
       swap_item: () => TRIVIA_SWAP_USD,
     },
+    // The trivia check (Sonnet with web searches) runs after a write or a set on a question, option or answer.
+    factCheckUsd: TRIVIA_CHECK_USD,
+    // A swapped question passed the trivia check when it was picked (swap_item says factsChanged: false).
+    swapChecksFacts: false,
 
     pools: {
       async items(ctx, query) {

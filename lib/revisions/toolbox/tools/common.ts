@@ -1,5 +1,5 @@
 /** What the shared tools share: resolving a target to its element and fields, and the adapter's estimate. */
-import type { ArgsOf, KitToolName, LoadedPost, SetAside, Target, ToolResult } from '../../kit';
+import type { ArgsOf, CostPlan, KitToolName, LoadedPost, SetAside, Target, ToolResult } from '../../kit';
 import { elementOf, findField } from '../fields';
 import { bad, notFound } from '../results';
 import type { ElementDef, FieldDef, TypeAdapter } from '../types';
@@ -18,9 +18,9 @@ export function partOf<R>(adapter: TypeAdapter<R>, r: R, given: Target | undefin
 }
 
 /** The type's estimate for a tool, else `fallback`. */
-export function estimateOf<R, T extends KitToolName>(adapter: TypeAdapter<R>, tool: T, args: ArgsOf<T>, post: LoadedPost, fallback: number): number {
-  const own = adapter.estimates?.[tool] as ((a: ArgsOf<T>, p: LoadedPost) => number) | undefined;
-  return own ? own(args, post) : fallback;
+export function estimateOf<R, T extends KitToolName>(adapter: TypeAdapter<R>, tool: T, args: ArgsOf<T>, post: LoadedPost, fallback: number, plan?: CostPlan): number {
+  const own = adapter.estimates?.[tool] as ((a: ArgsOf<T>, p: LoadedPost, plan?: CostPlan) => number) | undefined;
+  return own ? own(args, post, plan) : fallback;
 }
 
 export const briefOf = (b: unknown): string => (typeof b === 'string' ? b.trim() : '');

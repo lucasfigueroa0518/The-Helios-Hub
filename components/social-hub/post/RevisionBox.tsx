@@ -26,6 +26,9 @@ type Note = { ok: boolean; text: string };
 type Busy = null | 'submit' | 'reply' | 'continue' | 'ok' | 'attach' | 'undo-all' | `undo:${string}` | `restore:${string}`;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
+/** How long the box waits for its changes before offering Try again. */
+const LOAD_TIMEOUT_MS = 45_000;
+const LOAD_FAILED = 'Couldn’t load this post’s changes, so Revise isn’t ready.';
 
 export type RevisionBoxViewProps = {
   dock?: boolean;
@@ -69,6 +72,8 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null, dock = f
   const { refresh } = useHubRefresh();
   const [rows, setRows] = useState<BoxRow[]>(initialRows ?? []);
   const [loaded, setLoaded] = useState(initialRows != null);
+  /** Why the first load failed (the box shows it with Try again instead of loading forever), or null. */
+  const [loadFailed, setLoadFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [text, setText] = useState('');
@@ -88,17 +93,23 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null, dock = f
     async (alsoRefresh = false) => {
       const qs = new URLSearchParams({ vertical, ...(JSON.parse(refsKey) as Record<string, string>), ...(alsoRefresh ? { refresh: '1' } : {}) });
       try {
-        const res = await fetch(`${READ}?${qs.toString()}`, { cache: 'no-store' });
+        // A read that hangs counts as failed, so the box never waits on it forever.
+        const res = await fetch(`${READ}?${qs.toString()}`, { cache: 'no-store', signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
         const out = (await res.json().catch(() => ({}))) as { rows?: BoxRow[]; note?: string };
         if (res.ok && Array.isArray(out.rows)) {
           setRows(out.rows);
           setLoaded(true);
+          setLoadFailed(null);
           setNow(new Date());
           return out.rows;
         }
-        if (!res.ok && out.note) setNote({ ok: false, text: plainPostNote(false, out.note) });
+        const why = out.note ? plainPostNote(false, out.note) : LOAD_FAILED;
+        if (!res.ok && out.note) setNote({ ok: false, text: why });
+        setLoadFailed(why);
       } catch {
-        // A missed poll is retried on the next tick; the box keeps what it showed.
+        // A missed poll is retried on the next tick and the box keeps what it showed; a first load that never
+        // arrived says so (2026-12-13: the box could sit on "Loading changes..." with no way out).
+        setLoadFailed(LOAD_FAILED);
       }
       return null;
     },
@@ -257,10 +268,22 @@ export function RevisionBox({ vertical, refs, lock, initialRows = null, dock = f
   }
 
   if (!loaded && !lock) {
+    const retry = () => {
+      setLoadFailed(null);
+      void load();
+    };
     return (
       <section className={`sh-revise${dock ? ' sh-revise--dock' : ''}`} aria-label="Revise this post">
         <h3 className="sh-post__h">Revise</h3>
-        <p className="sh-muted">Loading changes…</p>
+        {loadFailed ? (
+          <div role="alert" className="sh-revise__line">
+            <CircleAlert size={16} aria-hidden="true" className="sh-revise__icon" />
+            <span>{loadFailed}</span>
+            <Button variant="ghost" size="sm" icon={RotateCcw} onClick={retry}>Try again</Button>
+          </div>
+        ) : (
+          <p className="sh-muted">Loading changes…</p>
+        )}
       </section>
     );
   }
@@ -378,7 +401,17 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
   } else if (cur?.kind === 'waiting_ok') {
     status = (
       <div className="sh-revise__status sh-revise__status--paused" data-state="waiting_ok">
-        <p className="sh-revise__line"><Pause size={16} aria-hidden="true" className="sh-revise__icon" /><span><strong>Needs your OK.</strong> {cur.estimateUsd != null ? `The rest of “${cur.instruction}” would cost about ${usd(cur.estimateUsd)}.` : `The rest of “${cur.instruction}” would cost more than $2.`}</span></p>
+        <p className="sh-revise__line"><Pause size={16} aria-hidden="true" className="sh-revise__icon" /><span><strong>Needs your OK.</strong> {cur.estimateUsd != null ? `Finishing “${cur.instruction}” would bring it to about ${usd(cur.estimateUsd)}${cur.spentUsd > 0 ? `, with the ${usd(cur.spentUsd)} spent so far` : ''}.` : `Finishing “${cur.instruction}” would cost more than $2.`}</span></p>
+        {cur.lines.length ? (
+          <>
+            <p className="sh-revise__hint">What it would pay for:</p>
+            <ul className="sh-revise__made" aria-label="What it would pay for">
+              {cur.lines.map((l) => (
+                <li key={l.what} className="sh-revise__made-item"><span>{l.what}: about {usd(l.usd)}</span></li>
+              ))}
+            </ul>
+          </>
+        ) : null}
         {cur.changes.length ? (
           <>
             <p className="sh-revise__hint">Already changed, no cost:</p>
@@ -394,7 +427,7 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
             {cur.estimateUsd != null ? `OK, spend up to ${usd(cur.estimateUsd)}` : 'OK, go ahead'}
           </Button>
           <Button variant="ghost" icon={Undo2} onClick={() => p.onUndoAll(cur.messageId)} disabled={busy != null} loading={busy === 'undo-all'}>
-            Don’t, and undo these
+            {cur.changes.length ? 'Don’t, and undo these' : 'Don’t, and undo'}
           </Button>
         </div>
       </div>
@@ -402,8 +435,15 @@ export function RevisionBoxView(p: RevisionBoxViewProps) {
   } else if (cur?.kind === 'applied' && cur.kit) {
     const kit = cur.kit;
     status = (
-      <div className="sh-revise__status sh-revise__status--done" data-state="applied" data-kit="">
-        <p className="sh-revise__line"><CircleCheck size={16} aria-hidden="true" className="sh-revise__icon" /><span>{cur.summary}</span></p>
+      <div className="sh-revise__status sh-revise__status--done" data-state="applied" data-kit="" data-partly={kit.misses.length ? '' : undefined}>
+        <p className="sh-revise__line">{kit.misses.length ? <CircleAlert size={16} aria-hidden="true" className="sh-revise__icon" /> : <CircleCheck size={16} aria-hidden="true" className="sh-revise__icon" />}<span>{cur.summary}</span></p>
+        {kit.misses.length ? (
+          <ul className="sh-revise__made" aria-label="Still not as you asked">
+            {kit.misses.map((line) => (
+              <li key={line} className="sh-revise__made-item"><CircleAlert size={14} aria-hidden="true" className="sh-revise__tick" /><span>Still not as you asked: {line}</span></li>
+            ))}
+          </ul>
+        ) : null}
         <BeforeAfter before={kit.before} after={kit.after} label="this post" />
         {kit.changes.length ? (
           <ul className="sh-revise__made" aria-label="What changed">

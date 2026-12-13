@@ -9,12 +9,14 @@ import { isResult, type TypeAdapter } from '../types';
 
 export function setTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'set'>> {
   return {
-    estimateUsd(a, post) {
+    estimateUsd(a, post, plan) {
       const r = post.recipe as R;
       const def = findField(adapter, r, String(a.path ?? ''));
-      if (def?.knockOnUsd) return def.knockOnUsd(a.value, r);
-      return adapter.estimates?.set?.(a, post) ?? 0;
+      if (def?.knockOnUsd) return def.knockOnUsd(a.value, r, plan);
+      return adapter.estimates?.set?.(a, post, plan) ?? 0;
     },
+    // A field that can change a fact is fact-checked after the set (kitTool), so the agent prices that check.
+    checksFacts: (a, post) => !!findField(adapter, post.recipe as R, String(a.path ?? ''))?.facts,
     async run(ctx, a) {
       const g = await guardOf(adapter, ctx, 'set', a);
       if (g) return g;

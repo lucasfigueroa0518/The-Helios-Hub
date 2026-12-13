@@ -16,7 +16,8 @@ import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, ToolResult } from '@/lib/revisions/kit';
 import { DEFAULT_SETTINGS as DRAMA_DEFAULT_SETTINGS } from '@/lib/reel-ai-drama/settings';
 import { OK_LINE_USD } from '@/lib/revisions/agent';
-import { DRAMA_MAKE_CAP_USD, dramaProductionUsd, reelAiDramaKit } from '@/lib/revisions/kits/reel-ai-drama';
+import { DRAMA_MAKE_CAP_USD, DRAMA_MAKE_USD, dramaProductionUsd, reelAiDramaKit } from '@/lib/revisions/kits/reel-ai-drama';
+import { MAKE_ESTIMATE_USD } from '@/lib/reel-ai-drama/render/make';
 import type { VideoRecipe } from '@/lib/revisions/kits/explainers/video-core';
 
 import { DRAFT, fixture, JOB, OLD_VIDEO, REFS, type Fx } from './fixtures/revisions/kits/reel-ai-drama';
@@ -182,12 +183,14 @@ test('M2: swap_item queues a whole new production, so it is priced at one produc
   assert.equal(dramaProductionUsd(14, 6), 14);
 });
 
-test('S6: generate is priced at the make step’s cap, the most one made picture can spend', async () => {
+test('S6: generate is priced at what one made picture really costs, the make step’s own estimate', async () => {
   const fx = await fixture();
   const ctx = await ctxOf(fx);
-  assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'image', brief: 'a dealer' }, ctx.post), DRAMA_MAKE_CAP_USD);
-  assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'clip', brief: 'a dealer' }, ctx.post), DRAMA_MAKE_CAP_USD);
-  assert.equal(DRAMA_MAKE_CAP_USD, 0.4);
+  assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'image', brief: 'a dealer' }, ctx.post), DRAMA_MAKE_USD);
+  assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'clip', brief: 'a dealer' }, ctx.post), DRAMA_MAKE_USD);
+  // The kit keeps its own copy (make.ts would pull image code into the hub); they must stay equal.
+  assert.equal(DRAMA_MAKE_USD, MAKE_ESTIMATE_USD);
+  assert.ok(DRAMA_MAKE_USD < DRAMA_MAKE_CAP_USD, 'the cap stays the ceiling, not the price');
 });
 
 // ── Fixes from the all-types battery (2026-12-11) ─────────────────────────────────────────────────────────────────

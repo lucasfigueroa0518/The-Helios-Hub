@@ -18,7 +18,8 @@ export function swapItemTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'swap_
   if (!engine) return undefined;
   const rules = adapter.rules ?? {};
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'swap_item', a, post, 0),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'swap_item', a, post, 0, plan),
+    checksFacts: () => adapter.swapChecksFacts !== false,
     async run(ctx, a) {
       const g = await guardOf(adapter, ctx, 'swap_item', a);
       if (g) return g;

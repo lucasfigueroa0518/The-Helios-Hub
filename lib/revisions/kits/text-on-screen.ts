@@ -52,7 +52,7 @@ import {
 } from '../toolbox';
 
 import { factCheckReel, typeChecksReel } from './text-on-screen/checks';
-import { CLEARABLE, CLIP_MS, elementsOf, MADE, RENDER_NOTE, wordRangeOf } from './text-on-screen/fields';
+import { CLEARABLE, CLIP_MS, clipUsd, elementsOf, MADE, RENDER_NOTE, stillUsd, wordRangeOf } from './text-on-screen/fields';
 import { liveKitDeps } from './text-on-screen/live';
 import { CLIP_USD, composeReel, COPY_WRITER_USD, frameWith, IMAGE_USD, makeMedia, newRevId, WRITER_USD, type KitDeps } from './text-on-screen/media';
 import { CHECKED_BAND, effective, filesOf, hasDraft, HOOK_SOUNDS, HOUSE_CENTER_Y, readRecord, rawKeyFor, recipeKey, withHookLines, type Draft, type Reel } from './text-on-screen/recipe';
@@ -383,8 +383,9 @@ export function createTextOnScreenKit(deps: KitDeps): RevisionKit {
 
     estimates: {
       write: () => COPY_WRITER_USD,
-      find: (a) => (a.url || a.attachment_id ? WRITER_USD + CLIP_USD : 0),
-      generate: (a) => (a.kind === 'image' ? WRITER_USD + IMAGE_USD + WRITER_USD + CLIP_USD : WRITER_USD + CLIP_USD),
+      // The still and the clip are priced once per cost call (stillUsd/clipUsd): generate makes the media sets asked for.
+      find: (a, _post, plan) => (a.url || a.attachment_id ? WRITER_USD + clipUsd(plan) : 0),
+      generate: (a, _post, plan) => WRITER_USD + (a.kind === 'image' ? stillUsd(plan) : clipUsd(plan)),
     },
 
     async snapshot(q, refs) {

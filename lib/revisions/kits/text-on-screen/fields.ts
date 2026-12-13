@@ -15,6 +15,7 @@ import { COLOR_PROFILES, type ColorProfile } from '@/lib/reels/visual/color';
 import { HOOK_TIMING_IDS, HOOKS, type Hook, type HookTiming } from '@/lib/reels/visual/hook';
 import { parseMotionPrompt } from '@/lib/reels/visual/motion-prompt';
 
+import { onceUsd, type CostPlan } from '../../kit';
 import type { ElementDef, FieldDef } from '../../toolbox';
 
 import { CLIP_USD, IMAGE_USD, WRITER_USD } from './media';
@@ -24,6 +25,13 @@ import { effective, hasDraft, HOOK_SOUNDS, parsePlateDesign, type Draft, type Ho
 export const CLIP_MS = 10_000;
 /** A new still and the clip made from it (scene writer, image model, video model). */
 export const NEW_STILL_USD = IMAGE_USD + WRITER_USD + CLIP_USD;
+
+/**
+ * Render makes one new still and one new clip however many fields ask for them (`newStill` sets one flag), so within
+ * one cost call each is priced once: a new grade, background and camera move together are one still and one clip.
+ */
+export const stillUsd = (plan?: CostPlan) => onceUsd(plan, 'tos:still', IMAGE_USD + WRITER_USD) + clipUsd(plan);
+export const clipUsd = (plan?: CostPlan) => onceUsd(plan, 'tos:clip', CLIP_USD);
 
 /** Number and time fields where empty means "the house setting" (the shared kinds need a value). */
 export const CLEARABLE = new Set(['music/song_volume', 'music/clip_volume', 'cover/at_ms']);
@@ -234,7 +242,7 @@ export function elementsOf(r: Reel): ElementDef<Reel>[] {
             newStill(x);
             return null;
           },
-          { options: [...COLOR_PROFILES], limit: 'a new grade draws a new background and clip', knockOnUsd: () => NEW_STILL_USD },
+          { options: [...COLOR_PROFILES], limit: 'a new grade draws a new background and clip', knockOnUsd: (_v, _r, plan) => stillUsd(plan) },
         ),
       ],
     },
@@ -255,7 +263,7 @@ export function elementsOf(r: Reel): ElementDef<Reel>[] {
             newStill(x);
             return null;
           },
-          { limit: 'a new prompt draws a new background and clip', knockOnUsd: () => NEW_STILL_USD },
+          { limit: 'a new prompt draws a new background and clip', knockOnUsd: (_v, _r, plan) => stillUsd(plan) },
         ),
         made('scene/image'),
       ],
@@ -278,7 +286,7 @@ export function elementsOf(r: Reel): ElementDef<Reel>[] {
             x.draft.needs = { ...(x.draft.needs ?? {}), clip: true };
             return null;
           },
-          { limit: 'a new prompt makes a new clip; length is fixed at 10 s by the video model', knockOnUsd: () => CLIP_USD },
+          { limit: 'a new prompt makes a new clip; length is fixed at 10 s by the video model', knockOnUsd: (_v, _r, plan) => clipUsd(plan) },
         ),
         made('motion/clip'),
       ],

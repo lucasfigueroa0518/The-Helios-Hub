@@ -61,7 +61,7 @@ export type DramaRows = {
   video: Pointer | null;
   sheet: Pointer | null;
 };
-export type DramaJob = { id: string; pitch_id: string; status: string; title: string; spend_cap_usd: number };
+export type DramaJob = { id: string; pitch_id: string; status: string; title: string; spend_cap_usd: number; spend_usd?: number };
 
 const KINDS = ['writer_draft', 'director_plan', 'inventory', 'post_text', 'post_caption', 'revision_recipe', 'cover', 'video', 'contact_sheet'] as const;
 const POSTING = `EXISTS (SELECT 1 FROM social_hub.content_items ci JOIN social_hub.publish_attempts p ON p.content_item_id = ci.id
@@ -78,12 +78,12 @@ const parse = <T>(s: string | null | undefined): T | null => {
 };
 
 export async function readDramaJob(db: Queryable, jobId: string): Promise<DramaJob | null> {
-  const { rows } = await db.query<DramaJob & { spend_cap_usd: string | number }>(
-    `SELECT j.id::text AS id, j.pitch_id::text AS pitch_id, j.status, coalesce(p.title, '') AS title, j.spend_cap_usd
+  const { rows } = await db.query<DramaJob & { spend_cap_usd: string | number; spend_usd: string | number }>(
+    `SELECT j.id::text AS id, j.pitch_id::text AS pitch_id, j.status, coalesce(p.title, '') AS title, j.spend_cap_usd, j.spend_usd
        FROM reel_ai_drama.jobs j LEFT JOIN reel_ai_drama.pitches p ON p.id = j.pitch_id WHERE j.id = $1`,
     [jobId],
   );
-  return rows[0] ? { ...rows[0], spend_cap_usd: Number(rows[0].spend_cap_usd) } : null;
+  return rows[0] ? { ...rows[0], spend_cap_usd: Number(rows[0].spend_cap_usd), spend_usd: Number(rows[0].spend_usd) || 0 } : null;
 }
 
 export async function readRows(db: Queryable, jobId: string): Promise<DramaRows> {

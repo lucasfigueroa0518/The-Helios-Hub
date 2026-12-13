@@ -139,16 +139,24 @@ export type ExplainersKitDeps = {
 export const EXPLAINERS_ESTIMATES = { voicePerLine: VOICE_USD_PER_LINE, write: 0.08, music: 0, design: 0, sceneShareOfCap: EXPLAINERS_SCENE_REDO_SHARE };
 
 /**
- * What one Explainer production can spend (M2): a new render's job is created with Settings `per_reel_cap_usd` as its
- * `spend_cap_usd` (lib/explainers/repository.ts requestRender), and the render stops at that cap (render/job.ts
- * SpendMeter). The swap is priced at the larger of the live setting (read with the post), this job's own cap and the
- * shipped default (lib/explainers/settings.ts DEFAULT_SETTINGS, $8), so it is never priced below what it can cost.
+ * What a new Explainer production costs (M2), at its real cost (Tommy, 2026-12-13: "Always the real cost"): what
+ * making this reel really cost (its recorded spend without later revisions). Only a reel with no recorded spend falls
+ * back to the cap a new render runs under (live setting, this job's cap, the shipped default: the largest).
  */
-export const explainersProductionUsd = (liveCapUsd: number | null | undefined, jobCapUsd: number | null | undefined): number =>
-  Math.max(liveCapUsd ?? 0, jobCapUsd ?? 0, DEFAULT_SETTINGS.per_reel_cap_usd);
+export const explainersProductionUsd = (liveCapUsd: number | null | undefined, jobCapUsd: number | null | undefined, productionUsd?: number | null): number =>
+  productionUsd != null && productionUsd > 0 ? Math.round(productionUsd * 100) / 100 : Math.max(liveCapUsd ?? 0, jobCapUsd ?? 0, DEFAULT_SETTINGS.per_reel_cap_usd);
 
-/** One scene rebuilt at render: the rebuild session's share of the job's cap, what it may charge the meter. */
-export const explainersSceneUsd = (jobCapUsd: number | null | undefined): number => Math.round((jobCapUsd ?? DEFAULT_SETTINGS.per_reel_cap_usd) * EXPLAINERS_SCENE_REDO_SHARE * 100) / 100;
+/**
+ * One scene rebuilt at render, at its real cost (Tommy, 2026-12-13: "Always the real cost"): what making this
+ * Explainer really cost, shared over its scenes. Pass the
+ * production spend, not the running total: a revision's rebuilds would push the next quote up each time. Only a job
+ * with no recorded spend falls back to the rebuild share of its cap.
+ * (Live 2026-12-13: a $23.30 Explainer was quoted $13.50 a scene, 25% of its $54 cap.)
+ */
+export const explainersSceneUsd = (jobCapUsd: number | null | undefined, spentUsd?: number | null, sceneCount?: number): number => {
+  const real = spentUsd != null && spentUsd > 0 && sceneCount && sceneCount > 0 ? spentUsd / sceneCount : null;
+  return Math.round((real ?? (jobCapUsd ?? DEFAULT_SETTINGS.per_reel_cap_usd) * EXPLAINERS_SCENE_REDO_SHARE) * 100) / 100;
+};
 
 const projectDirOf = (root: string, jobId: string) => path.join(root, jobId, 'project');
 const hasFolder = (dir: string) => fs.existsSync(path.join(dir, 'STORYBOARD.md')) && fs.existsSync(path.join(dir, 'SCRIPT.md'));
@@ -341,10 +349,16 @@ export function createExplainersKit(deps: ExplainersKitDeps): RevisionKit {
       design: () => EXPLAINERS_ESTIMATES.design,
       find: 0,
       generate: { image: 0, clip: 0 },
-      // A whole new render of another topic (M2): one production at its cap.
-      swap: (recipe) => explainersProductionUsd(liveCap, jobs.get(recipe.job_id)?.spend_cap_usd),
-      // Every scene a change leaves to rebuild (M1): the share of this job's cap a rebuild session may spend.
-      sceneUsd: (recipe) => explainersSceneUsd(jobs.get(recipe.job_id)?.spend_cap_usd),
+      // A whole new render of another topic (M2): what making this one really cost.
+      swap: (recipe) => {
+        const j = jobs.get(recipe.job_id);
+        return explainersProductionUsd(liveCap, j?.spend_cap_usd, j?.production_usd ?? j?.spend_usd);
+      },
+      // Every scene a change leaves to rebuild (M1): what one scene of this job really cost.
+      sceneUsd: (recipe) => {
+        const j = jobs.get(recipe.job_id);
+        return explainersSceneUsd(j?.spend_cap_usd, j?.production_usd ?? j?.spend_usd, recipe.scenes.length);
+      },
     },
   };
   return createVideoKit(spec);

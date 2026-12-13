@@ -9,7 +9,7 @@ export function timeTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'time'>> |
   const own = adapter.time;
   if (!own) return undefined;
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'time', a, post, 0),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'time', a, post, 0, plan),
     run(ctx, a) {
       if (!(TIME_OPS as readonly string[]).includes(a.op)) return Promise.resolve(bad(`time op is one of: ${TIME_OPS.join(', ')}.`));
       if (typeof a.what !== 'string' || !a.what.trim()) return Promise.resolve(bad('time needs what to place, move or remove.'));

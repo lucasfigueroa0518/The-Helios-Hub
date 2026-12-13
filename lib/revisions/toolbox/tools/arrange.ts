@@ -12,7 +12,7 @@ export function arrangeTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'arrang
   const count = (r: R) => (rules.count ? rules.count(r) : adapter.elements(r).length);
   const unit = rules.unit ?? 'elements';
   return {
-    estimateUsd: (a, post) => estimateOf(adapter, 'arrange', a, post, 0),
+    estimateUsd: (a, post, plan) => estimateOf(adapter, 'arrange', a, post, 0, plan),
     run(ctx, a) {
       if (!(ARRANGE_OPS as readonly string[]).includes(a.op)) return Promise.resolve(bad(`arrange op is one of: ${ARRANGE_OPS.join(', ')}.`));
       if (a.to != null && (!Number.isInteger(a.to) || a.to < 1)) return Promise.resolve(bad('to is a position, counted from 1.'));
