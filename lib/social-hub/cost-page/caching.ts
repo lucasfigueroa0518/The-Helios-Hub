@@ -2,6 +2,7 @@ import { isStoryVertical, verticalOfSeries } from '@/lib/social-hub/story-types'
 import { cacheReadMultiplier, ratesForModel } from '@/lib/anthropic-pricing';
 import { readDramaCacheTokens } from '@/lib/reel-ai-drama/hub-read';
 import type { HubQuery } from '@/lib/social-hub/db';
+import type { CostMode } from '@/lib/social-hub/cost-page/params';
 import type { Vertical } from '@/lib/social-hub/types';
 
 export type CacheRow = { vertical: Vertical; model: string; readTokens: number; writeTokens: number };
@@ -23,7 +24,7 @@ export function cacheSavings(rows: readonly CacheRow[]): { savedMicros: number; 
 import { cacheCovered } from '@/lib/social-hub/cost-page/cache-covered';
 export { CACHE_COVERED, cacheCovered } from '@/lib/social-hub/cost-page/cache-covered';
 
-export type CacheScope = { vertical: Vertical | null; mode: 'production' | 'development' };
+export type CacheScope = { vertical: Vertical | null; mode: CostMode };
 
 /**
  * Cache tokens for the page's type and mode filters. Explainers carry `mode`
@@ -39,7 +40,7 @@ export async function readCacheRows(q: HubQuery, eq: HubQuery | null, from: stri
       `SELECT e.model, s.series, sum(e.cache_read_tokens)::float8 AS r, sum(e.cache_write_tokens)::float8 AS w
          FROM stories.cost_events e LEFT JOIN stories.sets s ON s.id = e.set_id
         WHERE e.vendor = 'anthropic' AND e.created_at >= $1 AND e.created_at < $2
-          AND COALESCE(s.mode, 'production') = $3
+          AND ($3 = 'all' OR COALESCE(s.mode, 'production') = $3)
         GROUP BY e.model, s.series`, [from, to, scope.mode],
     );
     for (const r of s.rows) {
@@ -51,13 +52,13 @@ export async function readCacheRows(q: HubQuery, eq: HubQuery | null, from: stri
     const e = await eq<{ model: string | null; r: number; w: number }>(
       `SELECT j.orchestrator_model AS model, sum(e.cache_read_tokens)::float8 AS r, sum(e.cache_write_tokens)::float8 AS w
          FROM explainers.cost_events e LEFT JOIN explainers.jobs j ON j.id = e.job_id
-        WHERE e.vendor = 'anthropic' AND e.created_at >= $1 AND e.created_at < $2 AND e.mode = $3 GROUP BY 1`, [from, to, scope.mode],
+        WHERE e.vendor = 'anthropic' AND e.created_at >= $1 AND e.created_at < $2 AND ($3 = 'all' OR e.mode = $3) GROUP BY 1`, [from, to, scope.mode],
     );
     for (const r of e.rows) out.push({ vertical: 'explainers', model: r.model ?? 'claude-sonnet-5-5', readTokens: r.r, writeTokens: r.w });
   }
   if (eq && covered.includes('reel_ai_drama')) {
     // A database without the drama schema has no drama cache tokens; never a page failure.
-    const d = await readDramaCacheTokens(eq, { mode: scope.mode, from, to }).catch(() => []);
+    const d = await readDramaCacheTokens(eq, { mode: scope.mode === 'all' ? null : scope.mode, from, to }).catch(() => []);
     for (const r of d) out.push({ vertical: 'reel_ai_drama', model: 'claude-sonnet-5-5', readTokens: r.readTokens, writeTokens: r.writeTokens });
   }
   return out;

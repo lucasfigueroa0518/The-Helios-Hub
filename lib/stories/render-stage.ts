@@ -119,14 +119,26 @@ async function storyVideo(deps: RenderStageDeps, built: Frame, reviewed: Frame):
   const d = reviewed.data;
   if (d.role !== 'story' || built.data.role !== 'story' || !built.data.video || !deps.renderer.layers) return null;
   if (d.photo?.src !== built.data.photo?.src) throw new Error('the review changed the poster');
-  const video = built.data.video;
+  return composeStoryFrameVideo(deps, { ...reviewed, data: { ...d, video: built.data.video } });
+}
+
+/**
+ * A story frame's MP4 from its layers and its stored band clip (`data.video`). Shared by the build (above) and a
+ * revision of one frame (lib/revisions/descriptions/stories-live.ts), so a fixed frame keeps its clip. Throws when
+ * the frame has no clip, the renderer cannot draw layers, or the MP4 is over Instagram's 100 MB.
+ */
+export async function composeStoryFrameVideo(deps: Pick<RenderStageDeps, 'renderer' | 'storage'>, frame: Frame): Promise<Buffer> {
+  const d = frame.data;
+  if (d.role !== 'story' || !d.video) throw new Error('the frame has no clip');
+  if (!deps.renderer.layers) throw new Error('the renderer cannot draw video layers');
+  const video = d.video;
   const fs = await import('node:fs');
   const os = await import('node:os');
   const p = await import('node:path');
   const { composeFrameVideo } = await import('@/lib/video-finder/band');
   const dir = fs.mkdtempSync(p.join(os.tmpdir(), 'md-video-frame-'));
   try {
-    const l = await deps.renderer.layers({ ...reviewed, data: { ...d, video } });
+    const l = await deps.renderer.layers(frame);
     const file = (name: string, b: Buffer) => { const f = p.join(dir, name); fs.writeFileSync(f, b); return f; };
     const band = file('band.mp4', await deps.storage.download(video.path));
     const out = p.join(dir, 'frame.mp4');

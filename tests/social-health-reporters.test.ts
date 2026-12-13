@@ -6,7 +6,7 @@ import { readPosting, type PostingState } from '@/lib/content-type/posting';
 import { setSlotSource } from '@/lib/social-hub/slots/write';
 import { reportExplainers } from '@/lib/social-hub/health/reporters/explainers';
 import { reportCarousels } from '@/lib/social-hub/health/reporters/carousels';
-import { emptyReport, funnelFrom, publishingFor, quotaFor, withPublishing } from '@/lib/social-hub/health/reporters/shared';
+import { emptyReport, funnelFrom, nightDates, publishingFor, quotaFor, withPublishing } from '@/lib/social-hub/health/reporters/shared';
 import { typeVerdict } from '@/lib/social-hub/health/verdict';
 import { reportReels } from '@/lib/social-hub/health/reporters/reels';
 import { makeStoriesReporter, reportStories } from '@/lib/social-hub/health/reporters/stories';
@@ -381,5 +381,41 @@ test('stories: a catch-up set for today counts against today\'s slot, not "1 of 
   const r = await makeStoriesReporter('real_or_ai')(query, { night: NIGHT, posting: posting({ type: 'real_or_ai', perDay: null, days: [2, 6] } as never), now: NOW });
   assert.equal(r.made, 1);
   assert.equal(r.target, 1, 'Tuesday is a Real or AI? day: 1 of 1');
+  assert.equal(typeVerdict(r, 'worked').checks.find((c) => c.id === 'made')!.note, '1 of 1 made');
+});
+
+test('nightDates: a made-ahead night owes the dates it filled plus its steady date; one-a-night types only their earliest', () => {
+  // Explainers / Drama / Text on Screen fill every empty date of night..night+2.
+  assert.deepEqual(nightDates('explainers', NIGHT), ['2026-10-15'], 'nothing filled: the steady date');
+  assert.deepEqual(nightDates('explainers', NIGHT, ['2026-10-13']), ['2026-10-13', '2026-10-15'], 'a catch-up adds its date');
+  assert.deepEqual(nightDates('reel_ai_drama', NIGHT, ['2026-10-15', '2026-10-15', null]), ['2026-10-15']);
+  assert.deepEqual(nightDates('reels', NIGHT, ['2026-10-12', '2026-10-20']), ['2026-10-15'], 'outside the window: ignored');
+  // Field Notes and the made-ahead Stories make one post a night: the date it filled, else the steady date.
+  assert.deepEqual(nightDates('field_notes', NIGHT, ['2026-10-14']), ['2026-10-14']);
+  assert.deepEqual(nightDates('real_or_ai', NIGHT, ['2026-10-15', '2026-10-13']), ['2026-10-13']);
+  assert.deepEqual(nightDates('ai_trivia', NIGHT), ['2026-10-15']);
+  // Same-day types: the night itself.
+  assert.deepEqual(nightDates('last_few_days', NIGHT, ['2026-10-15']), [NIGHT]);
+  assert.deepEqual(nightDates('carousels', NIGHT), [NIGHT]);
+});
+
+test('explainers: a slot added late for the night itself, filled by the catch-up, reads 1 of 1, not 1 of 0', async () => {
+  const { pg, query } = await openHubTestDb();
+  await pg.exec(`
+    INSERT INTO explainers.topics (id, title, scope, source_url, origin, status, audience_fit, teachability_45s, analogy_potential, visual_potential, accuracy_under_simplification, hook_strength, weighted_score)
+      VALUES ('00000000-0000-0000-0000-0000000000e5', 'Caches', NULL, NULL, 'generated', 'queued', 3, 3, 3, 3, 3, 3, 70);
+    INSERT INTO explainers.jobs (id, topic_id, status, stage, trigger, mode, spend_usd, spend_cap_usd, capped, error, orchestrator_model, frame_worker_model, requested_at, finished_at) VALUES
+      ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-0000000000e5', 'ok', 'done', 'auto', 'production', 1, 5, false, NULL, 'claude-opus-5-5', 'claude-sonnet-5-5', '2026-10-13T06:00:00Z', '2026-10-13T08:40:00Z');
+    INSERT INTO social_hub.content_items (id, vertical, format, native_ref) VALUES ('00000000-0000-0000-0000-0000000000c5', 'explainers', 'reel', '00000000-0000-0000-0000-0000000000f5');
+    INSERT INTO social_hub.schedule (content_item_id, vertical, ny_date, slot, publish_at, status, source, created_at) VALUES
+      ('00000000-0000-0000-0000-0000000000c5', 'explainers', '2026-10-13', 't0780', '2026-10-13T17:00:00Z', 'scheduled', 'auto', '2026-10-13T08:41:00Z');
+  `);
+  // The night's own day got a slot late; night + 2 (Thursday) has none.
+  const day = (nyDate: string, count: number) => ({ nyDate, count, trial: 0, main: 0, series: [], override: false });
+  const p = posting({ type: 'explainers', perDay: 1, schedule: [day(NIGHT, 1), day('2026-10-14', 0), day('2026-10-15', 0)] } as never);
+  const r = await reportExplainers(query, { night: NIGHT, posting: p, now: NOW });
+  assert.equal(r.made, 1);
+  assert.equal(r.target, 1);
+  assert.equal(r.ready, 1, 'booked in its slot');
   assert.equal(typeVerdict(r, 'worked').checks.find((c) => c.id === 'made')!.note, '1 of 1 made');
 });

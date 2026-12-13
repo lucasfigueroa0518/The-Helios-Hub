@@ -201,6 +201,11 @@ async function main(): Promise<void> {
    * already cached (lib/revisions/editor.ts, cachedSystemText); the client is made on first use.
    */
   let revisionsClient: ReturnType<typeof newAnthropic> | null = null;
+  // Revisions that do anything: the tool-using agent for types with a kit (lib/revisions/agent.ts).
+  const reviseAgent: import('@/lib/revisions/agent').AgentClient = async (req) => {
+    revisionsClient ??= newAnthropic();
+    return (await import('@/lib/revisions/agent')).anthropicAgentClient(revisionsClient)(req);
+  };
   const reviseComplete: import('@/lib/revisions/editor').Complete = async (req) => {
     revisionsClient ??= newAnthropic();
     const res = await revisionsClient.messages.create({ model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages });
@@ -420,7 +425,7 @@ async function main(): Promise<void> {
 
   // Targeted Revisions left `running` by the previous process (deploy, OOM, systemd restart) end
   // `failed` with a plain note, never requeued; this worker's rows only (explainers are helios-explainers').
-  await startUpRevisions({ query: async () => query, filter: { exclude: 'explainers' }, log });
+  await startUpRevisions({ query: async () => query, filter: { exclude: ['explainers', 'reel_ai_drama', 'wild_card'] }, log });
 
   // Comment bot (db/comments_schema.sql): its own loop beside this one, so a long run never holds up replies.
   // Does nothing until comments.settings.enabled is turned on from the hub's Health page.
@@ -759,8 +764,10 @@ async function main(): Promise<void> {
       }
 
       // Targeted Revisions a person queued from the hub (only those rows; never a sweep): interpret, then ask back or run.
-      // Explainer revisions are helios-explainers' (they run a render session in its job folders and memory budget).
-      const revised = await claimAndRunRevisions({ q: query, complete: reviseComplete, notify: async (m) => log('revision_notice', { message: m }), now: () => new Date(), log, filter: { exclude: 'explainers' } }).catch((error) => {
+      // Explainer revisions are helios-explainers' and AI Drama revisions helios-reel-ai-drama's (they run renders in their
+      // own job folders and memory budgets: helios-social is capped at 4G and a scene render blocks this loop for up to 15 minutes).
+      // Wild Card revisions are helios-wild-card's: a frame is remade only where the post's working files are.
+      const revised = await claimAndRunRevisions({ q: query, complete: reviseComplete, agent: reviseAgent, notify: async (m) => log('revision_notice', { message: m }), now: () => new Date(), log, filter: { exclude: ['explainers', 'reel_ai_drama', 'wild_card'] } }).catch((error) => {
         // Logged once per distinct error (e.g. before db/revisions_schema.sql is applied), not every poll.
         const text = errorText(error);
         if (text !== lastRevisionsError) log('revisions_claim_failed', { error: text });

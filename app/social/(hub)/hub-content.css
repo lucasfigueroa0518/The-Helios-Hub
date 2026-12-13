@@ -106,12 +106,15 @@
 }
 
 /* Card buttons: the primary full width over a two-column grid of labeled buttons. */
-.sh-actions--card { width: 100%; }
+/* Stretch, not .sh-actions' right alignment: otherwise the row shrinks to its buttons and sits off to the right. */
+.sh-actions--card { width: 100%; align-items: stretch; }
 .sh-actions--card .sh-actions__row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .sh-actions--card .hx-btn { min-width: 0; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
 .sh-actions--card .hx-btn--primary { grid-column: 1 / -1; }
 /* Make it sits alone on its card: full width like Approve. */
 .sh-actions--card .sh-actions__row > .hx-btn:only-child { grid-column: 1 / -1; }
+/* One button under Approve (Last Few Days: Archive) spans the card too, instead of half of it. */
+.sh-actions--card .sh-actions__row > .hx-btn--primary:first-child + .hx-btn:last-child { grid-column: 1 / -1; }
 
 
 /* Moved from hub-analytics.css (migration 6) for Photos, Music and the Calendar's month toolbar. Kept after

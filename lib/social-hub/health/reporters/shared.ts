@@ -1,9 +1,9 @@
 import type { PostingState } from '@/lib/content-type/posting';
 import type { HubQuery } from '@/lib/social-hub/db';
 import { reasonFor } from '@/lib/social-hub/health/reasons';
-import { weekdayIndex } from '@/lib/social-hub/health/time';
+import { cycleBounds, weekdayIndex } from '@/lib/social-hub/health/time';
 import type { FailureEvent, FunnelStep, NightReport } from '@/lib/social-hub/health/types';
-import { leadDaysFor } from '@/lib/social-hub/lead';
+import { fillDates, leadDaysFor } from '@/lib/social-hub/lead';
 import { itemGoneSql } from '@/lib/social-hub/reopen';
 import type { StorySeries } from '@/lib/social-hub/slots/types';
 import { addDays } from '@/lib/social-hub/time';
@@ -21,16 +21,34 @@ export function quotaDay(night: string, vertical: Vertical, series?: StorySeries
   return addDays(night, leadDaysFor(vertical, series));
 }
 
+/** Types whose night fills only the earliest empty date of its window: one post a night (Field Notes, the made-ahead Stories). */
+const ONE_DATE_A_NIGHT: ReadonlySet<Vertical> = new Set<Vertical>(['field_notes', 'ai_trivia', 'real_or_ai']);
+
+/**
+ * The dates a night owes posts on, for every type alike. A made-ahead night fills the empty dates of night..night+lead
+ * (a slot added late, or a post archived, leaves an earlier date empty, and the night fills it: the catch-up), not only
+ * night+lead. So the night is measured against the dates it actually filled (`filled`, from its runs, renders and
+ * bookings; outside the window ignored), plus its steady date night+lead, which it always owes. A one-post-a-night type
+ * owes only the date it filled (its earliest), else the steady date. A same-day type: the night itself, as before.
+ */
+export function nightDates(vertical: Vertical, night: string, filled: Iterable<string | null | undefined> = [], series?: StorySeries | null): string[] {
+  const steady = quotaDay(night, vertical, series);
+  const window = new Set(fillDates(night, leadDaysFor(vertical, series)));
+  const found = [...new Set([...filled].map((d) => d?.slice(0, 10)).filter((d): d is string => !!d && window.has(d)))].sort();
+  if (ONE_DATE_A_NIGHT.has(vertical)) return found.length ? [found[0]!] : [steady];
+  return [...new Set([...found, steady])].sort();
+}
+
 export function quotaFor(posting: PostingState, night: string, slotDay?: string): number {
   if (posting.type === 'ai_events' || posting.type === 'field_notes') {
-    // AI Events' Sunday noon run and evening post fall in the next night's cycle: night N asks about N−1's
-    // slot (or weekday). Field Notes runs at 2 AM inside night N and (lead 2) makes N+2's post: night N asks
+    // AI Events' Sunday 5:30 AM run falls inside night N (since 2026-12-06; at 9:30 AM it fell in the next night's
+    // cycle) and makes that day's posts: night N asks about N's slot (or weekday). Field Notes runs at 2 AM inside night N and (lead 2) makes N+2's post: night N asks
     // about N+2 (the steady state; the cutover night's extra N+1 post is not counted as owed).
     // AI Events owes one post per city (AE-29): its day's slots, at most Miami and Boston (2); both on a legacy day.
     const perDay = posting.type === 'ai_events' ? 2 : 1;
     // `slotDay`: the date the night's run actually filled (Field Notes: the run's target, which is the earliest empty
     // Field Notes day in night..night+2, not always night+2).
-    const sunday = posting.type === 'field_notes' ? slotDay ?? quotaDay(night, 'field_notes') : addDays(night, -1);
+    const sunday = posting.type === 'field_notes' ? slotDay ?? quotaDay(night, 'field_notes') : night;
     const slot = posting.nights?.find((d) => d.nyDate === sunday) ?? posting.schedule?.find((d) => d.nyDate === sunday);
     if (slot) return Math.min(Math.min(slot.count, perDay), posting.cap ?? Number.POSITIVE_INFINITY);
     return posting.days?.includes(weekdayIndex(sunday)) ? perDay : 0;
@@ -78,15 +96,30 @@ export type Publishing = {
   failures: FailureEvent[];
   placedToday: number;
   filledAutoToday: number;
+  /** The dates the night owes posts on (nightDates); placedToday and filledAutoToday count bookings on all of them. */
+  dates?: string[];
 };
 
 type SlotRow = { id: string; status: string; error: string | null; publish_at: string; content_item_id: string | null; failed_attempts: number; last_error: string | null };
 
 /**
- * What was posted yesterday (night − 1, the run day's neighbor, whatever the lead) and what is already booked
- * on the date the night fills (`target`, default the night itself; a type made ahead passes quotaDay).
+ * What was posted yesterday (night − 1, the run day's neighbor, whatever the lead) and what is already booked on the
+ * dates the night owes (nightDates). `filled`: dates the reporter knows the night filled (its runs' or renders'
+ * dates); a made-ahead type adds the dates of the auto bookings the night itself made, so a catch-up is found for
+ * every type the same way.
  */
-export async function publishingFor(q: HubQuery, vertical: Vertical, night: string, target: string = quotaDay(night, vertical)): Promise<Publishing> {
+export async function publishingFor(q: HubQuery, vertical: Vertical, night: string, filled: readonly (string | null | undefined)[] = []): Promise<Publishing> {
+  const booked: string[] = [];
+  if (leadDaysFor(vertical) > 0) {
+    const { start, end } = cycleBounds(night);
+    const { rows } = await q<{ d: string }>(
+      `SELECT DISTINCT ny_date::text AS d FROM social_hub.schedule
+        WHERE vertical = $1 AND source = 'auto' AND status <> 'cancelled' AND created_at >= $2 AND created_at < $3`,
+      [vertical, start.toISOString(), end.toISOString()],
+    );
+    booked.push(...rows.map((r) => r.d));
+  }
+  const dates = nightDates(vertical, night, [...filled, ...booked]);
   const yesterday = addDays(night, -1);
   const { rows } = await q<SlotRow>(
     `SELECT s.id::text, s.status, s.error, s.publish_at::text, s.content_item_id::text,
@@ -116,11 +149,11 @@ export async function publishingFor(q: HubQuery, vertical: Vertical, night: stri
   }
   const today = await q<{ source: string; n: number }>(
     `SELECT source, count(*)::int AS n FROM social_hub.schedule
-      WHERE vertical = $1 AND ny_date = $2::date AND status <> 'cancelled' GROUP BY source`,
-    [vertical, target],
+      WHERE vertical = $1 AND ny_date = ANY($2::date[]) AND status <> 'cancelled' GROUP BY source`,
+    [vertical, dates],
   );
   const count = (source: string) => today.rows.find((r) => r.source === source)?.n ?? 0;
-  return { scheduledYesterday: rows.length, postedYesterday: posted, retriedOk, failures, placedToday: count('user'), filledAutoToday: count('auto') };
+  return { scheduledYesterday: rows.length, postedYesterday: posted, retriedOk, failures, placedToday: count('user'), filledAutoToday: count('auto'), dates };
 }
 
 /**
@@ -148,8 +181,10 @@ export function goneFailures(vertical: Vertical, night: string, items: ReadonlyA
  * Fills target/needed/ready/posted from the quota and publishing reads. `covered`: how many of the night's posts can
  * still go out (alive, and approved or still in time for approval); default `made`.
  */
-export function withPublishing(r: NightReport, posting: PostingState, p: Publishing, quotaDate?: string, covered?: number): NightReport {
-  const quota = quotaFor(posting, r.night, quotaDate);
+export function withPublishing(r: NightReport, posting: PostingState, p: Publishing, quotaDates?: string | readonly string[], covered?: number): NightReport {
+  // The night owes the slots of every date it filled (nightDates), not only night+lead.
+  const dates = typeof quotaDates === 'string' ? [quotaDates] : quotaDates ?? p.dates;
+  const quota = dates?.length ? dates.reduce((n, d) => n + quotaFor(posting, r.night, d), 0) : quotaFor(posting, r.night);
   // Due follows the GENERATE switch, not `live` (live only gates publishing).
   // `generate === null` (Stories) means each series carries its own switch,
   // which quotaFor already applies. A run that actually happened is always due,

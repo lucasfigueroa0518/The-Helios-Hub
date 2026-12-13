@@ -5,7 +5,7 @@ import { cycleBounds } from '@/lib/social-hub/health/time';
 import type { FailureEvent } from '@/lib/social-hub/health/types';
 
 type Cycle = { id: string; status: string; error: string | null; generated: number; pool: number; at: string };
-type Job = { id: string; status: string; stage: string | null; error: string | null; capped: boolean; spend: number; at: string };
+type Job = { id: string; status: string; stage: string | null; error: string | null; capped: boolean; spend: number; at: string; for_date: string | null };
 
 /**
  * The mode column is not a filter: the Explainers setting ships as 'development' and every real
@@ -26,8 +26,9 @@ export function makeExplainersReporter(hubQ?: HubQuery) {
       range,
     )).rows;
     const jobs = (await q<Job>(
-      `SELECT id::text, status, stage, error, capped, spend_usd::float8 AS spend, COALESCE(finished_at, requested_at)::text AS at
-         FROM explainers.jobs WHERE requested_at >= $1 AND requested_at < $2`,
+      `SELECT id::text, status, stage, error, capped, spend_usd::float8 AS spend, COALESCE(finished_at, requested_at)::text AS at,
+              to_jsonb(j)->>'target_date' AS for_date
+         FROM explainers.jobs j WHERE requested_at >= $1 AND requested_at < $2`,
       range,
     )).rows;
     const cost = (await q<{ usd: number; unknown: number }>(
@@ -62,7 +63,7 @@ export function makeExplainersReporter(hubQ?: HubQuery) {
       spendUsd: cost.usd,
       unknownCostCalls: cost.unknown,
     };
-    return withPublishing(base, posting, await publishingFor(hubQ ?? q, 'explainers', night));
+    return withPublishing(base, posting, await publishingFor(hubQ ?? q, 'explainers', night, jobs.map((j) => j.for_date)));
   };
 }
 

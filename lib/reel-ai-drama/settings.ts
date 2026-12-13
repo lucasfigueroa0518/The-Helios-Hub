@@ -124,7 +124,9 @@ export const DEFAULT_SETTINGS: ReelAiDramaSettings = {
   frame_worker_model: 'claude-sonnet-5-5',
   vision_model: 'claude-haiku-5-5',
   design_judge_model: 'claude-sonnet-5-5',
-  director_fix_model: 'claude-sonnet-5-5',
+  // Same model as the first plan: the prompt cache is per model, so a fix on another model re-writes the whole
+  // director system and shared input instead of reading them (2026-11-29 caching audit).
+  director_fix_model: 'claude-opus-5-5',
   director_fix_escalation_model: 'claude-opus-5-5',
   solver_look_model: 'claude-sonnet-5-5',
   solver_first_model: 'claude-sonnet-5-5',

@@ -196,3 +196,6 @@ CREATE TABLE IF NOT EXISTS intake.settings (
 INSERT INTO intake.settings (key, value)
 VALUES ('consumers', '{"lfd":"legacy","md":"legacy","reels":"legacy","carousel":"legacy","field-notes":"legacy"}'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+
+-- Revisions (Last Few Days browse): the pool looks up each headline's newest sighting; without this it scans every row.
+CREATE INDEX IF NOT EXISTS intake_items_headline_idx ON intake.items (headline, last_seen_at DESC);

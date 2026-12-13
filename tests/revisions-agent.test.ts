@@ -1,0 +1,681 @@
+/**
+ * Revisions that do anything, Core (CONTRACT §11): the agent on PGlite with a fake kit and a stubbed client
+ * that returns canned tool_use turns. Offline: no model, no paid service is ever called.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type { Query } from '@/lib/social/store/pg';
+
+import { reviseVerbs } from '@/lib/revisions/actions';
+import { IMAGE_LONG_EDGE, MAX_TOOL_CALLS, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
+import { okMessage, undoMessage, type EngineDeps } from '@/lib/revisions/engine';
+import { TOOL_NAMES, notForThisType, type LoadedPost, type RevisionKit, type Snapshot } from '@/lib/revisions/kit';
+import { clearRegistryForTest, registerKit, restoreRegistryForTest } from '@/lib/revisions/registry';
+import { claimNextRequested, createRequest, getRequest, listForItem, toolCallsOf } from '@/lib/revisions/store';
+import { buildTools, TOOL_DEFS } from '@/lib/revisions/tools/schemas';
+import type { PostSnapshot, RevisionRow, Vertical } from '@/lib/revisions/types';
+import { claimAndRunRevisions } from '@/lib/revisions/worker';
+
+import { setupRevisionsDb } from './fixtures/revisions/pglite';
+
+const refs = { postId: 'p1' };
+
+type Recipe = { slides: { headline: string }[]; caption: string };
+type FakeOpts = { status?: PostSnapshot['status']; writeUsd?: number; writeSpend?: number; hardType?: (r: Recipe) => string[] };
+
+function fakeKit(vertical: Vertical = 'carousels', o: FakeOpts = {}) {
+  const post = { status: o.status ?? ('review' as PostSnapshot['status']), recipe: { slides: [{ headline: 'Old headline' }, { headline: 'Second' }], caption: 'cap' } as Recipe, files: ['s0-v0.png', 's1-v0.png'] };
+  const calls = { unschedule: 0, render: 0, restore: 0, events: [] as string[] };
+  let version = 0;
+  const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+  const loaded = (): LoadedPost => ({
+    status: post.status,
+    recipe: copy(post.recipe),
+    files: [...post.files],
+    view: {
+      vertical,
+      status: post.status,
+      elements: [
+        ...post.recipe.slides.map((s, i) => ({ id: `slide-${i}`, kind: 'slide', label: `Slide ${i + 1}`, fields: [{ path: `slides/${i}/headline`, kind: 'text' as const, value: s.headline }] })),
+        { id: 'caption', kind: 'caption', label: 'Caption', fields: [{ path: 'caption', kind: 'text' as const, value: post.recipe.caption }] },
+      ],
+    },
+  });
+  const setPath = (path: string, value: string) => {
+    const m = /^slides\/(\d+)\/headline$/.exec(path);
+    if (m) post.recipe.slides[Number(m[1])]!.headline = value;
+    else if (path === 'caption') post.recipe.caption = value;
+    else return null;
+    return m ? `slide-${m[1]}` : 'caption';
+  };
+  const kit: RevisionKit = {
+    vertical,
+    label: 'Fake carousels',
+    stageTags: ['copy_write', 'photo_pick'],
+    guide: { steps: 'STEPS TEXT', design: 'DESIGN TEXT', rules: 'RULES TEXT', fields: 'FIELDS TEXT' },
+    load: async () => loaded(),
+    snapshot: async (): Promise<Snapshot> => ({ recipe: copy(post.recipe), files: [...post.files] }),
+    restore: async (_q, _r, snap) => {
+      calls.restore += 1;
+      post.recipe = copy(snap.recipe as Recipe);
+      post.files = [...snap.files];
+    },
+    tools: {
+      set: {
+        estimateUsd: () => 0,
+        async run(_ctx, a) {
+          calls.events.push('set');
+          const el = setPath(a.path, String(a.value));
+          if (!el) return { ok: false, error: 'not_found', note: 'no such path', spentUsd: 0 };
+          return { ok: true, summary: `set ${a.path}`, touched: [{ element: el, what: 'words' }], spentUsd: 0, factsChanged: a.path.endsWith('headline') };
+        },
+      },
+      write: {
+        estimateUsd: () => o.writeUsd ?? 0.5,
+        async run(ctx, a) {
+          ctx.meter.spend(o.writeSpend ?? 0.1);
+          setPath(a.target.path ?? 'slides/0/headline', `written: ${a.brief}`);
+          return { ok: true, summary: 'wrote', touched: [{ element: 'slide-0', what: 'words' }], spentUsd: o.writeSpend ?? 0.1, setAside: [{ rule: 'headline length', where: 'slide 1' }] };
+        },
+      },
+      arrange: { estimateUsd: () => 0, run: async () => notForThisType('no arranging here') },
+    },
+    factCheck: async () => ({ hard: post.recipe.slides.some((s) => s.headline.includes('WRONG')) ? ['slide 1 number is not in the source'] : [], soft: [] }),
+    typeChecks: async () => ({ hard: o.hardType?.(post.recipe) ?? [], soft: [] }),
+    render: async (_ctx, touched) => {
+      calls.render += 1;
+      version += 1;
+      const changed = new Set(touched.map((t) => t.element));
+      post.files = post.files.map((f, i) => (changed.has(`slide-${i}`) ? `s${i}-v${version}.png` : f));
+      return { files: [...post.files], images: ['https://example.test/s0.png'] };
+    },
+    view: async () => ['https://example.test/s0.png'],
+    unschedule: async () => {
+      calls.unschedule += 1;
+      calls.events.push('unschedule');
+      post.status = 'review';
+      return { ok: true, note: 'back to review' };
+    },
+  };
+  return { kit, post, calls };
+}
+
+let ids = 0;
+const tu = (name: string, input: unknown = {}): AgentBlock => ({ type: 'tool_use', id: `tu_${++ids}`, name, input });
+
+/** A stub client: requests with tools get the next scripted turn; the look call (no tools) gets `look`. */
+function stub(turns: AgentBlock[][], look: { matches: boolean; misses: string[] }[] = [{ matches: true, misses: [] }], o: { free?: boolean } = {}) {
+  const agentReqs: AgentRequest[] = [];
+  const lookReqs: AgentRequest[] = [];
+  let i = 0;
+  const client: AgentClient = async (req) => {
+    // `free`: the agent's own turns cost $0, so a test can hold a step's price to the line exactly.
+    const usage = o.free ? { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } : { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+    if (!req.tools) {
+      lookReqs.push(req);
+      const l = look[Math.min(lookReqs.length - 1, look.length - 1)]!;
+      return { content: [{ type: 'text', text: JSON.stringify(l) }], stop_reason: 'end_turn', usage };
+    }
+    agentReqs.push(JSON.parse(JSON.stringify(req)));
+    const turn = turns[i++] ?? [{ type: 'text', text: 'done' }];
+    return { content: turn, stop_reason: turn.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn', usage };
+  };
+  return { client, agentReqs, lookReqs };
+}
+
+const FINISH = (headline = 'New headline'): AgentBlock[][] => [
+  [tu('read_post')],
+  [tu('set', { path: 'slides/0/headline', value: headline })],
+  [tu('render')],
+  [tu('type_checks')],
+  [tu('look', { against: 'slide 1 shows the new headline' })],
+  [tu('report', { changes: [{ what: 'Slide 1 headline changed', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['set'] }] })],
+];
+
+async function withKits(kits: RevisionKit[], fn: (ctx: { q: Query; itemId: string }) => Promise<void>) {
+  const { q, itemId } = await setupRevisionsDb();
+  clearRegistryForTest();
+  try {
+    for (const k of kits) registerKit(k);
+    await fn({ q, itemId });
+  } finally {
+    restoreRegistryForTest();
+  }
+}
+
+const notes: string[] = [];
+const deps = (q: Query, client: AgentClient): AgentDeps => ({ q, client, notify: async (m) => void notes.push(m), now: () => new Date('2026-12-10T12:00:00Z') });
+const engine = (q: Query): EngineDeps => ({ q, notify: async () => {}, now: () => new Date('2026-12-10T12:00:00Z') });
+
+async function submit(q: Query, itemId: string, vertical: Vertical = 'carousels', instruction = 'Change the slide 1 headline'): Promise<RevisionRow> {
+  const r = await createRequest(q, { vertical, refs, itemId, by: 'tommy', instruction, kind: 'message' });
+  const claimed = await claimNextRequested(q);
+  assert.equal(claimed?.id, r.id);
+  return claimed!;
+}
+
+async function run(q: Query, itemId: string, client: AgentClient, vertical: Vertical = 'carousels'): Promise<RevisionRow> {
+  const row = await submit(q, itemId, vertical);
+  await runAgentMessage(deps(q, client), row);
+  return (await getRequest(q, row.id))!;
+}
+
+const resultsOf = (req: AgentRequest) =>
+  req.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => (b as { type: string }).type === 'tool_result') as { content: unknown; is_error?: boolean }[];
+const text = (c: unknown) => JSON.stringify(c);
+
+test('the tools array is TOOL_NAMES in order, the same bytes every call, last tool cached', () => {
+  assert.deepEqual(TOOL_DEFS.map((t) => t.name), [...TOOL_NAMES]);
+  const a = buildTools();
+  const b = buildTools();
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+  assert.ok(a[a.length - 1]!.cache_control);
+  assert.ok(a.slice(0, -1).every((t) => !t.cache_control));
+});
+
+test('set → render → type_checks → look → report ends applied, with one snapshot, the change rows and the tool log; caching holds', async () => {
+  const f = fakeKit();
+  const g = fakeKit('stories');
+  await withKits([f.kit, g.kit], async ({ q, itemId }) => {
+    const s = stub(FINISH());
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal(f.post.recipe.slides[0]!.headline, 'New headline');
+    assert.deepEqual(row.snapshot, { recipe: { slides: [{ headline: 'Old headline' }, { headline: 'Second' }], caption: 'cap' }, files: ['s0-v0.png', 's1-v0.png'] });
+    assert.deepEqual(row.afterFiles, ['s0-v1.png', 's1-v0.png']);
+    const changes = (await listForItem(q, itemId)).filter((r) => r.kind === 'change');
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0]!.messageId, row.id);
+    assert.equal(changes[0]!.status, 'applied');
+    assert.equal(changes[0]!.errorCategory, 'wording_style');
+    assert.equal(changes[0]!.stageTag, 'copy_write');
+    assert.equal(changes[0]!.instruction, 'Slide 1 headline changed');
+    assert.equal(changes[0]!.before, null);
+    const log = await toolCallsOf(q, row.id);
+    assert.deepEqual(log.map((c) => c.tool), ['read_post', 'set', 'render', 'type_checks', 'look', 'report']);
+    assert.ok(log.every((c) => c.ok));
+    assert.ok(row.spendUsd > 0);
+    assert.equal(s.lookReqs.length, 1);
+
+    // Caching: tools identical across turns, breakpoints on the last tool, the guide block and the latest turn.
+    const tools0 = JSON.stringify(s.agentReqs[0]!.tools);
+    for (const r of s.agentReqs) {
+      assert.equal(JSON.stringify(r.tools), tools0);
+      assert.equal(r.system.length, 2);
+      assert.ok(!r.system[0]!.cache_control);
+      assert.ok(r.system[1]!.cache_control);
+      assert.match(r.system[1]!.text, /STEPS TEXT/);
+      assert.doesNotMatch(r.system[0]!.text, /STEPS TEXT/);
+      const last = r.messages[r.messages.length - 1]!;
+      const blocks = last.content as { cache_control?: unknown }[];
+      assert.ok(blocks[blocks.length - 1]!.cache_control);
+      const marked = r.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => (b as { cache_control?: unknown }).cache_control);
+      assert.equal(marked.length, 1);
+    }
+    assert.ok(s.lookReqs[0]!.system[0]!.cache_control);
+
+    // Another vertical: the same tools bytes.
+    const s2 = stub(FINISH());
+    await q(`INSERT INTO social_hub.content_items (vertical, format, native_ref) VALUES ('stories', 'story', 's1')`);
+    const storyItem = String((await q(`SELECT id FROM social_hub.content_items WHERE native_ref = 's1'`)).rows[0]!.id);
+    const row2 = await run(q, storyItem, s2.client, 'stories');
+    assert.equal(row2.status, 'applied', row2.note ?? '');
+    assert.equal(JSON.stringify(s2.agentReqs[0]!.tools), tools0);
+  });
+});
+
+test('report before render is refused; report with a hard type_checks item is refused', async () => {
+  const f = fakeKit('carousels', { hardType: (r) => (r.slides[0]!.headline.length > 20 ? ['slide 1 headline overflows'] : []) });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const rep = { changes: [{ what: 'Headline', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] };
+    const s = stub([
+      [tu('set', { path: 'slides/0/headline', value: 'A headline that is far too long' })],
+      [tu('report', rep)],
+      [tu('render')],
+      [tu('type_checks')],
+      [tu('look', { against: 'x' })],
+      [tu('report', rep)],
+      [tu('set', { path: 'slides/0/headline', value: 'Short one' })],
+      [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+      [tu('report', rep)],
+    ]);
+    const row = await run(q, itemId, s.client);
+    const results = resultsOf(s.agentReqs[s.agentReqs.length - 1]!);
+    assert.match(text(results[1]!.content), /refused.*render after the last change/);
+    assert.equal(results[1]!.is_error, true);
+    assert.match(text(results[5]!.content), /refused.*hard type_checks/);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Short one');
+  });
+});
+
+test('an estimate of $2.01 waits for an OK (free changes stay); OK resumes where it stopped; $2.00 runs', async () => {
+  const f = fakeKit('carousels', { writeUsd: 1.99 }); // + the $0.02 fact-check allowance = $2.01
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([
+      [tu('set', { path: 'caption', value: 'free change' })],
+      [tu('cost', { steps: [{ tool: 'write', args: { target: { path: 'slides/0/headline' }, brief: 'punchier' } }] }), tu('write', { target: { path: 'slides/0/headline' }, brief: 'punchier' })],
+    ], undefined, { free: true });
+    const first = await run(q, itemId, s.client);
+    assert.equal(first.status, 'waiting_ok', first.note ?? '');
+    assert.equal(first.estimateUsd, 2.01);
+    assert.equal(f.post.recipe.caption, 'free change');
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline', 'the paid step in the same turn did not run');
+    assert.ok(first.snapshot);
+
+    const ok = await okMessage(engine(q), itemId, first.id, 'tommy');
+    assert.ok(ok.ok, ok.note);
+    const queued = (await getRequest(q, first.id))!;
+    assert.equal(queued.status, 'requested');
+    assert.equal(queued.okUsd, 2.01);
+    assert.equal(queued.okBy, 'tommy');
+
+    const s2 = stub([
+      [tu('write', { target: { path: 'slides/0/headline' }, brief: 'punchier' })],
+      [tu('render'), tu('type_checks'), tu('look', { against: 'punchier' })],
+      [tu('report', { changes: [{ what: 'Caption and headline', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['set', 'write'] }] })],
+    ]);
+    const claimed = (await claimNextRequested(q))!;
+    await runAgentMessage(deps(q, s2.client), claimed);
+    const done = (await getRequest(q, first.id))!;
+    assert.equal(done.status, 'applied', done.note ?? '');
+    assert.equal(f.post.recipe.slides[0]!.headline, 'written: punchier');
+    // The resumed conversation carries the first segment and says it was OK'd.
+    const resumed = s2.agentReqs[0]!;
+    assert.match(text(resumed.messages[0]!.content), /Change the slide 1 headline/);
+    assert.match(text(resumed.messages[resumed.messages.length - 1]!.content), /OK'd spending up to \$2\.01/);
+    assert.deepEqual((await toolCallsOf(q, first.id)).map((c) => c.tool), ["set", "cost", "write", "render", "type_checks", "look", "report"], "the paid step that waited was not logged as run");
+  });
+
+  const g = fakeKit('carousels', { writeUsd: 1.98 }); // + $0.02 = $2.00
+  await withKits([g.kit], async ({ q, itemId }) => {
+    const s = stub([
+      [tu('cost', { steps: [{ tool: 'write', args: { target: {}, brief: 'b' } }] })],
+      [tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' })],
+      [tu('render'), tu('type_checks'), tu('look', { against: 'b' })],
+      [tu('report', { changes: [{ what: 'Headline', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['write'] }] })],
+    ], undefined, { free: true });
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+  });
+});
+
+test('a paid step before cost is refused', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('write', { target: {}, brief: 'b' })], [tu('report', { changes: [] })]]);
+    const row = await run(q, itemId, s.client);
+    assert.match(text(resultsOf(s.agentReqs[1]!)[0]!.content), /call cost/);
+    assert.equal(row.status, 'blocked');
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline');
+  });
+});
+
+test('a change whose fact check fails hard is rolled back', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('set', { path: 'caption', value: 'kept' }), tu('set', { path: 'slides/0/headline', value: 'WRONG 90%' })], [tu('render'), tu('type_checks'), tu('look', { against: 'x' })], [tu('report', { changes: [{ what: 'Caption', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })]]);
+    const row = await run(q, itemId, s.client);
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline');
+    assert.equal(f.post.recipe.caption, 'kept', 'only that one change was rolled back');
+    const r = resultsOf(s.agentReqs[1]!);
+    assert.match(text(r[1]!.content), /rolled_back/);
+    assert.equal(row.status, 'applied');
+  });
+});
+
+test('a second ask is refused; the message ends asking with its question and two choices', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const ask = { question: 'Slide 2: bigger or bolder?', target: { element: 'slide-1' }, choices: ['Bigger', 'Bolder'] };
+    const s = stub([[tu('ask', ask), tu('ask', ask)], [tu('report', { changes: [] })]]);
+    const row = await run(q, itemId, s.client);
+    const r = resultsOf(s.agentReqs[1]!);
+    assert.equal(r[0]!.is_error, undefined);
+    assert.match(text(r[1]!.content), /Only one question/);
+    assert.equal(row.status, 'asking');
+    assert.equal(row.question, 'Slide 2: bigger or bolder?');
+    assert.deepEqual((row.plan as { choices: string[] }).choices, ['Bigger', 'Bolder']);
+  });
+});
+
+test(`tool call ${MAX_TOOL_CALLS + 1} ends the message failed`, async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([Array.from({ length: MAX_TOOL_CALLS + 1 }, () => tu('read_post'))]);
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'failed');
+    assert.match(row.note ?? '', /60-tool-call limit/);
+    assert.equal((await toolCallsOf(q, row.id)).length, MAX_TOOL_CALLS);
+  });
+});
+
+test('Undo restores the snapshot (recipe and files equal to before) and takes back the change rows', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const before = JSON.parse(JSON.stringify({ recipe: f.post.recipe, files: f.post.files }));
+    const row = await run(q, itemId, stub(FINISH()).client);
+    assert.equal(row.status, 'applied');
+    const out = await undoMessage(engine(q), itemId, row.id, 'tommy');
+    assert.ok(out.ok, out.note);
+    assert.deepEqual({ recipe: f.post.recipe, files: f.post.files }, before);
+    const rows = await listForItem(q, itemId);
+    assert.equal(rows.find((r) => r.id === row.id)!.status, 'undone');
+    assert.ok(rows.filter((r) => r.kind === 'change').every((r) => r.status === 'undone'));
+    assert.equal((await undoMessage(engine(q), itemId, row.id, 'tommy')).ok, false, 'a second undo changes nothing');
+  });
+});
+
+test('Undo refuses while a later message changed the post; a waiting message with no change just ends undone', async () => {
+  const f = fakeKit('carousels', { writeUsd: 5 });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const first = await run(q, itemId, stub(FINISH('First')).client);
+    const second = await run(q, itemId, stub(FINISH('Second')).client);
+    assert.equal(second.status, 'applied');
+    const out = await undoMessage(engine(q), itemId, first.id, 'tommy');
+    assert.equal(out.ok, false);
+    assert.match(out.note, /later revision/);
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Second');
+
+    const waiting = await run(q, itemId, stub([[tu('cost', { steps: [{ tool: 'write', args: {} }] })]]).client);
+    assert.equal(waiting.status, 'waiting_ok');
+    assert.equal(waiting.snapshot, null);
+    const stop = await undoMessage(engine(q), itemId, waiting.id, 'tommy');
+    assert.ok(stop.ok, stop.note);
+    assert.equal((await getRequest(q, waiting.id))!.status, 'undone');
+  });
+});
+
+test('locked posts are refused before any call; approved posts go back to review before the first change', async () => {
+  const locked = fakeKit('carousels', { status: 'published' });
+  await withKits([locked.kit], async ({ q, itemId }) => {
+    const s = stub(FINISH());
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'failed');
+    assert.match(row.note ?? '', /published/);
+    assert.equal(s.agentReqs.length, 0);
+  });
+  const approved = fakeKit('carousels', { status: 'approved' });
+  await withKits([approved.kit], async ({ q, itemId }) => {
+    const row = await run(q, itemId, stub(FINISH()).client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.deepEqual(approved.calls.events.slice(0, 2), ['unschedule', 'set']);
+    assert.equal(approved.post.status, 'review');
+    assert.equal((row.snapshot as Snapshot).recipe !== undefined, true);
+    assert.match(row.note ?? '', /sent back to review/);
+  });
+});
+
+test('a tool the type does not have answers not_for_this_type; set aside rules land on the row', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([
+      [tu('arrange', { op: 'add', target: {} }), tu('generate', { target: {}, kind: 'image', brief: 'x' }), tu('cost', { steps: [] })],
+      [tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' })],
+      [tu('render'), tu('type_checks'), tu('look', { against: 'b' })],
+      [tu('report', { changes: [{ what: 'Headline', errorCategory: 'bogus', stageTag: 'nope', tools: ['write'] }] })],
+    ]);
+    const row = await run(q, itemId, s.client);
+    const r = resultsOf(s.agentReqs[1]!);
+    assert.match(text(r[0]!.content), /not_for_this_type/);
+    assert.match(text(r[1]!.content), /not_for_this_type/);
+    assert.equal(row.status, 'applied');
+    assert.deepEqual(row.setAside, [{ rule: 'headline length', where: 'slide 1' }]);
+    const change = (await listForItem(q, itemId)).find((x) => x.kind === 'change')!;
+    assert.equal(change.errorCategory, 'other');
+    assert.equal(change.stageTag, 'copy_write');
+  });
+});
+
+test('look missing twice: one more round, then only report is allowed', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'A' })],
+        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+        [tu('set', { path: 'slides/0/headline', value: 'B' })],
+        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+        [tu('set', { path: 'slides/0/headline', value: 'C' })],
+        [tu('report', { changes: [{ what: 'Headline', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })],
+      ],
+      [{ matches: false, misses: ['Still the old color.'] }],
+    );
+    const row = await run(q, itemId, s.client);
+    assert.match(text(resultsOf(s.agentReqs[5]!)[8]!.content), /extra round/);
+    assert.equal(f.post.recipe.slides[0]!.headline, 'B');
+    assert.equal(row.status, 'applied');
+    assert.match(row.note ?? '', /Still not as asked: Still the old color/);
+  });
+});
+
+test('the worker runs a kit type\'s message through the agent, and fails plainly without an agent client', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const r = await createRequest(q, { vertical: 'carousels', refs, itemId, by: 'tommy', instruction: 'x', kind: 'message' });
+    const base = { q, complete: async () => ({ text: '', usage: { input_tokens: 0, output_tokens: 0 } }), notify: async () => {}, now: () => new Date() };
+    assert.equal(await claimAndRunRevisions(base), 1);
+    const failed = (await getRequest(q, r.id))!;
+    assert.equal(failed.status, 'failed');
+    assert.match(failed.note ?? '', /revision agent/);
+
+    const r2 = await createRequest(q, { vertical: 'carousels', refs, itemId, by: 'tommy', instruction: 'y', kind: 'message' });
+    await claimAndRunRevisions({ ...base, agent: stub(FINISH()).client });
+    assert.equal((await getRequest(q, r2.id))!.status, 'applied');
+  });
+});
+
+test('revise stores attachments on a kit type; okRevision OKs a waiting message', async () => {
+  const f = fakeKit('carousels', { writeUsd: 3 });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const verbs = reviseVerbs({ vertical: 'carousels', query: async () => q, itemOf: async () => itemId });
+    const attachments = [{ id: 'a1', kind: 'image' as const, url: 'https://example.test/a.png', name: 'a.png' }];
+    const bad = await verbs.revise!(refs, 'tommy', { instruction: 'Use this photo', attachments: [{ id: 'x', kind: 'image', url: 'http://insecure' }] } as never);
+    assert.equal(bad.ok, false);
+    const out = await verbs.revise!(refs, 'tommy', { instruction: 'Use this photo', attachments } as never);
+    assert.ok(out.ok, out.note);
+    const row = (await listForItem(q, itemId))[0]!;
+    assert.deepEqual(row.attachments, attachments);
+
+    const claimed = (await claimNextRequested(q))!;
+    const s = stub([[tu('cost', { steps: [{ tool: 'write', args: {} }] })]]);
+    await runAgentMessage(deps(q, s.client), claimed);
+    assert.match(text(s.agentReqs[0]!.messages[0]!.content), /attachment_id|a1/);
+    assert.equal((await getRequest(q, row.id))!.status, 'waiting_ok');
+    const ok = await verbs.okRevision(refs, 'tommy', { messageId: row.id });
+    assert.ok(ok.ok, ok.note);
+    assert.equal((await verbs.okRevision(refs, 'tommy', { messageId: row.id })).ok, false);
+  });
+});
+
+test('S4: a step whose estimate throws is never priced $0: cost counts it at the ceiling and waits for the OK', async () => {
+  const f = fakeKit();
+  f.kit.tools.write!.estimateUsd = () => {
+    throw new Error('the kit is not built yet');
+  };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('cost', { steps: [{ tool: 'write', args: { target: {}, brief: 'b' } }] }), tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' })]], undefined, { free: true });
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'waiting_ok', row.note ?? '');
+    assert.equal(row.estimateUsd, UNPRICED_STEP_USD);
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline', 'the unpriced step did not run');
+    const calls = await toolCallsOf(q, row.id);
+    assert.match(calls.find((c) => c.tool === 'cost')?.summary ?? '', /over the \$2\.00 line/);
+  });
+});
+
+/* ── Pre-mortem fixes (A1–A8) ── */
+
+const REP = { changes: [{ what: 'Headline', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] };
+
+test('A1: after look misses twice, report goes through even with a hard type_checks item open, which lands as still missing', async () => {
+  const f = fakeKit('carousels', { hardType: (r) => (r.slides[0]!.headline.startsWith('B') ? ['slide 1 headline overflows'] : []) });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'A' })],
+        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+        [tu('set', { path: 'slides/0/headline', value: 'B' })],
+        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+        [tu('report', REP)],
+      ],
+      [{ matches: false, misses: ['Still the old color.'] }],
+    );
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.match(row.note ?? '', /slide 1 headline overflows/);
+    assert.ok((await toolCallsOf(q, row.id)).length < 15, 'no loop to the call cap');
+  });
+});
+
+test('A2: one cost call no longer unlocks every paid step; cost counts what was already spent', async () => {
+  const f = fakeKit('carousels', { writeUsd: 1, writeSpend: 1 });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const w = tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' });
+    const s = stub([[tu('cost', { steps: [{ tool: 'write', args: {} }] })], [w], [tu('write', { target: {}, brief: 'c' })], [tu('write', { target: {}, brief: 'd' })]], undefined, { free: true });
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'waiting_ok', row.note ?? '');
+    assert.equal(row.spendUsd, 2, 'the third write did not run');
+    assert.equal(row.estimateUsd, 3.02);
+  });
+  const g = fakeKit('carousels', { writeUsd: 1, writeSpend: 1 });
+  await withKits([g.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('cost', { steps: [{ tool: 'write', args: {} }] })], [tu('write', { target: {}, brief: 'b' })], [tu('cost', { steps: [{ tool: 'write', args: {} }] })]], undefined, { free: true });
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'waiting_ok', row.note ?? '');
+    assert.equal(row.estimateUsd, 2.02, 'spent $1 + about $1.02 more');
+  });
+});
+
+test('A3: a post approved while the run went on goes back to review before the next change; one that went out stops the message', async () => {
+  for (const status of ['scheduled', 'published'] as const) {
+    const f = fakeKit();
+    await withKits([f.kit], async ({ q, itemId }) => {
+      const s = stub([
+        [tu('set', { path: 'caption', value: 'one' })],
+        [tu('set', { path: 'slides/0/headline', value: 'two' })],
+        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+        [tu('report', REP)],
+      ]);
+      const client: AgentClient = async (req) => {
+        if (req.tools && s.agentReqs.length === 1) f.post.status = status;
+        return s.client(req);
+      };
+      const row = await run(q, itemId, client);
+      if (status === 'scheduled') {
+        assert.equal(row.status, 'applied', row.note ?? '');
+        assert.equal(f.calls.unschedule, 1);
+        assert.deepEqual(f.calls.events, ['set', 'unschedule', 'set']);
+        assert.match(row.note ?? '', /sent back to review/);
+      } else {
+        assert.equal(row.status, 'failed');
+        assert.match(row.note ?? '', /became published/);
+        assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline');
+        // Ruling 2026-12-11: no restore on published/rejected; a kit's write guard is never bypassed.
+        assert.equal(f.calls.restore, 0, 'a published post is not put back');
+        assert.equal(f.post.recipe.caption, 'one', 'the change made before it went out stays on the post record');
+        assert.match(row.note ?? '', /stay on the post record; the published copy was not touched/);
+        assert.doesNotMatch(row.note ?? '', /put back as it was/);
+      }
+    });
+  }
+});
+
+test('A4: a tool that throws is that tool\'s error; the message carries on', async () => {
+  const f = fakeKit();
+  let views = 0;
+  f.kit.view = async () => {
+    views += 1;
+    throw new Error('the render folder is busy');
+  };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('view', {})], ...FINISH()]);
+    const row = await run(q, itemId, s.client);
+    assert.equal(views, 1);
+    assert.match(text(resultsOf(s.agentReqs[1]!)[0]!.content), /render folder is busy/);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal(f.post.recipe.slides[0]!.headline, 'New headline');
+  });
+});
+
+test('A4: the editor failing after a rendered change keeps the change; before a render it puts the post back', async () => {
+  for (const rendered of [true, false]) {
+    const f = fakeKit();
+    await withKits([f.kit], async ({ q, itemId }) => {
+      const turns: AgentBlock[][] = rendered ? [[tu('set', { path: 'slides/0/headline', value: 'Kept' })], [tu('render')]] : [[tu('set', { path: 'slides/0/headline', value: 'Kept' })]];
+      const s = stub(turns);
+      const client: AgentClient = async (req) => {
+        if (req.tools && s.agentReqs.length === turns.length) throw new Error('overloaded');
+        return s.client(req);
+      };
+      const row = await run(q, itemId, client);
+      assert.equal(row.status, 'failed');
+      assert.match(row.note ?? '', /could not be reached/);
+      assert.equal(f.post.recipe.slides[0]!.headline, rendered ? 'Kept' : 'Old headline');
+    });
+  }
+});
+
+test('A5: images are downscaled to JPEG; only the latest render or view keeps its images', async () => {
+  const sharp = (await import('sharp')).default;
+  const big = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#336699' } }).png().toBuffer();
+  const img = (await imageForApi(big, 'image/png'))!;
+  assert.equal(img.media_type, 'image/jpeg');
+  const meta = await sharp(Buffer.from(img.data, 'base64')).metadata();
+  assert.equal(Math.max(meta.width!, meta.height!), IMAGE_LONG_EDGE);
+  assert.equal(await imageForApi(Buffer.alloc(4_000_000), 'image/png'), null, 'unreadable and too big is left out');
+
+  const pic = { type: 'image', source: { type: 'url', url: 'https://x.test/a.png' } };
+  const res = (id: string) => ({ role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: [pic, { type: 'text', text: 'x' }] }] });
+  const msgs = [{ role: 'user', content: [pic, { type: 'text', text: 'ask' }] }, res('1'), { role: 'assistant', content: [{ type: 'text', text: 'k' }] }, res('2')] as never[];
+  pruneOldImages(msgs);
+  const flat = JSON.stringify(msgs);
+  assert.equal((msgs[0] as { content: unknown[] }).content[0], pic, 'the person\'s attachment stays');
+  assert.equal(flat.split(OLD_IMAGE_NOTE).length - 1, 1, 'the older render became a note');
+  assert.deepEqual(((msgs[3] as { content: { content: unknown[] }[] }).content[0]!.content)[0], pic, 'the latest stays');
+});
+
+test('A6: revise refuses a new message while another on the post is queued, running, waiting for an OK or asking after a run', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const verbs = reviseVerbs({ vertical: 'carousels', query: async () => q, itemOf: async () => itemId });
+    assert.ok((await verbs.revise!(refs, 'tommy', { instruction: 'one' })).ok);
+    for (const status of ['requested', 'running', 'waiting_ok']) {
+      await q(`UPDATE revisions.requests SET status = $1`, [status]);
+      const out = await verbs.revise!(refs, 'tommy', { instruction: 'two' });
+      assert.equal(out.ok, false, status);
+      assert.equal(out.status, 409);
+    }
+    await q(`UPDATE revisions.requests SET status = 'asking', plan = '{"agent":{}}'::jsonb`);
+    const asking = String((await q(`SELECT id FROM revisions.requests`)).rows[0]!.id);
+    assert.equal((await verbs.revise!(refs, 'tommy', { instruction: 'two' })).status, 409);
+    assert.ok((await verbs.revise!(refs, 'tommy', { instruction: 'the answer', parentId: asking })).ok, 'the answer itself goes through');
+    await q(`UPDATE revisions.requests SET status = 'applied'`);
+    assert.ok((await verbs.revise!(refs, 'tommy', { instruction: 'three' })).ok);
+  });
+});
+
+test('A7: a resume after an OK re-signs image attachment links in the run', async () => {
+  const f = fakeKit('carousels', { writeUsd: 3 });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const old = 'https://sb.test/storage/v1/object/sign/photo-bank/revision-attachments/2026-12/a1.png?token=old';
+    const r = await createRequest(q, { vertical: 'carousels', refs, itemId, by: 'tommy', instruction: 'use this', kind: 'message', attachments: [{ id: 'a1', kind: 'image', url: old }] });
+    await runAgentMessage(deps(q, stub([[tu('cost', { steps: [{ tool: 'write', args: {} }] })]]).client), (await claimNextRequested(q))!);
+    assert.equal((await getRequest(q, r.id))!.status, 'waiting_ok');
+    assert.ok((await okMessage(engine(q), itemId, r.id, 'tommy')).ok);
+    const s2 = stub([[tu('report', { changes: [] })]]);
+    await runAgentMessage({ ...deps(q, s2.client), resignAttachment: async (u) => u.replace('token=old', 'token=new') }, (await claimNextRequested(q))!);
+    const sent = text(s2.agentReqs[0]!.messages);
+    assert.doesNotMatch(sent, /token=old/);
+    assert.match(sent, /token=new/);
+  });
+});
+
+test('A8: conversation cache writes are priced at the 5-minute rate, tools and guide at the 1-hour rate', () => {
+  const base = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 1_000_000 };
+  const all5m = priceAgentCall({ ...base, cache_creation: { ephemeral_5m_input_tokens: 1_000_000, ephemeral_1h_input_tokens: 0 } } as never);
+  const all1h = priceAgentCall({ ...base, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 1_000_000 } } as never);
+  assert.ok(Math.abs(all1h / all5m - 2 / 1.25) < 1e-9);
+  assert.equal(priceAgentCall(base), all1h, 'no split: never priced under');
+});

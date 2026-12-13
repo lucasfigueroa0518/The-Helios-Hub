@@ -1,5 +1,6 @@
 import { cacheCovered } from '@/lib/social-hub/cost-page/cache-covered';
 import { VENDOR_META, STAGE_META, type Stage, type VendorGroup } from '@/lib/social-hub/cost-page/normalize';
+import type { CostMode } from '@/lib/social-hub/cost-page/params';
 import type { CostRow } from '@/lib/social-hub/cost-page/rows';
 import type { Waste } from '@/lib/social-hub/cost-page/waste';
 import type { Readiness } from '@/lib/social-hub/health/readiness';
@@ -106,10 +107,14 @@ export type WorthModel = {
 };
 
 export type CostInput = {
-  rows: CostRow[]; from: string; to: string; now: Date; vertical: Vertical | null; mode: 'production' | 'development';
+  rows: CostRow[]; from: string; to: string; now: Date; vertical: Vertical | null; mode: CostMode;
   watchUsd: Record<Vertical, number>; posts: HubPost[]; waste: Waste; prevWastePct: number | null;
   readiness: Readiness[]; caching: { savedMicros: number; withoutMicros: number };
   monthTotals: Array<{ month: string; micros: number }>; bestEverCpi: Partial<Record<Vertical, number>>;
+  /** Anthropic's report vs the ledgers' Claude spend on the days it covers; null when filtered or not reported. Optional for fixtures. */
+  bill?: { billedMicros: number; trackedMicros: number; days: number; rangeDays: number } | null;
+  /** What the waste comparison compares with ("last month", "the 7 days before"). Optional for fixtures. */
+  prevLabel?: string;
 };
 
 export type CostModel = {
@@ -121,6 +126,7 @@ export type CostModel = {
   worth: WorthModel; waste: Waste & { pct: number; prevPct: number | null };
   rejection: Array<{ vertical: Vertical; label: string; rate: number | null }>;
   caching: { savedMicros: number; withoutMicros: number; covered: Vertical[] };
+  bill: CostInput['bill'] | null; prevLabel: string;
 };
 
 const usd0 = (m: number) => `$${Math.round(m / 1e6)}`;
@@ -131,6 +137,10 @@ function nyMonthOf(now: Date): string {
   return `${p.find((x) => x.type === 'year')!.value}-${p.find((x) => x.type === 'month')!.value}`;
 }
 
+function nyDayOf(now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
 function daysBetween(from: string, to: string): string[] {
   const out: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
@@ -138,7 +148,7 @@ function daysBetween(from: string, to: string): string[] {
 }
 
 export function costModel(i: CostInput): CostModel {
-  const rows = i.rows.filter((r) => r.mode === i.mode && (!i.vertical || r.vertical === i.vertical));
+  const rows = i.rows.filter((r) => (i.mode === 'all' || r.mode === i.mode) && (!i.vertical || r.vertical === i.vertical));
   const days = daysBetween(i.from, i.to);
   const LEAD = 7;
   const histDays = daysBetween(addDays(i.from, -LEAD), i.to);
@@ -154,12 +164,19 @@ export function costModel(i: CostInput): CostModel {
   const totalWatch = types.reduce((n, v) => n + watch(v.id), 0);
   const p = pace(monthMicros(i.vertical ?? undefined), i.now, totalWatch, month);
   const monthClosed = month !== nyMonthOf(i.now);
-  const last = rows.filter((r) => r.nyDate === i.to).reduce((n, r) => n + r.micros, 0);
-  const prior7 = histDays.slice(-8, -1).map((d) => rows.filter((r) => r.nyDate === d).reduce((n, r) => n + r.micros, 0));
+  // The last whole New York day in the range: yesterday while the range runs to today (today is still filling).
+  const today = nyDayOf(i.now);
+  const lastDay = i.to >= today ? addDays(today, -1) : i.to;
+  const lastName = lastDay === addDays(today, -1) ? 'Yesterday' : new Date(`${lastDay}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const dayMicros = (d: string) => rows.filter((r) => r.nyDate === d).reduce((n, r) => n + r.micros, 0);
+  const last = dayMicros(lastDay);
+  const prior7 = Array.from({ length: 7 }, (_, k) => dayMicros(addDays(lastDay, -(k + 1))));
   const avg7 = prior7.length ? prior7.reduce((a, b) => a + b, 0) / prior7.length : 0;
   const lastWord = avg7 <= 0 ? '' : Math.abs(last - avg7) / avg7 <= 0.15 ? ', about normal' : last > avg7 ? `, ${(last / avg7).toFixed(1)}× a normal day` : ', below normal';
   const wasteMicros = i.waste.rejected + i.waste.failed + i.waste.expired;
-  const headline = `${monthClosed ? 'Came to' : 'On pace for'} ${usd0(p.projectedMicros)} ${monthClosed ? 'in the month' : 'this month'}, ${p.underWatch ? 'under' : 'over'} the ${usd0(totalWatch)} watch. Last night cost ${usd2(last)}${lastWord}. ${usd0(wasteMicros)} went to drafts that never posted.`;
+  const untracked = i.bill ? i.bill.billedMicros - i.bill.trackedMicros : 0;
+  const billWord = i.bill && untracked > 1_000_000 ? ` Anthropic billed ${usd0(untracked)} more than the pipelines recorded.` : '';
+  const headline = `${monthClosed ? 'Came to' : 'On pace for'} ${usd0(p.projectedMicros)} ${monthClosed ? 'in the month' : 'this month'}. ${lastName} cost ${usd2(last)}${lastWord}. ${usd0(wasteMicros)} went to drafts that never posted.${billWord}`;
 
   const budget = types.map((v) => {
     const spent = monthMicros(v.id);
@@ -195,7 +212,8 @@ export function costModel(i: CostInput): CostModel {
   if (streak >= 2) chips.push({ id: 'pace', text: `🔥 ${streak} days in a row under daily pace` });
   const pct = totalMicros > 0 ? Math.round((wasteMicros / totalMicros) * 100) : 0;
   if (i.prevWastePct !== null) {
-    const text = pct === i.prevWastePct ? `Waste ${pct}%, same as last month` : `Waste ${pct}%, ${pct < i.prevWastePct ? 'down' : 'up'} from ${i.prevWastePct}%`;
+    const vs = i.prevLabel ?? 'last month';
+    const text = pct === i.prevWastePct ? `Waste ${pct}%, same as ${vs}` : `Waste ${pct}%, ${pct < i.prevWastePct ? 'down' : 'up'} from ${i.prevWastePct}% ${vs}`;
     chips.push({ id: 'waste', text });
   }
 
@@ -211,5 +229,6 @@ export function costModel(i: CostInput): CostModel {
     budget, worth: { byType, best: bestPost }, waste: { ...i.waste, pct, prevPct: i.prevWastePct },
     rejection: i.readiness.map((r) => ({ vertical: r.vertical, label: verticalInfo(r.vertical).label, rate: r.rate === null ? null : 1 - r.rate })),
     caching: { ...i.caching, covered: cacheCovered(i.vertical) },
+    bill: i.bill ?? null, prevLabel: i.prevLabel ?? 'last month',
   };
 }

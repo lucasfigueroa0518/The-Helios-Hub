@@ -53,9 +53,8 @@ export const ROA_EXPORT_MAX_DAYS = 60;
 export const ROA_SHORT_RETRY_MS = 60 * 60_000;
 /** The supply check (§4.1): images that reached the pool after screening, a day, over this many days. */
 export const ROA_SUPPLY_DAYS = 14;
-/** Under this many a day, ROA_PER_DAY should go to 10. */
+/** Under this many a day, the pool runs down: raise ROA_POOLED_TARGET. */
 export const ROA_SUPPLY_LOW = 6;
-
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** One game image as stored on its day (play order). `key` and `provenance` stay here; the export never sends them. */
@@ -606,7 +605,7 @@ export type RoaSupply = { from: string; to: string; days: number; reached: numbe
 /**
  * How many images a day reached the pool after screening, over the ROA_SUPPLY_DAYS pool days before `now`'s: rows the
  * daily run wrote (payload writtenOn) still in the pool, used or not, plus those the cap or a provenance check archived
- * later. One-box seeds are left out. `low` when under ROA_SUPPLY_LOW a day: ROA_PER_DAY should go to 10.
+ * later. One-box seeds are left out. `low` when under ROA_SUPPLY_LOW a day: raise ROA_POOLED_TARGET.
  */
 export async function roaSupply(db: Queryable, now: Date, days = ROA_SUPPLY_DAYS): Promise<RoaSupply> {
   const to = nyDate(now);

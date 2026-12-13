@@ -1,6 +1,6 @@
 import type { HubQuery } from '@/lib/social-hub/db';
 import { reasonFor } from '@/lib/social-hub/health/reasons';
-import { emptyReport, funnelFrom, goneFailures, goneRefs, publishingFor, quotaDay, quotaFor, withPublishing, type Reporter } from '@/lib/social-hub/health/reporters/shared';
+import { emptyReport, funnelFrom, goneFailures, goneRefs, nightDates, publishingFor, withPublishing, type Reporter } from '@/lib/social-hub/health/reporters/shared';
 import { cycleBounds } from '@/lib/social-hub/health/time';
 import { nyDateOf } from '@/lib/social-hub/time';
 import { SERIES_OF_VERTICAL, STORY_VERTICALS, verticalOfSeries, type StoryVertical } from '@/lib/social-hub/story-types';
@@ -24,7 +24,6 @@ type SetRow = { id: string; series: string; status: string; flagged: boolean; er
 export function makeStoriesReporter(vertical: StoryVertical): Reporter {
   const series = SERIES_OF_VERTICAL[vertical];
   return async (q: HubQuery, { night, posting, now }) => {
-    const date = quotaDay(night, vertical);
     const { start, end } = cycleBounds(night);
     const sets = (await q<SetRow>(
       `SELECT id::text, series, status, flagged, error, spend_usd::float8 AS spend_usd, created_at::text AS at, ny_date::text AS ny_date
@@ -59,23 +58,20 @@ export function makeStoriesReporter(vertical: StoryVertical): Reporter {
       failures,
       spendUsd: sets.reduce((n, s) => n + s.spend_usd, 0),
     };
-    // The date the night filled: the earliest date it built a set for (a catch-up fills an empty date before
-    // night+lead), else the type's steady target date. Its slots are what the night owed.
-    // A filled date with no slot of the type's (an old fixture, a moved slot) keeps the steady date.
-    const builtDay = built.map((s) => s.ny_date).filter(Boolean).sort()[0];
-    const filledDay = builtDay && quotaFor(posting, night, builtDay) > 0 ? builtDay : date;
+    // The date the night filled (a catch-up fills an empty date before night+lead), else the steady date: nightDates.
+    const dates = nightDates(vertical, night, built.map((s) => s.ny_date));
     const publishing = await publishingFor(q, vertical, night);
     // Bookings on the type's target date (a booking's slot names its series: `ai_trivia` or `t0510:ai_trivia`).
     const { rows } = await q<{ source: string; n: number }>(
       `SELECT source, count(*)::int AS n FROM social_hub.schedule
-        WHERE vertical = $3 AND ny_date = $1::date AND status <> 'cancelled'
+        WHERE vertical = $3 AND ny_date = ANY($1::date[]) AND status <> 'cancelled'
           AND (slot = $2 OR split_part(slot, ':', 2) = $2)
         GROUP BY source`,
-      [filledDay, series, vertical],
+      [dates, series, vertical],
     );
     const placed = rows.find((r) => r.source === 'user')?.n ?? 0;
     const filled = rows.find((r) => r.source === 'auto')?.n ?? 0;
-    return withPublishing(base, posting, { ...publishing, placedToday: placed, filledAutoToday: filled }, filledDay, covered);
+    return withPublishing(base, posting, { ...publishing, placedToday: placed, filledAutoToday: filled }, dates, covered);
   };
 }
 

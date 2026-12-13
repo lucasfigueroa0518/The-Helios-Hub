@@ -4,6 +4,9 @@
  * revise (`wild_card.runs`). Every minute this worker claims one queued click and runs it; with nothing queued it runs
  * the night once per New York date from `night_hour_ny` (1:00 AM) while `auto_run` is on. One job at a time; SIGTERM
  * lets the job in hand finish, then exits. One log line per job. Clock and claim order: lib/wild-card/hub/clock.ts.
+ * Each poll it also runs one Wild Card box message from the revisions log (revisions that do anything,
+ * lib/revisions/kits/wild-card.ts) or one Undo of one: only this worker claims them (the social worker excludes them),
+ * because a frame is remade only where the post's working files are.
  *
  *   npx tsx scripts/wild_card_worker.ts                # estimate only
  *   npx tsx scripts/wild_card_worker.ts --yes          # loop: poll every minute
@@ -97,6 +100,48 @@ async function main(): Promise<void> {
   const reaped = await reapStaleWork(q);
   if (reaped.runs || reaped.seeds || reaped.ideas || reaped.posts) log('stale_failed', reaped);
 
+  // Wild Card box messages (revisions that do anything): this worker alone claims them. The revisions log is on the same
+  // database. A row of ours still `running` died with the previous process (the daemon only; never in --once).
+  const revisionsFilter = { only: 'wild_card' } as const;
+  const { socialQuery } = await import('@/lib/social/store');
+  const { claimAndRunRevisions, startUpRevisions } = await import('@/lib/revisions/worker');
+  const { holdAwake } = await import('@/lib/reel-ai-drama/render/runner');
+  if (!once) await startUpRevisions({ query: socialQuery, filter: revisionsFilter, log });
+  // The agent's own client (lib/revisions/agent.ts caches its prompt); made on first use, from the same key as `create`.
+  let revisionsClient: ReturnType<typeof import('@/lib/anthropic-client').newAnthropic> | null = null;
+  const anthropicClient = async () => {
+    if (revisionsClient) return revisionsClient;
+    const { newAnthropic } = await import('@/lib/anthropic-client');
+    const key = fromEnvFile('ANTHROPIC_API_KEY') ?? process.env.ANTHROPIC_API_KEY?.trim();
+    return (revisionsClient = newAnthropic({ apiKey: key, authToken: null, baseURL: fromEnvFile('ANTHROPIC_BASE_URL') ?? 'https://api.anthropic.com' }));
+  };
+  let lastRevisionsError: string | null = null;
+  const revisionsStep = async (): Promise<number> => {
+    const release = holdAwake();
+    try {
+      return await claimAndRunRevisions({
+        q: await socialQuery(),
+        complete: async (req) => {
+          const res = await (await anthropicClient()).messages.create({ model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages });
+          return { text: res.content.map((b) => (b.type === 'text' ? b.text : '')).join(''), usage: res.usage };
+        },
+        agent: async (req) => (await import('@/lib/revisions/agent')).anthropicAgentClient(await anthropicClient())(req),
+        notify: async (m) => log('revision_notice', { message: m }),
+        now: () => new Date(),
+        log,
+        max: 1,
+        filter: revisionsFilter,
+      });
+    } catch (error) {
+      const text = errorText(error);
+      if (text !== lastRevisionsError) log('revisions_claim_failed', { error: text });
+      lastRevisionsError = text;
+      return 0;
+    } finally {
+      release();
+    }
+  };
+
   const deps: import('@/lib/wild-card/hub/clock').WorkerDeps = {
     readSettings: () => readSettings(q),
     claimRun: (kinds) => claimNextRun(q, kinds),
@@ -154,10 +199,11 @@ async function main(): Promise<void> {
     }
   };
   do {
+    const revised = stopping ? 0 : await revisionsStep();
     try {
       const result = await workerTick(deps, new Date());
       await fill(result.job !== 'none');
-      if (result.job !== 'none') continue; // more may be queued: look again at once
+      if (result.job !== 'none' || revised) continue; // more may be queued: look again at once
       if (result.reason !== lastIdle) log('idle', { reason: result.reason });
       lastIdle = result.reason;
     } catch (error) {

@@ -178,7 +178,7 @@ test('wording fix re-runs grounding, re-renders only that story slide, and rebui
   assert.equal(after.render.slides[3]!.lfdStory!.headline, 'Nvidia posts a record quarter');
   assert.match(after.render.slides[3]!.altText, /record quarter/);
   // The template caption lists the headlines: rebuilt by the pipeline's own composeCaption.
-  assert.match(after.caption, /– Nvidia posts a record quarter/);
+  assert.match(after.caption, /📰 Nvidia posts a record quarter/);
   assert.equal(after.render.caption, after.caption);
   // Other stories, slides and files untouched; the old file stays in before.files.
   assert.deepEqual(after.stories.slice(0, 2), p.stories.slice(0, 2));
@@ -545,7 +545,7 @@ test('a wording fix over a model caption replaces it with the template caption; 
   const after = await row(q, p.id);
   assert.equal(after.caption, templateOf(after.stories));
   assert.equal(after.render.caption, after.caption);
-  assert.match(after.caption, /– Anthropic ships a faster Haiku/);
+  assert.match(after.caption, /📰 Anthropic ships a faster Haiku/);
   assert.ok(!after.caption.includes(MODEL_PROSE));
   // The old caption is kept in the log's before state.
   assert.equal((res.before as { derived?: { caption: string } }).derived?.caption, p.caption);
@@ -572,7 +572,7 @@ test('undo out of order over a model caption: wording on story 1, photo on story
   // The stories no longer match the saved model caption: rebuilt from now, never contradicting the slides.
   assert.equal(r.caption, templateOf(r.stories));
   assert.match(r.caption, /Reuters \/ CC BY 4\.0/);
-  assert.match(r.caption, /– Anthropic ships Claude Haiku 5\.5/);
+  assert.match(r.caption, /📰 Anthropic ships Claude Haiku 5\.5/);
   assert.doesNotMatch(r.caption, /faster Haiku|Jane Doe/);
 });
 

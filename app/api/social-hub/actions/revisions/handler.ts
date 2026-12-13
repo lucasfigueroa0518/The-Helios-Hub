@@ -1,5 +1,6 @@
 import type { ContentActions } from '@/lib/publishing/actions/types';
 import { toBoxRow } from '@/lib/revisions/box-state';
+import { signShownFiles, type SignFiles } from '@/lib/revisions/file-urls';
 import type { ReadSpec } from '@/lib/social-hub/action-route';
 import type { Vertical } from '@/lib/social-hub/types';
 
@@ -29,9 +30,10 @@ export function parseRevisionsQuery(params: URLSearchParams): Read | null {
  * The revision box's poll (Targeted Revisions): a post's revision rows, newest first, with only the
  * fields the box shows (toBoxRow). The post is found through its type's own action layer (the
  * same `itemOf` its revise verb uses). Unreachable (404) while the `revise` flag is off.
+ * The shown message's Before | After files go out as signed links.
  * `refresh=1` (sent once a request ends) drops the type's cached hub read so the revised preview shows.
  */
-export function revisionsRead(actions: () => Promise<Record<Vertical, ContentActions>>): ReadSpec<Read> {
+export function revisionsRead(actions: () => Promise<Record<Vertical, ContentActions>>, sign: SignFiles): ReadSpec<Read> {
   return {
     flag: 'revise',
     parse: parseRevisionsQuery,
@@ -41,7 +43,8 @@ export function revisionsRead(actions: () => Promise<Record<Vertical, ContentAct
       if (!read) return { status: 409, body: { ok: false, note: 'Changes aren’t available for this post here.', rows: [] } };
       const rows = await read(target);
       if (!rows) return { status: 404, body: { ok: false, note: 'The post is gone.', rows: [] } };
-      return { status: 200, body: { ok: true, rows: rows.map(toBoxRow) } };
+      // Before | After's files are storage keys: signed here, in the type's own bucket (lib/revisions/file-urls.ts).
+      return { status: 200, body: { ok: true, rows: await signShownFiles(rows.map(toBoxRow), vertical, sign) } };
     },
   };
 }
