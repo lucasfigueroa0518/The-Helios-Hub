@@ -118,6 +118,7 @@ export function setup(o: { unschedule?: WildCardKitDeps['unschedule'] | null } =
     capUsd: 5,
     now: () => new Date(Date.UTC(2026, 11, 11, 12, 0, tick++)),
     log: () => undefined,
+    fetchImage: async () => Buffer.from('a given picture'),
     storeFrames: async (postId, _pngs, so) => {
       fx.calls.stored.push({ numbers: so!.numbers!, tag: so!.tag });
       return so!.numbers!.map((n) => ({ path: framePath(postId, n, so!.tag), width: 1080, height: 1350 }));
@@ -182,6 +183,12 @@ export const harness: KitHarness = {
       badTarget: { args: { target: { element: 'frame-9' }, brief: 'x' }, errors: ['not_found', 'bad_args'] },
       missingField: { args: { target: { element: 'frame-2' } }, errors: ['bad_args'] },
       lockedField: { na: 'design remakes a frame or the post; no target of design is locked' },
+    },
+    find: {
+      happy: { na: 'this fixture post has words only, no picture to swap; the swap itself is tested in revisions-kit-wild-card-pictures.test.ts' },
+      badTarget: { args: { target: { element: 'frame-9' }, url: 'https://img.test/team.jpg' }, errors: ['not_found', 'bad_args'] },
+      missingField: { args: { target: { element: 'frame-2' } }, errors: ['not_for_this_type', 'bad_args', 'not_found'] },
+      lockedField: { na: 'find puts a given picture on one frame; no frame is locked' },
     },
   },
   freeSet: { path: 'caption', values: ['Shorter and sharper. #helios', 'Sharper still, and shorter. #helios'] },
