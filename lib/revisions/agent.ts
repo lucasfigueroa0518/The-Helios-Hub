@@ -604,7 +604,9 @@ function estimateOf(run: Run, tool: string, args: unknown, plan?: CostPlan): { u
   const impl = run.kit.tools[tool as KitToolName];
   if (!impl) return { usd: 0 };
   try {
-    const a = isObj(args) ? args : {};
+    // A target written as a bare element ("scene:02") is the same target as { element } (live 2026-12-13: cost
+    // priced two scene rebuilds at $0 because the scene was not found, then the rebuild itself came to $3.45).
+    const a = isObj(args) ? (typeof args.target === 'string' ? { ...args, target: { element: args.target } } : args) : {};
     const n = (impl.estimateUsd as (a: unknown, p: LoadedPost, plan?: CostPlan) => number)(a, run.ctx.post, plan);
     return { usd: (Number.isFinite(n) && n > 0 ? n : 0) + factCheckOf(run, tool, a) };
   } catch (e) {
@@ -743,6 +745,7 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
     const stepUsd = est + factCheckOf(run, name, args);
     const all = round6(state.spentUsd + stepUsd);
     if (all > run.allowanceUsd + STEP_SLACK_USD + 1e-9) {
+      run.state.okLines = okLinesOf([{ tool: name, what: args.what, usd: stepUsd }]);
       const note = `Not run: ${name} costs about ${usd(stepUsd)}, ${usd(all)} in all with what was spent, over the ${usd(run.allowanceUsd)} allowed. The message pauses here for the person's OK; call it again after.`;
       return { ...textOut(false, `waiting for an OK: ${usd(all)}`, { ok: false, error: 'waiting_for_ok', note }), stop: { kind: 'wait', estimateUsd: all } };
     }

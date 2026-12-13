@@ -575,6 +575,21 @@ test('A2: one cost call no longer unlocks every paid step; cost counts what was 
   });
 });
 
+test('a paid step that pauses for an OK leaves its line for the box; cost reads a bare target as { element } (live 2026-12-13)', async () => {
+  const f = fakeKit('carousels', { writeUsd: 1, writeSpend: 1 });
+  f.kit.tools.write!.estimateUsd = (a: { target?: { element?: string } }) => (a.target?.element === 'slide:2' ? 3 : 0);
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([
+      [tu('cost', { steps: [{ tool: 'write', args: { target: 'slide:2' }, what: 'Rewrite slide 2' }] })],
+      [tu('write', { target: { element: 'slide:2' }, brief: 'b', what: 'Rewrite slide 2' })],
+    ], undefined, { free: true });
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'waiting_ok', row.note ?? '');
+    assert.ok((row.estimateUsd ?? 0) >= 3, 'cost priced the bare target, not $0');
+    assert.deepEqual((row.plan as { okLines?: { what: string; usd: number }[] }).okLines?.map((l) => l.what), ['Rewrite slide 2']);
+  });
+});
+
 test('A3: a post approved while the run went on goes back to review before the next change; one that went out stops the message', async () => {
   for (const status of ['scheduled', 'published'] as const) {
     const f = fakeKit();

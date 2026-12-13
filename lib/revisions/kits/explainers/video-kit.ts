@@ -730,7 +730,7 @@ export function videoAdapter(spec: VideoSpec): TypeAdapter<VideoRecipe> {
       design: (a, post, plan) => {
         const r = post.recipe as VideoRecipe;
         const scene = sceneOf(r, a.target?.element ?? a.target?.path);
-        if (!scene) return 0;
+        if (!scene) throw new Error('design needs a scene (target.element)');
         return est.design(scene.id, r) + priced(r, (c) => (applyAt(c, `scenes/${scene.id}/design_brief`, a.brief ?? 'a design brief', rules) ? null : c), plan);
       },
       find: () => est.find,
