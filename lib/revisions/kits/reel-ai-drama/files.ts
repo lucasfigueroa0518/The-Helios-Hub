@@ -153,6 +153,28 @@ export async function addVideo(db: Queryable, jobId: string, video: Pointer, she
   return Number(rows[0]?.n ?? 0) === 1;
 }
 
+/** The newest contact_sheet row's seq (0 when there is none): a snapshot keeps it, so Undo knows which sheets came after. */
+export async function sheetSeqOf(db: Queryable, jobId: string): Promise<number> {
+  const { rows } = await db.query<{ seq: string | number | null }>(`SELECT max(seq) AS seq FROM reel_ai_drama.artifacts WHERE job_id = $1 AND kind = 'contact_sheet'`, [jobId]);
+  return Number(rows[0]?.seq ?? 0);
+}
+
+/**
+ * Undo of a reel that had no contact sheet: the sheets added after the snapshot (`seq` past what it kept) are taken
+ * off, so the reel is back exactly as it was. Those rows are the revision's own renders (Undo is refused when the
+ * files moved on outside it); the stored files stay. Same guard as addVideo: finished, not posting.
+ */
+// Deleting rows here is accepted (lead, 2026-12-11): only the revision's own sheet pointers go, their files stay in the bucket, and a null placeholder row would show a broken sheet in the hub.
+export async function dropSheetsAfter(db: Queryable, jobId: string, seq: number): Promise<boolean> {
+  const { rows } = await db.query<{ ok: boolean }>(
+    `WITH guard AS (SELECT j.id FROM reel_ai_drama.jobs j WHERE j.id = $1 AND j.status = 'ok' AND NOT ${POSTING} FOR UPDATE OF j),
+     del AS (DELETE FROM reel_ai_drama.artifacts a USING guard g WHERE a.job_id = g.id AND a.kind = 'contact_sheet' AND a.seq > $2 RETURNING a.id)
+     SELECT EXISTS (SELECT 1 FROM guard) AS ok, (SELECT count(*) FROM del)::int AS n`,
+    [jobId, seq],
+  );
+  return Boolean(rows[0]?.ok);
+}
+
 // ── Rows → recipe ──────────────────────────────────────────────────────────
 
 const readJson = <T>(file: string): T | null => {

@@ -9,99 +9,12 @@ import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
 import { createRealOrAiKit, roaChecks, roaOf } from '@/lib/revisions/kits/real-or-ai';
-import type { StoriesKitDeps } from '@/lib/revisions/kits/stories/deps';
 import { readRecipe } from '@/lib/revisions/kits/stories/recipe';
 import type { Query } from '@/lib/social/store/pg';
-import { revealCopy } from '@/lib/stories/build/real-or-ai';
-import { openLocalStoriesDb } from '@/lib/stories/local-db';
-import type { FrameData, Photo } from '@/lib/stories/render/types';
-import { claimNextRequested, markReady, requestSet, saveBuild, saveFrameRender } from '@/lib/stories/repository';
-import { roaPoolKey, type RoaPoolPayload, type Truth } from '@/lib/stories/roa/types';
+import type { Photo } from '@/lib/stories/render/types';
+import { roaPoolKey, type Truth } from '@/lib/stories/roa/types';
 
-const real = (key: string, subject: string, difficulty: number): RoaPoolPayload => ({
-  kind: 'roa',
-  c: { imageKey: key, truth: 'real', subject: subject as never, trap: 'too_perfect', provenance: { kind: 'commons', url: 'https://commons.test/x', licence: 'CC BY 4.0', credit: 'Jane Roe / Wikimedia Commons', place: 'Iceland', year: '2019' }, storagePath: `roa/candidates/${key}.jpg` },
-  screen: { pass: true, reasons: [], difficulty },
-  reveal: '',
-  payoff: 'camera',
-  writtenOn: '2026-10-27',
-});
-const ai = (key: string, subject: string, difficulty: number): RoaPoolPayload => ({
-  kind: 'roa',
-  c: { imageKey: key, truth: 'ai', subject: subject as never, trap: 'amateur', provenance: { kind: 'generated', model: 'Imagen 9', prompt: 'a phone photo of a fox at dusk', createdAt: '2026-10-01' }, storagePath: `roa/candidates/${key}.jpg` },
-  screen: { pass: true, reasons: [], difficulty },
-  reveal: '',
-  payoff: 'prompt',
-  writtenOn: '2026-10-27',
-});
-const R1 = real('aaaaaaaaaaaaaaa1', 'nature_weather', 0.7);
-const A1 = ai('bbbbbbbbbbbbbbb1', 'animals', 0.8);
-const R2 = real('aaaaaaaaaaaaaaa2', 'space', 0.9);
-const A2 = ai('bbbbbbbbbbbbbbb2', 'vehicles', 0.6);
-const photoOf = (p: RoaPoolPayload): Photo => ({ src: `https://signed.test/${p.c.storagePath}`, credit: '', kind: 'scene' });
-
-async function seed() {
-  const { db } = await openLocalStoriesDb();
-  const { set } = await requestSet(db, { series: 'real_or_ai', nyDate: '2026-10-28', trigger: 'click', style: 'polished' });
-  await claimNextRequested(db);
-  const frames: FrameData[] = [];
-  for (const [i, p] of [R1, A1].entries()) {
-    const round = (i + 1) as 1 | 2;
-    frames.push({ role: 'roa_question', round, photo: photoOf(p) } as FrameData);
-    frames.push({ ...revealCopy(p, round, photoOf(p)), ...(i === 1 ? { cta: 'Play at link in bio' } : {}) } as FrameData);
-  }
-  const rows = await saveBuild(db, set.id, {
-    payload: { roa: { rounds: [R1, A1].map((p) => ({ key: roaPoolKey(p.c.imageKey), truth: p.c.truth, difficulty: p.screen.difficulty, provenance: p.c.provenance })) } },
-    frames: frames.map((copy, i) => ({ seq: i + 1, role: copy.role, backdrop: 'black' as const, copy, photo: (copy as { photo: Photo }).photo })),
-    candidates: [],
-  });
-  for (const f of rows) await saveFrameRender(db, f.id, { storagePath: `sets/${set.id}/0${f.seq}-${f.role}.jpg`, jpegBytes: 1000, review: {} });
-  await markReady(db, set.id, false);
-  const q: Query = async (text, params) => ({ rows: (await db.query(text, params)).rows as never[] });
-  return { q, setId: set.id };
-}
-
-function stubs(over: Partial<StoriesKitDeps> = {}) {
-  const calls: string[] = [];
-  const uploads: string[] = [];
-  const no = (name: string) => async () => {
-    throw new Error(`${name} must not be called here`);
-  };
-  const deps: StoriesKitDeps = {
-    renderStill: async () => ({ jpeg: Buffer.from('jpeg'), problems: [] }),
-    composeStoryVideo: no('composeStoryVideo'),
-    renderTrivia: no('renderTrivia'),
-    ffmpeg: no('ffmpeg'),
-    htmlToPng: async () => Buffer.from('png'),
-    upload: async (p) => void uploads.push(p),
-    sign: async (p) => `https://signed.test/${p}`,
-    download: no('download'),
-    newId: () => 'r1',
-    unschedule: async () => ({ ok: true, note: '' }),
-    design: async () => ({ html: '<html></html>' }),
-    heldPhotos: no('heldPhotos'),
-    sourceText: no('sourceText'),
-    factCheck: no('factCheck'),
-    rewrite: no('rewrite'),
-    findPhoto: no('findPhoto'),
-    photoFromUrl: no('photoFromUrl'),
-    findClip: no('findClip'),
-    passedOver: no('passedOver'),
-    triviaCheck: no('triviaCheck'),
-    triviaRewrite: no('triviaRewrite'),
-    triviaDirect: no('triviaDirect'),
-    triviaPool: no('triviaPool'),
-    readSound: no('readSound'),
-    soundLibrary: no('soundLibrary'),
-    roaPool: async () => ({ pool: [R1, A1, R2, A2], used: new Set<string>() }),
-    roaPhoto: async (p) => ({ photo: photoOf(p) }),
-    roaLine: async (i) => (calls.push(`line:${i.brief}`), { line: 'Two hours on a ridge at minus ten' }),
-    markPool: async (_q, series, keys, used) => void calls.push(`mark:${series}:${keys.join(',')}:${used}`),
-    rand: () => 0.2,
-    ...over,
-  };
-  return { deps, calls, uploads };
-}
+import { A2, seed, stubs } from './fixtures/revisions/kits/real-or-ai';
 
 async function ctxOf(kit: RevisionKit, q: Query, setId: string): Promise<KitCtx> {
   const post = await kit.load(q, { setId });

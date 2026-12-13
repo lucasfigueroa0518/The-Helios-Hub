@@ -9,85 +9,12 @@ import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
 import { createStoriesKit, deriveDownstream } from '@/lib/revisions/kits/stories';
-import type { StoriesKitDeps } from '@/lib/revisions/kits/stories/deps';
 import { readRecipe } from '@/lib/revisions/kits/stories/recipe';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
 import type { Query } from '@/lib/social/store/pg';
-import { openLocalStoriesDb } from '@/lib/stories/local-db';
-import type { FrameData, Photo } from '@/lib/stories/render/types';
-import { approveSet, claimNextRequested, markReady, requestSet, saveBuild, saveFrameRender } from '@/lib/stories/repository';
+import type { Photo } from '@/lib/stories/render/types';
 
-const A: Photo = { src: 'https://img.test/a.jpg', credit: 'Photo: A', kind: 'scene' };
-const B: Photo = { src: 'https://img.test/b.jpg', credit: 'Photo: B', kind: 'scene' };
-const C: Photo = { src: 'https://img.test/c.jpg', credit: 'Photo: C', kind: 'scene' };
-const MD: FrameData[] = [
-  { role: 'opener', date: 'Wednesday, October 28', storyCount: 2, photo: A },
-  { role: 'story', headline: 'OpenAI opened a London office that will hire 200 people.', source: { verb: 'via', name: 'Wired' }, photo: A },
-  { role: 'story', headline: 'Nvidia posted record revenue as data center sales doubled.', source: { verb: 'via', name: 'Reuters' }, photo: B },
-  { role: 'closer' },
-];
-const STORIES = [
-  { key: 'wired.com/openai', headline: (MD[1] as { headline: string }).headline, url: 'https://wired.com/openai', source: 'Wired' },
-  { key: 'reuters.com/nvidia', headline: (MD[2] as { headline: string }).headline, url: 'https://reuters.com/nvidia', source: 'Reuters' },
-];
-
-async function seed(o: { approve?: boolean } = {}) {
-  const { db } = await openLocalStoriesDb();
-  const { set } = await requestSet(db, { series: 'morning_download', nyDate: '2026-10-28', trigger: 'click', style: 'polished' });
-  await claimNextRequested(db);
-  const rows = await saveBuild(db, set.id, {
-    payload: { stories: STORIES, photo_log: [{ frame: 'story 1', picked: A.src, steps: ['picked'] }, { frame: 'story 2', picked: B.src, steps: ['picked'] }] },
-    frames: MD.map((copy, i) => ({ seq: i + 1, role: copy.role, backdrop: 'black' as const, copy, photo: 'photo' in copy ? (copy.photo ?? null) : null })),
-    candidates: [],
-  });
-  for (const f of rows) await saveFrameRender(db, f.id, { storagePath: `sets/${set.id}/0${f.seq}-${f.role}.jpg`, jpegBytes: 1000, review: {} });
-  await markReady(db, set.id, false);
-  if (o.approve) await approveSet(db, set.id);
-  const q: Query = async (text, params) => ({ rows: (await db.query(text, params)).rows as never[] });
-  return { q, setId: set.id };
-}
-
-function stubs(over: Partial<StoriesKitDeps> = {}) {
-  const calls: string[] = [];
-  const uploads: string[] = [];
-  const no = (name: string) => async () => {
-    throw new Error(`${name} must not be called here`);
-  };
-  const deps: StoriesKitDeps = {
-    renderStill: async () => ({ jpeg: Buffer.from('jpeg'), problems: [] }),
-    composeStoryVideo: no('composeStoryVideo'),
-    renderTrivia: no('renderTrivia'),
-    ffmpeg: async () => Buffer.from('mp4'),
-    htmlToPng: async () => Buffer.from('png'),
-    upload: async (p) => void uploads.push(p),
-    sign: async (p) => `https://signed.test/${p}`,
-    download: async () => Buffer.from(''),
-    newId: () => 'r1',
-    unschedule: async () => ({ ok: true, note: 'unscheduled' }),
-    design: async (i) => (calls.push(`design:${i.brief}`), { html: '<html><body style="background:transparent">x</body></html>' }),
-    heldPhotos: async () => new Set(['https://img.test/held.jpg']),
-    sourceText: async () => ({ text: 'The article. OpenAI will hire 200 people in London.', headline: 'OpenAI London' }),
-    factCheck: async (i) => (calls.push(`fact:${i.words}`), { ok: true, why: '' }),
-    rewrite: async (i) => (calls.push(`rewrite:${i.instruction}`), { headline: 'OpenAI will hire 200 people at a new London office.' }),
-    findPhoto: async (i) => (calls.push(`findPhoto:${[...i.exclude].sort().join(',')}`), { photo: C, log: ['found'] }),
-    photoFromUrl: async (i) => (calls.push(`photoFromUrl:${i.url}`), { photo: { ...C, src: i.url } }),
-    findClip: async (i) => (calls.push(`findClip:${i.story.key}`), { video: { src: 'sets/x/clip.mp4', fit: 'crop', seconds: 6, credit: 'Video: X', sourceUrl: 'https://x.test/v' } as never, poster: C }),
-    passedOver: async () => [{ key: 'verge.com/meta', headline: 'Meta shipped a new model.', url: 'https://verge.com/meta', source: 'The Verge' }],
-    triviaCheck: no('triviaCheck'),
-    triviaRewrite: no('triviaRewrite'),
-    triviaDirect: no('triviaDirect'),
-    triviaPool: no('triviaPool'),
-    readSound: no('readSound'),
-    soundLibrary: no('soundLibrary'),
-    roaPool: no('roaPool'),
-    roaPhoto: no('roaPhoto'),
-    roaLine: no('roaLine'),
-    markPool: no('markPool'),
-    rand: () => 0.3,
-    ...over,
-  };
-  return { deps, calls, uploads };
-}
+import { seed, stubs } from './fixtures/revisions/kits/stories';
 
 async function ctxOf(kit: RevisionKit, q: Query, setId: string): Promise<KitCtx> {
   const post = await kit.load(q, { setId });

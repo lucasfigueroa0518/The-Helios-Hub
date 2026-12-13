@@ -410,7 +410,8 @@ function elementsOf(mods: Mods, rec: CarouselRecipe): ElementDef<CarouselRecipe>
   const slides = rec.render.slides;
   const elements: ElementDef<CarouselRecipe>[] = slides.map((s, i) => {
     const n = i + 1;
-    const keys = [...ALWAYS, ...(s.photoFocus ? ['photoFocus/x', 'photoFocus/y'] : []), 'sides', 'artifact', 'chartData', ...(designOf(s) ? [CUSTOM_DESIGN_KEY] : [])];
+    // ALWAYS already holds photoFocus/x|y, artifact and chartData: each path is listed once, so `set` on it is never ambiguous.
+    const keys = [...new Set([...ALWAYS, ...(s.photoFocus ? ['photoFocus/x', 'photoFocus/y'] : []), 'sides', 'artifact', 'chartData', ...(designOf(s) ? [CUSTOM_DESIGN_KEY] : [])])];
     return { id: `slide-${n}`, kind: n === 1 ? 'cover' : s.layoutVariant, label: slideLabel(s, n, slides.length), fields: keys.map((k) => slideField(mods, n, segments(k))!) };
   });
   const draft = rec.draft;

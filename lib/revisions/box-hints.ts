@@ -76,13 +76,15 @@ export const BOX_HINTS: Record<Vertical, BoxHints> = {
   real_or_ai: { example: 'The answer on frame 3 is wrong', can: [] },
   // Field Notes takes no revisions yet (no description in the registry).
   field_notes: { example: 'The caption is too long', can: [] },
-  // Wild Card (lib/revisions/descriptions/wild-card.ts): the caption changes at once; a frame or the whole post is
-  // remade by the Wild Card worker (writer, composer, reviewer), so a frame's words, picture and layout all go through it.
+  // Wild Card runs on its kit (lib/revisions/kits/wild-card.ts), so the box says it can change anything. The list below
+  // is the old path's (lib/revisions/descriptions/wild-card.ts, kept so older revisions still undo): the kit sets the
+  // caption or a frame's words exactly, and remakes a frame or the whole post on the Wild Card worker (writer, composer,
+  // caption, reviewer), which is how a frame's picture and layout change.
   wild_card: {
     example: 'Frame 2’s joke lands too late',
     can: [
       { kind: 'wording', text: 'the caption or a frame’s words' },
-      { kind: 'photo', text: 'a frame’s picture' },
+      { kind: 'photo', text: 'a frame’s picture, by remaking the frame' },
       { kind: 'layout', text: 'a frame’s layout' },
     ],
   },
@@ -97,7 +99,7 @@ export const MADE_TOGETHER: ReadonlySet<Vertical> = new Set<Vertical>(['ai_trivi
  * tests/revisions-box-hints.test.ts checks it matches the kits registered in lib/revisions/kits/index.ts.
  */
 export const KIT_VERTICALS: ReadonlySet<Vertical> = new Set<Vertical>([
-  'carousels', 'last_few_days', 'ai_events', 'field_notes', 'stories', 'ai_trivia', 'real_or_ai', 'reels', 'explainers', 'reel_ai_drama',
+  'carousels', 'last_few_days', 'ai_events', 'field_notes', 'stories', 'ai_trivia', 'real_or_ai', 'reels', 'explainers', 'reel_ai_drama', 'wild_card',
 ]);
 
 export const KIT_CAN_CHANGE = 'anything on this post';

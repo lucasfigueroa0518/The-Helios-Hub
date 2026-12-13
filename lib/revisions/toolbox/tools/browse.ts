@@ -1,7 +1,8 @@
-/** `browse`: list a pool (photos, items, music, sfx, voices). A pool the type doesn't have answers not_for_this_type. */
+/** `browse`: list a pool (photos, items, music, sfx, voices). A pool the type doesn't have answers not_for_this_type;
+ * a missing or unknown pool name is bad_args. */
 import type { ArgsOf, BrowsePool, ToolImpl } from '../../kit';
 import { clampLimit } from '../pools';
-import { errText, failed, notFor, ok } from '../results';
+import { bad, errText, failed, notFor, ok } from '../results';
 import type { PoolFn, TypeAdapter } from '../types';
 
 export const BROWSE_POOLS: readonly BrowsePool[] = ['photos', 'items', 'music', 'sfx', 'voices'];
@@ -18,6 +19,8 @@ export function browseTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'browse'
   return {
     estimateUsd: () => 0,
     async run(ctx, a) {
+      // A left-out or misspelt pool is the caller's argument, not something the type lacks.
+      if (typeof a.pool !== 'string' || !(BROWSE_POOLS as readonly string[]).includes(a.pool)) return bad(`Say which pool to browse: ${have.join(', ')}.`);
       const fn = pools[a.pool];
       if (!fn) return notFor(adapter.notFor?.browse ? `${adapter.notFor.browse} (browse has: ${have.join(', ')}.)` : `${adapter.label} posts have no ${a.pool} to browse (they have: ${have.join(', ')}).`);
       const limit = clampLimit(a.limit, rules.browseLimit, rules.browseMax);

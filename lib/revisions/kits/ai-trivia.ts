@@ -429,9 +429,12 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
       // Trims: cutting the question clip's start, or the answer clip's end.
       if (what === 'question' || what === 'answer') {
         if (args.op !== 'remove') return bad('The clips are fixed lengths; time remove on question (from 0) or answer (to its end) trims one.');
+        // A trim with no time would save NaN: refuse it like the other kits' time tools.
+        const cut = what === 'question' ? (args.end_ms ?? at) : at;
+        if (typeof cut !== 'number' || !Number.isFinite(cut)) return bad(what === 'question' ? 'Trimming the question clip needs at_ms (or end_ms): where on the show clock it should start.' : 'Trimming the answer clip needs at_ms: where on the show clock it should end.');
         const why = putEdit(r, (e) => {
-          if (what === 'question') e.question_start_ms = Math.max(0, Math.round((args.end_ms ?? at) - 0));
-          else e.answer_cut_ms = Math.max(0, Math.round(SHOW_MS - at));
+          if (what === 'question') e.question_start_ms = Math.max(0, Math.round(cut));
+          else e.answer_cut_ms = Math.max(0, Math.round(SHOW_MS - cut));
           return null;
         });
         if (why) return bad(why);

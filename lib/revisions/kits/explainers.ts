@@ -37,14 +37,17 @@ import {
   captionTo,
   copyBack,
   copyOut,
+  dropSheetsAfter,
   EXPLAINER_BEATS,
   jobIdOf,
   joinCaption,
   latestOf,
   pointAt,
+  pruneCopies,
   readFolder,
   readJob,
   runSteps,
+  sheetSeqOf,
   splitCaption,
   VOICE_USD_PER_LINE,
   statusOf,
@@ -222,14 +225,16 @@ export function createExplainersKit(deps: ExplainersKitDeps): RevisionKit {
         if (!hasFolder(dir)) throw new Error(EXPLAINERS_FOLDER_GONE_NOTE);
         writeFolder(dir, next, prev);
       },
-      async snapshot(_q, refs, post) {
+      async snapshot(q, refs, post) {
         const db = await deps.db();
         const id = jobIdOf(refs)!;
         const latest = await latestOf(db, id);
         const dir = dirFor(id);
-        const stamp = `${(deps.now?.() ?? new Date()).toISOString().replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
-        const copy = hasFolder(dir) ? copyOut(dir, path.join(deps.jobsRoot(), id), stamp) : null;
-        const snap: ExplainersSnapshot = { recipe: clone(post.recipe), caption: latest.caption, video: latest.video, sheet: latest.sheet, copy };
+        const jobDir = path.join(deps.jobsRoot(), id);
+        const copy = hasFolder(dir) ? copyOut(dir, jobDir) : null;
+        // Copies no Undo can need any more go now (files.ts pruneCopies says which are kept).
+        await pruneCopies(q, jobDir, copy);
+        const snap: ExplainersSnapshot = { recipe: clone(post.recipe), caption: latest.caption, video: latest.video, sheet: latest.sheet, copy, sheetSeq: await sheetSeqOf(db, id) };
         return asSnapshot(snap);
       },
       async restore(_q, refs, snap: Snapshot) {
@@ -245,6 +250,8 @@ export function createExplainersKit(deps: ExplainersKitDeps): RevisionKit {
         const latest = await latestOf(db, id);
         if ((latest.caption ?? '') !== (s.caption ?? '') && !(await captionTo(db, id, latest.caption, s.caption ?? ''))) throw new Error('the reel changed or is posting, so its caption was not put back');
         if (s.video && latest.video?.path !== s.video.path && !(await pointAt(db, id, s.video, s.sheet))) throw new Error('the reel is posting, so its video was not put back');
+        // The post had no contact sheet: the revision's sheets come off, so it is back exactly as it was.
+        if (!s.sheet && s.sheetSeq != null && (await latestOf(db, id)).sheet && !(await dropSheetsAfter(db, id, s.sheetSeq))) throw new Error('the reel is posting, so its contact sheet was not put back');
       },
     },
 

@@ -33,11 +33,11 @@ import type { ActionTarget } from '@/lib/publishing/actions/types';
 
 import type { BrowsePool, CheckResult, RevisionKit, SetAside, Snapshot, Target } from '../kit';
 
-import { copyBack, copyOut } from './explainers/files';
+import { copyBack, copyOut, pruneCopies, SNAPSHOT_PATHS } from './explainers/files';
 import { clone, lazyKit, type LazyKit } from '../toolbox';
 import { numbersIn, type VideoRecipe, type VideoRules } from './explainers/video-core';
 import { createVideoKit, videoShape, type VideoSpec } from './explainers/video-kit';
-import { addText, captionText, cuesOf, draftOf, dramaStatus, isJobId, planOf, readDramaJob, readRows, sideOf, toRecipe, type DramaJob, type DramaRows, type Pointer } from './reel-ai-drama/files';
+import { addText, captionText, cuesOf, draftOf, dramaStatus, dropSheetsAfter, isJobId, planOf, readDramaJob, readRows, sheetSeqOf, sideOf, toRecipe, type DramaJob, type DramaRows, type Pointer } from './reel-ai-drama/files';
 import { rebuildReel, type DramaSteps } from './reel-ai-drama/rebuild';
 
 export const DRAMA_KIT_STAGE_TAGS = ['script', 'voice', 'frames', 'pictures', 'sound', 'timing', 'caption', 'cover'] as const;
@@ -137,7 +137,12 @@ export const DRAMA_ESTIMATES = { voicePerLine: 0.05, write: 0.25, find: 0, gener
 export const dramaProductionUsd = (liveCapUsd: number | null | undefined, jobCapUsd: number | null | undefined): number =>
   Math.max(liveCapUsd ?? 0, jobCapUsd ?? 0, DRAMA_DEFAULT_SETTINGS.per_reel_cap_usd);
 
-type DramaSnap = { recipe: VideoRecipe; rows: Record<string, string | null>; caption: string | null; video: Pointer | null; sheet: Pointer | null; copy: string | null };
+/** `sheetSeq`: the newest contact_sheet row's seq when the snapshot was taken (absent on snapshots made before it was kept). */
+type DramaSnap = { recipe: VideoRecipe; rows: Record<string, string | null>; caption: string | null; video: Pointer | null; sheet: Pointer | null; copy: string | null; sheetSeq?: number };
+/** What a snapshot copies from the working folder: the build's files plus the sound plan. */
+const DRAMA_SNAPSHOT_PATHS = [...SNAPSHOT_PATHS, 'sound_cues.json'];
+/** The kit's own rows in their empty state (what restore writes when the snapshot had none). */
+const emptyRows = (recipe: VideoRecipe) => ({ revision_recipe: JSON.stringify(sideOf(recipe)), cover: JSON.stringify({ cover_at_ms: null, cover_url: null }) });
 
 export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
   const jobIdOf = (refs: ActionTarget) => (isJobId(refs.jobId) ? refs.jobId : null);
@@ -219,7 +224,7 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
         const cues = `${JSON.stringify(cuesOf(prevCues, r), null, 1)}\n`;
         if (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') !== cues : r.music.changes.length || r.sfx.events.length) fs.writeFileSync(file, cues);
       },
-      async snapshot(_q, refs, post) {
+      async snapshot(q, refs, post) {
         const db = await deps.db();
         const id = jobIdOf(refs)!;
         const { rows } = await db.query<{ kind: string; content: string | null }>(
@@ -229,10 +234,15 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
         const r = await readRows(db, id);
         const dir = deps.projectDir(id);
         const jobDir = deps.jobDir(id);
-        const stamp = `${(deps.now?.() ?? new Date()).toISOString().replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
-        const copy = dir && jobDir && fs.existsSync(dir) ? copyOut(dir, jobDir, stamp) : null;
-        if (copy && fs.existsSync(path.join(dir!, 'sound_cues.json'))) fs.copyFileSync(path.join(dir!, 'sound_cues.json'), path.join(copy, 'sound_cues.json'));
-        const snap: DramaSnap = { recipe: clone(post.recipe), rows: Object.fromEntries(rows.map((x) => [x.kind, x.content])), caption: r.caption, video: r.video, sheet: r.sheet, copy };
+        const copy = dir && jobDir && fs.existsSync(dir) ? copyOut(dir, jobDir, DRAMA_SNAPSHOT_PATHS) : null;
+        // Copies no Undo can need any more go now (explainers/files.ts pruneCopies says which are kept).
+        if (jobDir) await pruneCopies(q, jobDir, copy);
+        const recipe = clone(post.recipe) as VideoRecipe;
+        // A kit row in its empty state is what restore writes when the snapshot has none, so it is kept as none: a
+        // snapshot after an Undo equals the one before.
+        const empty = emptyRows(recipe);
+        const kept = rows.filter((x) => !(x.kind in empty) || x.content !== empty[x.kind as keyof typeof empty]);
+        const snap: DramaSnap = { recipe, rows: Object.fromEntries(kept.map((x) => [x.kind, x.content])), caption: r.caption, video: r.video, sheet: r.sheet, copy, sheetSeq: await sheetSeqOf(db, id) };
         return { recipe: snap, files: [r.video?.path, r.sheet?.path].filter((x): x is string => Boolean(x)) } satisfies Snapshot;
       },
       async restore(_q, refs, snap) {
@@ -250,8 +260,9 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
           if (!(await addText(db, id, kind, content))) throw new Error('the reel is posting, so it was not put back');
         }
         // Rows the revision added where there were none: the kit's own kinds go back to their empty state.
+        const empty = emptyRows(s.recipe);
         for (const kind of ['revision_recipe', 'cover'] as const) {
-          if (!(kind in s.rows) && now.has(kind)) await addText(db, id, kind, kind === 'cover' ? JSON.stringify({ cover_at_ms: null, cover_url: null }) : JSON.stringify(sideOf(s.recipe)));
+          if (!(kind in s.rows) && now.has(kind) && now.get(kind) !== empty[kind] && !(await addText(db, id, kind, empty[kind]))) throw new Error('the reel is posting, so it was not put back');
         }
         if (!('post_caption' in s.rows) && now.has('post_caption') && s.caption == null) {
           const cap = captionText(s.recipe);
@@ -260,7 +271,7 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
         const dir = deps.projectDir(id);
         if (s.copy && dir) {
           if (!fs.existsSync(s.copy)) throw new Error('the copy of the working files is gone, so the reel could not be put back');
-          copyBack(dir, s.copy);
+          copyBack(dir, s.copy, DRAMA_SNAPSHOT_PATHS);
           const cues = path.join(s.copy, 'sound_cues.json');
           if (fs.existsSync(cues)) fs.copyFileSync(cues, path.join(dir, 'sound_cues.json'));
         }
@@ -269,6 +280,8 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
           const { addVideo } = await import('./reel-ai-drama/files');
           if (!(await addVideo(db, id, s.video, s.sheet))) throw new Error('the reel is posting, so its video was not put back');
         }
+        // The reel had no contact sheet: the revision's sheets come off, so it is back exactly as it was.
+        if (!s.sheet && s.sheetSeq != null && (await readRows(db, id)).sheet && !(await dropSheetsAfter(db, id, s.sheetSeq))) throw new Error('the reel is posting, so its contact sheet was not put back');
       },
     },
 

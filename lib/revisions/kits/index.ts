@@ -14,6 +14,7 @@ import { realOrAiKit } from './real-or-ai';
 import { reelAiDramaKit } from './reel-ai-drama';
 import { storiesKit } from './stories';
 import { textOnScreenKit } from './text-on-screen';
+import { wildCardKit } from './wild-card';
 
 export const KITS: Partial<Record<Vertical, RevisionKit>> = {
   carousels: carouselsKit,
@@ -26,4 +27,5 @@ export const KITS: Partial<Record<Vertical, RevisionKit>> = {
   reels: textOnScreenKit,
   explainers: explainersKit,
   reel_ai_drama: reelAiDramaKit,
+  wild_card: wildCardKit,
 };

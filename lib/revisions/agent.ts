@@ -264,7 +264,7 @@ type Stop =
   | { kind: 'wait'; estimateUsd: number }
   | { kind: 'overrun' }
   | { kind: 'cap' }
-  | { kind: 'fatal'; note: string };
+  | { kind: 'fatal'; note: string; keep?: boolean };
 
 type Run = {
   deps: AgentDeps;
@@ -625,8 +625,8 @@ async function unscheduleSafe(run: Run): Promise<{ ok: boolean; note: string }> 
  */
 async function guardStatus(run: Run): Promise<Out | null> {
   const now = await reload(run);
-  if (!now) return { ...refuse('post gone'), stop: { kind: 'fatal', note: `The post disappeared while the revision ran, so nothing more was changed.` } };
-  if (LOCKED.includes(now.status)) return { ...refuse(`post ${now.status}`), stop: { kind: 'fatal', note: `The post became ${now.status} while the revision ran, so nothing more was changed.` } };
+  if (!now) return { ...refuse('post gone'), stop: { kind: 'fatal', keep: true, note: `The post disappeared while the revision ran, so nothing more was changed.${leftAsIs(run, null)}` } };
+  if (LOCKED.includes(now.status)) return { ...refuse(`post ${now.status}`), stop: { kind: 'fatal', keep: true, note: `The post became ${now.status} while the revision ran, so nothing more was changed.${leftAsIs(run, now.status)}` } };
   if (SEND_BACK.includes(now.status)) {
     const back = await unscheduleSafe(run);
     if (!back.ok) return { ...refuse('not sent back'), stop: { kind: 'fatal', note: `The post could not be sent back to review (${back.note}), so nothing more was changed.` } };
@@ -802,6 +802,18 @@ function finishNote(run: Run, changes: ReportedChange[]): string {
   return parts.join(' ');
 }
 
+/**
+ * A3 (ruling 2026-12-11): a post that went out, was rejected or is gone is never put back. A published post must
+ * never be edited (it would also stop matching what went out), a rejected one is not used, and a kit's write guard
+ * is never bypassed. The note says what that leaves.
+ */
+function leftAsIs(run: Run, status: PostSnapshot['status'] | null): string {
+  if (!status) return ' There is nothing to put back.';
+  if (!run.state.changed) return ' Nothing had been changed yet.';
+  if (status === 'published') return ' The changes made so far stay on the post record; the published copy was not touched.';
+  return ` The changes made so far stay on the ${status} post record; it was not put back.`;
+}
+
 /** Puts the post back to the message's snapshot; never throws (says so in the returned note). */
 async function putBack(run: Run): Promise<string> {
   if (!run.snapshot || !run.state.changed) return run.state.sentBack ? ' The post was sent back to review and stays there.' : '';
@@ -832,7 +844,7 @@ async function finishReport(run: Run, changes: ReportedChange[]) {
   const now = await kit.load(deps.q, run.row.refs);
   if (!now || LOCKED.includes(now.status)) {
     const what = now ? `became ${now.status}` : 'disappeared';
-    return fail(run, `The post ${what} while the revision ran, so it was not kept.${await putBack(run)}`);
+    return fail(run, `The post ${what} while the revision ran, so the revision was not applied.${leftAsIs(run, now ? now.status : null)}`);
   }
   if (state.changed && SEND_BACK.includes(now.status)) {
     const back = await unscheduleSafe(run);
@@ -1035,7 +1047,7 @@ async function loop(run: Run): Promise<void> {
       case 'cap':
         return fail(run, `Stopped at the ${MAX_TOOL_CALLS}-tool-call limit. What was changed so far is on the post; Undo puts it back.`);
       case 'fatal':
-        return fail(run, `${stop.note}${state.changed ? await putBack(run) : ''}`);
+        return fail(run, `${stop.note}${state.changed && !stop.keep ? await putBack(run) : ''}`);
     }
   }
 }

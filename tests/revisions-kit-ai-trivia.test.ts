@@ -10,91 +10,12 @@ import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
 import { createAiTriviaKit, TRIVIA_CHECK_USD, TRIVIA_DIRECT_USD, TRIVIA_SWAP_USD, triviaCopyChecks } from '@/lib/revisions/kits/ai-trivia';
 import { clipArgs, editProblems } from '@/lib/revisions/kits/ai-trivia/edit';
-import type { StoriesKitDeps } from '@/lib/revisions/kits/stories/deps';
 import { readRecipe } from '@/lib/revisions/kits/stories/recipe';
 import type { Query } from '@/lib/social/store/pg';
-import { openLocalStoriesDb } from '@/lib/stories/local-db';
-import type { FrameData, TriviaCopy } from '@/lib/stories/render/types';
-import { claimNextRequested, markReady, requestSet, saveBuild, saveFrameRender } from '@/lib/stories/repository';
+import type { TriviaCopy } from '@/lib/stories/render/types';
 import type { TriviaPoolPayload } from '@/lib/stories/trivia/types';
 
-const SCORE = { hook: 4, clarity: 4, surprise: 4 } as never;
-const COPY: TriviaCopy = {
-  question: 'Which company released the first GPT model?',
-  options: [{ letter: 'A', text: 'OpenAI' }, { letter: 'B', text: 'Google' }, { letter: 'C', text: 'Meta' }],
-  correct: 'A',
-  answerLine: 'OpenAI released GPT-1 in 2018.',
-};
-const Q = { cellId: 'cell1', question: COPY.question, options: COPY.options as never, correct: 'A' as const, answerLine: COPY.answerLine, sources: ['https://openai.test/gpt1'], writerScore: SCORE };
-const POOL: TriviaPoolPayload[] = [
-  { kind: 'trivia', q: { ...Q, cellId: 'cell2', question: 'What does the T in GPT stand for?', options: [{ letter: 'A', text: 'Transformer' }, { letter: 'B', text: 'Token' }, { letter: 'C', text: 'Tensor' }] as never, correct: 'A', answerLine: 'Transformer, the 2017 architecture.' }, jevScore: SCORE, score: 4, writtenOn: '2026-10-27' },
-];
-
-async function seed() {
-  const { db } = await openLocalStoriesDb();
-  const { set } = await requestSet(db, { series: 'ai_trivia', nyDate: '2026-10-28', trigger: 'click', style: 'polished' });
-  await claimNextRequested(db);
-  const frames: FrameData[] = [{ role: 'question', ...COPY } as FrameData, { role: 'answer', ...COPY } as FrameData];
-  const rows = await saveBuild(db, set.id, {
-    payload: { trivia: { q: Q, scores: { writer: SCORE, jev: SCORE, score: 4 }, factCheck: { verdict: 'pass', problems: [], sources: [] } } },
-    frames: frames.map((copy, i) => ({ seq: i + 1, role: copy.role, backdrop: 'black' as const, template: 'trivia', copy, photo: null })),
-    candidates: [],
-  });
-  for (const f of rows) await saveFrameRender(db, f.id, { storagePath: `sets/${set.id}/0${f.seq}-${f.role}.mp4`, jpegBytes: 1000, review: {} });
-  await markReady(db, set.id, false);
-  const q: Query = async (text, params) => ({ rows: (await db.query(text, params)).rows as never[] });
-  return { q, setId: set.id };
-}
-
-function stubs(over: Partial<StoriesKitDeps> = {}) {
-  const calls: string[] = [];
-  const uploads: string[] = [];
-  const ffmpegArgs: string[][] = [];
-  const no = (name: string) => async () => {
-    throw new Error(`${name} must not be called here`);
-  };
-  const deps: StoriesKitDeps = {
-    renderStill: no('renderStill'),
-    composeStoryVideo: no('composeStoryVideo'),
-    renderTrivia: async (frames) => (calls.push(`renderTrivia:${frames.length}`), { clips: [{ role: 'question', mp4: Buffer.from('q'), poster: Buffer.from('qp') }, { role: 'answer', mp4: Buffer.from('a'), poster: Buffer.from('ap') }] }),
-    ffmpeg: async (args, inputs, output) => {
-      const files = Object.fromEntries([...Object.keys(inputs), output].map((k) => [k, `/tmp/${k}`]));
-      ffmpegArgs.push(args(files));
-      return Buffer.from(output);
-    },
-    htmlToPng: async () => Buffer.from('png'),
-    upload: async (p) => void uploads.push(p),
-    sign: async (p) => `https://signed.test/${p}`,
-    download: no('download'),
-    newId: () => 'r1',
-    unschedule: async () => ({ ok: true, note: '' }),
-    design: async () => ({ html: '<html></html>' }),
-    heldPhotos: no('heldPhotos'),
-    sourceText: no('sourceText'),
-    factCheck: no('factCheck'),
-    rewrite: no('rewrite'),
-    findPhoto: no('findPhoto'),
-    photoFromUrl: no('photoFromUrl'),
-    findClip: no('findClip'),
-    passedOver: no('passedOver'),
-    triviaCheck: async (_q, i) => (calls.push(`check:${i.text.question}`), { verdict: 'pass', problems: [], sources: [] }),
-    triviaRewrite: async (i) => (calls.push(`rewrite:${i.brief}`), { ...i.text, question: 'Which lab released GPT-1 in 2018?' }),
-    triviaDirect: async () => ({ spot: 'sign-left', question: [], answer: [] }) as never,
-    triviaPool: async () => POOL,
-    readSound: async () => Buffer.from('wav'),
-    soundLibrary: async () => [
-      { id: 'jingle-bright', file: '/sfx/jingle.wav', tags: ['music'], duration: 8 },
-      { id: 'whoosh', file: '/sfx/whoosh.wav', tags: ['transition'], duration: 1 },
-    ],
-    roaPool: no('roaPool'),
-    roaPhoto: no('roaPhoto'),
-    roaLine: no('roaLine'),
-    markPool: async (_q, series, keys, used) => void calls.push(`mark:${series}:${keys.join(',')}:${used}`),
-    rand: () => 0.5,
-    ...over,
-  };
-  return { deps, calls, uploads, ffmpegArgs };
-}
+import { COPY, POOL, seed, stubs } from './fixtures/revisions/kits/ai-trivia';
 
 async function ctxOf(kit: RevisionKit, q: Query, setId: string): Promise<KitCtx> {
   const post = await kit.load(q, { setId });

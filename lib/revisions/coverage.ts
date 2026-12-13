@@ -68,4 +68,9 @@ export const TYPE_LEAVES: Record<Vertical, readonly string[]> = {
   reels: L(['1.1', '1.3'], '1.6', '1.7', '2.1', '2.7', '3.1', '3.5', '3.6', '4.2', '5.2', '5.3', '6.5', '6.6'),
   explainers: L(['1.1', '1.7'], '3.1', '3.5', '4.1', '4.3', ['5.1', '5.4'], ['6.1', '6.5']),
   reel_ai_drama: L(['1.1', '1.8'], ['2.1', '2.7'], ['3.1', '3.3'], '3.5', '4.1', '4.2', '4.3', ['5.1', '5.4'], ['6.1', '6.5']),
+  // Wild Card (stills drawn by its composer, kits/wild-card.ts): words, facts, caption and hashtags; the frame's graphic
+  // elements, colors, type, layout, brand elements and custom design through a frame remake (design); the arc through
+  // a whole-post remake (write). Its pictures are made by its asset makers, so photos (2.1) and the frame count are not
+  // revisable here.
+  wild_card: L(['1.1', '1.2'], '1.6', '1.7', '2.5', ['3.1', '3.5'], '4.3'),
 };

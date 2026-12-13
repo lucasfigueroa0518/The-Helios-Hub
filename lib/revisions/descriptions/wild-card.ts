@@ -25,7 +25,7 @@ export const WILD_CARD_FIX_KINDS: readonly FixKind[] = ['wording', 'photo', 'lay
 export const WILD_CARD_REVISE_ESTIMATE_USD: Record<'wording' | 'photo' | 'layout', number> = { wording: 0.3, photo: 0.8, layout: 0.5 };
 export const CAPTION_MAX = 2200;
 
-type PostRow = { id: string; caption: string; frames: FrameRef[] | null; review_state: string; posted_at: string | null; content_item_id: string | null };
+export type PostRow = { id: string; caption: string; frames: FrameRef[] | null; review_state: string; posted_at: string | null; content_item_id: string | null };
 
 export type WildCardRevisionDeps = {
   insertRun: (q: Q, r: { kind: RunKind; ref?: string | null; payload?: Record<string, unknown> }) => Promise<string>;
@@ -65,7 +65,7 @@ async function readPost(q: Query, postId: string): Promise<PostRow | null> {
 }
 
 /** Spine status for the engine: approved / scheduled come from the item's approval and waiting slot, as Carousels. */
-async function statusOf(q: Query, post: PostRow): Promise<PostSnapshot['status']> {
+export async function statusOf(q: Query, post: PostRow): Promise<PostSnapshot['status']> {
   if (post.posted_at) return 'published';
   if (post.review_state === 'archived') return 'rejected';
   const item = (await q(`SELECT id::text AS id FROM social_hub.content_items WHERE vertical = 'wild_card' AND native_ref = $1`, [post.id])).rows[0]?.id as string | undefined;

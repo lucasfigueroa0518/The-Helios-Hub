@@ -1,5 +1,5 @@
 import type { ContentActions } from '@/lib/publishing/actions/types';
-import { parseAttachments } from '@/lib/revisions/actions';
+import { parseAttachments } from '@/lib/revisions/attachments';
 import type { Vertical } from '@/lib/social-hub/types';
 
 import { contentAction, parseRevise, type Parsed } from '../content-action';

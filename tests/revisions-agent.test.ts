@@ -572,6 +572,11 @@ test('A3: a post approved while the run went on goes back to review before the n
         assert.equal(row.status, 'failed');
         assert.match(row.note ?? '', /became published/);
         assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline');
+        // Ruling 2026-12-11: no restore on published/rejected; a kit's write guard is never bypassed.
+        assert.equal(f.calls.restore, 0, 'a published post is not put back');
+        assert.equal(f.post.recipe.caption, 'one', 'the change made before it went out stays on the post record');
+        assert.match(row.note ?? '', /stay on the post record; the published copy was not touched/);
+        assert.doesNotMatch(row.note ?? '', /put back as it was/);
       }
     });
   }

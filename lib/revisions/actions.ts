@@ -14,6 +14,7 @@ import type { Query } from '@/lib/social/store/pg';
 import { findContentItem } from '@/lib/social-hub/spine';
 import type { Vertical } from '@/lib/social-hub/types';
 
+import { MAX_ATTACHMENTS, parseAttachments } from './attachments';
 import { REVISION_REF_KEY } from './box-state';
 import { hasAnyCap, noCapNote } from './caps';
 import { continueAfterCeiling, okMessage, restoreOriginal, undoMessage, undoRevision, type EngineDeps } from './engine';
@@ -46,24 +47,7 @@ const conflict = (o: { ok: boolean; note: string }): ActionOutcome => (o.ok ? o 
 
 /** What the revise verb also takes on a type with a kit (G1): images uploaded through revision-attachment, or links. */
 export type RevisionInput = ActionInput & { attachments?: Attachment[] };
-export const MAX_ATTACHMENTS = 6;
-
-/** A well-formed attachment list (https only, short ids and names), or null. */
-export function parseAttachments(v: unknown): Attachment[] | null {
-  if (v === undefined) return [];
-  if (!Array.isArray(v) || v.length > MAX_ATTACHMENTS) return null;
-  const out: Attachment[] = [];
-  for (const a of v) {
-    const o = a as Record<string, unknown> | null;
-    if (!o || typeof o !== 'object') return null;
-    if (typeof o.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(o.id)) return null;
-    if (o.kind !== 'image' && o.kind !== 'link') return null;
-    if (typeof o.url !== 'string' || o.url.length > 2000 || !/^https:\/\//i.test(o.url)) return null;
-    if (o.name !== undefined && (typeof o.name !== 'string' || o.name.length > 200)) return null;
-    out.push({ id: o.id, kind: o.kind, url: o.url, ...(typeof o.name === 'string' ? { name: o.name } : {}) });
-  }
-  return out;
-}
+export { MAX_ATTACHMENTS, parseAttachments };
 
 const BUSY_NOTE: Record<string, string> = {
   requested: 'Another change to this post is still being made. Wait for it to finish, then send this one.',

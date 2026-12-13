@@ -5,188 +5,22 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import type { ExplainersDb } from '@/lib/explainers/db';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import type { KitCtx, ToolResult } from '@/lib/revisions/kit';
 import { OK_LINE_USD } from '@/lib/revisions/agent';
-import { createExplainersKit, EXPLAINERS_ESTIMATES, explainersKit, explainersProductionUsd, explainersSceneUsd, type ExplainersKitDeps } from '@/lib/revisions/kits/explainers';
-import { musicFilter, scriptByFrame, type Exec } from '@/lib/revisions/kits/explainers/files';
+import { EXPLAINERS_ESTIMATES, explainersKit, explainersProductionUsd, explainersSceneUsd } from '@/lib/revisions/kits/explainers';
+import { musicFilter, scriptByFrame } from '@/lib/revisions/kits/explainers/files';
 import { planRender, type VideoRecipe } from '@/lib/revisions/kits/explainers/video-core';
+import { createRequest, saveSnapshot } from '@/lib/revisions/store';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
 import type { Query } from '@/lib/social/store/pg';
 
-import { openHubTestDb } from './fixtures/social-hub/pglite';
-
-const TOPIC = '72000000-0000-4000-8000-000000000001';
-const JOB = '72000000-0000-4000-8000-000000000002';
-const REFS = { jobId: JOB, topicId: TOPIC };
-
-const STORYBOARD = `---
-term: webhook
----
-
-## Frame 1 — Series opener
-
-- duration: 3.5s
-- src: compositions/frames/01-opener.html
-- voiceover: "In the next 30 seconds, a mailbox teaches you an AI idea."
-- scene: The carrier sprints up the drive
-
-## Frame 2 — The gap
-
-- duration: 5s
-- src: compositions/frames/02-gap.html
-- voiceover: "How do you know a letter came without checking?"
-- scene: A critter peeks at an empty mailbox
-- transition_in: cut
-
-## Frame 3 — Dictionary
-
-- duration: 4s
-- src: compositions/frames/03-dictionary.html
-- voiceover: "A webhook rings your app the moment something happens."
-- scene: A dictionary card with the word webhook
-`;
-const SCRIPT = `# SCRIPT
-
-## Line 1 — Opener (Frame 1)
-
-    In the next 30 seconds, a mailbox teaches you an AI idea.
-
-## Line 2 — The gap (Frame 2)
-
-    How do you know a letter came without checking?
-
-## Line 3 — Dictionary (Frame 3)
-
-    A webhook rings your app the moment something happens.
-`;
-const words = (text: string) => text.split(' ').map((w, i) => ({ text: w, start: i * 0.3, end: i * 0.3 + 0.25 }));
-const META = {
-  bgm: { path: 'assets/bgm/track.mp3', volume: 0.16 },
-  voices: [
-    { frame: 1, path: 'assets/voice/01.wav', duration_s: 3, words: words('In the next 30 seconds, a mailbox teaches you an AI idea.') },
-    { frame: 2, path: 'assets/voice/02.wav', duration_s: 3, words: words('How do you know a letter came without checking?') },
-    { frame: 3, path: 'assets/voice/03.wav', duration_s: 3, words: words('A webhook rings your app the moment something happens.') },
-  ],
-};
-const CAPTION = 'A webhook is the mailbox flag of software.\n\n#webhooks #ai #automation';
-const OLD_VIDEO = `jobs/${JOB}/video.mp4`;
-
-/** Test hooks on the stub voice: run something while it records, or make it fail. */
-type VoiceHooks = { during?: () => Promise<void>; fail?: (projectDir: string) => void };
-type Fx = { kit: RevisionKit; db: ExplainersDb; q: Query; jobsRoot: string; dir: string; storage: string; calls: string[]; voiced: number[][]; rebuilt: string[]; hooks: VoiceHooks };
-
-async function fixture(o: { folder?: boolean; perReelCapUsd?: number } = {}): Promise<Fx> {
-  const { pg } = await openHubTestDb();
-  const db: ExplainersDb = {
-    query: async (t, p) => (await pg.query(t, p)) as never,
-    transaction: async (fn) => fn(db),
-  };
-  const q: Query = (t, p) => db.query(t, p) as never;
-  await db.query(`INSERT INTO explainers.topics (id, title, origin, status) VALUES ($1, 'What is a webhook? 30 seconds', 'manual', 'rendered')`, [TOPIC]);
-  await db.query(
-    `INSERT INTO explainers.jobs (id, topic_id, status, stage, trigger, mode, spend_usd, spend_cap_usd, orchestrator_model, frame_worker_model, opener, requested_at, finished_at)
-     VALUES ($1, $2, 'ok', 'caption', 'click', 'development', 2, 8, 'm', 'm', 'paper-rip', now(), now())`,
-    [JOB, TOPIC],
-  );
-  await db.query(`INSERT INTO explainers.artifacts (job_id, kind, content) VALUES ($1, 'storyboard', $2)`, [JOB, STORYBOARD]);
-  await db.query(`INSERT INTO explainers.artifacts (job_id, kind, storage_path, bytes, storage_location) VALUES ($1, 'video', $2, 9, 'bucket')`, [JOB, OLD_VIDEO]);
-  await db.query(`INSERT INTO explainers.artifacts (job_id, kind, content) VALUES ($1, 'post_caption', $2)`, [JOB, CAPTION]);
-
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-explainers-'));
-  const jobsRoot = path.join(root, 'jobs');
-  const dir = path.join(jobsRoot, JOB, 'project');
-  const storage = path.join(root, 'storage');
-  if (o.folder !== false) {
-    fs.mkdirSync(path.join(dir, 'assets', 'frames'), { recursive: true });
-    fs.mkdirSync(path.join(dir, 'assets', 'bgm'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'STORYBOARD.md'), STORYBOARD);
-    fs.writeFileSync(path.join(dir, 'SCRIPT.md'), SCRIPT);
-    fs.writeFileSync(path.join(dir, 'audio_meta.json'), JSON.stringify(META, null, 2));
-    fs.writeFileSync(path.join(dir, 'assets', 'bgm', 'track.mp3'), 'bed');
-    fs.writeFileSync(path.join(dir, 'assets', 'bgm', 'choice.json'), JSON.stringify({ name: 'Marching Band', style: 'brass' }));
-    fs.writeFileSync(path.join(dir, 'assets', 'frames', '02-gap.events.json'), JSON.stringify([{ t: 0.5, kind: 'pop', what: 'pop' }]));
-  }
-  const calls: string[] = [];
-  const voiced: number[][] = [];
-  const rebuilt: string[] = [];
-  const hooks: VoiceHooks = {};
-  const exec: Exec = (program, args, cwd) => {
-    calls.push(`${program} ${args.map((a) => path.basename(a)).join(' ')}`);
-    if (program === 'node' && args.includes('--missing-only')) {
-      // The stub voice: every SCRIPT.md line missing from audio_meta.json gets a voice.
-      const meta = JSON.parse(fs.readFileSync(path.join(cwd, 'audio_meta.json'), 'utf8'));
-      const script = scriptByFrame(fs.readFileSync(path.join(cwd, 'SCRIPT.md'), 'utf8'));
-      for (const [n, text] of script) if (!meta.voices.some((v: { frame: number }) => v.frame === n)) meta.voices.push({ frame: n, path: `assets/voice/0${n}.wav`, duration_s: 3, words: words(text) });
-      fs.writeFileSync(path.join(cwd, 'audio_meta.json'), JSON.stringify(meta, null, 2));
-    }
-    if (program === 'ffmpeg') fs.writeFileSync(args.at(-1)!, 'leveled');
-    return { status: 0, stdout: '', stderr: '' };
-  };
-  const deps: ExplainersKitDeps = {
-    db: async () => db,
-    jobsRoot: () => jobsRoot,
-    steps: {
-      exec,
-      async redoScene(input, spend) {
-        rebuilt.push(input.frameId);
-        spend(0.5);
-        return { ok: true };
-      },
-      async renderVideo(projectDir) {
-        const out = path.join(projectDir, 'renders', 'video.mp4');
-        fs.mkdirSync(path.dirname(out), { recursive: true });
-        fs.writeFileSync(out, `video ${calls.length}`);
-        return out;
-      },
-      async contactSheet(projectDir) {
-        const out = path.join(projectDir, 'renders', 'sheet.jpg');
-        fs.writeFileSync(out, 'sheet');
-        return out;
-      },
-      async store(key, local) {
-        const to = path.join(storage, key);
-        assert.ok(!fs.existsSync(to), `never written over: ${key}`);
-        fs.mkdirSync(path.dirname(to), { recursive: true });
-        fs.copyFileSync(local, to);
-        return { storagePath: key, bytes: fs.statSync(to).size, location: 'bucket' };
-      },
-      newId: (() => {
-        let n = 0;
-        return () => `r${++n}`;
-      })(),
-    },
-    async write({ brief }) {
-      return { patch: [{ path: 'scenes/02-gap/lines/v-02-gap/text', value: `How do you hear a letter came? (${brief.length})` }], usd: 0.01 };
-    },
-    async voice({ frames, projectDir, recipe }) {
-      if (hooks.fail) {
-        hooks.fail(projectDir);
-        throw new Error('no HeyGen voice id is set');
-      }
-      await hooks.during?.();
-      voiced.push(frames);
-      const { recordFrames } = await import('@/lib/revisions/kits/explainers/files');
-      recordFrames(projectDir, frames, recipe, exec);
-      return { usd: frames.length * 0.05, notes: [] };
-    },
-    music: async ({ query }) => ({ track: `Track for ${query}`, mood: query ?? null, usd: 0 }),
-    sfx: async ({ query }) => (query ? { kind: 'impact', what: `${query}-1` } : null),
-    swap: async ({ topic }) => ({ summary: `new render on ${topic}`, data: { topic } }),
-    browse: async () => [{ id: 'x' }],
-    frames: async ({ sheet, video }) => [(sheet ?? video)?.path ?? 'none'],
-    unscheduleJob: async () => ({ ok: true, note: 'unscheduled' }),
-    ...(o.perReelCapUsd != null ? { perReelCapUsd: async () => o.perReelCapUsd! } : {}),
-    now: () => new Date('2026-12-10T12:00:00Z'),
-  };
-  return { kit: createExplainersKit(deps), db, q, jobsRoot, dir, storage, calls, voiced, rebuilt, hooks };
-}
+import { fixture, JOB, OLD_VIDEO, REFS, type Fx } from './fixtures/revisions/kits/explainers';
+import { contentItem } from './fixtures/revisions/kits/harness';
 
 async function ctxOf(fx: Fx): Promise<KitCtx> {
   const post = await fx.kit.load(fx.q, REFS);
@@ -366,7 +200,7 @@ test('stale write: a reel changed after the agent read it is not overwritten (it
 
 // ── Toolbox review fixes (build-reports/review-toolbox.md) ─────────────────
 
-test('M1: every change that leaves a scene to rebuild is priced per scene rebuilt (design, name, design_brief, add, split, pin)', async () => {
+test('M1: every change that leaves a scene to rebuild is priced per scene rebuilt (design, name, design_brief, add, split; a pin is refused)', async () => {
   const fx = await fixture();
   const ctx = await ctxOf(fx);
   const scene = explainersSceneUsd(8); // the job's $8 cap × the rebuild share: what the render meter may charge a scene
@@ -386,8 +220,8 @@ test('M1: every change that leaves a scene to rebuild is priced per scene rebuil
   const gap = (two.recipe as VideoRecipe).scenes[1]!;
   gap.lines.push({ ...gap.lines[0]!, id: 'v-02-gap-2', text: 'Then the flag goes up.' });
   assert.equal(t.arrange!.estimateUsd({ op: 'split', target: { element: 'scene:02-gap' } }, two), 2 * scene);
-  // time pinning a scene field to a word.
-  assert.equal(t.time!.estimateUsd({ op: 'place', what: 'scenes/02-gap/shows', at_ms: 4000 }, ctx.post), scene);
+  // time pinning a scene field to a word is refused (no render applies a pin; 2026-12-11), so it costs nothing.
+  assert.equal(t.time!.estimateUsd({ op: 'place', what: 'scenes/02-gap/shows', at_ms: 4000 }, ctx.post), 0);
 
   // What was priced is what render spends: the designed opener goes to the scene builder.
   okOf(await t.design!.run(ctx, { target: { element: 'scene:01-opener' }, brief: 'a custom opener' }));
@@ -479,4 +313,95 @@ test('N3: voice is priced for the target and every line a change left unvoiced',
   const ctx = await ctxOf(fx);
   okOf(await fx.kit.tools.set!.run(ctx, { path: 'scenes/03-dictionary/lines/v-03-dictionary/text', value: 'A webhook rings your app at once.' }));
   assert.equal(fx.kit.tools.voice!.estimateUsd({ target: { path: 'scenes/02-gap/lines/v-02-gap' } }, ctx.post), 2 * EXPLAINERS_ESTIMATES.voicePerLine);
+});
+
+// ── Fixes from the all-types battery (2026-12-11) ─────────────────────────────────────────────────────────────────
+
+test('render records the lines a change left unvoiced and leaves them voiced, so type_checks passes', async () => {
+  const fx = await fixture();
+  const ctx = await ctxOf(fx);
+  const r = okOf(await fx.kit.tools.set!.run(ctx, { path: 'scenes/02-gap/lines/v-02-gap/text', value: 'How would you know a letter came?' }));
+  assert.ok((await fx.kit.typeChecks(ctx)).hard.some((h) => /not re-recorded/.test(h)), 'unvoiced before render');
+  await fx.kit.render(ctx, r.touched);
+  assert.deepEqual(fx.voiced, [[2]]);
+  const after = await ctxOf(fx);
+  assert.equal(recipe(after).scenes[1]!.lines[0]!.voiced, true, 'render voiced it');
+  assert.ok(!(await fx.kit.typeChecks(after)).hard.some((h) => /not re-recorded/.test(h)), 'type_checks no longer asks for the voice');
+  assert.equal(fx.kit.tools.voice!.estimateUsd({ target: { path: 'scenes/01-opener/lines/v-01-opener' }, text: 'x' }, after.post), EXPLAINERS_ESTIMATES.voicePerLine, 'a later voice pays for its own line only');
+});
+
+test('time: a read-only field is refused; a pin no render applies is refused plainly; timing that works still works', async () => {
+  const fx = await fixture();
+  const ctx = await ctxOf(fx);
+  const locked = await fx.kit.tools.time!.run(ctx, { op: 'place', what: 'scenes/02-gap/number', at_ms: 4000 });
+  assert.equal(locked.ok, false, 'the frame number is an id');
+  if (!locked.ok) assert.equal(locked.error, 'bad_args');
+  const pin = await fx.kit.tools.time!.run(ctx, { op: 'place', what: 'scenes/02-gap/shows', at_ms: 4000 });
+  assert.equal(pin.ok, false, 'never says something moved when nothing will');
+  if (!pin.ok) {
+    assert.equal(pin.error, 'not_for_this_type');
+    assert.match(pin.note, /Explainers can't pin/);
+  }
+  assert.deepEqual((await ctxOf(fx)).post.recipe, ctx.post.recipe, 'the refusals changed nothing');
+  assert.equal(fx.kit.tools.time!.estimateUsd({ op: 'place', what: 'scenes/02-gap/shows', at_ms: 4000 }, ctx.post), 0);
+  // Timing that a render applies still works: a music change (the bed filter) and a frame's length.
+  okOf(await fx.kit.tools.time!.run(ctx, { op: 'place', what: 'music:drop', at_ms: 4000, end_ms: 5000 }));
+  okOf(await fx.kit.tools.time!.run(await ctxOf(fx), { op: 'place', what: 'scene/02-gap', at_ms: 3500, end_ms: 9000 }));
+  assert.equal(recipe(await ctxOf(fx)).scenes[1]!.duration_ms, 5500);
+});
+
+test('Undo of a reel that had no contact sheet takes the revision’s sheet off again', async () => {
+  const fx = await fixture();
+  const ctx = await ctxOf(fx);
+  const snap = await fx.kit.snapshot(fx.q, REFS);
+  const v = okOf(await fx.kit.tools.voice!.run(ctx, { target: { path: 'scenes/02-gap/lines/v-02-gap' }, text: 'A new question?' }));
+  const out = await fx.kit.render(ctx, v.touched);
+  assert.ok(out.files.some((f) => /contact-sheet/.test(f)), 'the render added a sheet');
+  await fx.kit.restore(fx.q, REFS, snap);
+  const back = await fx.kit.load(fx.q, REFS);
+  assert.deepEqual(back!.files, [OLD_VIDEO], 'back exactly as it was: the old video and no sheet');
+  const { rows } = await fx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM explainers.artifacts WHERE job_id = $1 AND kind = 'contact_sheet'`, [JOB]);
+  assert.equal(rows[0]!.n, 0);
+});
+
+test('snapshot copies: named by content, and cleaned up once no Undo can need them', async () => {
+  const fx = await fixture();
+  const itemId = await contentItem(fx.q, 'explainers', JOB, 'reel');
+  const snapsDir = path.join(fx.jobsRoot, JOB, 'revision-snapshots');
+  const copies = () => fs.readdirSync(snapsDir).sort();
+  const copyOf = (s: unknown) => path.basename((s as { recipe: { copy: string } }).recipe.copy);
+  const message = async (at: string, snap: unknown) => {
+    const m = await createRequest(fx.q, { vertical: 'explainers', refs: REFS, itemId, by: 'tommy', instruction: 'x', kind: 'message' });
+    await fx.q(`UPDATE revisions.requests SET status = 'applied', created_at = $2 WHERE id = $1`, [m.id, at]);
+    await saveSnapshot(fx.q, m.id, snap as never);
+    return m.id;
+  };
+  const change = async (value: string) => okOf(await fx.kit.tools.set!.run(await ctxOf(fx), { path: 'sfx/events/02-gap.1/what', value }));
+
+  // Message 1: its first snapshot is the one its Undo uses.
+  const s1 = await fx.kit.snapshot(fx.q, REFS);
+  assert.deepEqual(await fx.kit.snapshot(fx.q, REFS), s1, 'the same files give the same snapshot (one copy)');
+  await message('2026-12-10T10:00:00Z', s1);
+  await change('pop-2');
+  const s2 = await fx.kit.snapshot(fx.q, REFS); // a step snapshot inside message 1
+  assert.deepEqual(copies(), [copyOf(s1), copyOf(s2)].sort());
+  await change('pop-3');
+  const s3 = await fx.kit.snapshot(fx.q, REFS);
+  assert.deepEqual(copies(), [copyOf(s1), copyOf(s3)].sort(), 'the earlier step copy is gone; message 1’s stays');
+
+  // Message 2 supersedes message 1: its first snapshot is the same files as the last step's (one copy).
+  const s4 = await fx.kit.snapshot(fx.q, REFS);
+  assert.equal(copyOf(s4), copyOf(s3));
+  assert.deepEqual(copies(), [copyOf(s1), copyOf(s4)].sort(), 'message 1’s copy stays until message 2 is saved');
+  await message('2026-12-10T11:00:00Z', s4);
+  await change('pop-4');
+  const s5 = await fx.kit.snapshot(fx.q, REFS);
+  assert.deepEqual(copies(), [copyOf(s4), copyOf(s5)].sort(), 'message 1 is superseded: its copy is gone');
+
+  // Message 2's Undo still works.
+  await fx.kit.restore(fx.q, REFS, s4 as never);
+  assert.equal(recipe(await ctxOf(fx)).sfx.events[0]!.what, 'pop-3');
+  // Message 1 can no longer be put back (superseded): it says so, and changes nothing.
+  await assert.rejects(fx.kit.restore(fx.q, REFS, s1 as never), /copy of the working files is gone/);
+  assert.equal(recipe(await ctxOf(fx)).sfx.events[0]!.what, 'pop-3');
 });

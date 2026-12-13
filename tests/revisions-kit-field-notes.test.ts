@@ -4,123 +4,25 @@
  * checker and the designer are stubs (canned tool answers). One small post: cover, three tips, follow.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import test from 'node:test';
 
-import { buildFieldNotesCaption, withSourceLinks } from '@/lib/field-notes/caption';
-import type { PoolPhoto, Slide, Tip } from '@/lib/field-notes/types';
+import type { PGlite } from '@electric-sql/pglite';
+
 import { FACT_CHECK_TOOL_NAME, WRITER_TOOL_NAME } from '@/lib/field-notes/write/prompts';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
-import { createFieldNotesKit, type FieldNotesKitDeps } from '@/lib/revisions/kits/field-notes';
 import type { FnRecipe } from '@/lib/revisions/kits/field-notes/recipe';
 import type { Query } from '@/lib/social/store/pg';
 
-import { openHubTestDb } from './fixtures/social-hub/pglite';
-
-const POST = '73000000-0000-4000-8000-000000000001';
-const REFS = { fieldNotesPostId: POST };
-const tipId = (n: number) => `73000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
-const photo = (n: number) => `73000000-0000-4000-8000-0000000002${String(n).padStart(2, '0')}`;
-
-const tip = (n: number, o: Partial<Tip> = {}): Tip => ({
-  id: tipId(n),
-  createdAt: '2026-12-01T00:00:00Z',
-  sourceKind: 'github',
-  sourceUrl: `https://github.test/tool-${n}`,
-  sourceLabel: `tool-${n}`,
-  subject: `Tool ${n}`,
-  leaf: 'skill',
-  want: 'faster',
-  tier: null,
-  purposes: [],
-  fresh: false,
-  useWithResult: `Run tool-${n} to sort your inbox in seconds.`,
-  untrustedContent: `Tool ${n} sorts your inbox. Install with \`npm i tool-${n}\`. Handles 300 mails a minute.`,
-  score: 10 - n,
-  status: n <= 3 ? 'drafted' : 'candidate',
-  seededBy: null,
-  ...o,
-});
-const TIPS = [1, 2, 3, 4, 5].map((n) => tip(n, n === 5 ? { subject: 'Vector search helper', useWithResult: 'Use vector search helper to find notes fast.', untrustedContent: 'Vector search helper finds notes fast.' } : {}));
-const POOL: PoolPhoto[] = [
-  ...[1, 2, 3, 4, 5].map((n): PoolPhoto => ({ photoId: photo(n), uploadedBy: 'x', uploadedAt: '2026-11-01', status: 'live', lastUsedPostSeq: null, rejectReason: null, kind: n === 1 ? 'people' : 'working', opener: n === 1 })),
-  ...[6, 7, 8].map((n): PoolPhoto => ({ photoId: photo(n), uploadedBy: 'x', uploadedAt: '2026-11-01', status: 'live', lastUsedPostSeq: null, rejectReason: null, kind: n === 7 ? 'people' : 'scenery', opener: false })),
-];
-
-const block = (role: 'hand' | 'headline' | 'body', text: string) => ({ role, text, region: { x: 100, y: 500, w: 880, h: 100 }, fill: 'white' as const, darken: 0.2 });
-const SLIDES: Slide[] = [
-  { kind: 'cover', photoId: photo(1), blocks: [block('hand', 'field notes'), block('headline', '3 AI tips to try')] },
-  ...[1, 2, 3].map((n): Slide => ({ kind: 'tip', photoId: photo(n + 1), blocks: [block('hand', 'skill'), block('headline', `Sort your inbox with tool ${n}`), block('body', `Tool ${n} sorts your inbox.`)] })),
-  { kind: 'follow', photoId: photo(5), blocks: [block('hand', 'follow for more field notes'), block('headline', '@heliosgroup.ai')] },
-];
-const CAPTION = buildFieldNotesCaption(
-  withSourceLinks([1, 2, 3].map((n) => ({ tipId: tipId(n), name: `tool-${n}`, tryIt: `npm i tool-${n}` })), TIPS),
-  'fn-7',
-);
+import { openFieldNotesDb, photo, POST, REFS, seedInto, setup, tipId } from './fixtures/revisions/kits/field-notes';
 
 // One database for the file (opening PGlite with every schema is slow); each test starts from the same rows.
-let shared: Awaited<ReturnType<typeof openHubTestDb>>['pg'] | null = null;
+let shared: PGlite | null = null;
 
 async function seed() {
-  if (!shared) {
-    shared = (await openHubTestDb()).pg;
-    await shared.exec(readFileSync(path.join(process.cwd(), 'db', 'revisions_kit_slides_b.sql'), 'utf8'));
-  }
-  const pg = shared;
-  await pg.exec(`DELETE FROM field_notes.posts; DELETE FROM field_notes.tips;`);
-  for (const t of TIPS)
-    await pg.query(`INSERT INTO field_notes.tips (id, source_kind, source_url, subject, use_with_result, untrusted_content, score, status) VALUES ($1, 'github', $2, $3, $4, $5, $6, $7)`, [
-      t.id, t.sourceUrl, t.subject, t.useWithResult, t.untrustedContent, t.score, t.status,
-    ]);
-  const objects = SLIDES.map((_, i) => `field-notes/fn-7/slide-${String(i + 1).padStart(2, '0')}.jpg`);
-  await pg.query(
-    `INSERT INTO field_notes.posts (id, tip_id, slug, ny_date, slides, photo_ids, tip_ids, caption, slide_objects)
-     VALUES ($1, $2, 'fn-7', '2026-12-08', $3::jsonb, $4::uuid[], $5::uuid[], $6, $7::jsonb)`,
-    [POST, tipId(1), JSON.stringify(SLIDES), SLIDES.map((s) => s.photoId), [1, 2, 3].map(tipId), CAPTION, JSON.stringify(objects)],
-  );
-  const q: Query = async (text, params) => ({ rows: (await pg.query(text, params as unknown[])).rows as never[] });
-  return q;
-}
-
-type Opts = { writer?: (labels: string[]) => unknown; failAt?: (photoId: string, zoom: number) => boolean; unsupported?: boolean; design?: unknown };
-
-function setup(o: Opts = {}) {
-  const calls = { draw: [] as string[], html: 0, uploads: [] as string[], fetched: [] as string[], claude: [] as string[] };
-  const deps: FieldNotesKitDeps = {
-    drawSlide: async (input) => {
-      calls.draw.push(input.photoId ?? '');
-      const blocks = [...(input.label ? [block('hand', input.label)] : []), ...(input.headline ? [block('headline', input.headline)] : []), ...(input.body ? [block('body', input.body)] : [])];
-      return { jpeg: Buffer.from('jpeg'), blocks, placementFailed: false, problems: [] };
-    },
-    planSlide: async (input, p) => ({ placementFailed: o.failAt?.(input.photoId ?? '', p.frame?.zoom ?? 1) ?? false }),
-    drawHtml: async () => (calls.html++, Buffer.from('html')),
-    photoBytes: async (_q, id) => Buffer.from(`photo ${id}`),
-    fetchImage: async (url) => (calls.fetched.push(url), Buffer.from('given')),
-    upload: async (p) => void calls.uploads.push(p),
-    sign: async (p) => `https://signed.test/${p}`,
-    settings: async () => ({ darkenCap: 0.45, photoRestPosts: 8 }),
-    pool: async () => POOL,
-    nextSeq: async () => 20,
-    tipPool: async () => TIPS.filter((t) => t.status === 'candidate'),
-    tips: async (_q, ids) => TIPS.filter((t) => ids.includes(t.id)),
-    tipByUrl: async (_q, url) => TIPS.find((t) => t.sourceUrl === url) ?? null,
-    recentCovers: async () => ['5 AI tips to try'],
-    claude: async () => async (params) => {
-      const tool = (params.tools?.[0] as { name: string } | undefined)?.name ?? '';
-      calls.claude.push(tool);
-      let input: unknown;
-      if (tool === WRITER_TOOL_NAME) input = o.writer?.(['tip-1']) ?? { slides: [{ tipId: 'tip-1', headline: 'Find any note fast', body: 'Vector search helper finds notes fast.', name: 'Vector search helper', tryIt: '' }], skipped: [] };
-      else if (tool === FACT_CHECK_TOOL_NAME) input = { claims: [{ claim: 'sorts your inbox', tipId: 'x', kind: 'behavior', supported: !o.unsupported, evidence: 'sorts your inbox' }] };
-      else input = o.design ?? { html: '<div class="s"><img src="{{photo}}"><h1>Sort your inbox</h1></div>', css: '.s{color:#fff}', note: 'big type' };
-      return { id: 'm', type: 'message', role: 'assistant', model: 'stub', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'tool_use', id: 't', name: tool || 'submit_slide_design', input }] } as never;
-    },
-    price: () => 0.02,
-    unschedule: async () => ({ ok: true, note: 'unscheduled' }),
-  };
-  return { kit: createFieldNotesKit(deps), calls };
+  shared ??= await openFieldNotesDb();
+  return seedInto(shared);
 }
 
 async function ctxFor(kit: RevisionKit, q: Query, attachments: KitCtx['attachments'] = []): Promise<KitCtx> {

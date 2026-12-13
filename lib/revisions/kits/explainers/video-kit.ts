@@ -464,6 +464,8 @@ export function videoAdapter(spec: VideoSpec): TypeAdapter<VideoRecipe> {
       // Built: nothing is stale any more; the toolbox reads back what the steps measured (the new clock, the new files).
       const done = clone(recipe);
       for (const s of done.scenes) s.stale = false;
+      // The voice step recorded every line the plan named (both pipelines throw when it fails), so they are voiced now.
+      if (plan.steps.includes('voice')) for (const s of done.scenes) for (const l of s.lines) if (plan.voiceLines.includes(l.id)) l.voiced = true;
       if (plan.steps.length > 1 || plan.scenes.length) await spec.store.write(ctx.q, ctx.refs, done, recipe);
       const fresh = await spec.store.read(ctx.q, ctx.refs);
       return { files: fresh?.files ?? out.files, images: out.images };

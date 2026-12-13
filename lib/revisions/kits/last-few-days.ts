@@ -49,6 +49,9 @@ import {
 } from './carousels/common';
 import type { DesignInput } from './carousels/design-live';
 
+/** The record's list of story frames, as a path segment (stories.2.photo); a field name, not the Stories content type. */
+const STORY_LIST = 'stories';
+
 // ── Constants ────────────────────────────────────────────────────────
 
 export const LFD_KIT_STAGE_TAGS = ['pick', 'write', 'ground', 'photo', 'meme', 'cover', 'caption', 'design', 'render'] as const;
@@ -666,7 +669,7 @@ function elementsOf(mods: Mods, rec: LfdRecipe): ElementDef<LfdRecipe>[] {
 /** Paths not listed in the view: a story's whole photo (the finder's), and any slide's canvas or custom design. */
 function rawField(rec: LfdRecipe, path: string): Def | null {
   const segs = segments(path);
-  if (segs[0] === 'stories' && segs[2] === 'photo' && segs.length === 3 && rec.stories[Number(segs[1]) - 1]) return photoField(Number(segs[1]));
+  if (segs[0] === STORY_LIST && segs[2] === 'photo' && segs.length === 3 && rec.stories[Number(segs[1]) - 1]) return photoField(Number(segs[1]));
   if (segs[0] === 'slides' && segs.length === 3 && /^\d+$/.test(segs[1] ?? '') && rec.render.slides[Number(segs[1]) - 1]) return slideFields(rec, Number(segs[1]), true).find((f) => f.path === path) ?? null;
   return null;
 }
@@ -690,7 +693,7 @@ function targetOf(rec: LfdRecipe, t: Target): { element: string; path?: string }
     else if (/^slide-\d+$/.test(named)) element = bySlide(Number(named.slice(6)));
   } else if (path) {
     const segs = segments(path);
-    if (segs[0] === 'stories') element = storyOf(rec, { path }) >= 0 ? `story-${segs[1]}` : null;
+    if (segs[0] === STORY_LIST) element = storyOf(rec, { path }) >= 0 ? `story-${segs[1]}` : null;
     else if (segs[0] === 'slides') element = bySlide(Number(segs[1]));
     else if (['cover', 'follow', 'caption', 'post'].includes(segs[0] ?? '')) element = segs[0]!;
   }
@@ -700,7 +703,7 @@ function targetOf(rec: LfdRecipe, t: Target): { element: string; path?: string }
 /** The house rules a value puts aside, read on the changed recipe (FieldDef.asides through houseField). */
 function setAsides(path: string, value: unknown, after: LfdRecipe): SetAside[] {
   const segs = segments(path);
-  if (segs[0] === 'stories') {
+  if (segs[0] === STORY_LIST) {
     const n = Number(segs[1]);
     const s = after.stories[n - 1];
     const f = segs.slice(2).join('/');

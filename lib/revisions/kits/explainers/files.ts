@@ -14,6 +14,7 @@
  * Targeted Revisions scene rebuild (job.ts rebuildScene), or written from `design`. Every new video and contact
  * sheet is stored under a NEW key; old files are never overwritten or deleted.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -23,6 +24,7 @@ import type { Queryable } from '@/lib/explainers/db';
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Snapshot } from '@/lib/revisions/kit';
 import type { PostSnapshot } from '@/lib/revisions/types';
+import type { Query } from '@/lib/social/store/pg';
 
 import { clone } from '../../toolbox';
 import { gainOf, type Clock, type ClockWord, type Line, type RenderPlan, type Scene, type SfxEvent, type VideoRecipe } from './video-core';
@@ -422,6 +424,28 @@ export async function pointAt(db: Queryable, jobId: string, video: Pointer, shee
   return Number(rows[0]?.n ?? 0) === 1;
 }
 
+/** The newest contact_sheet row's seq (0 when there is none): a snapshot keeps it, so Undo knows which sheets came after. */
+export async function sheetSeqOf(db: Queryable, jobId: string): Promise<number> {
+  const { rows } = await db.query<{ seq: string | number | null }>(`SELECT max(seq) AS seq FROM explainers.artifacts WHERE job_id = $1 AND kind = 'contact_sheet'`, [jobId]);
+  return Number(rows[0]?.seq ?? 0);
+}
+
+/**
+ * Undo of a post that had no contact sheet: the sheets added after the snapshot (`seq` past what it kept) are taken
+ * off, so the post is back exactly as it was. Those rows are the revision's own renders (Undo is refused when the
+ * files moved on outside it); the stored files stay in the bucket. Same guard as pointAt: finished, not posting.
+ */
+// Deleting rows here is accepted (lead, 2026-12-11): only the revision's own sheet pointers go, their files stay in the bucket, and a null placeholder row would show a broken sheet in the hub.
+export async function dropSheetsAfter(db: Queryable, jobId: string, seq: number): Promise<boolean> {
+  const { rows } = await db.query<{ ok: boolean }>(
+    `WITH guard AS (SELECT j.id FROM explainers.jobs j WHERE j.id = $1 AND j.status = 'ok' AND NOT (${POSTING_SQL('j')}) FOR UPDATE OF j),
+     del AS (DELETE FROM explainers.artifacts a USING guard g WHERE a.job_id = g.id AND a.kind = 'contact_sheet' AND a.seq > $2 RETURNING a.id)
+     SELECT EXISTS (SELECT 1 FROM guard) AS ok, (SELECT count(*) FROM del)::int AS n`,
+    [jobId, seq],
+  );
+  return Boolean(rows[0]?.ok);
+}
+
 // ── Writing the recipe back ────────────────────────────────────────────────
 
 /** Every file a change can touch in the folder, from the recipe. Writes only what differs. */
@@ -499,28 +523,44 @@ function walk(dir: string, rel = ''): string[] {
   return fs.readdirSync(dir).flatMap((n) => walk(path.join(dir, n), rel ? path.join(rel, n) : n));
 }
 
-/** Copy the changeable files to `<jobDir>/revision-snapshots/<stamp>`; returns that folder. */
-export function copyOut(projectDir: string, jobDir: string, stamp: string): string {
-  const dest = path.join(jobDir, 'revision-snapshots', stamp);
-  for (const p of SNAPSHOT_PATHS) {
-    for (const rel of walk(path.join(projectDir, p), p)) {
-      const to = path.join(dest, rel);
-      fs.mkdirSync(path.dirname(to), { recursive: true });
-      fs.copyFileSync(path.join(projectDir, rel), to);
-    }
+/** Files an Undo moved aside (`*.after-undo-<stamp>`): kept on disk, never part of a snapshot. */
+const AFTER_UNDO = /\.after-undo-/;
+const changeable = (projectDir: string, paths: readonly string[]) => paths.flatMap((p) => walk(path.join(projectDir, p), p)).filter((rel) => !AFTER_UNDO.test(rel));
+/** Where a job's snapshot copies live. */
+export const snapshotsDir = (jobDir: string) => path.join(jobDir, 'revision-snapshots');
+
+/**
+ * Copy the changeable files to `<jobDir>/revision-snapshots/<content hash>`; returns that folder. The folder is named
+ * by what it holds, so the same files are copied once (a step's snapshot that finds the folder as the last one left
+ * it reuses that copy) and two snapshots of the same files are equal. The copy is made under a temporary name and
+ * renamed when complete, so a folder with its MANIFEST.json is always a whole copy. `paths` adds files a type keeps
+ * beside the build's own (AI Drama's sound_cues.json).
+ */
+export function copyOut(projectDir: string, jobDir: string, paths: readonly string[] = SNAPSHOT_PATHS): string {
+  const files = changeable(projectDir, paths).sort();
+  const hash = createHash('sha256');
+  for (const rel of files) hash.update(`${rel}\0`).update(fs.readFileSync(path.join(projectDir, rel))).update('\0');
+  const dest = path.join(snapshotsDir(jobDir), hash.digest('hex').slice(0, 32));
+  if (fs.existsSync(path.join(dest, 'MANIFEST.json'))) return dest;
+  const part = `${dest}.part-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  for (const rel of files) {
+    const to = path.join(part, rel);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(path.join(projectDir, rel), to);
   }
-  fs.writeFileSync(path.join(dest, 'MANIFEST.json'), JSON.stringify(SNAPSHOT_PATHS.flatMap((p) => walk(path.join(projectDir, p), p))));
+  fs.mkdirSync(part, { recursive: true });
+  fs.writeFileSync(path.join(part, 'MANIFEST.json'), JSON.stringify(files));
+  fs.rmSync(dest, { recursive: true, force: true }); // a half copy left by a crash (no MANIFEST.json)
+  fs.renameSync(part, dest);
   return dest;
 }
 
 /** Put the copy back exactly: every file it holds, and files added since moved aside as `*.after-undo-<stamp>` (never deleted). */
-export function copyBack(projectDir: string, copy: string): void {
+export function copyBack(projectDir: string, copy: string, paths: readonly string[] = SNAPSHOT_PATHS): void {
   const had = new Set(readJson<string[]>(path.join(copy, 'MANIFEST.json')) ?? []);
-  const stamp = path.basename(copy);
-  for (const p of SNAPSHOT_PATHS) {
-    for (const rel of walk(path.join(projectDir, p), p)) {
-      if (!had.has(rel) && !/\.after-undo-/.test(rel)) fs.renameSync(path.join(projectDir, rel), path.join(projectDir, `${rel}.after-undo-${stamp}`));
-    }
+  const stamp = `${path.basename(copy).slice(0, 12)}-${Date.now().toString(36)}`;
+  for (const rel of changeable(projectDir, paths)) {
+    if (!had.has(rel)) fs.renameSync(path.join(projectDir, rel), path.join(projectDir, `${rel}.after-undo-${stamp}`));
   }
   for (const rel of had) {
     const to = path.join(projectDir, rel);
@@ -529,7 +569,37 @@ export function copyBack(projectDir: string, copy: string): void {
   }
 }
 
-export type ExplainersSnapshot = { recipe: VideoRecipe; caption: string | null; video: Pointer | null; sheet: Pointer | null; copy: string | null };
+/**
+ * Snapshot copies are a whole folder each, so they are cleaned up as soon as no Undo can need them. The rule, run at
+ * every snapshot (the agent takes one before each changing step; the first of a message is the one its Undo uses):
+ * a job keeps the copy just made and the copy of its NEWEST message that has a snapshot and is not undone. Every
+ * other copy goes. That is safe because only the newest such message can be undone (store.ts laterChangedMessage
+ * refuses an older one), and the step copies in between are needed only while their step runs (the agent's rollback
+ * of that step), which is over by the next snapshot. So a job holds at most two copies: its newest message's (its
+ * Undo works until it is undone or a newer message supersedes it) and the last step's. An older message whose newer
+ * one is undone again says its copy is gone instead of restoring (restore checks). Never throws: a failed cleanup
+ * leaves the copies, never the snapshot.
+ */
+export async function pruneCopies(q: Query, jobDir: string, made: string | null): Promise<void> {
+  try {
+    const dir = snapshotsDir(jobDir);
+    if (!fs.existsSync(dir)) return;
+    const prefix = `${dir}${path.sep}`;
+    const { rows } = await q(
+      `SELECT snapshot->'recipe'->>'copy' AS copy FROM revisions.requests
+        WHERE kind = 'message' AND snapshot IS NOT NULL AND status <> 'undone' AND left(snapshot->'recipe'->>'copy', length($1)) = $1
+        ORDER BY created_at DESC, id DESC LIMIT 1`,
+      [prefix],
+    );
+    const keep = new Set([made, rows[0]?.copy as string | null | undefined].filter((x): x is string => Boolean(x)).map((x) => path.basename(x)));
+    for (const name of fs.readdirSync(dir)) if (!keep.has(name)) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+  } catch (e) {
+    console.warn(`[revisions] the old snapshot copies in ${jobDir} were not cleaned up: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+/** `sheetSeq`: the newest contact_sheet row's seq when the snapshot was taken (absent on snapshots made before it was kept). */
+export type ExplainersSnapshot = { recipe: VideoRecipe; caption: string | null; video: Pointer | null; sheet: Pointer | null; copy: string | null; sheetSeq?: number };
 export const asSnapshot = (s: ExplainersSnapshot): Snapshot => ({ recipe: s, files: [s.video?.path, s.sheet?.path].filter((x): x is string => Boolean(x)) });
 
 // ── The downstream steps ───────────────────────────────────────────────────

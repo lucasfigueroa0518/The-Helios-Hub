@@ -4,118 +4,21 @@
  * copy, scene and motion writers, the image model and the video model are all stubs. One small reel.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import test from 'node:test';
 
-import { motionRecord, parseMotionPrompt } from '@/lib/reels/visual/motion-prompt';
 import { createCostMeter } from '@/lib/revisions/caps';
-import type { TextOnScreenDeps } from '@/lib/revisions/descriptions/text-on-screen';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
-import { createTextOnScreenKit, volumeOfDb, type KitDeps } from '@/lib/revisions/kits/text-on-screen';
+import { volumeOfDb } from '@/lib/revisions/kits/text-on-screen';
 import { recipeKey, type Reel } from '@/lib/revisions/kits/text-on-screen/recipe';
 import { sqlReelStore } from '@/lib/revisions/kits/text-on-screen/store';
-import type { PlateDeps } from '@/lib/revisions/text-on-screen-plate';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
 import type { Query } from '@/lib/social/store/pg';
 
-import { openHubTestDb } from './fixtures/social-hub/pglite';
-
-const IDEA = '61000000-0000-4000-8000-000000000001';
-const SLATE = '61000000-0000-4000-8000-000000000002';
-const VISUAL = '61000000-0000-4000-8000-000000000003';
-const VIDEO = '61000000-0000-4000-8000-000000000004';
-const RUN = '61000000-0000-4000-8000-000000000005';
-const SOURCE = '61000000-0000-4000-8000-000000000006';
-const COPY = 'OpenAI shipped a model that writes its own tests and the team found out from a customer';
-const NEW_COPY = 'OpenAI shipped a model that writes its own tests and nobody on the team noticed it';
-const PROMPT = parseMotionPrompt('Camera: slow dolly in, easing to rest by 6.0s\n0.0-0.5s: the rack hums\n0.5-10.0s: lights pulse', 'orange');
-const MOTION = motionRecord('glitch', PROMPT, 'strobe', { routedHook: 'glitch', sfx: 'glitch-strobe.wav' });
-const REFS = { videoJobId: VIDEO, postIdeaId: IDEA };
+import { COPY, NEW_COPY, REFS, seedReel, setup, VIDEO, VISUAL } from './fixtures/revisions/kits/text-on-screen';
 
 async function seed(o: { lock?: boolean } = {}) {
-  const { pg } = await openHubTestDb();
-  const sql = (f: string) => readFileSync(path.join(process.cwd(), 'db', f), 'utf8').split(/\r?\n/).filter((l) => !l.startsWith('\\')).join('\n');
-  await pg.exec(sql('revisions_kit_text_on_screen.sql'));
-  await pg.query(`INSERT INTO reels.runs (id, trigger, status) VALUES ($1, 'scheduled', 'ok')`, [RUN]);
-  await pg.query(`INSERT INTO reels.post_ideas (id) VALUES ($1)`, [IDEA]);
-  await pg.query(`INSERT INTO reels.score_slates (id, run_id, ny_date, pass1_version, pass2_version) VALUES ($1, $2, '2026-10-01', 'p1', 'p2')`, [SLATE, RUN]);
-  await pg.query(
-    `INSERT INTO reels.sources (id, run_id, canonical_url, headline, body, source_name, source_type, adapter_id, bucket)
-     VALUES ($1, $2, 'https://verge.test/openai', 'OpenAI ships a test-writing model', 'The model writes tests. 40 teams tried it and "nobody noticed for a week".', 'The Verge', 'news', 'rss', 'A')`,
-    [SOURCE, RUN],
-  );
-  await pg.query(`INSERT INTO reels.post_idea_members (source_id, post_idea_id, role) VALUES ($1, $2, 'primary')`, [SOURCE, IDEA]);
-  await pg.query(
-    `INSERT INTO reels.idea_copy (slate_id, post_idea_id, prompt_version, model, bucket, framework, status, on_screen_copy, viewer_stake, caption, call_to_action, hashtags, sources, checks, working, full_story_cue)
-     VALUES ($1, $2, 'v30', 'm', 'the_callout', 'f1', 'ok', $3, 'Your tests may be next.', 'OpenAI shipped it quietly.', 'Follow for more.', ARRAY['#ai','#openai','#testing'],
-             '[{"name":"The Verge","url":"https://verge.test/openai"}]'::jsonb, '{}'::jsonb, '{"builderRead":"At Helios we test everything."}'::jsonb, null)`,
-    [SLATE, IDEA, COPY],
-  );
-  await pg.query(
-    `INSERT INTO reels.visual_jobs (id, post_idea_id, slate_id, status, finished_at, category, story, on_screen_copy, scene, image_prompt, background_storage_path, frame_storage_path, render, warnings)
-     VALUES ($1, $2, $3, 'ok', now(), 'storytelling', 'The story.', $4, 'A lone server rack.', 'p', $5, $6, '{"colorProfile":"orange","lines":["x"]}'::jsonb, '[]'::jsonb)`,
-    [VISUAL, IDEA, SLATE, COPY, `${VISUAL}/background.png`, `${VISUAL}/frame.png`],
-  );
-  await pg.query(
-    `INSERT INTO reels.video_jobs (id, post_idea_id, slate_id, visual_job_id, status, finished_at, motion_prompt, video_storage_path, higgsfield_job_id)
-     VALUES ($1, $2, $3, $4, 'ok', now(), $5, $6, 'fal-1')`,
-    [VIDEO, IDEA, SLATE, VISUAL, MOTION, `${VIDEO}/reel.mp4`],
-  );
-  for (const [id, title] of [['song-a', 'First Song'], ['song-b', 'Second Song']]) {
-    await pg.query(`INSERT INTO reels.songs (audio_id, audio_type, title, display_artist, trending_list, trending_rank, preview_storage_path, genre) VALUES ($1, 'music', $2, 'Band', 'music', 1, 'p', 'pop')`, [id, title]);
-  }
-  await pg.query(`INSERT INTO reels.song_picks (video_job_id, post_idea_id, status, finished_at, picked_audio_id, picked_title, picked_artist) VALUES ($1, $2, 'ok', now() - interval '1 day', 'song-a', 'First Song', 'Band')`, [VIDEO, IDEA]);
-  if (o.lock) await pg.query(`INSERT INTO reels.reel_locks (ny_date, slot, post_idea_id, slate_id) VALUES ('2026-10-01', 1, $1, $2)`, [IDEA, SLATE]);
-  const q: Query = async (text, params) => ({ rows: (await pg.query(text, params as unknown[])).rows as never[] });
-  return q;
-}
-
-function setup(o: { fits?: boolean } = {}) {
-  const calls = { image: 0, kling: [] as string[], scene: [] as (string | null)[], motion: [] as (string | null)[], plates: [] as string[], custom: [] as unknown[], overlays: [] as (string | null)[], sfx: [] as string[], stored: [] as string[], rewrite: [] as string[], vertical: 0 };
-  const plate: PlateDeps = {
-    probeVideo: async () => ({ width: 1080, height: 1920, fps: 24 }),
-    renderTextPlate: async (copy) => (calls.plates.push(copy), { png: Buffer.from('plate'), lines: [copy.slice(0, 10)], warnings: [] }),
-    overlayPlate: async (_v, _p, _o, h) => void calls.overlays.push(h.hook),
-    overlayStillPlate: async () => void calls.overlays.push(null),
-    muxHookSfx: async (_v, sfx) => void calls.sfx.push(path.basename(sfx)),
-    writeFile: async () => {},
-    sfxDir: '/sfx',
-  };
-  const media = {
-    readObject: async (k: string) => Buffer.from(`png:${k}`),
-    storeFile: async (k: string) => void calls.stored.push(k),
-    storeBuffer: async (k: string) => void calls.stored.push(k),
-    workDir: async () => ({ dir: '/tmp/kit', done: async () => {} }),
-    writeLocal: async () => {},
-    renderText: async (_png: Buffer, copy: string) =>
-      o.fits === false || copy.includes('TOO LONG') ? { ok: false as const, error: 'Copy does not fit the frame.' } : { ok: true as const, png: Buffer.from('frame'), lines: ['l1'], warnings: [] },
-    checkBackground: async () => ({ pass: true, reasons: [], mean_luma: 0.2, bright_fraction: 0, width: 1152, height: 2048 }),
-    plate,
-    readClip: async () => true,
-    falClip: async () => false,
-    writeScene: async (i: { hint: string | null }, m: { spend(n: number): void }) => (calls.scene.push(i.hint), m.spend(0.02), 'A new scene.'),
-    generateBackground: async (_p: string, m: { spend(n: number): void }) => (calls.image++, m.spend(0.25), { png: Buffer.from('bg') }),
-    writeMotion: async (i: { hint: string | null; profile: string }, m: { spend(n: number): void }) => (calls.motion.push(i.hint), m.spend(0.02), parseMotionPrompt('Camera: slow dolly out, easing to rest by 6.0s\n0.0-10.0s: calm', i.profile as 'noir')),
-    kling: async (i: { prompt: string }) => (calls.kling.push(i.prompt), { bytes: Buffer.from('clip'), jobId: 'fal-2' }),
-    unschedule: async () => ({ ok: true, note: 'ok' }),
-    withdrawItem: async () => ({ ok: true, note: 'ok' }),
-  } as unknown as TextOnScreenDeps;
-  let n = 0;
-  const deps: KitDeps = {
-    media,
-    store: sqlReelStore,
-    customPlate: async (copy, _w, _h, _p, _c, design) => (calls.custom.push(design), { png: Buffer.from('cp'), lines: [copy], warnings: [] }),
-    customFrame: async () => ({ ok: true, png: Buffer.from('cf'), lines: ['l'], warnings: [] }),
-    rewrite: async (_q, { brief }, m) => (calls.rewrite.push(brief), m.spend(0.05), { onScreenCopies: ['Too short', NEW_COPY], caption: 'A new caption.', callToAction: 'Follow.', viewerStake: 'Stake.', builderRead: 'Helios.', hashtags: ['#a', '#b', '#c'] }),
-    fetchImage: async () => Buffer.from('jpeg'),
-    toVertical: async (b) => (calls.vertical++, b),
-    signUrl: async (k) => `https://signed.test/${k}`,
-    grabFrame: async () => {},
-    newId: () => `id${++n}`,
-  };
-  return { kit: createTextOnScreenKit(deps), calls };
+  return (await seedReel(o)).q;
 }
 
 async function ctxFor(kit: RevisionKit, q: Query, attachments: KitCtx['attachments'] = []): Promise<KitCtx> {

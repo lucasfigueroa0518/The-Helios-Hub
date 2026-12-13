@@ -8,6 +8,9 @@ import type { SetAside, Target } from '../../kit';
 import { normPath, type ElementDef, type FieldDef } from '../../toolbox';
 import type { SpanRole, SpanRun } from '@/lib/social/render/types';
 
+/** The record's list of story frames, as a path segment (stories.2.photo); a field name, not the Stories content type. */
+const STORY_LIST = 'stories';
+
 /** The meter as a paid dep sees it (same shape as the old path's `Metered`, descriptions/carousels.ts). */
 export type Metered = { spend(usd: number): void; stopped(): boolean; halt(): never };
 
@@ -107,7 +110,7 @@ export function slideOfTarget(t: Target | undefined, storyOffset = 0): number | 
   if (m) return Number(m[1]) + storyOffset;
   if (el === 'cover') return 1;
   const segs = segments(t.path ?? '');
-  if ((segs[0] === 'slides' || segs[0] === 'stories') && /^\d+$/.test(segs[1] ?? '')) return Number(segs[1]) + (segs[0] === 'stories' ? storyOffset : 0);
+  if ((segs[0] === 'slides' || segs[0] === STORY_LIST) && /^\d+$/.test(segs[1] ?? '')) return Number(segs[1]) + (segs[0] === STORY_LIST ? storyOffset : 0);
   if (segs[0] === 'cover') return 1;
   return null;
 }

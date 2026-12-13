@@ -33,7 +33,7 @@ test('AI Events browse lists stored covers only: it never calls the live image f
 
 test('the social worker leaves AI Drama revisions to the drama worker, which claims only them', () => {
   const social = readFileSync('scripts/social_worker.ts', 'utf8');
-  assert.equal((social.match(/exclude: \['explainers', 'reel_ai_drama'\]/g) ?? []).length, 2);
+  assert.equal((social.match(/exclude: \['explainers', 'reel_ai_drama', 'wild_card'\]/g) ?? []).length, 2);
   const drama = readFileSync('scripts/reel_ai_drama_worker.ts', 'utf8');
   assert.match(drama, /only: 'reel_ai_drama'/);
   assert.match(drama, /\['revisions', revisionsStep\]/);

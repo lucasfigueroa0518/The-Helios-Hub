@@ -31,6 +31,7 @@ import type { PreviousVersion } from './undo';
 
 export { undoRevise, type PreviousVersion } from './undo';
 import { storePostFrames } from './frames';
+import { REVISE_ESTIMATES } from './revise-estimates';
 import { CapStop, cardOf, IDEAS_ESTIMATE_USD, makeOne, nyToday, reserve, type SeedContext } from './make';
 import { brainstormIdeas, pillarsFor, rankIdeas, saveStore, upkeepCards } from './night';
 
@@ -193,8 +194,8 @@ export async function makeIdeaNow(o: JobBase & { ideaId: string; now?: Date }): 
 
 // ---------- revise ----------
 
-/** Rough prices of the fix-mode makers, reserved before each (writer and composer Opus/Sonnet with the post's images). */
-export const REVISE_ESTIMATES = { writer: 0.15, composer: 0.3, caption: 0.05, reviewer: 0.15 } as const;
+// Rough prices of the fix-mode makers, kept in their own file so the hub's revision kit can read them without the generator.
+export { REVISE_ESTIMATES };
 
 /** What a revise touches: the caption, one frame (1-based), or the whole post. */
 export type ReviseScope = { kind: 'caption' } | { kind: 'frame'; n: number } | { kind: 'post' };

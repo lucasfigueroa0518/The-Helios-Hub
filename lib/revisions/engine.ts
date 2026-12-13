@@ -409,11 +409,11 @@ export async function continueAfterCeiling(deps: EngineDeps, id: string, by: str
 // ---- Kit messages (revisions that do anything, CONTRACT §5) ----
 
 /**
- * Types whose restore needs the worker's disk (the explainers job folder, the AI Drama project folder): their
- * Undo is asked for here and run by the worker that claims the type (runPendingUndo, from its revisions tick).
- * Every other type undoes right here, on the hub.
+ * Types whose Undo runs on their own worker (the explainers job folder, the AI Drama project folder; Wild Card's
+ * revisions all run on the Wild Card worker, which owns its working files): their Undo is asked for here and run by the
+ * worker that claims the type (runPendingUndo, from its revisions tick). Every other type undoes right here, on the hub.
  */
-export const WORKER_UNDO: ReadonlySet<RevisionRow['vertical']> = new Set(['explainers', 'reel_ai_drama']);
+export const WORKER_UNDO: ReadonlySet<RevisionRow['vertical']> = new Set(['explainers', 'reel_ai_drama', 'wild_card']);
 
 export const CHANGED_AFTER_NOTE = 'This post changed after that revision, so Undo would overwrite it.';
 

@@ -192,7 +192,7 @@ const ACTION_BUTTONS = 'components/social-hub/house/ActionBar.tsx';
  * whose every fetch goes to those routes, which live outside the hub's read code. Checked below; their imports are still scanned.
  */
 const HUB_CONTROLS = new Set(['components/social-hub/content/HubControls.tsx', 'components/social-hub/content/RunsRefresh.tsx', 'components/social-hub/content/MakeItButton.tsx', 'components/content-type/run-progress.tsx', 'components/content-type/queue-post.ts', 'components/social-hub/calendar/WeekBoard.tsx', 'components/social-hub/calendar/SchedulesMenu.tsx', 'components/content-type/AiEventsPoolButtons.tsx', 'components/social-hub/post/RevisionBox.tsx', 'components/content-type/OneBoxSeedForm.tsx', 'components/content-type/SeedRequestCards.tsx', 'lib/content-type/refresh-client.ts', 'components/social-hub/cost/RefillTotal.tsx', 'components/field-notes/PoolGrid.tsx', 'components/field-notes/upload-client.ts', 'lib/content-type/day-spend-client.ts']);
-const CONTROL_ENDPOINTS = /^(?:\/api\/(content-type\/(posting|run-today|progress|idea-queue|day-spend)|social-hub\/(slots|actions\/(unschedule|place|revise|undo-revision|continue-revision|revisions))|ai-events\/pool|field-notes\/(pool|photos\/(sign|finalize))|(reels|carousels|last-few-days|stories|field-notes)\/seed|seed\/one-box)\b|\/api\/explainers\/topics$)/;
+const CONTROL_ENDPOINTS = /^(?:\/api\/(content-type\/(posting|run-today|progress|idea-queue|day-spend)|social-hub\/(slots|actions\/(unschedule|place|revise|undo-revision|continue-revision|ok-revision|revisions|revision-attachment))|ai-events\/pool|field-notes\/(pool|photos\/(sign|finalize))|(reels|carousels|last-few-days|stories|field-notes)\/seed|seed\/one-box)\b|\/api\/explainers\/topics$)/;
 
 /** First network call or foreign SQL write reachable from `start`, with the import chain, or null. */
 export function networkReach(start: string, boundaries: ReadonlySet<string> = BOUNDARIES): string | null {
@@ -309,11 +309,23 @@ test('the flagged write routes check editSlots and a session before they write',
   }
 });
 
+/** The one action route that takes a file upload (lib/revisions, G1). */
+const UPLOAD_ROUTE = 'app/api/social-hub/actions/revision-attachment/route.ts';
+
 test('every action route checks its flag before doing anything', () => {
   const routes = walk(ACTIONS_DIR.replace(/\/$/, '')).filter((f) => f.endsWith('/route.ts'));
   assert.ok(routes.length >= 4, 'the four action routes exist');
   for (const file of routes) {
     const text = readFileSync(path.join(ROOT, file), 'utf8');
+    if (file === UPLOAD_ROUTE) {
+      // The revision box's image upload is multipart, which actionRoute() (JSON only) refuses: its handler checks
+      // the revise flag as its very first step instead, before the session or the body.
+      const handler = code(readFileSync(path.join(ROOT, file.replace(/route\.ts$/, 'handler.ts')), 'utf8'));
+      const post = handler.slice(handler.indexOf('async function POST'));
+      const gate = post.indexOf("actionEnabled('revise'");
+      assert.ok(gate >= 0 && gate < post.indexOf('session') && gate < post.indexOf('req.'), `${file} checks the revise flag first`);
+      continue;
+    }
     // A read beside the actions (the revision box's poll) is gated the same way, by actionReadRoute().
     assert.match(text, /actionRoute\(|actionReadRoute\(/, `${file} must be built with actionRoute() or actionReadRoute() (flag gate)`);
   }

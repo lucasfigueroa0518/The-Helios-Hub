@@ -9,110 +9,11 @@ import test from 'node:test';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { Attachment, KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
-import { CAROUSELS_GUIDE, createCarouselsKit, type CarouselRecipe, type CarouselsKitDeps, type FoundPhoto } from '@/lib/revisions/kits/carousels';
-import type { Post as RenderPost, SlideCopy } from '@/lib/social/render/types';
+import { CAROUSELS_GUIDE, createCarouselsKit, type CarouselRecipe } from '@/lib/revisions/kits/carousels';
+import type { SlideCopy } from '@/lib/social/render/types';
 import type { Query } from '@/lib/social/store/pg';
 
-import { openHubTestDb } from './fixtures/social-hub/pglite';
-
-const SLUG = 'post-2026-12-10-1';
-const OBJECTS = [1, 2, 3, 4].map((i) => `posts/${SLUG}/slide-0${i}.jpg`);
-const BLOCK = 'Photos: WIKIMEDIA COMMONS · CC BY-SA 4.0; OPENVERSE · CC0';
-
-function render(): RenderPost {
-  const slides: SlideCopy[] = [
-    { position: 0, layoutVariant: 'cover', headline: [{ text: 'Crusoe raises ', role: 'narrative' }, { text: '$3.9B', role: 'hook' }], altText: 'Crusoe raises $3.9B', photoUrl: 'https://img.test/cover.jpg', photoCredit: 'WIKIMEDIA COMMONS · CC BY-SA 4.0', photoKind: 'subject' },
-    { position: 1, layoutVariant: 'text', headline: [{ text: 'The money goes to data centers', role: 'narrative' }], body: [{ text: 'Crusoe will build in ', role: 'narrative' }, { text: 'Texas', role: 'pivot' }, { text: ' first.', role: 'narrative' }], altText: 'The money goes to data centers', photoUrl: 'https://img.test/scene.jpg', photoCredit: 'OPENVERSE · CC0', photoKind: 'scene', photoPlacement: 'below' },
-    { position: 2, layoutVariant: 'stat', title: [{ text: '$3.9B', role: 'hook' }], numberNote: 'raised', headline: [{ text: 'The biggest round this year', role: 'narrative' }], altText: 'The biggest round this year', canvas: 'green' },
-    { position: 3, layoutVariant: 'follow', altText: 'Follow Helios', storySpecificLine: 'Follow Helios for more AI funding news like this.' },
-  ];
-  return { format: 'carousel', storyType: 'tech', source: 'TechCrunch', sourceUrl: 'https://example.com/a', publishedAt: '2026-12-10', issueNumber: 0, slides, caption: 'Crusoe raised $3.9B.', attributionBlock: BLOCK } as RenderPost;
-}
-
-const DRAFT = {
-  cover_options: [{ text: 'Crusoe raises $3.9B', facts: ['F1'] }, { text: 'Crusoe lands a $3.9B round', facts: ['F1'] }],
-  chosen_cover: 1,
-  follow_topic: 'AI funding news',
-  slides: [
-    { type: 'story', headline: { text: 'The money goes to data centers', facts: ['F2'] }, body: { text: 'Crusoe will build in Texas first.', facts: ['F2'] } },
-    { type: 'stat', headline: { text: 'The biggest round this year', facts: ['F1'] }, body: null },
-  ],
-};
-const BRIEF = {
-  the_news: { text: 'Crusoe raised $3.9B to build data centers, starting in Texas.' },
-  numbers: [{ value: '$3.9B' }],
-  quotes: [{ text: 'We are building the cleanest compute on earth' }],
-  article_photos: [{ url: 'https://img.test/article-2.jpg', credit: 'Crusoe', caption: 'A Crusoe site in Texas' }],
-};
-
-async function seed(status = 'review') {
-  const { query } = await openHubTestDb();
-  const q = query as unknown as Query;
-  const r = render();
-  const { rows } = await q(
-    `INSERT INTO social.posts (slug, story_id, title, status, brief, draft, render, caption, origin, slide_objects)
-     VALUES ($1, 'story-1', 'Crusoe raises $3.9B', $2, $3::jsonb, $4::jsonb, $5::jsonb, $6, 'pipeline', $7::jsonb) RETURNING id::text AS id`,
-    [SLUG, status, JSON.stringify(BRIEF), JSON.stringify(DRAFT), JSON.stringify(r), r.caption, JSON.stringify(OBJECTS)],
-  );
-  return { q, id: rows[0]!.id as string };
-}
-
-type Calls = { rendered: Array<{ slide: number; key: string }>; html: string[]; finds: Array<{ slide: number; exclude: string[]; hint?: string }>; rewrites: Array<{ slide: number; instruction: string }>; runs: string[]; factChecks: unknown[] };
-
-function stubs(o: { photo?: FoundPhoto | null; flags?: Array<{ part: 'cover' | 'slide' | 'caption'; number: number | null; quoted: string; why: string }>; renderProblems?: string[] } = {}) {
-  const calls: Calls = { rendered: [], html: [], finds: [], rewrites: [], runs: [], factChecks: [] };
-  const deps: CarouselsKitDeps = {
-    async renderSlides({ slides }) {
-      calls.rendered.push(...slides);
-      return slides.map((s) => ({ slide: s.slide, file: s.key, fitProblems: [], renderProblems: o.renderProblems ?? [], png: null }));
-    },
-    async renderHtml(html, key) {
-      calls.html.push(key);
-      return { file: key, png: null, problems: [] };
-    },
-    imageUrl: async (key) => `https://signed.test/${key}`,
-    async factCheck(input, m) {
-      m.spend(0.01);
-      calls.factChecks.push(input.draft);
-      return { ok: true, flags: o.flags ?? [], mainClaimFalse: false };
-    },
-    async findPhoto(input, m) {
-      m.spend(0.02);
-      calls.finds.push({ slide: input.slide, exclude: [...input.exclude], ...(input.hint ? { hint: input.hint } : {}) });
-      return o.photo === undefined ? { url: 'https://img.test/new.jpg', credit: 'OPENVERSE · CC0', source: 'stock', width: 1600, height: 1000, qid: null, subject: null } : o.photo;
-    },
-    async rewrite(input, m) {
-      m.spend(0.03);
-      calls.rewrites.push({ slide: input.slide, instruction: input.instruction });
-      return { headline: 'Data centers get the money', body: 'Texas comes first.' };
-    },
-    async rewriteCaption(_i, m) {
-      m.spend(0.03);
-      return { caption: 'Crusoe raised $3.9B for data centers.\n\nSource: TechCrunch' };
-    },
-    async design(input, m) {
-      m.spend(0.04);
-      return { html: `<div class="slide">${input.brief}</div>` };
-    },
-    ideas: async () => [
-      { storyId: 'story-1', title: 'Crusoe raises $3.9B', url: null, score: 9, posted: true },
-      { storyId: 'story-2', title: 'Nvidia ships a new chip', url: 'https://n.test', score: 8, posted: false },
-      { storyId: 'story-3', title: 'Meta opens a lab in Paris', url: 'https://m.test', score: 7, posted: false },
-    ],
-    addSeed: async (_q, url) => ({ storyId: 'seed-1', title: `Seed for ${url}` }),
-    async startRun(_q, storyId) {
-      calls.runs.push(storyId);
-      return 'run-1';
-    },
-    ledger: async () => ['https://img.test/recent.jpg'],
-    unschedule: async () => ({ ok: true, note: 'unscheduled' }),
-    newId: (() => {
-      let n = 0;
-      return () => `id${++n}`;
-    })(),
-  };
-  return { deps, calls };
-}
+import { OBJECTS, SLUG, seed, stubs } from './fixtures/revisions/kits/carousels';
 
 async function ctxFor(kit: RevisionKit, q: Query, id: string, attachments: Attachment[] = []): Promise<KitCtx> {
   const post = await kit.load(q, { postId: id });
@@ -144,6 +45,24 @@ test('the view shows every slide field, cover options, caption and post fields',
   const paths = post.view.elements.flatMap((e) => e.fields.map((f) => f.path));
   for (const p of ['slides/1/headline', 'slides/2/body', 'slides/3/title', 'slides/3/numberNote', 'slides/2/photoUrl', 'slides/2/photoCredit', 'slides/1/coverMode', 'slides/2/layoutVariant', 'slides/2/template', 'slides/3/canvas', 'slides/2/sides', 'slides/2/artifact', 'slides/2/chartData', 'slides/2/quoteText', 'slides/2/note', 'draft/cover_options/2/text', 'draft/chosen_cover', 'caption', 'caption/hashtags', 'attributionBlock', 'post/canvas', 'draft/follow_topic'])
     assert.ok(paths.includes(p), p);
+});
+
+test('each field path is listed once in the view, also on a slide with artifact, chartData and photoFocus', async () => {
+  const { q, id } = await seed();
+  const kit = createCarouselsKit(stubs().deps);
+  const rec = await recipe(kit, q, id);
+  const s2 = rec.render.slides[1]! as SlideCopy & Record<string, unknown>;
+  s2.photoFocus = { x: 0.3, y: 0.6 };
+  s2.artifact = { kind: 'headline', text: 'Crusoe raises $1.4B' };
+  s2.chartData = { kind: 'bar_comparison', points: [{ label: 'Crusoe', value: 1.4 }] };
+  await q(`UPDATE social.posts SET render = $2::jsonb WHERE id = $1::uuid`, [id, JSON.stringify(rec.render)]);
+  const post = (await kit.load(q, { postId: id }))!;
+  const paths = post.view.elements.flatMap((e) => e.fields.map((f) => f.path));
+  const dup = paths.filter((p, i) => paths.indexOf(p) !== i);
+  assert.deepEqual(dup, [], `duplicate field paths: ${dup.join(', ')}`);
+  for (const p of ['slides/2/photoFocus/x', 'slides/2/photoFocus/y', 'slides/2/artifact', 'slides/2/chartData']) assert.ok(paths.includes(p), p);
+  ok(await kit.tools.set!.run(await ctxFor(kit, q, id), { path: 'slides/2/photoFocus/x', value: 0.5 }));
+  assert.equal(((await recipe(kit, q, id)).render.slides[1] as unknown as { photoFocus: { x: number } }).photoFocus.x, 0.5);
 });
 
 test('set changes only the addressed field, keeps colour roles and mirrors the draft', async () => {
@@ -337,7 +256,8 @@ test('swap_item starts a pinned run for another story; the post is unchanged', a
   const before = await recipe(kit, q, id);
   const r = ok(await kit.tools.swap_item!.run(await ctxFor(kit, q, id), { target: { element: 'post' }, topic: 'meta paris' }));
   assert.deepEqual(calls.runs, ['story-3']);
-  assert.deepEqual(r.touched, []);
+  // The post's fields are unchanged, but the whole post counts as touched so render redraws it and look/report can pass.
+  assert.deepEqual(r.touched, [{ element: 'post', what: 'structure' }]);
   assert.deepEqual(await recipe(kit, q, id), before);
   ok(await kit.tools.swap_item!.run(await ctxFor(kit, q, id), { target: { element: 'post' }, url: 'https://x.test/story' }));
   assert.deepEqual(calls.runs, ['story-3', 'seed-1']);

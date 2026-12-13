@@ -3,7 +3,8 @@
  * remake step. With an `items` pool the shared layer picks the item first: a link matches exactly or as one of the
  * item's links (a link not in the pool goes to the remake as is, when the type takes links), a topic by shared words
  * (`pools.itemText` gives an item's words), neither the pool's best. A type can pick for itself (`pools.pickItem`).
- * Three results: a patch (through `set`'s checks), a whole change, or a new post (this one unchanged).
+ * Three results: a patch (through `set`'s checks), a whole change, or a new post (this one unchanged, but reported as
+ * touched whole so render redraws it and the message can finish).
  */
 import type { ArgsOf, Target, ToolImpl, ToolResult } from '../../kit';
 import { applyPatch, changeOf, commit, guardOf, paid, working } from '../commit';
@@ -56,7 +57,10 @@ export function swapItemTool<R>(adapter: TypeAdapter<R>): ToolImpl<ArgsOf<'swap_
       const m = metered(ctx.meter);
       const made = await paid(m, 'the swap', () => engine(ctx, { recipe: clone(r), target, topic, url, ...(item !== undefined ? { item } : {}) }, m));
       if (isResult(made)) return withSpent(made, m.spent);
-      if ('newPost' in made) return ok(made.newPost.summary, made.newPost.touched ?? [], { spentUsd: m.spent, data: made.newPost.data });
+      // A new post leaves this one's fields as they are, but the message still has to render, check and look at the
+      // post before it can report: with nothing touched, render drew nothing and look/report could never pass. So a
+      // new post counts the whole post as touched (as the video kits already say), and render redraws it as it is.
+      if ('newPost' in made) return ok(made.newPost.summary, made.newPost.touched?.length ? made.newPost.touched : [{ element: 'post', what: 'structure' }], { spentUsd: m.spent, data: made.newPost.data });
       if ('change' in made) {
         const c = made.change;
         return commit(adapter, ctx, { ...c, factsChanged: c.factsChanged ?? true, spentUsd: Math.max(m.spent, c.spentUsd ?? 0) });

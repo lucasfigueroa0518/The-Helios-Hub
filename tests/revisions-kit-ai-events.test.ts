@@ -4,106 +4,35 @@
  * are stubs. One small ranked Miami post (four picks).
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import test from 'node:test';
 
-import { buildAiEventsCityPost } from '@/lib/ai-events/post';
-import type { CityPicks, PickedEvent } from '@/lib/ai-events/types';
+import type { PGlite } from '@electric-sql/pglite';
+
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
-import { createAiEventsKit, type AiEventsKitDeps } from '@/lib/revisions/kits/ai-events';
 import type { AeRecipe } from '@/lib/revisions/kits/ai-events/recipe';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
 import type { Query } from '@/lib/social/store/pg';
 
-import { openHubTestDb } from './fixtures/social-hub/pglite';
-
-const POST = '72000000-0000-4000-8000-000000000001';
-const REFS = { aiEventsPostId: POST };
-const WEEK = '2026-W50'; // Dec 7–13, 2026
-
-const ev = (n: number, o: Partial<PickedEvent> = {}): PickedEvent => ({
-  id: `ev-${n}`,
-  title: `Miami AI Builders Night ${n}`,
-  start: `2026-12-${String(8 + (n % 4)).padStart(2, '0')}T23:30:00.000Z`,
-  end: null,
-  timezone: null,
-  metro: 'miami',
-  organizer: `Founders Club ${n}`,
-  venue: `Venue ${n}`,
-  city: 'Miami',
-  price: { free: true, minCents: null, maxCents: null, currency: null },
-  access: 'open',
-  soldOut: false,
-  waitlist: false,
-  going: null,
-  rsvpUrl: `https://lu.ma/ev-${n}`,
-  image: `https://images.test/poster-${n}.jpg`,
-  ...o,
-});
-const PICKS = [1, 2, 3, 4].map((n) => ev(n));
-const POOL = [5, 6, 7].map((n) => ev(n, { title: n === 6 ? 'Vector Database Hack Night' : `Miami AI Builders Night ${n}` }));
-const ALL = new Map([...PICKS, ...POOL].map((e) => [e.id, e]));
-const listingText = (e: PickedEvent) => [e.title, `A night for builders.`, e.organizer, e.venue, e.city].join('\n');
+import { insertPost, migrate, POST, REFS, setup } from './fixtures/revisions/kits/ai-events';
+import { openKitDb } from './fixtures/revisions/kits/harness';
 
 // One migrated database for the file (opening PGlite with every schema is slow); each test starts from the same row.
-let shared: Awaited<ReturnType<typeof openHubTestDb>>['pg'] | null = null;
+let shared: PGlite | null = null;
 
 async function seed(o: { migrate?: boolean } = {}) {
-  let pg: Awaited<ReturnType<typeof openHubTestDb>>['pg'];
-  if (o.migrate === false) pg = (await openHubTestDb()).pg;
+  let pg: PGlite;
+  if (o.migrate === false) pg = (await openKitDb()).pg;
   else {
     if (!shared) {
-      shared = (await openHubTestDb()).pg;
-      await shared.exec(readFileSync(path.join(process.cwd(), 'db', 'revisions_kit_slides_b.sql'), 'utf8'));
+      shared = (await openKitDb()).pg;
+      await migrate(shared);
     }
     pg = shared;
     await pg.exec(`DELETE FROM ai_events.posts;`);
   }
-  const render = buildAiEventsCityPost({ weekKey: WEEK, weekStart: '2026-12-07', weekEnd: '2026-12-13', metro: 'miami', picks: PICKS, totalCount: 9, look: 'spotlight' });
-  const cities: CityPicks[] = [{ metro: 'miami', picks: PICKS, remainingCount: 5 }];
-  const objects = render.slides.map((_, i) => `ai-events/miami-w50/slide-${String(i + 1).padStart(2, '0')}.jpg`);
-  await pg.query(
-    `INSERT INTO ai_events.posts (id, week_key, slug, ny_date, hook, look, event_ids, cities, render, caption, slide_objects, metro)
-     VALUES ($1, $2, 'miami-w50', '2026-12-07', 'ranked', 'spotlight', $3, $4::jsonb, $5::jsonb, $6, $7::jsonb, 'miami')`,
-    [POST, WEEK, PICKS.map((p) => p.id), JSON.stringify(cities), JSON.stringify(render), render.caption, JSON.stringify(objects)],
-  );
-  const q: Query = async (text, params) => ({ rows: (await pg.query(text, params as unknown[])).rows as never[] });
-  return q;
-}
-
-function setup(o: { design?: unknown } = {}) {
-  const calls = { renders: [] as string[], custom: [] as string[], claude: 0 };
-  const deps: AiEventsKitDeps = {
-    renderSlide: async (slug) => (calls.renders.push(slug), [`ai-events/${slug}/slide-01.jpg`]),
-    renderCustom: async (slug) => (calls.custom.push(slug), `ai-events/${slug}/slide-01.jpg`),
-    imageCandidates: async (_q, id) => [`https://images.test/${id}-a.jpg`, `https://images.test/${id}-b.jpg`],
-    poolEvents: async () => POOL.map((event, i) => ({ event, rank: 5 + i })),
-    listingEvent: async (_q, id) => {
-      const e = ALL.get(id);
-      return e ? { event: e, text: listingText(e) } : null;
-    },
-    recentLooks: async () => ['glass', 'orb'],
-    claude: async () => async () => {
-      calls.claude += 1;
-      return {
-        id: 'm',
-        type: 'message',
-        role: 'assistant',
-        model: 'stub',
-        stop_reason: 'tool_use',
-        stop_sequence: null,
-        usage: { input_tokens: 10, output_tokens: 10 },
-        content: [{ type: 'tool_use', id: 't', name: 'submit_slide_design', input: o.design ?? { html: '<div class="p"><img src="{{poster}}" style="object-fit:contain"></div>', css: '.p{color:#fff}', note: 'poster left' } }],
-      } as never;
-    },
-    price: () => 0.03,
-    sign: async (p) => `https://signed.test/${p}`,
-    unschedule: async () => ({ ok: true, note: 'unscheduled' }),
-  };
-  return { kit: createAiEventsKit(deps), calls };
+  return insertPost(pg);
 }
 
 async function ctxFor(kit: RevisionKit, q: Query, attachments: KitCtx['attachments'] = []): Promise<KitCtx> {

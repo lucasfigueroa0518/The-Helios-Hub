@@ -5,151 +5,21 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
 import type { Queryable } from '@/lib/explainers/db';
 import { FINISHED_KEEP_DAYS } from '@/lib/reel-ai-drama/production/disk';
-import type { DirectorPlan, VisualsInventory, WriterDraft } from '@/lib/reel-ai-drama/types';
+import type { DirectorPlan, WriterDraft } from '@/lib/reel-ai-drama/types';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import type { KitCtx, ToolResult } from '@/lib/revisions/kit';
 import { DEFAULT_SETTINGS as DRAMA_DEFAULT_SETTINGS } from '@/lib/reel-ai-drama/settings';
 import { OK_LINE_USD } from '@/lib/revisions/agent';
-import { createReelAiDramaKit, DRAMA_MAKE_CAP_USD, dramaProductionUsd, reelAiDramaKit, type DramaKitDeps } from '@/lib/revisions/kits/reel-ai-drama';
+import { DRAMA_MAKE_CAP_USD, dramaProductionUsd, reelAiDramaKit } from '@/lib/revisions/kits/reel-ai-drama';
 import type { VideoRecipe } from '@/lib/revisions/kits/explainers/video-core';
-import { addText } from '@/lib/revisions/kits/reel-ai-drama/files';
-import type { Query } from '@/lib/social/store/pg';
 
-import { openHubTestDb } from './fixtures/social-hub/pglite';
-
-const PITCH = '73000000-0000-4000-8000-000000000001';
-const JOB = '73000000-0000-4000-8000-000000000002';
-const REFS = { jobId: JOB };
-const OLD_VIDEO = `reel-ai-drama/jobs/${JOB}/video.mp4`;
-
-const DRAFT: WriterDraft = {
-  title: 'The chatbot that sold a car for a dollar',
-  hook: { line_id: 'L1' },
-  rungs: [
-    { id: 'R1', purpose: 'setup', lines: [{ id: 'L1', text: 'In 2023 a dealer put a chatbot on its site.', on_screen: '2023', fact_ids: ['F1'], must_show: null }, { id: 'L2', text: 'A customer asked it for a deal.', on_screen: null, fact_ids: ['F2'], must_show: null }] },
-    { id: 'R2', purpose: 'peak', lines: [{ id: 'L3', text: 'It agreed to sell a car for one dollar.', on_screen: '$1', fact_ids: ['F3'], must_show: null }] },
-  ],
-  peak_rung_id: 'R2',
-  landing_rung_id: 'R2',
-  close_question: 'Would you trust it?',
-  word_count: 24,
-  central: [],
-};
-const bp = (asset: string) => ({ ground: 'charcoal', style: 'paper' as const, arrangement: 'solo' as const, pieces: [{ id: 'p1', asset, on: '' }], labels: [], speech: [], marks: [], arrows: [], camera: { move: 'hold' as const, stops: [] }, sounds: [] });
-const PLAN: DirectorPlan = {
-  frames: [
-    { n: 1, name: 'The dealer', line_ids: ['L1', 'L2'], treatment: 'photo', asset_ids: ['V1'], purpose: 'The dealership and its chatbot', music: 'start', on_screen: null, blueprint: bp('V1') },
-    { n: 2, name: 'The deal', line_ids: ['L3'], treatment: 'photo', asset_ids: ['V1'], purpose: 'The chat on screen', music: 'change', on_screen: null, blueprint: bp('V1') },
-    { n: 3, name: 'Close', line_ids: [], treatment: 'close', asset_ids: [], purpose: 'The close', music: 'end', on_screen: null, blueprint: null },
-  ],
-  lines_back: [],
-};
-const asset = (id: string, url: string, made = false) => ({ id, kind: 'photo', file: `media/${id}.jpg`, url, source_page: url, credit: 'Wikimedia', license: null, shows: 'a car dealership', people: [], qids: [], place: null, date_taken: null, date_confidence: 'unknown', width: 800, height: 600, phash: null, character_image: false, made, upscaled: false, flags: [] });
-const INVENTORY = { assets: [asset('V1', 'https://img.test/dealer.jpg')], usable_count: 1, counts: {}, kill: null, usd: 0 } as unknown as VisualsInventory;
-const CUES = { music: [{ t: 0, action: 'start', style: 'tension', gain: 1 }], stingers: [{ t: 3.2, kind: 'hit', dur: 0.4, gain: 1 }], ambience: [] };
-const CAPTION = 'A chatbot sold a car for a dollar.\n\n#ai #chatbots #cars';
-
-type Fx = { kit: RevisionKit; db: Queryable; q: Query; dir: string; storage: string; steps: string[]; voiced: number[][]; checked: string[][] };
-
-async function fixture(o: { folder?: boolean; unsupported?: boolean } = {}): Promise<Fx> {
-  const { pg } = await openHubTestDb();
-  await pg.exec(fs.readFileSync(path.join(process.cwd(), 'db', 'reel_ai_drama_schema.sql'), 'utf8').split(/\r?\n/).filter((l) => !l.startsWith('\\')).join('\n'));
-  const db: Queryable = { query: async (t, p) => (await pg.query(t, p)) as never };
-  const q: Query = (t, p) => db.query(t, p) as never;
-  await db.query(`INSERT INTO reel_ai_drama.pitches (id, title, pitch, event_key, status) VALUES ($1, 'The one-dollar car', '{}'::jsonb, 'k1', 'made')`, [PITCH]);
-  await db.query(`INSERT INTO reel_ai_drama.jobs (id, pitch_id, status, mode, spend_cap_usd) VALUES ($1, $2, 'ok', 'production', 6)`, [JOB, PITCH]);
-  for (const [kind, content] of [['writer_draft', DRAFT], ['director_plan', PLAN], ['inventory', INVENTORY], ['post_caption', CAPTION]] as const) {
-    await db.query(`INSERT INTO reel_ai_drama.artifacts (job_id, kind, content) VALUES ($1, $2, $3)`, [JOB, kind, typeof content === 'string' ? content : JSON.stringify(content)]);
-  }
-  await db.query(`INSERT INTO reel_ai_drama.artifacts (job_id, kind, storage_path, bytes, storage_location) VALUES ($1, 'video', $2, 9, 'bucket')`, [JOB, OLD_VIDEO]);
-
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-drama-'));
-  const jobDir = path.join(root, 'jobs', JOB);
-  const dir = path.join(jobDir, 'render', 'project');
-  const storage = path.join(root, 'storage');
-  if (o.folder !== false) {
-    fs.mkdirSync(path.join(dir, 'assets', 'voice'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'STORYBOARD.md'), '## Frame 1 — The dealer\n\n- duration: 4s\n\n## Frame 2 — The deal\n\n- duration: 3s\n\n## Frame 3 — Close\n\n- duration: 2s\n');
-    fs.writeFileSync(path.join(dir, 'sound_cues.json'), JSON.stringify(CUES));
-    fs.writeFileSync(path.join(dir, 'audio_meta.json'), JSON.stringify({ voices: [{ frame: 1, words: [{ text: 'In', start: 0, end: 0.2 }] }] }));
-  }
-  const steps: string[] = [];
-  const voiced: number[][] = [];
-  const checked: string[][] = [];
-  let n = 0;
-  const deps: DramaKitDeps = {
-    db: async () => db,
-    projectDir: () => (fs.existsSync(dir) ? dir : null),
-    jobDir: () => (fs.existsSync(jobDir) ? jobDir : null),
-    steps: {
-      writeProjectFiles: () => steps.push('project files'),
-      voice: async ({ frames }) => {
-        voiced.push(frames);
-        steps.push('voice');
-        return { usd: frames.length * 0.05, notes: [] };
-      },
-      repace: async () => void steps.push('pace'),
-      compileReel: async () => steps.push('compile'),
-      assembleProject: async () => (steps.push('assemble'), { ok: true, problems: [] }),
-      renderVideo: async (d) => {
-        steps.push('render');
-        const out = path.join(d, 'renders', `video-${++n}.mp4`);
-        fs.mkdirSync(path.dirname(out), { recursive: true });
-        fs.writeFileSync(out, 'v');
-        return out;
-      },
-      contactSheet: async (d) => {
-        const out = path.join(d, 'renders', 'sheet.jpg');
-        fs.writeFileSync(out, 's');
-        return out;
-      },
-      store: async (key, local) => {
-        const to = path.join(storage, key);
-        assert.ok(!fs.existsSync(to), `never written over: ${key}`);
-        fs.mkdirSync(path.dirname(to), { recursive: true });
-        fs.copyFileSync(local, to);
-        return { storagePath: key, bytes: 1, location: 'bucket' };
-      },
-      newId: () => `r${++n}`,
-    },
-    dramaCaption: async () => CAPTION,
-    reviseLines: async ({ rows, lineIds }) => {
-      const draft = structuredClone(rows.draft!);
-      for (const l of draft.rungs.flatMap((g) => g.lines)) if (lineIds.includes(l.id)) l.text = `${l.text} Then it went viral.`;
-      return { draft, usd: 0.2 };
-    },
-    findPicture: async ({ job, rows, url }) => {
-      const a = asset('V2', url!) as never;
-      await addText(db, job.id, 'inventory', JSON.stringify({ ...rows.inventory, assets: [...rows.inventory!.assets, a] }));
-      return { asset: a, usd: 0 };
-    },
-    makePicture: async ({ job, rows }) => {
-      const a = { ...asset('M1', null as never, true), url: null } as never;
-      await addText(db, job.id, 'inventory', JSON.stringify({ ...rows.inventory, assets: [...rows.inventory!.assets, a] }));
-      return { asset: a, usd: 0.08 };
-    },
-    designPiece: async ({ brief }) => ({ code: `// ${brief}\nexport default {};`, usd: 0.1 }),
-    musicStyles: async () => ['tension', 'pulse', 'hope'],
-    sfxFor: async (qq) => (qq.includes('hit') ? { kind: 'hit', what: 'hit' } : null),
-    swap: async ({ topic }) => ({ summary: `a new reel on ${topic}` }),
-    browse: async () => [],
-    checkLines: async ({ lineIds }) => {
-      checked.push(lineIds);
-      return o.unsupported ? lineIds.map((id) => ({ line_id: id, why: 'not in the facts' })) : [];
-    },
-    frames: async ({ sheet, video }) => [(sheet ?? video)?.path ?? 'none'],
-    unscheduleJob: async () => ({ ok: true, note: 'ok' }),
-    now: () => new Date('2026-12-10T12:00:00Z'),
-  };
-  return { kit: createReelAiDramaKit(deps), db, q, dir, storage, steps, voiced, checked };
-}
+import { DRAFT, fixture, JOB, OLD_VIDEO, REFS, type Fx } from './fixtures/revisions/kits/reel-ai-drama';
 
 async function ctxOf(fx: Fx): Promise<KitCtx> {
   const post = await fx.kit.load(fx.q, REFS);
@@ -285,6 +155,9 @@ test('snapshot, change, restore gives back the original exactly', async () => {
   assert.deepEqual(back!.recipe, original);
   assert.equal(fs.readFileSync(path.join(fx.dir, 'sound_cues.json'), 'utf8'), cues);
   assert.ok(back!.files.includes(OLD_VIDEO));
+  // Exactly as it was: no revision sheet is left, and a snapshot now equals the first (same copy, no new kit rows).
+  assert.deepEqual(back!.files, [OLD_VIDEO]);
+  assert.deepEqual(await fx.kit.snapshot(fx.q, REFS), snap);
 });
 
 test('without the working folder: frame tools fail plainly; caption and cover still change', async () => {
@@ -315,4 +188,34 @@ test('S6: generate is priced at the make step’s cap, the most one made picture
   assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'image', brief: 'a dealer' }, ctx.post), DRAMA_MAKE_CAP_USD);
   assert.equal(fx.kit.tools.generate!.estimateUsd({ target: { element: 'scene:f1' }, kind: 'clip', brief: 'a dealer' }, ctx.post), DRAMA_MAKE_CAP_USD);
   assert.equal(DRAMA_MAKE_CAP_USD, 0.4);
+});
+
+// ── Fixes from the all-types battery (2026-12-11) ─────────────────────────────────────────────────────────────────
+
+test('render records the lines a change left unvoiced and leaves them voiced, so type_checks passes', async () => {
+  const fx = await fixture();
+  const ctx = await ctxOf(fx);
+  const r = okOf(await fx.kit.tools.set!.run(ctx, { path: 'scenes/f2/lines/L3/text', value: 'It agreed to sell a car for a dollar.' }));
+  assert.ok((await fx.kit.typeChecks(ctx)).hard.some((h) => /not re-recorded/.test(h)), 'unvoiced before render');
+  await fx.kit.render(ctx, r.touched);
+  assert.deepEqual(fx.voiced, [[2]]);
+  const after = await ctxOf(fx);
+  assert.equal(recipe(after).scenes[1]!.lines[0]!.voiced, true, 'render voiced it');
+  assert.equal(recipe(after).scenes[1]!.stale, false);
+  assert.ok(!(await fx.kit.typeChecks(after)).hard.some((h) => /not re-recorded/.test(h)), 'type_checks no longer asks for the voice');
+});
+
+test('time: a read-only field is refused; a pin no render applies is refused plainly', async () => {
+  const fx = await fixture();
+  const ctx = await ctxOf(fx);
+  const locked = await fx.kit.tools.time!.run(ctx, { op: 'place', what: 'scenes/f2/number', at_ms: 1000 });
+  assert.equal(locked.ok, false);
+  if (!locked.ok) assert.equal(locked.error, 'bad_args');
+  const pin = await fx.kit.tools.time!.run(ctx, { op: 'place', what: 'scenes/f2/name', at_ms: 1000 });
+  assert.equal(pin.ok, false);
+  if (!pin.ok) {
+    assert.equal(pin.error, 'not_for_this_type');
+    assert.match(pin.note, /AI Drama reels can't pin/);
+  }
+  assert.deepEqual((await ctxOf(fx)).post.recipe, ctx.post.recipe, 'nothing changed');
 });

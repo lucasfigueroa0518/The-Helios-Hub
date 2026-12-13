@@ -13,7 +13,7 @@
  */
 import type { CheckResult, SetAside, Target, Touched, ToolResult } from '@/lib/revisions/kit';
 import type { Vertical } from '@/lib/revisions/types';
-import { bad, clone, failed, notFound, type Change as ToolboxChange } from '@/lib/revisions/toolbox';
+import { bad, clone, failed, notFor, notFound, type Change as ToolboxChange } from '@/lib/revisions/toolbox';
 
 // ── The recipe ─────────────────────────────────────────────────────────────
 
@@ -549,9 +549,14 @@ export function arrangeScenes(recipe: VideoRecipe, args: { op: string; target: T
  *   `hold` — a pause: at_ms…end_ms after the line ending nearest at_ms (remove: no pause there);
  *   `cut` (remove) — take out the silence or whole scenes in at_ms…end_ms (never through spoken words);
  *   `scene/<id>` — the scene's span: end_ms − at_ms becomes its length;
- *   any field path or `syncs/<id>` (place/move) — pin that thing to the word spoken at at_ms (word anchor).
- * Every placed thing keeps its word anchor, so a later re-pace keeps it on its word.
+ *   any field path or `syncs/<id>` — remove only: pinning a field to a word is refused (not_for_this_type), because
+ *   no render applies a pin yet (neither the frame build nor the scene rebuild reads `syncs`); a stored pin can be taken off.
+ * Every placed music change and sound keeps its word anchor, so a later re-pace keeps it on its word.
  */
+/** Why `time` will not pin a field to a word: nothing in the build applies a pin yet. */
+const pinNote = (rules: VideoRules) =>
+  `${rules.vertical === 'explainers' ? 'Explainers' : 'AI Drama reels'} can't pin a line or a frame's part to a moment yet: no render applies it. Move a music change or a sound with time, or change the frame's length (scene/<id>).`;
+
 export function timeOp(recipe: VideoRecipe, args: { op: string; what: string; at_ms: number; end_ms?: number }, rules: VideoRules): ChangeOrError {
   const next = clone(recipe);
   const what = String(args.what ?? '').trim();
@@ -664,26 +669,22 @@ export function timeOp(recipe: VideoRecipe, args: { op: string; what: string; at
       next.syncs.splice(i, 1);
       return { next, summary: `unpinned ${m[1]}`, touched: [{ element: 'syncs', what: 'timing' }], setAside: [], factsChanged: false };
     }
-    if (!anchor) return failed('there is no voice timing to pin to (the working files are needed)');
-    next.syncs[i]!.anchor = anchor;
-    return { next, summary: `${next.syncs[i]!.what} now lands${on}`, touched: [{ element: 'syncs', what: 'timing' }], setAside: [], factsChanged: false };
+    return notFor(pinNote(rules));
   }
   // A field (an on-screen label, a picture, a camera stop…) pinned to a word.
   if (getAt(next, what) !== undefined && /^scenes\//.test(what)) {
-    if (!anchor) return failed('there is no voice timing to pin to (the working files are needed)');
+    // Ids and derived values (a scene's number, a line's voiced flag) are locked here as they are in `set`.
+    if (READ_ONLY.test(what)) return bad(`${what} is derived or an id, so it cannot be pinned to a word`);
     const existing = next.syncs.find((s) => s.what === what);
     if (args.op === 'remove') {
       if (!existing) return notFound(`${what} is not pinned to a word`);
       next.syncs = next.syncs.filter((s) => s !== existing);
-      return { next, summary: `unpinned ${what}`, touched: [{ element: 'syncs', what: 'timing' }, ...touchedOf(what).map((t) => ({ ...t, what: 'timing' as const }))], setAside: [], factsChanged: false };
+      return { next, summary: `unpinned ${what}`, touched: [{ element: 'syncs', what: 'timing' }], setAside: [], factsChanged: false };
     }
-    if (existing) existing.anchor = anchor;
-    else next.syncs.push({ id: newId('y', next.syncs.map((s) => s.id)), what, anchor });
-    const sc = sceneOf(next, what.split('/')[1]);
-    if (sc) sc.stale = true;
-    return { next, summary: `${what} lands${on}`, touched: [{ element: 'syncs', what: 'timing' }, ...touchedOf(what).map((t) => ({ ...t, what: 'timing' as const }))], setAside: [], factsChanged: false };
+    // Saving a pin no render applies would tell the person something moved when nothing did.
+    return notFor(pinNote(rules));
   }
-  return bad(`time.what is music:<action>, music/changes/<id>, sfx:<kind>[:what], sfx/events/<id>, hold, cut, scene/<id>, syncs/<id> or a scene field path (got "${what}")`);
+  return bad(`time.what is music:<action>, music/changes/<id>, sfx:<kind>[:what], sfx/events/<id>, hold, cut or scene/<id> (got "${what}")`);
 }
 
 // ── score (the free parts) ─────────────────────────────────────────────────

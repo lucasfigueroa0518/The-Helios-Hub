@@ -5,116 +5,17 @@
  * (three stories).
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import test from 'node:test';
 
-import { buildPost, composeCaption, creditsFor } from '@/lib/lfd/post';
-import type { StoryCopy } from '@/lib/lfd/types';
-import { readyFromSaved, type SavedStory } from '@/lib/memes/lfd-sim/post';
+import { composeCaption, creditsFor } from '@/lib/lfd/post';
+import { readyFromSaved } from '@/lib/memes/lfd-sim/post';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { Attachment, KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
-import { createLastFewDaysKit, LFD_GUIDE, type LfdKitDeps, type LfdRecipe } from '@/lib/revisions/kits/last-few-days';
+import { createLastFewDaysKit, LFD_GUIDE, type LfdRecipe } from '@/lib/revisions/kits/last-few-days';
 import type { Query } from '@/lib/social/store/pg';
 
-import { openHubTestDb } from './fixtures/social-hub/pglite';
-
-const SLUG = 'lfd-2026-12-10';
-const OBJECTS = [1, 2, 3, 4, 5].map((i) => `lfd/${SLUG}/slide-0${i}.jpg`);
-
-function stories(): SavedStory[] {
-  const base = { lane: 'major' as const, origin: 'feed' as const, major: 90, net: null, lead: null };
-  return [
-    { ...base, key: 'k1', url: 'https://a.test/1', outlet: 'The Verge', setup: 'Big week:', headline: 'Anthropic ships Claude Haiku 5.5', highlight: 'Haiku 5.5', names: ['Anthropic'], body: 'It is faster and cheaper than before', photo: { src: 'https://img.test/one.jpg', credit: 'Anthropic', kind: 'scene', focus: { x: 0.5, y: 0.5 } }, photoSource: 'lead' },
-    { ...base, key: 'k2', url: 'https://a.test/2', outlet: 'Wired', setup: '', headline: 'OpenAI opens a London office', highlight: '', names: ['OpenAI'], body: 'The office will hire 200 people', photo: { src: 'https://img.test/logo.png', credit: 'OpenAI', kind: 'logo' }, photoSource: 'finder' },
-    { ...base, key: 'k3', url: 'https://a.test/3', outlet: 'Reuters', setup: '', headline: 'Nvidia posts record revenue', highlight: '', names: ['Nvidia'], body: 'Data center sales doubled', photo: { src: 'https://img.test/three.jpg', credit: 'Jane Doe / CC BY', kind: 'person' }, photoSource: 'finder' },
-  ];
-}
-
-const slidesSql = () => readFileSync(path.join(process.cwd(), 'db', 'revisions_kit_slides_a.sql'), 'utf8');
-
-async function seed(o: { status?: string; caption?: 'template' | 'model'; noLockColumn?: boolean } = {}) {
-  const { pg, query } = await openHubTestDb();
-  if (!o.noLockColumn) {
-    await pg.exec(slidesSql());
-    await pg.exec(slidesSql()); // idempotent
-  }
-  const q = query as unknown as Query;
-  const st = stories();
-  const ready = st.map(readyFromSaved);
-  const render = buildPost(ready, new Date('2026-12-10T12:00:00Z'));
-  const caption = o.caption === 'model'
-    ? ['Swipe to catch up on the week', 'Haiku got faster. OpenAI is hiring in London.', creditsFor(ready)].join('\n\n')
-    : composeCaption(ready, null).caption;
-  render.caption = caption;
-  const { rows } = await q(
-    `INSERT INTO lfd.posts (slug, ny_date, status, idea_ids, stories, render, caption, slide_objects, fit_problems, short)
-     VALUES ($1, '2026-12-10', $2, $3, $4::jsonb, $5::jsonb, $6, $7::jsonb, '[]'::jsonb, true) RETURNING id::text AS id`,
-    [SLUG, o.status ?? 'review', st.map((s) => s.key), JSON.stringify(st), JSON.stringify(render), caption, JSON.stringify(OBJECTS)],
-  );
-  await q(
-    `INSERT INTO lfd.posts (slug, ny_date, status, idea_ids, stories, render, caption) VALUES ('lfd-2026-12-06', '2026-12-06', 'published', '{}', $1::jsonb, '{}'::jsonb, 'c')`,
-    [JSON.stringify([{ headline: 'old', body: 'old', photo: { src: 'https://img.test/last-post.jpg', credit: 'x', kind: 'scene' } }])],
-  );
-  return { q, id: rows[0]!.id as string };
-}
-
-function stubs(o: { grounded?: boolean } = {}) {
-  const calls = { rendered: [] as number[], keys: [] as string[], html: [] as string[], finds: [] as Array<{ exclude: string[]; hint?: string }>, rewrites: [] as Array<string | undefined>, checks: [] as string[], covers: [] as string[] };
-  let ids = 0;
-  const deps: LfdKitDeps = {
-    async renderSlides({ slides }) {
-      calls.rendered.push(...slides.map((s) => s.slide));
-      calls.keys.push(...slides.map((s) => s.key));
-      return slides.map((s) => ({ slide: s.slide, file: s.key, fitProblems: [], renderProblems: [], png: null }));
-    },
-    async renderHtml(_html, key) {
-      calls.html.push(key);
-      return { file: key, png: null, problems: [] };
-    },
-    imageUrl: async (key) => `https://signed.test/${key}`,
-    sourceText: async () => 'The full article text. '.repeat(40),
-    async factCheck(copy, _s, m) {
-      m.spend(0.001);
-      calls.checks.push(copy.key);
-      return o.grounded === false ? { ok: false, why: '"a claim": not in the source' } : { ok: true, why: '' };
-    },
-    async rewrite(input, m) {
-      m.spend(0.05);
-      calls.rewrites.push(input.instruction);
-      return { key: input.pick.key, setup: '', headline: 'Fresh words for the story', highlight: 'Fresh words', names: [], body: 'The new body says the same facts', photo: { kind: '', query: '', subjects: [], alts: [] } } as StoryCopy;
-    },
-    async findPhoto(input, m) {
-      m.spend(0.02);
-      calls.finds.push({ exclude: [...input.exclude], ...(input.hint ? { hint: input.hint } : {}) });
-      return { photo: { src: 'https://img.test/new.jpg', credit: 'Reuters / CC BY 4.0', kind: 'scene' }, trace: ['finder: stub'] };
-    },
-    async captionLines(_i, m) {
-      m.spend(0.02);
-      return { lines: { recaps: [{ emoji: '⚡', recap: 'Haiku got faster' }, { emoji: '🇬🇧', recap: 'OpenAI hires in London' }, { emoji: '📈', recap: 'Nvidia had a record quarter' }] } };
-    },
-    async aiCover(input, m) {
-      m.spend(0.12);
-      calls.covers.push(input.objectPath);
-      return { object: input.objectPath };
-    },
-    async design(input, m) {
-      m.spend(0.04);
-      return { html: `<div>${input.brief}</div>` };
-    },
-    pool: async () => [
-      { key: 'k1', headline: 'Anthropic ships Claude Haiku 5.5', url: 'https://a.test/1', outlet: 'The Verge', body: 'x' },
-      { key: 'p1', headline: 'Google opens Gemini to schools', url: 'https://g.test/1', outlet: 'CNBC', body: 'Google said...'.repeat(50) },
-      { key: 'p2', headline: 'Meta buys a robotics startup', url: 'https://m.test/1', outlet: 'Bloomberg', body: 'Meta said...'.repeat(50) },
-    ],
-    readLink: async (url) => ({ key: 'link1', headline: 'A story from a link', outlet: 'link.test', body: 'Body text. '.repeat(80), url }),
-    ledger: async () => ({ urls: new Set(['https://img.test/recent.jpg']) }) as never,
-    unschedule: async () => ({ ok: true, note: 'unscheduled' }),
-    newId: () => `id${++ids}`,
-  };
-  return { deps, calls };
-}
+import { OBJECTS, SLUG, seed, stories, stubs } from './fixtures/revisions/kits/last-few-days';
 
 const refs = (id: string) => ({ lfdPostId: id });
 async function ctxFor(kit: RevisionKit, q: Query, id: string, attachments: Attachment[] = []): Promise<KitCtx> {

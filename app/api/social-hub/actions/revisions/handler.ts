@@ -1,6 +1,6 @@
 import type { ContentActions } from '@/lib/publishing/actions/types';
 import { toBoxRow } from '@/lib/revisions/box-state';
-import { liveSignFiles, signShownFiles, type SignFiles } from '@/lib/revisions/file-urls';
+import { signShownFiles, type SignFiles } from '@/lib/revisions/file-urls';
 import type { ReadSpec } from '@/lib/social-hub/action-route';
 import type { Vertical } from '@/lib/social-hub/types';
 
@@ -33,7 +33,7 @@ export function parseRevisionsQuery(params: URLSearchParams): Read | null {
  * The shown message's Before | After files go out as signed links.
  * `refresh=1` (sent once a request ends) drops the type's cached hub read so the revised preview shows.
  */
-export function revisionsRead(actions: () => Promise<Record<Vertical, ContentActions>>, sign: SignFiles = liveSignFiles): ReadSpec<Read> {
+export function revisionsRead(actions: () => Promise<Record<Vertical, ContentActions>>, sign: SignFiles): ReadSpec<Read> {
   return {
     flag: 'revise',
     parse: parseRevisionsQuery,
