@@ -47,7 +47,7 @@ const sharedCosts = unstable_cache(
     // Posts need only the per-item totals; keep whether a ledger exists (DataNotes).
     return { ...part, ledger: NO_ROWS };
   },
-  ['social-hub-costs', process.env.VERCEL_DEPLOYMENT_ID ?? 'local', 'v1'],
+  ['social-hub-costs', process.env.VERCEL_DEPLOYMENT_ID ?? 'local', 'v2-checks'],
   { revalidate: 600, tags: [HUB_COST_TAG] },
 );
 
@@ -160,7 +160,7 @@ const shared = unstable_cache(
     rebuilding = { startedAt: Date.now(), promise };
     return promise;
   },
-  ['social-hub-dataset', deployment, 'v6-stamped'],
+  ['social-hub-dataset', deployment, 'v7-stamped-checks'],
   { revalidate: 60, tags: [HUB_DATA_TAG, ...VERTICAL_IDS.map(hubDataTag)] },
 );
 

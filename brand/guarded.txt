@@ -168,3 +168,5 @@ components/content-type/TypeControls.tsx
 components/social-hub/ui/marks.tsx
 components/social-hub/content/RunsRefresh.tsx
 app/wild-card/page.tsx
+components/social-hub/DataNotes.tsx
+components/social-hub/DataNotesBadge.tsx
