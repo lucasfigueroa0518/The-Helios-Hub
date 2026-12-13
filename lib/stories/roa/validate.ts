@@ -1,12 +1,13 @@
 /**
  * The Real or AI? validator (code, CONTRACT.md §3 "Validator limits"). Every
- * rule roa-write@3 and roa-reveal@2 state as required is checked here (roa-write@3 rule 7 is the screen's); the
+ * rule roa-write@6 and roa-reveal@2 state as required is checked here (roa-write@6 rule 7 is the screen's); the
  * builder re-runs the provenance and used-key checks before a candidate posts.
  */
 import { EMOJI_RUN } from '@/lib/stories/render/emoji';
 
 import {
   NO_AI_SUBJECTS,
+  NO_EVERYDAY_SUBJECTS,
   RETIRED_TRAPS,
   ROA_PROMPT_MAX_WORDS,
   ROA_PROOF_MAX_CHARS,
@@ -30,6 +31,8 @@ export const AI_KINDS = ['generated', 'dataset', 'viral'] as const;
 
 /** Search words for a real photo: a few plain words. */
 export const SEARCH_WORDS = { min: 1, max: 6 } as const;
+/** What the writer is asked for (2026-12-13): 2 to 4 plain, common words. The validator stays at SEARCH_WORDS so a longer phrase is cut, not dropped. */
+export const SEARCH_WORDS_ASK = { min: 2, max: 4 } as const;
 
 /** Words an archive search drops anyway (lib/photos/sources/archives.ts queryLadder does the same). */
 const SEARCH_STOPWORDS = new Set(['a', 'an', 'the', 'of', 'at', 'in', 'on', 'over', 'under', 'with', 'and', 'by', 'from', 'to', 'into', 'near']);
@@ -77,7 +80,7 @@ export function proofProblems(proof: unknown): string[] {
   return s.length > ROA_PROOF_MAX_CHARS ? [`proof: ${s.length} chars (max ${ROA_PROOF_MAX_CHARS})`] : [];
 }
 
-/** The prompt shown on an AI reveal (RA-17): ≤ 25 words. */
+/** The prompt shown on an AI reveal (RA-17): ≤ 30 words. */
 export function promptProblems(prompt: unknown): string[] {
   const s = text(prompt);
   if (!s) return ['prompt: empty'];
@@ -171,7 +174,7 @@ export function proofOf(p: Provenance): string {
   }
 }
 
-/* ── roa-write@3 specs ──────────────────────────────────────────────── */
+/* ── roa-write@6 specs ──────────────────────────────────────────────── */
 
 export type RoaSpec = { subject: Subject; trap: Trap; searchWords: string; aiPrompt: string };
 export type SpecItem = { subject?: unknown; trap?: unknown; search_words?: unknown; ai_prompt?: unknown };
@@ -180,7 +183,7 @@ export type SpecItem = { subject?: unknown; trap?: unknown; search_words?: unkno
 export const specTruths = (trap: Trap): Truth[] => (trap === 'twin' ? ['real', 'ai'] : [TRAP_TRUTH[trap]]);
 
 /**
- * Check the writer's specs: each valid alone (a known cell, the fields its trap needs, the prompt within 25 words), each
+ * Check the writer's specs: each valid alone (a known cell, the fields its trap needs, the prompt within 30 words), each
  * on its own subject, and together at most `perTruth` real and `perTruth` AI images (one number for both, or one per
  * truth: a later round of a pool day plans only the truth it is short of). Specs past the balance are dropped in order;
  * the rest go on.
@@ -204,6 +207,7 @@ export function validateSpecs(items: unknown, perTruth: number | Record<Truth, n
     if (!problems.length) {
       const truths = specTruths(trap);
       if (truths.includes('ai') && NO_AI_SUBJECTS.includes(subject)) problems.push(`subject: ${subject} is never made as an AI image`);
+      if (trap === 'everyday' && NO_EVERYDAY_SUBJECTS.includes(subject)) problems.push(`subject: ${subject} is never an everyday round (outdoor scenes only)`);
       if (truths.includes('real')) {
         const n = wordCount(searchWords);
         if (n < SEARCH_WORDS.min || n > SEARCH_WORDS.max) problems.push(`search_words: ${n} words (${SEARCH_WORDS.min}–${SEARCH_WORDS.max})`);

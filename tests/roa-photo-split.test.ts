@@ -80,12 +80,12 @@ test('findPhotos(roa): the archives path, never the harvest; free; credit kept o
     limit: 4,
   });
   assert.equal(budget.usd, 0);
-  assert.equal(out.photos[0], null, 'Commons is 3:1 and NASA is excluded');
-  assert.match(out.traces[0]!.join('\n'), /1 too wide, 1 excluded/);
+  assert.equal(out.photos[0], null, 'Commons is 3:1 (NASA is not searched outside space)');
+  assert.match(out.traces[0]!.join('\n'), /1 too wide/);
 
   const ok = await findPhotos([realNeed({ subject: 'nature_weather', words: 'night sky' })], PHOTO_PROFILES.roa, { now: () => new Date(), fetch: archives() }, { exclude: new Set(), budget, limit: 4 });
   assert.deepEqual(ok.photos[0], { src: 'https://upload.test/thumb/night.jpg', credit: '', kind: 'scene' });
-  assert.deepEqual(ok.found![0]!.map((f) => f.source), ['commons', 'nasa']);
+  assert.deepEqual(ok.found![0]!.map((f) => f.source), ['commons'], 'NASA only for space');
 });
 
 test('findRealPhotos (shared): space asks NASA first; EXIF camera, place and year reach the provenance; the original and its URL are kept', async () => {
@@ -111,7 +111,7 @@ const ledger = (over: Partial<UsedLedger>): UsedLedger => ({ ...EMPTY_LEDGER, ..
 for (const finder of ['legacy', 'shared'] as const) {
   test(`findRealPhotos (${finder}): the used-photo ledger refuses a find by URL and by picture, on top of the own history`, async () => {
     const byUrl = deps(archives(), { finder, used: ledger({ urls: new Set(['https://upload.test/thumb/night.jpg']) }) });
-    const got = await findRealPhotos(byUrl, { subject: 'nature_weather', words: 'night sky' });
+    const got = await findRealPhotos(byUrl, { subject: 'space', words: 'night sky' });
     assert.deepEqual(got.map((p) => p.provenance.kind), ['nasa'], 'the Commons find was published by another type');
 
     const nasaPicture = 'f'.repeat(16);
@@ -121,7 +121,7 @@ for (const finder of ['legacy', 'shared'] as const) {
       used: ledger({ dhashes: [nasaPicture] }),
       hash: async (bytes) => ({ phash: '0'.repeat(16), dhash: bytes.equals(nasaBytes) ? nasaPicture : '1'.repeat(16) }),
     });
-    const got2 = await findRealPhotos(byPicture, { subject: 'nature_weather', words: 'night sky' });
+    const got2 = await findRealPhotos(byPicture, { subject: 'space', words: 'night sky' });
     assert.deepEqual(got2.map((p) => p.provenance.kind), ['commons'], 'the NASA picture matches a published one');
     assert.ok(byPicture.notes.some((n) => /published in the last 20 days \(same picture\)/.test(n)));
   });

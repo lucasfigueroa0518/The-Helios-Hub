@@ -9,19 +9,23 @@ export type Truth = 'real' | 'ai';
 export const TRUTHS: readonly Truth[] = ['real', 'ai'];
 
 /** The trap decides the round's truth (TRAP_TRUTH); `twin` makes a real photo and its AI twin. */
-export type Trap = 'too_perfect' | 'impossible' | 'mundane' | 'amateur' | 'twin';
-export const TRAPS: readonly Trap[] = ['too_perfect', 'impossible', 'mundane', 'amateur', 'twin'];
+export type Trap = 'too_perfect' | 'impossible' | 'everyday' | 'mundane' | 'amateur' | 'twin';
+/** `everyday` (2026-12-13, realism lab): a real, plain daylight photo of the scenes the AI side makes, so a plain scene never gives the answer away. */
+export const TRAPS: readonly Trap[] = ['too_perfect', 'impossible', 'everyday', 'mundane', 'amateur', 'twin'];
 /**
  * Traps the writer no longer plans (RA-23, Lucas 2026-11-16 lab 2 review: every `mundane` AI image was guessed by both
  * players, five of six marked dead easy). Kept in the type so imported and older rows still read.
  */
 export const RETIRED_TRAPS: readonly Trap[] = ['mundane'];
 export const WRITER_TRAPS: readonly Trap[] = TRAPS.filter((t) => !RETIRED_TRAPS.includes(t));
-/** Subjects never made as AI images, in any trap (RA-23: AI close-ups of food and rooms were the dead-easy rounds). Real photos of them stay. */
-export const NO_AI_SUBJECTS: readonly Subject[] = ['food', 'everyday_interiors'];
+/** Subjects never made as AI images, in any trap (RA-23: AI close-ups of food and rooms were the dead-easy rounds; old_photos added 2026-12-13). Real photos of them stay. */
+export const NO_AI_SUBJECTS: readonly Subject[] = ['food', 'everyday_interiors', 'old_photos'];
+/** Subjects the `everyday` real trap never uses (2026-12-13 sim: everyday is for outdoor scenes only). */
+export const NO_EVERYDAY_SUBJECTS: readonly Subject[] = ['everyday_interiors'];
 export const TRAP_TRUTH: Record<Exclude<Trap, 'twin'>, Truth> = {
   too_perfect: 'real',
   impossible: 'real',
+  everyday: 'real',
   mundane: 'ai',
   amateur: 'ai',
 };
@@ -144,7 +148,7 @@ export type RoaRevealData = {
   payoff: RoaPayoff;
   /** `effort` only: what it took (real) or would have taken (AI) to get the shot, ≤ 10 words, ≤ 70 chars (RA-13). */
   line?: string;
-  /** `prompt` only: the prompt that made the image, ≤ 25 words. */
+  /** `prompt` only: the prompt that made the image, ≤ 30 words. */
   prompt?: string;
   /** `camera` and `origin` only: the card, already worded. */
   receipt?: Receipt;
@@ -203,5 +207,5 @@ export const ROA_LAB_BATCH = 20;
 export const ROA_LAB_VIEW_MS = 3000;
 export const ROA_REVEAL_MAX_WORDS = 10;
 export const ROA_REVEAL_MAX_CHARS = 70;
-export const ROA_PROMPT_MAX_WORDS = 25;
+export const ROA_PROMPT_MAX_WORDS = 30; // 25 → 30 (2026-12-13): sim v3 dropped two good AI specs at 26-27 words
 export const ROA_PROOF_MAX_CHARS = 60;

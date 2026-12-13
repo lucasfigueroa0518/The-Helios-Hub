@@ -40,6 +40,13 @@ export {
 } from '@/lib/photos/sources/archives';
 import { queryLadder } from '@/lib/photos/sources/archives';
 
+/**
+ * One real cell's search. `wide` (the `everyday` trap, 2026-12-13): Commons is searched whole, not only its Featured and
+ * Quality pictures, and every Commons find must carry camera EXIF (make/model). The bank still comes first; every other
+ * check (size, licence and author, the used-photo ledger, never-repeat, the screen) is unchanged.
+ */
+export type RealReq = { subject: Subject; words: string; wide?: boolean };
+
 /** A real photo must be at least this tall (pixels) to fill a 1080×1920 Story without blowing up. */
 export const MIN_HEIGHT = ROA_MIN_HEIGHT;
 
@@ -180,7 +187,7 @@ async function bankHits(deps: RealDeps, words: string): Promise<Hit[]> {
     }));
 }
 
-const commonsHits = async (deps: RealDeps, words: string): Promise<Hit[]> => (await searchCommons(deps.fetch, words, { minHeight: MIN_HEIGHT })).map(hitOf);
+const commonsHits = async (deps: RealDeps, words: string, wide = false): Promise<Hit[]> => (await searchCommons(deps.fetch, words, { minHeight: MIN_HEIGHT, wide })).map(hitOf);
 const nasaHits = async (deps: RealDeps, words: string): Promise<Hit[]> => (await searchNasa(deps.fetch, words)).map(hitOf);
 
 /** How many real photos a real cell fetches and screens; the hardest one goes forward (2026-11-15). */
@@ -262,41 +269,45 @@ async function take(deps: RealDeps, name: string, h: Hit, c: Collect): Promise<v
   }
 }
 
-/** Legacy: this file's own loop over the sources, each searched down the query ladder until it finds something. */
-async function legacyCollect(deps: RealDeps, req: { subject: Subject; words: string }, c: Collect): Promise<void> {
+/**
+ * Legacy: this file's own loop. The query ladder is the outer loop (2026-12-13): every source is read on the writer's
+ * words, and while the cell still has fewer usable photos than it wants, again on shorter, broader words (down to the
+ * first two), so a too-specific phrase widens instead of dropping the round. NASA is searched only for space.
+ */
+async function legacyCollect(deps: RealDeps, req: RealReq, c: Collect): Promise<void> {
+  const commons = (d: RealDeps, w: string) => commonsHits(d, w, !!req.wide);
   const sources: Array<[string, (d: RealDeps, w: string) => Promise<Hit[]>]> =
     req.subject === 'space'
-      ? [['bank', bankHits], ['nasa', nasaHits], ['commons', commonsHits]]
-      : [['bank', bankHits], ['commons', commonsHits], ['nasa', nasaHits]];
-  for (const [name, read] of sources) {
-    let hits: Hit[] = [];
-    for (const words of queryLadder(req.words)) {
+      ? [['bank', bankHits], ['nasa', nasaHits], ['commons', commons]]
+      : [['bank', bankHits], ['commons', commons]];
+  for (const words of queryLadder(req.words)) {
+    for (const [name, read] of sources) {
+      if (c.out.length >= c.limit) return;
+      let hits: Hit[] = [];
       try {
         hits = await read(deps, words);
       } catch (err) {
         deps.log?.(`real ${name} "${words}": ${errText(err)}`);
-        hits = [];
       }
-      if (hits.length) break;
-    }
-    hits.sort((a, b) => Number(b.portrait) - Number(a.portrait));
-    for (const h of hits) {
-      if (c.out.length >= c.limit) return;
-      await take(deps, name, h, c);
+      hits.sort((a, b) => Number(b.portrait) - Number(a.portrait));
+      for (const h of hits) {
+        if (c.out.length >= c.limit) return;
+        await take(deps, name, h, c);
+      }
     }
   }
 }
 
 /** The need Real or AI? asks the shared finder for: the cell's search words, its subject as the kind, chosen for its look. */
-export function realNeed(req: { subject: Subject; words: string }): PhotoNeed {
-  return { id: 'real', headline: req.words, brief: req.words, copy: '', query: req.words, kind: req.subject, subjects: [], storyUrls: [], sourceName: null, storyDate: null, specificity: 'aesthetic' };
+export function realNeed(req: RealReq): PhotoNeed {
+  return { id: 'real', headline: req.words, brief: req.words, copy: '', query: req.words, kind: req.subject, subjects: [], storyUrls: [], sourceName: null, storyDate: null, specificity: 'aesthetic', nasaOnlyForSpace: true, ...(req.wide ? { wideCommons: true } : {}) };
 }
 
 /** Finds asked per cell from the shared finder: some never download, are too wide or already known. */
 export const SHARED_FINDS_PER_CANDIDATE = 2;
 
 /** Shared: findPhotos with the `roa` profile (the bank, then Commons and NASA), then the same download and cut. */
-async function sharedCollect(deps: RealDeps, req: { subject: Subject; words: string }, c: Collect): Promise<void> {
+async function sharedCollect(deps: RealDeps, req: RealReq, c: Collect): Promise<void> {
   const find = deps.find ?? (await import('@/lib/photos/find')).findPhotos;
   const used = deps.used ?? null;
   const got = await find([realNeed(req)], PHOTO_PROFILES.roa, { now: () => new Date(), fetch: deps.fetch, bank: deps.bank ?? null, ...(used ? { used: async () => used } : {}) }, {
@@ -315,11 +326,48 @@ async function sharedCollect(deps: RealDeps, req: { subject: Subject; words: str
  * Up to `limit` distinct real photos for one cell, best source first. The archives return relevant but ordinary
  * photos first, so the caller screens several and keeps the one that looks most fake (R1).
  */
-export async function findRealPhotos(deps: RealDeps, req: { subject: Subject; words: string }, limit = REAL_CANDIDATES): Promise<RealPhoto[]> {
+export async function findRealPhotos(deps: RealDeps, req: RealReq, limit = REAL_CANDIDATES): Promise<RealPhoto[]> {
   const c: Collect = { out: [], seen: new Set(), limit };
   if (deps.finder === 'shared') await sharedCollect(deps, req, c);
   else await legacyCollect(deps, req, c);
   return c.out;
+}
+
+/** A real cell screens at most this many photos: batches of REAL_CANDIDATES until one passes (2026-12-13). */
+export const REAL_MAX_SCREENED = 12;
+
+/**
+ * Find and screen a real cell's photos: a batch of REAL_CANDIDATES, then, while none passes the screen, the next
+ * batch (search results not yet tried), up to REAL_MAX_SCREENED in all. Returns every screened photo, best first
+ * (a pass, then the most fooling). A screen that throws is reported through `onError` and skipped.
+ */
+export async function findScreenedReal<S extends { pass: boolean; difficulty: number }>(
+  deps: RealDeps,
+  req: RealReq,
+  screen: (p: RealPhoto) => Promise<S>,
+  onError?: (p: RealPhoto, err: unknown) => void,
+): Promise<Array<{ photo: RealPhoto; screened: S }>> {
+  const tried = new Set(deps.avoidUrls);
+  const scored: Array<{ photo: RealPhoto; screened: S }> = [];
+  let looked = 0;
+  while (looked < REAL_MAX_SCREENED) {
+    const photos = await findRealPhotos({ ...deps, avoidUrls: tried }, req, Math.min(REAL_CANDIDATES, REAL_MAX_SCREENED - looked));
+    if (!photos.length) break;
+    looked += photos.length;
+    for (const p of photos) for (const u of [p.provenance.url, p.provenance.src]) if (u) tried.add(u);
+    for (const photo of photos) {
+      try {
+        scored.push({ photo, screened: await screen(photo) });
+      } catch (err) {
+        onError?.(photo, err);
+      }
+    }
+    if (scored.some((x) => x.screened.pass)) break;
+    if (looked >= REAL_MAX_SCREENED) break;
+    deps.log?.(`real ${req.subject}: none of ${looked} passed the screen, looking further`);
+  }
+  const rank = (x: { screened: S }) => (x.screened.pass ? 10 : 0) + x.screened.difficulty;
+  return scored.sort((a, b) => rank(b) - rank(a));
 }
 
 /** The first real photo for a cell (no screening). */

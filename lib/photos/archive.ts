@@ -54,9 +54,10 @@ function sourcesFor(need: PhotoNeed, profile: PhotoProfile, deps: PhotoDeps, exc
       return hits.filter((h) => !(noFaces && h.faces && h.faces.length) && h.credit.trim() && h.height >= minHeight).map(bankFind);
     },
   };
-  const commons: Source = { name: 'commons', read: (words) => searchCommons(http, words, { minHeight }) };
+  const commons: Source = { name: 'commons', read: (words) => searchCommons(http, words, { minHeight, wide: !!need.wideCommons }) };
   const nasa: Source = { name: 'nasa', read: (words) => searchNasa(http, words) };
-  return need.kind === 'space' ? [bank, nasa, commons] : [bank, commons, nasa];
+  if (need.kind === 'space') return [bank, nasa, commons];
+  return need.nasaOnlyForSpace ? [bank, commons] : [bank, commons, nasa];
 }
 
 /** Why a find can't be used, or null when it can. */
