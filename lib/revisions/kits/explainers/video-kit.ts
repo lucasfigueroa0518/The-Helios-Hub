@@ -43,7 +43,11 @@ import {
   STALE_NOTE,
   staleNote,
   type LazyShape,
+  htmlProblems,
+  withHtml,
+  type HtmlDesigner,
 } from '@/lib/revisions/toolbox';
+import { sceneModuleStore, type SceneModuleStoreOpts } from './html-store';
 
 import {
   allLines,
@@ -94,7 +98,7 @@ export type VideoMakers = {
   /** A sound from the type's library for a query or pick (free). */
   sfx(ctx: KitCtx, recipe: VideoRecipe, want: { pick?: string; query?: string }): Promise<{ kind: string; what: string } | null>;
   /** A custom scene following the type's and the hub's design system (D5, D6): its code, or a brief for the type's scene builder. */
-  design(ctx: KitCtx, recipe: VideoRecipe, sceneId: string, brief: string): Promise<{ html: string | null; brief?: string; spentUsd: number }>;
+  design(ctx: KitCtx, recipe: VideoRecipe, sceneId: string, brief: string): Promise<{ html: string | null; brief?: string; spentUsd: number; refused?: string }>;
   /** Found media (G1: a given url or attachment, credit kept). Missing on types with no pictures. */
   find?(ctx: KitCtx, recipe: VideoRecipe, target: Target, want: { query?: string; url?: string; attachment?: Attachment }): Promise<{ patch: Patch; spentUsd: number }>;
   /** Made media (an AI or drawn image, a clip). */
@@ -147,6 +151,11 @@ export type VideoSpec = {
   };
   /** Said plainly when the working files are gone. */
   folderGoneNote: string;
+  /**
+   * edit_html on the scenes' modules (html-store.ts): where the working folder is, each scene's module file, and the
+   * designer that edits a module from a brief.
+   */
+  html?: Pick<SceneModuleStoreOpts, 'dirOf' | 'moduleIdOf' | 'customIsModule'> & { designer: HtmlDesigner; designSystem: string; designUsd: number };
 };
 
 /** Paths that live outside the working folder (artifact rows): they work after the folder is cleaned up. */
@@ -700,6 +709,10 @@ export function videoAdapter(spec: VideoSpec): TypeAdapter<VideoRecipe> {
         if (!scene) return notFound('design needs a scene (target.element)');
         const made = await spec.makers.design(ctx, i.recipe, scene.id, i.brief);
         m.spend(made.spentUsd);
+        if (made.refused) return failed(made.refused, m.spent);
+        // Code goes in as it is mounted: nothing that reaches outside the reel's folder.
+        const problems = made.html ? htmlProblems(made.html, { html: scene.custom_html ?? '', placeholders: [], language: 'scene-module' }) : [];
+        if (problems.length) return failed(`the designed scene was refused: ${problems.join('; ')}. Nothing was changed`, m.spent);
         // Either the scene's own code (a custom piece), or a brief the type's scene builder follows at render.
         return {
           patch: [made.html ? { path: `scenes/${scene.id}/custom_html`, value: made.html } : { path: `scenes/${scene.id}/design_brief`, value: made.brief ?? i.brief }],
@@ -767,12 +780,13 @@ export function videoAdapter(spec: VideoSpec): TypeAdapter<VideoRecipe> {
         return (scope.size || (pricedEarlier.length ? 0 : 1)) * est.voicePerLine;
       },
       score: (a) => (a.op === 'music' && (a.pick || a.query) ? est.music : 0),
-      // The designer's own price, plus the rebuild a design brief causes at render (a code-built scene included).
+      // The designer's own price. Both types' designers write the scene's code (custom_html), which render mounts as
+      // it is: no scene rebuild follows (priced anyway, by what the change leaves to rebuild).
       design: (a, post, plan) => {
         const r = post.recipe as VideoRecipe;
         const scene = sceneOf(r, a.target?.element ?? a.target?.path);
         if (!scene) throw new Error('design needs a scene (target.element)');
-        return est.design(scene.id, r) + priced(r, (c) => (applyAt(c, `scenes/${scene.id}/design_brief`, a.brief ?? 'a design brief', rules) ? null : c), plan);
+        return est.design(scene.id, r) + priced(r, (c) => (applyAt(c, `scenes/${scene.id}/custom_html`, 'designed code', rules) ? null : c), plan);
       },
       find: () => est.find,
       generate: (a) => est.generate[a.kind] ?? est.generate.image,
@@ -788,16 +802,22 @@ export function videoAdapter(spec: VideoSpec): TypeAdapter<VideoRecipe> {
   return adapter;
 }
 
-/** A video kit: the shared toolbox over the video adapter. */
-export const createVideoKit = (spec: VideoSpec): RevisionKit => createKit(videoAdapter(spec));
+/** A video kit: the shared toolbox over the video adapter, with edit_html on its scene modules when the type gives them. */
+export function createVideoKit(spec: VideoSpec): RevisionKit {
+  const adapter = videoAdapter(spec);
+  const kit = createKit(adapter);
+  if (!spec.html) return kit;
+  const { designer, designSystem, designUsd, ...where } = spec.html;
+  return withHtml(kit, sceneModuleStore({ ...where, adapter, rules: spec.rules, folderGoneNote: spec.folderGoneNote }), designer, designSystem, designUsd);
+}
 
 /** A drawn type's own reason for `find` and `generate`. */
 export const drawnNote = (label: string) => `${label} are drawn: there are no photos or clips to find or make; use design for a scene's picture`;
 
 /** The tools a video kit has, declared before it is built (lazyKit; tests/revisions-coverage.test.ts checks the built kit). */
 export function videoShape(label: string, rules: Pick<VideoRules, 'media'>): LazyShape {
-  // edit_html comes with a kit's HTML store (withHtml); the video kits don't have one yet.
-  const tools = KIT_TOOLS.filter((t) => t !== 'edit_html');
+  // edit_html edits a scene's module (html-store.ts).
+  const tools = [...KIT_TOOLS];
   if (rules.media) return { tools };
   return { tools: tools.filter((t) => t !== 'find' && t !== 'generate'), notFor: { find: drawnNote(label), generate: drawnNote(label) } };
 }

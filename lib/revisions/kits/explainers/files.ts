@@ -49,6 +49,8 @@ export type Sidecar = {
   unvoiced: string[];
   stale: string[];
   custom: Record<string, string>;
+  /** Scenes whose custom code was hand-edited (edit_html): it is their master copy. */
+  hand?: string[];
   briefs?: Record<string, string>;
   pauses: Record<string, number>;
   speeds: Record<string, number>;
@@ -283,6 +285,7 @@ export function readFolder(projectDir: string | null, storedStoryboard: string |
       style: '',
       media: [],
       custom_html: side.custom[id] ?? null,
+      ...(side.hand?.includes(id) && side.custom[id] ? { hand_edited: true } : {}),
       design_brief: side.briefs?.[id] ?? null,
       stale: side.stale.includes(id),
     };
@@ -492,11 +495,13 @@ export function writeFolder(projectDir: string, next: VideoRecipe, prev: VideoRe
 export function sidecarOf(r: VideoRecipe): Sidecar {
   const lines = r.scenes.flatMap((s) => s.lines);
   const map = <T>(pick: (s: Scene) => T | null | undefined) => Object.fromEntries(r.scenes.flatMap((s) => (pick(s) != null && pick(s) !== '' ? [[s.id, pick(s) as T]] : [])));
+  const hand = r.scenes.filter((s) => s.hand_edited && s.custom_html).map((s) => s.id);
   return {
     beats: Object.fromEntries(r.scenes.map((s) => [s.id, s.beat])),
     unvoiced: lines.filter((l) => !l.voiced).map((l) => l.id),
     stale: r.scenes.filter((s) => s.stale).map((s) => s.id),
     custom: map((s) => s.custom_html),
+    ...(hand.length ? { hand } : {}),
     briefs: map((s) => s.design_brief),
     pauses: Object.fromEntries(lines.filter((l) => l.pause_ms).map((l) => [l.id, l.pause_ms])),
     speeds: Object.fromEntries(lines.filter((l) => l.speed != null).map((l) => [l.id, l.speed as number])),
@@ -823,6 +828,8 @@ export async function runSteps(
     for (const id of plan.scenes) {
       const s = recipe.scenes.find((x) => x.id === id);
       if (!s) continue;
+      // The scene's own code (designed, or hand-edited with edit_html) is mounted as it is: never the paid rebuild,
+      // which would write over it.
       if (s.custom_html) {
         writeIfChanged(path.join(projectDir, 'assets', 'frames', `${s.id}.js`), s.custom_html);
         node(`mount ${s.id}`, [kit('mount.mjs'), s.id]);

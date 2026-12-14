@@ -16,8 +16,8 @@ import { briefOf, partOf } from './common';
 
 /** What a kit's designer gets for a brief: its design system, the brief, the current HTML (left out when fresh), its placeholders. */
 export type HtmlDesignInput = { designSystem: string; brief: string; current?: string; placeholders: string[]; language: 'html' | 'scene-module' };
-/** The kit's designer (built on its own design call, e.g. designSlide). Spends through `m`. */
-export type HtmlDesigner = (input: HtmlDesignInput, m: Metered) => Promise<{ html: string }>;
+/** The kit's designer (built on its own design call, e.g. designSlide). Spends through `m`; `ctx` is the post's (which job, which model). */
+export type HtmlDesigner = (input: HtmlDesignInput, m: Metered, ctx: KitCtx) => Promise<{ html: string }>;
 
 /** A kit's design system: fixed, or read from the post (a Wild Card look, a pillar's look note). */
 export type DesignSystemOf = string | ((post: LoadedPost) => string);
@@ -52,11 +52,62 @@ export function htmlProblems(next: string, cur: { html: string; placeholders: re
   // Links already in the current HTML stay allowed; anything new from outside is refused.
   const had = cur.html.match(/https?:\/\/[^\s"')<>]+/gi) ?? [];
   let out = designProblems(next, had);
-  // A scene module is code: its own script and handlers are what it is made of.
-  if (cur.language === 'scene-module') out = out.filter((p) => p !== 'it has a script' && p !== 'it has an event handler');
+  // A scene module is code: its own script and handlers are what it is made of, and a tag name inside one of its
+  // strings loads nothing. What it may not do is reach outside its folder (moduleProblems).
+  if (cur.language === 'scene-module') out = [...out.filter((p) => p !== 'it has a script' && p !== 'it has an event handler' && p !== 'it loads an outside page or file'), ...moduleProblems(next)];
   for (const p of cur.placeholders) if (!next.includes(p)) out.push(`it drops the placeholder ${p} (keep every placeholder: they are the element's media)`);
   for (const p of new Set(next.match(/\{\{[a-z_][a-z0-9_]*\}\}/gi) ?? [])) if (!cur.placeholders.includes(p)) out.push(`it uses an unknown placeholder ${p}`);
   return out;
+}
+
+/** A scene module's string literals (quoted and the fixed parts of template literals), comments left out. */
+function moduleStrings(code: string): string[] {
+  const out: string[] = [];
+  const re = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|\$\{[^}]*\}|[^`\\])*)`/g;
+  for (const m of code.matchAll(re)) {
+    const body = m[1] ?? m[2] ?? m[3];
+    if (body != null) out.push(m[3] != null ? body.replace(/\$\{[^}]*\}/g, ' ') : body);
+  }
+  return out;
+}
+
+/** What a scene module may not do: load code or data from anywhere but its own folder, or run code from text. */
+export function moduleProblems(code: string): string[] {
+  const out: string[] = [];
+  // Static imports from the folder only (./ or ../: the kit and its custom pieces); strings and comments don't count.
+  const bare = code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ');
+  for (const m of bare.matchAll(/\b(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s*['"]([^'"]+)['"]/g)) {
+    const spec = m[1] ?? m[2] ?? '';
+    if (!/^\.\.?\//.test(spec)) out.push(`it imports from outside its folder (${spec})`);
+  }
+  const code0 = bare.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, "''");
+  if (/(?<![.\w$])import\s*\(/.test(code0)) out.push('it imports code while it runs');
+  if (/(?<![.\w$])(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\b(?!\s*:)|\bnew\s+Worker\b/.test(code0)) out.push('it uses the network');
+  if (/(?<![.\w$])eval\s*\(|\bnew\s+Function\b|(?<![.\w$])Function\s*\(/.test(code0)) out.push('it runs code from text');
+  return [...new Set(out)];
+}
+
+/**
+ * The words a scene module shows: its strings, without markup, interpolations, file paths or code values (colours,
+ * sizes, point lists, transforms, single lowercase keywords). A code change that keeps its words is not a change of fact.
+ */
+export function moduleText(code: string): string {
+  const keep = (s: string) => {
+    const t = s.trim();
+    if (!t) return false;
+    if (/^\.{0,2}\//.test(t)) return false; // a path
+    if (/^#[0-9a-f]{3,8}$/i.test(t)) return false; // a colour
+    if (/^[a-z-]+\(.*\)$/i.test(t)) return false; // rgb(…), translate(…), url(…)
+    if (/^[a-z][a-z0-9_-]*$/.test(t)) return false; // a keyword or an id
+    if (/^-?[\d.]+(?:px|em|rem|deg|ms|s)$/.test(t) || /^-?[\d.]+%?(?:[\s,]+-?[\d.]+%?)+$/.test(t)) return false; // a size or a list of points (a lone number or percent is kept)
+    return /[\p{L}\p{N}]/u.test(t);
+  };
+  return moduleStrings(code)
+    .map((s) => htmlText(s.replace(/\\n/g, ' ')))
+    .flatMap((s) => (keep(s) ? [s] : []))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSystem: DesignSystemOf, designUsd: number): ToolImpl<ArgsOf<'edit_html'>> {
@@ -75,17 +126,20 @@ export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSys
       if (!editable.includes(element)) return notFound(`${element} has no HTML to edit. edit_html works on: ${editable.join(', ') || 'nothing on this post'}.`);
 
       const cur = await store.htmlOf(ctx, element);
+      // Not readable (a video's working folder is gone): a failed step the agent works around.
+      if ('ok' in cur) return cur;
       const m = metered(ctx.meter);
       let next = given;
       if (!next) {
         const system = typeof designSystem === 'function' ? designSystem(ctx.post) : designSystem;
         const input: HtmlDesignInput = { designSystem: system, brief, ...(a.fresh ? {} : { current: cur.html }), placeholders: [...cur.placeholders], language: cur.language };
-        const made = await paid(m, 'the designer', () => designer(input, m));
+        const made = await paid(m, 'the designer', () => designer(input, m, ctx));
         if (isResult(made)) return withSpent(made, m.spent);
         next = typeof made.html === 'string' ? made.html.trim() : '';
         if (!next) return failed('the designer returned nothing, so the element was not changed', m.spent);
       }
 
+      const textOf = store.textOf ?? htmlText;
       const problems = htmlProblems(next, cur);
       if (problems.length) return bad(`The HTML was refused: ${problems.join('; ')}. Nothing was saved.`, m.spent);
       const saved = await store.save(ctx, element, next);
@@ -95,7 +149,7 @@ export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSys
         ...saved,
         spentUsd: Math.max(saved.spentUsd ?? 0, m.spent),
         setAside: dedupeAside([{ rule: "the template's fixed design", where: label }, ...(saved.setAside ?? [])]),
-        ...(saved.factsChanged || htmlText(cur.html) !== htmlText(next) ? { factsChanged: true } : {}),
+        ...(saved.factsChanged || textOf(cur.html) !== textOf(next) ? { factsChanged: true } : {}),
       };
     },
   };

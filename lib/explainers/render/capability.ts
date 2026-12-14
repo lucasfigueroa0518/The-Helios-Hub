@@ -18,7 +18,9 @@ const note: CapabilityNote = {
     'cannot be photographed.',
   weakAt:
     'Draws no real people, photos or screenshots itself (those come from the photo and screenshot ' +
-    'tools). Every frame is written by a Claude agent, so each costs agent time. In a Wild Card ' +
+    'tools). Every frame is first written by a Claude agent, so each costs agent time; in a ' +
+    'revision a frame\'s module can then be edited directly (edit_html: by hand, free, or by one ' +
+    'scene-designer call) and is mounted as it is, with no agent rebuild. In a Wild Card ' +
     'post it draws only critter scenes, one still per frame; its glass, Soft 3D, diagrams and motion ' +
     'are made only in reels.',
   adaptable:
@@ -31,8 +33,11 @@ const note: CapabilityNote = {
   reuse:
     'Not a one-call tool yet: a Claude agent writes the frame from the kit and its reference ' +
     '(explainers/world-kit/KIT-REFERENCE.md), then it is rendered. Only the Explainers job does ' +
-    'this today; the Explainer reel itself is never a Wild Card output.',
-  updated: '2026-12-07',
+    'this today; the Explainer reel itself is never a Wild Card output. Revisions (Explainers and ' +
+    'AI Drama) edit one frame\'s module, assets/frames/<id>.js, through edit_html; a hand-edited ' +
+    'frame is mounted from its code and never rebuilt, and Explainers\' design now writes the ' +
+    'module the same way instead of queueing the paid scene rebuild.',
+  updated: '2026-12-13',
 };
 
 export default note;

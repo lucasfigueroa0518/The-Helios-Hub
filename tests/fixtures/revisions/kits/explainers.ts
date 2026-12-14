@@ -79,7 +79,10 @@ export const OLD_VIDEO = `jobs/${JOB}/video.mp4`;
 
 /** Test hooks on the stub voice: run something while it records, or make it fail. */
 export type VoiceHooks = { during?: () => Promise<void>; fail?: (projectDir: string) => void };
-export type Fx = { swaps: string[]; kit: RevisionKit; db: ExplainersDb; q: Query; pg: PGlite; root: string; jobsRoot: string; dir: string; storage: string; calls: string[]; voiced: number[][]; rebuilt: string[]; hooks: VoiceHooks };
+/** The stub scene designer: what it was asked, and what it answers (a module drawing the brief). */
+export type Designed = { asks: { brief: string; current?: string }[]; code?: (brief: string) => string };
+export const designedModule = (brief: string) => `import { ground } from '../kit/core.js';\nexport default { ground: 'paper', draw: (t) => \`<svg><text x="10">${brief}</text></svg>\` };\n`;
+export type Fx = { designed: Designed; swaps: string[]; kit: RevisionKit; db: ExplainersDb; q: Query; pg: PGlite; root: string; jobsRoot: string; dir: string; storage: string; calls: string[]; voiced: number[][]; rebuilt: string[]; hooks: VoiceHooks };
 
 export async function fixture(o: { folder?: boolean; perReelCapUsd?: number; spendUsd?: number; unscheduleJob?: ExplainersKitDeps['unscheduleJob'] } = {}): Promise<Fx> {
   const { pg } = await openKitDb();
@@ -117,6 +120,7 @@ export async function fixture(o: { folder?: boolean; perReelCapUsd?: number; spe
   const rebuilt: string[] = [];
   const hooks: VoiceHooks = {};
   const swaps: string[] = [];
+  const designed: Designed = { asks: [] };
   const exec: Exec = (program, args, cwd) => {
     calls.push(`${program} ${args.map((a) => path.basename(a)).join(' ')}`);
     if (program === 'node' && args.includes('--missing-only')) {
@@ -162,6 +166,10 @@ export async function fixture(o: { folder?: boolean; perReelCapUsd?: number; spe
         return () => `r${++n}`;
       })(),
     },
+    async designModule({ brief, current }) {
+      designed.asks.push({ brief, ...(current ? { current } : {}) });
+      return { code: (designed.code ?? designedModule)(brief), usd: 0.12 };
+    },
     async write({ brief }) {
       return { patch: [{ path: 'scenes/02-gap/lines/v-02-gap/text', value: `How do you hear a letter came? (${brief.length})` }], usd: 0.01 };
     },
@@ -185,7 +193,7 @@ export async function fixture(o: { folder?: boolean; perReelCapUsd?: number; spe
     ...(o.perReelCapUsd != null ? { perReelCapUsd: async () => o.perReelCapUsd! } : {}),
     now: () => new Date('2026-12-10T12:00:00Z'),
   };
-  return { swaps, kit: createExplainersKit(deps), db, q, pg, root, jobsRoot, dir, storage, calls, voiced, rebuilt, hooks };
+  return { designed, swaps, kit: createExplainersKit(deps), db, q, pg, root, jobsRoot, dir, storage, calls, voiced, rebuilt, hooks };
 }
 
 // ── The all-types battery's harness ────────────────────────────────────────────────────────────────────────────

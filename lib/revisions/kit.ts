@@ -194,8 +194,13 @@ export type HtmlStore = {
    * adapterElementOf, else viewElementOf (toolbox/tools/edit_html.ts).
    */
   elementOf(post: LoadedPost, target: Target | undefined, tool: KitToolName): string | null;
-  /** Current HTML (or scene module source for Explainers/Drama); media as the store's placeholders. */
-  htmlOf(ctx: KitCtx, element: string): Promise<{ html: string; placeholders: string[]; language: 'html' | 'scene-module' }>;
+  /**
+   * Current HTML (or scene module source for Explainers/Drama); media as the store's placeholders. A failed result
+   * when it can't be read (a video's working folder is gone): edit_html returns it as is, a miss, never a crash.
+   */
+  htmlOf(ctx: KitCtx, element: string): Promise<{ html: string; placeholders: string[]; language: 'html' | 'scene-module' } | Extract<ToolResult, { ok: false }>>;
+  /** The words a reader sees in this store's HTML, for whether an edit changed them (absent: htmlText). A scene module's are its strings. */
+  textOf?(html: string): string;
   /** Stores it, marks the element hand-edited, returns the touched element (what: 'look'). */
   save(ctx: KitCtx, element: string, html: string): Promise<ToolResult>;
   handEdited(post: LoadedPost): Set<string>;

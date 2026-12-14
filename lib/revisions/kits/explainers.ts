@@ -12,7 +12,10 @@
  *   write                                 the type's script writer (the job's orchestrator model) for new words.
  *   voice                                 HeyGen TTS for the changed lines only (audio.mjs --missing-only).
  *   score (a new track / sound)           the HeyGen music search (placeMusic) and the local sound library.
- *   design                                a brief for the frame worker (the Targeted Revisions scene rebuild).
+ *   design                                the scene designer writes the frame's module (custom_html), mounted as it is
+ *                                         at render: never the paid scene rebuild.
+ *   edit_html                             the frame's module itself (kits/explainers/html-store.ts), by hand or by the
+ *                                         scene designer; a hand-edited frame is mounted from its code, never rebuilt.
  *   swap_item                             a new render of another pool topic for the same slot.
  *   render                                the build's own steps after a change (G3): voice → sync-durations → pace →
  *                                         rebuilt frames → music → sound → captions → mix → assemble → render, the
@@ -28,6 +31,8 @@ import { DEFAULT_SETTINGS } from '@/lib/explainers/settings';
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 
 import type { BrowsePool, CheckResult, RevisionKit, SetAside, Snapshot, Target } from '../kit';
+import type { HtmlDesignInput } from '../toolbox';
+import { readSceneModule } from './explainers/html-store';
 
 import { clone, lazyKit, type LazyKit } from '../toolbox';
 import { createVideoKit, videoShape, type StoredPost, type VideoSpec } from './explainers/video-kit';
@@ -118,6 +123,11 @@ export type ExplainersKitDeps = {
   jobsRoot(): string;
   /** The steps' commands, the scene rebuild, the render and the store (kits/explainers/files.ts). */
   steps: Omit<PipelineDeps, 'redoScene'> & { redoScene(input: { job: JobInfo; projectDir: string; frameId: string; frameNumber: number; note: string }, spend: (usd: number) => void): Promise<{ ok: boolean; error?: string }> };
+  /**
+   * The scene designer: a frame's whole module from a brief (and the module as it is, unless fresh). One model call
+   * (kits/explainers/module-designer-live.ts); `code` is '' when none came back.
+   */
+  designModule(input: HtmlDesignInput & { job: JobInfo }): Promise<{ code: string; usd: number }>;
   /** The script writer: new words for the target (field values), from the job's own model. */
   write(input: { job: JobInfo; recipe: VideoRecipe; target: Target; brief: string }): Promise<{ patch: { path: string; value: unknown }[]; usd: number; note?: string }>;
   /** Record these frames' lines (audio.mjs --missing-only) with the recipe's voice. */
@@ -135,8 +145,19 @@ export type ExplainersKitDeps = {
   now?: () => Date;
 };
 
-/** Estimates (USD). The voice is HeyGen's per-line price as the cost page carries it; HeyGen reports none per call. */
-export const EXPLAINERS_ESTIMATES = { voicePerLine: VOICE_USD_PER_LINE, write: 0.08, music: 0, design: 0, sceneShareOfCap: EXPLAINERS_SCENE_REDO_SHARE };
+/**
+ * Estimates (USD). The voice is HeyGen's per-line price as the cost page carries it; HeyGen reports none per call.
+ * `design`: one scene designer call writing a whole module (about 20k tokens in and out); render mounts it for free.
+ */
+export const EXPLAINERS_ESTIMATES = { voicePerLine: VOICE_USD_PER_LINE, write: 0.08, music: 0, design: 0.25, sceneShareOfCap: EXPLAINERS_SCENE_REDO_SHARE };
+
+/** What the scene designer follows: the type's design guide and the module's shape (html-store.ts SCENE_MODULE_CONTRACT). */
+export const EXPLAINERS_MODULE_DESIGN = [
+  'EXPLAINERS DESIGN SYSTEM',
+  'Frames follow the faceless-explainer visual system: a world look (a scene that lives and moves) or a mechanism look (the idea’s parts, labelled, working), in the brand palette and type, nothing decorative that does not teach.',
+  'Motion and camera land on spoken words; one idea is on screen at a time; on-screen words are few and name what the voice names.',
+  'Captions sit in their keep-out band (y 250–570): nothing important is drawn there. Draw with the kit (../kit/core.js and its neighbours) the way the module already does.',
+].join('\n');
 
 /**
  * What a new Explainer production costs (M2), at its real cost (Tommy, 2026-12-13: "Always the real cost"): what
@@ -282,9 +303,15 @@ export function createExplainersKit(deps: ExplainersKitDeps): RevisionKit {
         return { track: out.track, mood: out.mood, spentUsd: out.usd };
       },
       sfx: (_ctx, recipe, want) => deps.sfx({ projectDir: dirFor(recipe.job_id), ...want }),
-      async design(_ctx, _recipe, _sceneId, brief) {
-        // The frame worker builds it at render, in the design system, from the brief (the scene rebuild's cost).
-        return { html: null, brief, spentUsd: 0 };
+      async design(ctx, recipe, sceneId, brief) {
+        // The scene designer writes the frame's module now; render mounts it, so no paid scene rebuild follows.
+        const j = jobs.get(recipe.job_id) ?? (await job(ctx.refs));
+        if (!j) throw new Error('the job is gone');
+        const s = recipe.scenes.find((x) => x.id === sceneId);
+        const current = s?.custom_html ?? readSceneModule(dirFor(j.id), sceneId) ?? undefined;
+        const out = await deps.designModule({ job: j, designSystem: EXPLAINERS_MODULE_DESIGN, brief, ...(current ? { current } : {}), placeholders: [], language: 'scene-module' });
+        if (!out.code.trim()) return { html: null, brief, spentUsd: out.usd, refused: 'the scene designer returned no code, so the frame was not changed' };
+        return { html: out.code, brief, spentUsd: out.usd };
       },
       async swap(ctx, recipe, want) {
         const j = jobs.get(recipe.job_id) ?? (await job(ctx.refs));
@@ -345,7 +372,7 @@ export function createExplainersKit(deps: ExplainersKitDeps): RevisionKit {
       voicePerLine: EXPLAINERS_ESTIMATES.voicePerLine,
       write: EXPLAINERS_ESTIMATES.write,
       music: EXPLAINERS_ESTIMATES.music,
-      // The frame worker builds a designed scene at render: its cost is the scene rebuild, added by `sceneUsd`.
+      // The scene designer's call; render mounts the module it writes, so no rebuild is added.
       design: () => EXPLAINERS_ESTIMATES.design,
       find: 0,
       generate: { image: 0, clip: 0 },
@@ -358,6 +385,25 @@ export function createExplainersKit(deps: ExplainersKitDeps): RevisionKit {
       sceneUsd: (recipe) => {
         const j = jobs.get(recipe.job_id);
         return explainersSceneUsd(j?.spend_cap_usd, j?.production_usd ?? j?.spend_usd, recipe.scenes.length);
+      },
+    },
+
+    // edit_html: a frame's module, assets/frames/<frame id>.js; its custom code is always a whole module.
+    html: {
+      dirOf: (_ctx, recipe) => {
+        const dir = dirFor(recipe.job_id);
+        return hasFolder(dir) ? dir : null;
+      },
+      moduleIdOf: (_dir, scene) => scene.id,
+      customIsModule: () => true,
+      designSystem: EXPLAINERS_MODULE_DESIGN,
+      designUsd: EXPLAINERS_ESTIMATES.design,
+      designer: async (input, m, ctx) => {
+        const j = await job(ctx.refs);
+        if (!j) throw new Error('the job is gone');
+        const out = await deps.designModule({ ...input, job: j });
+        m.spend(out.usd);
+        return { html: out.code };
       },
     },
   };

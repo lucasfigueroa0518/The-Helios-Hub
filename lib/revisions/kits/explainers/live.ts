@@ -137,6 +137,15 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
       newId: () => randomUUID().slice(0, 8),
     },
 
+    // The scene designer: the job's frame worker model writes the frame's whole module (uncached, one call).
+    async designModule({ job, ...input }) {
+      const { rows } = await (await db()).query<{ model: string | null }>('SELECT frame_worker_model AS model FROM explainers.jobs WHERE id = $1', [job.id]);
+      const model = rows[0]?.model;
+      if (!model) throw new Error('the job has no frame worker model');
+      const { designSceneModule } = await import('./module-designer-live');
+      return designSceneModule(model, input);
+    },
+
     async write({ job, recipe, target, brief }) {
       const [{ newAnthropic }, { priceAnthropicUsage, usageBucketsFromMessage }] = await Promise.all([
         import('@/lib/anthropic-client'),
