@@ -100,11 +100,7 @@ export async function commentsForPost(query: Query, permalink: string): Promise<
   return rows.map(toRow);
 }
 
-/** Replies waiting for a tap, per post permalink. */
-export async function waitingByPermalink(query: Query): Promise<Record<string, number>> {
-  const { rows } = await query(`SELECT permalink, count(*)::int AS n FROM comments.comments WHERE state = 'waiting' AND permalink IS NOT NULL GROUP BY permalink`);
-  return Object.fromEntries(rows.map((r) => [String(r.permalink), Number(r.n)]));
-}
+export { waitingByPermalink } from './reads';
 
 export type TapResult = { ok: true; row: CommentRow } | { ok: false; error: string };
 

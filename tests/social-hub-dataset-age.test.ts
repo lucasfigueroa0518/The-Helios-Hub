@@ -33,7 +33,7 @@ test('a dataset is as old as its oldest part', () => {
 test('the cache checks the age: both cache keys moved past their unstamped versions, and old hits are read again', () => {
   const src = readFileSync(path.join(process.cwd(), 'lib/social-hub/views/cached-dataset.ts'), 'utf8');
   assert.match(src, /'social-hub-vertical', vertical, deployment, 'v2'/);
-  assert.match(src, /'social-hub-dataset', deployment, 'v6-stamped'/);
+  assert.match(src, /'social-hub-dataset', deployment, 'v8-off-hub'/);
   assert.match(src, /if \(tooOldToServe\(hit\.at\)\) \{[\s\S]*?freshDataset\(\)/);
   assert.match(src, /if \(!tooOldToServe\(hit\.at\)\) \{[\s\S]*?readOne\(liveHubQuery, vertical\)/);
 });
