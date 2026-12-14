@@ -1248,7 +1248,7 @@ export function createLastFewDaysKit(deps: LfdKitDeps): LazyKit {
       elementOfSlide,
       open: (p) => /^stories\/\d+\/photo(\/|$)/.test(p),
     });
-    return withHtml(createKit(adapter), store, slideDesigner(deps.design, 'Last Few Days'), LFD_GUIDE.design, DESIGN_USD);
+    return withHtml(createKit(adapter), store, slideDesigner(deps.design, 'Last Few Days', store), LFD_GUIDE.design, DESIGN_USD);
   });
 }
 

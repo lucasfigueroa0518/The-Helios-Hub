@@ -336,7 +336,10 @@ test('clearing custom_html clears hand-edited; the photo stays open', async () =
   const store = kit.html!;
   assert.equal(store.stillOpen('slides/s2/headline', 'x'), false);
   assert.equal(store.stillOpen('slides/s2/photo', photo(7)), true);
+  assert.equal(store.stillOpen('slides/s2/photo_url', 'https://x.test/p.jpg'), true);
   assert.equal(store.stillOpen('slides/s2/custom_html', ''), true);
+  assert.equal(store.stillOpen('slides/s2/custom_html', null), true);
+  assert.equal(store.stillOpen('slides/s2/custom_html', '<div>x</div>'), false, 'new HTML goes through edit_html');
   assert.equal(store.stillOpen('caption/text', 'x'), true);
   okRes(await kit.tools.set!.run(await ctxFor(kit, q), { path: 'slides/s2/custom_html', value: '' }));
   const slide = (await recipe(kit, q)).slides[1]!;
@@ -352,4 +355,11 @@ test('undo gives back the template, with nothing hand-edited', async () => {
   okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 's2' }, html: '<div><img src="{{photo}}"><img src="{{logo}}"></div>' }));
   await kit.restore(q, REFS, snap);
   assert.deepEqual([...kit.html!.handEdited((await kit.load(q, REFS))!)], []);
+});
+
+test('a fresh brief gives the designer the slide\'s words', async () => {
+  const q = await seed();
+  const { kit, calls } = setup({ design: { html: '<div><img src="{{photo}}"><img src="{{logo}}"></div>', css: '', note: '' } });
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 's2' }, brief: 'bolder look', fresh: true }));
+  assert.ok(calls.prompts.at(-1)!.includes('Sort your inbox with tool 1'), 'the slide\'s own words reach the designer');
 });

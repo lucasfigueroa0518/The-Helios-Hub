@@ -568,12 +568,15 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
     key: 'customHtml',
     elementOfSlide: (r, n) => r.render.slides[n - 1]!.revId!,
     placeholders: { poster: (post, i) => (post as { slides: AeSlideRow[] }).slides[i]?.aiEvents && ((post as { slides: AeSlideRow[] }).slides[i]!.aiEvents as { pick?: { image?: string } }).pick?.image || null },
-    // The poster, the alt text and custom_html (any value; emptying it clears the hand-edited mark) stay open.
-    open: (p) => /^slides\/[^/]+\/(custom_html|alt_text|image)$/.test(p),
+    // The poster and the alt text stay open; custom_html only to clear it (null hands the slide back to the template); new HTML goes through edit_html.
+    open: (p, v) => /^slides\/[^/]+\/(alt_text|image)$/.test(p) || (/^slides\/[^/]+\/custom_html$/.test(p) && (v === null || v === '')),
   });
   const designer: HtmlDesigner = async (input, m) => {
     const client = meteredClient(await deps.claude(), m, deps.price);
-    const context = JSON.stringify({ images: Object.fromEntries(input.placeholders.map((p) => [p, 'the event poster (show it whole)'])) }, null, 2);
+    const around = store.slideContext(input.ctx.post, input.element);
+    const slide = around?.slide as (AeSlideRow & { aiEvents?: Record<string, unknown> }) | undefined;
+    const content = slide?.aiEvents ? Object.fromEntries(Object.entries(slide.aiEvents).filter(([k]) => k !== 'look')) : {};
+    const context = JSON.stringify({ look: (input.ctx.post.recipe as AeRecipe).look, slide: content, images: Object.fromEntries(input.placeholders.map((p) => [p, 'the event poster (show it whole)'])) }, null, 2);
     const brief = input.current ? `Change the slide's current HTML as asked, keeping everything else: ${input.brief}` : input.brief;
     const made = await designSlide(client, { designSystem: input.designSystem, slideContext: context, brief, ...(input.current ? { current: input.current } : {}) }, input.placeholders);
     if (!made.ok) throw new Error(made.reason);

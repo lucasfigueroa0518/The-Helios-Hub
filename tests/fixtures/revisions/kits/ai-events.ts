@@ -65,7 +65,7 @@ export async function insertPost(pg: PGlite): Promise<Query> {
 }
 
 export function setup(o: { design?: unknown; unschedule?: AiEventsKitDeps['unschedule']; listing?: Map<string, PickedEvent> } = {}) {
-  const calls = { renders: [] as string[], custom: [] as string[], claude: 0, routes: [] as Array<{ what: string; query?: string }>, made: [] as string[] };
+  const calls = { renders: [] as string[], custom: [] as string[], claude: 0, prompts: [] as string[], routes: [] as Array<{ what: string; query?: string }>, made: [] as string[] };
   const deps: AiEventsKitDeps = {
     photoRoute: async (i) => (calls.routes.push({ what: i.what, ...(i.query ? { query: i.query } : {}) }), { url: 'https://found.test/new.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const }),
     makeImage: async (i, m) => (m.spend(0.07), calls.made.push(i.brief), { url: 'https://signed.test/made.png', credit: 'AI-generated image', model: 'stub' }),
@@ -78,8 +78,9 @@ export function setup(o: { design?: unknown; unschedule?: AiEventsKitDeps['unsch
       return e ? { event: e, text: listingText(e) } : null;
     },
     recentLooks: async () => ['glass', 'orb'],
-    claude: async () => async () => {
+    claude: async () => async (params) => {
       calls.claude += 1;
+      calls.prompts.push(JSON.stringify(params.messages));
       return {
         id: 'm',
         type: 'message',

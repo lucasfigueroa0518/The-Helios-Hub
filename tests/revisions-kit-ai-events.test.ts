@@ -413,7 +413,8 @@ test('clearing custom_html clears hand-edited; the poster and alt text stay open
   okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: id }, html: '<div><img src="{{poster}}"></div>' }));
   const store = kit.html!;
   assert.equal(store.stillOpen(`slides/${id}/title`, 'x'), false);
-  assert.equal(store.stillOpen(`slides/${id}/custom_html`, '<div>x</div>'), true);
+  assert.equal(store.stillOpen(`slides/${id}/custom_html`, '<div>x</div>'), false, 'new HTML goes through edit_html');
+  assert.equal(store.stillOpen(`slides/${id}/custom_html`, null), true);
   assert.equal(store.stillOpen(`slides/${id}/image`, 'https://images.test/x.jpg'), true);
   assert.equal(store.stillOpen(`slides/${id}/alt_text`, 'x'), true);
   assert.equal(store.stillOpen('caption/text', 'x'), true);
@@ -432,4 +433,13 @@ test('undo gives back the template, with nothing hand-edited', async () => {
   okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: id }, html: '<div><img src="{{poster}}"></div>' }));
   await kit.restore(q, REFS, snap);
   assert.deepEqual([...kit.html!.handEdited((await kit.load(q, REFS))!)], []);
+});
+
+test('a fresh brief gives the designer the slide\'s words and event', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const r = await recipe(kit, q);
+  const id = rankId(r, 2);
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: id }, brief: 'bolder look', fresh: true }));
+  assert.ok(calls.prompts.at(-1)!.includes('Miami AI Builders Night'), 'the slide\'s own event reaches the designer');
 });

@@ -3,6 +3,9 @@
  * wild_card). Offline: Lucas's makers are a fake engine with canned results (each charges a fixed amount to its
  * tally), frame storage and downloads are stubs. One small two-frame carousel.
  */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -354,15 +357,27 @@ test('a remake of another frame keeps a hand-edited frame, and undo gives back t
   assert.deepEqual([...kit.html!.handEdited((await kit.load(q, REFS))!)], []);
 });
 
-test('find on a hand-edited frame is refused: its picture is in its HTML', async () => {
+test('find on a hand-edited frame swaps the picture\'s file inside its HTML and draws it without the composer', async () => {
   const { q } = await seed();
+  const old = path.join(mkdtempSync(path.join(tmpdir(), 'wc-asset-')), 'photo.jpg');
+  writeFileSync(old, 'old picture');
   const post = makePost();
-  post.assets = [{ element: 'photo', tool: 'photo bank', status: 'ready', file: null, width: 10, height: 10, note: '', frame: 2, source: 'x', costUsd: 0 }] as never;
+  post.assets = [{ element: 'photo', tool: 'photo bank', status: 'ready', file: old, width: 10, height: 10, note: '', frame: 2, source: 'x', costUsd: 0 }] as never;
   post.charter.frames.frames[1]!.elements.push({ name: 'photo', kind: 'picture', tags: [], what: 'a photo', text: '', says: '', room: '' } as never);
   await q(`UPDATE wild_card.posts SET post = $2::jsonb WHERE id = $1::uuid`, [POST, JSON.stringify(post)]);
-  const { kit } = setup();
-  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'frame-2' }, html: HAND }));
-  const res = await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 'frame-2' }, url: 'https://x.test/p.jpg' });
-  assert.equal(res.ok, false);
-  assert.match(!res.ok ? res.note : '', /hand-edited/);
+  const { kit, fx } = setup();
+  const html = `<div data-el="photo"><img src="${old}"></div><p data-el="punch">Tools &amp; taste win</p>`;
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'frame-2' }, html }));
+  fx.calls.drawn.length = 0;
+  const r = okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 'frame-2' }, url: 'https://x.test/p.jpg' }));
+  assert.deepEqual(r.touched, [{ element: 'frame-2', what: 'look' }]);
+  assert.equal(fx.calls.composer.length, 0, 'the composer did not run');
+  assert.deepEqual(fx.calls.drawn, [[2]]);
+  const s = await stored(q);
+  const f = s.post.composed.frames[1]!;
+  const fresh = s.post.assets.find((a) => a.element === 'photo')!.file!;
+  assert.notEqual(fresh, old);
+  assert.equal(f.handEdited, true);
+  assert.ok(f.html.includes(fresh) && !f.html.includes(old), f.html);
+  assert.match(f.html, /Tools &amp; taste win/);
 });

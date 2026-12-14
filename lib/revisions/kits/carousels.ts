@@ -948,7 +948,7 @@ export function createCarouselsKit(deps: CarouselsKitDeps): LazyKit {
       slideHtml: async (post, i) => (await import('@/lib/social/render/fit-check')).oneSlideHtml(post, i),
       key: CUSTOM_DESIGN_KEY,
     });
-    return withHtml(createKit(adapter), store, slideDesigner(deps.design, 'Helios carousel'), CAROUSELS_GUIDE.design, CALL_USD);
+    return withHtml(createKit(adapter), store, slideDesigner(deps.design, 'Helios carousel', store), CAROUSELS_GUIDE.design, CALL_USD);
   });
 }
 

@@ -352,6 +352,33 @@ test('a brief goes to the kit\'s design call with the current HTML', async () =>
   assert.match((seen[0]!.slide as { currentHtml: string }).currentHtml, /The money goes to data centers/);
 });
 
+test('a fresh brief gets the slide\'s own fields and its neighbours', async () => {
+  const { q, id } = await seed();
+  const { deps } = stubs();
+  const seen: Array<{ slide: Record<string, unknown>; neighbours: unknown[] }> = [];
+  const kit = createCarouselsKit({ ...deps, design: async (input, m) => (seen.push({ slide: input.slide as Record<string, unknown>, neighbours: input.neighbours }), m.spend(0.04), { html: '<div>New</div>' }) });
+  await htmlKit(kit);
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, brief: 'redo it', fresh: true }));
+  assert.ok(!('currentHtml' in seen[0]!.slide));
+  assert.equal(seen[0]!.slide.photoUrl, (await recipe(kit, q, id)).render.slides[1]!.photoUrl);
+  assert.ok(Object.keys(seen[0]!.slide).length > 1, 'the slide\'s fields are given');
+  assert.equal(seen[0]!.neighbours.length, 2);
+});
+
+test('a new photo credit replaces the old one inside a hand-edited slide', async () => {
+  const { q, id } = await seed();
+  const kit = createCarouselsKit(stubs().deps);
+  await htmlKit(kit);
+  const was = ((await recipe(kit, q, id)).render.slides[1] as unknown as { photoCredit?: string }).photoCredit ?? 'OLD CREDIT';
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, html: `<div><img src="https://img.test/scene.jpg"><small>${was}</small></div>` }));
+  ok(await kit.tools.find!.run(await ctxFor(kit, q, id, [{ id: 'a1', kind: 'image', url: 'https://up.test/me.jpg', name: 'team photo' }]), { target: { element: 'slide-2' }, attachment_id: 'a1' }));
+  const s = (await recipe(kit, q, id)).render.slides[1] as unknown as { photoCredit: string; customDesign: { html: string } };
+  assert.equal(s.photoCredit, 'SUPPLIED · TEAM PHOTO');
+  assert.notEqual(s.photoCredit, was);
+  assert.ok(s.customDesign.html.includes(s.photoCredit), s.customDesign.html);
+  assert.ok(!s.customDesign.html.includes(was), 'the old credit is gone');
+});
+
 test('find on a hand-edited slide swaps the URL in its HTML', async () => {
   const { q, id } = await seed();
   const kit = createCarouselsKit(stubs().deps);

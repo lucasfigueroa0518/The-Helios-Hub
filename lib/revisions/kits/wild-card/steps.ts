@@ -140,6 +140,32 @@ export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
     return { frames: next.slice(0, after.rendered.length), changed };
   }
 
+  /** Frames drawn straight from their stored HTML by the renderer, no composer. */
+  async function drawHand(i: StepIn & { draw: number[] }) {
+    const p = i.post;
+    const stamp = stampOf();
+    await needAssets(p);
+    const frames = p.composed.frames.filter((f) => i.draw.includes(f.n));
+    const { rendered, issues } = await render({ frames, charter: p.charter, words: p.words, outDir: dirOf(i.postId, stamp), root: o.rootDir });
+    // renderFrames reports every charter frame it was not given; only the drawn frames' issues are this step's.
+    const mine = issues.filter((x) => i.draw.includes(x.frame));
+    const png = new Map(rendered.map((r) => [r.n, r.png]));
+    for (const n of i.draw) {
+      if (!png.has(n)) throw new Error(`frame ${n} could not be drawn (${mine.find((x) => x.frame === n && x.kind === 'render-error')?.message ?? 'no picture came back'})`);
+    }
+    const stored = await store(i.postId, i.draw.map((n) => png.get(n)!), { upload: engine.upload, numbers: i.draw, tag: `r${stamp}` });
+    const next = [...i.frames];
+    i.draw.forEach((n, k) => (next[n - 1] = stored[k]!));
+    log(`edit_html ${i.postId}: frames ${i.draw.join(', ')} drawn without the composer`);
+    const done = new Set(i.draw);
+    const composed: Post['composed'] = {
+      ...p.composed,
+      rendered: [...p.composed.rendered.filter((r) => !done.has(r.n)), ...i.draw.map((n) => ({ n, png: png.get(n)! }))].sort((a, b) => a.n - b.n),
+      issues: [...p.composed.issues.filter((x) => !done.has(x.frame)), ...mine],
+    };
+    return { post: { ...p, composed, flags: postFlags(p.review, composed.issues, p.assets) }, frames: next, changed: [...i.draw] };
+  }
+
   const spentOn = (p: Post, m: Metered, before: number, stats: CallStats[]): Pick<Post, 'costUsd' | 'stats'> => ({ costUsd: p.costUsd + (m.spent - before), stats: [...p.stats, ...stats] });
 
   return {
@@ -246,6 +272,15 @@ export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
         source = made.source ?? (i.search ? `photo bank: ${i.search}` : `generated: ${i.prompt}`);
       }
       const assets = swapPicture(p, i.n, i.element, file, source);
+      const hand = p.composed.frames.find((f) => f.n === i.n && f.handEdited);
+      if (hand) {
+        // A hand-edited frame is not drawn by the composer: the new picture's file replaces the old one inside its HTML.
+        const old = p.assets.find((a) => a.element === i.element && (a.frame === i.n || a.frame === null) && a.file)?.file;
+        if (!old || !hand.html.includes(old)) throw new Error(`frame ${i.n}'s HTML does not show ${i.element}${old ? ` (${old})` : ''}, so its picture cannot be swapped; change it with edit_html`);
+        const swapped: Post = { ...p, assets, composed: { ...p.composed, frames: p.composed.frames.map((f) => (f.n === i.n ? { ...f, html: f.html.split(old).join(file) } : f)) } };
+        const done = await drawHand({ ...i, post: swapped, draw: [i.n] });
+        return { ...done, post: { ...done.post, ...spentOn(p, m, start, []) } };
+      }
       const images = await inspiring(p);
       const order = `frame ${i.n}: use the new picture for ${i.element} (\`${file}\`) in place of the old one; keep the frame's words, layout and everything else as it was.`;
       const stats: CallStats[] = [];
@@ -257,30 +292,7 @@ export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
       return { post: { ...p, assets, composed, flags: postFlags(p.review, composed.issues, assets), ...spentOn(p, m, start, stats) }, frames: stored.frames, changed: stored.changed };
     },
 
-    async drawFrames(i) {
-      const p = i.post;
-      const stamp = stampOf();
-      await needAssets(p);
-      const frames = p.composed.frames.filter((f) => i.draw.includes(f.n));
-      const { rendered, issues } = await render({ frames, charter: p.charter, words: p.words, outDir: dirOf(i.postId, stamp), root: o.rootDir });
-      // renderFrames reports every charter frame it was not given; only the drawn frames' issues are this step's.
-      const mine = issues.filter((x) => i.draw.includes(x.frame));
-      const png = new Map(rendered.map((r) => [r.n, r.png]));
-      for (const n of i.draw) {
-        if (!png.has(n)) throw new Error(`frame ${n} could not be drawn (${mine.find((x) => x.frame === n && x.kind === 'render-error')?.message ?? 'no picture came back'})`);
-      }
-      const stored = await store(i.postId, i.draw.map((n) => png.get(n)!), { upload: engine.upload, numbers: i.draw, tag: `r${stamp}` });
-      const next = [...i.frames];
-      i.draw.forEach((n, k) => (next[n - 1] = stored[k]!));
-      log(`edit_html ${i.postId}: frames ${i.draw.join(', ')} drawn without the composer`);
-      const done = new Set(i.draw);
-      const composed: Post['composed'] = {
-        ...p.composed,
-        rendered: [...p.composed.rendered.filter((r) => !done.has(r.n)), ...i.draw.map((n) => ({ n, png: png.get(n)! }))].sort((a, b) => a.n - b.n),
-        issues: [...p.composed.issues.filter((x) => !done.has(x.frame)), ...mine],
-      };
-      return { post: { ...p, composed, flags: postFlags(p.review, composed.issues, p.assets) }, frames: next, changed: [...i.draw] };
-    },
+    drawFrames: (i) => drawHand(i),
 
     async designFrame(i, m) {
       const p = i.post;

@@ -658,14 +658,16 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
     },
     key: 'customHtml',
     placeholders: { photo: () => null, logo: () => null },
-    // The photo and its reframe, the darkening, custom_html (any value; emptying it clears the hand-edited mark) stay open.
-    open: (p) => /^slides\/[^/]+\/(custom_html|photo|frame_zoom|frame_x|frame_y|darken)$/.test(p),
+    // The photo and its reframe and the darkening stay open; custom_html only to clear it (null hands the slide back to the template); new HTML goes through edit_html.
+    open: (p, v) => /^slides\/[^/]+\/(photo|photo_url|frame_zoom|frame_x|frame_y|darken)$/.test(p) || (/^slides\/[^/]+\/custom_html$/.test(p) && (v === null || v === '')),
   });
   const designer: HtmlDesigner = async (input, m) => {
     const client = meteredClient(await deps.claude(), m, deps.price);
     const images = Object.fromEntries(input.placeholders.map((p) => [p, p === '{{logo}}' ? 'the Helios logo (keep it where it is)' : "the slide's real photo (use it full bleed or as the design needs)"]));
     const brief = input.current ? `Change the slide's current HTML as asked, keeping everything else: ${input.brief}` : input.brief;
-    const made = await designSlide(client, { designSystem: input.designSystem, slideContext: JSON.stringify({ images }, null, 2), brief, ...(input.current ? { current: input.current } : {}) }, input.placeholders);
+    const slide = store.slideContext(input.ctx.post, input.element)?.slide as { kind?: string; blocks?: Array<{ role: string; text: string }> } | undefined;
+    const words = Object.fromEntries((slide?.blocks ?? []).map((b) => [b.role, b.text]));
+    const made = await designSlide(client, { designSystem: input.designSystem, slideContext: JSON.stringify({ kind: slide?.kind, words, images }, null, 2), brief, ...(input.current ? { current: input.current } : {}) }, input.placeholders);
     if (!made.ok) throw new Error(made.reason);
     return { html: made.html };
   };

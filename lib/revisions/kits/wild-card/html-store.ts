@@ -7,7 +7,7 @@
 import type { HtmlStore, KitCtx, LoadedPost, ToolResult } from '../../kit';
 import { commit, failed, guardOf, isResult, metered, paid, withSpent, working, type Metered, type TypeAdapter } from '../../toolbox';
 import { adapterElementOf } from '../../toolbox/tools/edit_html';
-import type { StepIn, WcRecipe, WildCardSteps } from '../wild-card';
+import { shownText, type StepIn, type WcRecipe, type WildCardSteps } from '../wild-card';
 
 export const frameId = (n: number) => `frame-${n}`;
 const frameNo = (element: string): number | null => {
@@ -34,7 +34,7 @@ export function wildCardHtmlStore(o: WildCardHtmlStoreOptions): HtmlStore {
     async htmlOf(ctx, element) {
       const n = frameNo(element);
       const f = n === null ? undefined : composedOf(ctx.post).find((x) => x.n === n);
-      if (!f) throw new Error(`${element} has no composed HTML`);
+      if (!f) return failed(`${element} has no composed HTML to read`) as Extract<ToolResult, { ok: false }>;
       return { html: f.html, placeholders: [], language: 'html' as const };
     },
 
@@ -56,6 +56,8 @@ export function wildCardHtmlStore(o: WildCardHtmlStoreOptions): HtmlStore {
       const next: WcRecipe = { ...r, frames: out.frames, post: { ...out.post, caption: r.caption } };
       return commit(o.adapter, ctx, { next, summary: `Edited the HTML of frame ${n} and drew it again (the composer was not run).`, touched: [{ element, what: 'look' }], spentUsd: m.spent });
     },
+
+    textOf: (html) => shownText(html),
 
     handEdited: (post) => new Set(composedOf(post).filter((f) => f.handEdited === true).map((f) => frameId(f.n))),
 

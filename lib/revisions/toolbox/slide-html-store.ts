@@ -31,7 +31,7 @@ export type SlideHtmlStoreOptions<R> = {
   /** The element id of slide n (1-based). Default `slide-N`. */
   elementOfSlide?: (r: R, n: number) => string;
   /** Paths (beyond captions, alt text, photos and clearing the custom design) that still work on a hand-edited slide. */
-  open?: (path: string) => boolean;
+  open?: (path: string, value: unknown) => boolean;
 };
 
 const html = (row: Row | undefined, key: 'customDesign' | 'customHtml'): string => {
@@ -66,6 +66,19 @@ export function mediaUrlsOf(row: Row | undefined): string[] {
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** Every photo credit a slide prints, in a fixed order (parallel to mediaUrlsOf's photos). */
+export function creditsOf(row: Row | undefined): string[] {
+  if (!row) return [];
+  const out: string[] = [];
+  const add = (v: unknown) => out.push(typeof v === 'string' ? v : '');
+  add(row.photoCredit);
+  const cover = row.lfdCover as { photos?: Array<{ credit?: unknown }>; image?: { credit?: unknown }; meme?: { credit?: unknown } } | undefined;
+  for (const p of cover?.photos ?? []) add(p?.credit);
+  add(cover?.image?.credit);
+  add(cover?.meme?.credit);
+  return out;
+}
+
 /**
  * A photo changed on a hand-edited slide: the new URL replaces the old one inside its stored HTML (a custom slide
  * keeps its photos inline). Mutates `next`. Returns the slides (0-based) it changed.
@@ -83,6 +96,13 @@ export function followPhotos(next: Row[], prev: Row[], key: 'customDesign' | 'cu
       if (!url || !old || old === url) return;
       text = text.split(old).join(url).split(escapeHtml(old)).join(escapeHtml(url));
     });
+    // The slide prints the photo's credit too: the new credit replaces the old one where the HTML shows it.
+    const creditWas = creditsOf(prev[i]);
+    creditsOf(row).forEach((credit, j) => {
+      const old = creditWas[j];
+      if (!credit || !old || old === credit) return;
+      text = text.split(escapeHtml(old)).join(escapeHtml(credit)).split(old).join(credit);
+    });
     if (text === before) return;
     if (key === 'customDesign') (row.customDesign as { html: string }).html = text;
     else row.customHtml = text;
@@ -91,13 +111,28 @@ export function followPhotos(next: Row[], prev: Row[], key: 'customDesign' | 'cu
   return changed;
 }
 
-export function slideHtmlStore<R>(o: SlideHtmlStoreOptions<R>): HtmlStore {
+/** A slide store, which also gives a designer the slide's own fields and its neighbours'. */
+export type SlideHtmlStore = HtmlStore & { slideContext(post: LoadedPost, element: string): { slide: Row; neighbours: Row[] } | null };
+
+const plain = (row: Row | undefined): Row => {
+  const { customDesign: _d, customHtml: _h, handEdited: _e, ...rest } = row ?? {};
+  return rest;
+};
+
+export function slideHtmlStore<R>(o: SlideHtmlStoreOptions<R>): SlideHtmlStore {
   const tokenOf = (name: string) => `{{${name}}}`;
   const slidesOf = (post: LoadedPost) => o.slides(post.recipe as R);
   const nameOf = (r: R, n: number) => o.elementOfSlide?.(r, n) ?? `slide-${n}`;
   const indexOf = (r: R, element: string): number => o.slides(r).findIndex((_, i) => nameOf(r, i + 1) === element);
 
   return {
+    slideContext(post, element) {
+      const r = post.recipe as R;
+      const i = indexOf(r, element);
+      if (i < 0) return null;
+      const rows = o.slides(r);
+      return { slide: plain(rows[i]), neighbours: [rows[i - 1], rows[i + 1]].filter((x): x is Row => !!x).map(plain) };
+    },
     elements: (post) => slidesOf(post).map((_, i) => nameOf(post.recipe as R, i + 1)),
     elementOf: adapterElementOf(o.adapter),
 
@@ -143,7 +178,7 @@ export function slideHtmlStore<R>(o: SlideHtmlStoreOptions<R>): HtmlStore {
       const p = path.replace(/^\/+|\/+$/g, '');
       if (/^slides\/\d+\/(photo|photoUrl|altText)$/.test(p) || p === 'caption' || p.startsWith('caption/')) return true;
       if (new RegExp(`^slides/\\d+/${o.key}$`).test(p)) return value === null || value === '';
-      return o.open?.(p) ?? false;
+      return o.open?.(p, value) ?? false;
     },
   };
 }
@@ -152,16 +187,18 @@ export function slideHtmlStore<R>(o: SlideHtmlStoreOptions<R>): HtmlStore {
  * edit_html's designer for the slide kits, built on the kit's own design call (deps.design). It gets the slide's
  * current HTML to change, or (fresh) the brief alone.
  */
-export function slideDesigner(design: (input: DesignInput, m: Metered) => Promise<{ html: string }>, typeLabel: string): HtmlDesigner {
-  return (input, m) =>
-    design(
+export function slideDesigner(design: (input: DesignInput, m: Metered) => Promise<{ html: string }>, typeLabel: string, store: SlideHtmlStore): HtmlDesigner {
+  return (input, m) => {
+    const around = store.slideContext(input.ctx.post, input.element);
+    return design(
       {
         typeDesign: input.designSystem,
         typeLabel,
         brief: input.current ? `Change the slide's current HTML (currentHtml below) as asked, keeping everything else: ${input.brief}` : input.brief,
-        slide: input.current ? { currentHtml: input.current } : {},
-        neighbours: [],
+        slide: { ...(around?.slide ?? {}), ...(input.current ? { currentHtml: input.current } : {}) },
+        neighbours: around?.neighbours ?? [],
       },
       m,
     );
+  };
 }

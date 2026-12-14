@@ -426,7 +426,6 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
       const r = working<WcRecipe>(ctx);
       const w = whereOf(r, a.target) as { kind: 'frame'; n: number };
       if (!r.post) return failed(NO_MADE);
-      if (r.post.composed.frames.some((f) => f.n === w.n && f.handEdited)) return bad(`frame ${w.n} is hand-edited: its picture changes inside its HTML with edit_html (the composer no longer draws it).`);
       const element = pictureElementOf(r.post, w.n);
       if (!element) return bad(`frame ${w.n} has no picture (the composer draws it all); its look changes with design.`);
       const m = metered(ctx.meter);

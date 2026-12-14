@@ -85,7 +85,7 @@ export async function openFieldNotesDb(): Promise<PGlite> {
 export type Opts = { route?: { url: string; credit: string; source: 'bank' | 'commons' | 'nasa' } | null; writer?: (labels: string[]) => unknown; failAt?: (photoId: string, zoom: number) => boolean; unsupported?: boolean; design?: unknown; unschedule?: FieldNotesKitDeps['unschedule']; claims?: (prompt: string) => unknown[] | null };
 
 export function setup(o: Opts = {}) {
-  const calls = { routes: [] as Array<{ what: string; query?: string }>, made: [] as string[], draw: [] as string[], html: 0, uploads: [] as string[], fetched: [] as string[], claude: [] as string[] };
+  const calls = { routes: [] as Array<{ what: string; query?: string }>, made: [] as string[], draw: [] as string[], html: 0, uploads: [] as string[], fetched: [] as string[], claude: [] as string[], prompts: [] as string[] };
   const deps: FieldNotesKitDeps = {
     photoRoute: async (i) => (calls.routes.push({ what: i.what, ...(i.query ? { query: i.query } : {}) }), o.route === undefined ? { url: 'https://found.test/new.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const } : o.route),
     makeImage: async (i, m) => (m.spend(0.07), calls.made.push(i.brief), { url: 'https://signed.test/made.png', credit: 'AI-generated image', model: 'stub' }),
@@ -117,6 +117,7 @@ export function setup(o: Opts = {}) {
     claude: async () => async (params) => {
       const tool = (params.tools?.[0] as { name: string } | undefined)?.name ?? '';
       calls.claude.push(tool);
+      calls.prompts.push(JSON.stringify(params.messages));
       let input: unknown;
       if (tool === WRITER_TOOL_NAME) input = o.writer?.(['tip-1']) ?? { slides: [{ tipId: 'tip-1', headline: 'Find any note fast', body: 'Vector search helper finds notes fast.', name: 'Vector search helper', tryIt: '' }], skipped: [] };
       else if (tool === FACT_CHECK_TOOL_NAME) input = { claims: o.claims?.(JSON.stringify(params.messages)) ?? [{ claim: 'sorts your inbox', tipId: 'x', kind: 'behavior', supported: !o.unsupported, evidence: 'sorts your inbox' }] };
