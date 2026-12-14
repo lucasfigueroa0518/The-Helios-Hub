@@ -9,7 +9,6 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { cachedSystemText } from '@/lib/anthropic-cache';
 import { descriptionFor } from '@/lib/revisions/registry';
 import { ERROR_CATEGORIES, type ContentTypeDescription, type ErrorCategory, type FixKind, type Interpretation, type PostSnapshot } from '@/lib/revisions/types';
 import { priceCall } from '@/lib/stories/cost';
@@ -215,8 +214,8 @@ export async function planEdits(deps: { complete: Complete }, input: EditorInput
   const res = await deps.complete({
     model: EDITOR_MODEL,
     max_tokens: 3000,
-    // Static prefix first, cached; the post and the conversation follow with no breakpoint.
-    system: cachedSystemText(systemPrompt(d)),
+    // No caching under lib/revisions (Tommy, 2026-12-13: quick runs).
+    system: [{ type: 'text', text: systemPrompt(d) }],
     messages: [{ role: 'user', content: userMessage(input) }],
   });
   const costUsd = priceCall(EDITOR_MODEL, res.usage as Anthropic.Message['usage']).usd;

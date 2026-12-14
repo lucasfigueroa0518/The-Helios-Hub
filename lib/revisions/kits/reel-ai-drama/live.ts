@@ -204,9 +204,8 @@ export function liveDramaKitDeps(): DramaKitDeps {
     },
 
     async designPiece({ rows, frame, brief }) {
-      const [{ newAnthropic }, { cachedSystemText }, { priceAnthropicUsage, usageBucketsFromMessage }, { loadPrompt }, s] = await Promise.all([
+      const [{ newAnthropic }, { priceAnthropicUsage, usageBucketsFromMessage }, { loadPrompt }, s] = await Promise.all([
         import('@/lib/anthropic-client'),
-        import('@/lib/anthropic-cache'),
         import('@/lib/anthropic-pricing'),
         import('@/lib/reel-ai-drama/prompts'),
         settings(),
@@ -216,7 +215,7 @@ export function liveDramaKitDeps(): DramaKitDeps {
       const message = await newAnthropic().messages.create({
         model: s.orchestrator_model || DESIGN_MODEL_FALLBACK,
         max_tokens: 4000,
-        system: cachedSystemText(system),
+        system: [{ type: 'text', text: system }],
         messages: [{ role: 'user', content: `Frame ${frame}${f ? ` (${f.name}: ${f.purpose})` : ''}.\nThe piece: ${brief}` }],
       } as never);
       const m = message as unknown as { model: string; content: { type: string; text?: string }[] };

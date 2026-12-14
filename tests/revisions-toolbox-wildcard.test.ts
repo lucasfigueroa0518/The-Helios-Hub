@@ -3,7 +3,7 @@
  * Instagram post is re-visualized as a Helios post (slides of headline, body, photo and design HTML, and a caption).
  * Its adapter is small and in memory; its ONLY engine of its own is `remake`. Every other tool comes from the
  * toolbox: set, write (general writer), find (general photo finder), design (general designer), swap_item (its
- * remake), arrange (its own method, or absent), browse, plus the agent's guards (snapshot, $2 OK, render/look
+ * remake), arrange (its own method, or absent), browse, plus the agent's guards (snapshot, money-line OK, render/look
  * before report, undo) through the real agent loop. Offline: every model call is a stub (CLAUDE.md Rule 1).
  */
 import assert from 'node:assert/strict';
@@ -300,7 +300,7 @@ test('set: validates, refuses the locked source and the value it already has, re
   assert.match(store.recipe.caption.text, /^Origami, by AI \/ 10k videos/, 'unlocking rebuilds it');
 });
 
-test('write: the general writer, cached prefix, only the target\'s text fields; a field set refuses refuses the whole patch', async () => {
+test('write: the general writer, no caching, only the target\'s text fields; a field set refuses refuses the whole patch', async () => {
   const { kit, store, creates } = kitOf();
   const ctx = await ctxOf(kit);
   // An 80-character headline: set's check refuses it, so nothing is written (one validation path).
@@ -318,11 +318,9 @@ test('write: the general writer, cached prefix, only the target\'s text fields; 
   const req = creates[1]!;
   assert.equal(req.model, 'claude-sonnet-5-5');
   const tools = req.tools as Anthropic.Tool[];
-  assert.ok(tools[tools.length - 1]!.cache_control, 'the tool is cached');
   const system = req.system as Anthropic.TextBlockParam[];
-  assert.ok(!system[0]!.cache_control && system[system.length - 1]!.cache_control, 'breakpoint on the last stable system block (the type guide)');
+  assert.doesNotMatch(JSON.stringify(req), /cache_control/, 'no caching under lib/revisions');
   assert.match(system[system.length - 1]!.text, /How Wildcard posts are made/);
-  assert.ok(JSON.stringify(req.messages).indexOf('cache_control') < 0, 'the per-call suffix is never marked');
   assert.match(JSON.stringify(req.messages), /tighter/);
   assert.match(JSON.stringify(req.messages), /slides\/s2\/body/);
   assert.doesNotMatch(JSON.stringify(req.messages).split('THE PART TO REWRITE')[1]!, /slides\/s2\/photo/, 'only text fields are editable');
@@ -361,7 +359,7 @@ test('find: the general finder never reuses a photo on the post; a given link go
   const dreq = creates[creates.length - 1]!;
   const sys = dreq.system as Anthropic.TextBlockParam[];
   assert.equal(sys.length, 1);
-  assert.ok(sys[0]!.cache_control);
+  assert.doesNotMatch(JSON.stringify(dreq), /cache_control/);
   assert.match(sys[0]!.text, /WILDCARD DESIGN SYSTEM[\s\S]*HELIOS DESIGN SYSTEM \(stub\)/);
   assert.match(JSON.stringify(dreq.messages), /one big number/);
   assert.equal((await run(kit, ctx, 'design', { target: { element: 'caption' }, brief: 'x' }) as { error: string }).error, 'not_for_this_type');
@@ -538,7 +536,7 @@ test('agent: every tool on the Wildcard kit in one message; snapshot first, repo
   });
 });
 
-test('agent: a paid step over $2 waits for the OK (free changes stay), then runs; a fact that fails is rolled back', async () => {
+test('agent: a paid step over the money line waits for the OK (free changes stay), then runs; a fact that fails is rolled back', async () => {
   const w = kitOf({ remakeUsd: 2.5 });
   await withKit(w.kit, async ({ q, itemId }) => {
     const s = script([

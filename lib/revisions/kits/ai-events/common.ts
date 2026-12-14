@@ -3,12 +3,11 @@
  * code): paths and targets, the metered Claude client, the custom one-slide design call (`design`, D5/D6) and its HTML shell,
  * and the HTML-to-JPEG render. Nothing here reaches a network or a model on import; the live pieces are lazy.
  *
- * The design call follows the prompt-caching rule (CLAUDE.md): tools then system are the stable prefix with the
- * breakpoints on them (withToolCache, cachedSystemText); the slide and the person's brief are the uncached suffix.
+ * The design call uses no caching (lib/revisions exception, Tommy 2026-12-13): tools, then system, then the slide
+ * and the person's brief.
  */
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { cachedSystemText, withToolCache } from '@/lib/anthropic-cache';
 import { callTool, type FieldNotesClient } from '@/lib/field-notes/write/client';
 import { STAGE_MODELS } from '@/lib/social/pipeline/models';
 
@@ -218,8 +217,8 @@ export function buildDesignRequest(r: DesignRequest): Anthropic.MessageCreatePar
   return {
     model: DESIGN_MODEL.model,
     max_tokens: 16_000,
-    tools: [withToolCache(designTool)],
-    system: cachedSystemText(`${DESIGN_RULES}\n\n${r.designSystem}`),
+    tools: [designTool],
+    system: [{ type: 'text', text: `${DESIGN_RULES}\n\n${r.designSystem}` }],
     messages: [{ role: 'user', content: [{ type: 'text', text: suffix }] }],
     output_config: { effort: 'medium' },
   } as Anthropic.MessageCreateParamsNonStreaming;

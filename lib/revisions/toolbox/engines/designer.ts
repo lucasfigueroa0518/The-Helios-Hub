@@ -11,7 +11,6 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { cachedSystemText, withToolCache } from '@/lib/anthropic-cache';
 
 import type { KitCtx, Target, ToolResult } from '../../kit';
 import { DESIGN_TOOL_NAME, designInstructions } from '../prompts';
@@ -71,9 +70,9 @@ export function buildDesignRequest(i: DesignInput): Anthropic.MessageCreateParam
   return {
     model: DESIGN_MODEL,
     max_tokens: MAX_TOKENS,
-    tools: [withToolCache(DESIGN_TOOL)],
+    tools: [DESIGN_TOOL],
     tool_choice: { type: 'tool', name: DESIGN_TOOL_NAME },
-    system: cachedSystemText(system),
+    system: [{ type: 'text', text: system }],
     messages: [{ role: 'user', content: [{ type: 'text', text: suffix }] }],
   };
 }

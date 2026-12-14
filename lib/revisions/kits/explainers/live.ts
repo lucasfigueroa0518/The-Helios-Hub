@@ -138,9 +138,8 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
     },
 
     async write({ job, recipe, target, brief }) {
-      const [{ newAnthropic }, { cachedSystemText, withToolCache }, { priceAnthropicUsage, usageBucketsFromMessage }] = await Promise.all([
+      const [{ newAnthropic }, { priceAnthropicUsage, usageBucketsFromMessage }] = await Promise.all([
         import('@/lib/anthropic-client'),
-        import('@/lib/anthropic-cache'),
         import('@/lib/anthropic-pricing'),
       ]);
       const d = await db();
@@ -152,10 +151,10 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
       const message = await newAnthropic().messages.create({
         model,
         max_tokens: 1500,
-        // Static first: the tool, then the rules and the story guide (cached); the reel and the brief after.
-        tools: [withToolCache(WRITER_TOOL as never)],
+        // The tool, then the rules and the story guide; the reel and the brief after. No caching under lib/revisions.
+        tools: [WRITER_TOOL as never],
         tool_choice: { type: 'tool', name: 'put_fields' },
-        system: cachedSystemText(`${WRITER_RULES}\n\n${storyGuide()}`),
+        system: [{ type: 'text', text: `${WRITER_RULES}\n\n${storyGuide()}` }],
         messages: [
           {
             role: 'user',

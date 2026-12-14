@@ -10,7 +10,6 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { cachedSystemText, withToolCache } from '@/lib/anthropic-cache';
 import { priceCall } from '@/lib/stories/cost';
 
 import type { KitCtx, RevisionKit, Target, ToolResult } from '../../kit';
@@ -91,9 +90,9 @@ export function buildWriterRequest(i: WriterInput): Anthropic.MessageCreateParam
   return {
     model: WRITER_MODEL,
     max_tokens: MAX_TOKENS,
-    tools: [withToolCache(WRITER_TOOL)],
+    tools: [WRITER_TOOL],
     tool_choice: { type: 'tool', name: WRITER_TOOL_NAME },
-    system: [{ type: 'text', text: WRITER_INSTRUCTIONS }, ...cachedSystemText(writerTypeBlock(i.label, i.guide))],
+    system: [{ type: 'text', text: WRITER_INSTRUCTIONS }, { type: 'text', text: writerTypeBlock(i.label, i.guide) }],
     messages: [{ role: 'user', content: [{ type: 'text', text: suffix }] }],
   };
 }

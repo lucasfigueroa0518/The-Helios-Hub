@@ -6,7 +6,6 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 
-
 import { TOOL_NAMES, type ToolName } from '../kit';
 import { ERROR_CATEGORIES } from '../types';
 

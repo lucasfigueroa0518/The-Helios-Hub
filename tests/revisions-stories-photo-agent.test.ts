@@ -106,23 +106,18 @@ test('the model searches, is shown the photo, and accepts it', async () => {
   assert.deepEqual(content[1], { type: 'image', source: { type: 'url', url: FRESH.src } });
 });
 
-test('the request is cached: tools and system are a stable prefix, the conversation is marked at its last block', async () => {
+test('the request carries no cache_control: tools, system and conversation are plain', async () => {
   const model = scripted([[search('thematic', 'data center')], [accept(1)]]);
   await runPhotoAgent(base({ create: model.create }).input);
   for (const req of model.requests) {
     assert.equal(req.model, PHOTO_AGENT_MODEL);
     const tools = req.tools as Anthropic.Tool[];
     assert.deepEqual(tools.map((t) => t.name), ['search_photo', 'accept_photo', 'give_up']);
-    assert.ok((tools.at(-1) as { cache_control?: unknown }).cache_control, 'the last tool carries the breakpoint');
-    assert.equal(tools.filter((t) => (t as { cache_control?: unknown }).cache_control).length, 1);
     const sys = req.system as Anthropic.TextBlockParam[];
-    assert.ok(sys[0]!.cache_control);
     assert.doesNotMatch(sys[0]!.text, /London office|Replace the photo on frame|Photo: Nvidia/, 'nothing from this request in the static system block');
-    const last = req.messages.at(-1)!;
-    const lastBlock = Array.isArray(last.content) ? last.content.at(-1)! : null;
-    assert.ok(lastBlock && (lastBlock as { cache_control?: unknown }).cache_control, 'the conversation breakpoint sits on the last block');
+    assert.doesNotMatch(JSON.stringify(req), /cache_control/);
   }
-  // The static prefix is identical across turns (so the second turn reads it from the cache).
+  // The static prefix is identical across turns (the same bytes every turn).
   assert.deepEqual(model.requests[0]!.tools, model.requests[1]!.tools);
   assert.deepEqual(model.requests[0]!.system, model.requests[1]!.system);
 });

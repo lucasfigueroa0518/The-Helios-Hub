@@ -4,8 +4,8 @@
  * (preview.css, the Premium recipes, the slide drafts' CSS) and fonts, so it sits with the rest of the post.
  *
  * Live only: every import is lazy, nothing here runs in tests (the kits take these as injected deps).
- * Caching (CLAUDE.md): tools → system → messages. The tool is marked (withToolCache), the system is one stable
- * block (the instructions plus the design documents, cachedSystemText); the per-request slide sits in the user turn.
+ * No caching under lib/revisions (Tommy, 2026-12-13: quick runs). The system is one block (the instructions plus
+ * the design documents); the per-request slide sits in the user turn.
  */
 import type { Metered } from './common';
 
@@ -49,10 +49,9 @@ async function designDocs(): Promise<string> {
 
 /** One design call, metered at the reply's own price. */
 export async function designSlideLive(input: DesignInput, m: Metered): Promise<{ html: string; note: string }> {
-  const [{ newAnthropic }, { priceAnthropicMessages }, { cachedSystemText, withToolCache }] = await Promise.all([
+  const [{ newAnthropic }, { priceAnthropicMessages }] = await Promise.all([
     import('@/lib/anthropic-client'),
     import('@/lib/anthropic-pricing'),
-    import('@/lib/anthropic-cache'),
   ]);
   if (m.stopped()) m.halt();
   const system = [DESIGN_INSTRUCTIONS, `${input.typeLabel.toUpperCase()} DESIGN SYSTEM\n${input.typeDesign}`, await designDocs()].join('\n\n');
@@ -65,9 +64,9 @@ export async function designSlideLive(input: DesignInput, m: Metered): Promise<{
   const res = await client.messages.create({
     model: DESIGN_MODEL,
     max_tokens: MAX_TOKENS,
-    tools: [withToolCache(SUBMIT_SLIDE as never)],
+    tools: [SUBMIT_SLIDE as never],
     tool_choice: { type: 'tool', name: SUBMIT_SLIDE.name },
-    system: cachedSystemText(system),
+    system: [{ type: 'text', text: system }],
     messages: [{ role: 'user', content: user }],
   } as never);
   m.spend(Number(priceAnthropicMessages([res as never], { modelId: DESIGN_MODEL }).costUsd));

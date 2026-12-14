@@ -328,23 +328,21 @@ test('lazyKit builds the real kit on first call only, shows only its declared to
   assert.equal(built, 1);
 });
 
-test('the general engines\' requests: tools → system (cached) → the per-call suffix (never cached); replies are read narrowly', () => {
+test('the general engines\' requests: tools → system → the per-call suffix, none of it cached; replies are read narrowly', () => {
   const w = buildWriterRequest({ label: 'Notes', guide: { steps: 'S', design: 'D', rules: 'R', fields: 'F' }, post: [], element: 'note', fields: [{ path: 'title', value: 'x', max: 20 }], brief: 'shorter' });
   const wt = w.tools as Anthropic.Tool[];
-  assert.ok(wt[wt.length - 1]!.cache_control);
+  assert.doesNotMatch(JSON.stringify(wt), /cache_control/);
   const ws = w.system as Anthropic.TextBlockParam[];
   assert.equal(ws.length, 2);
-  assert.ok(!ws[0]!.cache_control && ws[1]!.cache_control);
-  assert.doesNotMatch(JSON.stringify(w.messages), /cache_control/);
+  assert.doesNotMatch(JSON.stringify(w), /cache_control/);
   assert.doesNotMatch(JSON.stringify(w.system), /shorter/, 'the request is never in the cached prefix');
   // Same type, different part and request: the cached prefix is byte-identical.
   const w2 = buildWriterRequest({ label: 'Notes', guide: { steps: 'S', design: 'D', rules: 'R', fields: 'F' }, post: [{ x: 1 }], element: 'caption', fields: [], brief: 'longer' });
   assert.equal(JSON.stringify([w.tools, w.system]), JSON.stringify([w2.tools, w2.system]));
 
   const d = buildDesignRequest({ label: 'Notes', typeDesign: 'D', docs: 'DOCS', size: { w: 1080, h: 1920 }, part: { words: {} }, brief: 'bold' });
-  assert.ok((d.system as Anthropic.TextBlockParam[])[0]!.cache_control);
+  assert.doesNotMatch(JSON.stringify(d), /cache_control/);
   assert.match((d.system as Anthropic.TextBlockParam[])[0]!.text, /1080 by 1920[\s\S]*NOTES DESIGN SYSTEM\nD[\s\S]*DOCS/);
-  assert.doesNotMatch(JSON.stringify(d.messages), /cache_control/);
 
   assert.deepEqual(designProblems('<div onclick="x()"><script></script><img src="https://evil.test/a.png"></div>', []), ['it has a script', 'it has an event handler', 'it links outside files (https://evil.test/a.png)']);
   assert.deepEqual(designProblems('<img src="https://img.test/ok.jpg">', ['https://img.test/ok.jpg']), []);

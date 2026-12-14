@@ -22,7 +22,6 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { cachedSystemText, withConversationCache, withToolCache } from '@/lib/anthropic-cache';
 import type { Photo } from '@/lib/stories/render/types';
 
 import type { Metered } from './carousels';
@@ -175,10 +174,10 @@ export async function runPhotoAgent(input: PhotoAgentInput): Promise<PhotoAgentR
   const request = (): Anthropic.MessageCreateParamsNonStreaming => ({
     model: PHOTO_AGENT_MODEL,
     max_tokens: 700,
-    // Static prefix first (tools, then system), cached; the conversation grows after it and is cached up to its last block.
-    tools: TOOLS.map((t, i) => (i === TOOLS.length - 1 ? withToolCache(t) : t)),
-    system: cachedSystemText(SYSTEM),
-    messages: withConversationCache(messages),
+    // No caching under lib/revisions (Tommy, 2026-12-13: quick runs).
+    tools: TOOLS,
+    system: [{ type: 'text', text: SYSTEM }],
+    messages,
   });
 
   async function ask(): Promise<Anthropic.Message> {

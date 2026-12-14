@@ -126,7 +126,6 @@ export const liveStoriesKitDeps: StoriesKitDeps = {
   },
 
   async design(input, m) {
-    const { cachedSystemText, withToolCache } = await import('@/lib/anthropic-cache');
     const c = await create(m);
     const material = JSON.stringify({ design_system: input.guide, size: input.size, frame_words: input.words, brief: input.brief });
     const content: Anthropic.ContentBlockParam[] = [
@@ -136,10 +135,10 @@ export const liveStoriesKitDeps: StoriesKitDeps = {
     const res = await c({
       model: DESIGN_MODEL,
       max_tokens: 8000,
-      // Stable prefix first (the tool, then the system text), cached; the frame and brief are the per-call part.
-      tools: [withToolCache(DESIGN_TOOL as unknown as Anthropic.Tool)],
+      // The tool, then the system text; the frame and brief are the per-call part. No caching under lib/revisions.
+      tools: [DESIGN_TOOL as unknown as Anthropic.Tool],
       tool_choice: { type: 'tool', name: DESIGN_TOOL.name },
-      system: cachedSystemText(DESIGN_SYSTEM),
+      system: [{ type: 'text', text: DESIGN_SYSTEM }],
       messages: [{ role: 'user', content }],
     });
     const block = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');

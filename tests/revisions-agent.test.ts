@@ -364,6 +364,21 @@ test('no tool-call cap: 70 read_post calls and then a passing run ends applied',
   });
 });
 
+test('text-only turns that keep spending pause for an OK (no reliance on the script running dry)', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    let calls = 0;
+    const client: AgentClient = async () => {
+      calls += 1;
+      if (calls > 50) throw new Error('never paused');
+      return { content: [{ type: 'text', text: 'thinking' }], stop_reason: 'end_turn', usage: { input_tokens: 0, output_tokens: 1_000_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } };
+    };
+    const row = await run(q, itemId, client);
+    assert.equal(row.status, 'waiting_ok', row.note ?? '');
+    assert.ok(calls < 50);
+  });
+});
+
 test('no nudge fail: three text-only turns in a row, then a passing run, ends applied', async () => {
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {

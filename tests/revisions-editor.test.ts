@@ -81,7 +81,7 @@ test('ask, nonsense and an empty plan all come back as one question', () => {
   assert.ok('question' in validatePlan({ status: 'ok', changes: [] }, desc, snap));
 });
 
-test('planEdits: Sonnet, the static system block cached, the post and conversation after it', async () => {
+test('planEdits: Sonnet, no caching, the post and conversation after it', async () => {
   clearRegistryForTest();
   registerDescription(desc);
   try {
@@ -95,7 +95,7 @@ test('planEdits: Sonnet, the static system block cached, the post and conversati
     assert.ok(out.costUsd > 0);
     assert.equal(calls[0].model, EDITOR_MODEL);
     const sys = calls[0].system;
-    assert.ok(sys.at(-1)?.cache_control, 'the stable prefix carries the cache breakpoint');
+    assert.doesNotMatch(JSON.stringify(calls[0]), /cache_control/, 'no caching under lib/revisions');
     assert.match(sys.map((b) => b.text).join(''), /Make EVERY change the person asked for/);
     assert.match(sys.map((b) => b.text).join(''), /photo: args\.hint names the subject\./);
     const user = String(calls[0].messages[0].content);
