@@ -11,6 +11,8 @@ import path from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 
 import type { FrameRef } from '@/lib/wild-card/db/types';
+import { archivePhoto, generatedPicture, PictureSpend } from '@/lib/wild-card/generator/images';
+import type { AssetRow } from '@/lib/wild-card/generator/types';
 import { orderLine, postFlags } from '@/lib/wild-card/generator/make-post';
 import type { CallStats } from '@/lib/wild-card/ideator/types';
 import type { Post, RenderedFrame } from '@/lib/wild-card/generator/post-types';
@@ -22,7 +24,7 @@ import { createSpendTally, type MessagesCreate, type SpendTally } from '@/lib/wi
 import type { Metered } from '../../toolbox';
 import { swapPicture, type StepIn, type WildCardSteps } from '../wild-card';
 
-export type StepEngine = Pick<Engine, 'writeWords' | 'composePost' | 'writeCaption' | 'reviewPost' | 'upload' | 'download'>;
+export type StepEngine = Pick<Engine, 'writeWords' | 'composePost' | 'writeCaption' | 'reviewPost' | 'upload' | 'download'> & Partial<Pick<Engine, 'pictures'>>;
 
 export type WildCardStepOptions = {
   engine: StepEngine;
@@ -193,12 +195,35 @@ export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
       const dir = dirOf(i.postId, stamp);
       await needAssets(p);
       await mkdir(dir, { recursive: true });
-      const bytes = await (o.fetchImage ?? fetchImageLive)(i.source);
-      if (!bytes.length) throw new Error('the picture given is empty');
-      const ext = (/\.(png|jpe?g|webp|gif)(?:[?#]|$)/i.exec(i.source)?.[1] ?? 'jpg').toLowerCase();
-      const file = path.join(dir, `frame-${i.n}-${i.element}.${ext}`);
-      await writeFile(file, bytes);
-      const assets = swapPicture(p, i.n, i.element, file, i.source);
+      let file: string;
+      let source: string;
+      if (i.source) {
+        const bytes = await (o.fetchImage ?? fetchImageLive)(i.source);
+        if (!bytes.length) throw new Error('the picture given is empty');
+        const ext = (/\.(png|jpe?g|webp|gif)(?:[?#]|$)/i.exec(i.source)?.[1] ?? 'jpg').toLowerCase();
+        file = path.join(dir, `frame-${i.n}-${i.element}.${ext}`);
+        await writeFile(file, bytes);
+        source = i.source;
+      } else {
+        // The post's own picture routes, as when the post was made: the photo bank then the open archives (vision
+        // picks the best), or the AI picture maker. Their spend is charged to the meter.
+        if (!engine.pictures) throw new Error('this worker has no picture finder or maker');
+        m.check();
+        const tally = createSpendTally();
+        const ctx = { root: o.rootDir, outDir: dir, charter: p.charter, postId: i.postId, originalSlides: [], pictures: engine.pictures({ create, tally, capUsd }), spend: new PictureSpend(capUsd), made: new Map() };
+        const row = { element: i.element, tool: i.search ? 'photo bank' : 'generate', how: (i.search ?? i.prompt)!, inputs: [], fallback: '', usableWhen: '', okToShow: '' } as AssetRow;
+        let made;
+        try {
+          made = i.search ? await archivePhoto(ctx, row) : await generatedPicture(ctx, row);
+        } finally {
+          const usd = Math.max(tally.costUsd, ctx.spend.usd);
+          if (usd > 0) m.spend(usd);
+        }
+        if (made.status !== 'ready' || !made.file) throw new Error(i.search ? `no photo found for "${i.search}": ${made.note}` : `the AI picture was not made: ${made.note}`);
+        file = made.file;
+        source = made.source ?? (i.search ? `photo bank: ${i.search}` : `generated: ${i.prompt}`);
+      }
+      const assets = swapPicture(p, i.n, i.element, file, source);
       const images = await inspiring(p);
       const order = `frame ${i.n}: use the new picture for ${i.element} (\`${file}\`) in place of the old one; keep the frame's words, layout and everything else as it was.`;
       const stats: CallStats[] = [];

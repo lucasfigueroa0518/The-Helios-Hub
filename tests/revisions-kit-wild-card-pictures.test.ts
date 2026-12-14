@@ -12,7 +12,8 @@ import test from 'node:test';
 import { createCostMeter } from '@/lib/revisions/caps';
 import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
 import { createWildCardKit, NO_MAKER_NOTE, NO_SOURCE_NOTE, swapPicture, WILD_CARD_KIT_ESTIMATES } from '@/lib/revisions/kits/wild-card';
-import { createWildCardSteps } from '@/lib/revisions/kits/wild-card/steps';
+import { createWildCardSteps, type StepEngine } from '@/lib/revisions/kits/wild-card/steps';
+import { stubPictureDeps } from '@/lib/wild-card/generator/images';
 import type { MadeAsset, Post } from '@/lib/wild-card/generator/post-types';
 import { framePath } from '@/lib/wild-card/hub/frames';
 import type { Query } from '@/lib/social/store/pg';
@@ -40,6 +41,13 @@ async function setupPictures() {
   const composedWith: MadeAsset[][] = [];
   const compose = fx.engine.composePost;
   fx.engine.composePost = async (o) => (composedWith.push(o.assets), compose(o));
+  const pictureCalls: string[] = [];
+  const stub = stubPictureDeps({ usdPerCall: 0.01 });
+  (fx.engine as StepEngine).pictures = () => ({
+    ...stub,
+    findArchive: async (a) => (pictureCalls.push(`archive:${a.query}`), stub.findArchive(a)),
+    generate: async (a) => (pictureCalls.push(`generate:${a.prompt}`), stub.generate(a)),
+  });
   const fetched: string[] = [];
   const steps = createWildCardSteps({
     engine: fx.engine,
@@ -55,7 +63,7 @@ async function setupPictures() {
   });
   const kit = createWildCardKit({ steps: async () => steps, recordSpend: async () => undefined });
   const ctx = await ctxFor(kit, q, [{ id: 'att1', kind: 'image', url: 'https://files.test/ceo.png' }]);
-  return { q, kit, fx, ctx, composedWith, fetched };
+  return { q, kit, fx, ctx, composedWith, fetched, pictureCalls };
 }
 async function ctxFor(kit: RevisionKit, q: Query, attachments: KitCtx['attachments'] = []): Promise<KitCtx> {
   const post = (await kit.load(q, REFS))!;
@@ -86,17 +94,44 @@ test('an attached image replaces frame 2’s picture; the redraw uses it and fra
   assert.equal(fx.calls.reviewer, 1);
 });
 
-test('a link works the same; with nothing given find refuses for free, and generate says why', async () => {
+test('a link works the same; with nothing at all find refuses for free', async () => {
   const { kit, ctx, fetched, fx } = await setupPictures();
   const r = await kit.tools.find!.run(ctx, { target: { element: 'frame-2' }, url: 'https://img.test/team.jpg' });
   assert.ok(r.ok);
   assert.deepEqual(fetched, ['https://img.test/team.jpg']);
-  const none = await kit.tools.find!.run(ctx, { target: { element: 'frame-2' }, query: 'a different photo' });
+  const none = await kit.tools.find!.run(ctx, { target: { element: 'frame-2' } });
   assert.equal(none.ok, false);
   assert.equal((none as { note: string }).note, NO_SOURCE_NOTE);
   assert.equal(none.spentUsd, 0);
-  assert.equal(kit.tools.generate!.notForThisType, NO_MAKER_NOTE);
   assert.equal(fx.calls.composer.length, 1);
+});
+
+test('find with search words: the photo bank and archives find it, vision picks it, the frame is redrawn with it', async () => {
+  const { kit, ctx, fetched, pictureCalls, composedWith } = await setupPictures();
+  const args = { target: { element: 'frame-2' }, query: 'Miami skyline at night' };
+  near(kit.tools.find!.estimateUsd(args, ctx.post), WILD_CARD_KIT_ESTIMATES.picture + WILD_CARD_KIT_ESTIMATES.photoSearch);
+  const r = await kit.tools.find!.run(ctx, args);
+  assert.ok(r.ok, r.ok ? '' : r.note);
+  assert.deepEqual(fetched, [], 'nothing given to fetch');
+  assert.deepEqual(pictureCalls, ['archive:Miami skyline at night']);
+  const f2 = composedWith[0]!.find((a) => a.element === 'photo' && a.frame === 2)!;
+  assert.match(f2.source!, /^stub:\/\/archive\//);
+  assert.ok(r.spentUsd > 0.2, 'the vision pick is charged too');
+});
+
+test('generate kind=image makes an AI picture for the frame; a clip is refused for free', async () => {
+  const { kit, ctx, pictureCalls, composedWith } = await setupPictures();
+  const args = { target: { element: 'frame-2' }, kind: 'image' as const, brief: 'a robot handing a coffee to a founder' };
+  near(kit.tools.generate!.estimateUsd(args, ctx.post), WILD_CARD_KIT_ESTIMATES.picture + WILD_CARD_KIT_ESTIMATES.photoMake);
+  const r = await kit.tools.generate!.run(ctx, args);
+  assert.ok(r.ok, r.ok ? '' : r.note);
+  assert.equal(pictureCalls.length, 1);
+  assert.match(pictureCalls[0]!, /^generate:/);
+  assert.ok(composedWith[0]!.some((a) => a.element === 'photo' && a.frame === 2 && a.file && a.file !== composedWith[0]!.find((x) => x.frame === 1)!.file));
+  const clip = await kit.tools.generate!.run(ctx, { target: { element: 'frame-2' }, kind: 'clip', brief: 'a moving skyline' });
+  assert.equal(clip.ok, false);
+  assert.equal((clip as { note: string }).note, NO_MAKER_NOTE);
+  assert.equal(clip.spentUsd, 0);
 });
 
 test('a design brief about another picture is no longer refused by word match', async () => {
