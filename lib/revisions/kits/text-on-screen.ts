@@ -15,6 +15,8 @@
  *   generate               scene writer → image model → new clip (kind image), or motion writer → video model (clip).
  *   score                  the Instagram song (choice and two volumes only: it always plays from its start) and the hook sound.
  *   design                 a custom text plate (G6): text engine settings for how the words sit on the clip.
+ *   edit_html              the text plate as HTML (html, or a brief to the designer): drawn by the browser over the
+ *                          clean clip in place of the text engine; the plate (and the words it draws) is hand-edited.
  *   render                 makes what `set` left, re-lays the words, hook and sound over the clean clip (G3) and
  *                          commits the draft in one guarded write. Every file it writes has a new name.
  */
@@ -32,6 +34,7 @@ import {
   clone,
   commit,
   createKit,
+  DESIGN_ESTIMATE_USD,
   failed,
   findField,
   guardOf,
@@ -49,9 +52,11 @@ import {
   type FieldDef,
   type Patch,
   type TypeAdapter,
+  withHtml,
 } from '../toolbox';
 
 import { factCheckReel, typeChecksReel } from './text-on-screen/checks';
+import { plateHtmlStore } from './text-on-screen/html-store';
 import { CLEARABLE, CLIP_MS, clipUsd, elementsOf, MADE, RENDER_NOTE, stillUsd, wordRangeOf } from './text-on-screen/fields';
 import { liveKitDeps } from './text-on-screen/live';
 import { CLIP_USD, composeReel, COPY_WRITER_USD, frameWith, IMAGE_USD, makeMedia, newRevId, WRITER_USD, type KitDeps } from './text-on-screen/media';
@@ -78,6 +83,7 @@ const GUIDE = {
     'Grades: noir (dark), paper (light), orange and green (brand color fields). The grade sets the background palette, the band check, the motion and the ink together, so a grade change is a new background and clip.',
     'Opening effects: glitch, color bars, invert, VHS, thermal, blue screen, stamped on the first half second in one of three patterns (double, strobe, tail), each with a matching sound.',
     'A custom plate keeps the house type and follows the Helios palette; it changes only position, size, line height, width, line limits, stroke and ink.',
+    'A hand-edited plate (edit_html) is HTML drawn by the browser as a transparent layer over the clip, in place of the text engine; the opening effect and its sound keep their timing.',
   ].join('\n'),
   rules: [
     'Never bends: every number and every quoted phrase in the words and the caption comes from the sources.',
@@ -87,6 +93,7 @@ const GUIDE = {
   ].join('\n'),
   fields: [
     'words/text: the words over the video. words/full_story_cue: the small cue under them (empty = none).',
+    'plate/html: the plate as HTML once edit_html changed it (edit_html on the plate or the words); empty = back to the engine plate.',
     'plate/design: the custom text plate; change it with design, whose brief is a JSON object with any of center_y (0.12–0.88 of the height), font_px (36–110), line_height (1–1.8), text_width_px (480–1000), max_lines (1–6), max_chars_per_line (10–40), stroke_px (1–8), fill and stroke (#rrggbb). An empty object is the house plate.',
     'hook/type: the opening effect or none. hook/timing: double, strobe or tail. hook/sound: auto (the effect’s own), none, or another effect’s sound.',
     'look/grade: noir, paper, orange or green. scene/prompt: what the background shows. motion/prompt: the block the video model gets (camera line first, then timed actions).',
@@ -95,6 +102,16 @@ const GUIDE = {
     'cover/at_ms: the frame of the clip shown as the cover. cover/url: an image link used as the cover instead.',
   ].join('\n'),
 };
+
+/** What edit_html's designer gets as the plate's design system: the house look and what a plate is. */
+const PLATE_DESIGN_SYSTEM = [
+  'TEXT ON SCREEN PLATE',
+  'The part is the text plate of a vertical reel: a transparent 1080x1920 layer laid over a moving video clip. Keep the background transparent: the clip shows through everywhere except the words and anything drawn behind them.',
+  'The plate root is a 1080x1920 element; position the words inside it. The house plate centers the words at 46% of the height, inside the band from 30% to 62% the background check keeps clear.',
+  'The house type is "Inter" (medium, also loaded), with a stroke around the letters so they read over any picture. Keep the words readable on a phone over a busy picture.',
+  'The opening effect is stamped on the clip under the plate and is not part of it.',
+  GUIDE.design,
+].join('\n');
 
 /** Volume from a level in dB (0 dB = 100, full). */
 export function volumeOfDb(db: number): number {
@@ -173,7 +190,7 @@ export function createTextOnScreenKit(deps: KitDeps): RevisionKit {
     const bgKey = r.draft.made?.still?.backgroundPath ?? r.still.backgroundPath;
     if (!bgKey) return 'This reel has no stored background image.';
     const png = await deps.media.readObject(bgKey);
-    const fit = await frameWith(deps, png, e.onScreenCopy, e.grade, e.fullStoryCue, e.plate);
+    const fit = await frameWith(deps, png, e.onScreenCopy, e.grade, e.fullStoryCue, e.plate, e.plateHtml);
     return fit.ok ? null : `The words do not fit the frame (${fit.error}). Try fewer or shorter words.`;
   }
 
@@ -236,7 +253,8 @@ export function createTextOnScreenKit(deps: KitDeps): RevisionKit {
     // engines check the blocker again before they pay, and the save checks it once more.
     guard: async (ctx, r) => notReady(r) ?? (await store.blocker(ctx.q, r)),
     /** write with no target rewrites the words; find and generate make the scene; design is the text plate. */
-    defaultTarget: (tool) => (tool === 'write' ? { element: 'words' } : tool === 'find' || tool === 'generate' ? { element: 'scene' } : tool === 'design' ? { element: 'plate' } : null),
+    defaultTarget: (tool) =>
+      tool === 'write' ? { element: 'words' } : tool === 'find' || tool === 'generate' ? { element: 'scene' } : tool === 'design' || tool === 'edit_html' ? { element: 'plate' } : null,
     rules: {
       // generate with no brief re-draws the same scene; design's brief is the plate's settings ({} = the house plate).
       briefOptional: ['generate', 'design'],
@@ -473,9 +491,9 @@ export function createTextOnScreenKit(deps: KitDeps): RevisionKit {
       }
       if (!found) throw new Error('This reel has no clean clip (the video before its words) stored. Generate a new clip to change what the video shows.');
       const bg = await deps.media.readObject(made.still?.backgroundPath ?? r.still.backgroundPath!);
-      const frame = await frameWith(deps, bg, e.onScreenCopy, e.grade, e.fullStoryCue, e.plate);
+      const frame = await frameWith(deps, bg, e.onScreenCopy, e.grade, e.fullStoryCue, e.plate, e.plateHtml);
       if (!frame.ok) throw new Error(`The words do not fit the frame (${frame.error}).`);
-      const reel = await composeReel(deps, { clip: clean, copy: e.onScreenCopy, workDir: work.dir, profile: e.grade, cue: e.fullStoryCue, hook: e.hook, timing: e.timing, hookSound: e.hookSound, plate: e.plate });
+      const reel = await composeReel(deps, { clip: clean, copy: e.onScreenCopy, workDir: work.dir, profile: e.grade, cue: e.fullStoryCue, hook: e.hook, timing: e.timing, hookSound: e.hookSound, plate: e.plate, html: e.plateHtml });
       const id = made.clip?.id ?? newRevId(deps);
       const videoKey = `${r.videoId}/reel.rev${id}.mp4`;
       const rawKey = made.clip?.rawKey ?? `${r.videoId}/raw.rev${id}.mp4`;
@@ -505,6 +523,7 @@ export function createTextOnScreenKit(deps: KitDeps): RevisionKit {
         video: { path: videoKey, higgsfieldJobId: made.clip?.higgsfieldJobId ?? r.video.higgsfieldJobId },
         hookSound: e.hookSound,
         plate: e.plate,
+        plateHtml: e.plateHtml,
         draft: {},
       };
       const ok = await store.save(ctx.q, r, after, {
@@ -530,9 +549,7 @@ export function createTextOnScreenKit(deps: KitDeps): RevisionKit {
     }
   }
 
-  return createKit(adapter);
-
-
+  return withHtml(createKit(adapter), plateHtmlStore(adapter), deps.designHtml, PLATE_DESIGN_SYSTEM, DESIGN_ESTIMATE_USD);
 }
 
 /** The live kit. Its deps load every service lazily, so importing this file loads no client. */

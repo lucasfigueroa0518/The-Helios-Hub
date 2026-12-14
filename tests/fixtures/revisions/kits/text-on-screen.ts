@@ -72,11 +72,11 @@ export async function seedReel(o: { lock?: boolean } = {}): Promise<{ pg: PGlite
 }
 
 export function setup(o: { fits?: boolean; unschedule?: (q: Query, postIdeaId: string) => Promise<{ ok: boolean; note: string }>; withdrawItem?: (q: Query, itemId: string) => Promise<{ ok: boolean; note: string }> } = {}) {
-  const calls = { image: 0, kling: [] as string[], scene: [] as (string | null)[], motion: [] as (string | null)[], plates: [] as string[], custom: [] as unknown[], overlays: [] as (string | null)[], sfx: [] as string[], stored: [] as string[], rewrite: [] as string[], vertical: 0 };
+  const calls = { image: 0, kling: [] as string[], scene: [] as (string | null)[], motion: [] as (string | null)[], plates: [] as string[], custom: [] as unknown[], overlays: [] as (string | null)[], sfx: [] as string[], stored: [] as string[], rewrite: [] as string[], vertical: 0, htmlPlates: [] as string[], htmlFrames: [] as string[], designs: [] as string[], overlayArgs: [] as unknown[] };
   const plate: PlateDeps = {
     probeVideo: async () => ({ width: 1080, height: 1920, fps: 24 }),
     renderTextPlate: async (copy) => (calls.plates.push(copy), { png: Buffer.from('plate'), lines: [copy.slice(0, 10)], warnings: [] }),
-    overlayPlate: async (_v, _p, _o, h) => void calls.overlays.push(h.hook),
+    overlayPlate: async (v, _p, _o, h) => void (calls.overlays.push(h.hook), calls.overlayArgs.push({ video: v, hook: h })),
     overlayStillPlate: async () => void calls.overlays.push(null),
     muxHookSfx: async (_v, sfx) => void calls.sfx.push(path.basename(sfx)),
     writeFile: async () => {},
@@ -112,6 +112,9 @@ export function setup(o: { fits?: boolean; unschedule?: (q: Query, postIdeaId: s
     toVertical: async (b) => (calls.vertical++, b),
     signUrl: async (k) => `https://signed.test/${k}`,
     grabFrame: async () => {},
+    htmlPlate: async (html) => (calls.htmlPlates.push(html), Buffer.from('hp')),
+    htmlFrame: async (_png, html) => (calls.htmlFrames.push(html), Buffer.from('hf')),
+    designHtml: async (i, m) => (calls.designs.push(i.brief), m.spend(0.1), { html: `<div class="plate">${NEW_COPY}</div>` }),
     newId: () => `id${++n}`,
   };
   return { kit: createTextOnScreenKit(deps), calls };
@@ -228,6 +231,12 @@ export const harness: KitHarness = {
       missingField: { args: { pick: 'song-b' }, errors: ['bad_args'] },
       // Instagram attaches the song and always plays it from its start: its timing is fixed (INSTAGRAM_SONG_NOTE).
       lockedField: { args: { op: 'music', pick: 'song-a', target: { at_ms: 4000 } }, errors: ['not_for_this_type'] },
+    },
+    edit_html: {
+      happy: { args: { target: { element: 'plate' }, html: `<div class="plate">${COPY}</div>` } },
+      badTarget: { args: { target: { element: 'caption' }, html: '<div>x</div>' }, errors: ['not_found', 'bad_args'] },
+      missingField: { args: { target: { element: 'plate' } }, errors: ['bad_args'] },
+      lockedField: { na: 'the text plate is not locked' },
     },
     time: {
       happy: { args: { op: 'place', what: 'hook', at_ms: 0, end_ms: 600 } },

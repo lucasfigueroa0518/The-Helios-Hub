@@ -78,6 +78,8 @@ export type Draft = {
   hookSound?: HookSound;
   /** null = back to the house plate. */
   plate?: PlateDesign | null;
+  /** The hand-edited plate's HTML (edit_html); null = back to the engine's plate. */
+  plateHtml?: string | null;
   made?: { still?: MadeStill; clip?: MadeClip };
   /** What render still has to make because `set` changed a prompt or the grade (B tools never call a model). */
   needs?: { image?: boolean; clip?: boolean };
@@ -108,6 +110,10 @@ export type Reel = {
   video: { path: string | null; higgsfieldJobId: string | null };
   hookSound: HookSound;
   plate: PlateDesign | null;
+  /** The plate as HTML (drawn by the browser in place of the text engine) once edit_html has changed it. */
+  plateHtml: string | null;
+  /** Elements edit_html has changed ('plate'): their HTML is the master copy. Undo restores it with the rest. */
+  handEdited: string[];
   music: { pickId: string | null; audioId: string | null; title: string | null; artist: string | null };
   /** Instagram's two volumes for this reel (0–100). null = the house mix setting. */
   mix: { song: number | null; clip: number | null };
@@ -127,6 +133,7 @@ export type Effective = {
   timing: HookTiming;
   hookSound: HookSound;
   plate: PlateDesign | null;
+  plateHtml: string | null;
 };
 
 const has = <K extends keyof Draft>(d: Draft, k: K) => Object.prototype.hasOwnProperty.call(d, k);
@@ -143,6 +150,7 @@ export function effective(r: Reel): Effective {
     timing: has(d, 'timing') ? d.timing! : r.motion.timing,
     hookSound: has(d, 'hookSound') ? d.hookSound! : r.hookSound,
     plate: has(d, 'plate') ? (d.plate ?? null) : r.plate,
+    plateHtml: has(d, 'plateHtml') ? (d.plateHtml ?? null) : (r.plateHtml ?? null),
   };
 }
 
