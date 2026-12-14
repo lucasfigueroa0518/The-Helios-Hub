@@ -34,7 +34,7 @@ import type { BrowsePool, CheckResult, RevisionKit, SetAside, Snapshot, Target }
 import type { HtmlDesignInput } from '../toolbox';
 import { readSceneModule } from './explainers/html-store';
 
-import { clone, lazyKit, type LazyKit } from '../toolbox';
+import { clone, lazyKit, moduleText, type LazyKit } from '../toolbox';
 import { createVideoKit, videoShape, type StoredPost, type VideoSpec } from './explainers/video-kit';
 import { allLines, numbersIn, type Scene, type VideoRecipe, type VideoRules } from './explainers/video-core';
 import {
@@ -422,6 +422,11 @@ export function explainersFacts(recipe: VideoRecipe, targets?: Target[]): CheckR
     for (const l of s.lines) {
       const plan = numbersIn(`${s.shows} ${s.shots}`);
       for (const n of numbersIn(`${l.text} ${l.on_screen ?? ''} ${s.on_screen}`)) if (!known.has(n) && !plan.has(n)) hard.push(`frame ${s.number} says "${n}", which is not in the topic or the frame's plan`);
+    }
+    // The frame's own code (designed or hand-edited) draws words of its own: its numbers come from the same places.
+    if (s.custom_html) {
+      const ok = numbersIn(`${s.shows} ${s.shots} ${s.on_screen} ${s.lines.map((l) => `${l.text} ${l.on_screen ?? ''}`).join(' ')}`);
+      for (const n of numbersIn(moduleText(s.custom_html))) if (!known.has(n) && !ok.has(n)) hard.push(`frame ${s.number}'s code shows "${n}", which is not in the topic, the frame's plan or its words`);
     }
   }
   return { hard, soft: [] };

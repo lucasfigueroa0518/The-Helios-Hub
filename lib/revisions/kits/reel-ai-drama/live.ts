@@ -269,7 +269,7 @@ export function liveDramaKitDeps(): DramaKitDeps {
       return [];
     },
 
-    async checkLines({ job, rows, lineIds }) {
+    async checkLines({ job, rows, lineIds, frames = [] }) {
       const [{ checkFacts }, { RecordingDramaJevRunner }, { liveJevTransport }, d] = await Promise.all([
         import('@/lib/reel-ai-drama/checks/facts'),
         import('@/lib/reel-ai-drama/jev'),
@@ -277,8 +277,11 @@ export function liveDramaKitDeps(): DramaKitDeps {
         db(),
       ]);
       const facts = await latestText<FactSheet>(d, job.id, 'fact_sheet');
-      if (!facts || !rows.draft) return lineIds.map((id) => ({ line_id: id, why: 'the fact sheet is missing, so the line could not be checked' }));
+      if (!facts || !rows.draft) return [...lineIds, ...frames.map((f) => f.id)].map((id) => ({ line_id: id, why: 'the fact sheet is missing, so the line could not be checked' }));
       const draft = { ...rows.draft, rungs: rows.draft.rungs.map((g) => ({ ...g, lines: g.lines.filter((l) => lineIds.includes(l.id)) })).filter((g) => g.lines.length) };
+      // A frame's own code's words go in as lines of their own, with the frame's facts.
+      const sample = rows.draft.rungs.flatMap((g) => g.lines)[0];
+      if (frames.length && sample) draft.rungs.push({ ...rows.draft.rungs[0]!, id: 'frame-code', lines: frames.map((f) => ({ ...sample, id: f.id, text: f.text, on_screen: null, fact_ids: f.fact_ids })) } as never);
       const out = await checkFacts(new RecordingDramaJevRunner(liveJevTransport, d, { mode: 'production', jobId: job.id }), { draft, facts });
       return out.unsupported.map((u) => ({ line_id: u.line_id, why: u.why }));
     },

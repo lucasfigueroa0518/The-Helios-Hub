@@ -55,7 +55,7 @@ export const INVENTORY = { assets: [asset('V1', 'https://img.test/dealer.jpg')],
 export const CUES = { music: [{ t: 0, action: 'start', style: 'tension', gain: 1 }], stingers: [{ t: 3.2, kind: 'hit', dur: 0.4, gain: 1 }], ambience: [] };
 export const CAPTION = 'A chatbot sold a car for a dollar.\n\n#ai #chatbots #cars';
 
-export type Fx = { kit: RevisionKit; db: Queryable; q: Query; pg: PGlite; root: string; swaps: string[]; dir: string; storage: string; steps: string[]; voiced: number[][]; checked: string[][]; routes: string[]; found: Array<{ url: string; credit: string }> };
+export type Fx = { kit: RevisionKit; db: Queryable; q: Query; pg: PGlite; root: string; swaps: string[]; dir: string; storage: string; steps: string[]; voiced: number[][]; checked: string[][]; checkedFrames: { id: string; text: string }[][]; routes: string[]; found: Array<{ url: string; credit: string }> };
 
 export async function fixture(o: { folder?: boolean; unsupported?: boolean; unscheduleJob?: DramaKitDeps['unscheduleJob'] } = {}): Promise<Fx> {
   const { pg } = await openKitDb();
@@ -82,6 +82,7 @@ export async function fixture(o: { folder?: boolean; unsupported?: boolean; unsc
   const steps: string[] = [];
   const voiced: number[][] = [];
   const checked: string[][] = [];
+  const checkedFrames: { id: string; text: string }[][] = [];
   const swaps: string[] = [];
   const routes: string[] = [];
   const found: Array<{ url: string; credit: string }> = [];
@@ -147,15 +148,16 @@ export async function fixture(o: { folder?: boolean; unsupported?: boolean; unsc
     sfxFor: async (qq) => (qq.includes('hit') ? { kind: 'hit', what: 'hit' } : null),
     swap: async ({ topic, url }) => (swaps.push(topic ?? url ?? ''), { summary: `a new reel on ${topic}` }),
     browse: async () => [],
-    checkLines: async ({ lineIds }) => {
+    checkLines: async ({ lineIds, frames = [] }) => {
       checked.push(lineIds);
-      return o.unsupported ? lineIds.map((id) => ({ line_id: id, why: 'not in the facts' })) : [];
+      if (frames.length) checkedFrames.push(frames.map((f) => ({ id: f.id, text: f.text })));
+      return o.unsupported ? [...lineIds, ...frames.map((f) => f.id)].map((id) => ({ line_id: id, why: 'not in the facts' })) : [];
     },
     frames: async ({ sheet, video }) => [(sheet ?? video)?.path ?? 'none'],
     unscheduleJob: o.unscheduleJob ?? (async () => ({ ok: true, note: 'ok' })),
     now: () => new Date('2026-12-10T12:00:00Z'),
   };
-  return { kit: createReelAiDramaKit(deps), db, q, pg, root, swaps, dir, storage, steps, voiced, checked, routes, found };
+  return { kit: createReelAiDramaKit(deps), db, q, pg, root, swaps, dir, storage, steps, voiced, checked, checkedFrames, routes, found };
 }
 
 // ── The all-types battery's harness ────────────────────────────────────────────────────────────────────────────

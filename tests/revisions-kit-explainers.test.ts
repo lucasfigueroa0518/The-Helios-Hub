@@ -486,6 +486,8 @@ test('edit_html on a scene: new words are a change of fact; a module is refused 
   const ctx = await ctxOf(fx);
   const words = okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, html: GAP_MODULE.replace('Is the flag up?', 'Is the flag up 47 times?') }));
   assert.equal(words.factsChanged, true);
+  // The fact check reads the module's words: a number only the code shows is caught.
+  assert.ok((await fx.kit.factCheck(ctx)).hard.some((h) => h.includes('code shows "47"')), 'a false number in the edited code is a hard fact failure');
   // A tag name inside one of its strings loads nothing.
   const tags = GAP_MODULE.replace('Is the flag up?', 'a <link> between apps');
   okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, html: tags }));
@@ -540,7 +542,7 @@ test('missing folder is a failed tool result: edit_html is a miss, never a crash
   const ctx = await ctxOf(fx);
   const r = await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, html: GAP_MODULE });
   assert.ok(!r.ok && r.error === 'failed', 'a failed step');
-  assert.ok(!r.ok && r.note.includes('the working folder is gone; rebuild it from the stored recipe'), !r.ok ? r.note : '');
+  assert.ok(!r.ok && r.note.includes('its working files are gone, so take another route'), !r.ok ? r.note : '');
   const b = await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, brief: 'x' });
   assert.ok(!b.ok && b.error === 'failed' && b.spentUsd === 0, 'nothing is spent on a folder that is gone');
   assert.equal(fx.designed.asks.length, 0);

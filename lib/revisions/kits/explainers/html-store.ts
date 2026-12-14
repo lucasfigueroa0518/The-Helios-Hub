@@ -19,7 +19,7 @@ import { adapterElementOf, clone, commit, failed, moduleText, normPath, notFound
 import { applyAt, sceneOf, type Scene, type VideoRecipe, type VideoRules } from './video-core';
 
 /** What htmlOf answers when the working folder is gone. */
-export const MODULE_FOLDER_GONE = 'the working folder is gone; rebuild it from the stored recipe';
+export const MODULE_FOLDER_GONE = 'this scene can’t be edited: its working files are gone, so take another route';
 
 /** The shape every scene module keeps, for the designer (with the type's own design system). */
 export const SCENE_MODULE_CONTRACT = [

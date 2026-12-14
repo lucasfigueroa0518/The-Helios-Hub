@@ -248,6 +248,10 @@ test('drama edit_html writes custom[id], marks the frame hand-edited, and render
   const next = F1_MODULE.replace('The dealer', 'The dealer, at 9 a.m.');
   const r = okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:f1' }, html: next }));
   assert.equal(r.factsChanged, true, 'new label words go to the fact check');
+  // The check reads the module's words, not only the flag.
+  await fx.kit.factCheck(ctx, [{ element: 'scene:f1' }]);
+  assert.equal(fx.checkedFrames.at(-1)?.[0]?.id, 'frame:f1');
+  assert.match(fx.checkedFrames.at(-1)![0]!.text, /The dealer, at 9 a\.m\./);
   const side = JSON.parse((await latest(fx.db, 'revision_recipe'))!.content!);
   assert.equal(side.custom.f1, next);
   assert.deepEqual(side.hand, ['f1']);
@@ -284,5 +288,16 @@ test('drama: missing folder is a failed tool result', async () => {
   const fx = await fixture({ folder: false });
   const ctx = await ctxOf(fx);
   const r = await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:f1' }, html: F1_MODULE });
-  assert.ok(!r.ok && r.error === 'failed' && r.note.includes('the working folder is gone; rebuild it from the stored recipe'), !r.ok ? r.note : '');
+  assert.ok(!r.ok && r.error === 'failed' && r.note.includes('its working files are gone, so take another route'), !r.ok ? r.note : '');
+});
+
+test('drama: a false number only the edited module shows is caught by the fact check', async () => {
+  const fx = await fixture({ unsupported: true });
+  fs.mkdirSync(path.dirname(f1File(fx)), { recursive: true });
+  fs.writeFileSync(f1File(fx), F1_MODULE);
+  const ctx = await ctxOf(fx);
+  okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:f1' }, html: F1_MODULE.replace('The dealer', 'The dealer sold 7,777 cars') }));
+  const facts = await fx.kit.factCheck(ctx);
+  assert.ok(facts.hard.some((h) => h.includes('code shows "7,777"')), `numbers: ${facts.hard.join(' | ')}`);
+  assert.ok(facts.hard.some((h) => /frame f1 shows words not in the fact sheet/.test(h)), 'the module’s words go to the type’s own text check');
 });

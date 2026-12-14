@@ -40,7 +40,7 @@ import type { ArgsOf, BrowsePool, CheckResult, KitCtx, RevisionKit, SetAside, Sn
 
 import { copyBack, copyOut, pruneCopies, SNAPSHOT_PATHS } from './explainers/files';
 import { livePhotoRoute, type PhotoRoute } from '../toolbox/engines/bank-then-search';
-import { bad, clone, lazyKit, notFor, type LazyKit } from '../toolbox';
+import { bad, clone, lazyKit, moduleText, notFor, type LazyKit } from '../toolbox';
 import { newId, numbersIn, sceneOf, type Scene, type VideoRecipe, type VideoRules } from './explainers/video-core';
 import { createVideoKit, videoShape, type VideoSpec } from './explainers/video-kit';
 import { addText, captionText, cuesOf, draftOf, dramaStatus, dropSheetsAfter, isJobId, planOf, readDramaJob, readRows, sheetSeqOf, sideOf, toRecipe, type DramaJob, type DramaRows, type Pointer } from './reel-ai-drama/files';
@@ -126,7 +126,11 @@ export type DramaKitDeps = {
   swap(input: { job: DramaJob; topic?: string; url?: string }): Promise<{ summary: string; data?: unknown }>;
   browse(input: { pool: BrowsePool; query?: string; limit: number; job: DramaJob; rows: DramaRows }): Promise<unknown[]>;
   /** Hard facts check of these lines against the fact sheet; empty when supported. */
-  checkLines(input: { job: DramaJob; rows: DramaRows; lineIds: string[] }): Promise<{ line_id: string; why: string }[]>;
+  /**
+   * `frames`: the words a frame's own code shows (a hand-edited module or a designed piece), checked as lines with the
+   * frame's facts; an unsupported one comes back with its `frame:<id>` as line_id.
+   */
+  checkLines(input: { job: DramaJob; rows: DramaRows; lineIds: string[]; frames?: { id: string; text: string; fact_ids: string[] }[] }): Promise<{ line_id: string; why: string }[]>;
   frames(input: { projectDir: string | null; video: Pointer | null; sheet: Pointer | null; atMs?: number }): Promise<string[]>;
   unscheduleJob(db: Queryable, jobId: string): Promise<{ ok: boolean; note: string }>;
   /** What a new production may spend now (lib/reel-ai-drama/requests.ts dramaRunCostUsd: Settings `per_reel_cap_usd`). */
@@ -417,7 +421,16 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
         const inScope = (sid: string, lid: string) => !targets?.length || targets.some((t) => t.element === `scene:${sid}` || (t.path ?? '').includes(`/lines/${lid}`));
         const ids = recipe.scenes.flatMap((s) => s.lines.filter((l) => edited.has(l.id) && inScope(s.id, l.id)).map((l) => l.id));
         const hard = dramaNumbers(recipe, rows.side?.known ?? null, rows);
-        if (ids.length) for (const u of await deps.checkLines({ job, rows, lineIds: ids })) hard.push(`line ${u.line_id} is not in the fact sheet: ${u.why}`);
+        // A frame's own code (hand-edited module, designed piece) shows words no line carries: they are checked too.
+        const frameIn = (sid: string) => !targets?.length || targets.some((t) => t.element === `scene:${sid}` || (t.path ?? '').startsWith(`scenes/${sid}/`));
+        const coded = recipe.scenes.filter((s) => s.custom_html && frameIn(s.id));
+        hard.push(...dramaCodeNumbers(coded, rows.side?.known ?? null, rows));
+        const frames = coded.map((s) => ({ id: `frame:${s.id}`, text: moduleText(s.custom_html!), fact_ids: [...new Set(s.lines.flatMap((l) => l.fact_ids))] })).filter((f) => f.text);
+        if (ids.length || frames.length) {
+          for (const u of await deps.checkLines({ job, rows, lineIds: ids, ...(frames.length ? { frames } : {}) })) {
+            hard.push(u.line_id.startsWith('frame:') ? `frame ${u.line_id.slice(6)} shows words not in the fact sheet: ${u.why}` : `line ${u.line_id} is not in the fact sheet: ${u.why}`);
+          }
+        }
         return { hard, soft: [] };
       },
       type: (_ctx, recipe) => dramaTypeChecks(recipe),
@@ -539,6 +552,19 @@ export function dramaNumbers(recipe: VideoRecipe, baseline: string[] | null, row
   if (!baseline) for (const l of rows.draft?.rungs.flatMap((g) => g.lines) ?? []) for (const n of numbersIn(`${l.text} ${l.on_screen ?? ''}`)) known.add(n);
   const out: string[] = [];
   for (const s of recipe.scenes) for (const l of s.lines) for (const n of numbersIn(`${l.text} ${l.on_screen ?? ''}`)) if (!known.has(n)) out.push(`line ${l.id} says "${n}", which the script never carried: check it against the fact sheet`);
+  return out;
+}
+
+/**
+ * Numbers a frame's own code shows that neither the script nor the production's plan and pictures carried (the
+ * compiled module's words come from the plan and the inventory).
+ */
+export function dramaCodeNumbers(scenes: VideoRecipe['scenes'], baseline: string[] | null, rows: Pick<DramaRows, 'draft' | 'plan' | 'inventory'>): string[] {
+  if (!scenes.length) return [];
+  const known = new Set<string>([...(baseline ?? []), ...numbersIn(moduleText(JSON.stringify(rows.plan ?? {}))), ...numbersIn(moduleText(JSON.stringify(rows.inventory ?? {})))]);
+  for (const l of rows.draft?.rungs.flatMap((g) => g.lines) ?? []) for (const n of numbersIn(`${l.text} ${l.on_screen ?? ''}`)) known.add(n);
+  const out: string[] = [];
+  for (const s of scenes) for (const n of numbersIn(moduleText(s.custom_html ?? ''))) if (!known.has(n)) out.push(`frame ${s.id}'s code shows "${n}", which the script, plan and pictures never carried: check it against the fact sheet`);
   return out;
 }
 
