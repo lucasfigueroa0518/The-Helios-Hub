@@ -11,6 +11,7 @@ import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { volumeOfDb } from '@/lib/revisions/kits/text-on-screen';
+import { rewriteRequest } from '@/lib/revisions/kits/text-on-screen/live';
 import { recipeKey, type Reel } from '@/lib/revisions/kits/text-on-screen/recipe';
 import { sqlReelStore } from '@/lib/revisions/kits/text-on-screen/store';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
@@ -476,4 +477,21 @@ test('hand-edited plate: checkCopy and the word range read the words the HTML sh
   const blank = await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'plate' }, html: '<div class="plate"></div>' });
   assert.equal(blank.ok, true);
   assert.ok((await kit.typeChecks(ctx)).hard.includes('The text on screen is empty.'));
+});
+
+test('rewrite sends the copy prompt with no cache_control anywhere (no caching on revision calls)', () => {
+  const eph = { type: 'ephemeral' as const };
+  const params = {
+    model: 'm',
+    max_tokens: 10,
+    cache_control: eph,
+    tools: [{ name: 't', input_schema: { type: 'object' as const }, cache_control: eph }],
+    system: [{ type: 'text' as const, text: 'skill', cache_control: eph }],
+    messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'sources', cache_control: eph }] }],
+  } as never;
+  const req = rewriteRequest(params, 'THE NOTE');
+  assert.ok(!JSON.stringify(req).includes('cache_control'), JSON.stringify(req));
+  const last = (req.messages.at(-1)!.content as Array<{ text: string }>).map((b) => b.text);
+  assert.deepEqual(last, ['sources', 'THE NOTE'], 'the note is the last user block');
+  assert.ok(JSON.stringify(params).includes('cache_control'), 'the copy stage request itself is left as it is');
 });

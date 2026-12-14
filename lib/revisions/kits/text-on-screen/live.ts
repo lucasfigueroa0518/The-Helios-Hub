@@ -4,9 +4,10 @@
  * (descriptions/text-on-screen-live.ts) are reused as they are for storage, the text engine, ffmpeg,
  * the scene and motion writers, the image model, the video model and unschedule.
  *
- * The copy writer call (`rewrite`) sends the copy stage's own cached prompt (assembleCopyPrompt: tools →
- * system → the idea's sources, each with its cache breakpoint) and adds the person's brief as its own
- * block AFTER them, so the cached prefix still hits (CLAUDE.md prompt caching rule).
+ * The copy writer call (`rewrite`) sends the copy stage's own prompt (assembleCopyPrompt: tools → system → the
+ * idea's sources) with the person's brief as its own block after them. Revision calls use no prompt caching
+ * (Tommy, 2026-12-13), so `rewriteRequest` strips every cache_control the copy stage puts on it; assembleCopyPrompt
+ * itself is unchanged, because production uses it.
  *
  * The hand-edited plate is drawn by Playwright (html-plate.ts), free. edit_html's designer is the shared design call
  * (toolbox engines/designer.ts buildDesignRequest) on the plate's 1080x1920 canvas, with no caching (lib/revisions).
@@ -64,6 +65,28 @@ async function withSpec<T>(design: PlateDesign, profile: ColorProfile, fn: (dir:
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+type CopyParams = import('@anthropic-ai/sdk').default.MessageCreateParamsNonStreaming;
+
+/** A copy of `v` with every `cache_control` key removed, at any depth (tools, system, message blocks, top level). */
+export function withoutCacheControl<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(withoutCacheControl) as T;
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k]) => k !== 'cache_control').map(([k, x]) => [k, withoutCacheControl(x)])) as T;
+  }
+  return v;
+}
+
+/** The request `rewrite` sends: the copy stage's request with the person's note as the last user block, uncached. */
+export function rewriteRequest(params: CopyParams, note: string): CopyParams {
+  const messages = [...params.messages];
+  const last = messages[messages.length - 1];
+  if (last && last.role === 'user') {
+    const content = typeof last.content === 'string' ? [{ type: 'text' as const, text: last.content }] : [...last.content];
+    messages[messages.length - 1] = { ...last, content: [...content, { type: 'text' as const, text: note }] };
+  }
+  return withoutCacheControl({ ...params, messages });
 }
 
 const summaryOf = (stdout: string): { lines?: string[]; warnings?: string[] } => {
@@ -186,13 +209,7 @@ export const liveKitDeps: KitDeps = {
     const priced = (res: Message) => priceAnthropicMessages([res], { modelId: COPY_MODEL, fallbackCacheTtl: '5m' });
     const create = meteredCreate(
       async (params: Params) => {
-        const messages = [...params.messages];
-        const last = messages[messages.length - 1];
-        if (last && last.role === 'user') {
-          const content = typeof last.content === 'string' ? [{ type: 'text' as const, text: last.content }] : [...last.content];
-          messages[messages.length - 1] = { ...last, content: [...content, { type: 'text' as const, text: note }] };
-        }
-        const res = (await client.messages.create({ ...params, messages })) as Message;
+        const res = (await client.messages.create(rewriteRequest(params, note))) as Message;
         const p = priced(res);
         await recordCost({ runId: null, vendor: 'anthropic', component: 'copy-rewrite', inputTokens: p.uncached_input_tokens + p.cache_read_input_tokens, outputTokens: p.output_tokens, usd: Number(p.costUsd) }).catch(() => undefined);
         return res;
