@@ -19,6 +19,8 @@ export const SCHEDULE_ENTRIES: readonly ScheduleEntry[] = [
   { vertical: 'reel_ai_drama', series: null, label: 'AI Drama Reels' },
   { vertical: 'carousels', series: null, label: 'Carousels' },
   { vertical: 'last_few_days', series: null, label: 'Last Few Days' },
+  { vertical: 'ai_events', series: null, label: 'AI Events' },
+  { vertical: 'field_notes', series: null, label: 'Field Notes' },
   { vertical: 'wild_card', series: null, label: 'Wild Card' },
   // The Stories-format types (SS-1), each with its one series.
   { vertical: 'stories', series: 'morning_download', label: 'Morning Download' },
