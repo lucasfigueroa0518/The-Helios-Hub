@@ -257,13 +257,13 @@ The behaviour to build:
 
 **Files:**
 - Modify: `lib/social/render/fit-check.ts`: export `slideHtml` (:72) and add `export async function oneSlideHtml(post: unknown, index: number): Promise<string>`
-- Create: `lib/revisions/kits/carousels/html-store.ts`
+- Create: `lib/revisions/toolbox/slide-html-store.ts`
 - Modify: `lib/revisions/kits/carousels.ts`, `lib/revisions/kits/last-few-days.ts` (wire `html`; render draws hand-edited slides through the existing `customDesign` path at `carousels.ts:878-887` and `last-few-days.ts:1182-1197`)
 - Modify: `lib/social/render/capability.ts`
 - Test: `tests/revisions-kit-carousels.test.ts`, `tests/revisions-kit-last-few-days.test.ts`
 
 **Interfaces:**
-- `export function slideHtmlStore(o: { slideHtml: (post: unknown, index: number) => Promise<string> }): HtmlStore`, shared by both kits.
+- `export function slideHtmlStore(o: { slideHtml: (post: unknown, index: number) => Promise<string>; key: 'customDesign' | 'customHtml'; placeholders?: Record<string, (post: unknown, index: number) => string | null> }): HtmlStore`, shared by Carousels and Last Few Days here and reused by AI Events and Field Notes in Task 7 (each kit keeps its existing field; no storage migration). Put it in `lib/revisions/toolbox/slide-html-store.ts` so Task 7 imports it from there.
   - It stores `{ html, brief: 'edit_html', at, handEdited: true }` under `slides/N/customDesign` (`CUSTOM_DESIGN_KEY`, `carousels/common.ts:123`).
   - `handEdited` reads `handEdited === true`.
   - Placeholders: none. Photos stay inline, as today (`design-live.ts:22`). `find` on a hand-edited slide replaces the old photo URL inside the stored HTML.
@@ -282,7 +282,7 @@ The behaviour to build:
 ### Task 7: HTML stores, AI Events and Field Notes
 
 **Files:**
-- Create: `lib/revisions/kits/ai-events/html-store.ts`, `lib/revisions/kits/field-notes/html-store.ts`
+- Reuse: `slideHtmlStore` from `lib/revisions/toolbox/slide-html-store.ts` (Task 6) with `key: 'customHtml'` and the kit's placeholder; no new store file per kit
 - Modify: `lib/revisions/kits/ai-events.ts`, `lib/revisions/kits/field-notes.ts`; their recipes gain `handEdited?: boolean` on the slide row
 - Modify: `lib/field-notes/render/capability.ts`
 - Test: `tests/revisions-kit-ai-events.test.ts`, `tests/revisions-kit-field-notes.test.ts`
