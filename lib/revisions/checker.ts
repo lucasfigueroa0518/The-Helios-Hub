@@ -51,6 +51,8 @@ export function parseVerdict(text: string): Verdict {
   try {
     const o = JSON.parse(body.slice(from, to + 1)) as Record<string, unknown>;
     if (!o || typeof o !== 'object' || Array.isArray(o)) return unreadable;
+    // All three lists must be there; anything less is not a verdict.
+    if (!Array.isArray(o.done) || !Array.isArray(o.misses) || !Array.isArray(o.unasked)) return unreadable;
     return verdictOf(strings(o.done), strings(o.misses), strings(o.unasked));
   } catch {
     return unreadable;
@@ -106,28 +108,34 @@ export async function runChecker(
   readImage: (p: string) => Promise<Anthropic.ImageBlockParam | null>,
   input: CheckInput,
 ): Promise<{ verdict: Verdict; usage: CompleteUsage }> {
-  const half = Math.floor(CHECK_MAX_IMAGES / 2);
-  const before = await imageBlocks('Before', pick(input.before, half), readImage);
-  const after = await imageBlocks('After', pick(input.after, half), readImage);
-  const attached = await imageBlocks('Attached by the person', input.attachments, readImage);
+  try {
+    const half = Math.floor(CHECK_MAX_IMAGES / 2);
+    const before = await imageBlocks('Before', pick(input.before, half), readImage);
+    const after = await imageBlocks('After', pick(input.after, half), readImage);
+    const attached = await imageBlocks('Attached by the person', input.attachments, readImage);
 
-  const text = [
-    `The person's words:\n${input.request}`,
-    list('Changes in the post data (the diff)', input.diff),
-    list('Follow-on changes made on purpose (expected, do not list)', input.follows.map((f) => `${f.element}: ${f.what} (${f.why})`)),
-    list('Excused (expected, do not list)', input.excused),
-    list('Notes', input.notes),
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+    const text = [
+      `The person's words:\n${input.request}`,
+      list('Changes in the post data (the diff)', input.diff),
+      list('Follow-on changes made on purpose (expected, do not list)', input.follows.map((f) => `${f.element}: ${f.what} (${f.why})`)),
+      list('Excused (expected, do not list)', input.excused),
+      list('Notes', input.notes),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
 
-  const content: Block[] = [{ type: 'text', text }, ...attached, ...before, ...after];
-  const res = await client({
-    model: EDITOR_MODEL,
-    max_tokens: CHECK_MAX_TOKENS,
-    system: [{ type: 'text', text: CHECK_INSTRUCTION }],
-    messages: [{ role: 'user', content }],
-  });
-  const reply = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-  return { verdict: parseVerdict(reply), usage: res.usage };
+    const content: Block[] = [{ type: 'text', text }, ...attached, ...before, ...after];
+    const res = await client({
+      model: EDITOR_MODEL,
+      max_tokens: CHECK_MAX_TOKENS,
+      system: [{ type: 'text', text: CHECK_INSTRUCTION }],
+      messages: [{ role: 'user', content }],
+    });
+    const reply = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    return { verdict: parseVerdict(reply), usage: res.usage };
+  } catch (e) {
+    // The check never throws: a failed call is a miss that costs nothing we know of.
+    const why = e instanceof Error ? e.message : String(e);
+    return { verdict: verdictOf([], [`the check could not run: ${why}`], []), usage: { input_tokens: 0, output_tokens: 0 } };
+  }
 }

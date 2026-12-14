@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 export type GrabFrame = (video: string, ms: number, out: string) => boolean;
 
 const grabWithFfmpeg: GrabFrame = (video, ms, out) => {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', (ms / 1000).toFixed(3), '-i', video, '-frames:v', '1', out], { encoding: 'utf8' });
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', (ms / 1000).toFixed(3), '-i', video, '-frames:v', '1', out], { encoding: 'utf8', timeout: 30_000 });
   return r.status === 0 && fs.existsSync(out);
 };
 

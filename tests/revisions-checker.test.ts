@@ -105,3 +105,23 @@ test('stillsOf passes images through, skips missing files, and grabs mp4 frames'
   assert.deepEqual(grabbed, [1000]);
   assert.deepEqual(await stillsOf([mp4], [100], () => false), []);
 });
+
+test('JSON without all three lists is unreadable, not a pass', () => {
+  for (const t of ['{}', '{"foo":1}', '{"misses":"x"}', '{"done":[],"misses":["a"]}']) {
+    const v = parseVerdict(t);
+    assert.equal(v.pass, false, t);
+    assert.deepEqual(v.misses, ['the check could not be read'], t);
+  }
+});
+
+test('runChecker never throws: a failing client or image read is a miss with zero usage', async () => {
+  const boom: AgentClient = async () => { throw new Error('network down'); };
+  const r = await runChecker(boom, async () => null, input());
+  assert.equal(r.verdict.pass, false);
+  assert.match(r.verdict.misses[0]!, /could not run: network down/);
+  assert.equal(r.usage.input_tokens + r.usage.output_tokens, 0);
+  const s = stub('{"done":[],"misses":[],"unasked":[]}');
+  const r2 = await runChecker(s.client, async () => { throw new Error('bad file'); }, input({ after: ['a.png'] }));
+  assert.equal(r2.verdict.pass, false);
+  assert.match(r2.verdict.misses[0]!, /bad file/);
+});
