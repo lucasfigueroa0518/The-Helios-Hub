@@ -55,7 +55,7 @@ import {
   withHtml,
 } from '../toolbox';
 
-import { factCheckReel, typeChecksReel } from './text-on-screen/checks';
+import { factCheckReel, shownWords, typeChecksReel } from './text-on-screen/checks';
 import { plateHtmlStore } from './text-on-screen/html-store';
 import { CLEARABLE, CLIP_MS, clipUsd, elementsOf, MADE, RENDER_NOTE, stillUsd, wordRangeOf } from './text-on-screen/fields';
 import { liveKitDeps } from './text-on-screen/live';
@@ -124,7 +124,7 @@ const countWords = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 /** The word range for the reel's kind, set aside when the words leave it (a house rule). */
 function wordsAside(r: Reel): SetAside[] {
   const range = wordRangeOf(r);
-  const n = countWords(effective(r).onScreenCopy);
+  const n = countWords(shownWords(r));
   return range && (n < range.min || n > range.max) ? [{ rule: `Text on screen takes ${range.min}–${range.max} words for this kind of reel (now ${n})`, where: 'words' }] : [];
 }
 const hashtagsAside = (r: Reel): SetAside[] => (r.caption.hashtags.length < 3 || r.caption.hashtags.length > 5 ? [{ rule: 'A reel carries 3–5 hashtags', where: 'hashtags' }] : []);

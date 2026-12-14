@@ -462,3 +462,18 @@ test('hand-edited plate: Undo restores the template and the mark is gone', async
   assert.equal(recipeKey(r), recipeKey(snap.recipe as Reel));
   assert.equal(kit.html!.handEdited((await kit.load(q, REFS))!).size, 0);
 });
+
+test('hand-edited plate: checkCopy and the word range read the words the HTML shows', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const ctx = await ctxFor(kit, q);
+  assert.ok(!(await kit.typeChecks(ctx)).soft.some((s) => s.where === 'words'), 'the stored words are in range');
+  ok(await kit.tools.edit_html!.run(ctx, { target: { element: 'plate' }, html: '<div class="plate">Nobody noticed.</div>' }));
+  const tc = await kit.typeChecks(ctx);
+  const range = tc.soft.find((s) => s.where === 'words');
+  assert.ok(range, JSON.stringify(tc.soft));
+  assert.match(range!.rule, /\(now 2\)/, 'checkCopy counts the two words on screen');
+  const blank = await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'plate' }, html: '<div class="plate"></div>' });
+  assert.equal(blank.ok, true);
+  assert.ok((await kit.typeChecks(ctx)).hard.includes('The text on screen is empty.'));
+});

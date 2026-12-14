@@ -32,6 +32,12 @@ function quotesIn(text: string): string[] {
   return out;
 }
 
+/** The words the video shows: a hand-edited plate's visible text, else the stored words. */
+export function shownWords(r: Reel): string {
+  const e = effective(r);
+  return e.plateHtml ? htmlText(e.plateHtml) : e.onScreenCopy;
+}
+
 const flat = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
 
 /** Which parts the targets name (none = all). */
@@ -52,7 +58,7 @@ export function factCheckReel(r: Reel, sourceText: string, targets?: readonly Ta
   const srcNumbers = new Set(numbersIn(sourceText));
   const e = effective(r);
   const pieces: Array<{ where: string; text: string; part: string }> = [
-    { where: 'the text on screen', text: e.plateHtml ? htmlText(e.plateHtml) : e.onScreenCopy, part: 'words' },
+    { where: 'the text on screen', text: shownWords(r), part: 'words' },
     { where: 'the caption', text: r.caption.text, part: 'caption' },
     { where: 'the call to action', text: r.caption.callToAction, part: 'caption' },
     { where: 'the viewer stake', text: r.caption.viewerStake, part: 'caption' },
@@ -71,10 +77,11 @@ export function typeChecksReel(r: Reel, knownUrls: readonly string[], songTakenB
   const e = effective(r);
   const hard: string[] = [];
   const soft: SetAside[] = [];
-  if (!e.onScreenCopy.trim()) hard.push('The text on screen is empty.');
+  const shown = shownWords(r);
+  if (!shown.trim()) hard.push('The text on screen is empty.');
   if (r.draft.needs?.image || r.draft.needs?.clip || Object.keys(r.draft).length) hard.push('Changes are waiting for render.');
   const report: CopyReport = {
-    onScreenCopy: e.onScreenCopy,
+    onScreenCopy: shown,
     viewerStake: r.caption.viewerStake,
     caption: r.caption.text,
     builderRead: r.caption.builderRead,
