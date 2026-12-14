@@ -22,6 +22,7 @@ import type { Query } from '@/lib/social/store/pg';
 
 import type { CheckResult, FieldKind, KitCtx, RevisionKit, SetAside, Target, ToolResult, Touched, TouchedWhat } from '../kit';
 import { followPhotos, slideDesigner, slideHtmlStore } from '../toolbox/slide-html-store';
+import { canvasesOf, SLIDE_CANVAS_RESTYLES, withThemeFollows } from '../toolbox/theme-follows';
 import { bad, clone, createKit, isResult, notFor, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFound, same, suppliedPhoto, withHtml, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
 import type { PostSnapshot } from '../types';
 
@@ -808,6 +809,7 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
         const { [CUSTOM_DESIGN_KEY]: _old, ...plain } = s as unknown as Rec;
         const r = await deps.design({ typeDesign: CAROUSELS_GUIDE.design, typeLabel: 'Helios carousel', brief: i.brief, slide: plain, neighbours }, m);
         m.check();
+        if (!r.html?.trim()) return failed('The designer returned nothing, so the slide was not changed.', m.spent);
         return { patch: [{ path: `slides/${n}/${CUSTOM_DESIGN_KEY}`, value: JSON.stringify({ html: r.html, brief: i.brief, at: ctx.now().toISOString() }) }] };
       },
 
@@ -961,7 +963,7 @@ export function createCarouselsKit(deps: CarouselsKitDeps): LazyKit {
       slideHtml: async (post, i) => (await import('@/lib/social/render/fit-check')).oneSlideHtml(post, i),
       key: CUSTOM_DESIGN_KEY,
     });
-    return withHtml(createKit(adapter), store, slideDesigner(deps.design, 'Helios carousel', store), CAROUSELS_GUIDE.design, CALL_USD);
+    return withHtml(withThemeFollows(createKit(adapter), canvasesOf(), 'canvas', SLIDE_CANVAS_RESTYLES), store, slideDesigner(deps.design, 'Helios carousel', store), CAROUSELS_GUIDE.design, CALL_USD);
   });
 }
 

@@ -294,3 +294,18 @@ test('find on a story photo declares the opener as a follow-on; a headline chang
   const h = ok(await kit.tools.set!.run(await ctxOf(kit, fresh.q, fresh.setId), { path: 'frames/2/headline', value: 'OpenAI will hire 200 people in London.' }));
   assert.equal(h.follows, undefined);
 });
+
+test('a backdrop set declares the template styling for that backdrop as a follow-on on that frame (revision 22779ea3)', async () => {
+  const { q, setId } = await seed();
+  const kit = createStoriesKit(stubs().deps);
+  const before = (await readRecipe(q, setId))!;
+  const opener = before.frames[0]!;
+  const r = ok(await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'frames/1/backdrop', value: 'white' }));
+  const theme = (r.follows ?? []).filter((f) => /backdrop/.test(f.why));
+  assert.deepEqual(theme.map((f) => [f.element, f.what]), [[opener.id, 'look']]);
+  assert.match(theme[0]!.why, /^the template's styling for the white backdrop \(.*accent colors.*logo treatment.*headline and arrow colors/);
+  // A change that leaves every backdrop as it was declares none.
+  const fresh = await seed();
+  const h = ok(await kit.tools.set!.run(await ctxOf(kit, fresh.q, fresh.setId), { path: 'frames/2/headline', value: 'OpenAI will hire 200 people in London.' }));
+  assert.equal((h.follows ?? []).filter((f) => /backdrop/.test(f.why)).length, 0);
+});

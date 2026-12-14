@@ -91,7 +91,8 @@ export function buildWriterRequest(i: WriterInput): Anthropic.MessageCreateParam
     model: WRITER_MODEL,
     max_tokens: MAX_TOKENS,
     tools: [WRITER_TOOL],
-    tool_choice: { type: 'tool', name: WRITER_TOOL_NAME },
+    // Sonnet 5.5 rejects a forced tool_choice (400): auto, and the instructions say to answer only through the tool.
+    tool_choice: { type: 'auto' },
     system: [{ type: 'text', text: WRITER_INSTRUCTIONS }, { type: 'text', text: writerTypeBlock(i.label, i.guide) }],
     messages: [{ role: 'user', content: [{ type: 'text', text: suffix }] }],
   };

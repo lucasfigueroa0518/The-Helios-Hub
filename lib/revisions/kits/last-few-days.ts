@@ -27,6 +27,7 @@ import type { Photo } from '@/lib/stories/render/types';
 
 import type { CheckResult, KitCtx, RevisionKit, SetAside, Target, Touched } from '../kit';
 import { followPhotos, slideDesigner, slideHtmlStore } from '../toolbox/slide-html-store';
+import { canvasesOf, SLIDE_CANVAS_RESTYLES, withThemeFollows } from '../toolbox/theme-follows';
 import { bad, clone, createKit, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFor, notFound, same, suppliedPhoto, withHtml, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
 import { pickItem } from '../toolbox/pools';
 import type { PostSnapshot } from '../types';
@@ -1001,6 +1002,7 @@ function lfdAdapter(deps: LfdKitDeps, mods: Mods): TypeAdapter<LfdRecipe> {
         const neighbours = [slides[k - 2], slides[k]].filter(Boolean).map((x) => ({ layoutVariant: x!.layoutVariant, canvas: x!.canvas ?? 'black' }));
         const r = await deps.design({ typeDesign: LFD_GUIDE.design, typeLabel: 'Last Few Days', brief: i.brief, slide: plain, neighbours }, m);
         m.check();
+        if (!r.html?.trim()) return failed('The designer returned nothing, so the slide was not changed.', m.spent);
         return { patch: [{ path: `slides/${k}/${CUSTOM_DESIGN_KEY}`, value: JSON.stringify({ html: r.html, brief: i.brief, at: ctx.now().toISOString() }) }] };
       },
 
@@ -1248,7 +1250,7 @@ export function createLastFewDaysKit(deps: LfdKitDeps): LazyKit {
       elementOfSlide,
       open: (p) => /^stories\/\d+\/photo(\/|$)/.test(p),
     });
-    return withHtml(createKit(adapter), store, slideDesigner(deps.design, 'Last Few Days', store), LFD_GUIDE.design, DESIGN_USD);
+    return withHtml(withThemeFollows(createKit(adapter), canvasesOf((k, n) => (k === 1 ? 'cover' : k === n ? 'follow' : `story-${k - 1}`)), 'canvas', SLIDE_CANVAS_RESTYLES), store, slideDesigner(deps.design, 'Last Few Days', store), LFD_GUIDE.design, DESIGN_USD);
   });
 }
 

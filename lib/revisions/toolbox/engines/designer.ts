@@ -71,7 +71,8 @@ export function buildDesignRequest(i: DesignInput): Anthropic.MessageCreateParam
     model: DESIGN_MODEL,
     max_tokens: MAX_TOKENS,
     tools: [DESIGN_TOOL],
-    tool_choice: { type: 'tool', name: DESIGN_TOOL_NAME },
+    // Sonnet 5.5 rejects a forced tool_choice (400): auto, and the instructions say to answer only through the tool.
+    tool_choice: { type: 'auto' },
     system: [{ type: 'text', text: system }],
     messages: [{ role: 'user', content: [{ type: 'text', text: suffix }] }],
   };

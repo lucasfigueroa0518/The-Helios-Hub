@@ -250,6 +250,8 @@ export type AgentState = {
   misses: Record<string, { seen: number; routes: string[]; text?: string; elements?: string[] }>;
   /** Change tools that succeeded since the last check. */
   routesSinceCheck: string[];
+  /** Every change route tried in this message, a failed one marked "(failed)": the pause note lists them. */
+  tried?: string[];
   /** Follow-on changes the tools declared (the check expects them). */
   follows: FollowOn[];
   /** Spend when the current attempt started (an attempt ends at a check). */
@@ -332,6 +334,7 @@ function initState(row: RevisionRow): AgentState {
     lastVerdict: null,
     misses: {},
     routesSinceCheck: [],
+    tried: [],
     follows: [],
     attemptStartUsd: row.spendUsd ?? 0,
     lastAttemptUsd: 0,
@@ -808,7 +811,9 @@ function afterCheck(run: Run, checked: Verdict): { text: string; stop?: Stop } {
   // Past the line every retry waits for its own OK, priced at what the last try cost (never under the floor).
   const price = round6(Math.max(state.lastAttemptUsd, RETRY_FLOOR_USD));
   const est = round6(state.spentUsd + price);
-  const tried = [...new Set(Object.values(state.misses).flatMap((m) => m.routes))];
+  // Every route this message tried (state.tried), not only those a named miss collected: a check that names only
+  // unasked changes leaves the misses empty, and the note said "nothing yet" after dozens of calls.
+  const tried = [...new Set([...(state.tried ?? []), ...Object.values(state.misses).flatMap((m) => m.routes)])];
   const sees = [...v.misses, ...v.unasked.map((u) => `changed without being asked: ${u}`)];
   state.okLines = [{ what: 'Try again', usd: price }];
   const note = `Paused before the next try: this change has spent ${usd(state.spentUsd)}, past the ${usd(line)} line, so each try waits for an OK (about ${usd(price)}). Tried: ${tried.length ? tried.join(', ') : 'nothing yet'}. The check still sees: ${sees.map((x) => x.replace(/\.+$/, '')).join('; ')}. Changes made so far stay.`;
@@ -1029,12 +1034,20 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   }
 
   const spentBefore = state.spentUsd;
+  const noteTried = (ok: boolean) => {
+    if (!changing) return;
+    const r = `${routeOf(name, args)}${ok ? '' : ' (failed)'}`;
+    state.tried ??= [];
+    if (!state.tried.includes(r)) state.tried.push(r);
+  };
   let res: ToolResult;
   try {
     res = await impl.run(run.ctx, args);
   } catch (e) {
+    noteTried(false);
     return undoStep(run, pre, errText(e));
   }
+  noteTried(res.ok);
   // A kit may meter through ctx.meter, return spentUsd, or both: count the larger, never twice.
   const metered = state.spentUsd - spentBefore;
   if (Number.isFinite(res.spentUsd) && res.spentUsd > metered) run.ctx.meter.spend(res.spentUsd - metered);

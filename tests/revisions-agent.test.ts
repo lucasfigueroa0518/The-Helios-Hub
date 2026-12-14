@@ -1006,6 +1006,19 @@ test('a checker that always misses pauses at the line, then once per retry', asy
   });
 });
 
+test('the pause note lists the routes tried, also when the check names only unasked changes (revision 22779ea3)', async () => {
+  const f = meteredKit('carousels', 0.6);
+  await withKits([f.kit], async ({ q, itemId }) => {
+    // Every verdict is unasked-only: no miss collects the routes, and the note used to say "Tried: nothing yet".
+    const s = stub(tries(20), [{ done: ['white theme'], misses: [], unasked: ['the logo ring was removed'] }], { free: true });
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'waiting_ok', row.note ?? '');
+    assert.doesNotMatch(row.note ?? '', /nothing yet/);
+    assert.match(row.note ?? '', /Tried: set\./);
+    assert.match(row.note ?? '', /still sees: changed without being asked: the logo ring was removed/);
+  });
+});
+
 test('explainers line is $7', async () => {
   const f = meteredKit('explainers', 0.6);
   await withKits([f.kit], async ({ q, itemId }) => {

@@ -201,3 +201,11 @@ test('I3: a download streams to a temp file (no arrayBuffer), and a failed one l
   const left = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('check-before-') && !before.has(f));
   assert.deepEqual(left, []);
 });
+
+test('the checker is told a theme change across the post covers the template accents that come with it', async () => {
+  assert.match(CHECK_INSTRUCTION, /fall within what the person asked for are done or expected, never "changed without being asked"/);
+  assert.match(CHECK_INSTRUCTION, /theme or color change across the post covers the template's accents and logo styling/);
+  const s = stub('{"done":["white theme"],"misses":[],"unasked":[]}');
+  await runChecker(s.client, async () => null, input({ request: 'white theme across the post' }));
+  assert.ok(s.reqs[0]!.system[0]!.text.includes('covers the template\'s accents and logo styling'));
+});

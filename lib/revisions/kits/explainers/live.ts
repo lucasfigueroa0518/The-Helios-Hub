@@ -83,6 +83,7 @@ const WRITER_RULES = [
   'You get the reel as fields (paths and values) and a person’s brief. Write the new values the brief asks for, and only those, through put_fields.',
   'Spoken lines are said aloud: short, plain, one idea each, in the same voice as the lines around them. Words come only from the topic and what the reel already says: never add a number, a name or a claim that is not there.',
   'On-screen words are a few words that name what the voice names.',
+  'Answer only by calling put_fields.',
 ].join('\n');
 
 function storyGuide(): string {
@@ -162,7 +163,8 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
         max_tokens: 1500,
         // The tool, then the rules and the story guide; the reel and the brief after. No caching under lib/revisions.
         tools: [WRITER_TOOL as never],
-        tool_choice: { type: 'tool', name: 'put_fields' },
+        // A forced tool_choice is a 400 on the current models: auto, and WRITER_RULES say to answer only by calling put_fields.
+        tool_choice: { type: 'auto' },
         system: [{ type: 'text', text: `${WRITER_RULES}\n\n${storyGuide()}` }],
         messages: [
           {

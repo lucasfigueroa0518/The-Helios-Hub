@@ -35,6 +35,7 @@ export const CHECK_INSTRUCTION = [
   `You check a revision of a social post. Compare the before and after images and the diff against the person's words.`,
   `List each part they asked for that was made in "done", each part that was not made in "misses", and each change nobody asked for in "unasked".`,
   `Items listed under follows and excused are expected: never list them.`,
+  `Changes that fall within what the person asked for are done or expected, never "changed without being asked": a theme or color change across the post covers the template's accents and logo styling that come with it (accent colors, logo treatment, headline and arrow colors). List under "unasked" only changes outside what they asked for.`,
   `Only the frames this revision redrew are shown, as pairs labelled by frame ("<frame> before" and "<frame> after"). Frames not shown were not redrawn and are unchanged: never count them as removed or missing.`,
   `Sound can't be seen: judge sound changes from the diff.`,
   `With no images, judge from the diff.`,

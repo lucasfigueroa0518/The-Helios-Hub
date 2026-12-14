@@ -19,6 +19,7 @@ import type { PhotoStory } from '@/lib/news-photos/candidates';
 import type { CheckResult, KitCtx, RevisionKit, SetAside, Target, ToolResult, Touched } from '../kit';
 import { htmlText } from '../toolbox/engines/designer';
 import { adapterElementOf, bad, createKit, errText, failed, isResult, metered, notFor, notFound, withHtml, type Change, type Metered, type TypeAdapter } from '../toolbox';
+import { withThemeFollows } from '../toolbox/theme-follows';
 
 import { ANY, DESIGN_ESTIMATE_USD, handEditedOver, idsToRedraw, redrawStills, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
 import type { MdIdea, MdSource, StoriesKitDeps } from './stories/deps';
@@ -357,6 +358,11 @@ const GUIDE = {
     'Anything else stored on a frame: frames/<n>/copy/<key>. find takes search words (query: the photo bank, then the open archives), a link (url) or an attachment for a photo; a target path ending in video finds a clip. swap_item replaces one story frame\'s story.',
   ].join('\n'),
 };
+
+/** What the Morning Download template restyles on a frame with its backdrop (StoryFrame's st-bd-<color>). */
+export const STORIES_BACKDROP_RESTYLES = 'its accent colors, logo treatment, and headline and arrow colors on that frame';
+/** Each frame's backdrop, by element. */
+const backdropsOf = (r: unknown) => new Map((r as SetRecipe).frames.map((f) => [elementOf(f), String(f.backdrop)] as const));
 
 /**
  * The opener follows the story frames (deriveDownstream, drawn by render): a tool result that leaves the opener due to
@@ -772,7 +778,7 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
     },
   };
   // A frame's HTML is editable (edit_html); a hand-edited band-clip frame's HTML is the layer over its clip (render).
-  return withHtml(withOpenerFollows(createKit(adapter)), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
+  return withHtml(withThemeFollows(withOpenerFollows(createKit(adapter)), backdropsOf, 'backdrop', STORIES_BACKDROP_RESTYLES), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
 }
 
 export const storiesKit: RevisionKit = createStoriesKit(liveStoriesKitDeps);

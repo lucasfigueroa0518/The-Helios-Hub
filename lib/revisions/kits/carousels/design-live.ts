@@ -21,7 +21,7 @@ const DESIGN_INSTRUCTIONS = `You design one slide of an Instagram post as HTML, 
 The slide must read as part of its post and of everything else the brand publishes: use only the type's design system and the brand rules below (palette, typefaces, spacing, emphasis roles, attribution style). Never invent new colours, fonts or decorative styles.
 Use only the words and images you are given for this slide; never add a claim, number, name or quote. Photo credits given to you stay visible on the slide.
 Return one self-contained fragment: a single root element sized 1080x1350 with inline styles or one <style> block scoped to it. No scripts, no external fonts or stylesheets, no images other than the URLs given.
-Call submit_slide once with the HTML.`;
+Answer only by calling submit_slide, once, with the HTML.`;
 
 const SUBMIT_SLIDE = {
   name: 'submit_slide',
@@ -65,14 +65,16 @@ export async function designSlideLive(input: DesignInput, m: Metered): Promise<{
     model: DESIGN_MODEL,
     max_tokens: MAX_TOKENS,
     tools: [SUBMIT_SLIDE as never],
-    tool_choice: { type: 'tool', name: SUBMIT_SLIDE.name },
+    // Sonnet 5.5 rejects a forced tool_choice (400): auto, and the instructions say to answer only by calling the tool.
+    tool_choice: { type: 'auto' },
     system: [{ type: 'text', text: system }],
     messages: [{ role: 'user', content: user }],
   } as never);
   m.spend(Number(priceAnthropicMessages([res as never], { modelId: DESIGN_MODEL }).costUsd));
   const call = (res as { content: Array<{ type: string; input?: { html?: string; note?: string } }> }).content.find((b) => b.type === 'tool_use');
   const html = call?.input?.html?.trim();
-  if (!html) throw new Error('the design call returned no HTML');
+  // No tool call (tool_choice is auto): an empty result the kit turns into its "designer returned nothing" failure.
+  if (!html) return { html: '', note: '' };
   if (/<script\b/i.test(html)) throw new Error('the design used a script, which a slide may not');
   return { html, note: call?.input?.note ?? '' };
 }

@@ -435,3 +435,15 @@ test('clearing customDesign hands the slide back to the template; undo restores 
   ok(await kit.tools.set!.run(await ctxFor(kit, q, id), { path: 'slides/2/customDesign', value: null }));
   assert.deepEqual([...store.handEdited((await kit.load(q, { postId: id }))!)], []);
 });
+
+test('a canvas change declares the template styling for that canvas as a follow-on on each slide it changed', async () => {
+  const { q, id } = await seed();
+  const kit = createCarouselsKit(stubs().deps);
+  const before = await recipe(kit, q, id);
+  const r = ok(await kit.tools.set!.run(await ctxFor(kit, q, id), { path: 'post/canvas', value: 'orange' }));
+  const changed = before.render.slides.map((s, i) => ((s.canvas ?? 'black') === 'orange' ? null : `slide-${i + 1}`)).filter(Boolean);
+  const theme = (r.follows ?? []).filter((f) => /canvas/.test(f.why));
+  assert.ok(changed.length > 0);
+  assert.deepEqual(theme.map((f) => f.element), changed);
+  assert.ok(theme.every((f) => f.what === 'look' && f.why.startsWith("the template's styling for the orange canvas (")));
+});
