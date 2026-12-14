@@ -22,6 +22,8 @@ async function ctxOf(kit: RevisionKit, q: Query, setId: string): Promise<KitCtx>
   assert.ok(post);
   return { q, refs: { setId }, post, meter: createCostMeter(2), attachments: [], now: () => new Date('2026-10-28T12:00:00Z') };
 }
+/** A real (tiny) PNG: a hand-edited still goes through sharp into a JPEG. */
+const tinyPng = async () => (await import('sharp')).default({ create: { width: 8, height: 8, channels: 3, background: '#102030' } }).png().toBuffer();
 const ok = (r: ToolResult) => {
   assert.equal(r.ok, true, r.ok ? '' : `${r.error}: ${r.note}`);
   return r as Extract<ToolResult, { ok: true }>;
@@ -139,16 +141,81 @@ test('checks: source name must match the story (hard); length and count are soft
   assert.ok(tc.soft.length > 0);
 });
 
-test('design stores a custom layer; render lays it over the frame (D5, D6)', async () => {
+test('design redraws the frame\'s whole HTML in place of its template (D5, D6)', async () => {
   const { q, setId } = await seed();
   let overlaid = 0;
-  const s = stubs({ renderStill: async (_f, o) => (o && overlaid++, { jpeg: Buffer.from('jpeg'), problems: [] }) });
+  const s = stubs({ renderStill: async (_f, o) => (o && overlaid++, { jpeg: Buffer.from('jpeg'), problems: [] }), htmlToPng: async () => tinyPng() });
   const kit = createStoriesKit(s.deps);
   const ctx = await ctxOf(kit, q, setId);
   const r = ok(await kit.tools.design!.run(ctx, { target: { path: 'frames/4' }, brief: 'a thin orange rule above the sign-off' }));
   assert.ok(r.setAside?.length);
+  assert.ok(s.calls.includes('designHtml:a thin orange rule above the sign-off'), s.calls.join(' | '));
+  const f = (await readRecipe(q, setId))!.frames[3]!;
+  assert.equal((f.copy as { handEdited?: boolean }).handEdited, true);
+  assert.match((f.copy as { html?: string }).html ?? '', /data-designed="1"/);
+  assert.equal((f.copy as { overlay?: unknown }).overlay, undefined, 'no layer over the template');
   await kit.render(ctx, r.touched);
-  assert.equal(overlaid, 1);
+  assert.equal(overlaid, 0);
+});
+
+// Revision 43bf4a43: "make the closer's 'That's today's download' label bigger and bolder" drew a big label over the
+// template's small one (design's layer sat on top of the template), and both edit_html tries kept that layer on top.
+const LABEL = /That(?:&#x27;|')s today(?:&#x27;|')s download/gi;
+const labels = (html: string) => (html.match(LABEL) ?? []).length;
+const OLD_LAYER = '<!doctype html><html><head><style>.big{position:absolute;top:250px;left:0;right:0;text-align:center;font-family:"Pragmatica Extended";font-size:72px;animation:rise 1s both}@keyframes rise{from{opacity:0}to{opacity:1}}</style></head><body style="background:transparent"><div class="big">That\'s today\'s download</div></body></html>';
+
+test('closer: a bigger designed label replaces the template label; the drawn page shows it once', async () => {
+  const { q, setId } = await seed();
+  const pages: Array<{ html: string; opaque?: boolean }> = [];
+  const still: number[] = [];
+  const s = stubs({
+    htmlToPng: async (html, o) => (pages.push({ html, opaque: o?.opaque }), tinyPng()),
+    renderStill: async (fr, o) => (still.push(fr.index), assert.equal(o, null, 'no layer laid over a template'), { jpeg: Buffer.from('jpeg'), problems: [] }),
+    // The designer gets the closer's markup and makes its label bigger in place.
+    designHtml: async (i) => {
+      assert.equal(labels(i.current ?? ''), 1, 'the designer sees one label');
+      return { html: i.current!.replace(/class="([^"]*st-closer__eyebrow[^"]*)"/, 'class="$1" style="font-size:72px;font-weight:700"') };
+    },
+  });
+  const kit = createStoriesKit(s.deps);
+  const ctx = await ctxOf(kit, q, setId);
+  const closer = (await readRecipe(q, setId))!.frames[3]!;
+  assert.equal(closer.role, 'closer');
+  const r = ok(await kit.tools.design!.run(ctx, { target: { element: closer.id }, brief: "Make the \"That's today's download\" label bigger and bolder." }));
+  await kit.render(await ctxOf(kit, q, setId), r.touched);
+  assert.ok(!still.includes(4), 'the template did not draw the closer');
+  const drawn = pages.filter((p) => p.opaque && /st-closer/.test(p.html));
+  assert.equal(drawn.length, 1, 'the closer is one opaque page, nothing composited on it');
+  assert.equal(labels(drawn[0]!.html), 1, 'the label is drawn once');
+  assert.match(drawn[0]!.html, /st-closer__eyebrow[^>]*font-size:72px/);
+});
+
+test('closer: an old design layer is folded into the HTML (once) and a fresh edit_html draws only its own HTML', async () => {
+  const { q, setId } = await seed();
+  await q(`UPDATE stories.frames SET copy = copy || jsonb_build_object('overlay', $2::jsonb) WHERE set_id = $1::uuid AND seq = 4`, [setId, JSON.stringify({ html: OLD_LAYER, brief: 'bigger label' })]);
+  const pages: Array<{ html: string; opaque?: boolean }> = [];
+  const given: Array<string | undefined> = [];
+  const s = stubs({
+    htmlToPng: async (html, o) => (pages.push({ html, opaque: o?.opaque }), tinyPng()),
+    designHtml: async (i) => (given.push(i.current), { html: '<div class="st-host" style="width:1080px;height:1920px"><div class="st-frame st-frame--orange"><p style="font-size:72px;transition:opacity 1s">That&#x27;s today&#x27;s download</p></div></div>' }),
+  });
+  const kit = createStoriesKit(s.deps);
+  const closer = (await readRecipe(q, setId))!.frames[3]!;
+  // What edit_html (and design) start from: the template and the old layer as one frame, its motion taken out.
+  const cur = htmlRead(await kit.html!.htmlOf(await ctxOf(kit, q, setId), closer.id));
+  assert.equal(labels(cur.html), 2, 'both labels are in the markup the designer sees, so it can drop one');
+  assert.match(cur.html, /st-design-layer/);
+  assert.doesNotMatch(cur.html, /animation|@keyframes/);
+  const r = ok(await kit.tools.edit_html!.run(await ctxOf(kit, q, setId), { target: { element: closer.id }, brief: 'Redraw the closer with one big label.', fresh: true }));
+  assert.equal(given[0], undefined, 'fresh: the designer gets no current HTML');
+  const f = (await readRecipe(q, setId))!.frames[3]!;
+  assert.equal((f.copy as { overlay?: unknown }).overlay, undefined, 'the old layer is gone once the frame has its own HTML');
+  assert.doesNotMatch((f.copy as { html?: string }).html ?? '', /transition/, 'motion is taken out of the stored HTML');
+  await kit.render(await ctxOf(kit, q, setId), r.touched);
+  const drawn = pages.filter((p) => p.opaque);
+  assert.equal(drawn.length, 1);
+  assert.equal(labels(drawn[0]!.html), 1, 'only the fresh HTML is drawn');
+  assert.equal(pages.filter((p) => !p.opaque).length, 0, 'no layer drawn to lay over it');
 });
 
 test('stale write: a set changed after the agent read it is not overwritten (item 8)', async () => {
@@ -165,8 +232,6 @@ test('stale write: a set changed after the agent read it is not overwritten (ite
 
 // ── edit_html: a frame drawn from its own HTML ─────────────────────────────────────────────────────────────────────
 
-/** A real (tiny) PNG: a hand-edited still goes through sharp into a JPEG. */
-const tinyPng = async () => (await import('sharp')).default({ create: { width: 8, height: 8, channels: 3, background: '#102030' } }).png().toBuffer();
 
 test('stories htmlOf returns the frame markup, its photo as a placeholder', async () => {
   const { q, setId } = await seed();

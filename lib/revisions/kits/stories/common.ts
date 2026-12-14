@@ -13,7 +13,7 @@ import type { FieldKind, KitCtx, RenderOut, Snapshot, Target, Touched } from '..
 import { failed, notFound, staleNote, type Engines, type TypeAdapter } from '../../toolbox';
 
 import type { StoriesKitDeps } from './deps';
-import { handEditedPage } from './html-store';
+import { frameMarkup, handEditedPage, type MainPlaceholder } from './html-store';
 import {
   asFrame,
   clone,
@@ -193,16 +193,27 @@ export function storiesTarget(adapter: { elements(r: SetRecipe): ElementDef[]; f
 export const DESIGN_ESTIMATE_USD = 0.06;
 
 /**
- * The design engine: a custom layer for one frame, from the type's design system (the kit's guide) and the hub's,
- * written by one model call and kept on the frame as HTML (a patch of its overlay fields). The frame's template still
- * draws under it; render lays it on top. `from_ms`/`to_ms` place it in time on a video frame (AI Trivia), set with `time`.
+ * The design engine. `frame` (the still kits, Morning Download and Real or AI?): the designer redraws the frame's whole
+ * markup (its template's, media as placeholders) to the brief, and the result becomes the frame's own HTML
+ * (`frames/<n>/design`), drawn in place of its template, so what it redraws replaces the template's copy of it. A layer
+ * laid over the template could only add: "make the label bigger" drew a second label over the first (revision
+ * 43bf4a43). Without `frame` (AI Trivia's clips): a custom layer kept on the frame as HTML (its overlay fields) and laid
+ * over the clip at render; `from_ms`/`to_ms` place it in time, set with `time`.
  */
-export function storiesDesigner(deps: StoriesKitDeps, designGuide: string, wordsOf: (f: FrameRec) => string): NonNullable<Engines<SetRecipe>['designer']> {
-  return async (_ctx, i, m) => {
+export function storiesDesigner(deps: StoriesKitDeps, designGuide: string, wordsOf: (f: FrameRec) => string, frame?: { main: MainPlaceholder; designSystem: string }): NonNullable<Engines<SetRecipe>['designer']> {
+  return async (ctx, i, m) => {
     const f = frameOf(i.recipe, i.target);
     if (!f) return notFound('design needs a frame as its target (a frame id or number from read_post).');
     const sent = sentReason(f);
     if (sent) return failed(`${sent[0]!.toUpperCase()}${sent.slice(1)}.`);
+    if (frame) {
+      const cur = await frameMarkup(i.recipe, f, frame.main);
+      const brief = `${i.brief}\n\nRedraw the whole frame: change what the brief asks for in place (a bigger label is the same label made bigger, not a second one) and keep the rest as it is. Its words: ${wordsOf(f)}`;
+      const { html } = await deps.designHtml({ designSystem: frame.designSystem, brief, current: cur.html, placeholders: cur.placeholders, language: 'html', element: f.id, ctx }, m);
+      m.check();
+      if (!html?.trim()) return failed('The designer returned nothing, so the frame was not changed.');
+      return { patch: [{ path: `frames/${f.seq}/design`, value: html.trim() }] };
+    }
     const img = imageOf(f);
     const image = img ? await deps.sign(img).catch(() => null) : null;
     const { html } = await deps.design({ brief: i.brief, guide: designGuide, size: { w: 1080, h: 1920 }, words: wordsOf(f), image }, m);
@@ -226,19 +237,14 @@ export async function overlayPng(deps: StoriesKitDeps, d: FrameData): Promise<Bu
 }
 
 /**
- * One frame's JPEG: from its template, or, for a hand-edited frame, from its stored HTML drawn opaque at 1080×1920
- * (media swapped in; a custom design layer still goes on top).
+ * One frame's JPEG: from its template (an old custom design layer on top), or, for a hand-edited frame, from its stored
+ * HTML alone, drawn opaque at 1080×1920 with its media swapped in. The HTML is the whole frame: nothing is laid over it,
+ * so a redrawn label never shows twice (revision 43bf4a43).
  */
-async function drawStill(deps: StoriesKitDeps, frame: ReturnType<typeof asFrame>, f: FrameRec): Promise<{ jpeg: Buffer; problems: string[] }> {
+export async function drawStill(deps: StoriesKitDeps, frame: ReturnType<typeof asFrame>, f: FrameRec): Promise<{ jpeg: Buffer; problems: string[] }> {
   const page = await handEditedPage(f);
   if (!page) return deps.renderStill(frame, await overlayPng(deps, f.copy));
-  let png = await deps.htmlToPng(page, { opaque: true });
-  const over = await overlayPng(deps, f.copy);
-  if (over) {
-    const sharp = (await import('sharp')).default;
-    png = await sharp(png).composite([{ input: over, top: 0, left: 0 }]).png().toBuffer();
-  }
-  return { jpeg: await toStoryJpeg(png), problems: [] };
+  return { jpeg: await toStoryJpeg(await deps.htmlToPng(page, { opaque: true })), problems: [] };
 }
 
 /** A hand-edited band-clip frame's top layer: its HTML on a transparent page, the photo left out (the clip plays there). Null when not hand-edited. */

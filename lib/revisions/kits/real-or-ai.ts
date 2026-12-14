@@ -5,8 +5,9 @@
  * payoff and the proof). Each round's truth is a fair coin draw made before its image is picked (the 50/50 rule), and
  * the image carries that truth in its provenance, so a round's truth never changes without its image: a new image of
  * the same drawn truth comes from swap_item, and a new round draws its truth fresh. The words around the image (the
- * effort line, the proof, the call to action), the crop and the backdrop change freely; a custom design layer goes on
- * any frame. Render (G4) redraws only the frames a change touched, with the series' own renderer, under new keys.
+ * effort line, the proof, the call to action), the crop and the backdrop change freely; a custom design (the frame's
+ * whole HTML, redrawn) goes on any frame. Render (G4) redraws only the frames a change touched, with the series' own
+ * renderer, under new keys.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -23,7 +24,7 @@ import { adapterElementOf, bad, createKit, failed, findField, isResult, notFound
 
 import { DESIGN_ESTIMATE_USD, idsToRedraw, redrawStills, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
 import type { StoriesKitDeps } from './stories/deps';
-import { htmlAdds, STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
+import { designedFrameField, htmlAdds, STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
 import { liveStoriesKitDeps } from './stories/live';
 import { asFocus, asText, clone, field, frameOf, handEditedHtml, lockSent, overlayOf, readRecipe, renumber, setIdOf, syncPhoto, type ElementDef, type FieldDef, type FrameRec, type SetRecipe } from './stories/recipe';
 
@@ -258,7 +259,7 @@ const GUIDE = {
   design: [
     'Black frames, the image full bleed under a soft dim, the answer in Pragmatica Extended, the payoff and proof in Roboto, orange and green the only accents.',
     'Safe zones: nothing to read in the top 250 px or the bottom 340 px; text keeps off the image\'s subject.',
-    'A custom design layer never covers the subject of the image, and on a question frame never hints at the answer.',
+    'A custom design never covers the subject of the image, and on a question frame never hints at the answer.',
   ].join('\n'),
   rules: [
     'Never bends: each round\'s truth is the drawn one and its image\'s provenance agrees; question and reveal of a round show the same image; the proof and any prompt shown agree with the provenance.',
@@ -271,6 +272,9 @@ const GUIDE = {
     'arrange works on rounds: move, remove, duplicate is refused (one image per round), add draws a new truth and fills it from the pool.',
   ].join('\n'),
 };
+
+/** What the designer reads for a round frame's HTML (edit_html, and design, which redraws the whole frame). */
+const HTML_DESIGN_SYSTEM = `${STORIES_HTML_DESIGN_SYSTEM}\nThe round's image is {{image}}: keep it, shown as the guide says; never change what it shows.\n${GUIDE.design}`;
 
 /** The round a target names (any of its frames, or "round <n>"), or why a tool can't work on it. */
 function targetRound(r: SetRecipe, target: Target | undefined, tool: string): Round | ToolResult {
@@ -344,7 +348,7 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
       return got;
     },
     elements: elementsOf,
-    field: (r, path) => storiesField(r, path, (keys) => (LOCKED.test(keys.join('/')) ? LOCKED_WHY : null)),
+    field: (r, path) => designedFrameField(r, path, '{{image}}') ?? storiesField(r, path, (keys) => (LOCKED.test(keys.join('/')) ? LOCKED_WHY : null)),
     resolveTarget(r, t) {
       const got = storiesTarget(adapter, r, t);
       if (!got || (got.path && findField(adapter, r, got.path))) return got;
@@ -419,7 +423,7 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
         return { patch: [{ path: `round ${rd.n}/line`, value: got.line }], note: `New effort line for round ${rd.n}: "${got.line}".`, ...(soft.length ? { setAside: soft } : {}) };
       },
 
-      designer: storiesDesigner(deps, GUIDE.design, (f) => (f.role === 'roa_reveal' ? [revealData(f).truth, revealData(f).line, revealData(f).proof].filter(Boolean).join(' · ') : 'the question: the image alone')),
+      designer: storiesDesigner(deps, GUIDE.design, (f) => (f.role === 'roa_reveal' ? [revealData(f).truth, revealData(f).line, revealData(f).proof].filter(Boolean).join(' · ') : 'the question: the image alone'), { main: '{{image}}', designSystem: HTML_DESIGN_SYSTEM }),
 
       /**
        * A round gets a new pool image of its drawn truth (the 50/50 rule): never a link, never the other truth. When the
@@ -548,7 +552,7 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
     },
   };
   // A round's frame can be drawn from its own HTML; its image is the placeholder {{image}}, so the image stays the one its provenance vouches for and swap_item still swaps it.
-  const kit = withHtml(createKit(adapter), storiesHtmlStore({ main: '{{image}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\nThe round's image is {{image}}: keep it, shown as the guide says; never change what it shows.\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
+  const kit = withHtml(createKit(adapter), storiesHtmlStore({ main: '{{image}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), HTML_DESIGN_SYSTEM, DESIGN_ESTIMATE_USD);
   // swap_item gives a round a new image of the same drawn truth: the same round, so not a structural change.
   kit.swapKeepsStructure = true;
   return kit;

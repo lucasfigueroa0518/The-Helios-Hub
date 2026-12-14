@@ -4,17 +4,19 @@
  * A frame's HTML is the markup the Stories renderer draws it with (render.ts frameHtml), its photos as placeholders
  * ({{photo}} for Morning Download, {{image}} for Real or AI?'s round image, {{logo}}, {{peek_<i>}}). A hand edit is
  * stored on the frame's copy (`html`, `handEdited: true`), so Undo, which writes the whole recipe back, takes it away.
- * The frame is then drawn from that HTML, opaque, in place of its template (common.ts redrawStills); a band-clip
- * frame's HTML is the layer over its clip. The placeholders are swapped for the frame's current photo at draw time, so
+ * The frame is then drawn from that HTML alone, opaque, in place of its template (common.ts redrawStills): nothing is
+ * laid over it, and `design` writes the same HTML (designedFrameField); a band-clip frame's HTML is the layer over its
+ * clip. The placeholders are swapped for the frame's current photo at draw time, so
  * a swapped image reaches the edited frame and Real or AI?'s image stays the one its provenance vouches for.
  */
 import { htmlText } from '../../toolbox/engines/designer';
 import type { HtmlStore, KitCtx, LoadedPost, ToolResult } from '../../kit';
 import { failed } from '../../toolbox';
+import { htmlProblems } from '../../toolbox/tools/edit_html';
 import { frameHtml, LAYER_CSS, storyPage, storyPhotoUrl } from '@/lib/stories/render/render';
 import type { FrameData } from '@/lib/stories/render/types';
 
-import { asFrame, clone, handEditedHtml, readRecipe, sentReason, setIdOf, WRITABLE, writeRecipe, type FrameRec, type SetRecipe } from './recipe';
+import { asFrame, clone, elementOf, frameOf, handEditedHtml, overlayOf, readRecipe, sentReason, setIdOf, splitPath, WRITABLE, writeRecipe, type FieldDef, type FrameRec, type SetRecipe } from './recipe';
 
 /** The main photo's placeholder: Morning Download's story photo, or Real or AI?'s round image. */
 export type MainPlaceholder = '{{photo}}' | '{{image}}';
@@ -98,7 +100,7 @@ export async function saveHandEdit(ctx: KitCtx, element: string, html: string): 
   if (sent) return failed(`${sent[0]!.toUpperCase()}${sent.slice(1)}`);
   const next = clone(r);
   const i = next.frames.findIndex((x) => x.id === element);
-  next.frames[i] = { ...f, copy: { ...f.copy, html, handEdited: true } as unknown as FrameData };
+  next.frames[i] = { ...f, copy: handEdit(f.copy, stillHtml(html)) };
   if (!(await writeRecipe(ctx.q, r, next))) return failed('the set changed or left review while this ran, so the HTML was not saved');
   return { ok: true, summary: `Frame ${f.seq} is now drawn from its own HTML.`, touched: [{ element, what: 'look' }], spentUsd: 0 };
 }
@@ -129,6 +131,74 @@ export const frameIds = (post: LoadedPost): string[] => (post.recipe as SetRecip
 /** Only clearing the edit (back to the template) and the clip under the frame stay open: the words, crop and credit are in the HTML now. */
 export const htmlStillOpen = (path: string, value: unknown): boolean => (/^frames\/\d+\/html$/.test(path) ? value === null || value === '' : /(^|\/)video(\/|$)/.test(path));
 
+/**
+ * A frame's whole markup as it shows now, media as placeholders and any motion taken out: its hand edit, else its
+ * template's markup with an old custom design layer folded in (so a redraw sees the layer's words and replaces them,
+ * never stacks a second copy on the template's). What edit_html and design start from.
+ */
+export async function frameMarkup(r: SetRecipe, f: FrameRec, main: MainPlaceholder): Promise<{ html: string; placeholders: string[] }> {
+  const stored = handEditedHtml(f.copy);
+  if (stored) return { html: stillHtml(stored), placeholders: mediaOf(f.copy, main).map((m) => m.ph).filter((p) => stored.includes(p)) };
+  const got = withPlaceholders(await frameHtml(asFrame(r, f)), f.copy, main);
+  const layer = overlayOf(f.copy)?.html;
+  return { html: stillHtml(layer?.trim() ? foldLayer(got.html, layer) : got.html), placeholders: got.placeholders };
+}
+
+/** CSS that moves (an animation, a transition, its keyframes), out of every style block and style attribute. A frame is a still. */
+export function stillHtml(html: string): string {
+  const css = (t: string) => t.replace(/@(?:-webkit-)?keyframes\s+[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gi, '').replace(/(?:-webkit-)?(?:animation|transition)(?:-[a-z-]+)?\s*:[^;}]*;?/gi, '');
+  return html
+    .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_m, a: string, b: string, c: string) => a + css(b) + c)
+    .replace(/(\sstyle\s*=\s*)(["'])([\s\S]*?)\2/gi, (_m, a: string, q: string, b: string) => a + q + css(b) + q);
+}
+
+/** An old design layer (a whole transparent page) put inside the frame's host as its top layer: its styles and its body. */
+export function foldLayer(markup: string, layer: string): string {
+  const styles = (layer.match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? []).join('');
+  const body = (/<body\b[^>]*>([\s\S]*)<\/body>/i.exec(layer)?.[1] ?? layer.replace(/<!doctype[^>]*>|<\/?(?:html|head|body)\b[^>]*>|<meta\b[^>]*>|<title>[\s\S]*?<\/title>|<style\b[^>]*>[\s\S]*?<\/style>/gi, '')).trim();
+  const inner = `<div class="st-design-layer" style="position:absolute;left:0;top:0;width:1080px;height:1920px;z-index:10">${styles}${body}</div>`;
+  const end = markup.lastIndexOf('</div>');
+  return end < 0 ? markup + inner : markup.slice(0, end) + inner + markup.slice(end);
+}
+
+/**
+ * `frames/<n>/design` for the Stories still kits: what `design` writes. The designer redraws the frame's whole markup
+ * (frameMarkup), and the result is the frame's own HTML, drawn in place of its template like a hand edit, so a bigger
+ * label replaces the template's label instead of being laid over it (revision 43bf4a43: the closer's label drawn
+ * twice). Checked like edit_html's HTML (placeholders kept, nothing from outside, not blank).
+ */
+export function designedFrameField(r: SetRecipe, path: string, main: MainPlaceholder): FieldDef | null {
+  const keys = splitPath(path);
+  if (keys[0] !== 'frames' || keys[2] !== 'design' || keys.length !== 3) return null;
+  const f = frameOf(r, `frames/${keys[1] ?? ''}`);
+  if (!f) return null;
+  const sent = sentReason(f);
+  return {
+    path: keys.join('/'), kind: 'text', element: elementOf(f), what: 'look', design: true, ...(sent ? { locked: sent } : {}),
+    get: (rr) => handEditedHtml(rr.frames.find((x) => x.id === f.id)!.copy) ?? '',
+    async check(ctx, rr, value) {
+      const cur = rr.frames.find((x) => x.id === f.id)!;
+      const now = await frameMarkup(rr, cur, main);
+      const problems = htmlProblems(String(value ?? ''), { ...now, language: 'html' }, { request: ctx.request });
+      return problems.length ? `the design was refused: ${problems.join('; ')}` : null;
+    },
+    apply: (rr, value) => {
+      const html = String(value ?? '').trim();
+      if (!html) return 'design needs HTML; clearing a frame\'s own HTML is frames/<n>/html set to null';
+      const i = rr.frames.findIndex((x) => x.id === f.id);
+      rr.frames[i] = { ...rr.frames[i]!, copy: handEdit(rr.frames[i]!.copy, stillHtml(html)) };
+      return null;
+    },
+  };
+}
+
+/** The frame's copy drawn from `html`: the hand edit stored, and any old design layer dropped (the HTML is the whole frame now). */
+function handEdit(copy: FrameData, html: string): FrameData {
+  const next = { ...copy, html, handEdited: true } as Record<string, unknown>;
+  delete next.overlay;
+  return next as unknown as FrameData;
+}
+
 export function storiesHtmlStore(opts: Opts): HtmlStore {
   return {
     elements: frameIds,
@@ -137,11 +207,7 @@ export function storiesHtmlStore(opts: Opts): HtmlStore {
       const r = (await recipeOf(ctx)) ?? (ctx.post.recipe as SetRecipe);
       const f = r.frames.find((x) => x.id === element);
       if (!f) throw new Error(`no frame ${element}`);
-      const stored = handEditedHtml(f.copy);
-      const media = mediaOf(f.copy, opts.main);
-      if (stored) return { html: stored, placeholders: media.map((m) => m.ph).filter((p) => stored.includes(p)), language: 'html' };
-      const got = withPlaceholders(await frameHtml(asFrame(r, f)), f.copy, opts.main);
-      return { html: got.html, placeholders: got.placeholders, language: 'html' };
+      return { ...(await frameMarkup(r, f, opts.main)), language: 'html' };
     },
     save: saveHandEdit,
     handEdited: handEditedIds,

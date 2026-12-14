@@ -28,8 +28,8 @@ export function designTool<R>(adapter: TypeAdapter<R>, opts: ToolboxOptions): To
       const made = await paid(m, 'the designer', () => engine(ctx, { recipe: clone(r), target: part.target, brief, fields: part.fields }, m));
       if (isResult(made)) return withSpent(made, m.spent);
       // A designed part that replaces the element and shows nothing blanks it, the same rule as edit_html. Only HTML
-      // (a scene module or a JSON plate is not checked), and never an overlay: the Stories types' design layer sits
-      // on top of the frame's own template, so a thin rule alone still shows the whole frame.
+      // (a scene module or a JSON plate is not checked), and never an overlay: AI Trivia's design layer sits on top of
+      // the clip, so a thin rule alone still shows the whole frame. (The Stories still kits' design is the whole frame.)
       for (const p of made.patch) {
         if (typeof p.value !== 'string' || !p.value.trim().startsWith('<') || /(?:^|\/)overlay(?:\/|$)/.test(p.path)) continue;
         const now = part.fields.find((f) => f.path === p.path)?.get(r);

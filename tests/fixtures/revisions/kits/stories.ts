@@ -52,8 +52,10 @@ export function stubs(over: Partial<StoriesKitDeps> = {}) {
     composeStoryVideo: no('composeStoryVideo'),
     renderTrivia: no('renderTrivia'),
     ffmpeg: async () => Buffer.from('mp4'),
-    htmlToPng: async () => Buffer.from('png'),
-    designHtml: no('designHtml'),
+    // A real (tiny) PNG: a designed or hand-edited still goes through sharp into a JPEG.
+    htmlToPng: async () => (await import('sharp')).default({ create: { width: 8, height: 8, channels: 3, background: '#102030' } }).png().toBuffer(),
+    // design on a still frame redraws its whole markup (common.ts storiesDesigner): the stub marks the root it was given.
+    designHtml: async (i) => (calls.push(`designHtml:${i.brief.split('\n')[0]}`), { html: (i.current ?? '<div class="st-host">x</div>').replace('class="st-host"', 'class="st-host" data-designed="1"') }),
     upload: async (p) => void uploads.push(p),
     sign: async (p) => `https://signed.test/${p}`,
     download: async () => Buffer.from(''),

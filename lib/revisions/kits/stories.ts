@@ -23,7 +23,7 @@ import { withThemeFollows } from '../toolbox/theme-follows';
 
 import { ANY, DESIGN_ESTIMATE_USD, handEditedOver, idsToRedraw, redrawStills, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
 import type { MdIdea, MdSource, StoriesKitDeps } from './stories/deps';
-import { STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
+import { designedFrameField, STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
 import { liveStoriesKitDeps } from './stories/live';
 import { livePhotoRoute } from '../toolbox/engines/bank-then-search';
 import { liveImageMaker, makeImageFor, MADE_IMAGE_USD } from '../toolbox/engines/made-image';
@@ -344,7 +344,7 @@ const GUIDE = {
     'The Helios design system: dark or brand backdrops (black, white, orange, green), Pragmatica Extended for the headline sentence, Roboto for the body and source line, orange and green as the only accents.',
     'Instagram\'s own controls cover the top 250 px and the bottom 340 px: nothing that must be read goes there.',
     'A story frame is a photo band over the top of the frame with the line under it, or the line alone (a type frame). The source line reads "via", "reported by" or "from" and the outlet. Photo credits sit small on the band.',
-    'A custom layer sits over the frame: it keeps to these colors and fonts, the safe zones, and the frame\'s own grid, and never covers the line or the credit.',
+    'A custom design redraws the frame\'s whole HTML in place of its template (what it changes is replaced, never drawn twice): it keeps to these colors and fonts, the safe zones, and the frame\'s own grid, and never covers the line or the credit.',
   ].join('\n'),
   rules: [
     'Never bends: every claim in a story line must be supported by its article (the fact check); the outlet named is the story\'s source.',
@@ -358,6 +358,9 @@ const GUIDE = {
     'Anything else stored on a frame: frames/<n>/copy/<key>. find takes search words (query: the photo bank, then the open archives), a link (url) or an attachment for a photo; a target path ending in video finds a clip. swap_item replaces one story frame\'s story.',
   ].join('\n'),
 };
+
+/** What the designer reads for a frame's HTML (edit_html, and design, which redraws the whole frame). */
+const HTML_DESIGN_SYSTEM = `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`;
 
 /** What the Morning Download template restyles on a frame with its backdrop (StoryFrame's st-bd-<color>), for a color it has no line for. */
 export const STORIES_BACKDROP_RESTYLES = 'its accent colors, logo treatment, and headline and arrow colors on that frame';
@@ -454,7 +457,7 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
     rules: { browseLimit: 10, browseMax: 30, itemUnit: 'story' },
     ...storiesBase(deps),
     elements: elementsOf,
-    field: (r, path) => mediaField(r, path) ?? storiesField(r, path),
+    field: (r, path) => mediaField(r, path) ?? designedFrameField(r, path, '{{photo}}') ?? storiesField(r, path),
     resolveTarget: (r, t) => storiesTarget(adapter, r, t),
 
     estimates: {
@@ -557,7 +560,7 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
         return { patch: [{ path: `${p}/photo`, value: got.photo }, { path: `${p}/photo_log`, value: `revision: an AI-made picture, because a person asked for one` }], setAside: made.setAside };
       },
 
-      designer: storiesDesigner(deps, GUIDE.design, wordsOf),
+      designer: storiesDesigner(deps, GUIDE.design, wordsOf, { main: '{{photo}}', designSystem: HTML_DESIGN_SYSTEM }),
 
       /** One story frame gets another story: the best one the build passed over, one matching the topic, or the link given. */
       async remake(ctx, i, m) {
@@ -793,7 +796,7 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
     },
   };
   // A frame's HTML is editable (edit_html); a hand-edited band-clip frame's HTML is the layer over its clip (render).
-  return withHtml(withThemeFollows(withOpenerFollows(createKit(adapter)), backdropsOf, 'backdrop', storiesBackdropRestyles, frameNamesOf), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
+  return withHtml(withThemeFollows(withOpenerFollows(createKit(adapter)), backdropsOf, 'backdrop', storiesBackdropRestyles, frameNamesOf), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), HTML_DESIGN_SYSTEM, DESIGN_ESTIMATE_USD);
 }
 
 export const storiesKit: RevisionKit = createStoriesKit(liveStoriesKitDeps);
