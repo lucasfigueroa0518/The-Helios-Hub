@@ -4,6 +4,10 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
+import sharp from 'sharp';
+
+import { sniffImage } from './image-bytes';
+
 /** Grabs one frame of a video at `ms` into `out`; true when the picture was written. */
 export type GrabFrame = (video: string, ms: number, out: string) => boolean;
 
@@ -20,13 +24,59 @@ export type FetchFile = (file: string) => Promise<string | null>;
 
 export const isVideo = (f: string) => /\.mp4$/i.test(f.split(/[?#]/)[0] ?? f);
 
+/** The first bytes of a file, enough to tell what it is (sniffImage). */
+function headOf(file: string): Buffer {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(4096);
+    const n = fs.readSync(fd, buf, 0, buf.length, 0);
+    return buf.subarray(0, n);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /**
- * Pictures the checker can look at. Images come back as they are; an .mp4 gives one still per time in `atMs`
- * (1000 ms when none are given). A file not on this disk is fetched first when `fetch` is given (a storage key or a
- * link); a file that can't be had, or a frame that can't be grabbed, is skipped.
+ * A local file as a picture the model can take, by its bytes (never its name): a PNG, JPEG, GIF or WebP that decodes
+ * whole comes back as it is; a cut-off one, or a picture in a type the model does not take (AVIF, HEIC, TIFF), is
+ * redrawn as a PNG next to the temp files; anything else (an empty or partial download, an error page, a video) is
+ * null. One image the API can't read fails the whole request (live 2026-12-13, revision c1b53e9e-b8ed).
+ */
+async function pictureOf(file: string, made: (p: string) => void): Promise<string | null> {
+  let buf: Buffer;
+  try {
+    buf = fs.readFileSync(file);
+  } catch {
+    return null;
+  }
+  const s = sniffImage(buf);
+  if (s.kind === 'video' || s.kind === 'unknown') return null;
+  if (s.kind === 'image') {
+    try {
+      await sharp(buf).stats();
+      return file;
+    } catch {
+      // cut off or damaged: redrawn below from what arrived
+    }
+  }
+  try {
+    const out = path.join(os.tmpdir(), `check-still-${randomUUID()}.png`);
+    await sharp(buf, { failOn: 'none' }).png().toFile(out);
+    made(out);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pictures the checker can look at. Images come back as they are; a video (an .mp4 by name, or any file whose bytes
+ * are a video) gives one still per time in `atMs` (1000 ms when none are given). A file not on this disk is fetched
+ * first when `fetch` is given (a storage key or a link); a file that can't be had, a frame that can't be grabbed, or
+ * a file whose bytes are not a picture (pictureOf) is skipped.
  *
- * `temps`, when given, collects every file this call made (fetched downloads and grabbed stills, never a file that was
- * already on this disk), so the caller can delete them when it is done with them.
+ * `temps`, when given, collects every file this call made (fetched downloads, grabbed stills and redrawn pictures,
+ * never a file that was already on this disk), so the caller can delete them when it is done with them.
  */
 export async function stillsOf(files: readonly string[], atMs?: readonly number[], grab: GrabFrame = grabWithFfmpeg, fetch?: FetchFile, temps?: string[]): Promise<string[]> {
   const out: string[] = [];
@@ -40,16 +90,25 @@ export async function stillsOf(files: readonly string[], atMs?: readonly number[
       if (local) made(local);
     }
     if (!local || !fs.existsSync(local)) continue;
-    if (!isVideo(f) && !isVideo(local)) {
-      out.push(local);
+    let video = isVideo(f) || isVideo(local);
+    if (!video) {
+      try {
+        video = sniffImage(headOf(local)).kind === 'video';
+      } catch {
+        continue;
+      }
+    }
+    if (!video) {
+      const pic = await pictureOf(local, made);
+      if (pic) out.push(pic);
       continue;
     }
     for (const ms of atMs && atMs.length ? atMs : [1000]) {
       const still = path.join(os.tmpdir(), `check-still-${randomUUID()}.png`);
-      if (grab(local, ms, still)) {
-        out.push(still);
-        made(still);
-      } else if (fs.existsSync(still)) made(still);
+      const grabbed = grab(local, ms, still);
+      if (fs.existsSync(still)) made(still);
+      const pic = grabbed && fs.existsSync(still) ? await pictureOf(still, made) : null;
+      if (pic) out.push(pic);
     }
   }
   return out;

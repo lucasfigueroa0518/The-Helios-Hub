@@ -18,6 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { EXPLAINERS_RULES, type ExplainersKitDeps } from '../explainers';
 import { liveExplainersDeps, liveJobsRoot } from '../../descriptions/explainers-live';
 import type { Metered } from '../../descriptions/explainers';
+import { isPictureFile } from '../../image-bytes';
 
 import { recordFrames, VOICE_USD_PER_LINE, type CmdResult, type Exec } from './files';
 import type { VideoRecipe } from './video-core';
@@ -257,7 +258,8 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
         if (fs.existsSync(local)) {
           const out = path.join(projectDir, 'renders', `at-${Math.round(atMs)}-${Date.now()}.png`);
           const r = exec('ffmpeg', ['-v', 'error', '-y', '-ss', (atMs / 1000).toFixed(3), '-i', local, '-frames:v', '1', out], projectDir);
-          if (r.status === 0 && fs.existsSync(out)) return [out];
+          // A still ffmpeg left empty or cut off is not sent: one unreadable image fails the whole request.
+          if (r.status === 0 && isPictureFile(out)) return [out];
         }
       }
       if (sheet) return [await signArtifact(sheet.path)];
@@ -267,7 +269,7 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
       const url = await signArtifact(video.path);
       const out = path.join(os.tmpdir(), `explainer-still-${randomUUID()}.png`);
       const r = exec('ffmpeg', ['-v', 'error', '-y', '-ss', ((atMs ?? 1000) / 1000).toFixed(3), '-i', url, '-frames:v', '1', out], os.tmpdir());
-      return r.status === 0 && fs.existsSync(out) ? [out] : [];
+      return r.status === 0 && isPictureFile(out) ? [out] : [];
     },
 
     unscheduleJob: (d, jobId) => liveExplainersDeps.unscheduleJob(d, jobId),
