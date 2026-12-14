@@ -11,7 +11,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { FACT_CHECK_TOOL_NAME, WRITER_TOOL_NAME } from '@/lib/field-notes/write/prompts';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import type { FnRecipe } from '@/lib/revisions/kits/field-notes/recipe';
 import type { Query } from '@/lib/social/store/pg';
 
@@ -286,7 +286,7 @@ test('htmlOf has the photo placeholder', async () => {
   const { kit } = setup();
   const store = kit.html!;
   assert.deepEqual(store.elements((await kit.load(q, REFS))!), ['s1', 's2', 's3', 's4', 's5']);
-  const cur = await store.htmlOf(await ctxFor(kit, q), 's2');
+  const cur = htmlRead(await store.htmlOf(await ctxFor(kit, q), 's2'));
   assert.equal(cur.language, 'html');
   assert.deepEqual(cur.placeholders, ['{{photo}}', '{{logo}}']);
   assert.match(cur.html, /Sort your inbox with tool 1/);

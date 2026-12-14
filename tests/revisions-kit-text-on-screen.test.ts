@@ -9,7 +9,7 @@ import test from 'node:test';
 import { plateHtml } from '@/lib/reels/visual/html-plate';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { volumeOfDb } from '@/lib/revisions/kits/text-on-screen';
 import { recipeKey, type Reel } from '@/lib/revisions/kits/text-on-screen/recipe';
 import { sqlReelStore } from '@/lib/revisions/kits/text-on-screen/store';
@@ -336,7 +336,7 @@ test('htmlOf starts from the engine plate; edit_html stores the plate HTML in th
   const q = await seed();
   const { kit } = setup();
   const ctx = await ctxFor(kit, q);
-  const cur = await kit.html!.htmlOf(ctx, 'plate');
+  const cur = htmlRead(await kit.html!.htmlOf(ctx, 'plate'));
   assert.equal(cur.language, 'html');
   assert.ok(cur.html.includes(COPY), 'the starting HTML carries the words');
   assert.match(cur.html, /top:883\.2px/);

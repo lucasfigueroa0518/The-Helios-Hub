@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { createRealOrAiKit, roaChecks, roaOf } from '@/lib/revisions/kits/real-or-ai';
 import { readRecipe } from '@/lib/revisions/kits/stories/recipe';
 import type { Query } from '@/lib/social/store/pg';
@@ -127,7 +127,7 @@ test('roa hand-edited frame keeps the image placeholder; swap_item still swaps t
   const kit = createRealOrAiKit(s.deps);
   const before = (await readRecipe(q, setId))!;
   const q2 = before.frames[2]!;
-  const cur = await kit.html!.htmlOf(await ctxOf(kit, q, setId), q2.id);
+  const cur = htmlRead(await kit.html!.htmlOf(await ctxOf(kit, q, setId), q2.id));
   assert.ok(cur.html.includes('{{image}}'), 'the round image is the placeholder');
   assert.ok(!cur.html.includes('signed.test'), 'no stored URL in the HTML');
   ok(await kit.tools.edit_html!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/3' }, html: `${cur.html}<!-- hand edit -->` }));
@@ -148,7 +148,7 @@ test('roa: a hand-edited reveal that no longer shows its proof is a hard fact fa
   const kit = createRealOrAiKit(stubs().deps);
   const rec = (await readRecipe(q, setId))!;
   const reveal = rec.frames[1]!;
-  const cur = await kit.html!.htmlOf(await ctxOf(kit, q, setId), reveal.id);
+  const cur = htmlRead(await kit.html!.htmlOf(await ctxOf(kit, q, setId), reveal.id));
   const proof = (reveal.copy as { proof: string }).proof;
   ok(await kit.tools.edit_html!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/2' }, html: cur.html.split(proof).join('') }));
   const fc = await kit.factCheck(await ctxOf(kit, q, setId));

@@ -10,7 +10,7 @@ import type { PGlite } from '@electric-sql/pglite';
 
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import type { AeRecipe } from '@/lib/revisions/kits/ai-events/recipe';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
 import type { Query } from '@/lib/social/store/pg';
@@ -351,7 +351,7 @@ test('htmlOf has the poster placeholder', async () => {
   const r = await recipe(kit, q);
   const id = rankId(r, 2);
   assert.ok(store.elements((await kit.load(q, REFS))!).includes(id));
-  const cur = await store.htmlOf(await ctxFor(kit, q), id);
+  const cur = htmlRead(await store.htmlOf(await ctxFor(kit, q), id));
   assert.equal(cur.language, 'html');
   assert.deepEqual(cur.placeholders, ['{{poster}}']);
   assert.match(cur.html, /\{\{poster\}\}/);

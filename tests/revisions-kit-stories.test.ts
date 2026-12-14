@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { createStoriesKit, deriveDownstream } from '@/lib/revisions/kits/stories';
 import { readRecipe } from '@/lib/revisions/kits/stories/recipe';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
@@ -156,7 +156,7 @@ test('stories htmlOf returns the frame markup, its photo as a placeholder', asyn
   const { q, setId } = await seed();
   const kit = createStoriesKit(stubs().deps);
   const r = (await readRecipe(q, setId))!;
-  const got = await kit.html!.htmlOf(await ctxOf(kit, q, setId), r.frames[2]!.id);
+  const got = htmlRead(await kit.html!.htmlOf(await ctxOf(kit, q, setId), r.frames[2]!.id));
   assert.match(got.html, /class="st-host"/);
   assert.match(got.html, /Nvidia posted record revenue/);
   assert.ok(got.html.includes('{{photo}}') && !got.html.includes('img.test/b.jpg'), 'the photo is its placeholder');
@@ -176,7 +176,7 @@ test('hand-edited still frame is drawn from its HTML, opaque, with the current p
   const before = await readRecipe(q, setId);
   const snap = await kit.snapshot(q, { setId });
   const id = before!.frames[2]!.id;
-  const cur = await kit.html!.htmlOf(await ctxOf(kit, q, setId), id);
+  const cur = htmlRead(await kit.html!.htmlOf(await ctxOf(kit, q, setId), id));
   const edited = ok(await kit.tools.edit_html!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/3' }, html: cur.html.replace('Nvidia posted', 'NVIDIA posted') }));
   assert.equal(edited.factsChanged, true, 'words changed, so the fact check runs');
   const post = await kit.load(q, { setId });
@@ -208,7 +208,7 @@ test('hand-edited band-clip frame passes its HTML as the over layer', async () =
   const kit = createStoriesKit(s.deps);
   const ctx = await ctxOf(kit, q, setId);
   const id = (await readRecipe(q, setId))!.frames[2]!.id;
-  const cur = await kit.html!.htmlOf(ctx, id);
+  const cur = htmlRead(await kit.html!.htmlOf(ctx, id));
   const edited = ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/3' }, html: cur.html.replace('record revenue', 'a record') }));
   await kit.render(await ctxOf(kit, q, setId), edited.touched);
   assert.equal(composed.length, 1);
@@ -229,7 +229,7 @@ test('set on a hand-edited frame is refused except clearing its HTML', async () 
   const { q, setId } = await seed();
   const kit = createStoriesKit(stubs().deps);
   const ctx = await ctxOf(kit, q, setId);
-  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[2]!.id);
+  const cur = htmlRead(await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[2]!.id));
   ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/3' }, html: cur.html }));
   const bad = await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'frames/3/html', value: '<div>x</div>' });
   assert.equal(bad.ok, false);

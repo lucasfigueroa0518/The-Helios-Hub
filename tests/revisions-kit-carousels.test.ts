@@ -8,7 +8,7 @@ import test from 'node:test';
 
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { Attachment, KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type Attachment, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { CAROUSELS_GUIDE, createCarouselsKit, type CarouselRecipe } from '@/lib/revisions/kits/carousels';
 import type { SlideCopy } from '@/lib/social/render/types';
 import type { Query } from '@/lib/social/store/pg';
@@ -290,7 +290,7 @@ test('htmlOf returns the template slide\'s HTML', async () => {
   const kit = createCarouselsKit(stubs().deps);
   const store = await htmlKit(kit);
   assert.deepEqual(store.elements((await kit.load(q, { postId: id }))!), ['slide-1', 'slide-2', 'slide-3', 'slide-4']);
-  const cur = await store.htmlOf(await ctxFor(kit, q, id), 'slide-2');
+  const cur = htmlRead(await store.htmlOf(await ctxFor(kit, q, id), 'slide-2'));
   assert.equal(cur.language, 'html');
   assert.deepEqual(cur.placeholders, []);
   assert.match(cur.html, /^<div class="fit-frame" data-slide="2"/);
@@ -312,7 +312,7 @@ test('edit_html saves under customDesign and render draws it with renderHtml', a
   assert.equal(d.brief, 'edit_html');
   assert.equal(d.handEdited, true);
   // The stored HTML is what comes back next time.
-  assert.equal((await kit.html!.htmlOf(await ctxFor(kit, q, id), 'slide-2')).html, html);
+  assert.equal((htmlRead(await kit.html!.htmlOf(await ctxFor(kit, q, id), 'slide-2'))).html, html);
   const out = await kit.render(await ctxFor(kit, q, id), [{ element: 'slide-2', what: 'look' }]);
   assert.deepEqual(calls.html, [out.files[1]]);
   assert.deepEqual(calls.rendered, []);

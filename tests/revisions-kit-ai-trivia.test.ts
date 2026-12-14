@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { createAiTriviaKit, TRIVIA_CHECK_USD, TRIVIA_DIRECT_USD, TRIVIA_SWAP_USD, triviaCopyChecks } from '@/lib/revisions/kits/ai-trivia';
 import { clipArgs, editProblems } from '@/lib/revisions/kits/ai-trivia/edit';
 import { readRecipe } from '@/lib/revisions/kits/stories/recipe';
@@ -149,7 +149,7 @@ test('trivia htmlOf is the TriviaSlide markup, and a hand edit reaches the clip 
   const kit = createAiTriviaKit({ ...s.deps, renderTrivia: async (frames) => (seen.push(...frames.map((f) => f.data)), s.deps.renderTrivia(frames)) });
   const ctx = await ctxOf(kit, q, setId);
   const id = (await readRecipe(q, setId))!.frames[0]!.id;
-  const cur = await kit.html!.htmlOf(ctx, id);
+  const cur = htmlRead(await kit.html!.htmlOf(ctx, id));
   assert.match(cur.html, /id="tv-stage"/);
   assert.ok(cur.html.includes(COPY.question), 'the question is on the slide');
   assert.deepEqual(cur.placeholders, []);
@@ -169,7 +169,7 @@ test('trivia: a hand-edited slide that drops the question or an option is a hard
   const { q, setId } = await seed();
   const kit = createAiTriviaKit(stubs().deps);
   const ctx = await ctxOf(kit, q, setId);
-  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id);
+  const cur = htmlRead(await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id));
   ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.split(COPY.options[1]!.text).join('another one') }));
   const tc = await kit.typeChecks(await ctxOf(kit, q, setId));
   assert.ok(tc.hard.some((h) => h.includes(COPY.options[1]!.text)), tc.hard.join('; '));

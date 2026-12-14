@@ -11,7 +11,7 @@ import { composeCaption, creditsFor } from '@/lib/lfd/post';
 import { readyFromSaved } from '@/lib/memes/lfd-sim/post';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
-import type { Attachment, KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type Attachment, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { createLastFewDaysKit, LFD_GUIDE, type LfdRecipe } from '@/lib/revisions/kits/last-few-days';
 import type { Query } from '@/lib/social/store/pg';
 
@@ -290,7 +290,7 @@ test('htmlOf returns the template slide\'s HTML, with the cover, stories and fol
   const kit = createLastFewDaysKit(stubs().deps);
   const store = await htmlKit(kit);
   assert.deepEqual(store.elements((await kit.load(q, refs(id)))!), ['cover', 'story-1', 'story-2', 'story-3', 'follow']);
-  const cur = await store.htmlOf(await ctxFor(kit, q, id), 'story-2');
+  const cur = htmlRead(await store.htmlOf(await ctxFor(kit, q, id), 'story-2'));
   assert.deepEqual(cur.placeholders, []);
   assert.match(cur.html, /^<div class="fit-frame" data-slide="3"/);
   assert.match(cur.html, /OpenAI opens a London office/);

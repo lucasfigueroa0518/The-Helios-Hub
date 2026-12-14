@@ -309,7 +309,7 @@ export function createExplainersKit(deps: ExplainersKitDeps): RevisionKit {
         if (!j) throw new Error('the job is gone');
         const s = recipe.scenes.find((x) => x.id === sceneId);
         const current = s?.custom_html ?? readSceneModule(dirFor(j.id), sceneId) ?? undefined;
-        const out = await deps.designModule({ job: j, designSystem: EXPLAINERS_MODULE_DESIGN, brief, ...(current ? { current } : {}), placeholders: [], language: 'scene-module' });
+        const out = await deps.designModule({ job: j, designSystem: EXPLAINERS_MODULE_DESIGN, brief, ...(current ? { current } : {}), placeholders: [], language: 'scene-module', element: `scene:${sceneId}`, ctx });
         if (!out.code.trim()) return { html: null, brief, spentUsd: out.usd, refused: 'the scene designer returned no code, so the frame was not changed' };
         return { html: out.code, brief, spentUsd: out.usd };
       },

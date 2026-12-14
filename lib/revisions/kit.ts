@@ -212,6 +212,14 @@ export type HtmlStore = {
   stillOpen(path: string, value: unknown): boolean;
 };
 
+/** What htmlOf gives when it can read the element. */
+export type HtmlRead = Exclude<Awaited<ReturnType<HtmlStore['htmlOf']>>, { ok: false }>;
+/** htmlOf's answer when it read the element; throws with the store's note when it could not (for callers that need the HTML). */
+export function htmlRead(r: Awaited<ReturnType<HtmlStore['htmlOf']>>): HtmlRead {
+  if ('ok' in r) throw new Error(r.note);
+  return r;
+}
+
 /** What set, write and design answer on a hand-edited element (outside the paths its store keeps open). */
 export const HAND_EDITED_NOTE = 'This element is hand-edited: change its look or words with edit_html.';
 /** What they answer when the post has hand-edited elements and the target can't be placed on one element. */

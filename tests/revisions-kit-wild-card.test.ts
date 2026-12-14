@@ -9,7 +9,7 @@ import test from 'node:test';
 
 import { createCostMeter } from '@/lib/revisions/caps';
 import { CHANGED_AFTER_NOTE, runPendingUndo, undoMessage, WORKER_UNDO } from '@/lib/revisions/engine';
-import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
+import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { shownText, staleFrames, WILD_CARD_KIT_ESTIMATES, wildCardKit, type WcRecipe } from '@/lib/revisions/kits/wild-card';
 import { kitCoverageGaps, registerKit, restoreRegistryForTest } from '@/lib/revisions/registry';
 import { claimNextRequested, claimPendingUndo, createRequest, finishMessage, saveSnapshot } from '@/lib/revisions/store';
@@ -292,7 +292,7 @@ test('edit_html frame renders without the composer', async () => {
   const { kit, fx } = setup();
   const store = kit.html!;
   assert.deepEqual(store.elements((await kit.load(q, REFS))!), ['frame-1', 'frame-2']);
-  assert.match((await store.htmlOf(await ctxFor(kit, q), 'frame-2')).html, /Tools &amp; taste win/);
+  assert.match((htmlRead(await store.htmlOf(await ctxFor(kit, q), 'frame-2'))).html, /Tools &amp; taste win/);
   const ctx = await ctxFor(kit, q);
   const r = okRes(await kit.tools.edit_html!.run(ctx, { target: { element: 'frame-2' }, html: HAND }));
   assert.deepEqual(r.touched, [{ element: 'frame-2', what: 'look' }]);
