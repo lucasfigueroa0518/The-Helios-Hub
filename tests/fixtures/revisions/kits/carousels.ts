@@ -73,7 +73,7 @@ export function stubs(o: { photo?: FoundPhoto | null; flags?: FactFlag[]; render
     async photoRoute(input) {
       calls.routes.push({ what: input.what, ...(input.query ? { query: input.query } : {}), exclude: [...(input.exclude ?? [])] });
       const p = o.photo === undefined ? { url: 'https://img.test/new.jpg', credit: 'OPENVERSE · CC0' } : o.photo;
-      return p ? { url: p.url, credit: p.credit, source: 'commons' as const } : null;
+      return p ? { url: p.url, credit: p.credit, source: 'commons' as const, width: 1600, height: 1000 } : null;
     },
     async makeImage(input, m) {
       m.spend(0.07);

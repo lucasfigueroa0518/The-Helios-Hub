@@ -4,6 +4,7 @@
  * a darkening or text colour override, a custom design, a person-supplied photo link), the photos, the tips, the
  * caption and its hand-set lock (G2), and the slide JPEGs. No model, no render here.
  */
+import { withPhotoCredits } from '../ai-events/common';
 import { buildFieldNotesCaption, parseHowToTry, SOURCE_LINK_LABEL, withSourceLinks } from '@/lib/field-notes/caption';
 import type { Reframe } from '@/lib/field-notes/render/photo';
 import { FIELD_NOTES_HASHTAGS } from '@/lib/field-notes/caption';
@@ -30,6 +31,8 @@ export type FnSlideRow = Slide & {
   handEdited?: boolean;
   /** A photo a person supplied by link (G1); `photoId` is then empty. */
   photoUrl?: string;
+  /** The credit of a photo found in the archives or AI-made: the caption's Photos line prints it. */
+  photoCredit?: string;
 };
 
 export type FnRecipe = {
@@ -141,7 +144,8 @@ export async function statusOf(q: Query, row: Pick<FnRow, 'id' | 'status'>): Pro
 /** The caption the type's code builds (caption.ts): how-to-try lines from each tip slide, the Helios line, hashtags. */
 export function codeCaption(slides: readonly FnSlideRow[], sources: readonly { id: string; sourceUrl: string | null }[], slug: string): string {
   const tipSlides = slides.filter((s) => s.kind === 'tip').map((s) => ({ tipId: s.tipId ?? '', name: s.name ?? '', tryIt: s.tryIt ?? '' }));
-  return buildFieldNotesCaption(withSourceLinks(tipSlides, sources), slug);
+  // A found photo carries its licence's credit (CC BY / BY-SA need it on the post): the carousels' "Photos:" line.
+  return withPhotoCredits(buildFieldNotesCaption(withSourceLinks(tipSlides, sources), slug), slides.map((s) => s.photoCredit));
 }
 
 // ── blocks ─────────────────────────────────────────────────────────────────
@@ -258,6 +262,7 @@ export function setField(s: FnSlideRow, field: string, value: unknown): string |
       if (typeof value !== 'string' || !UUID.test(value)) return 'photo must be a photo id (browse photos); use find for a link.';
       s.photoId = value;
       delete s.photoUrl;
+      delete s.photoCredit;
       delete s.frame;
       return null;
     }
@@ -350,9 +355,25 @@ export function elementsOf(r: FnRecipe): ElementDef<FnRecipe>[] {
  * id; a link goes through find), so `slides/<id>/photo_url` is reached only by a patch or a path typed exactly.
  */
 export function rawField(r: FnRecipe, path: string): FieldDef<FnRecipe> | null {
-  const m = /^slides\/([^/]+)\/photo_url$/.exec(path);
+  const m = /^slides\/([^/]+)\/(photo_url|photo_credit)$/.exec(path);
   if (!m || !slideAt(r, m[1]!)) return null;
   const id = m[1]!;
+  if (m[2] === 'photo_credit') {
+    return {
+      path,
+      kind: 'media',
+      what: 'media',
+      element: id,
+      get: (x) => slideAt(x, id)?.photoCredit ?? '',
+      apply: (x, v) => {
+        const s = slideAt(x, id)!;
+        if (typeof v !== 'string') return 'a credit is text.';
+        if (v.trim()) s.photoCredit = v.trim();
+        else delete s.photoCredit;
+        return null;
+      },
+    };
+  }
   return {
     path,
     kind: 'media',
@@ -365,6 +386,7 @@ export function rawField(r: FnRecipe, path: string): FieldDef<FnRecipe> | null {
       if (typeof v !== 'string' || !/^https:\/\//i.test(v)) return 'a photo link must be an https link (the slide is drawn from https links only).';
       s.photoUrl = v;
       s.photoId = '';
+      delete s.photoCredit;
       delete s.frame;
       return null;
     },

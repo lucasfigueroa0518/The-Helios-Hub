@@ -165,7 +165,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
     return codeCaption(slides, tips.map((t) => ({ id: t.id, sourceUrl: t.sourceUrl })), slug);
   }
   /** What the code-built caption is made of: each tip slide's tip, name and tryIt, in order. */
-  const captionKey = (r: FnRecipe) => JSON.stringify(r.slides.filter((s) => s.kind === 'tip').map((s) => [s.tipId ?? '', s.name ?? '', s.tryIt ?? '']));
+  const captionKey = (r: FnRecipe) => JSON.stringify(r.slides.filter((s) => s.kind === 'tip').map((s) => [s.tipId ?? '', s.name ?? '', s.tryIt ?? '']).concat(r.slides.map((s) => [s.photoCredit ?? ''])));
 
   /** One guarded write of the recipe (review posts, unchanged render_version). Returns an error note or null. */
   async function save(q: Query, row: FnRow, next: FnRecipe, problems?: { fit: string[]; render: string[] }, restoring = false): Promise<string | null> {
@@ -293,7 +293,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
       if (!/^https:\/\//i.test(hit.url)) return notFound(`The photo found for "${query || what.slice(0, 120)}" is not an https link; try other words.`);
       setAside.push({ rule: 'Photos come from the team\'s own photo pool', where: `slide ${id}` });
       if (slide.kind === 'cover') setAside.push({ rule: 'The cover photo shows our faces (a people photo)', where: `slide ${id}` });
-      return { patch: [at(id!, 'photo_url', hit.url)], setAside, data: { source: hit.source, credit: hit.credit } };
+      return { patch: [at(id!, 'photo_url', hit.url), at(id!, 'photo_credit', hit.credit)], setAside, data: { source: hit.source, credit: hit.credit } };
     },
 
     /** An AI-made picture for one slide, only because the person asked for one. */
@@ -306,7 +306,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
       if (isResult(made)) return made;
       const setAside = [...made.setAside, { rule: 'Photos come from the team\'s own photo pool', where: `slide ${id}` }];
       if (slide.kind === 'cover') setAside.push({ rule: 'The cover photo shows our faces (a people photo)', where: `slide ${id}` });
-      return { patch: [at(id!, 'photo_url', made.image.url)], setAside };
+      return { patch: [at(id!, 'photo_url', made.image.url), at(id!, 'photo_credit', made.image.credit)], setAside };
     },
 
     /** One Claude call for a custom slide in the Field Notes design system (D5, D6); the photo is {{photo}}. */
@@ -457,7 +457,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
     // redirects, size cap), so a link the draw would refuse is refused up front with its reason, not placed.
     field: (r, p) => {
       const f = rawField(r, p);
-      return f && { ...f, check: photoLinkCheck };
+      return f && (/\/photo_url$/.test(p) ? { ...f, check: photoLinkCheck } : f);
     },
 
     resolveTarget(r, x) {

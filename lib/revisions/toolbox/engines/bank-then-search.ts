@@ -8,7 +8,7 @@
  */
 import type { ArchiveFind, PhotoDeps } from '@/lib/photos/types';
 
-export type BankThenSearchHit = { url: string; credit: string; source: 'bank' | 'commons' | 'nasa' };
+export type BankThenSearchHit = { url: string; credit: string; source: 'bank' | 'commons' | 'nasa'; /** The photo's size when its source gave one (a slide's layout reads it). */ width?: number; height?: number };
 
 type Need = { what: string; query?: string; kind?: string; size: { width: number; height: number }; deps: PhotoDeps };
 /** A photo shorter than a third of the slot's height would be stretched too far. */
@@ -34,7 +34,7 @@ export async function searchBankThenArchives(o: Omit<Need, 'size'> & { size?: Ne
 export async function findBankThenSearch(o: Need & { exclude?: ReadonlySet<string> }): Promise<BankThenSearchHit | null> {
   const { finds } = await searchBankThenArchives({ ...o, limit: 1 });
   const f = finds[0];
-  return f ? { url: f.imageUrl, credit: [f.credit, f.licence].filter(Boolean).join(' · '), source: f.source } : null;
+  return f ? { url: f.imageUrl, credit: [f.credit, f.licence].filter(Boolean).join(' · '), source: f.source, ...(f.width > 0 && f.height > 0 ? { width: f.width, height: f.height } : {}) } : null;
 }
 
 /** The live deps: the hub's photo bank (read-only statements) and global fetch. Loads only on first use. */

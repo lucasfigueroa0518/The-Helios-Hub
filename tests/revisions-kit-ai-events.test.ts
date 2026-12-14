@@ -266,6 +266,21 @@ test('find with search words calls the photo route, never the listing images', a
   assert.equal(calls.routes[0]!.query, 'a conference hall');
   assert.equal(((await recipe(kit, q)).render.slides.find((s) => s.revId === id)!.aiEvents as { pick: { image: string } }).pick.image, 'https://found.test/new.jpg');
   assert.ok(r.setAside?.some((x) => /own listing poster/.test(x.rule)));
+  // The archive credit stays on the slide and reaches the caption (CC BY / BY-SA need it), ahead of the hashtags.
+  const slide = (await recipe(kit, q)).render.slides.find((s) => s.revId === id)!;
+  assert.equal(slide.photoCredit, 'A. Person / Wikimedia Commons');
+  await kit.render(await ctxFor(kit, q), [{ element: id, what: 'media' }]);
+  const caption = (await recipe(kit, q)).caption;
+  assert.match(caption, /\n\nPhotos: A\. Person \/ Wikimedia Commons(\n\n#|$)/);
+});
+
+test('a poster set by hand drops the credit of the one it replaces', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const id = rankId(await recipe(kit, q), 3);
+  okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: id }, query: 'a conference hall' }));
+  okRes(await kit.tools.set!.run(await ctxFor(kit, q), { path: `slides/${id}/image`, value: 'https://other.test/p.jpg' }));
+  assert.equal((await recipe(kit, q)).render.slides.find((s) => s.revId === id)!.photoCredit, undefined);
 });
 
 test('generate makes an image on request and sets aside the no-AI rule', async () => {
@@ -276,6 +291,7 @@ test('generate makes an image on request and sets aside the no-AI rule', async (
   assert.deepEqual(calls.made, ['a glowing hall']);
   assert.ok(r.setAside?.some((x) => x.rule === 'Makes no AI images'));
   assert.equal(((await recipe(kit, q)).render.slides.find((s) => s.revId === id)!.aiEvents as { pick: { image: string } }).pick.image, 'https://signed.test/made.png');
+  assert.equal((await recipe(kit, q)).render.slides.find((s) => s.revId === id)!.photoCredit, 'AI-generated image');
 });
 
 test('tools the type has no use for say so, in its own words', async () => {

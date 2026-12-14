@@ -135,8 +135,12 @@ test('find calls the photo route, never the pool, and sets the pool rules aside'
   const res = okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 's3' }, query: 'a server room' }));
   const s = (await recipe(kit, q)).slides[2]!;
   assert.equal(s.photoUrl, 'https://found.test/new.jpg');
+  // The archive credit stays on the slide and in the unlocked caption (ahead of the hashtags).
+  assert.equal(s.photoCredit, 'A. Person / Wikimedia Commons');
+  assert.match((await recipe(kit, q)).caption, /\n\nPhotos: A\. Person \/ Wikimedia Commons\n\n#/);
   assert.equal(calls.routes[0]!.query, 'a server room');
-  assert.deepEqual(res.touched, [{ element: 's3', what: 'media' }]);
+  // The caption follows: its Photos line carries the new credit.
+  assert.deepEqual(res.touched, [{ element: 's3', what: 'media' }, { element: 'caption', what: 'words' }]);
   assert.ok(res.setAside?.some((x) => /photo pool/.test(x.rule)));
   // The cover: the face rule is set aside (soft).
   const cov = okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 's1' }, query: 'scenery' }));
@@ -157,6 +161,8 @@ test('generate makes an image on request and sets aside the no-AI and pool rules
   assert.deepEqual(calls.made, ['a quiet desk at dawn']);
   assert.ok(res.setAside?.some((x) => x.rule === 'Makes no AI images'));
   assert.equal((await recipe(kit, q)).slides[1]!.photoUrl, 'https://signed.test/made.png');
+  assert.equal((await recipe(kit, q)).slides[1]!.photoCredit, 'AI-generated image');
+  assert.match((await recipe(kit, q)).caption, /\n\nPhotos: AI-generated image\n\n#/);
 });
 
 test('G1: find takes a person-supplied photo link; render draws from it', async () => {

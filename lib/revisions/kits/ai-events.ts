@@ -83,7 +83,7 @@ const GUIDE = {
   steps: `An AI Events post is one city's ranked carousel for one week, made with no model: the week's events are ranked (pins, partners, then score), the top ten form the city's list, and code builds every word from the picks. Slides in order: the cover (how many AI networking events the city has this week, "Ranked.", the week and the calendar call to action), three or four rank spotlights from #2 down to the last ranked event, the tease that holds #1 back for the website, and the closing slide for the free calendar. Each rank slide shows the event's day and time, title, host and venue from its listing, its icon chosen from the event's format, and the organizer's poster when it has one. The Instagram caption is built by code from the count, the city, what is true of #1 (selling out, free or big) and its day, the link line and 4 to 6 hashtags; a hand-edited caption is locked and kept when the slides change. The look (spotlight, glass, daylight, orb) is drawn for the whole post and is not repeated within two posts. Slides are drawn in a headless browser at 1080x1350 and stored as JPEGs; a changed slide is drawn again to a new file.`,
   design: `Helios design system for AI Events: orange (#FF5E1A) and green (#138510) are the only accents, on the look's own ground (spotlight: a lit stage from above on black; glass: obsidian with frosted panes and the mark low with a halo; daylight: editorial white with dark tiles and an orange glowing call to action; orb: a massive headline with the mark large on the right). Headlines are Pragmatica Extended bold with tight tracking; body text is Roboto. Rank slides set the event large with an outlined rank numeral (ghost: one huge numeral behind the poster; panorama: each numeral straddles the seam into the next slide); layouts are poster (the poster over the text), ambient (the poster on its own blurred light) or type (no poster). Posters are always shown whole. The Helios mark appears only on the closing slide, with clear space around it. No emoji, no exclamation marks, no clip art; icons are Lucide line icons.`,
   rules: `House rules (an edit may set them aside on this post; the review screen notes it): copy limits (title 80, host 36, place 36 characters), no emoji or exclamation marks, rank order follows the ranking, posters shown whole and not reused within 20 days, the look not repeated within two posts, #1 never named in the caption or on a slide, 4 to 6 hashtags. Never bends: an event's day, time, title, host and venue come only from that event's listing; a correction must use the listing's own words. The cover's count and week and any number in the caption come from the post's data.`,
-  fields: `Paths: post/look (the whole post's look). slides/<id>/<field> per slide, where <id> is the slide's stable id (s1, s2, …; it stays with the slide when slides move). Cover: lead, lit, week, cta. Rank: rank (read-only: it ties the slide to its event; reorder with arrange move), when, title, host (stored with "Hosted by "), place, icon, image (the poster URL; empty for none), layout (poster, ambient, type), treat (ghost, panorama, none). Tease: lead, lit, rank, label, cta. Closing: eyebrow, lead, lit, site, line, cta, handle. Every slide: alt_text, custom_html (a custom design that replaces the template for that slide; empty removes it). caption/text (the whole caption; editing it locks it), caption/hashtags, caption/locked (false rebuilds the caption from the picks). swap_item on a rank slide brings in another event from the week's ranked pool only (browse pool items lists them; a new link can't be used); arrange add with kind rank adds the next pool event, kind tease, cta or cover adds that fixed slide, kind custom adds a blank slide for design.`,
+  fields: `Paths: post/look (the whole post's look). slides/<id>/<field> per slide, where <id> is the slide's stable id (s1, s2, …; it stays with the slide when slides move). Cover: lead, lit, week, cta. Rank: rank (read-only: it ties the slide to its event; reorder with arrange move), when, title, host (stored with "Hosted by "), place, icon, image (the poster URL; empty for none), photo_credit (the credit of a found or made poster; the caption's Photos line prints it), layout (poster, ambient, type), treat (ghost, panorama, none). Tease: lead, lit, rank, label, cta. Closing: eyebrow, lead, lit, site, line, cta, handle. Every slide: alt_text, custom_html (a custom design that replaces the template for that slide; empty removes it). caption/text (the whole caption; editing it locks it), caption/hashtags, caption/locked (false rebuilds the caption from the picks). swap_item on a rank slide brings in another event from the week's ranked pool only (browse pool items lists them; a new link can't be used); arrange add with kind rank adds the next pool event, kind tease, cta or cover adds that fixed slide, kind custom adds a blank slide for design.`,
 };
 
 const DESIGN_SYSTEM = `AI Events design system.\n${GUIDE.design}`;
@@ -222,6 +222,7 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
       if (given && 'error' in given) return bad(given.error);
       const setAside: SetAside[] = [];
       let url: string;
+      let credit = '';
       if (given) {
         url = given.url;
         setAside.push({ rule: 'Rank slides show the event\'s own listing poster', where: `slide ${id}` });
@@ -240,11 +241,12 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
           const hit = await (deps.photoRoute ?? livePhotoRoute)({ what, ...(query ? { query } : {}), size: { width: 1080, height: 1350 }, exclude: new Set([a.pick.image ?? '', ...used].filter((u): u is string => !!u)) });
           if (!hit) return notFound(`No photo found for "${query || what.slice(0, 120)}" in the photo bank or the open archives, and the event has no other listing image; try other words.`);
           url = hit.url;
+          credit = hit.credit;
           setAside.push({ rule: 'Rank slides show the event\'s own listing poster', where: `slide ${id}` });
         }
       }
       if (deps.posterUsed && (await deps.posterUsed(ctx.q, url).catch(() => false))) setAside.push({ rule: 'A poster is not reused within 20 days', where: `slide ${id}` });
-      return { patch: [at(id!, 'image', url)], setAside };
+      return { patch: [at(id!, 'image', url), at(id!, 'photo_credit', credit)], setAside };
     },
 
     /** An AI-made picture for a rank or city slide, only because the person asked for one. */
@@ -255,7 +257,7 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
       if (!slide?.aiEvents || (slide.aiEvents.role !== 'rank' && slide.aiEvents.role !== 'city')) return notFound(`Slide ${id ?? '(none named)'} shows no event, so it has no poster to make.`);
       const made = await makeImageFor(deps.makeImage ?? liveImageMaker, i.brief, `slide ${id}`, m);
       if (isResult(made)) return made;
-      return { patch: [at(id!, 'image', made.image.url)], setAside: [...made.setAside, { rule: 'Rank slides show the event\'s own listing poster', where: `slide ${id}` }] };
+      return { patch: [at(id!, 'image', made.image.url), at(id!, 'photo_credit', made.image.credit)], setAside: [...made.setAside, { rule: 'Rank slides show the event\'s own listing poster', where: `slide ${id}` }] };
     },
 
     /** One Claude call for a custom slide in the look's design system (D5, D6). */

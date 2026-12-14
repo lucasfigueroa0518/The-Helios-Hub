@@ -63,6 +63,18 @@ export function splitHashtags(caption: string): { body: string; tags: string[] }
   return { body: caption, tags: [] };
 }
 
+/**
+ * A found photo's credit goes on the caption as one "Photos:" line (once per credit), ahead of the hashtags: a CC BY or
+ * BY-SA photo needs it on the post. Built from the base caption each time, so it never doubles.
+ */
+export function withPhotoCredits(caption: string, credits: ReadonlyArray<string | undefined | null>): string {
+  const list = [...new Set(credits.map((c) => c?.trim()).filter((c): c is string => !!c))];
+  if (!list.length) return caption;
+  const { body, tags } = splitHashtags(caption);
+  const line = `${body}\n\nPhotos: ${list.join('; ')}`;
+  return tags.length ? `${line}\n\n${tags.join(' ')}` : line;
+}
+
 export function withHashtags(caption: string, tags: readonly string[]): string {
   const { body } = splitHashtags(caption);
   const clean = tags.map((t) => t.trim()).filter(Boolean).map((t) => (t.startsWith('#') ? t : `#${t}`));

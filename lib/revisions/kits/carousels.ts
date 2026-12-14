@@ -95,7 +95,7 @@ type Row = CarouselRecipe & { id: string; slug: string; status: string; story_id
 type BriefLike = { quotes?: Array<{ text: string }>; numbers?: Array<{ value: string }>; facts?: Array<{ text: string }>; background?: Array<{ text: string }>; the_news?: { text: string }; article_photos?: Array<{ caption: string | null; credit: string | null; url: string | null }> };
 
 /** A found photo (lib/social/photos/find.ts Photo, plus the stock scene it was searched for). */
-export type FoundPhoto = { url: string; credit: string; source?: string; width?: number | null; height?: number | null; plate?: 'light' | 'dark'; qid?: string | null; subject?: string | null; scene?: string };
+export type FoundPhoto = { url: string; credit: string; source?: string; /** What the slide's layout treats the photo as; unset, it is read from `source`. */ kind?: 'subject' | 'scene' | 'logo'; width?: number | null; height?: number | null; plate?: 'light' | 'dark'; qid?: string | null; subject?: string | null; scene?: string };
 export type FactFlag = { part: 'cover' | 'slide' | 'caption' | 'caption_read'; number: number | null; quoted: string; why: string };
 
 export type CarouselsKitDeps = {
@@ -235,6 +235,15 @@ const ALWAYS = Object.keys(SLIDE_SPECS).filter((k) => !k.includes('#') && !k.sta
 // ── Draft lines (kept in step with the slides so the fact-checker reads what shows) ──
 
 const draftIndex = (draft: CarouselDraft | null, n: number) => (draft && n >= 2 && n - 2 < draft.slides.length ? n - 2 : -1);
+
+/** The words a slide's photo search starts from: the draft's own visual request for it, else its headline's first words. */
+function photoWords(draft: CarouselDraft | null, n: number, s: SlideCopy): string {
+  const v = (n === 1 ? draft?.cover_options[(draft.chosen_cover ?? 1) - 1] : draft?.slides[draftIndex(draft, n)])?.visual as { query?: unknown } | undefined;
+  const asked = typeof v?.query === 'string' ? v.query.trim() : '';
+  if (asked) return asked;
+  const h = s.headline == null ? '' : typeof s.headline === 'string' ? s.headline : runText(s.headline as SpanRun);
+  return h.replace(/\s+/g, ' ').trim().split(' ').slice(0, 8).join(' ');
+}
 
 function mirrorToDraft(draft: CarouselDraft | null, n: number, field: string, text: string): void {
   if (!draft) return;
@@ -389,7 +398,7 @@ function placePhoto(mods: Mods, rec: CarouselRecipe, i: number, found: FoundPhot
   for (const k of idx) {
     const next = rec.render.slides[k]!;
     for (const f of ['photoUrl', 'photoCredit', 'photoKind', 'photoFocus', 'photoSize', 'logoPlate', 'logoWide', 'photoIsSpeaker', 'photoBleed', 'fade', 'bleedText', 'photoSource']) delete (next as unknown as Rec)[f];
-    const kind = supplied ? 'subject' : mods.photoKindOf(found as never);
+    const kind = supplied ? 'subject' : found.kind ?? mods.photoKindOf(found as never);
     next.photoUrl = found.url;
     next.photoCredit = found.credit;
     next.photoKind = kind;
@@ -766,11 +775,15 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
         const blankDraft = !!rec.draft && n > 1 && draftIndex(rec.draft, n) < 0;
         if (blankDraft && !i.query) return bad(`Slide ${n} has no photo request in the draft; give find a query.`);
         const what = [s.headline, s.body].map((v) => (v == null ? '' : typeof v === 'string' ? v : runText(v as SpanRun))).filter(Boolean).join('. ');
-        const query = i.query?.trim();
+        // Without the person's words the search takes the words the draft asked this slide's photo for (2-4 words naming
+        // its subject), else the headline's first words: never the whole headline and body cut at 200 characters.
+        const query = i.query?.trim() || photoWords(rec.draft, n, s);
         const hit = await (deps.photoRoute ?? livePhotoRoute)({ what, ...(query ? { query } : {}), size: { width: 1080, height: 1350 }, exclude: i.exclude });
         m.check();
         if (!hit) return failed(`No photo found for "${query || what.slice(0, 120)}" in the photo bank or the open archives; try other words (a place, a thing, a year).`, m.spent);
-        return { patch: [{ path: `slides/${n}/photo`, value: { url: hit.url, credit: hit.credit, source: hit.source, ...(blankDraft ? { blankDraft: true } : {}) } }] };
+        // The archives hold scenes (the old chain's Commons search was one); the slide also keeps the photo's size.
+        const kind = hit.source === 'bank' ? undefined : 'scene';
+        return { patch: [{ path: `slides/${n}/photo`, value: { url: hit.url, credit: hit.credit, source: hit.source, ...(kind ? { kind } : {}), ...(hit.width && hit.height ? { width: hit.width, height: hit.height } : {}), ...(blankDraft ? { blankDraft: true } : {}) } }] };
       },
 
       /** An AI-made image for one slide, only because the person asked for one. */

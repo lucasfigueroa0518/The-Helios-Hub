@@ -15,7 +15,7 @@ import type { Query } from '@/lib/social/store/pg';
 import type { FieldKind, TouchedWhat } from '../../kit';
 import type { ElementDef, FieldDef } from '../../toolbox';
 import type { PostSnapshot } from '../../types';
-import { captionFields, freshId } from './common';
+import { captionFields, freshId, withPhotoCredits } from './common';
 
 export const AE_ICONS = ['calendar', 'users', 'mic', 'code', 'presentation', 'utensils', 'ticket', 'graduation'] as const;
 export const AE_LAYOUTS = ['poster', 'ambient', 'type'] as const;
@@ -167,12 +167,14 @@ export function totalOf(row: Pick<AeRow, 'metro' | 'cities'>): number | null {
 }
 
 /** The caption the type's own code builds for this recipe (lib/ai-events/caption.ts buildRankedCaption). */
-export function codeCaption(row: Pick<AeRow, 'metro' | 'cities'>): string | null {
+export function codeCaption(row: Pick<AeRow, 'metro' | 'cities'> & { render?: { slides: ReadonlyArray<{ photoCredit?: string }> } }): string | null {
   const c = cityOf(row);
   const top = c?.picks[0];
   if (!c || !top) return null;
   const city = AI_EVENTS_CITIES[c.metro];
-  return buildRankedCaption({ total: totalOf(row)!, city: city.short, hashtag: city.hashtag, top: { trait: topTrait(top), days: eventDays(top) } });
+  const caption = buildRankedCaption({ total: totalOf(row)!, city: city.short, hashtag: city.hashtag, top: { trait: topTrait(top), days: eventDays(top) } });
+  // A found poster's credit rides on the caption (the AI Events template draws none): a CC BY / BY-SA photo needs it.
+  return withPhotoCredits(caption, (row.render?.slides ?? []).map((s) => s.photoCredit));
 }
 
 /** The fixed copy the builder writes for a role (lib/ai-events/post.ts), for `write` and `arrange add`. */
@@ -199,6 +201,8 @@ const PICK: Record<string, Def> = {
   place: { kind: 'text', limit: '36 characters', facts: true, pick: true },
   icon: { kind: 'enum', options: AE_ICONS, pick: true },
   image: { kind: 'media', pick: true },
+  /** The poster's credit (stored on the slide's photoCredit); the caption's Photos line prints it. */
+  photo_credit: { kind: 'text', limit: 'short credit + licence, e.g. SOURCE · LICENCE' },
 };
 
 /** The editable fields of each slide role (every key the slide stores, D1). */
@@ -230,6 +234,7 @@ export function getField(slide: AeSlideRow, field: string): unknown {
   const a = ae(slide);
   if (field === 'alt_text') return slide.altText ?? '';
   if (field === 'custom_html') return slide.customHtml ?? '';
+  if (field === 'photo_credit') return slide.photoCredit ?? '';
   if (!a) return undefined;
   const def = fieldDef(slide, field);
   if (def?.pick) return (a.pick as Record<string, unknown> | undefined)?.[field] ?? '';
@@ -249,6 +254,12 @@ export function setField(slide: AeSlideRow, field: string, value: unknown): stri
     slide.altText = value as string;
     return null;
   }
+  if (field === 'photo_credit') {
+    const credit = (value as string).trim();
+    if (credit) slide.photoCredit = credit;
+    else delete slide.photoCredit;
+    return null;
+  }
   if (field === 'custom_html') {
     const html = (value as string).trim();
     if (html) slide.customHtml = html;
@@ -266,6 +277,8 @@ export function setField(slide: AeSlideRow, field: string, value: unknown): stri
     if (value === '' && field !== 'title' && field !== 'when') delete pick[field];
     else pick[field] = value;
     a.pick = pick as never;
+    // A new poster is not the one the credit was for.
+    if (field === 'image') delete slide.photoCredit;
     // The alt text names the old words: it follows the change (as today's description does).
     if (typeof old === 'string' && old && typeof value === 'string' && slide.altText) slide.altText = slide.altText.split(old).join(value);
     return null;
@@ -288,7 +301,7 @@ function slideLabel(s: AeSlideRow, i: number): string {
 const slideAt = (r: AeRecipe, id: string) => r.render.slides.find((s) => s.revId === id) ?? null;
 
 /** What a change to a slide field touches, for render. */
-const whatOf = (field: string, d: Def): TouchedWhat => (field === 'image' ? 'media' : field === 'custom_html' || d.kind === 'enum' ? 'look' : 'words');
+const whatOf = (field: string, d: Def): TouchedWhat => (field === 'image' || field === 'photo_credit' ? 'media' : field === 'custom_html' || d.kind === 'enum' ? 'look' : 'words');
 
 /** One slide's fields (every key the slide stores, D1), each read and set through getField/setField. */
 function slideFields(s: AeSlideRow): FieldDef<AeRecipe>[] {

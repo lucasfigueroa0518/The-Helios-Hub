@@ -173,6 +173,20 @@ test('find calls the photo route (never the old chain) and never reuses post or 
   assert.equal((await recipe(kit, q, id)).render.slides[1]!.photoUrl, 'https://img.test/new.jpg');
 });
 
+test('find keeps the photo as a scene with its size, and searches the draft\'s own words when none are given', async () => {
+  const { q, id } = await seed();
+  const { deps, calls } = stubs();
+  const kit = createCarouselsKit(deps);
+  ok(await kit.tools.find!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' } }));
+  const draftQuery = ((await recipe(kit, q, id)).draft!.slides[0] as { visual?: { query?: string } }).visual?.query;
+  const words = calls.routes[0]!.query!;
+  if (draftQuery) assert.equal(words, draftQuery);
+  else assert.ok(words.split(' ').length <= 8 && words.length < 80, 'the headline\'s first words, not headline plus body');
+  const s = (await recipe(kit, q, id)).render.slides[1]!;
+  assert.equal(s.photoKind, 'scene');
+  assert.deepEqual(s.photoSize, { w: 1600, h: 1000 });
+});
+
 test('find that misses tells the agent the words it used', async () => {
   const { q, id } = await seed();
   const { deps } = stubs({ photo: null });
