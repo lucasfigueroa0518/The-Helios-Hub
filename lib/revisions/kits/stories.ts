@@ -358,6 +358,31 @@ const GUIDE = {
   ].join('\n'),
 };
 
+/**
+ * The opener follows the story frames (deriveDownstream, drawn by render): a tool result that leaves the opener due to
+ * change names it as a follow-on, so the checker expects the opener's count, peek or cover to differ.
+ */
+function withOpenerFollows(kit: RevisionKit): RevisionKit {
+  for (const [name, impl] of Object.entries(kit.tools)) {
+    const run = impl.run.bind(impl) as (ctx: KitCtx, a: unknown) => Promise<ToolResult>;
+    (impl as { run: typeof run }).run = async (ctx, a) => {
+      const openerOf = (r: SetRecipe) => {
+        const f = deriveDownstream(r).next.frames.find((x) => x.copy.role === 'opener');
+        return f ? { id: f.id, copy: f.copy as OpenerData } : null;
+      };
+      const was = openerOf(ctx.post.recipe as SetRecipe);
+      const res = await run(ctx, a);
+      if (!res.ok || name === 'edit_html' || !was) return res;
+      const now = openerOf(ctx.post.recipe as SetRecipe);
+      if (!now || JSON.stringify(now.copy) === JSON.stringify(was.copy)) return res;
+      const parts = [now.copy.storyCount !== was.copy.storyCount && 'the story count', JSON.stringify(now.copy.peek) !== JSON.stringify(was.copy.peek) && 'the photo peek'].filter(Boolean);
+      const follow = { element: now.id, what: parts.length === 1 && parts[0] === 'the story count' ? 'words' as const : 'media' as const, why: `the opener follows the story frames (${parts.join(' and ') || 'its cover'} changes)` };
+      return { ...res, follows: [...(res.follows ?? []), follow] };
+    };
+  }
+  return kit;
+}
+
 export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
   async function sourceFor(q: Query, story: MdStory | undefined): Promise<MdSource | null> {
     if (!story?.url) return null;
@@ -747,7 +772,7 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
     },
   };
   // A frame's HTML is editable (edit_html); a hand-edited band-clip frame's HTML is the layer over its clip (render).
-  return withHtml(createKit(adapter), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
+  return withHtml(withOpenerFollows(createKit(adapter)), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
 }
 
 export const storiesKit: RevisionKit = createStoriesKit(liveStoriesKitDeps);

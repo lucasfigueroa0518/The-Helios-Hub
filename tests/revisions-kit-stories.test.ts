@@ -282,3 +282,15 @@ test('the Stories origin is served for every draw of HTML, opaque or not (fonts 
     assert.deepEqual(shots, [!opaque]);
   }
 });
+
+test('find on a story photo declares the opener as a follow-on; a headline change does not', async () => {
+  const { q, setId } = await seed();
+  const kit = createStoriesKit(stubs().deps);
+  const opener = (await readRecipe(q, setId))!.frames[0]!;
+  const r = ok(await kit.tools.find!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/3/photo' }, url: 'https://img.test/given.jpg' } as never));
+  assert.deepEqual(r.follows?.map((f) => f.element), [opener.id]);
+  assert.match(r.follows![0]!.why, /opener follows the story frames.*photo peek/);
+  const fresh = await seed();
+  const h = ok(await kit.tools.set!.run(await ctxOf(kit, fresh.q, fresh.setId), { path: 'frames/2/headline', value: 'OpenAI will hire 200 people in London.' }));
+  assert.equal(h.follows, undefined);
+});
