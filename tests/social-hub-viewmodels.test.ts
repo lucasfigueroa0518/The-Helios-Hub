@@ -129,7 +129,7 @@ test('the Content model leads with what needs a person and orders today by time'
 
 test('pools come in the fixed type order and rank within a type only', () => {
   const pools = poolSummaries(d.ideas);
-  assert.deepEqual(pools.map((p) => p.vertical), ['reels', 'explainers', 'carousels', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama']);
+  assert.deepEqual(pools.map((p) => p.vertical), ['reels', 'explainers', 'carousels', 'stories', 'ai_trivia', 'real_or_ai', 'last_few_days', 'ai_events', 'field_notes', 'reel_ai_drama', 'wild_card']);
   for (const p of pools) {
     const scores = p.next.map((i) => i.score ?? -Infinity);
     assert.deepEqual(scores, [...scores].sort((a, b) => b - a));

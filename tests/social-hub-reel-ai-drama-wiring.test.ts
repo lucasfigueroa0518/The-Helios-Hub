@@ -49,7 +49,7 @@ test('hub ids round-trip for every drama kind', () => {
 test('every per-type record has the drama key, with the contract values', () => {
   assert.deepEqual(USUAL.reel_ai_drama, [{ start: 1170, end: 1245, name: 'Evening' }]);
   assert.deepEqual(DEFAULT_TIMES.reel_ai_drama, [1200]);
-  assert.equal(DEFAULT_CAPS.reel_ai_drama, 1);
+  assert.equal(DEFAULT_CAPS.reel_ai_drama, 3); // D20: the default is the fixed maximum
   assert.equal(maxCapFor('reel_ai_drama'), 3);
   assert.equal(RUN_HOUR_LABEL.reel_ai_drama, '12 AM');
   assert.equal(DEFAULT_FEED_MODE.reel_ai_drama, 'main');

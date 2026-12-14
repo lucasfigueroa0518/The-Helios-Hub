@@ -1,7 +1,7 @@
 /** "Need you" for comments: which hub posts have a reply waiting for a tap. Read fresh beside the cached dataset. */
 import type { HubDataset } from '@/lib/social-hub/dataset';
 
-import { waitingByPermalink } from './store';
+import { waitingByPermalink } from './reads';
 
 /** Never throws: before the schema is applied, or on a failed read, nothing is waiting. */
 export async function readRepliesWaiting(): Promise<Record<string, number>> {

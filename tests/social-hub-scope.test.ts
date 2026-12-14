@@ -191,8 +191,8 @@ const ACTION_BUTTONS = 'components/social-hub/house/ActionBar.tsx';
  * (lib/content-type/day-spend-client.ts, /api/content-type/day-spend, read when the card opens). Client components
  * whose every fetch goes to those routes, which live outside the hub's read code. Checked below; their imports are still scanned.
  */
-const HUB_CONTROLS = new Set(['components/social-hub/content/HubControls.tsx', 'components/social-hub/content/RunsRefresh.tsx', 'components/social-hub/content/MakeItButton.tsx', 'components/content-type/run-progress.tsx', 'components/content-type/queue-post.ts', 'components/social-hub/calendar/WeekBoard.tsx', 'components/social-hub/calendar/SchedulesMenu.tsx', 'components/content-type/AiEventsPoolButtons.tsx', 'components/social-hub/post/RevisionBox.tsx', 'components/content-type/OneBoxSeedForm.tsx', 'components/content-type/SeedRequestCards.tsx', 'lib/content-type/refresh-client.ts', 'components/social-hub/cost/RefillTotal.tsx', 'components/field-notes/PoolGrid.tsx', 'components/field-notes/upload-client.ts', 'lib/content-type/day-spend-client.ts']);
-const CONTROL_ENDPOINTS = /^(?:\/api\/(content-type\/(posting|run-today|progress|idea-queue|day-spend)|social-hub\/(slots|actions\/(unschedule|place|revise|undo-revision|continue-revision|ok-revision|revisions|revision-attachment))|ai-events\/pool|field-notes\/(pool|photos\/(sign|finalize))|(reels|carousels|last-few-days|stories|field-notes)\/seed|seed\/one-box)\b|\/api\/explainers\/topics$)/;
+const HUB_CONTROLS = new Set(['components/social-hub/post/CommentsSection.tsx', 'components/social-hub/health/CommentBotCard.tsx', 'components/content-type/WildCardSeedForm.tsx', 'components/social-hub/content/HubControls.tsx', 'components/social-hub/content/RunsRefresh.tsx', 'components/social-hub/content/MakeItButton.tsx', 'components/content-type/run-progress.tsx', 'components/content-type/queue-post.ts', 'components/social-hub/calendar/WeekBoard.tsx', 'components/social-hub/calendar/SchedulesMenu.tsx', 'components/content-type/AiEventsPoolButtons.tsx', 'components/social-hub/post/RevisionBox.tsx', 'components/content-type/OneBoxSeedForm.tsx', 'components/content-type/SeedRequestCards.tsx', 'lib/content-type/refresh-client.ts', 'components/social-hub/cost/RefillTotal.tsx', 'components/field-notes/PoolGrid.tsx', 'components/field-notes/upload-client.ts', 'lib/content-type/day-spend-client.ts']);
+const CONTROL_ENDPOINTS = /^(?:\/api\/(content-type\/(posting|run-today|progress|idea-queue|day-spend)|social-hub\/(slots|actions\/(unschedule|place|revise|undo-revision|continue-revision|ok-revision|revisions|revision-attachment))|ai-events\/pool|field-notes\/(pool|photos\/(sign|finalize))|(reels|carousels|last-few-days|stories|field-notes|wild-card)\/seed|seed\/one-box|social-hub\/comments)\b|\/api\/explainers\/topics$)/;
 
 /** First network call or foreign SQL write reachable from `start`, with the import chain, or null. */
 export function networkReach(start: string, boundaries: ReadonlySet<string> = BOUNDARIES): string | null {
@@ -277,6 +277,25 @@ test('action handlers stay pure: their pipeline calls come in as dependencies', 
  * uses (ruling P1). The route file and everything else it imports, including
  * slots/schedule-write.ts, are still scanned like read code.
  */
+/**
+ * The comment bot's tap routes (approve / skip a reply, the bot's on / auto-send switches): a person's click writes
+ * comments.* through lib/comments/store.ts. Each checks the session before anything else (checked below); hub read
+ * code reaches the bot only through lib/comments/reads.ts.
+ */
+const TAP_ROUTES = new Set(['app/api/social-hub/comments/route.ts', 'app/api/social-hub/comments/settings/route.ts']);
+
+test('the comment tap routes check the session first in every handler', () => {
+  for (const file of TAP_ROUTES) {
+    const text = code(readFileSync(path.join(ROOT, file), 'utf8'));
+    const handlers = [...text.matchAll(/export async function (GET|POST)\([^)]*\)\s*\{([\s\S]*?)\n\}/g)];
+    assert.ok(handlers.length > 0, `${file} has handlers`);
+    for (const [, name, body] of handlers) {
+      const first = body!.split('\n').find((l) => l.trim());
+      assert.match(first ?? '', /getSession\(\)/, `${file} ${name} checks the session first`);
+    }
+  }
+});
+
 const WRITE_ROUTES = new Map<string, readonly string[]>([
   ['app/api/social-hub/slots/schedule/route.ts', ['lib/stories/repository.ts', 'lib/publishing/actions/live.ts']],
 ]);
@@ -284,7 +303,7 @@ const WRITE_ROUTES = new Map<string, readonly string[]>([
 test('hub read code never reaches a network module or a foreign write; only flagged action routes may', () => {
   const offenders: string[] = [];
   for (const file of HUB_FILES) {
-    if (file.startsWith(ACTIONS_DIR)) continue;
+    if (file.startsWith(ACTIONS_DIR) || TAP_ROUTES.has(file)) continue;
     const allowed = WRITE_ROUTES.get(file);
     const reason = networkReach(file, allowed ? new Set([...BOUNDARIES, ...allowed]) : BOUNDARIES);
     if (reason) offenders.push(reason);
@@ -335,7 +354,7 @@ test('every action route checks its flag before doing anything', () => {
 
 test('the scope test lists only the one-box form among seed controls', () => {
   const seedControls = [...HUB_CONTROLS].filter((f) => /Seed/.test(f)).sort();
-  assert.deepEqual(seedControls, ['components/content-type/OneBoxSeedForm.tsx', 'components/content-type/SeedRequestCards.tsx']);
+  assert.deepEqual(seedControls, ['components/content-type/OneBoxSeedForm.tsx', 'components/content-type/SeedRequestCards.tsx', 'components/content-type/WildCardSeedForm.tsx']);
 });
 
 test('hub controls are client components that only call their own routes', () => {
