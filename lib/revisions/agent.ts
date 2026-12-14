@@ -51,7 +51,7 @@ import {
   type Touched,
 } from './kit';
 import { VERTICAL_LABELS, kitFor } from './registry';
-import { stillsOf } from './stills';
+import { atMsOf, stillsOf } from './stills';
 import { createGap, earlierOf, finishMessage, logToolCall, markWaitingOk, saveSnapshot, savePlan, threadOf, createReportedChange } from './store';
 import { buildTools } from './tools/schemas';
 import { ERROR_CATEGORIES, type CostMeter, type ErrorCategory, type PostSnapshot, type RevisionRow } from './types';
@@ -156,6 +156,11 @@ export type AgentDeps = {
    * can take longer). Null leaves the link as it is. Default: re-signs links into the hub's photo bank.
    */
   resignAttachment?: (url: string) => Promise<string | null>;
+  /**
+   * Downloads a stored file (a storage key or a link) to a temp file for the check's before images; null when it
+   * can't. Left out, only files already on this disk are used. The worker scripts wire liveFetchFile.
+   */
+  fetchFile?: (vertical: Vertical, file: string) => Promise<string | null>;
 };
 
 // ---- Prompts ----
@@ -235,8 +240,11 @@ export type AgentState = {
   typeChecksHard: string[];
   /** The last check. It speaks for the post as it is only while renderedAfterChange holds (report checks both). */
   lastVerdict: Verdict | null;
-  /** Each miss the check has named, keyed by normMiss: how often, and the routes (change tools) tried for it. */
-  misses: Record<string, { seen: number; routes: string[] }>;
+  /**
+   * Each miss the check has named, keyed by normMiss: how often, the routes (change tools) tried for it, the check's
+   * latest words for it and the elements those routes touched.
+   */
+  misses: Record<string, { seen: number; routes: string[]; text?: string; elements?: string[] }>;
   /** Change tools that succeeded since the last check. */
   routesSinceCheck: string[];
   /** Follow-on changes the tools declared (the check expects them). */
@@ -249,8 +257,10 @@ export type AgentState = {
   attempts: number;
   /** Elements left as they were after two fact-check refusals: the check does not count them. */
   excused: string[];
-  /** Every element a change touched in this message (gap rows name them). */
+  /** Every element a change touched in this message (the before stills are taken at their times). */
   elements: string[];
+  /** Elements changed since the last check (a miss's gap row names them). */
+  elementsSinceCheck?: string[];
   /** Video moments the changes named (target at_ms): the before stills are taken there. */
   atMs: number[];
   pendingTouched: Touched[];
@@ -321,6 +331,7 @@ function initState(row: RevisionRow): AgentState {
     attempts: 0,
     excused: [],
     elements: [],
+    elementsSinceCheck: [],
     atMs: [],
     pendingTouched: [],
     renderImages: [],
@@ -612,7 +623,8 @@ async function requestOf(run: Run): Promise<string> {
 async function checkRender(run: Run, now: LoadedPost | null): Promise<Verdict> {
   const { state } = run;
   const snap = run.snapshot;
-  const before = snap ? await stillsOf(snap.files, state.atMs) : [];
+  const fetch = run.deps.fetchFile ? (f: string) => run.deps.fetchFile!(run.row.vertical, f) : undefined;
+  const before = snap ? await stillsOf(snap.files, atMsOf(state.elements, snap.recipe, state.atMs), undefined, fetch) : [];
   const diff = snap ? recipeDiff(snap.recipe, (now ?? run.ctx.post).recipe) : [];
   const notes = state.renderImages.length ? [] : ['This render drew no pictures (a caption, sound or timing change): judge from the diff.'];
   const { verdict, usage } = await runChecker(run.deps.client, async (p) => (await imageBlocks(run, [p]))[0] ?? null, {
@@ -631,33 +643,48 @@ async function checkRender(run: Run, now: LoadedPost | null): Promise<Verdict> {
 
 const bullets = (items: readonly string[]) => items.map((i) => `- ${i}`).join('\n');
 
-/** Counts the attempt, climbs the ladder on a miss, and past the line pauses before the next try. */
-function afterCheck(run: Run, v: Verdict): { text: string; stop?: Stop } {
+/** What a pass that names nothing made becomes on a changed post: a miss, so the loop goes round again. */
+export const NOTHING_SEEN_MISS = 'the check saw nothing of the request made';
+
+/**
+ * Counts the attempt, climbs the ladder on a miss, and past the line pauses before the next try. Past the money line
+ * every miss pauses, whatever the last try cost: one OK pays for exactly one more try (B: the per-retry OK).
+ */
+function afterCheck(run: Run, checked: Verdict): { text: string; stop?: Stop } {
   const { state } = run;
+  const v: Verdict = checked.pass && !checked.done.length ? { ...checked, pass: false, misses: [NOTHING_SEEN_MISS] } : checked;
   const open = state.lastVerdict?.misses ?? [];
   state.lastVerdict = v;
   state.attempts += 1;
   state.lastAttemptUsd = round6(state.spentUsd - state.attemptStartUsd);
   state.attemptStartUsd = state.spentUsd;
+  const since = state.elementsSinceCheck ?? [];
   const addRoutes = (key: string) => {
     const m = (state.misses[key] ??= { seen: 0, routes: [] });
     for (const r of state.routesSinceCheck) if (!m.routes.includes(r)) m.routes.push(r);
+    m.elements ??= [];
+    for (const e of since) if (!m.elements.includes(e)) m.elements.push(e);
     return m;
+  };
+  const resetSince = () => {
+    state.routesSinceCheck = [];
+    state.elementsSinceCheck = [];
   };
   if (v.pass) {
     // The routes that fixed the earlier misses count for them (a gap row says when that took edit_html).
     for (const m of open) if (state.misses[normMiss(m)]) addRoutes(normMiss(m));
-    state.routesSinceCheck = [];
+    resetSince();
     return { text: `Checked: everything asked for is made. Call report.${v.done.length ? `\nMade:\n${bullets(v.done)}` : ''}` };
   }
   const hints: string[] = [];
   for (const miss of v.misses) {
     const m = addRoutes(normMiss(miss));
     m.seen += 1;
+    m.text = miss;
     hints.push(`${miss}: ${rungHint(m.seen, m.routes)}`);
   }
   for (const u of v.unasked) hints.push(`${u}: nobody asked for this, so put it back as it was`);
-  state.routesSinceCheck = [];
+  resetSince();
   const text = [
     'The check is not passed yet. Try a different route, render again, and the check runs again.',
     v.misses.length ? `Still missing:\n${bullets(v.misses)}` : '',
@@ -667,14 +694,15 @@ function afterCheck(run: Run, v: Verdict): { text: string; stop?: Stop } {
   ]
     .filter(Boolean)
     .join('\n\n');
-  if (state.spentUsd < run.allowanceUsd - 1e-9) return { text };
-  // Past the line every retry waits for its own OK, priced at what the last try cost.
+  const line = okLineFor(run.row.vertical);
+  if (state.spentUsd < line - 1e-9) return { text };
+  // Past the line every retry waits for its own OK, priced at what the last try cost (never under the floor).
   const price = round6(Math.max(state.lastAttemptUsd, RETRY_FLOOR_USD));
   const est = round6(state.spentUsd + price);
   const tried = [...new Set(Object.values(state.misses).flatMap((m) => m.routes))];
   const sees = [...v.misses, ...v.unasked.map((u) => `changed without being asked: ${u}`)];
   state.okLines = [{ what: 'Try again', usd: price }];
-  const note = `Paused before the next try: this change has spent ${usd(state.spentUsd)}, past the ${usd(run.allowanceUsd)} line, so each try waits for an OK (about ${usd(price)}). Tried: ${tried.length ? tried.join(', ') : 'nothing yet'}. The check still sees: ${sees.map((x) => x.replace(/\.+$/, '')).join('; ')}. Changes made so far stay.`;
+  const note = `Paused before the next try: this change has spent ${usd(state.spentUsd)}, past the ${usd(line)} line, so each try waits for an OK (about ${usd(price)}). Tried: ${tried.length ? tried.join(', ') : 'nothing yet'}. The check still sees: ${sees.map((x) => x.replace(/\.+$/, '')).join('; ')}. Changes made so far stay.`;
   return { text: `${text}\n\n${note}`, stop: { kind: 'wait', estimateUsd: est, note } };
 }
 
@@ -906,6 +934,8 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   state.routesSinceCheck.push(name);
   state.follows.push(...(res.follows ?? []));
   for (const t of res.touched) if (!state.elements.includes(t.element)) state.elements.push(t.element);
+  state.elementsSinceCheck ??= [];
+  for (const t of res.touched) if (!state.elementsSinceCheck.includes(t.element)) state.elementsSinceCheck.push(t.element);
   for (const ms of [targetOf(args.target)?.at_ms, args.at_ms]) if (typeof ms === 'number' && Number.isFinite(ms) && !state.atMs.includes(ms)) state.atMs.push(ms);
   addSetAside(state, res.setAside);
   return textOut(true, res.summary, { ok: true, summary: res.summary, touched: res.touched, setAside: res.setAside ?? [], data: res.data });
@@ -1050,16 +1080,17 @@ async function finishReport(run: Run, changes: ReportedChange[]) {
 
 /**
  * The developer to-do rows for a finished message: one per miss that took edit_html (a fallback route), or every miss
- * when the message took more than three attempts.
+ * when the message took more than three attempts. Each names the check's own words for the miss and the elements
+ * its routes touched.
  */
-export function gapsOf(state: Pick<AgentState, 'misses' | 'attempts' | 'elements'>, words: string): Gap[] {
-  const element = state.elements.join(', ') || 'post';
+export function gapsOf(state: Pick<AgentState, 'misses' | 'attempts'>, words: string): Gap[] {
   const many = state.attempts > 3;
   const out: Gap[] = [];
-  for (const [miss, m] of Object.entries(state.misses)) {
-    if (m.routes.includes('edit_html') || many) out.push({ element, words, routes: [...m.routes], misses: [miss], attempts: state.attempts });
+  for (const [key, m] of Object.entries(state.misses)) {
+    if (!m.routes.includes('edit_html') && !many) continue;
+    out.push({ element: m.elements?.length ? m.elements.join(', ') : 'post', words, routes: [...m.routes], misses: [m.text ?? key], attempts: state.attempts });
   }
-  if (many && !out.length) out.push({ element, words, routes: [], misses: [], attempts: state.attempts });
+  if (many && !out.length) out.push({ element: 'post', words, routes: [], misses: [], attempts: state.attempts });
   return out;
 }
 
@@ -1216,7 +1247,7 @@ async function loop(run: Run): Promise<void> {
       } catch (e) {
         // A4: one tool's error is that tool's result, not the end of the message (and its paid work).
         deps.log?.('revision_agent_tool_error', { id: run.row.id, tool: u.name, error: errText(e) });
-        out = textOut(false, `failed: ${errText(e)}`, { ok: false, error: 'failed', note: `${u.name} failed: ${errText(e)}. Try another way, or say in the report what could not be done.` });
+        out = textOut(false, `failed: ${errText(e)}`, { ok: false, error: 'failed', note: `${u.name} failed: ${errText(e)}. That is a miss like any other: fix the cause or take another route.` });
       }
       await logToolCall(deps.q, { messageId: run.row.id, seq, tool: u.name, args: u.input ?? {}, ok: out.ok, summary: out.summary, spendUsd: round6(state.spentUsd - before) });
       results.push({ type: 'tool_result', tool_use_id: u.id, content: out.content, ...(out.ok ? {} : { is_error: true }) });

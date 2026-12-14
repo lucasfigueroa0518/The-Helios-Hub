@@ -14,7 +14,7 @@
  */
 import type { Query } from '@/lib/social/store/pg';
 
-import { runAgentMessage, type AgentClient } from './agent';
+import { runAgentMessage, type AgentClient, type AgentDeps } from './agent';
 import { hasAnyCap, noCapNote } from './caps';
 import { runPendingUndo, runRevision } from './engine';
 import { planEdits, type Complete, type Skipped } from './editor';
@@ -30,6 +30,8 @@ export type RevisionWorkerDeps = {
    * Left out, a kit type's message fails with a plain note (the worker script wires anthropicAgentClient).
    */
   agent?: AgentClient;
+  /** Downloads stored files for the agent's before/after check (lib/revisions/fetch-file-live.ts). Left out: local files only. */
+  fetchFile?: AgentDeps['fetchFile'];
   notify: (msg: string) => Promise<void>;
   now: () => Date;
   /** Rows handled per tick (default 3), so revisions never starve the rest of the loop. */
@@ -121,7 +123,7 @@ async function handle(deps: RevisionWorkerDeps, row: RevisionRow): Promise<void>
     // A box message on a type with a kit is one agent run (it also resumes a message OK'd past its estimate).
     if (row.kind === 'message' && kitFor(row.vertical)) {
       if (!deps.agent) return await fail(`Revisions for ${label} need the revision agent, which this worker does not have yet. Nothing was changed.`);
-      await runAgentMessage({ q, client: deps.agent, notify: deps.notify, now: deps.now, log: deps.log }, row);
+      await runAgentMessage({ q, client: deps.agent, notify: deps.notify, now: deps.now, log: deps.log, fetchFile: deps.fetchFile }, row);
       deps.log?.('revision_agent_ran', { id: row.id, vertical: row.vertical });
       return;
     }

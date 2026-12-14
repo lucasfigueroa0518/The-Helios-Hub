@@ -8,7 +8,7 @@ import test from 'node:test';
 import type { Query } from '@/lib/social/store/pg';
 
 import { reviseVerbs } from '@/lib/revisions/actions';
-import { gapsOf, IMAGE_LONG_EDGE, normMiss, OK_LINE_OTHER_USD, RETRY_FLOOR_USD, rungHint, OK_LINE_VIDEO_USD, okLineFor, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
+import { gapsOf, IMAGE_LONG_EDGE, normMiss, NOTHING_SEEN_MISS, OK_LINE_OTHER_USD, RETRY_FLOOR_USD, rungHint, OK_LINE_VIDEO_USD, okLineFor, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
 import { okMessage, undoMessage, type EngineDeps } from '@/lib/revisions/engine';
 import { TOOL_NAMES, notForThisType, type LoadedPost, type RevisionKit, type Snapshot } from '@/lib/revisions/kit';
 import { clearRegistryForTest, registerKit, restoreRegistryForTest } from '@/lib/revisions/registry';
@@ -948,6 +948,8 @@ test('rung hint climbs: a narrow tool, then edit_html, then a redraw, then widen
     assert.equal(gaps.length, 1);
     assert.equal(gaps[0]!.messageId, row.id);
     assert.deepEqual((gaps[0]!.plan as { routes: string[]; attempts: number; misses: string[] }).routes, ['set', 'write']);
+    assert.deepEqual((gaps[0]!.plan as { misses: string[] }).misses, ['Slide 1  still shows the old headline!'], 'the check\'s latest words');
+    assert.equal((gaps[0]!.plan as { element: string }).element, 'slide-0');
     assert.equal((gaps[0]!.plan as { attempts: number }).attempts, 4);
     assert.equal(rows.filter((x) => x.kind === 'change').length, 1);
   });
@@ -1055,11 +1057,12 @@ test('second fact refusal excuses the element and report can pass', async () => 
 
 test('gap row written when edit_html was needed', async () => {
   const words = 'Make the headline bigger';
-  assert.deepEqual(gapsOf({ attempts: 2, elements: ['slide-0'], misses: { 'the headline is still small': { seen: 2, routes: ['set', 'edit_html'] } } }, words), [
-    { element: 'slide-0', words, routes: ['set', 'edit_html'], misses: ['the headline is still small'], attempts: 2 },
+  // The check's own words and the elements that miss's routes touched, not the normalised key or every element.
+  assert.deepEqual(gapsOf({ attempts: 2, misses: { 'the headline is still small': { seen: 2, routes: ['set', 'edit_html'], text: 'The headline is still small.', elements: ['slide-0'] }, other: { seen: 1, routes: ['set'], elements: ['caption'] } } }, words), [
+    { element: 'slide-0', words, routes: ['set', 'edit_html'], misses: ['The headline is still small.'], attempts: 2 },
   ]);
-  assert.deepEqual(gapsOf({ attempts: 2, elements: ['slide-0'], misses: { 'x': { seen: 1, routes: ['set'] } } }, words), [], 'a narrow route and few tries is no gap');
-  assert.equal(gapsOf({ attempts: 4, elements: [], misses: {} }, words).length, 1, 'more than three attempts is a gap even with no named miss');
+  assert.deepEqual(gapsOf({ attempts: 2, misses: { 'x': { seen: 1, routes: ['set'] } } }, words), [], 'a narrow route and few tries is no gap');
+  assert.equal(gapsOf({ attempts: 4, misses: {} }, words).length, 1, 'more than three attempts is a gap even with no named miss');
 
   // Through the loop: edit_html is not a tool until Task 5, so the route that fixes the miss is recorded on pass.
   const f = fakeKit();
@@ -1079,5 +1082,92 @@ test('gap row written when edit_html was needed', async () => {
     const plan = row.plan as { agent: { state: { misses: Record<string, { routes: string[] }> } } };
     assert.deepEqual(plan.agent.state.misses['the headline is still small']!.routes, ['set', 'write'], 'the fixing route counts for the miss');
     assert.equal((await listForItem(q, itemId)).filter((x) => x.kind === 'gap').length, 0, 'write is a narrow route: no gap');
+  });
+});
+
+/* ── Fix round 1 ── */
+
+test('past the line one OK covers exactly one retry, even when that retry costs less than the one before, or nothing', async () => {
+  const f = fakeKit();
+  let price = 0.6;
+  const set = f.kit.tools.set!;
+  f.kit.tools.set = { ...set, run: async (ctx, a) => (ctx.meter.spend(price), set.run(ctx, a)) };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const first = await run(q, itemId, stub(tries(20), [miss(['x'])], { free: true }).client);
+    assert.equal(first.status, 'waiting_ok', first.note ?? '');
+    assert.equal(f.calls.render, 5);
+    for (const [cheaper, renders] of [[0.1, 6], [0, 7]] as const) {
+      price = cheaper;
+      assert.ok((await okMessage(engine(q), itemId, first.id, 'tommy')).ok);
+      await runAgentMessage(deps(q, stub(tries(20, renders * 10), [miss(['x'])], { free: true }).client), (await claimNextRequested(q))!);
+      const again = (await getRequest(q, first.id))!;
+      assert.equal(again.status, 'waiting_ok', `a $${cheaper} retry pauses again: ${again.note}`);
+      assert.equal(f.calls.render, renders, `one OK = one retry at $${cheaper}`);
+      assert.ok(near(again.estimateUsd, again.spendUsd + Math.max(cheaper, RETRY_FLOOR_USD)), String(again.estimateUsd));
+    }
+  });
+});
+
+test('a pass that names nothing made, on a changed post, is a miss: the loop goes round again', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'New' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+        [tu('set', { path: 'slides/0/headline', value: 'New headline' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+      ],
+      [{ done: [], misses: [], unasked: [] }, pass()],
+    );
+    const row = await run(q, itemId, s.client);
+    const results = resultsOf(s.agentReqs[s.agentReqs.length - 1]!);
+    assert.match(text(results[1]!.content), new RegExp(NOTHING_SEEN_MISS));
+    assert.match(text(results[3]!.content), /report refused: the check on the latest render has not passed/);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal((await listForItem(q, itemId)).filter((x) => x.kind === 'change').length, 1);
+  });
+});
+
+test('before images: stored files (storage keys) are fetched to temp files for the check; downloads only', async () => {
+  const sharp = (await import('sharp')).default;
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#336699' } }).png().toBuffer();
+  const f = fakeKit();
+  const fetched: [string, string][] = [];
+  const fetchFile = async (v: Vertical, file: string) => {
+    fetched.push([v, file]);
+    const out = path.join(os.tmpdir(), `fetch-test-${fetched.length}.png`);
+    fs.writeFileSync(out, png);
+    return out;
+  };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(FINISH());
+    const row = await submit(q, itemId);
+    await runAgentMessage({ ...deps(q, s.client), fetchFile }, row);
+    assert.equal((await getRequest(q, row.id))!.status, 'applied');
+    assert.deepEqual(fetched, [['carousels', 's0-v0.png'], ['carousels', 's1-v0.png']]);
+    assert.equal(f.calls.render, 1, 'fetching never renders');
+    const sent = text(s.checkReqs[0]!.messages);
+    assert.match(sent, /Before image 1:/);
+    assert.match(sent, /Before image 2:/);
+  });
+});
+
+test('a tool that fails is a miss to work around, not something to report as undone', async () => {
+  const f = fakeKit();
+  f.kit.view = async () => {
+    throw new Error('busy');
+  };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('view', {})], ...FINISH()]);
+    await run(q, itemId, s.client);
+    const r = text(resultsOf(s.agentReqs[1]!)[0]!.content);
+    assert.match(r, /take another route/);
+    assert.doesNotMatch(r, /say in the report/);
   });
 });

@@ -6,7 +6,7 @@ import path from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { AgentClient, AgentRequest } from '../lib/revisions/agent';
 import { CHECK_INSTRUCTION, CHECK_MAX_IMAGES, parseVerdict, recipeDiff, runChecker, type CheckInput } from '../lib/revisions/checker';
-import { stillsOf } from '../lib/revisions/stills';
+import { atMsOf, stillsOf } from '../lib/revisions/stills';
 
 const usage = { input_tokens: 10, output_tokens: 5 };
 const img = async (): Promise<Anthropic.ImageBlockParam> => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } });
@@ -124,4 +124,31 @@ test('runChecker never throws: a failing client or image read is a miss with zer
   const r2 = await runChecker(s.client, async () => { throw new Error('bad file'); }, input({ after: ['a.png'] }));
   assert.equal(r2.verdict.pass, false);
   assert.match(r2.verdict.misses[0]!, /bad file/);
+});
+
+test('stillsOf fetches a file not on this disk (a storage key or link) before reading it; a failed fetch is skipped', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-fetch-'));
+  const asked: string[] = [];
+  const fetch = async (f: string) => {
+    asked.push(f);
+    if (f.includes('gone')) return null;
+    const out = path.join(dir, path.basename(f.split('?')[0]!));
+    fs.writeFileSync(out, 'x');
+    return out;
+  };
+  const grabbed: number[] = [];
+  const grab = (_v: string, ms: number, out: string) => (grabbed.push(ms), fs.writeFileSync(out, 'x'), true);
+  const out = await stillsOf(['carousels/p1/slide-1.png', 'https://x.test/jobs/v.mp4?token=t', 'carousels/gone.png'], [3200], grab, fetch);
+  assert.deepEqual(asked, ['carousels/p1/slide-1.png', 'https://x.test/jobs/v.mp4?token=t', 'carousels/gone.png']);
+  assert.equal(out.length, 2);
+  assert.equal(out[0], path.join(dir, 'slide-1.png'));
+  assert.deepEqual(grabbed, [3200], 'a fetched video gives its stills');
+  assert.deepEqual(await stillsOf(['carousels/p1/slide-1.png'], undefined, grab), [], 'no fetcher: only local files');
+});
+
+test("atMsOf: touched scenes' start times where the clock knows them, else the named moments, else none", () => {
+  const recipe = { clock: { scenes: [{ id: '01', start_ms: 0 }, { id: '02', start_ms: 3000 }] } };
+  assert.deepEqual(atMsOf(['scene:02', 'caption'], recipe, [50]), [3200]);
+  assert.deepEqual(atMsOf(['scene:09'], recipe, [50, 50]), [50]);
+  assert.deepEqual(atMsOf(['slide-1'], { slides: [] }), []);
 });

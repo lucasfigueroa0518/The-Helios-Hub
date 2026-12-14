@@ -792,7 +792,7 @@ async function main(): Promise<void> {
       // Explainer revisions are helios-explainers' and AI Drama revisions helios-reel-ai-drama's (they run renders in their
       // own job folders and memory budgets: helios-social is capped at 4G and a scene render blocks this loop for up to 15 minutes).
       // Wild Card revisions are helios-wild-card's: a frame is remade only where the post's working files are.
-      const revised = await claimAndRunRevisions({ q: query, complete: reviseComplete, agent: reviseAgent, notify: async (m) => log('revision_notice', { message: m }), now: () => new Date(), log, filter: { exclude: ['explainers', 'reel_ai_drama', 'wild_card'] } }).catch((error) => {
+      const revised = await claimAndRunRevisions({ q: query, complete: reviseComplete, agent: reviseAgent, fetchFile: async (v, f) => (await import('@/lib/revisions/fetch-file-live')).liveFetchFile(v, f), notify: async (m) => log('revision_notice', { message: m }), now: () => new Date(), log, filter: { exclude: ['explainers', 'reel_ai_drama', 'wild_card'] } }).catch((error) => {
         // Logged once per distinct error (e.g. before db/revisions_schema.sql is applied), not every poll.
         const text = errorText(error);
         if (text !== lastRevisionsError) log('revisions_claim_failed', { error: text });

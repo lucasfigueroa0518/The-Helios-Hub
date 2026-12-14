@@ -126,6 +126,7 @@ async function main(): Promise<void> {
           return { text: res.content.map((b) => (b.type === 'text' ? b.text : '')).join(''), usage: res.usage };
         },
         agent: async (req) => (await import('@/lib/revisions/agent')).anthropicAgentClient(await anthropicClient())(req),
+        fetchFile: async (v, f) => (await import('@/lib/revisions/fetch-file-live')).liveFetchFile(v, f),
         notify: async (m) => log('revision_notice', { message: m }),
         now: () => new Date(),
         log,

@@ -179,6 +179,7 @@ async function main(): Promise<void> {
       q: await socialQuery(),
       complete: reviseComplete,
       agent: reviseAgent,
+      fetchFile: async (v, f) => (await import('@/lib/revisions/fetch-file-live')).liveFetchFile(v, f),
       notify: async (m) => log('revision_notice', { message: m }),
       now: () => new Date(),
       log,
