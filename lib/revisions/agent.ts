@@ -30,6 +30,8 @@ import { recipeDiff, runChecker, type Verdict } from './checker';
 import { EDITOR_MODEL, type CompleteUsage } from './editor';
 import {
   CHANGING_TOOLS,
+  elementOfTarget,
+  HAND_EDITED_NOTE,
   KIT_TOOLS,
   TOOL_NAMES,
   type Attachment,
@@ -823,11 +825,27 @@ async function undoStep(run: Run, pre: Snapshot | null, why: string): Promise<Ou
   return textOut(false, `failed: ${why}`, { ok: false, error: 'failed', note: `${why}. Nothing from this step was kept.` });
 }
 
+/** Tools a hand-edited element refuses (its template's fields no longer draw it), outside the paths its store keeps open. */
+const HAND_EDIT_REFUSED: readonly KitToolName[] = ['set', 'write', 'design'];
+
+/** The refusal for set, write or design on a hand-edited element, or null when the step may run. */
+function handEditedRefusal(run: Run, name: KitToolName, args: Record<string, unknown>): Out | null {
+  const store = run.kit.html;
+  if (!store || !HAND_EDIT_REFUSED.includes(name)) return null;
+  const target = name === 'set' ? (typeof args.path === 'string' ? { path: args.path } : undefined) : targetOf(args.target);
+  const element = elementOfTarget(run.ctx.post, target);
+  if (!element || !store.handEdited(run.ctx.post).has(element)) return null;
+  if (target?.path && store.stillOpen(target.path)) return null;
+  return textOut(false, 'bad_args: hand-edited', { ok: false, error: 'bad_args', note: HAND_EDITED_NOTE });
+}
+
 /** A Change or Make tool, or browse: the kit's code, with the snapshot, paid-step and fact rules around it. */
 async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown>): Promise<Out> {
   const { state, kit, deps } = run;
   const impl = kit.tools[name] as { estimateUsd(a: unknown, p: LoadedPost): number; run(ctx: KitCtx, a: unknown): Promise<ToolResult> } | undefined;
   if (!impl) return textOut(false, 'not for this type', { ok: false, error: 'not_for_this_type', note: `${run.label} has no ${name} tool.` });
+  const handEdited = handEditedRefusal(run, name, args);
+  if (handEdited) return handEdited;
   let est: number;
   try {
     est = impl.estimateUsd(args, run.ctx.post);

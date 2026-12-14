@@ -796,6 +796,8 @@ export const drawnNote = (label: string) => `${label} are drawn: there are no ph
 
 /** The tools a video kit has, declared before it is built (lazyKit; tests/revisions-coverage.test.ts checks the built kit). */
 export function videoShape(label: string, rules: Pick<VideoRules, 'media'>): LazyShape {
-  if (rules.media) return { tools: KIT_TOOLS };
-  return { tools: KIT_TOOLS.filter((t) => t !== 'find' && t !== 'generate'), notFor: { find: drawnNote(label), generate: drawnNote(label) } };
+  // edit_html comes with a kit's HTML store (withHtml); the video kits don't have one yet.
+  const tools = KIT_TOOLS.filter((t) => t !== 'edit_html');
+  if (rules.media) return { tools };
+  return { tools: tools.filter((t) => t !== 'find' && t !== 'generate'), notFor: { find: drawnNote(label), generate: drawnNote(label) } };
 }

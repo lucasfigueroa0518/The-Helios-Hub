@@ -161,5 +161,8 @@ export function lazyKit(vertical: RevisionKit['vertical'], label: string, stageT
     get factCheckUsd() {
       return real?.factCheckUsd;
     },
+    get html() {
+      return real?.html;
+    },
   };
 }

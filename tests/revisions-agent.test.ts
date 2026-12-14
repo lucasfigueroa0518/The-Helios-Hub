@@ -786,6 +786,14 @@ test('unchanged render: the check misses, the agent switches route, then it pass
   const f = fakeKit();
   // set "succeeds" but the render keeps showing the old picture (B2).
   f.kit.render = async () => ({ files: [...f.post.files], images: ['https://example.test/s0.png'] });
+  // edit_html on the slide is the different route (free: the HTML is given as is).
+  f.kit.tools.edit_html = {
+    estimateUsd: () => 0,
+    async run(_ctx, a) {
+      f.post.recipe.slides[0]!.headline = String(a.html);
+      return { ok: true, summary: 'edited the slide HTML', touched: [{ element: 'slide-0', what: 'look' }], spentUsd: 0 };
+    },
+  };
   await withKits([f.kit], async ({ q, itemId }) => {
     const still = 'Slide 1 still shows the old headline.';
     const s = stub(
@@ -795,8 +803,7 @@ test('unchanged render: the check misses, the agent switches route, then it pass
         [tu('render')],
         [tu('set', { path: 'slides/0/headline', value: 'New headline!' })],
         [tu('render')],
-        // edit_html arrives with Task 5; write stands in as the different route here.
-        [tu('cost', { steps: [{ tool: 'write', args: {} }] }), tu('write', { target: { path: 'slides/0/headline' }, brief: 'the new headline' })],
+        [tu('edit_html', { target: { element: 'slide-0' }, html: '<h1>New headline</h1>' })],
         [tu('render')],
         [tu('type_checks')],
         [tu('report', HEADLINE_REP)],

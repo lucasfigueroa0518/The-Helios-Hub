@@ -115,8 +115,8 @@ export function slideOfTarget(t: Target | undefined, storyOffset = 0): number | 
   return null;
 }
 
-/** Plain text of designed HTML (for fact checks and alt text). */
-export const htmlText = (html: string) => html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+/** Plain text of designed HTML (for fact checks and alt text). Lives with the shared designer (edit_html uses it too). */
+export { htmlText } from '../../toolbox/engines/designer';
 
 /** A custom one-slide design (D5, D6): its HTML replaces the template's drawing of that slide. Stored on the slide. */
 export type CustomDesign = { html: string; brief: string; at: string };

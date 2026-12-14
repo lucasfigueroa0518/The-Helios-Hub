@@ -6,7 +6,10 @@
 import type { KitToolName } from './kit';
 import type { Vertical } from './types';
 
-/** Kit tools that can make each leaf (any one suffices). Engine-side tools (render, checks) are left out. */
+/**
+ * Kit tools that can make each leaf (any one suffices). Engine-side tools (render, checks) are left out. edit_html
+ * counts wherever design does: the look and layout leaves.
+ */
 export const LEAF_TOOLS: Record<string, readonly KitToolName[]> = {
   '1.1': ['set', 'write'],
   '1.2': ['write', 'set'],
@@ -19,15 +22,15 @@ export const LEAF_TOOLS: Record<string, readonly KitToolName[]> = {
   '2.1': ['find', 'generate', 'swap_item'],
   '2.2': ['find', 'time', 'set'],
   '2.3': ['set'],
-  '2.4': ['set', 'design'],
-  '2.5': ['set', 'design', 'generate'],
-  '2.6': ['set', 'design'],
+  '2.4': ['set', 'design', 'edit_html'],
+  '2.5': ['set', 'design', 'generate', 'edit_html'],
+  '2.6': ['set', 'design', 'edit_html'],
   '2.7': ['generate'],
-  '3.1': ['set', 'design'],
-  '3.2': ['set', 'design'],
-  '3.3': ['set', 'design'],
-  '3.4': ['set', 'design'],
-  '3.5': ['design'],
+  '3.1': ['set', 'design', 'edit_html'],
+  '3.2': ['set', 'design', 'edit_html'],
+  '3.3': ['set', 'design', 'edit_html'],
+  '3.4': ['set', 'design', 'edit_html'],
+  '3.5': ['design', 'edit_html'],
   '3.6': ['set'],
   '4.1': ['arrange'],
   '4.2': ['arrange', 'set', 'generate'],
@@ -42,7 +45,7 @@ export const LEAF_TOOLS: Record<string, readonly KitToolName[]> = {
   '6.2': ['time'],
   '6.3': ['time'],
   '6.4': ['set', 'time'],
-  '6.5': ['set', 'generate', 'design'],
+  '6.5': ['set', 'generate', 'design', 'edit_html'],
   '6.6': ['set', 'score'],
 };
 

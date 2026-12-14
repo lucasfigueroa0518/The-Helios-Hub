@@ -119,6 +119,19 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
     description: 'Make a custom design for one slide or scene from the type\'s and the hub\'s design system, when no field of the template can make the change.',
     input_schema: obj({ target: TARGET, brief: { type: 'string' } }),
   },
+  edit_html: {
+    description:
+      'Change one element\'s HTML directly when no field or template tool can make the change: give `html` (the new HTML as is, free) or a `brief` (the designer changes the current HTML; `fresh: true` redraws it from the brief alone). Keep every media placeholder. The element is hand-edited after: its look and words change only through edit_html from then on.',
+    input_schema: obj(
+      {
+        target: TARGET,
+        html: { type: 'string', description: 'The whole new HTML for the element, its media placeholders kept.' },
+        brief: { type: 'string', description: 'What the designer should change.' },
+        fresh: { type: 'boolean', description: 'Redraw from the brief without the current HTML.' },
+      },
+      ['target'],
+    ),
+  },
   swap_item: {
     description: 'Bring in a different story, tip, event, question or round from the type\'s pool: on a topic, from a link, or (both empty) the best one passed over.',
     input_schema: obj({ target: TARGET, topic: { type: 'string' }, url: { type: 'string' } }, ['target']),
