@@ -56,6 +56,7 @@ ALTER TABLE revisions.requests ADD CONSTRAINT requests_vertical_check
 -- with what kind of error it fixed, so recurring errors can be counted over time. Rows are never deleted.
 --   kind 'message': exactly what a person typed into the box (a reply to a question too, via parent_id).
 --   kind 'change':  one change the editor planned from a message (message_id), run by the engine as before.
+--   kind 'gap':     something the agent could not do (details in plan), so recurring gaps can be counted.
 --   kind NULL:      a request from before one-box revisions (one row was both the message and the change).
 ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS kind text;
 ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS message_id uuid REFERENCES revisions.requests (id);
@@ -66,7 +67,7 @@ ALTER TABLE revisions.requests ADD COLUMN IF NOT EXISTS error_detail text;
 
 ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_kind_check;
 ALTER TABLE revisions.requests ADD CONSTRAINT requests_kind_check
-    CHECK (kind IS NULL OR kind IN ('message', 'change'));
+    CHECK (kind IS NULL OR kind IN ('message', 'change', 'gap'));
 ALTER TABLE revisions.requests DROP CONSTRAINT IF EXISTS requests_error_category_check;
 ALTER TABLE revisions.requests ADD CONSTRAINT requests_error_category_check
     CHECK (error_category IS NULL OR error_category IN ('photo_wrong', 'photo_missing', 'factual_error', 'typo',

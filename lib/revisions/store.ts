@@ -1,7 +1,7 @@
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
 import type { EarlierMessage, ThreadTurn } from '@/lib/revisions/editor';
-import type { Attachment, ReportedChange, SetAside, Snapshot } from '@/lib/revisions/kit';
+import type { Attachment, Gap, ReportedChange, SetAside, Snapshot } from '@/lib/revisions/kit';
 import type { ErrorCategory, Interpretation, PartRef, PartState, RequestKind, RevisionRow, Vertical } from '@/lib/revisions/types';
 
 const iso = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
@@ -400,6 +400,17 @@ export async function createReportedChange(q: Query, message: RevisionRow, c: Re
        (vertical, item_id, refs, requested_by, instruction, kind, message_id, stage_tag, error_category, error_detail, status, started_at, finished_at)
      VALUES ($1, $2, $3::jsonb, $4, $5, 'change', $6, $7, $8, $9, 'applied', now(), now()) RETURNING *`,
     [message.vertical, message.itemId, JSON.stringify(message.refs), message.requestedBy, c.what, message.id, c.stageTag, c.errorCategory, c.what.slice(0, 300)],
+  );
+  return toRow(rows[0]);
+}
+
+/** A gap an agent run reported: an `applied` row of kind 'gap' with the details in `plan`. */
+export async function createGap(q: Query, message: RevisionRow, g: Gap): Promise<RevisionRow> {
+  const { rows } = await q(
+    `INSERT INTO revisions.requests
+       (vertical, item_id, refs, requested_by, instruction, kind, message_id, plan, status, started_at, finished_at)
+     VALUES ($1, $2, $3::jsonb, $4, $5, 'gap', $6, $7::jsonb, 'applied', now(), now()) RETURNING *`,
+    [message.vertical, message.itemId, JSON.stringify(message.refs), message.requestedBy, g.words, message.id, JSON.stringify(g)],
   );
   return toRow(rows[0]);
 }

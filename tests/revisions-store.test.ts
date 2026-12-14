@@ -200,3 +200,15 @@ test('a filter can leave out several verticals at once (the social worker leaves
   assert.deepEqual(await failStaleRunning(q, { filter: { only: 'reel_ai_drama' } }), [drama]);
   assert.deepEqual(await failStaleRunning(q, { filter: { exclude: ['reel_ai_drama'] } }), [explainer]);
 });
+
+test('createGap writes a gap row', async () => {
+  const { createGap } = await import('@/lib/revisions/store');
+  const { q, itemId } = await setup();
+  const message = await createRequest(q, { vertical: 'carousels', refs: { postId: 'p1' }, itemId, by: 'tommy', instruction: 'make it pop' });
+  const gap = { element: 'slide-2', words: 'make the title glow', routes: ['edit_html'], misses: ['no glow tool'], attempts: 3 };
+  const row = await createGap(q, message, gap);
+  assert.equal(row.kind, 'gap');
+  assert.equal(row.messageId, message.id);
+  assert.equal(row.status, 'applied');
+  assert.deepEqual(row.plan, gap);
+});

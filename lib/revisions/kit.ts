@@ -96,6 +96,9 @@ export type TouchedWhat = 'words' | 'media' | 'look' | 'structure' | 'timing' | 
 /** An element a tool changed, so `render` redraws only those and runs their downstream steps (G3). */
 export type Touched = { element: string; what: TouchedWhat };
 
+/** A change a tool did not make itself but that must follow from its change (declared by the tool, run by the engine). */
+export type FollowOn = { element: string; what: TouchedWhat; why: string };
+
 /** A house rule the edit broke on purpose (D16); shown on the review screen. */
 export type SetAside = { rule: string; where: string };
 
@@ -105,6 +108,8 @@ export type ToolResult =
       ok: true;
       summary: string;
       touched: Touched[];
+      /** Changes that must follow this one (e.g. a title edit that needs the caption redone). */
+      follows?: FollowOn[];
       spentUsd: number;
       setAside?: SetAside[];
       /** True when the change can alter a fact; the engine then runs the fact check on `touched`. */
@@ -121,6 +126,9 @@ export type CheckResult = { hard: string[]; soft: SetAside[] };
 export type Snapshot = { recipe: unknown; files: string[] };
 
 /** One change as the agent reports it; one `kind = 'change'` row each (the error trends log). */
+/** What the agent could not do for a message: kept as a `gap` row so recurring misses can be counted. */
+export type Gap = { element: string; words: string; routes: string[]; misses: string[]; attempts: number };
+
 export type ReportedChange = { what: string; errorCategory: ErrorCategory; stageTag: string; tools: string[] };
 
 /** Something the person attached in the box (G1). Images live in the hub's media storage. */
