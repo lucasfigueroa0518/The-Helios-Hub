@@ -181,7 +181,7 @@ test('edit_html with brief calls the designer with the current HTML', async () =
   const r = await tool.run(ctx, args);
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal(f.designed.length, 1);
-  assert.deepEqual(f.designed[0], { designSystem: 'DESIGN SYSTEM', brief: 'round the photo corners', current: templateHtml(f.post.recipe.slides[0]!), placeholders: ['{{photo}}'], language: 'html' });
+  assert.deepEqual({ ...f.designed[0], ctx: undefined }, { designSystem: 'DESIGN SYSTEM', brief: 'round the photo corners', current: templateHtml(f.post.recipe.slides[0]!), placeholders: ['{{photo}}'], language: 'html', element: 'slide-0', ctx: undefined });
   assert.equal(r.spentUsd, 0.05);
   assert.equal(ctx.spent, 0.05);
   assert.match(f.post.recipe.slides[0]!.html!, /Designed/);

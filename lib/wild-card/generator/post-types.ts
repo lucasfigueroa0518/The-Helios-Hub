@@ -102,6 +102,8 @@ export interface MadeAsset {
 export interface ComposedFrame {
   n: number;
   html: string;
+  /** A revision's edit_html wrote this HTML: the composer no longer draws this frame, and a remake keeps it. */
+  handEdited?: boolean;
 }
 
 /** A measurable problem the renderer found in one frame (code limits; generator.md §5.4 "code"). */

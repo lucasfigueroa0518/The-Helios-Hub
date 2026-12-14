@@ -15,7 +15,16 @@ import { isResult, type Metered, type TypeAdapter } from '../types';
 import { briefOf, partOf } from './common';
 
 /** What a kit's designer gets for a brief: its design system, the brief, the current HTML (left out when fresh), its placeholders. */
-export type HtmlDesignInput = { designSystem: string; brief: string; current?: string; placeholders: string[]; language: 'html' | 'scene-module' };
+export type HtmlDesignInput = {
+  designSystem: string;
+  brief: string;
+  current?: string;
+  placeholders: string[];
+  language: 'html' | 'scene-module';
+  /** The element being edited and the message's context, for a designer that has to know which one (Wild Card's frame). */
+  element: string;
+  ctx: KitCtx;
+};
 /** The kit's designer (built on its own design call, e.g. designSlide). Spends through `m`. */
 export type HtmlDesigner = (input: HtmlDesignInput, m: Metered) => Promise<{ html: string }>;
 
@@ -79,7 +88,7 @@ export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSys
       let next = given;
       if (!next) {
         const system = typeof designSystem === 'function' ? designSystem(ctx.post) : designSystem;
-        const input: HtmlDesignInput = { designSystem: system, brief, ...(a.fresh ? {} : { current: cur.html }), placeholders: [...cur.placeholders], language: cur.language };
+        const input: HtmlDesignInput = { designSystem: system, brief, ...(a.fresh ? {} : { current: cur.html }), placeholders: [...cur.placeholders], language: cur.language, element, ctx };
         const made = await paid(m, 'the designer', () => designer(input, m));
         if (isResult(made)) return withSpent(made, m.spent);
         next = typeof made.html === 'string' ? made.html.trim() : '';
