@@ -159,7 +159,7 @@ test('roa: words added only in a hand-edited frame\'s HTML are a hard fact failu
   const { q, setId } = await seed();
   const kit = createRealOrAiKit(stubs().deps);
   const rec = (await readRecipe(q, setId))!;
-  const cur = await kit.html!.htmlOf(await ctxOf(kit, q, setId), rec.frames[1]!.id);
+  const cur = (await kit.html!.htmlOf(await ctxOf(kit, q, setId), rec.frames[1]!.id)) as { html: string };
   ok(await kit.tools.edit_html!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/2' }, html: cur.html.replace('</div>', '<p>Photographed on the Moon by Neil Armstrong</p></div>') }));
   const fc = await kit.factCheck(await ctxOf(kit, q, setId));
   assert.ok(fc.hard.some((h) => /adds words.*Moon/.test(h)), fc.hard.join('; '));

@@ -260,7 +260,7 @@ test('a false claim added only in the edited HTML reaches the article fact check
   const s = stubs({ factCheck: async (i) => (checked.push(i.words), { ok: !/Mars/.test(i.words), why: 'a Mars office' }) });
   const kit = createStoriesKit(s.deps);
   const ctx = await ctxOf(kit, q, setId);
-  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[2]!.id);
+  const cur = (await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[2]!.id)) as { html: string };
   ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/3' }, html: cur.html.replace('</div>', '<p>Nvidia opened an office on Mars</p></div>') }));
   const fc = await kit.factCheck(await ctxOf(kit, q, setId), [{ path: 'frames/3' }]);
   assert.ok(checked.some((w) => /Mars/.test(w)), 'the edited HTML\'s words were checked');

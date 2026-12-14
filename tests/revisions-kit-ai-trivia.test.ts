@@ -180,7 +180,7 @@ test('trivia: a hand-edited slide puts the question element under the hand-edite
   const kit = createAiTriviaKit(stubs().deps);
   const ctx = await ctxOf(kit, q, setId);
   assert.equal(kit.html!.handEdited(ctx.post).size, 0);
-  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id);
+  const cur = (await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id)) as { html: string };
   ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html }));
   const post = (await kit.load(q, { setId }))!;
   assert.ok(kit.html!.handEdited(post).has('question'), 'set/write on the question are refused like the frames');
@@ -192,7 +192,7 @@ test('trivia: an edit that drops an id the clip build reads is refused, naming i
   const { q, setId } = await seed();
   const kit = createAiTriviaKit(stubs().deps);
   const ctx = await ctxOf(kit, q, setId);
-  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id);
+  const cur = (await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id)) as { html: string };
   const r = await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.replace('id="tv-critter"', 'id="x-critter"') });
   assert.equal(r.ok, false);
   assert.match(r.ok === false ? r.note : '', /#tv-critter/);
@@ -205,7 +205,7 @@ test('trivia: words added only in the edited HTML go through the trivia check; a
   const s = stubs({ triviaCheck: async (_q, i) => (sent.push(i.text.answerLine), { verdict: 'pass', problems: [] } as never) });
   const kit = createAiTriviaKit({ ...s.deps, renderTrivia: async (f) => ({ ...(await s.deps.renderTrivia(f)), seamNote: 'the seam breaks: test' }) });
   const ctx = await ctxOf(kit, q, setId);
-  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id);
+  const cur = (await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id)) as { html: string };
   const edited = ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.replace('</div>', '<p>Invented on Mars in 1850</p></div>') }));
   await kit.factCheck(await ctxOf(kit, q, setId));
   assert.match(sent.at(-1)!, /Invented on Mars 1850/);
