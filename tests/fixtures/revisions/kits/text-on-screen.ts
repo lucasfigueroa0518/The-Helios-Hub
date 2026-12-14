@@ -71,8 +71,8 @@ export async function seedReel(o: { lock?: boolean } = {}): Promise<{ pg: PGlite
   return { pg, q };
 }
 
-export function setup(o: { fits?: boolean; unschedule?: (q: Query, postIdeaId: string) => Promise<{ ok: boolean; note: string }>; withdrawItem?: (q: Query, itemId: string) => Promise<{ ok: boolean; note: string }> } = {}) {
-  const calls = { image: 0, kling: [] as string[], scene: [] as (string | null)[], motion: [] as (string | null)[], plates: [] as string[], custom: [] as unknown[], overlays: [] as (string | null)[], sfx: [] as string[], stored: [] as string[], rewrite: [] as string[], vertical: 0 };
+export function setup(o: { route?: null; fits?: boolean; unschedule?: (q: Query, postIdeaId: string) => Promise<{ ok: boolean; note: string }>; withdrawItem?: (q: Query, itemId: string) => Promise<{ ok: boolean; note: string }> } = {}) {
+  const calls = { image: 0, kling: [] as string[], scene: [] as (string | null)[], motion: [] as (string | null)[], plates: [] as string[], custom: [] as unknown[], overlays: [] as (string | null)[], sfx: [] as string[], stored: [] as string[], rewrite: [] as string[], vertical: 0, routes: [] as string[] };
   const plate: PlateDeps = {
     probeVideo: async () => ({ width: 1080, height: 1920, fps: 24 }),
     renderTextPlate: async (copy) => (calls.plates.push(copy), { png: Buffer.from('plate'), lines: [copy.slice(0, 10)], warnings: [] }),
@@ -103,6 +103,7 @@ export function setup(o: { fits?: boolean; unschedule?: (q: Query, postIdeaId: s
   } as unknown as TextOnScreenDeps;
   let n = 0;
   const deps: KitDeps = {
+    photoRoute: async (i) => (calls.routes.push(i.query ?? ''), o.route === null ? null : { url: 'https://found.test/bg.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const }),
     media,
     store: sqlReelStore,
     customPlate: async (copy, _w, _h, _p, _c, design) => (calls.custom.push(design), { png: Buffer.from('cp'), lines: [copy], warnings: [] }),

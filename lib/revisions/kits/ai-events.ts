@@ -22,7 +22,9 @@ import type { Query } from '@/lib/social/store/pg';
 import type { CheckResult, KitCtx, RenderOut, RevisionKit, SetAside, Snapshot, Target, ToolResult, Touched } from '../kit';
 import { notForThisType } from '../kit';
 import { pickItem } from '../toolbox/pools';
-import { bad, clone, createKit, errText, failed, notFound, ok, same, staleNote, type Change, type Engines, type Metered, type TypeAdapter } from '../toolbox';
+import { livePhotoRoute, type PhotoRoute } from '../toolbox/engines/bank-then-search';
+import { liveImageMaker, makeImageFor, MADE_IMAGE_USD, type ImageMaker } from '../toolbox/engines/made-image';
+import { bad, clone, createKit, errText, failed, isResult, notFor, notFound, ok, same, staleNote, type Change, type Engines, type Metered, type TypeAdapter } from '../toolbox';
 import { eventIdOf, pickProblems, postFactProblems, typeProblems, type ListingLookup } from './ai-events/checks';
 import {
   captionDef,
@@ -50,6 +52,10 @@ export type AiEventsKitDeps = {
   renderSlide: (slug: string, post: RenderPost) => Promise<string[]>;
   /** Render a custom slide's full HTML page and store it under `slug`; returns its storage path. */
   renderCustom: (slug: string, html: string) => Promise<string>;
+  /** The photo route (bank, then a targeted archive search). Default: the live route; tests stub it. */
+  photoRoute?: PhotoRoute;
+  /** An AI-made image, only when the person asks (generate). Default: the live maker; tests stub it. */
+  makeImage?: ImageMaker;
   /** Other image URLs for an event (its listings' posters). */
   imageCandidates: (q: Query, eventId: string) => Promise<string[]>;
   /** The covers already stored for an event (no web request): what browse lists. Live fetching is `find`'s (imageCandidates). */
@@ -222,12 +228,33 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
         const eventId = eventIdOf(row, slide);
         if (!eventId) return notFound(`I could not find which event slide ${id} shows.`);
         const used = new Set(i.recipe.render.slides.filter((s) => s !== slide).map((s) => (s.aiEvents as { pick?: { image?: string } } | undefined)?.pick?.image).filter(Boolean));
-        const found = [...new Set(await deps.imageCandidates(ctx.q, eventId))].filter((u) => u && u !== a.pick.image && !used.has(u));
-        if (!found.length) return notFound(`I found no other listing image for slide ${id}'s event.`);
-        url = found[0]!;
+        const query = i.query?.trim();
+        // Without search words, the event's other listing posters come first; with words, or when it has none, the
+        // one photo route runs: the photo bank, then a targeted search of the open archives.
+        const listed = query ? [] : [...new Set(await deps.imageCandidates(ctx.q, eventId))].filter((u) => u && u !== a.pick.image && !used.has(u));
+        if (listed.length) url = listed[0]!;
+        else {
+          const title = (a as { title?: string }).title ?? '';
+          const what = [title, (a as { place?: string }).place].filter(Boolean).join(', ') || String(slide.headline ?? '');
+          const hit = await (deps.photoRoute ?? livePhotoRoute)({ what, ...(query ? { query } : {}), size: { width: 1080, height: 1350 }, exclude: new Set([a.pick.image ?? '', ...used].filter((u): u is string => !!u)) });
+          if (!hit) return notFound(`No photo found for "${query || what.slice(0, 120)}" in the photo bank or the open archives, and the event has no other listing image; try other words.`);
+          url = hit.url;
+          setAside.push({ rule: 'Rank slides show the event\'s own listing poster', where: `slide ${id}` });
+        }
       }
       if (deps.posterUsed && (await deps.posterUsed(ctx.q, url).catch(() => false))) setAside.push({ rule: 'A poster is not reused within 20 days', where: `slide ${id}` });
       return { patch: [at(id!, 'image', url)], setAside };
+    },
+
+    /** An AI-made picture for a rank or city slide, only because the person asked for one. */
+    async media(ctx, i, m) {
+      if (i.kind !== 'image') return notFor('AI Events slides are stills; generate makes an image, not a clip.');
+      const id = targetElement(i.target);
+      const { slide } = slideAt(i.recipe, id);
+      if (!slide?.aiEvents || (slide.aiEvents.role !== 'rank' && slide.aiEvents.role !== 'city')) return notFound(`Slide ${id ?? '(none named)'} shows no event, so it has no poster to make.`);
+      const made = await makeImageFor(deps.makeImage ?? liveImageMaker, i.brief, `slide ${id}`, m);
+      if (isResult(made)) return made;
+      return { patch: [at(id!, 'image', made.image.url)], setAside: [...made.setAside, { rule: 'Rank slides show the event\'s own listing poster', where: `slide ${id}` }] };
     },
 
     /** One Claude call for a custom slide in the look's design system (D5, D6). */
@@ -358,7 +385,6 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
     stageTags: AI_EVENTS_KIT_STAGE_TAGS,
     guide: GUIDE,
     notFor: {
-      generate: 'AI Events shows the organizers\' own posters; it makes no AI images. Use find or design.',
       time: 'AI Events slides are stills; there is no timeline.',
       voice: 'AI Events has no voice.',
       score: 'AI Events has no music or sound.',
@@ -437,7 +463,7 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
     },
 
     // Cost first (CONTRACT.md): the designer is the only paid engine; the code writer, finder and remake are $0.
-    estimates: { design: () => DESIGN_ESTIMATE_USD },
+    estimates: { design: () => DESIGN_ESTIMATE_USD, find: () => 0, generate: () => MADE_IMAGE_USD },
 
     snapshot,
 

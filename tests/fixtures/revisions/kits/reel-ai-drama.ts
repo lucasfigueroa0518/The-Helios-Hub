@@ -55,7 +55,7 @@ export const INVENTORY = { assets: [asset('V1', 'https://img.test/dealer.jpg')],
 export const CUES = { music: [{ t: 0, action: 'start', style: 'tension', gain: 1 }], stingers: [{ t: 3.2, kind: 'hit', dur: 0.4, gain: 1 }], ambience: [] };
 export const CAPTION = 'A chatbot sold a car for a dollar.\n\n#ai #chatbots #cars';
 
-export type Fx = { kit: RevisionKit; db: Queryable; q: Query; pg: PGlite; root: string; swaps: string[]; dir: string; storage: string; steps: string[]; voiced: number[][]; checked: string[][] };
+export type Fx = { kit: RevisionKit; db: Queryable; q: Query; pg: PGlite; root: string; swaps: string[]; dir: string; storage: string; steps: string[]; voiced: number[][]; checked: string[][]; routes: string[]; found: Array<{ url: string; credit: string }> };
 
 export async function fixture(o: { folder?: boolean; unsupported?: boolean; unscheduleJob?: DramaKitDeps['unscheduleJob'] } = {}): Promise<Fx> {
   const { pg } = await openKitDb();
@@ -83,6 +83,8 @@ export async function fixture(o: { folder?: boolean; unsupported?: boolean; unsc
   const voiced: number[][] = [];
   const checked: string[][] = [];
   const swaps: string[] = [];
+  const routes: string[] = [];
+  const found: Array<{ url: string; credit: string }> = [];
   let n = 0;
   const deps: DramaKitDeps = {
     db: async () => db,
@@ -125,7 +127,9 @@ export async function fixture(o: { folder?: boolean; unsupported?: boolean; unsc
       for (const l of draft.rungs.flatMap((g) => g.lines)) if (lineIds.includes(l.id)) l.text = `${l.text} Then it went viral.`;
       return { draft, usd: 0.2 };
     },
-    findPicture: async ({ job, rows, url, file }) => {
+    photoRoute: async (i) => (routes.push(i.query ?? ''), { url: 'https://found.test/route.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const }),
+    findPicture: async ({ job, rows, url, file, credit }) => {
+      if (credit) found.push({ url: url ?? '', credit });
       // As the live finder (kits/reel-ai-drama/live.ts findPicture): a link or an upload, never a web search.
       if (!url && !file) throw new Error('find needs a link or an uploaded picture (AI Drama does not search the web from a revision)');
       const a = asset('V2', url!) as never;
@@ -150,7 +154,7 @@ export async function fixture(o: { folder?: boolean; unsupported?: boolean; unsc
     unscheduleJob: o.unscheduleJob ?? (async () => ({ ok: true, note: 'ok' })),
     now: () => new Date('2026-12-10T12:00:00Z'),
   };
-  return { kit: createReelAiDramaKit(deps), db, q, pg, root, swaps, dir, storage, steps, voiced, checked };
+  return { kit: createReelAiDramaKit(deps), db, q, pg, root, swaps, dir, storage, steps, voiced, checked, routes, found };
 }
 
 // ── The all-types battery's harness ────────────────────────────────────────────────────────────────────────────

@@ -54,6 +54,7 @@ import {
 import { factCheckReel, typeChecksReel } from './text-on-screen/checks';
 import { CLEARABLE, CLIP_MS, clipUsd, elementsOf, MADE, RENDER_NOTE, stillUsd, wordRangeOf } from './text-on-screen/fields';
 import { liveKitDeps } from './text-on-screen/live';
+import { livePhotoRoute } from '../toolbox/engines/bank-then-search';
 import { CLIP_USD, composeReel, COPY_WRITER_USD, frameWith, IMAGE_USD, makeMedia, newRevId, WRITER_USD, type KitDeps } from './text-on-screen/media';
 import { CHECKED_BAND, effective, filesOf, hasDraft, HOOK_SOUNDS, HOUSE_CENTER_Y, readRecord, rawKeyFor, recipeKey, withHookLines, type Draft, type Reel } from './text-on-screen/recipe';
 
@@ -353,11 +354,17 @@ export function createTextOnScreenKit(deps: KitDeps): RevisionKit {
         return { patch: [{ path: 'plate/design', value: brief || '{}' }], note: 'Shown after render.' };
       },
 
-      /** G1: a background the person supplied (link or upload), then a new clip from it. Nothing is searched for. */
-      async photo(ctx, { recipe: r, url, attachment }, m) {
+      /** G1: a background the person supplied (link or upload), or one the photo route finds for search words (the photo bank, then the open archives); then a new clip from it. */
+      async photo(ctx, { recipe: r, url, attachment, query }, m) {
         if (attachment && attachment.kind !== 'image') return bad('That attachment is not an image on this message.');
-        const from = attachment?.url ?? url;
-        if (!from) return notFor('Text on screen backgrounds are drawn by the image model, not found: use generate, or give find a link or an uploaded image.');
+        let from = attachment?.url ?? url;
+        const words = query?.trim();
+        if (!from && words) {
+          const hit = await (deps.photoRoute ?? livePhotoRoute)({ what: words, query: words, size: { width: 1080, height: 1920 } });
+          if (!hit) return failed(`No photo found for "${words}" in the photo bank or the open archives; try other words.`);
+          from = hit.url;
+        }
+        if (!from) return notFor('find needs search words (query), a link or an uploaded image; use generate for an AI-drawn background.');
         if (!/^https?:\/\//.test(from)) return bad('find needs an http(s) link.');
         const stop = await blocked(ctx, r);
         if (stop) return stop;
@@ -384,7 +391,7 @@ export function createTextOnScreenKit(deps: KitDeps): RevisionKit {
     estimates: {
       write: () => COPY_WRITER_USD,
       // The still and the clip are priced once per cost call (stillUsd/clipUsd): generate makes the media sets asked for.
-      find: (a, _post, plan) => (a.url || a.attachment_id ? WRITER_USD + clipUsd(plan) : 0),
+      find: (a, _post, plan) => (a.url || a.attachment_id || a.query?.trim() ? WRITER_USD + clipUsd(plan) : 0),
       generate: (a, _post, plan) => WRITER_USD + (a.kind === 'image' ? stillUsd(plan) : clipUsd(plan)),
     },
 

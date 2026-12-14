@@ -55,7 +55,11 @@ export type StoriesKitDeps = {
   factCheck(input: { setId: string; story: MdSource; words: string }, m: Metered): Promise<{ ok: boolean; why: string }>;
   /** One news-writer run (writeStories('md')) for the story; `instruction` rides along. The frame line, or why it was dropped. */
   rewrite(input: { setId: string; story: MdSource; instruction: string }, m: Metered): Promise<{ headline: string } | { dropped: string }>;
-  /** One news photo finder run, band-fitted and stored as the build does; never a photo in `exclude`. */
+  /** The photo route (bank, then a targeted archive search). Default: the live route; tests stub it. */
+  photoRoute?: import('../../toolbox/engines/bank-then-search').PhotoRoute;
+  /** An AI-made image, only when the person asks (generate). Default: the live maker; tests stub it. */
+  makeImage?: import('../../toolbox/engines/made-image').ImageMaker;
+  /** One news photo finder run, band-fitted and stored as the build does (swap_item still uses it); never a photo in `exclude`. */
   findPhoto(input: { setId: string; story: PhotoStory; hint?: string; exclude: ReadonlySet<string> }, m: Metered): Promise<{ photo: Photo | null; log: string[] }>;
   /** A photo the person gave (a link or an upload): fetched, size-checked, band-fitted and stored like a found one. */
   photoFromUrl(input: { setId: string; storyKey: string; url: string; credit: string }, m: Metered): Promise<{ photo: Photo | null; why?: string }>;

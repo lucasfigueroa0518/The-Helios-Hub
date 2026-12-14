@@ -82,11 +82,13 @@ export async function openFieldNotesDb(): Promise<PGlite> {
   return pg;
 }
 
-export type Opts = { writer?: (labels: string[]) => unknown; failAt?: (photoId: string, zoom: number) => boolean; unsupported?: boolean; design?: unknown; unschedule?: FieldNotesKitDeps['unschedule']; claims?: (prompt: string) => unknown[] | null };
+export type Opts = { route?: { url: string; credit: string; source: 'bank' | 'commons' | 'nasa' } | null; writer?: (labels: string[]) => unknown; failAt?: (photoId: string, zoom: number) => boolean; unsupported?: boolean; design?: unknown; unschedule?: FieldNotesKitDeps['unschedule']; claims?: (prompt: string) => unknown[] | null };
 
 export function setup(o: Opts = {}) {
-  const calls = { draw: [] as string[], html: 0, uploads: [] as string[], fetched: [] as string[], claude: [] as string[] };
+  const calls = { routes: [] as Array<{ what: string; query?: string }>, made: [] as string[], draw: [] as string[], html: 0, uploads: [] as string[], fetched: [] as string[], claude: [] as string[] };
   const deps: FieldNotesKitDeps = {
+    photoRoute: async (i) => (calls.routes.push({ what: i.what, ...(i.query ? { query: i.query } : {}) }), o.route === undefined ? { url: 'https://found.test/new.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const } : o.route),
+    makeImage: async (i, m) => (m.spend(0.07), calls.made.push(i.brief), { url: 'https://signed.test/made.png', credit: 'AI-generated image', model: 'stub' }),
     drawSlide: async (input) => {
       calls.draw.push(input.photoId ?? '');
       const blocks = [...(input.label ? [block('hand', input.label)] : []), ...(input.headline ? [block('headline', input.headline)] : []), ...(input.body ? [block('body', input.body)] : [])];

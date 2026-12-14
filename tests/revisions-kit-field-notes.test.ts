@@ -129,22 +129,34 @@ test('G4 render: redraws only the touched slide into a new versioned folder; the
   assert.equal(calls.draw.length, 5);
 });
 
-test('find: the type\'s photo pick, reframed when the centre crop will not read', async () => {
+test('find calls the photo route, never the pool, and sets the pool rules aside', async () => {
   const q = await seed();
-  // Every pool photo fails at the centre crop; reframes read.
-  const { kit } = setup({ failAt: (_id, zoom) => zoom === 1 });
-  const res = okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 's3' } }));
+  const { kit, calls } = setup();
+  const res = okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 's3' }, query: 'a server room' }));
   const s = (await recipe(kit, q)).slides[2]!;
-  assert.notEqual(s.photoId, photo(3));
-  assert.ok(s.frame && s.frame.zoom > 1, 'a reframe is stored');
+  assert.equal(s.photoUrl, 'https://found.test/new.jpg');
+  assert.equal(calls.routes[0]!.query, 'a server room');
   assert.deepEqual(res.touched, [{ element: 's3', what: 'media' }]);
-  // The cover asked for scenery: allowed, the face rule is set aside (soft).
-  const { kit: k2 } = setup();
-  const cov = okRes(await k2.tools.find!.run(await ctxFor(k2, q), { target: { element: 's1' }, query: 'scenery' }));
+  assert.ok(res.setAside?.some((x) => /photo pool/.test(x.rule)));
+  // The cover: the face rule is set aside (soft).
+  const cov = okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 's1' }, query: 'scenery' }));
   assert.ok(cov.setAside?.some((x) => /faces/.test(x.rule)));
-  const tc = await k2.typeChecks(await ctxFor(k2, q));
-  assert.ok(tc.soft.some((x) => /faces/.test(x.rule)));
+  const tc = await kit.typeChecks(await ctxFor(kit, q));
   assert.deepEqual(tc.hard, []);
+  // A miss says what was searched.
+  const { kit: k2 } = setup({ route: null });
+  const miss = await k2.tools.find!.run(await ctxFor(k2, q), { target: { element: 's3' }, query: 'zzz' });
+  assert.equal(miss.ok, false);
+  assert.match(miss.ok ? '' : miss.note, /No photo found for "zzz"/);
+});
+
+test('generate makes an image on request and sets aside the no-AI and pool rules', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const res = okRes(await kit.tools.generate!.run(await ctxFor(kit, q), { target: { element: 's2' }, kind: 'image', brief: 'a quiet desk at dawn' }));
+  assert.deepEqual(calls.made, ['a quiet desk at dawn']);
+  assert.ok(res.setAside?.some((x) => x.rule === 'Makes no AI images'));
+  assert.equal((await recipe(kit, q)).slides[1]!.photoUrl, 'https://signed.test/made.png');
 });
 
 test('G1: find takes a person-supplied photo link; render draws from it', async () => {
@@ -254,11 +266,9 @@ test('tools the type has no use for say so; a post out of review is not changed'
   const { kit } = setup();
   const ctx = await ctxFor(kit, q);
   // Each tool the type lacks answers in the type's own words (and is not counted as coverage).
-  const gen = await kit.tools.generate!.run(ctx, { target: { element: 's2' }, kind: 'image', brief: 'x' });
-  assert.equal(!gen.ok && gen.note, "Field Notes uses only the team's own real photos; it makes no AI images. Use find or design.");
   const time = await kit.tools.time!.run(ctx, { op: 'place', what: 'x', at_ms: 0 });
   assert.equal(!time.ok && time.note, 'Field Notes slides are stills; there is no timeline.');
-  for (const t of ['generate', 'time', 'voice', 'score'] as const) assert.ok(kit.tools[t]!.notForThisType, t);
+  for (const t of ['time', 'voice', 'score'] as const) assert.ok(kit.tools[t]!.notForThisType, t);
   const split = await kit.tools.arrange!.run(ctx, { op: 'split', target: { element: 's2' } });
   assert.equal(!split.ok && split.error, 'not_for_this_type');
   await q(`UPDATE field_notes.posts SET status = 'published' WHERE id = $1`, [POST]);

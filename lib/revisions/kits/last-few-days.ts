@@ -49,6 +49,7 @@ import {
   type RenderedSlide,
 } from './carousels/common';
 import type { DesignInput } from './carousels/design-live';
+import { livePhotoRoute, type PhotoRoute } from '../toolbox/engines/bank-then-search';
 
 /** The record's list of story frames, as a path segment (stories.2.photo); a field name, not the Stories content type. */
 const STORY_LIST = 'stories';
@@ -92,7 +93,9 @@ export type LfdKitDeps = {
   factCheck: (copy: StoryCopy, source: string, m: Metered) => Promise<{ ok: boolean; why: string }>;
   /** The news writer for one story, with the person's request as its instruction. Charges the meter. */
   rewrite: (input: { pick: LfdPick; source: string; instruction?: string }, m: Metered) => Promise<StoryCopy | { dropped: string }>;
-  /** The run's photo rung for one story. Charges the meter. */
+  /** The photo route (bank, then a targeted archive search). Default: the live route; tests stub it. */
+  photoRoute?: PhotoRoute;
+  /** The run's photo rung for one story (swap_item still uses it). Charges the meter. */
   findPhoto: (input: { pick: LfdPick; exclude: ReadonlySet<string>; ledger: UsedLedger; hint?: string }, m: Metered) => Promise<{ photo: Photo | null; trace: string[]; source?: 'lead' | 'harvest' | 'finder' }>;
   /** The caption writer's recap lines, with the person's request riding along. Charges the meter. */
   captionLines: (input: { stories: LfdStory[]; instruction: string }, m: Metered) => Promise<{ lines: { recaps: Array<{ emoji: string; recap: string }> } } | { error: string }>;
@@ -730,7 +733,7 @@ export const LFD_GUIDE = {
     'Last Few Days is one carousel that catches the reader up on the 5–6 biggest AI stories of the past few days: a cover, one slide per story, and a follow slide.',
     'Pipeline: candidates from the intake lanes (major news, builder stories, rundown) and the person\'s seeds → shortlist and rerank → walk the order, one story per company → the news writer writes each story from its article (setup, headline, highlight, body) and a fact check grounds every claim in the article, with one rewrite → photo ladder (golden video, meme, the article\'s lead image, the photo finder) → caption recap lines → the AI cover image → meme placement → render, fit check, vision check.',
     'Names in a story are coloured green by code from its words. The cover mosaic is made of the stories\' own photos; a meme cover replaces it; the AI cover image replaces both. The caption is built by code: a hook, one emoji recap line per story, the Helios line, then Sources and Photos credits.',
-    'write runs the news writer (a story) or the caption writer (the caption) with the request added; find runs the photo rung, or takes a photo the person supplied; generate makes the AI cover; design makes one custom HTML slide; swap_item puts a different story in a slot, from the run\'s passed-over stories or a link.',
+    'write runs the news writer (a story) or the caption writer (the caption) with the request added; find runs the photo route (the photo bank, then a targeted search of the open archives by the story\'s words or the search words given), or takes a photo the person supplied; generate makes the AI cover; design makes one custom HTML slide; swap_item puts a different story in a slot, from the run\'s passed-over stories or a link.',
   ].join('\n'),
   design: [
     'One canvas for the whole post (black, green, orange or white), rotating post to post.',
@@ -945,13 +948,14 @@ function lfdAdapter(deps: LfdKitDeps, mods: Mods): TypeAdapter<LfdRecipe> {
           return { patch: [{ path, value }], setAside };
         }
         if (s.pending) return bad(`Story ${k + 1} is an empty slot; fill it with swap_item.`);
-        const { exclude, ledger } = await exclusions(ctx, rec, i.exclude);
-        const text = (await deps.sourceText({ url: s.url, body: s.body })) ?? s.body;
-        const found = await deps.findPhoto({ pick: pickOf(s, text), exclude, ledger, ...(i.query ? { hint: i.query } : {}) }, m);
+        // One photo route: the photo bank, then a targeted search of the open archives.
+        const { exclude } = await exclusions(ctx, rec, i.exclude);
+        const query = i.query?.trim();
+        const what = [s.headline, s.body].filter(Boolean).join('. ');
+        const hit = await (deps.photoRoute ?? livePhotoRoute)({ what, ...(query ? { query } : {}), size: { width: 1080, height: 1350 }, exclude });
         m.check();
-        const p = found.photo;
-        if (!p?.src || exclude.has(p.src) || !p.credit?.trim()) return failed(`No usable new photo for story ${k + 1} (not in this post, the last two posts, or published in the last 20 days).`, m.spent);
-        const value: Placed = { ...p, photoSource: found.source ?? 'finder', photoTrace: [...found.trace, 'revision: a person asked for a different photo'] };
+        if (!hit || exclude.has(hit.url)) return failed(`No photo found for "${query || what.slice(0, 120)}" in the photo bank or the open archives (not in this post, the last two posts, or published in the last 20 days); try other words.`, m.spent);
+        const value: Placed = { src: hit.url, credit: hit.credit, kind: 'scene', photoSource: 'finder', photoTrace: [`revision: ${hit.source} photo for "${query || what.slice(0, 60)}"`] };
         return { patch: [{ path, value }], setAside };
       },
 
@@ -1035,13 +1039,8 @@ function lfdAdapter(deps: LfdKitDeps, mods: Mods): TypeAdapter<LfdRecipe> {
       // WRITE_USD holds the fact checks; the agent adds the type's own check price once (factCheckUsd) for a step
       // that can change a fact, so it is not added here too.
       write: () => WRITE_USD,
-      // Only a builder story harvests on top of the photo rung.
-      find: (a, post) => {
-        if (a.url || a.attachment_id) return 0;
-        const rec = post.recipe as LfdRecipe;
-        const k = storyOf(rec, a.target);
-        return PHOTO_USD + (rec.stories?.[k]?.lane === 'builder' ? BUILDER_HARVEST_USD : 0);
-      },
+      // The photo route is free (the bank and the open archives).
+      find: () => 0,
       generate: () => COVER_USD,
       design: () => DESIGN_USD,
       swap_item: () => WRITE_USD + PHOTO_USD,

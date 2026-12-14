@@ -169,7 +169,7 @@ export function liveDramaKitDeps(): DramaKitDeps {
     async findPicture({ job, rows, url, file, query, credit }) {
       const d = await db();
       const src = url ?? file;
-      if (!src) throw new Error('find needs a link or an uploaded picture (AI Drama does not search the web from a revision)');
+      if (!src) throw new Error('find needs a link or an uploaded picture (or search words: the photo route finds one)');
       const jobDir = path.join(jobsDir(), job.id);
       const id = nextAssetId(rows.inventory, 'V');
       const ext = (/\.(png|jpe?g|webp|gif)(\?|$)/i.exec(src)?.[1] ?? 'jpg').toLowerCase();

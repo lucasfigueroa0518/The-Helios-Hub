@@ -633,23 +633,12 @@ export function livePictureDeps(o: { create: MessagesCreate; tally?: SpendTally;
       return { candidates: [], costUsd: 0, note: steps.join('; ') };
     },
     async findArchive({ query, what, limit }) {
-      const { findPhotos } = await import('@/lib/photos/find');
-      const { PHOTO_PROFILES } = await import('@/lib/photos/profiles');
-      let bank: import('@/lib/media-library/reader').BankReader | null = null;
-      if (env.DATABASE_URL) {
-        const { createBankReader } = await import('@/lib/media-library/reader');
-        const { selectOnly } = await import('./lookups');
-        const { liveHubQuery } = await import('@/lib/social-hub/db');
-        bank = createBankReader({ query: selectOnly(liveHubQuery) });
-      }
-      const profile = { ...PHOTO_PROFILES.carousel, licence: 'open_or_government' as const, sources: 'archives' as const };
-      const need = { id: 'wild-card', headline: what, brief: what, copy: '', query, kind: 'thematic', subjects: [], storyUrls: [], sourceName: null, storyDate: null, specificity: 'aesthetic' as const };
-      const got = await findPhotos([need], profile, { now: () => new Date(), fetch: http, bank }, { exclude: new Set(), budget: { usd: 0, capUsd: 0 }, limit });
-      const finds = got.found?.[0] ?? [];
+      const { searchBankThenArchives, liveBankSearchDeps } = await import('@/lib/revisions/toolbox/engines/bank-then-search');
+      const got = await searchBankThenArchives({ what, query, deps: await liveBankSearchDeps(env, http), limit });
       return {
-        candidates: finds.map((f) => ({ url: f.imageUrl, alt: f.alt, credit: [f.credit, f.licence].filter(Boolean).join(' · '), lane: f.source, title: f.title ?? '' })),
+        candidates: got.finds.map((f) => ({ url: f.imageUrl, alt: f.alt, credit: [f.credit, f.licence].filter(Boolean).join(' · '), lane: f.source, title: f.title ?? '' })),
         costUsd: 0,
-        note: (got.traces[0] ?? []).slice(-2).join('; ') || 'no trace',
+        note: got.trace.slice(-2).join('; ') || 'no trace',
       };
     },
     async searchImages({ query, limit }) {

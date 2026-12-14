@@ -106,6 +106,14 @@ test('find (G1: a link) and generate put a picture in the piece; the plan points
   assert.equal(recipe(ctx).scenes[1]!.media[0]!.prompt, 'a drawn price tag reading one dollar');
 });
 
+test('find with search words calls the photo route; its link and credit go into the inventory', async () => {
+  const fx = await fixture();
+  const ctx = await ctxOf(fx);
+  okOf(await fx.kit.tools.find!.run(ctx, { target: { path: 'scenes/f1/media/p1' }, query: 'a car dealership lot' }));
+  assert.deepEqual(fx.routes, ['a car dealership lot']);
+  assert.deepEqual(fx.found, [{ url: 'https://found.test/route.jpg', credit: 'A. Person / Wikimedia Commons' }]);
+});
+
 test('time and score: music cues and stingers over time land in sound_cues.json', async () => {
   const fx = await fixture();
   const ctx = await ctxOf(fx);

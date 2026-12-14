@@ -65,8 +65,10 @@ export async function insertPost(pg: PGlite): Promise<Query> {
 }
 
 export function setup(o: { design?: unknown; unschedule?: AiEventsKitDeps['unschedule']; listing?: Map<string, PickedEvent> } = {}) {
-  const calls = { renders: [] as string[], custom: [] as string[], claude: 0 };
+  const calls = { renders: [] as string[], custom: [] as string[], claude: 0, routes: [] as Array<{ what: string; query?: string }>, made: [] as string[] };
   const deps: AiEventsKitDeps = {
+    photoRoute: async (i) => (calls.routes.push({ what: i.what, ...(i.query ? { query: i.query } : {}) }), { url: 'https://found.test/new.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const }),
+    makeImage: async (i, m) => (m.spend(0.07), calls.made.push(i.brief), { url: 'https://signed.test/made.png', credit: 'AI-generated image', model: 'stub' }),
     renderSlide: async (slug) => (calls.renders.push(slug), [`ai-events/${slug}/slide-01.jpg`]),
     renderCustom: async (slug) => (calls.custom.push(slug), `ai-events/${slug}/slide-01.jpg`),
     imageCandidates: async (_q, id) => [`https://images.test/${id}-a.jpg`, `https://images.test/${id}-b.jpg`],
