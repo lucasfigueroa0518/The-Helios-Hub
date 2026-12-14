@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Query } from '@/lib/social/store/pg';
-import { BACKDROPS, framePhoto, type FrameData, type OpenerData, type Photo, type SourceTag, type StoryData, type StoryVideo } from '@/lib/stories/render/types';
+import { BACKDROPS, framePhoto, type Backdrop, type FrameData, type OpenerData, type Photo, type SourceTag, type StoryData, type StoryVideo } from '@/lib/stories/render/types';
 import type { PhotoStory } from '@/lib/news-photos/candidates';
 
 import type { CheckResult, KitCtx, RevisionKit, SetAside, Target, ToolResult, Touched } from '../kit';
@@ -359,10 +359,25 @@ const GUIDE = {
   ].join('\n'),
 };
 
-/** What the Morning Download template restyles on a frame with its backdrop (StoryFrame's st-bd-<color>). */
+/** What the Morning Download template restyles on a frame with its backdrop (StoryFrame's st-bd-<color>), for a color it has no line for. */
 export const STORIES_BACKDROP_RESTYLES = 'its accent colors, logo treatment, and headline and arrow colors on that frame';
+/**
+ * Each backdrop's own styling, read off lib/stories/render/stories.css (.st-bd-<color>): the eyebrow (date line and small
+ * labels), dots, arrows and link underline, accent words, the logo's ring and glow, the ground, the lead card's ring. Named
+ * plainly so the checker expects them with the asked backdrop (revisions 22779ea3 and 8b2c76e6 called white's green date
+ * line and ringless logo "unasked").
+ */
+export const STORIES_BACKDROP_STYLES: Record<Backdrop, string> = {
+  white: 'dark text; the date line, small labels and icons in green; dots, arrows and the link underline in orange; accent words in the orange gradient; the logo with no white ring and a soft red glow; a light grid with a warm corner glow on the ground; the lead story card ringed orange',
+  black: 'white text; the date line, small labels, icons, dots, arrows and the link underline in orange; accent words in the orange gradient; the logo with no ring and an orange glow; a charcoal ground under warm light; the lead story card ringed orange',
+  orange: 'off-black text, date line, small labels and icons; dots, arrows and the link underline in white; accent words in white; the logo with a white ring; an orange ground; the lead story card ringed white',
+  green: 'white text, date line, small labels, icons, dots, arrows, link underline and accent words; the logo with a white ring; a green ground; the lead story card ringed white',
+};
+export const storiesBackdropRestyles = (color: string): string => (STORIES_BACKDROP_STYLES as Record<string, string | undefined>)[color] ?? STORIES_BACKDROP_RESTYLES;
 /** Each frame's backdrop, by element. */
 const backdropsOf = (r: unknown) => new Map((r as SetRecipe).frames.map((f) => [elementOf(f), String(f.backdrop)] as const));
+/** Each frame's name as the check sees it ("frame 1 (opener)"): element ids are not the frame labels on the pictures. */
+const frameNamesOf = (r: unknown) => new Map((r as SetRecipe).frames.map((f) => [elementOf(f), `frame ${f.seq} (${f.role})`] as const));
 
 /**
  * The opener follows the story frames (deriveDownstream, drawn by render): a tool result that leaves the opener due to
@@ -778,7 +793,7 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
     },
   };
   // A frame's HTML is editable (edit_html); a hand-edited band-clip frame's HTML is the layer over its clip (render).
-  return withHtml(withThemeFollows(withOpenerFollows(createKit(adapter)), backdropsOf, 'backdrop', STORIES_BACKDROP_RESTYLES), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
+  return withHtml(withThemeFollows(withOpenerFollows(createKit(adapter)), backdropsOf, 'backdrop', storiesBackdropRestyles, frameNamesOf), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
 }
 
 export const storiesKit: RevisionKit = createStoriesKit(liveStoriesKitDeps);

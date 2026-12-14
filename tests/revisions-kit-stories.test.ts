@@ -8,7 +8,8 @@ import test from 'node:test';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
-import { createStoriesKit, deriveDownstream } from '@/lib/revisions/kits/stories';
+import { createStoriesKit, deriveDownstream, STORIES_BACKDROP_STYLES, storiesBackdropRestyles } from '@/lib/revisions/kits/stories';
+import { BACKDROPS } from '@/lib/stories/render/types';
 import { readRecipe } from '@/lib/revisions/kits/stories/recipe';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
 import type { Query } from '@/lib/social/store/pg';
@@ -303,9 +304,21 @@ test('a backdrop set declares the template styling for that backdrop as a follow
   const r = ok(await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'frames/1/backdrop', value: 'white' }));
   const theme = (r.follows ?? []).filter((f) => /backdrop/.test(f.why));
   assert.deepEqual(theme.map((f) => [f.element, f.what]), [[opener.id, 'look']]);
-  assert.match(theme[0]!.why, /^the template's styling for the white backdrop \(.*accent colors.*logo treatment.*headline and arrow colors/);
+  // Named by frame (the check's pictures are labelled 01-opener, not by element id), and white's own styling spelled out
+  // (revision 8b2c76e6: the green date line and the ringless logo were called "unasked").
+  assert.match(theme[0]!.why, /^the template's styling for the white backdrop on frame 1 \(opener\) \(/);
+  assert.match(theme[0]!.why, /date line, small labels and icons in green/);
+  assert.match(theme[0]!.why, /logo with no white ring/);
+  assert.match(theme[0]!.why, /dots, arrows and the link underline in orange/);
   // A change that leaves every backdrop as it was declares none.
   const fresh = await seed();
   const h = ok(await kit.tools.set!.run(await ctxOf(kit, fresh.q, fresh.setId), { path: 'frames/2/headline', value: 'OpenAI will hire 200 people in London.' }));
   assert.equal((h.follows ?? []).filter((f) => /backdrop/.test(f.why)).length, 0);
+});
+
+test('every backdrop has its own styling line for the check; an unknown one falls back to the general line', () => {
+  for (const b of BACKDROPS) assert.ok(STORIES_BACKDROP_STYLES[b].length > 40, b);
+  assert.match(storiesBackdropRestyles('white'), /green/);
+  assert.match(storiesBackdropRestyles('orange'), /logo with a white ring/);
+  assert.match(storiesBackdropRestyles('purple'), /accent colors, logo treatment/);
 });

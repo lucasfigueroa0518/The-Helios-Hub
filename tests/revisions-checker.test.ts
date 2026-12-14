@@ -88,14 +88,17 @@ test('images are capped at 40, before and after split evenly', async () => {
   assert.equal((t.match(/After image/g) ?? []).length, 20);
 });
 
+/** A real 1×1 PNG: stillsOf passes on only files whose bytes are a picture (lib/revisions/image-bytes.ts). */
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
 test('stillsOf passes images through, skips missing files, and grabs mp4 frames', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-'));
   const png = path.join(dir, 'a.png');
   const mp4 = path.join(dir, 'v.mp4');
-  fs.writeFileSync(png, 'x');
+  fs.writeFileSync(png, PNG);
   fs.writeFileSync(mp4, 'x');
   const grabbed: number[] = [];
-  const grab = (_v: string, ms: number, out: string) => (grabbed.push(ms), fs.writeFileSync(out, 'x'), true);
+  const grab = (_v: string, ms: number, out: string) => (grabbed.push(ms), fs.writeFileSync(out, PNG), true);
   const out = await stillsOf([png, path.join(dir, 'gone.png'), path.join(dir, 'gone.mp4'), mp4], [500, 2500], grab);
   assert.equal(out[0], png);
   assert.equal(out.length, 3);
@@ -133,11 +136,11 @@ test('stillsOf fetches a file not on this disk (a storage key or link) before re
     asked.push(f);
     if (f.includes('gone')) return null;
     const out = path.join(dir, path.basename(f.split('?')[0]!));
-    fs.writeFileSync(out, 'x');
+    fs.writeFileSync(out, PNG);
     return out;
   };
   const grabbed: number[] = [];
-  const grab = (_v: string, ms: number, out: string) => (grabbed.push(ms), fs.writeFileSync(out, 'x'), true);
+  const grab = (_v: string, ms: number, out: string) => (grabbed.push(ms), fs.writeFileSync(out, PNG), true);
   const out = await stillsOf(['carousels/p1/slide-1.png', 'https://x.test/jobs/v.mp4?token=t', 'carousels/gone.png'], [3200], grab, fetch);
   assert.deepEqual(asked, ['carousels/p1/slide-1.png', 'https://x.test/jobs/v.mp4?token=t', 'carousels/gone.png']);
   assert.equal(out.length, 2);
@@ -168,13 +171,13 @@ test('C2: redrawn frames go as labelled before/after pairs; the instruction says
 test('I3: stillsOf reports the temp files it made (fetched and grabbed), never a file already on disk', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-temps-'));
   const local = path.join(dir, 'local.png');
-  fs.writeFileSync(local, 'x');
+  fs.writeFileSync(local, PNG);
   const fetch = async (f: string) => {
     const out = path.join(dir, `fetched-${path.basename(f)}`);
-    fs.writeFileSync(out, 'v');
+    fs.writeFileSync(out, PNG);
     return out;
   };
-  const grab = (_v: string, _ms: number, out: string) => (fs.writeFileSync(out, 'p'), true);
+  const grab = (_v: string, _ms: number, out: string) => (fs.writeFileSync(out, PNG), true);
   const temps: string[] = [];
   const out = await stillsOf([local, 'key/remote.png', 'key/clip.mp4'], [500], grab, fetch, temps);
   assert.equal(out.length, 3);
@@ -203,9 +206,37 @@ test('I3: a download streams to a temp file (no arrayBuffer), and a failed one l
 });
 
 test('the checker is told a theme change across the post covers the template accents that come with it', async () => {
-  assert.match(CHECK_INSTRUCTION, /fall within what the person asked for are done or expected, never "changed without being asked"/);
-  assert.match(CHECK_INSTRUCTION, /theme or color change across the post covers the template's accents and logo styling/);
+  assert.match(CHECK_INSTRUCTION, /What the asked change brings with it is part of it, never "unasked"/);
+  assert.match(CHECK_INSTRUCTION, /theme, backdrop or color change brings the template's own styling for that color: text, label and date colors, icons, dots, arrows, links, accent words, the logo's ring and glow/);
   const s = stub('{"done":["white theme"],"misses":[],"unasked":[]}');
   await runChecker(s.client, async () => null, input({ request: 'white theme across the post' }));
-  assert.ok(s.reqs[0]!.system[0]!.text.includes('covers the template\'s accents and logo styling'));
+  assert.ok(s.reqs[0]!.system[0]!.text.includes("the logo's ring and glow"));
+});
+
+test('the checker instruction: photo and frame follow-ons pass, taste is not judged, damage and misses still fail (revisions 22779ea3, 8b2c76e6)', () => {
+  // A new photo brings its crop, framing, credit and its copy on the cover; a frame count change brings the counters.
+  assert.match(CHECK_INSTRUCTION, /A new photo brings its crop, framing and credit, and its copy wherever the post shows that photo/);
+  assert.match(CHECK_INSTRUCTION, /A frame added or taken away brings the counters and counts that follow it/);
+  assert.match(CHECK_INSTRUCTION, /not taste: whether a color or photo suits the post is not yours to call/);
+  assert.match(CHECK_INSTRUCTION, /Data in the diff that does not show on the post \(logs, stored copies of the same picture, ids\) is never "unasked"/);
+  // Real damage still fails, even inside the asked change.
+  const broken = /Still list under "unasked" what is broken, even inside the asked change: (.*)/.exec(CHECK_INSTRUCTION)?.[1] ?? '';
+  for (const k of ['a blank or broken frame', 'a lost logo or lost words', "counters or counts that don't match the frames", 'copy rewritten or a layout rebuilt that the ask did not need', 'a frame removed or added that nobody asked for']) {
+    assert.ok(broken.includes(k), k);
+  }
+  // A part asked for and not made is still a miss.
+  assert.match(CHECK_INSTRUCTION, /each part that was not made in "misses"/);
+  assert.ok(CHECK_INSTRUCTION.length < 2600, `keep it short: ${CHECK_INSTRUCTION.length}`);
+});
+
+test('a broken frame inside the asked theme still fails the check; follow-ons alone pass', async () => {
+  const theme = [{ element: 'e1', what: 'look' as const, why: "the template's styling for the white backdrop on frame 6 (closer) (the date line, small labels and icons in green)" }];
+  const ok = await runChecker(stub('{"done":["white theme"],"misses":[],"unasked":[]}').client, async () => null, input({ request: 'white theme', follows: theme }));
+  assert.equal(ok.verdict.pass, true);
+  const s = stub('{"done":["white theme"],"misses":[],"unasked":["frame 6 is blank"]}');
+  const bad = await runChecker(s.client, async () => null, input({ request: 'white theme', follows: theme }));
+  assert.equal(bad.verdict.pass, false);
+  assert.ok(textOf(s.reqs[0]!).includes('on frame 6 (closer)'));
+  const miss = await runChecker(stub('{"done":["white theme"],"misses":["new photo of the CEO"],"unasked":[]}').client, async () => null, input({ request: 'white theme and a new photo' }));
+  assert.equal(miss.verdict.pass, false);
 });

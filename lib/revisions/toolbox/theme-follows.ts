@@ -7,19 +7,35 @@
 import type { FollowOn, KitCtx, RevisionKit, ToolResult } from '../kit';
 
 export type ThemeOf = (recipe: unknown) => ReadonlyMap<string, string>;
+/**
+ * What the template restyles with a color: one line for every color, or a line per color, so the checker reads exactly
+ * what comes with the asked theme (revisions 22779ea3 and 8b2c76e6: "accent colors" alone left the white theme's green
+ * date line looking like a stray).
+ */
+export type Restyles = string | ((color: string) => string);
+/** A readable name per element (e.g. "frame 1 (opener)"), for kits whose element ids are not the frame labels the check sees. */
+export type LabelsOf = (recipe: unknown) => ReadonlyMap<string, string>;
 
 /** The follow-ons for every element whose theme changed between `before` and `after`. */
-export function themeFollows(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, field: string, restyles: string): FollowOn[] {
+export function themeFollows(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+  field: string,
+  restyles: Restyles,
+  labels?: ReadonlyMap<string, string>,
+): FollowOn[] {
   const out: FollowOn[] = [];
   for (const [element, color] of after) {
     if (before.get(element) === color) continue;
-    out.push({ element, what: 'look', why: `the template's styling for the ${color} ${field} (${restyles})` });
+    const label = labels?.get(element);
+    const text = typeof restyles === 'function' ? restyles(color) : restyles;
+    out.push({ element, what: 'look', why: `the template's styling for the ${color} ${field}${label ? ` on ${label}` : ''} (${text})` });
   }
   return out;
 }
 
 /** Wraps every tool of the kit (call before withHtml: edit_html draws its own look) to add theme follow-ons. */
-export function withThemeFollows<K extends RevisionKit>(kit: K, themeOf: ThemeOf, field: string, restyles: string): K {
+export function withThemeFollows<K extends RevisionKit>(kit: K, themeOf: ThemeOf, field: string, restyles: Restyles, labelsOf?: LabelsOf): K {
   for (const impl of Object.values(kit.tools)) {
     const run = impl.run.bind(impl) as (ctx: KitCtx, a: unknown) => Promise<ToolResult>;
     (impl as { run: typeof run }).run = async (ctx, a) => {
@@ -33,7 +49,7 @@ export function withThemeFollows<K extends RevisionKit>(kit: K, themeOf: ThemeOf
       if (!res.ok) return res;
       let follows: FollowOn[];
       try {
-        follows = themeFollows(before, themeOf(ctx.post.recipe), field, restyles);
+        follows = themeFollows(before, themeOf(ctx.post.recipe), field, restyles, labelsOf?.(ctx.post.recipe));
       } catch {
         return res;
       }
