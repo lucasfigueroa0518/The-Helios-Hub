@@ -475,8 +475,10 @@ test('hand-edited plate: checkCopy and the word range read the words the HTML sh
   assert.ok(range, JSON.stringify(tc.soft));
   assert.match(range!.rule, /\(now 2\)/, 'checkCopy counts the two words on screen');
   const blank = await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'plate' }, html: '<div class="plate"></div>' });
-  assert.equal(blank.ok, true);
-  assert.ok((await kit.typeChecks(ctx)).hard.includes('The text on screen is empty.'));
+  // A plate that shows nothing is refused at save (edit_html's blank guard), so the words on screen stay.
+  assert.equal(blank.ok, false);
+  assert.match(JSON.stringify(blank), /shows nothing/);
+  assert.match((await kit.typeChecks(ctx)).soft.find((s) => s.where === 'words')?.rule ?? '', /\(now 2\)/);
 });
 
 test('rewrite sends the copy prompt with no cache_control anywhere (no caching on revision calls)', () => {
