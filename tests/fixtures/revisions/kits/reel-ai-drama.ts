@@ -21,7 +21,7 @@ import { createReelAiDramaKit, type DramaKitDeps } from '@/lib/revisions/kits/re
 import { addText } from '@/lib/revisions/kits/reel-ai-drama/files';
 import type { Query } from '@/lib/social/store/pg';
 
-import { contentItem, openKitDb, setSpineStatus, type KitHarness } from './harness';
+import { contentItem, openKitDb, setSpineStatus, editHtmlCases, type KitHarness } from './harness';
 
 export const PITCH = '73000000-0000-4000-8000-000000000001';
 export const JOB = '73000000-0000-4000-8000-000000000002';
@@ -278,6 +278,20 @@ export const harness: KitHarness = {
       badTarget: { na: 'the video swap has no item to miss: pools.pickItem answers {} and the type\'s own lookup (deps.swap) picks the story (video-kit.ts pools)' },
       missingField: { na: 'swap_item needs no topic or link: with neither it takes the best idea in the pool (toolbox/tools/swap_item.ts)' },
       lockedField: { na: 'nothing on the reel is touched by a swap' },
+    },
+    // The frame's compiled module is written by the render, so the fixture puts one in the working folder first (kit test).
+    edit_html: {
+      ...editHtmlCases(),
+      happy: {
+        args: async (env) => {
+          const fx = env.calls as unknown as Fx;
+          const file = path.join(fx.dir, 'assets', 'frames', '01-the-dealer.js');
+          const module = "// Compiled from the director's plan.\nimport { compiledFrame } from '../kit/components/compiled.js';\nexport default compiledFrame({ \"treatment\": \"collision\", \"labels\": [\"The dealer\"] });\n";
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, module);
+          return { target: { element: 'scene:f1' }, html: `${module}// hand edit\n` };
+        },
+      },
     },
   },
   // A free text field that renders new files: a stinger's name (the sound and mix steps run again). A spoken line is

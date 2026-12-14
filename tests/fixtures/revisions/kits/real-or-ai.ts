@@ -10,7 +10,7 @@ import type { FrameData, Photo } from '@/lib/stories/render/types';
 import { claimNextRequested, markReady, requestSet, saveBuild, saveFrameRender } from '@/lib/stories/repository';
 import { roaPoolKey, type RoaPoolPayload } from '@/lib/stories/roa/types';
 
-import type { KitHarness } from './harness';
+import { editHtmlCases, type KitHarness } from './harness';
 import { openStoriesKitDb, realUnschedule, storiesEnv, withoutSetStatus } from './stories-common';
 
 export const real = (key: string, subject: string, difficulty: number): RoaPoolPayload => ({
@@ -146,6 +146,7 @@ export const harness: KitHarness = {
       missingField: { na: 'swap_item needs no topic or pick: with neither it draws a pool image of the round\'s truth (real-or-ai.ts remake)' },
       lockedField: { na: 'the truth a swap keeps is enforced by the swap itself (it only draws the same truth); nothing else is locked in review' },
     },
+    edit_html: editHtmlCases(),
   },
   freeSet: { path: 'round 1/proof', values: ['Iceland, 2019 · Jane Roe', 'Shot in Iceland in 2019 by Jane Roe'] },
   notes: {

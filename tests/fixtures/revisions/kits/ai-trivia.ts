@@ -9,7 +9,7 @@ import type { FrameData, TriviaCopy } from '@/lib/stories/render/types';
 import { claimNextRequested, markReady, requestSet, saveBuild, saveFrameRender } from '@/lib/stories/repository';
 import type { TriviaPoolPayload } from '@/lib/stories/trivia/types';
 
-import type { KitHarness } from './harness';
+import { editHtmlCases, type KitHarness } from './harness';
 import { openStoriesKitDb, realUnschedule, storiesEnv, withoutSetStatus } from './stories-common';
 
 export const SCORE = { hook: 4, clarity: 4, surprise: 4 } as never;
@@ -144,6 +144,7 @@ export const harness: KitHarness = {
       missingField: { na: 'swap_item needs no topic or pick: with neither it takes the next pool question (ai-trivia.ts remake)' },
       lockedField: { na: 'a question is only locked once sent to Instagram; a set in review has none' },
     },
+    edit_html: editHtmlCases(),
   },
   freeSet: { path: 'options/2/text', values: ['Anthropic', 'Microsoft'] },
   notes: {

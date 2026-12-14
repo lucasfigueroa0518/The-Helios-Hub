@@ -13,7 +13,7 @@ import { readyFromSaved, type SavedStory } from '@/lib/memes/lfd-sim/post';
 import { createLastFewDaysKit, type LfdKitDeps, type LfdRecipe } from '@/lib/revisions/kits/last-few-days';
 import type { Query } from '@/lib/social/store/pg';
 
-import { contentItem, openKitDb, setSpineStatus, type KitHarness } from './harness';
+import { contentItem, openKitDb, setSpineStatus, editHtmlCases, ctxOf, type KitHarness } from './harness';
 
 export const SLUG = 'lfd-2026-12-10';
 export const OBJECTS = [1, 2, 3, 4, 5].map((i) => `lfd/${SLUG}/slide-0${i}.jpg`);
@@ -199,6 +199,19 @@ export const harness: KitHarness = {
       badTarget: { args: { target: { element: 'story-9' }, topic: 'meta robotics' }, errors: ['not_found', 'bad_args'] },
       missingField: { na: 'swap_item needs no topic or link: with neither it takes the best story in the pool (toolbox/tools/swap_item.ts)' },
       lockedField: { na: 'no Last Few Days field is locked' },
+    },
+    // The cover and story slides carry a photo by its real address, which an edit_html refuses (outside file); the
+    // "follow" slide is plain HTML (kit test: story-2 / follow).
+    edit_html: {
+      ...editHtmlCases(),
+      happy: {
+        args: async (env) => {
+          const ctx = await ctxOf(env);
+          const read = await env.kit.html!.htmlOf(ctx, 'follow');
+          if ('ok' in read) throw new Error(`the HTML could not be read: ${read.note}`);
+          return { target: { element: 'follow' }, html: `${read.html}<!-- hand edit -->` };
+        },
+      },
     },
   },
   freeSet: { path: 'stories/1/body', values: ['It is much faster than before', 'It runs faster and costs less'] },

@@ -19,7 +19,7 @@ import { createExplainersKit, type ExplainersKitDeps } from '@/lib/revisions/kit
 import { scriptByFrame, type Exec } from '@/lib/revisions/kits/explainers/files';
 import type { Query } from '@/lib/social/store/pg';
 
-import { contentItem, openKitDb, setSpineStatus, type KitHarness } from './harness';
+import { contentItem, openKitDb, setSpineStatus, editHtmlCases, type KitHarness } from './harness';
 
 export const TOPIC = '72000000-0000-4000-8000-000000000001';
 export const JOB = '72000000-0000-4000-8000-000000000002';
@@ -301,6 +301,18 @@ export const harness: KitHarness = {
       badTarget: { na: 'the video swap has no item to miss: pools.pickItem answers {} and the type\'s own lookup (deps.swap) picks the topic (video-kit.ts pools)' },
       missingField: { na: 'swap_item needs no topic or link: with neither it takes the best idea in the pool (toolbox/tools/swap_item.ts)' },
       lockedField: { na: 'nothing on the post is touched by a swap' },
+    },
+    // The scene module is written by the render, so the fixture puts one in the working folder first (kit test: withModule).
+    edit_html: {
+      ...editHtmlCases(),
+      happy: {
+        args: async (env) => {
+          const fx = env.calls as unknown as Fx;
+          const module = `import { scope, label } from '../kit/core.js';\n// the gap: a critter at the mailbox\nexport default { ground: 'paper', draw: (t) => \`<svg>\${scope('gap')}<text x="40" fill="#1a1a1a">Is the flag up?</text></svg>\` };\n`;
+          fs.writeFileSync(path.join(fx.dir, 'assets', 'frames', '02-gap.js'), module);
+          return { target: { element: 'scene:02-gap' }, html: `${module}// hand edit\n` };
+        },
+      },
     },
   },
   // A free text field that still renders new files: a sound event's name (the sound and mix steps run again). A spoken

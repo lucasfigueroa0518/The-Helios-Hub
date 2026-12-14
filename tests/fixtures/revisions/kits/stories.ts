@@ -9,7 +9,7 @@ import type { Query } from '@/lib/social/store/pg';
 import type { FrameData, Photo } from '@/lib/stories/render/types';
 import { approveSet, claimNextRequested, markReady, requestSet, saveBuild, saveFrameRender } from '@/lib/stories/repository';
 
-import type { KitHarness } from './harness';
+import { editHtmlCases, type KitHarness } from './harness';
 import { openStoriesKitDb, realUnschedule, storiesEnv, withoutSetStatus } from './stories-common';
 
 export const A: Photo = { src: 'https://img.test/a.jpg', credit: 'Photo: A', kind: 'scene' };
@@ -158,6 +158,13 @@ export const harness: KitHarness = {
       missingField: { na: 'swap_item needs no topic or link: with neither it takes the best passed-over story (toolbox/tools/swap_item.ts)' },
       lockedField: { na: 'a frame is only locked once sent to Instagram; a set in review has none' },
     },
+    generate: {
+      happy: { args: { target: { path: 'frames/3/photo' }, kind: 'image', brief: 'a glowing scene' } },
+      badTarget: { args: { target: { path: 'frames/9/photo' }, kind: 'image', brief: 'x' }, errors: ['not_found', 'bad_args', 'failed'] },
+      missingField: { args: { target: { path: 'frames/3/photo' }, kind: 'image' }, errors: ['bad_args'] },
+      lockedField: { na: 'a made image sets the no-AI rule aside; nothing locks the photo' },
+    },
+    edit_html: editHtmlCases(),
   },
   freeSet: { path: 'frames/2/headline', values: ['OpenAI will hire 200 people in London.', 'OpenAI is hiring 200 people for a London office.'] },
   notes: {
@@ -168,7 +175,7 @@ export const harness: KitHarness = {
       calls: [{ tool: 'find', input: { target: { path: 'frames/2/photo' }, query: 'a London office' } }],
       expect(_env, _row, now) {
         const f = (now.recipe as { frames: Array<{ copy: { photo?: Photo } }> }).frames[1]!;
-        if (f.copy.photo?.src !== C.src) throw new Error(`frame 2 photo is ${f.copy.photo?.src}`);
+        if (f.copy.photo?.src !== 'https://found.test/route.jpg') throw new Error(`frame 2 photo is ${f.copy.photo?.src}`);
       },
     },
     remake: {

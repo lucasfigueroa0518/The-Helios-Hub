@@ -19,7 +19,7 @@ import { schemaSql } from '@/lib/stories/local-db';
 import type { Post, Words } from '@/lib/wild-card/generator/post-types';
 import { framePath } from '@/lib/wild-card/hub/frames';
 
-import { setSpineStatus, type KitHarness } from './harness';
+import { setSpineStatus, editHtmlCases, type KitHarness } from './harness';
 
 export const POST = '7c000000-0000-4000-8000-000000000001';
 export const REFS = { wildCardPostId: POST };
@@ -201,6 +201,7 @@ export const harness: KitHarness = {
       missingField: { args: { target: { element: 'frame-2' }, kind: 'image' }, errors: ['bad_args'] },
       lockedField: { na: 'generate puts a new picture on one frame; no frame is locked' },
     },
+    edit_html: editHtmlCases(),
   },
   freeSet: { path: 'caption', values: ['Shorter and sharper. #helios', 'Sharper still, and shorter. #helios'] },
   notes: {
