@@ -12,8 +12,7 @@ import { Menu } from '@/components/social-hub/ui/Menu';
 import { sourceSeries, sourceVertical, useBoardDrag, type DragSource } from '@/components/social-hub/calendar/useBoardDrag';
 import { ToastSlot } from '@/components/social-hub/calendar/toast-slot';
 import { typeStyle } from '@/components/social-hub/ui/marks';
-import { ListRow } from '@/components/ui/parts';
-import { gapsFor, PAST_DAY } from '@/lib/social-hub/slots/rules';
+import { PAST_DAY } from '@/lib/social-hub/slots/rules';
 import { scheduleDays, scheduleStandardDay, type ScheduleChange } from '@/lib/social-hub/views/schedule-week';
 import { clockLabel, SERIES_NAME, USUAL } from '@/lib/social-hub/slots/times';
 import { slotId, type FeedMode, type ResolvedSlot, type SlotKey, type SlotSource, type StorySeries } from '@/lib/social-hub/slots/types';
@@ -26,7 +25,7 @@ import { pastCount,
   type BoardCard, type SwitchFacts, type WeekDayInput,
 } from '@/lib/social-hub/views/week';
 import {
-  batchToast, bookedHits, clockOf, readyTakenAt, dayCtx, dayName, defaultPlaceMinute, dropState, nameOf, openMinutes, readyMinutes, planBatch, planEdit, planReady, planReset, syncSelection, TAKEN, toastText, WEEKDAY_LONG, type Selection,
+  batchToast, bookedHits, clockOf, readyTakenAt, dayCtx, dayName, defaultPlaceMinute, dropState, openMinutes, planBatch, planEdit, planReady, planReset, syncSelection, TAKEN, toastText, WEEKDAY_LONG, type Selection,
   type BatchAction, type BoardState, type Drop, type Edit, type Hit,
 } from '@/lib/social-hub/views/week-edit';
 
@@ -36,8 +35,8 @@ const SlotPanel = dynamic(loadSlotPanel, { ssr: false });
 
 /**
  * The week board (spec 2026-10-20-calendar-week-board-redesign): seven day
- * timelines from 8 AM to 9 PM, a drag row on top, Ready to place and Gaps and
- * warnings underneath. Every edit is planned through views/week-edit.ts (the
+ * timelines from 8 AM to 9 PM and a drag row on top (Ready to place and Gaps and
+ * warnings were taken off the page, 2026-12-14). Every edit is planned through views/week-edit.ts (the
  * same rules the server applies), shown at once, and saved to the slot writer;
  * a refusal puts the board back and says why. Booked posts ask first ("Move it
  * back to ready" sends them through the unschedule action, ruling R7). Undo is
@@ -602,23 +601,6 @@ export function WeekBoard(props: {
   const dayOptions = model.columns.flatMap((c, i) => (c.folded ? [] : [{ day: i, label: dayShortLabel(c.nyDate) }]));
   const openCard = open ? model.cards.find((c) => c.key === open.key) ?? null : null;
 
-  const gaps = useMemo(() => {
-    if (!editable) return [];
-    return state.days.flatMap((d, i) => (model.columns[i]!.folded ? [] : gapsFor(dayCtx(state, i, clock), state.standard[d.weekday] ?? [], caps).map((g) => ({ ...g, day: i }))));
-  }, [caps, clock, editable, model.columns, state]);
-
-  const fixGap = (g: (typeof gaps)[number]) => {
-    const f = g.fix;
-    if (!f) return;
-    if (f.op === 'place') doEdit({ op: 'place', day: g.day, vertical: f.vertical, series: f.series, minute: f.startMinute, feedMode: f.feedMode });
-    else if (f.op === 'move') doEdit({ op: 'move', day: g.day, key: f.key, to: g.day, minute: f.toMinute });
-    else doEdit({ op: 'remove', day: g.day, key: f.key });
-  };
-  const fixLabel = (g: (typeof gaps)[number]) => {
-    const f = g.fix!;
-    return f.op === 'place' ? `Add ${nameOf(f)}` : f.op === 'move' ? `Move to ${clockLabel(f.toMinute)}` : 'Remove';
-  };
-
   const openPick = (anchor: HTMLElement, p: Omit<Pick, 'anchor'>) => setPick({ anchor, ...p });
   const timesFor = (day: number) => openMinutes(dayCtx(stateRef.current, day, clock));
   const addPick = (anchor: HTMLElement, t: (typeof TRAY)[number]) =>
@@ -633,27 +615,6 @@ export function WeekBoard(props: {
       },
       run: (day, minute) => doEdit({ op: 'place', day, vertical: t.vertical, series: t.series, minute }),
     });
-  const readyPick = (anchor: HTMLElement, r: ReadyItem) =>
-    openPick(anchor, {
-      title: `Place “${r.name}”`, action: 'Place', vertical: r.vertical, series: r.series,
-      times: (day) => readyMinutes(dayCtx(stateRef.current, day, clock), r.vertical, r.series),
-      first: (day) => (r.series
-        ? readyMinutes(dayCtx(stateRef.current, day, clock), r.vertical, r.series)[0] ?? null
-        : defaultPlaceMinute(dayCtx(stateRef.current, day, clock), r.vertical)),
-      none: (day) => (r.series ? `No open ${SERIES_NAME[r.series].one} slot on ${dayName(stateRef.current, day)}.` : 'No time left on this day. Pick another day.'),
-      check: (day, minute) => {
-        const p = planReady(stateRef.current, r, r.series, day, minute, clock);
-        return p.ok ? null : p.reason;
-      },
-      run: (day, minute) => void placeReady(r, day, minute),
-    });
-
-  /** A gap's text names its day ("Wed has no Explainer."; "Wed: Explainer at 12:00 PM is outside its usual window."). */
-  const gapText = (g: (typeof gaps)[number]) => {
-    const short = WEEKDAY_SHORT[state.days[g.day]!.weekday]!;
-    return g.text.startsWith(`${short} `) ? g.text : `${short}: ${g.text}`;
-  };
-
   return (
     <div className="sh-board" data-dragging={drag.dragging ? 'true' : undefined} data-busy={busy || refreshPending ? 'true' : undefined}>
       {busy ? <p className="sh-board__saving" role="status"><Loader size={14} className="sh-board__spin" aria-hidden="true" />Saving… other changes wait for this one.</p> : null}
@@ -816,57 +777,6 @@ export function WeekBoard(props: {
           </div>
         </div>
       </div>
-
-      <ul className="sh-key sh-board__key" aria-label="Key">
-        <li><span className="sh-board__tag sh-board__tag--key" data-mode="trial">Trial</span> / <span className="sh-board__tag sh-board__tag--key" data-mode="main">Main</span> click to switch</li>
-        <li><span className="sh-board__mark" aria-hidden="true" />a post is booked</li>
-        <li><span className="sh-board__badge sh-board__badge--edited">Edited</span>you changed this date</li>
-        <li>Past posts stay on their slot, posted or not · click one to open it · go back a week, or pick one in Month, to look further</li>
-        <li>Times are New York.</li>
-      </ul>
-
-      {editable ? (
-        <div className="sh-board__below">
-          <section className="hx-panel" aria-labelledby="sh-board-ready">
-            <header className="hx-panel__head">
-              <h2 className="hx-panel__label" id="sh-board-ready">Ready to place <span className="sh-board__n">{ready.length}</span></h2>
-            </header>
-            <p className="sh-board__sub">Made, with no slot yet. Drag one onto a day and time, or use Place….</p>
-            {ready.length ? (
-              <ul className="hx-list sh-board__ready">
-                {ready.map((r) => (
-                  <ListRow
-                    key={r.id}
-                    style={typeStyle(r.vertical)}
-                    {...drag.sourceProps({ kind: 'ready', id: r.id, vertical: r.vertical, series: r.series, label: r.name }, !busy)}
-                    title={r.name}
-                    meta={<><span className="sh-board__dot" aria-hidden="true" />{r.series ? SERIES_NAME[r.series].one : verticalInfo(r.vertical).label} · {r.made}</>}
-                    state={<button type="button" className="hx-btn hx-btn--sm" data-pick="" onClick={(e) => readyPick(e.currentTarget, r)}>Place…</button>}
-                  />
-                ))}
-              </ul>
-            ) : <p className="sh-board__none">Nothing waiting. Everything made has a slot.</p>}
-          </section>
-          <section className="hx-panel" aria-labelledby="sh-board-gaps">
-            <header className="hx-panel__head">
-              <h2 className="hx-panel__label" id="sh-board-gaps">Gaps and warnings <span className="sh-board__n">{gaps.length}</span></h2>
-            </header>
-            <p className="sh-board__sub">Things worth a look before the week runs.</p>
-            {gaps.length ? (
-              <ul className="hx-list sh-board__gaps">
-                {gaps.map((g, j) => (
-                  <ListRow
-                    key={`${g.day}-${g.kind}-${j}`}
-                    pos={<span className="sh-board__warn" aria-hidden="true">!</span>}
-                    title={gapText(g)}
-                    state={g.fix ? <button type="button" className="hx-btn hx-btn--sm" onClick={() => fixGap(g)}>{fixLabel(g)}</button> : null}
-                  />
-                ))}
-              </ul>
-            ) : <p className="sh-board__none">No gaps. The week looks complete.</p>}
-          </section>
-        </div>
-      ) : null}
 
       {open && openCard ? (
         <SlotPanel
