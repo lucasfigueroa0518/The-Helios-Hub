@@ -269,18 +269,19 @@ export const liveStoriesKitDeps: StoriesKitDeps = {
   },
 
   // ── AI Trivia ──
-  async triviaCheck(q, { setId, text }, m) {
-    const [{ writeStructured }, { material }, { TRIVIA_CHECK, TRIVIA_CHECK_SEARCHES }, { toFactCheck }, repeats, { liveStoriesDb }] = await Promise.all([
+  async triviaCheck(q, { setId, text, own }, m) {
+    const [{ writeStructured }, { material }, { TRIVIA_CHECK, TRIVIA_CHECK_SEARCHES }, { toFactCheck }, repeats, { revisionRepeat }, { liveStoriesDb }] = await Promise.all([
       import('@/lib/stories/writer'),
       import('@/lib/stories/prompts'),
       import('@/lib/stories/trivia/prompts'),
       import('@/lib/stories/build/ai-trivia'),
       import('@/lib/stories/trivia/repeats'),
+      import('@/lib/revisions/kits/ai-trivia/repeats'),
       import('@/lib/stories/db'),
     ]);
-    const earlier = await repeats.loadEarlier(asDb(q));
-    const own = repeats.askedItem({ question: text.question, options: text.options as never, correct: text.correct as never });
-    const asked = repeats.asAsked(earlier.filter((e) => repeats.sameFact(e, own) || repeats.findRepeat(own, [e]))).slice(0, 20);
+    // This set's own question is in the earlier list (pulled for it); only OTHER earlier questions count as repeats.
+    const { repeat, asked } = revisionRepeat(await repeats.loadEarlier(asDb(q)), text, own);
+    if (repeat) return repeats.repeatFail(repeat);
     const out = await writeStructured<import('@/lib/stories/trivia/prompts').TriviaCheckOut>({
       create: await create(m), db: liveStoriesDb, setId, component: 'trivia-check', model: await settingsModel(),
       system: TRIVIA_CHECK.system, tool: TRIVIA_CHECK.tool,

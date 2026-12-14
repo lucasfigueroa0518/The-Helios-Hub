@@ -12,6 +12,7 @@ import type { FactCheck, TriviaPoolPayload } from '@/lib/stories/trivia/types';
 
 import type { Metered } from '@/lib/revisions/descriptions/carousels';
 import type { HtmlDesignInput } from '@/lib/revisions/toolbox/tools/edit_html';
+import type { TriviaOwn } from '@/lib/revisions/kits/ai-trivia/repeats';
 
 export type { Metered };
 
@@ -73,8 +74,11 @@ export type StoriesKitDeps = {
   passedOver(q: Query, setId: string): Promise<MdIdea[]>;
 
   // ── AI Trivia ──
-  /** trivia-check@5 (web search) on the copy, with the earlier questions it must not repeat. */
-  triviaCheck(q: Query, input: { setId: string; text: TriviaText }, m: Metered): Promise<FactCheck>;
+  /**
+   * trivia-check@5 (web search) on the copy, with the earlier questions it must not repeat. `own` is this set's own
+   * questions (its pool keys and cell): they are left out of the earlier list, so a set never repeats itself.
+   */
+  triviaCheck(q: Query, input: { setId: string; text: TriviaText; own: TriviaOwn }, m: Metered): Promise<FactCheck>;
   /** trivia-shorten@1 (the series' rewrite prompt) with the brief as the one thing to change. */
   triviaRewrite(input: { setId: string; text: TriviaText; brief: string }, m: Metered): Promise<TriviaText | null>;
   /** trivia-direct@1: the critter's look and moods for the question. */

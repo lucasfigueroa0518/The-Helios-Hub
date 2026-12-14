@@ -25,6 +25,7 @@ import { htmlText } from '../toolbox/engines/designer';
 import { slideAdds, TRIVIA_HTML_DESIGN_SYSTEM, triviaHtmlStore } from './ai-trivia/html-store';
 import { clipArgs, editOf, editProblems, needsPass, posterArgs, Q_MS, SHOW_MS, type TriviaEdit } from './ai-trivia/edit';
 import { DESIGN_ESTIMATE_USD, revKey, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
+import type { TriviaOwn } from './ai-trivia/repeats';
 import type { StoriesKitDeps, TriviaText } from './stories/deps';
 import { liveStoriesKitDeps } from './stories/live';
 import { asNumber, asText, clone, field, frameOf, handEditedHtml, lockSent, overlayOf, readRecipe, setIdOf, type ElementDef, type FieldDef, type FrameRec, type SetRecipe } from './stories/recipe';
@@ -56,6 +57,15 @@ type Copy = TriviaCopy & { role: 'question' | 'answer'; overlay?: unknown };
 const copyOf = (r: SetRecipe): Copy | null => (r.frames.find((f) => f.role === 'question')?.copy as Copy | undefined) ?? (r.frames.find((f) => f.role === 'answer')?.copy as Copy | undefined) ?? null;
 const textOf = (c: TriviaCopy, sources: string[] = []): TriviaText => ({ question: c.question, options: c.options.map((o) => ({ ...o })), correct: c.correct, answerLine: c.answerLine, sources });
 const triviaPayload = (r: SetRecipe) => r.set.payload.trivia as TriviaSetPayload | undefined;
+/** Every pool key this set has held: its question's, and any a swap took or replaced. */
+const swapKeys = (r: SetRecipe) =>
+  Array.isArray(r.set.payload.revision_swaps) ? (r.set.payload.revision_swaps as Array<{ pool?: string; from?: string | null; to?: string }>).flatMap((x) => [x.pool, x.from, x.to]).filter((k): k is string => Boolean(k)) : [];
+/** This set's own questions, left out of the trivia check's earlier list (the set's question was pulled for it). */
+const ownOf = (r: SetRecipe, q?: { cellId: string; n?: number }): TriviaOwn => {
+  const cur = triviaPayload(r)?.q;
+  const keys = [q, cur].filter((x): x is { cellId: string; n?: number } => !!x?.cellId).map((x) => poolKeyOf(x));
+  return { keys: [...new Set([...keys, ...swapKeys(r)])], cellId: (q ?? cur)?.cellId ?? null };
+};
 
 /** Write the question's shared copy to both frames and the payload's copy of the question. Keeps each frame's own role and overlay. */
 function putShared(r: SetRecipe, edit: (c: TriviaCopy) => string | null): string | null {
@@ -344,7 +354,7 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
         let picked: TriviaPoolPayload | null = null;
         const tried: string[] = [];
         for (const p of list.slice(0, TRIVIA_SWAP_TRIES)) {
-          const fc = await deps.triviaCheck(ctx.q, { setId: r.set.id, text: textOf({ ...p.q, critter: undefined } as TriviaCopy, p.q.sources) }, m);
+          const fc = await deps.triviaCheck(ctx.q, { setId: r.set.id, text: textOf({ ...p.q, critter: undefined } as TriviaCopy, p.q.sources), own: ownOf(r, p.q) }, m);
           m.check();
           if (fc.verdict === 'pass') {
             picked = p;
@@ -516,7 +526,7 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
       const text = textOf(c, triviaPayload(r)?.q?.sources ?? []);
       if (added) text.answerLine = `${text.answerLine} ${added}`;
       try {
-        const fc = await deps.triviaCheck(ctx.q, { setId: r.set.id, text }, m);
+        const fc = await deps.triviaCheck(ctx.q, { setId: r.set.id, text, own: ownOf(r) }, m);
         if (fc.verdict !== 'pass') out.hard.push(...fc.problems.map((p) => `trivia check: ${p}`));
       } catch (e) {
         if (m.stopped()) throw e;

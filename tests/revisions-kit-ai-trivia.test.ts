@@ -10,9 +10,11 @@ import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import { htmlRead, type KitCtx, type RevisionKit, type ToolResult } from '@/lib/revisions/kit';
 import { createAiTriviaKit, TRIVIA_CHECK_USD, TRIVIA_DIRECT_USD, TRIVIA_SWAP_USD, triviaCopyChecks } from '@/lib/revisions/kits/ai-trivia';
 import { clipArgs, editProblems } from '@/lib/revisions/kits/ai-trivia/edit';
+import { revisionRepeat } from '@/lib/revisions/kits/ai-trivia/repeats';
 import { readRecipe } from '@/lib/revisions/kits/stories/recipe';
 import type { Query } from '@/lib/social/store/pg';
 import type { TriviaCopy } from '@/lib/stories/render/types';
+import { repeatFail, type Earlier } from '@/lib/stories/trivia/repeats';
 import type { TriviaPoolPayload } from '@/lib/stories/trivia/types';
 
 import { COPY, POOL, seed, stubs } from './fixtures/revisions/kits/ai-trivia';
@@ -213,4 +215,50 @@ test('trivia: words added only in the edited HTML go through the trivia check; a
   const tc = await kit.typeChecks(await ctxOf(kit, q, setId));
   assert.deepEqual(tc.hard, []);
   assert.ok(tc.soft.some((x) => /seam/.test(x.rule)), 'a soft set-aside, not a hard failure');
+});
+
+/* ── The repeat check leaves the set's own question out (revisions 839ca0a4, 66113390) ── */
+
+// The earlier list as loadEarlier reads it: this set's own question (pulled for it, so spent) and another one asked before.
+const OTHER_Q = 'Which company built the Claude family of AI models?';
+const EARLIER: Earlier[] = [
+  { key: 'trivia:cell1', question: COPY.question, answer: 'OpenAI', theme: 1, spent: true, writtenOn: '2026-10-20' },
+  { key: 'trivia:cell9:3', question: OTHER_Q, answer: 'Anthropic', theme: 1, spent: true, writtenOn: '2026-10-01' },
+];
+/** The live check's code path, with the model stubbed out: a code repeat fails, otherwise pass. */
+const repeatStub = (seen: Array<{ keys: string[]; asked: string[] }> = []) =>
+  stubs({
+    triviaCheck: async (_q, i) => {
+      const r = revisionRepeat(EARLIER, i.text, i.own);
+      seen.push({ keys: i.own.keys, asked: r.asked.map((a) => a.question) });
+      return r.repeat ? repeatFail(r.repeat) : { verdict: 'pass', problems: [], sources: [] };
+    },
+  }).deps;
+
+test('repeat: editing an option on a set whose own question is in the earlier list passes the trivia check', async () => {
+  const { q, setId } = await seed();
+  const seen: Array<{ keys: string[]; asked: string[] }> = [];
+  const kit = createAiTriviaKit(repeatStub(seen));
+  ok(await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'options/0/text', value: 'Absolutely nothing!' }));
+  const res = await kit.factCheck(await ctxOf(kit, q, setId));
+  assert.deepEqual(res.hard, []);
+  assert.deepEqual(seen.at(-1)!.keys, ['trivia:cell1'], 'the set\'s own pool key is passed as its own');
+  assert.ok(!seen.at(-1)!.asked.includes(COPY.question), 'the model never reads the set\'s own question as an earlier one');
+});
+
+test('repeat: changing the question to another earlier question\'s words is still refused', async () => {
+  const { q, setId } = await seed();
+  const kit = createAiTriviaKit(repeatStub());
+  ok(await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'question', value: OTHER_Q }));
+  ok(await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'options/0/text', value: 'Anthropic' }));
+  const res = await kit.factCheck(await ctxOf(kit, q, setId));
+  assert.ok(res.hard.some((h) => /repeat: the same fact as trivia:cell9:3/.test(h)), res.hard.join(' | '));
+});
+
+test('repeat: revisionRepeat drops only the own keys; an old-form key on the same cell still counts', () => {
+  const text = { question: COPY.question, options: COPY.options, correct: 'A' as const, answerLine: COPY.answerLine, sources: [] };
+  assert.equal(revisionRepeat(EARLIER, text, { keys: ['trivia:cell1'], cellId: 'cell1' }).repeat, null);
+  assert.equal(revisionRepeat(EARLIER, text, { keys: [], cellId: 'cell1' }).repeat?.key, 'trivia:cell1', 'without its own keys it would repeat itself');
+  const old: Earlier = { ...EARLIER[0]!, key: 'trivia:cell7' };
+  assert.equal(revisionRepeat([old], text, { keys: ['trivia:cell7:2'], cellId: 'cell7' }).repeat?.key, 'trivia:cell7');
 });
