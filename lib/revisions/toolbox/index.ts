@@ -9,6 +9,6 @@ export { clampLimit, itemText, itemUrls, matchesQuery, normUrl, pickItem, wordsO
 export { createKit, lazyKit, notForTool, realTools, sharedTools, type LazyKit, type LazyShape } from './create-kit';
 export { buildWriterRequest, generalWriter, readWriterReply, WRITER_ESTIMATE_USD, WRITER_MODEL } from './engines/writer';
 export { buildDesignRequest, DESIGN_ESTIMATE_USD, DESIGN_MODEL, designProblems, generalDesigner, htmlText } from './engines/designer';
-export { adapterElementOf, editHtmlTool, htmlProblems, viewElementOf, withHtml, type DesignSystemOf, type HtmlDesigner, type HtmlDesignInput } from './tools/edit_html';
+export { adapterElementOf, editHtmlTool, htmlProblems, moduleProblems, moduleText, viewElementOf, withHtml, type DesignSystemOf, type HtmlDesigner, type HtmlDesignInput } from './tools/edit_html';
 export { generalPhoto, PHOTO_ESTIMATE_USD, suppliedPhoto } from './engines/photo';
 export { ARRANGE_OPS, SCORE_OPS, TIME_OPS } from './tools/structure';

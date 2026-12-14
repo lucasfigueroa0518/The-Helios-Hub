@@ -19,7 +19,7 @@ import { createRequest, saveSnapshot } from '@/lib/revisions/store';
 import { STALE_NOTE } from '@/lib/revisions/toolbox';
 import type { Query } from '@/lib/social/store/pg';
 
-import { fixture, JOB, OLD_VIDEO, REFS, type Fx } from './fixtures/revisions/kits/explainers';
+import { designedModule, fixture, JOB, OLD_VIDEO, REFS, type Fx } from './fixtures/revisions/kits/explainers';
 import { contentItem } from './fixtures/revisions/kits/harness';
 
 async function ctxOf(fx: Fx): Promise<KitCtx> {
@@ -229,8 +229,8 @@ test('M1: every change that leaves a scene to rebuild is priced per scene rebuil
   const scene = explainersSceneUsd(8, 2, 3); // the job's real $2 spend over its 3 scenes
   assert.equal(scene, 0.67);
   const t = fx.kit.tools;
-  // design on a code-built scene: its brief sends it to the scene builder at render.
-  assert.equal(t.design!.estimateUsd({ target: { element: 'scene:01-opener' }, brief: 'a custom opener' }, ctx.post), scene);
+  // design on a code-built scene: the scene designer writes its module, mounted at render (no rebuild to price).
+  assert.equal(t.design!.estimateUsd({ target: { element: 'scene:01-opener' }, brief: 'a custom opener' }, ctx.post), EXPLAINERS_ESTIMATES.design);
   // set on paths the old path list missed.
   assert.equal(t.set!.estimateUsd({ path: 'scenes/02-gap/name', value: 'The question' }, ctx.post), scene);
   assert.equal(t.set!.estimateUsd({ path: 'scenes/02-gap/design_brief', value: 'warmer' }, ctx.post), scene);
@@ -246,10 +246,10 @@ test('M1: every change that leaves a scene to rebuild is priced per scene rebuil
   // time pinning a scene field to a word is refused (no render applies a pin; 2026-12-11), so it costs nothing.
   assert.equal(t.time!.estimateUsd({ op: 'place', what: 'scenes/02-gap/shows', at_ms: 4000 }, ctx.post), 0);
 
-  // What was priced is what render spends: the designed opener goes to the scene builder.
+  // What was priced is what render spends: the designed opener is mounted from its code, no scene builder.
   okOf(await t.design!.run(ctx, { target: { element: 'scene:01-opener' }, brief: 'a custom opener' }));
   await fx.kit.render(ctx, [{ element: 'scene:01-opener', what: 'look' }]);
-  assert.deepEqual(fx.rebuilt, ['01-opener']);
+  assert.deepEqual(fx.rebuilt, []);
 });
 
 test('M2: swap_item queues a whole new Explainer, priced at what making this one really cost', async () => {
@@ -430,4 +430,118 @@ test('snapshot copies: named by content, and cleaned up once no Undo can need th
   // Message 1 can no longer be put back (superseded): it says so, and changes nothing.
   await assert.rejects(fx.kit.restore(fx.q, REFS, s1 as never), /copy of the working files is gone/);
   assert.equal(recipe(await ctxOf(fx)).sfx.events[0]!.what, 'pop-3');
+});
+
+// ── edit_html: a frame's scene module (agentic revision loop, Task 11) ─────────────────────────────────────────
+
+const GAP_MODULE = `import { scope, label } from '../kit/core.js';\n// the gap: a critter at the mailbox\nexport default { ground: 'paper', draw: (t) => \`<svg>\${scope('gap')}<text x="40" fill="#1a1a1a">Is the flag up?</text></svg>\` };\n`;
+const withModule = (fx: Fx, id = '02-gap', code = GAP_MODULE) => fs.writeFileSync(path.join(fx.dir, 'assets', 'frames', `${id}.js`), code);
+
+test('htmlOf returns the scene module', async () => {
+  const fx = await fixture();
+  withModule(fx);
+  const ctx = await ctxOf(fx);
+  const store = fx.kit.html!;
+  assert.ok(store, 'the Explainers kit has an HTML store');
+  assert.ok(store.elements(ctx.post).includes('scene:02-gap'));
+  const got = await store.htmlOf(ctx, 'scene:02-gap');
+  assert.ok(!('ok' in got));
+  assert.equal(got.html, GAP_MODULE);
+  assert.equal(got.language, 'scene-module');
+  assert.deepEqual(got.placeholders, []);
+  // A frame with no module in the folder yet is a plain miss.
+  const none = await store.htmlOf(ctx, 'scene:03-dictionary');
+  assert.ok('ok' in none && none.error === 'failed' && /no scene module/.test(none.note));
+});
+
+test('edit_html scene skips redoScene: the hand-edited module is mounted, the frame worker never runs', async () => {
+  const fx = await fixture();
+  withModule(fx);
+  const ctx = await ctxOf(fx);
+  const snap = await fx.kit.snapshot(fx.q, REFS);
+  const next = GAP_MODULE.replace('fill="#1a1a1a"', 'fill="#f26722"');
+  const r = okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, html: next }));
+  assert.equal(r.spentUsd, 0, 'html as is is free');
+  assert.ok(!r.factsChanged, 'a colour change is not a change of fact');
+  assert.equal(recipe(ctx).scenes[1]!.custom_html, next);
+  assert.deepEqual([...fx.kit.html!.handEdited(ctx.post)], ['scene:02-gap']);
+  assert.equal(fx.kit.tools.set!.estimateUsd({ path: 'scenes/02-gap/custom_html', value: 'x' }, ctx.post), 0, 'a scene with its own code costs no rebuild');
+
+  fx.calls.length = 0;
+  await fx.kit.render(ctx, r.touched);
+  assert.deepEqual(fx.rebuilt, [], 'the paid scene rebuild never ran');
+  assert.ok(fx.calls.includes('node mount.mjs 02-gap'), `mount ran with the id: ${fx.calls.join(' | ')}`);
+  assert.equal(fs.readFileSync(path.join(fx.dir, 'assets', 'frames', '02-gap.js'), 'utf8'), next);
+  // The mark is kept in the working folder, so a fresh load still has it, and Undo takes it off.
+  assert.ok((await fx.kit.load(fx.q, REFS))!.recipe && fx.kit.html!.handEdited((await fx.kit.load(fx.q, REFS))!).has('scene:02-gap'));
+  await fx.kit.restore(fx.q, REFS, snap);
+  const back = await fx.kit.load(fx.q, REFS);
+  assert.equal(fx.kit.html!.handEdited(back!).size, 0, 'Undo restores the template');
+  assert.equal(fs.readFileSync(path.join(fx.dir, 'assets', 'frames', '02-gap.js'), 'utf8'), GAP_MODULE);
+});
+
+test('edit_html on a scene: new words are a change of fact; a module is refused only for reaching outside its folder', async () => {
+  const fx = await fixture();
+  withModule(fx);
+  const ctx = await ctxOf(fx);
+  const words = okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, html: GAP_MODULE.replace('Is the flag up?', 'Is the flag up 47 times?') }));
+  assert.equal(words.factsChanged, true);
+  // A tag name inside one of its strings loads nothing.
+  const tags = GAP_MODULE.replace('Is the flag up?', 'a <link> between apps');
+  okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, html: tags }));
+  for (const bad of [`import x from 'https://cdn.test/x.js';\n${GAP_MODULE}`, GAP_MODULE.replace("draw: (t) =>", "draw: (t) => fetch('/x') &&")]) {
+    const r = await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, html: bad });
+    assert.ok(!r.ok && r.error === 'bad_args', !r.ok ? r.note : 'should be refused');
+  }
+  // A hand-edited scene refuses its picture fields through set (they no longer draw it) but keeps its spoken line.
+  okOf(await fx.kit.tools.set!.run(ctx, { path: 'scenes/02-gap/lines/v-02-gap/text', value: 'How would you know a letter came?' }));
+  assert.equal(fx.kit.html!.stillOpen('scenes/02-gap/shows', 'x'), false);
+  assert.equal(fx.kit.html!.stillOpen('scenes/02-gap/custom_html', null), true);
+  // Clearing its code gives it back to the template: no longer hand-edited.
+  okOf(await fx.kit.tools.set!.run(ctx, { path: 'scenes/02-gap/custom_html', value: null }));
+  assert.equal(fx.kit.html!.handEdited(ctx.post).size, 0);
+});
+
+test('edit_html with a brief: the scene designer edits the module as it is, and it is metered', async () => {
+  const fx = await fixture();
+  withModule(fx);
+  const ctx = await ctxOf(fx);
+  assert.equal(fx.kit.tools.edit_html!.estimateUsd({ target: { element: 'scene:02-gap' }, brief: 'make the flag orange' }, ctx.post), EXPLAINERS_ESTIMATES.design);
+  const r = okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, brief: 'make the flag orange' }));
+  assert.equal(fx.designed.asks[0]!.current, GAP_MODULE, 'the designer starts from the module as it is');
+  assert.equal(r.spentUsd, 0.12);
+  assert.equal(recipe(ctx).scenes[1]!.custom_html, designedModule('make the flag orange').trim(), 'the designer’s module, trimmed');
+});
+
+test('explainers design no longer queues a paid rebuild: the designer writes custom_html, render mounts it', async () => {
+  const fx = await fixture();
+  withModule(fx);
+  const ctx = await ctxOf(fx);
+  assert.equal(fx.kit.tools.design!.estimateUsd({ target: { element: 'scene:02-gap' }, brief: 'a warmer mailbox' }, ctx.post), EXPLAINERS_ESTIMATES.design, 'the designer’s call only, no scene rebuild');
+  const d = okOf(await fx.kit.tools.design!.run(ctx, { target: { element: 'scene:02-gap' }, brief: 'a warmer mailbox' }));
+  assert.equal(d.spentUsd, 0.12);
+  const gap = recipe(ctx).scenes[1]!;
+  assert.equal(gap.custom_html, designedModule('a warmer mailbox'));
+  assert.ok(!gap.design_brief, 'no brief left for the scene builder');
+  assert.ok(!gap.hand_edited, 'design is not a hand edit');
+  assert.equal(fx.designed.asks[0]!.current, GAP_MODULE);
+  fx.calls.length = 0;
+  await fx.kit.render(ctx, d.touched);
+  assert.deepEqual(fx.rebuilt, [], 'no paid scene rebuild');
+  assert.ok(fx.calls.includes('node mount.mjs 02-gap'));
+  // A designed module that reaches outside the folder is refused, and says what it cost.
+  fx.designed.code = () => `import x from 'https://cdn.test/x.js';\nexport default {};`;
+  const bad = await fx.kit.tools.design!.run(ctx, { target: { element: 'scene:03-dictionary' }, brief: 'x' });
+  assert.ok(!bad.ok && /refused/.test(bad.note) && bad.spentUsd === 0.12, !bad.ok ? bad.note : '');
+});
+
+test('missing folder is a failed tool result: edit_html is a miss, never a crash', async () => {
+  const fx = await fixture({ folder: false });
+  const ctx = await ctxOf(fx);
+  const r = await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, html: GAP_MODULE });
+  assert.ok(!r.ok && r.error === 'failed', 'a failed step');
+  assert.ok(!r.ok && r.note.includes('the working folder is gone; rebuild it from the stored recipe'), !r.ok ? r.note : '');
+  const b = await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:02-gap' }, brief: 'x' });
+  assert.ok(!b.ok && b.error === 'failed' && b.spentUsd === 0, 'nothing is spent on a folder that is gone');
+  assert.equal(fx.designed.asks.length, 0);
 });

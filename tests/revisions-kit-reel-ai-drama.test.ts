@@ -223,3 +223,58 @@ test('time: a read-only field is refused; a pin no render applies is refused pla
   }
   assert.deepEqual((await ctxOf(fx)).post.recipe, ctx.post.recipe, 'nothing changed');
 });
+
+// ── edit_html: a frame's compiled module (agentic revision loop, Task 11) ──────────────────────────────────────
+
+const F1_MODULE = "// Compiled from the director's plan.\nimport { compiledFrame } from '../kit/components/compiled.js';\nexport default compiledFrame({ \"treatment\": \"collision\", \"labels\": [\"The dealer\"] });\n";
+const f1File = (fx: Fx) => path.join(fx.dir, 'assets', 'frames', '01-the-dealer.js');
+
+test('drama edit_html writes custom[id], marks the frame hand-edited, and render mounts it over the compiled module', async () => {
+  const fx = await fixture();
+  fs.mkdirSync(path.dirname(f1File(fx)), { recursive: true });
+  fs.writeFileSync(f1File(fx), F1_MODULE);
+  const ctx = await ctxOf(fx);
+  const got = await fx.kit.html!.htmlOf(ctx, 'scene:f1');
+  assert.ok(!('ok' in got) && got.html === F1_MODULE && got.language === 'scene-module', 'htmlOf returns the frame’s module');
+  const snap = await fx.kit.snapshot(fx.q, REFS);
+  const next = F1_MODULE.replace('The dealer', 'The dealer, at 9 a.m.');
+  const r = okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:f1' }, html: next }));
+  assert.equal(r.factsChanged, true, 'new label words go to the fact check');
+  const side = JSON.parse((await latest(fx.db, 'revision_recipe'))!.content!);
+  assert.equal(side.custom.f1, next);
+  assert.deepEqual(side.hand, ['f1']);
+  assert.deepEqual([...fx.kit.html!.handEdited(ctx.post)], ['scene:f1']);
+
+  fx.steps.length = 0;
+  await fx.kit.render(ctx, r.touched);
+  assert.deepEqual(fx.steps, ['project files', 'pace', 'compile', 'assemble', 'render']);
+  assert.equal(fs.readFileSync(f1File(fx), 'utf8'), next, 'the edited module is what assemble mounts');
+  const touches = JSON.parse(fs.readFileSync(path.join(fx.dir, 'assets', 'touches.json'), 'utf8'));
+  assert.ok(!touches.custom.some((c: { id: string }) => c.id === 'rev-f1'), 'a whole module is not a custom piece');
+
+  // Undo takes the mark off: the frame compiles from its blueprint again.
+  await fx.kit.restore(fx.q, REFS, snap);
+  assert.equal(fx.kit.html!.handEdited((await fx.kit.load(fx.q, REFS))!).size, 0);
+});
+
+test('drama design keeps writing a custom piece; edit_html with a brief rewrites the whole module', async () => {
+  const fx = await fixture();
+  fs.mkdirSync(path.dirname(f1File(fx)), { recursive: true });
+  fs.writeFileSync(f1File(fx), F1_MODULE);
+  const ctx = await ctxOf(fx);
+  okOf(await fx.kit.tools.design!.run(ctx, { target: { element: 'scene:f1' }, brief: 'a receipt printing $1' }));
+  // The piece is not the frame's module: edit_html still starts from the compiled module.
+  const got = await fx.kit.html!.htmlOf(ctx, 'scene:f1');
+  assert.ok(!('ok' in got) && got.html === F1_MODULE);
+  const r = okOf(await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:f1' }, brief: 'bigger label' }));
+  assert.equal(r.spentUsd, 0.2);
+  assert.match(recipe(ctx).scenes[0]!.custom_html!, /compiledFrame[\s\S]*bigger label/);
+  assert.equal(recipe(ctx).scenes[0]!.hand_edited, true);
+});
+
+test('drama: missing folder is a failed tool result', async () => {
+  const fx = await fixture({ folder: false });
+  const ctx = await ctxOf(fx);
+  const r = await fx.kit.tools.edit_html!.run(ctx, { target: { element: 'scene:f1' }, html: F1_MODULE });
+  assert.ok(!r.ok && r.error === 'failed' && r.note.includes('the working folder is gone; rebuild it from the stored recipe'), !r.ok ? r.note : '');
+});

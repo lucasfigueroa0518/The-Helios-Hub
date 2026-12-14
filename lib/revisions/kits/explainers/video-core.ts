@@ -82,6 +82,8 @@ export type Scene = {
   media: Media[];
   /** A custom scene from `design` (HTML/JS following the design system), or null for the template's. */
   custom_html: string | null;
+  /** Set by edit_html: `custom_html` is the scene's own module, the master copy (no template or builder redraws it). Clearing custom_html clears it. */
+  hand_edited?: boolean;
   /** A `design` brief the type's own scene builder follows at render (D5, D6), or absent. */
   design_brief?: string | null;
   /** True when the scene must be built again before the reel is right (`render` does it). */
@@ -285,7 +287,7 @@ export type Change = ToolboxChange<VideoRecipe>;
 export type ChangeOrError = Change | ToolResult;
 
 /** Paths that are derived or ids: never set. */
-export const READ_ONLY = /^(clock|version|job_id|folder|item)(\/|$)|\/(id|number|code_owned|voiced|fact_ids|stale|made|asset|license)$/;
+export const READ_ONLY = /^(clock|version|job_id|folder|item)(\/|$)|\/(id|number|code_owned|voiced|fact_ids|stale|made|asset|license|hand_edited)$/;
 
 /** Paths whose value may be cleared to null (the post's default, no picture, no custom scene…). */
 export const NULLABLE = /(speed|duration_ms|dur_ms|level_db|at_ms|style|custom_html|crop|prompt|credit|on_screen)$/;
@@ -393,6 +395,9 @@ export function applyAt(next: VideoRecipe, path: string, value: unknown, rules: 
   if (/^voice\/(voice_id|speed)$/.test(path)) markVoice(next, null);
   const visual = /^scenes\/([^/]+)\/(on_screen|shows|shots|look|camera|motion|style|custom_html|name|media\/)/.exec(path) ?? /^scenes\/([^/]+)\/lines\/[^/]+\/on_screen$/.exec(path);
   if (visual) sceneOf(next, visual[1])!.stale = true;
+  // Clearing a scene's own code gives it back to its template: it is no longer hand-edited.
+  const custom = /^scenes\/([^/]+)\/custom_html$/.exec(path);
+  if (custom && v == null) delete sceneOf(next, custom[1])!.hand_edited;
   return null;
 }
 
@@ -513,6 +518,8 @@ export function arrangeScenes(recipe: VideoRecipe, args: { op: string; target: T
       const b: Scene = { ...clone(a), id: newId(`${a.id}-b`, takenIds(next)), name: `${a.name} (2)`, lines: a.lines.slice(at), custom_html: null, stale: true, media: [] };
       a.lines = a.lines.slice(0, at);
       a.stale = true;
+      // The second half has no code of its own yet, so it is not hand-edited.
+      delete b.hand_edited;
       next.scenes.splice(idx + 1, 0, b);
       renumber(next);
       if (fixed) setAside.push(fixed);

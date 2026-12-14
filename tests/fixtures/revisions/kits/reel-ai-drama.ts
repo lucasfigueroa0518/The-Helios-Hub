@@ -138,6 +138,7 @@ export async function fixture(o: { folder?: boolean; unsupported?: boolean; unsc
       return { asset: a, usd: 0.08 };
     },
     designPiece: async ({ brief }) => ({ code: `// ${brief}\nexport default {};`, usd: 0.1 }),
+    designModule: async ({ brief, current }) => ({ code: `${current ?? ''}\n// ${brief}\n`, usd: 0.2 }),
     musicStyles: async () => ['tension', 'pulse', 'hope'],
     sfxFor: async (qq) => (qq.includes('hit') ? { kind: 'hit', what: 'hit' } : null),
     swap: async ({ topic, url }) => (swaps.push(topic ?? url ?? ''), { summary: `a new reel on ${topic}` }),

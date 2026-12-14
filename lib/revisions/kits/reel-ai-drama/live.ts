@@ -203,6 +203,12 @@ export function liveDramaKitDeps(): DramaKitDeps {
       return { asset, usd: out.usd };
     },
 
+    // edit_html with a brief: the frame's whole module, from the orchestrator model (uncached, one call).
+    async designModule({ job: _job, ...input }) {
+      const [{ designSceneModule }, s] = await Promise.all([import('../explainers/module-designer-live'), settings()]);
+      return designSceneModule(s.orchestrator_model || DESIGN_MODEL_FALLBACK, input);
+    },
+
     async designPiece({ rows, frame, brief }) {
       const [{ newAnthropic }, { priceAnthropicUsage, usageBucketsFromMessage }, { loadPrompt }, s] = await Promise.all([
         import('@/lib/anthropic-client'),

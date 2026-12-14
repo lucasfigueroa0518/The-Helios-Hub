@@ -16,6 +16,9 @@
  *   find / generate on a frame with no picture (a frame `arrange add` or `split` made) add a new piece to it;
  *   voice with text on a frame with no line adds its first line.
  *   design                                a custom piece of code in a frame (the creative pass's custom pieces).
+ *   edit_html                             a frame's whole module (assets/frames/<id>.js, kits/explainers/html-store.ts),
+ *                                         by hand or by the scene designer; a hand-edited frame is written over its
+ *                                         compiled module at render (rebuild.ts mountHandEdited), never compiled again.
  *   swap_item                             a new reel from another pool pitch for the same slot.
  *   render (G4)                           project files → voice → pace → compile → assemble → render, stored under
  *                                         new keys (kits/reel-ai-drama/rebuild.ts). Caption and cover render nothing.
@@ -40,7 +43,8 @@ import { bad, clone, lazyKit, notFor, type LazyKit } from '../toolbox';
 import { newId, numbersIn, sceneOf, type Scene, type VideoRecipe, type VideoRules } from './explainers/video-core';
 import { createVideoKit, videoShape, type VideoSpec } from './explainers/video-kit';
 import { addText, captionText, cuesOf, draftOf, dramaStatus, dropSheetsAfter, isJobId, planOf, readDramaJob, readRows, sheetSeqOf, sideOf, toRecipe, type DramaJob, type DramaRows, type Pointer } from './reel-ai-drama/files';
-import { rebuildReel, type DramaSteps } from './reel-ai-drama/rebuild';
+import { dramaModuleId, rebuildReel, type DramaSteps } from './reel-ai-drama/rebuild';
+import type { HtmlDesignInput } from '../toolbox';
 
 export const DRAMA_KIT_STAGE_TAGS = ['script', 'voice', 'frames', 'pictures', 'sound', 'timing', 'caption', 'cover'] as const;
 export const DRAMA_FOLDER_GONE_NOTE =
@@ -112,6 +116,8 @@ export type DramaKitDeps = {
   makePicture(input: { job: DramaJob; rows: DramaRows; brief: string; kind: 'image' | 'clip' }): Promise<{ asset: Asset; usd: number }>;
   /** A custom piece of code for a frame (the creative pass's custom piece). */
   designPiece(input: { job: DramaJob; rows: DramaRows; frame: number; brief: string }): Promise<{ code: string; usd: number }>;
+  /** edit_html with a brief: a frame's whole module, from the module as it is (unless fresh). `code` is '' when none came back. */
+  designModule(input: HtmlDesignInput & { job: DramaJob }): Promise<{ code: string; usd: number }>;
   musicStyles(): Promise<string[]>;
   sfxFor(query: string): Promise<{ kind: string; what: string } | null>;
   swap(input: { job: DramaJob; topic?: string; url?: string }): Promise<{ summary: string; data?: unknown }>;
@@ -133,7 +139,15 @@ export const DRAMA_MAKE_CAP_USD = 0.4;
  * make.ts MAKE_ESTIMATE_USD), not its $0.40 cap (Tommy, 2026-12-13: "Always the real cost"; the cap still stops it).
  */
 export const DRAMA_MAKE_USD = 0.08; // = make.ts MAKE_ESTIMATE_USD (not imported: the kit stays light; a test pins them equal)
-export const DRAMA_ESTIMATES = { voicePerLine: 0.05, write: 0.25, find: 0, generate: { image: DRAMA_MAKE_USD, clip: 0 }, design: 0.15, factsPerLine: 0.002 };
+export const DRAMA_ESTIMATES = { voicePerLine: 0.05, write: 0.25, find: 0, generate: { image: DRAMA_MAKE_USD, clip: 0 }, design: 0.15, factsPerLine: 0.002, editModule: 0.25 };
+
+/** What the scene designer follows on a Drama frame: the type's design and how its compiled module is built. */
+export const DRAMA_MODULE_DESIGN = [
+  'AI DRAMA DESIGN SYSTEM',
+  'Paper and cutouts: real photographs cut out and laid on a charcoal, kraft or whiteboard ground, labels in the kit’s type, marks and arrows drawn by hand, one lead piece per frame.',
+  'The camera moves between stops on spoken words; pieces enter on the words they illustrate. Made pictures are drawn or collaged, never photoreal; found pictures keep their credit.',
+  'A compiled frame’s module is its data and one call, export default compiledFrame({...}): change the data (labels, speech, pieces, ground, camera stops) and keep the call and its imports. Picture addresses stay as they are.',
+].join('\n');
 
 /**
  * What a new AI Drama production costs (M2), at its real cost: what this reel really spent. Only a reel with no
@@ -413,6 +427,25 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
       swap: (recipe) => dramaProductionUsd(liveCap, jobCaps.get(recipe.job_id), jobSpend.get(recipe.job_id)),
       // Every frame is compiled by code: a field change costs nothing until a voice is needed (voice says so).
       setUsd: () => 0,
+    },
+
+    // edit_html: a frame's compiled module, assets/frames/<storyboard id>.js. Its custom code is a custom piece until
+    // edit_html saves a whole module there (hand-edited).
+    html: {
+      dirOf: (_ctx, recipe) => {
+        const dir = deps.projectDir(recipe.job_id);
+        return dir && fs.existsSync(dir) ? dir : null;
+      },
+      moduleIdOf: (dir, scene) => dramaModuleId(dir, scene),
+      customIsModule: (scene) => Boolean(scene.hand_edited),
+      designSystem: DRAMA_MODULE_DESIGN,
+      designUsd: DRAMA_ESTIMATES.editModule,
+      designer: async (input, m, ctx) => {
+        const { job } = await need(ctx.refs);
+        const out = await deps.designModule({ ...input, job });
+        m.spend(out.usd);
+        return { html: out.code };
+      },
     },
   };
   return withPictureChecks(createVideoKit(spec));

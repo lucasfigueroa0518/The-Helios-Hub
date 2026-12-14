@@ -15,7 +15,8 @@ import type { CompileInput } from '@/lib/reel-ai-drama/render/compile';
 import type { DirectorPlan, Touches, VisualsInventory, WriterDraft } from '@/lib/reel-ai-drama/types';
 
 import { setBlockField } from '../explainers/files';
-import type { RenderPlan, VideoRecipe } from '../explainers/video-core';
+import type { RenderPlan, Scene, VideoRecipe } from '../explainers/video-core';
+import { parseFrames } from '@/explainers/world-kit/frames.mjs';
 
 import { addVideo, readRows, type Pointer } from './files';
 
@@ -48,13 +49,45 @@ export function withCustomPieces(projectDir: string, recipe: VideoRecipe): Touch
   const ours = new Set(recipe.scenes.map((s) => `rev-${s.id}`));
   const custom = (t.custom ?? []).filter((c) => !ours.has(c.id));
   for (const s of recipe.scenes) {
-    if (!s.custom_html) continue;
+    // A hand-edited frame's code is its whole module, mounted after the compile (mountHandEdited), not a piece in it.
+    if (!s.custom_html || s.hand_edited) continue;
     custom.push({ id: `rev-${s.id}`, frame: s.number, why: s.design_brief ?? 'a custom piece asked for in a revision', aspect: 1, min_width: 480, on: '', code: s.custom_html });
   }
   const next: Touches = { ...t, touches: t.touches ?? [], custom };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(next, null, 1)}\n`);
   return next;
+}
+
+/** The file id of a frame's module (assets/frames/<id>.js): its storyboard id, else the compiled file of its number, else the scene id. */
+export function dramaModuleId(projectDir: string, scene: Pick<Scene, 'id' | 'number'>): string {
+  try {
+    const hit = (parseFrames(fs.readFileSync(path.join(projectDir, 'STORYBOARD.md'), 'utf8')) as { number: number; id: string }[]).find((f) => f.number === scene.number);
+    if (hit?.id) return hit.id;
+  } catch {
+    /* no storyboard */
+  }
+  const prefix = `${String(scene.number).padStart(2, '0')}-`;
+  try {
+    const file = fs.readdirSync(path.join(projectDir, 'assets', 'frames')).find((f) => f.startsWith(prefix) && f.endsWith('.js'));
+    if (file) return file.slice(0, -3);
+  } catch {
+    /* no frames yet */
+  }
+  return scene.id;
+}
+
+/** Hand-edited frames (edit_html): their own module goes over the compiled one, so the compile never redraws them. */
+export function mountHandEdited(projectDir: string, recipe: VideoRecipe): string[] {
+  const out: string[] = [];
+  for (const s of recipe.scenes) {
+    if (!s.hand_edited || !s.custom_html) continue;
+    const file = path.join(projectDir, 'assets', 'frames', `${dramaModuleId(projectDir, s)}.js`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, s.custom_html);
+    out.push(s.id);
+  }
+  return out;
 }
 
 /** Hand-set holds after the pace (STORYBOARD.md `- hold:`). */
@@ -102,6 +135,8 @@ export async function rebuildReel(
   const touches = withCustomPieces(projectDir, recipe);
   await deps.compileReel({ plan: rows.plan, inventory: rows.inventory, projectDir, touches });
   ran.push('compile');
+  const mounted = mountHandEdited(projectDir, recipe);
+  if (mounted.length) ran.push(`hand-edited ${mounted.join(', ')}`);
   const asm = await deps.assembleProject(projectDir);
   ran.push('assemble');
   if (!asm.ok) throw new Error(`the reel could not be assembled: ${asm.problems.join('; ') || 'unknown'}`);

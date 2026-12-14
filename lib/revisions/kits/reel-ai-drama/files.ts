@@ -33,6 +33,8 @@ export type DramaSide = {
   unvoiced: string[];
   stale: string[];
   custom: Record<string, string>;
+  /** Frames whose custom code is their whole module, hand-edited (edit_html); otherwise custom code is a custom piece. */
+  hand?: string[];
   briefs: Record<string, string>;
   holds: Record<string, number>;
   transitions: Record<string, string>;
@@ -246,6 +248,7 @@ function sceneOfFrame(f: StoryboardFrame, id: string, draft: WriterDraft | null,
     style: bp?.style ?? '',
     media,
     custom_html: side.custom[id] ?? null,
+    ...(side.hand?.includes(id) && side.custom[id] ? { hand_edited: true } : {}),
     design_brief: side.briefs[id] ?? null,
     stale: side.stale.includes(id),
   };
@@ -358,11 +361,13 @@ export function planOf(base: DirectorPlan, prevIds: string[], r: VideoRecipe, in
 export function sideOf(r: VideoRecipe): DramaSide {
   const lines = r.scenes.flatMap((s) => s.lines);
   const map = <T>(pick: (s: Scene) => T | null | undefined) => Object.fromEntries(r.scenes.flatMap((s) => (pick(s) != null && pick(s) !== '' ? [[s.id, pick(s) as T]] : [])));
+  const hand = r.scenes.filter((s) => s.hand_edited && s.custom_html).map((s) => s.id);
   return {
     ids: r.scenes.map((s) => s.id),
     unvoiced: lines.filter((l) => !l.voiced).map((l) => l.id),
     stale: r.scenes.filter((s) => s.stale).map((s) => s.id),
     custom: map((s) => s.custom_html),
+    ...(hand.length ? { hand } : {}),
     briefs: map((s) => s.design_brief),
     holds: map((s) => s.hold_ms || null),
     transitions: map((s) => (s.transition === 'cut' ? null : s.transition)),

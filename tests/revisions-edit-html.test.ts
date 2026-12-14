@@ -245,7 +245,9 @@ test('Undo restores the template', async () => {
   assert.equal(f.store.handEdited(f.loaded()).size, 1);
   await f.kit.restore(null as never, refs, snap);
   assert.equal(f.store.handEdited(f.loaded()).size, 0);
-  assert.equal((await f.store.htmlOf(ctxOf(f.loaded()), 'slide-0')).html, templateHtml(f.post.recipe.slides[0]!));
+  const back = await f.store.htmlOf(ctxOf(f.loaded()), 'slide-0');
+  assert.ok(!('ok' in back));
+  assert.equal(back.html, templateHtml(f.post.recipe.slides[0]!));
 });
 
 // ---- Through the agent ----
