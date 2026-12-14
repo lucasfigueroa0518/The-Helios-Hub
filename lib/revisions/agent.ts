@@ -10,7 +10,11 @@
  *
  * Every render runs the before/after checker (checker.ts) in the same tool call. A miss goes back to the agent with
  * the next rung of routes to try; there is no retry count. The message ends only on a passing check (then report),
- * the money pause (past the line, every retry waits for its own OK) or a fact-check refusal.
+ * the money pause (past the line, every retry waits for its own OK) or a fact-check refusal. Two cost stops (live
+ * 2026-12-14): a route whose own model call failed twice with the same API error is refused for free after that, and
+ * when every redesign route left is broken the message ends failed (a system outage, not giving up); a render after the
+ * same miss three checks in a row, with no edit_html or design in between, is refused before it pays for the check.
+ * Every agent turn and check logs its price and tokens through deps.log.
  *
  * The client is injected (tests stub it with canned tool_use turns; only the worker script wires the live
  * call). No prompt caching anywhere in lib/revisions/ (Tommy, 2026-12-13: quick runs): tools, system and
@@ -282,6 +286,17 @@ export type AgentState = {
   lastCheckUsd?: number;
   /** The `done` of the latest passing check: what a later pass that names nothing (its element excused) still counts. */
   lastDone?: string[];
+  /**
+   * Per route (brokenKeyOf), the error its own model or API call last failed with and how many times in a row that
+   * same error came back. At BROKEN_AFTER the route is broken for the rest of the message (live 2026-12-14).
+   */
+  apiFailures?: Record<string, { error: string; count: number }>;
+  /** What the last check saw (its misses and unasked changes), each with how many checks in a row saw it (sameMissText). */
+  seenStreak?: { text: string; streak: number }[];
+  /** An edit_html or design call succeeded since the last check: a same-miss streak starts over after one. */
+  designedSinceCheck?: boolean;
+  /** Agent turns (Messages API calls with tools) in this message, for the per-turn log. */
+  turns?: number;
 };
 
 /** One paid step of an estimate, in the person's words: what it does and about what it costs. */
@@ -357,7 +372,9 @@ type Stop =
   | { kind: 'report'; changes: ReportedChange[] }
   | { kind: 'wait'; estimateUsd: number; note?: string }
   | { kind: 'overrun' }
-  | { kind: 'fatal'; note: string; keep?: boolean };
+  | { kind: 'fatal'; note: string; keep?: boolean }
+  /** Every route left for the asked change goes through a tool whose own model call is broken (a system outage). */
+  | { kind: 'broken'; note: string };
 
 type Run = {
   deps: AgentDeps;
@@ -497,6 +514,19 @@ export function pruneOldImages(messages: Anthropic.MessageParam[]): void {
   }
 }
 
+/** How many images a request carries (attachments and the latest render or view), for the per-turn log. */
+function imageCountOf(messages: Anthropic.MessageParam[]): number {
+  let n = 0;
+  for (const m of messages) {
+    if (!Array.isArray(m.content)) continue;
+    for (const b of m.content) {
+      if (isImageBlock(b)) n += 1;
+      else if (isObj(b) && b.type === 'tool_result' && Array.isArray(b.content)) n += b.content.filter(isImageBlock).length;
+    }
+  }
+  return n;
+}
+
 /** The conversation as kept on the row: inline (base64) images are dropped, links kept. */
 function forStorage(messages: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
   const strip = (b: unknown): unknown => {
@@ -624,6 +654,8 @@ export function framePairsOf(beforeFiles: readonly string[], afterFiles: readonl
 
 async function renderTool(run: Run): Promise<Out> {
   const { state } = run;
+  const stuck = sameMissRefusal(run);
+  if (stuck) return stuck;
   const seen = new Set<string>();
   const touched = state.pendingTouched.filter((t) => {
     const k = `${t.element}\u0000${t.what}`;
@@ -776,7 +808,159 @@ async function checkRender(run: Run, now: LoadedPost | null): Promise<Verdict> {
   const price = priceCall(AGENT_MODEL, usage as Anthropic.Message['usage']).usd;
   run.ctx.meter.spend(price);
   state.lastCheckUsd = price;
+  run.deps.log?.('revision_agent_check', { id: run.row.id, attempt: state.attempts + 1, usd: round6(price), ...tokensOf(usage), frames: frames.length, pass: verdict.pass });
   return verdict;
+}
+
+/** A call's token counts for the log (cache fields only when the API sent them). */
+function tokensOf(u: CompleteUsage): Record<string, number> {
+  const out: Record<string, number> = { inputTokens: u.input_tokens ?? 0, outputTokens: u.output_tokens ?? 0 };
+  if (u.cache_read_input_tokens) out.cacheReadTokens = u.cache_read_input_tokens;
+  if (u.cache_creation_input_tokens) out.cacheWriteTokens = u.cache_creation_input_tokens;
+  return out;
+}
+
+// ---- Broken tools and repeated misses (live 2026-12-14, revisions 22779ea3 and 8b2c76e6: $3.00 and $3.61) ----
+
+/** A route whose own model or API call failed with the same error this many times in a row is broken for the message. */
+export const BROKEN_AFTER = 2;
+/** A check that sees the same thing this many renders in a row, with no edit_html or design in between, refuses the next render. */
+export const SAME_MISS_RENDERS = 3;
+
+const API_ERROR_TYPES = /\b(invalid_request_error|authentication_error|permission_error|not_found_error|request_too_large|rate_limit_error|api_error|overloaded_error|billing_error|timeout_error)\b/;
+
+/**
+ * The short error when a tool failed because its own model or API call errored: the SDK's "<status> {json}" form or an
+ * API error type, as "400 <the API's message>". Null for anything else: a refusal, bad_args, "no photo found", a page
+ * that would not load (an outside link's 404 is not our call breaking).
+ */
+export function apiErrorOf(text: string): string | null {
+  const status = /(?:^|[\s(])([45]\d\d)\s*\{/.exec(text)?.[1];
+  const type = API_ERROR_TYPES.exec(text)?.[1];
+  if (!status && !type) return null;
+  const message = /"message"\s*:\s*"((?:\\.|[^"\\])*)"/.exec(text)?.[1]?.replace(/\\(.)/g, '$1');
+  return [status, message ?? type].filter(Boolean).join(' ').slice(0, 200);
+}
+
+/**
+ * The key a broken route is counted under: the tool, except edit_html with `html` given as is, which calls no model
+ * (null: never counted, never refused).
+ */
+export function brokenKeyOf(name: string, input: unknown): string | null {
+  if (name === 'edit_html' && isObj(input) && typeof input.html === 'string' && input.html.trim()) return null;
+  return (KIT_TOOLS as readonly string[]).includes(name) ? name : null;
+}
+
+const brokenLabel = (key: string) => (key === 'edit_html' ? 'edit_html with a brief (its designer)' : key);
+const isBroken = (state: AgentState, key: string) => (state.apiFailures?.[key]?.count ?? 0) >= BROKEN_AFTER;
+
+/** The free refusal for a call to a broken route, or null. */
+function brokenRefusal(run: Run, name: string, input: unknown): Out | null {
+  const key = brokenKeyOf(name, input);
+  if (!key || !isBroken(run.state, key)) return null;
+  const err = run.state.apiFailures![key]!.error;
+  const note = `${brokenLabel(key)} is broken right now (${err}); don't call it again in this message.${key === 'edit_html' ? ' edit_html with html given as is still runs.' : ''}`;
+  return textOut(false, `broken: ${key} (${err})`, { ok: false, error: 'broken', note });
+}
+
+/** Counts a failed call whose own model or API call errored; true when this call made the route broken. */
+function noteApiFailure(state: AgentState, name: string, input: unknown, out: Out): boolean {
+  const key = brokenKeyOf(name, input);
+  if (!key) return false;
+  const err = !out.ok && out.summary.startsWith('failed:') ? apiErrorOf(out.summary) : null;
+  state.apiFailures ??= {};
+  if (!err) {
+    // A call that ran (or failed for another reason) shows the route is not down: the count starts over.
+    if (out.ok) delete state.apiFailures[key];
+    return false;
+  }
+  const had = state.apiFailures[key];
+  const count = had && had.error === err ? had.count + 1 : 1;
+  state.apiFailures[key] = { error: err, count };
+  return count === BROKEN_AFTER;
+}
+
+/** The redesign routes the ladder climbs to after the narrow rung (edit_html with a brief, design). */
+const DESIGN_ROUTES: readonly KitToolName[] = ['design', 'edit_html'];
+
+/**
+ * The end note when every route left for the asked change is broken, else null. Left means: the check has not
+ * passed, something it sees has come back on two checks in a row (the narrow tools had their turn), and every
+ * redesign route this type has is broken. Writing a whole element's HTML blind is not counted as a route (revision
+ * 8b2c76e6: it blanked the closer, then rewrote its copy).
+ */
+function brokenEnd(run: Run): string | null {
+  const { state, kit } = run;
+  const v = state.lastVerdict;
+  if (!v || v.pass || !state.apiFailures) return null;
+  if (!(state.seenStreak ?? []).some((s) => s.streak >= 2)) return null;
+  const routes = DESIGN_ROUTES.filter((t) => kit.tools[t]);
+  if (!routes.length || !routes.every((t) => isBroken(state, t))) return null;
+  const broke = routes.map((t) => `${brokenLabel(t)} (${state.apiFailures![t]!.error})`).join('; ');
+  const sees = [...v.misses, ...v.unasked.map((u) => `changed without being asked: ${u}`)].map((x) => x.replace(/\.+$/, ''));
+  const made = state.lastDone?.length ? state.lastDone : v.done;
+  return [
+    `Stopped: a tool broke. ${broke} failed on its own model call every time, and every route left for this change goes through it.`,
+    made.length ? `Done so far: ${made.map((d) => d.replace(/\.+$/, '')).join('; ')}.` : 'Nothing the check counts as made yet.',
+    sees.length ? `The check still sees: ${sees.join('; ')}.` : '',
+    `Nothing more was spent once it broke (${usd(state.spentUsd)} in all). This is a system outage, not the change giving up: send the message again once it is fixed.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+const STOP_WORDS = new Set(
+  'the a an and or of on in to is are was were be been it its this that these those with for from as at by not now no nobody asked requested which who what than then there here also only just more less same into onto out over under before after while where when'.split(' '),
+);
+const missWords = (t: string) =>
+  new Set(
+    t
+      .toLowerCase()
+      .replace(/[’']/g, '')
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 2 && !STOP_WORDS.has(w))
+      .map((w) => (w.length > 4 ? w.replace(/(?:es|s)$/, '') : w)),
+  );
+
+/**
+ * Whether two check items name the same thing. The check words each item fresh every time ("the date line turned
+ * green" / "the 'THURSDAY, DECEMBER 10' date is now green"), so this compares content words: at least three in common
+ * and at least half of the shorter item's.
+ */
+export function sameMissText(a: string, b: string): boolean {
+  if (normMiss(a) === normMiss(b)) return true;
+  const A = missWords(a);
+  const B = missWords(b);
+  let common = 0;
+  for (const w of A) if (B.has(w)) common += 1;
+  return common >= 3 && common / Math.min(A.size, B.size) >= 0.5;
+}
+
+/** A type with neither edit_html nor design: there any successful change starts a same-miss streak over. */
+const designsOf = (kit: RevisionKit) => DESIGN_ROUTES.some((t) => kit.tools[t]);
+
+/** Counts, for each thing the check sees, how many checks in a row saw it (an edit_html or design in between starts it over). */
+function noteStreaks(run: Run, v: Verdict): void {
+  const { state } = run;
+  const fresh = state.designedSinceCheck || (!designsOf(run.kit) && state.routesSinceCheck.length > 0);
+  const prev = state.seenStreak ?? [];
+  const items = v.pass ? [] : [...v.misses, ...v.unasked];
+  state.seenStreak = items.map((text) => {
+    const p = fresh ? undefined : prev.find((x) => sameMissText(x.text, text));
+    return { text, streak: p ? p.streak + 1 : 1 };
+  });
+  state.designedSinceCheck = false;
+}
+
+/** The free refusal for a render after the same miss three checks in a row with no edit_html or design since, or null. */
+function sameMissRefusal(run: Run): Out | null {
+  const { state } = run;
+  if (!state.changed || state.designedSinceCheck) return null;
+  if (!designsOf(run.kit) && state.routesSinceCheck.length > 0) return null;
+  const stuck = (state.seenStreak ?? []).find((s) => s.streak >= SAME_MISS_RENDERS);
+  if (!stuck) return null;
+  const note = `Render refused: change something first: the last three checks saw the same thing (${stuck.text.replace(/\.+$/, '')}). Rendering again now pays for the same check. Change that element with edit_html (or design) first, putting back anything nobody asked for, then render.`;
+  return textOut(false, 'refused: the last three checks saw the same thing', { ok: false, error: 'same_miss', note });
 }
 
 /** Tokens one image can come to: the API scales an image to about 1.15 megapixels, at (width x height) / 750 tokens. */
@@ -816,6 +1000,7 @@ function afterCheck(run: Run, checked: Verdict): { text: string; stop?: Stop } {
   if (v.pass) state.lastDone = [...v.done];
   const open = state.lastVerdict?.misses ?? [];
   state.lastVerdict = v;
+  noteStreaks(run, v);
   state.attempts += 1;
   state.lastAttemptUsd = round6(state.spentUsd - state.attemptStartUsd);
   state.attemptStartUsd = state.spentUsd;
@@ -1048,6 +1233,8 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   const { state, kit, deps } = run;
   const impl = kit.tools[name] as { estimateUsd(a: unknown, p: LoadedPost): number; run(ctx: KitCtx, a: unknown): Promise<ToolResult> } | undefined;
   if (!impl) return textOut(false, 'not for this type', { ok: false, error: 'not_for_this_type', note: `${run.label} has no ${name} tool.` });
+  const broken = brokenRefusal(run, name, args);
+  if (broken) return broken;
   const unasked = await structureRefusal(run, name, args);
   if (unasked) return unasked;
   const handEdited = handEditedRefusal(run, name, args);
@@ -1134,6 +1321,7 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   state.changed = true;
   state.renderedAfterChange = false;
   state.typeChecksAfterChange = false;
+  if (name === 'design' || name === 'edit_html') state.designedSinceCheck = true;
   state.pendingTouched.push(...res.touched);
   state.routesSinceCheck.push(routeOf(name, args));
   state.follows.push(...(res.follows ?? []));
@@ -1425,9 +1613,22 @@ async function loop(run: Run): Promise<void> {
       if (!state.changed || state.renderedAfterChange) return fail(run, `${why}${state.changed ? ' What was changed so far is on the post; Undo puts it back.' : ' Nothing was changed.'}`);
       return fail(run, `${why}${await putBack(run)}`);
     }
-    run.ctx.meter.spend(priceAgentCall(res.usage));
+    const turnUsd = priceAgentCall(res.usage);
+    run.ctx.meter.spend(turnUsd);
     run.messages.push({ role: 'assistant', content: toParams(res.content) });
     const uses = res.content.filter((b): b is Extract<AgentBlock, { type: 'tool_use' }> => b.type === 'tool_use');
+    state.turns = (state.turns ?? 0) + 1;
+    // Where the money goes, per turn: the turn's price and tokens, how big the conversation it carried was.
+    deps.log?.('revision_agent_turn', {
+      id: run.row.id,
+      turn: state.turns,
+      usd: round6(turnUsd),
+      ...tokensOf(res.usage),
+      messages: run.messages.length - 1,
+      images: imageCountOf(run.messages),
+      tools: uses.map((u) => u.name),
+      spentUsd: round6(state.spentUsd),
+    });
 
     if (!uses.length) {
       // A text-only turn still spends: past the overrun line the message pauses for the person's OK, like a tool turn.
@@ -1444,7 +1645,7 @@ async function loop(run: Run): Promise<void> {
     let stop: Stop | null = state.spentUsd > run.allowanceUsd + OVERRUN_USD ? { kind: 'overrun' } : null;
     for (const u of uses) {
       if (stop) {
-        const why = stop.kind === 'report' ? 'the message was reported' : 'the message paused for the person\'s OK; call it again after';
+        const why = stop.kind === 'report' ? 'the message was reported' : stop.kind === 'broken' || stop.kind === 'fatal' ? 'the message stopped' : 'the message paused for the person\'s OK; call it again after';
         results.push({ type: 'tool_result', tool_use_id: u.id, content: `Not run: ${why}.`, is_error: true });
         continue;
       }
@@ -1461,7 +1662,10 @@ async function loop(run: Run): Promise<void> {
       }
       await logToolCall(deps.q, { messageId: run.row.id, seq, tool: u.name, args: u.input ?? {}, ok: out.ok, summary: out.summary, spendUsd: round6(state.spentUsd - before) });
       results.push({ type: 'tool_result', tool_use_id: u.id, content: out.content, ...(out.ok ? {} : { is_error: true }) });
+      if (noteApiFailure(state, u.name, u.input, out)) deps.log?.('revision_agent_tool_broken', { id: run.row.id, tool: u.name, error: state.apiFailures?.[brokenKeyOf(u.name, u.input) ?? '']?.error });
+      const ended = out.stop ? null : brokenEnd(run);
       if (out.stop) stop = out.stop;
+      else if (ended) stop = { kind: 'broken', note: ended };
       else if (state.spentUsd > run.allowanceUsd + OVERRUN_USD) stop = { kind: 'overrun' };
     }
     run.messages.push({ role: 'user', content: results });
@@ -1481,6 +1685,13 @@ async function loop(run: Run): Promise<void> {
       }
       case 'fatal':
         return fail(run, `${stop.note}${state.changed && !stop.keep ? await putBack(run) : ''}`);
+      case 'broken': {
+        // As when the editor can't be reached (A4): rendered and checked work stays (Undo puts it back); a change not
+        // rendered yet is put back, so the post is never left half-made.
+        deps.log?.('revision_agent_broken_stop', { id: run.row.id, spentUsd: state.spentUsd, toolCalls: state.toolCalls, broken: state.apiFailures });
+        const keep = !state.changed || state.renderedAfterChange;
+        return fail(run, `${stop.note}${keep ? (state.changed ? ' What was changed so far is on the post; Undo puts it back.' : '') : ` A change after the last check was not rendered yet, so nothing is kept.${await putBack(run)}`}`);
+      }
     }
   }
 }
