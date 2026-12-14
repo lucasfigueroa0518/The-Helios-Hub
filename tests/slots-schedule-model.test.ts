@@ -212,3 +212,9 @@ test('the sandbox board: an LFD confirm takes routine Carousels off; a hand-set 
   const undo = { id: 2, before: after, after: before, entries: [E('Last Few Days'), E('Carousels')], clear: null };
   assert.deepEqual(kinds(scheduleDays(out, undo, clock)[2]!), ['carousels@570']);
 });
+
+test('the Schedules dropdown lists every content type (each vertical has an entry)', async () => {
+  const { RUN_HOUR_LABEL } = await import('@/lib/social-hub/slots/times');
+  const listed = new Set(SCHEDULE_ENTRIES.map((e) => e.vertical));
+  assert.deepEqual(Object.keys(RUN_HOUR_LABEL).filter((v) => !listed.has(v as never)), []);
+});
