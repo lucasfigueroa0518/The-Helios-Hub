@@ -125,9 +125,10 @@ async function storyVideo(deps: RenderStageDeps, built: Frame, reviewed: Frame):
 /**
  * A story frame's MP4 from its layers and its stored band clip (`data.video`). Shared by the build (above) and a
  * revision of one frame (lib/revisions/descriptions/stories-live.ts), so a fixed frame keeps its clip. Throws when
- * the frame has no clip, the renderer cannot draw layers, or the MP4 is over Instagram's 100 MB.
+ * the frame has no clip, the renderer cannot draw layers, or the MP4 is over Instagram's 100 MB. `over` replaces the
+ * frame's top layer (a hand-edited frame's HTML, drawn transparent); the clip still plays under it.
  */
-export async function composeStoryFrameVideo(deps: Pick<RenderStageDeps, 'renderer' | 'storage'>, frame: Frame): Promise<Buffer> {
+export async function composeStoryFrameVideo(deps: Pick<RenderStageDeps, 'renderer' | 'storage'>, frame: Frame, over?: Buffer): Promise<Buffer> {
   const d = frame.data;
   if (d.role !== 'story' || !d.video) throw new Error('the frame has no clip');
   if (!deps.renderer.layers) throw new Error('the renderer cannot draw video layers');
@@ -142,7 +143,7 @@ export async function composeStoryFrameVideo(deps: Pick<RenderStageDeps, 'render
     const file = (name: string, b: Buffer) => { const f = p.join(dir, name); fs.writeFileSync(f, b); return f; };
     const band = file('band.mp4', await deps.storage.download(video.path));
     const out = p.join(dir, 'frame.mp4');
-    await composeFrameVideo({ under: file('under.png', l.under), matte: file('matte.png', l.matte), over: file('over.png', l.over) }, band, l.box, { w: 1080, h: 1920 }, video.seconds, out);
+    await composeFrameVideo({ under: file('under.png', l.under), matte: file('matte.png', l.matte), over: file('over.png', over ?? l.over) }, band, l.box, { w: 1080, h: 1920 }, video.seconds, out);
     const mp4 = fs.readFileSync(out);
     if (mp4.length > MAX_MP4_BYTES) throw new Error(`MP4 is ${mp4.length} bytes, over Instagram's 100 MB`);
     return mp4;

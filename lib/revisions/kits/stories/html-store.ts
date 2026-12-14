@@ -1,0 +1,129 @@
+/**
+ * The HTML store the Morning Download and Real or AI? kits share (edit_html, HtmlStore in kit.ts).
+ *
+ * A frame's HTML is the markup the Stories renderer draws it with (render.ts frameHtml), its photos as placeholders
+ * ({{photo}} for Morning Download, {{image}} for Real or AI?'s round image, {{logo}}, {{peek_<i>}}). A hand edit is
+ * stored on the frame's copy (`html`, `handEdited: true`), so Undo, which writes the whole recipe back, takes it away.
+ * The frame is then drawn from that HTML, opaque, in place of its template (common.ts redrawStills); a band-clip
+ * frame's HTML is the layer over its clip. The placeholders are swapped for the frame's current photo at draw time, so
+ * a swapped image reaches the edited frame and Real or AI?'s image stays the one its provenance vouches for.
+ */
+import type { HtmlStore, KitCtx, LoadedPost, ToolResult } from '../../kit';
+import { failed } from '../../toolbox';
+import { frameHtml, LAYER_CSS, storyPage, storyPhotoUrl } from '@/lib/stories/render/render';
+import type { FrameData } from '@/lib/stories/render/types';
+
+import { asFrame, clone, handEditedHtml, readRecipe, sentReason, setIdOf, WRITABLE, writeRecipe, type FrameRec, type SetRecipe } from './recipe';
+
+/** The main photo's placeholder: Morning Download's story photo, or Real or AI?'s round image. */
+export type MainPlaceholder = '{{photo}}' | '{{image}}';
+const MAIN = ['{{photo}}', '{{image}}'] as const;
+const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+/** The media a frame's markup shows: its photo, a paid/free logo, an opener's peek cards, each with its placeholder. */
+function mediaOf(d: FrameData, main: MainPlaceholder): Array<{ ph: string; src: string }> {
+  const x = d as { photo?: { src: string }; logo?: { src: string }; peek?: Array<{ src: string } | null> };
+  const out: Array<{ ph: string; src: string }> = [];
+  if (x.photo?.src) out.push({ ph: main, src: x.photo.src });
+  if (x.logo?.src) out.push({ ph: '{{logo}}', src: x.logo.src });
+  (x.peek ?? []).forEach((p, i) => { if (p?.src) out.push({ ph: `{{peek_${i}}}`, src: p.src }); });
+  return out;
+}
+
+/** What React writes into an attribute for this text. */
+const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
+
+/** Markup with each photo's URL turned back into its placeholder. */
+function withPlaceholders(markup: string, d: FrameData, main: MainPlaceholder): { html: string; placeholders: string[] } {
+  let html = markup;
+  const placeholders: string[] = [];
+  for (const m of mediaOf(d, main)) {
+    const url = storyPhotoUrl(m.src);
+    const next = html.split(attr(url)).join(m.ph).split(url).join(m.ph);
+    if (next !== html) placeholders.push(m.ph);
+    html = next;
+  }
+  return { html, placeholders };
+}
+
+/** Stored HTML with the placeholders swapped for the frame's current media (the main photo hidden when `hidePhoto`). */
+function withMedia(html: string, d: FrameData, hidePhoto: boolean): string {
+  let out = html;
+  for (const m of mediaOf(d, '{{photo}}')) {
+    const url = hidePhoto && m.ph === '{{photo}}' ? NOTHING : attr(storyPhotoUrl(m.src));
+    out = out.split(m.ph).join(url);
+    if (m.ph === '{{photo}}') out = out.split('{{image}}').join(url);
+  }
+  return out;
+}
+
+/**
+ * The page a hand-edited frame is drawn from: the stored HTML with its media in, inside the Stories page. `over`: the
+ * frame as the top layer of a band-clip video (backdrop and photo hidden, transparent page, the way the renderer
+ * draws a clip frame's own over layer), so the clip shows through. Null when the frame isn't hand-edited.
+ */
+export async function handEditedPage(f: FrameRec, opts: { over?: boolean } = {}): Promise<string | null> {
+  const html = handEditedHtml(f.copy);
+  if (!html) return null;
+  const body = withMedia(html, f.copy, Boolean(opts.over));
+  const page = await storyPage(opts.over ? body.replace('class="st-host"', 'class="st-host" data-layer="over"') : body);
+  return opts.over ? page.replace('</style></head>', `${LAYER_CSS}\n</style></head>`) : page;
+}
+
+/** What the designer is told about a Stories frame's HTML (the kit's guide covers the look). */
+export const STORIES_HTML_DESIGN_SYSTEM = [
+  'The element is one Instagram Story frame, 1080 by 1920 px, as a div.st-host holding the frame. The Stories CSS (stories.css, the .st-* classes) and the fonts are already on the page: Pragmatica Extended for headlines, Roboto for body text. Keep the root div.st-host and its size.',
+  'Keep text out of the top 250 px and the bottom 340 px (Instagram\'s own controls). Palette: black, white, orange and green only. Never cover the subject of a photo with text.',
+  'Media are placeholders ({{photo}}, {{image}}, {{logo}}, {{peek_<n>}}): put each in an img src and keep every one of them. Never write a URL.',
+].join(' ');
+
+type Opts = {
+  /** The main photo's placeholder for this type. */
+  main: MainPlaceholder;
+  /** HtmlStore.elementOf, built on the kit's adapter (adapterElementOf). */
+  elementOf: HtmlStore['elementOf'];
+};
+
+const recipeOf = (ctx: KitCtx): Promise<SetRecipe | null> => readRecipe(ctx.q, setIdOf(ctx.refs));
+
+/** HtmlStore.save for every Stories-family kit: the HTML goes on the frame's copy, guarded like any write (in review, not sent, set unchanged). */
+export async function saveHandEdit(ctx: KitCtx, element: string, html: string): Promise<ToolResult> {
+  const r = await recipeOf(ctx);
+  if (!r) return failed('this Story set could not be found');
+  if (!WRITABLE.includes(r.set.status)) return failed(`this set is ${r.set.status}; it must be in review before it can change`);
+  const f = r.frames.find((x) => x.id === element);
+  if (!f) return failed(`no frame ${element}`);
+  const sent = sentReason(f);
+  if (sent) return failed(`${sent[0]!.toUpperCase()}${sent.slice(1)}`);
+  const next = clone(r);
+  const i = next.frames.findIndex((x) => x.id === element);
+  next.frames[i] = { ...f, copy: { ...f.copy, html, handEdited: true } as unknown as FrameData };
+  if (!(await writeRecipe(ctx.q, r, next))) return failed('the set changed or left review while this ran, so the HTML was not saved');
+  return { ok: true, summary: `Frame ${f.seq} is now drawn from its own HTML.`, touched: [{ element, what: 'look' }], spentUsd: 0 };
+}
+
+/** HtmlStore.handEdited, stillOpen and elements for every Stories-family kit. */
+export const handEditedIds = (post: LoadedPost): Set<string> => new Set((post.recipe as SetRecipe).frames.filter((f) => handEditedHtml(f.copy)).map((f) => f.id));
+export const frameIds = (post: LoadedPost): string[] => (post.recipe as SetRecipe).frames.map((f) => f.id);
+/** Only clearing the edit (back to the template) and the clip under the frame stay open: the words, crop and credit are in the HTML now. */
+export const htmlStillOpen = (path: string, value: unknown): boolean => (/^frames\/\d+\/html$/.test(path) ? value === null || value === '' : /(^|\/)video(\/|$)/.test(path));
+
+export function storiesHtmlStore(opts: Opts): HtmlStore {
+  return {
+    elements: frameIds,
+    elementOf: opts.elementOf,
+    async htmlOf(ctx, element) {
+      const r = (await recipeOf(ctx)) ?? (ctx.post.recipe as SetRecipe);
+      const f = r.frames.find((x) => x.id === element);
+      if (!f) throw new Error(`no frame ${element}`);
+      const stored = handEditedHtml(f.copy);
+      const media = mediaOf(f.copy, opts.main);
+      if (stored) return { html: stored, placeholders: media.map((m) => m.ph).filter((p) => stored.includes(p)), language: 'html' };
+      const got = withPlaceholders(await frameHtml(asFrame(r, f)), f.copy, opts.main);
+      return { html: got.html, placeholders: got.placeholders, language: 'html' };
+    },
+    save: saveHandEdit,
+    handEdited: handEditedIds,
+    stillOpen: htmlStillOpen,
+  };
+}

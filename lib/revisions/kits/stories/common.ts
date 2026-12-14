@@ -5,6 +5,7 @@
  */
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
+import { toStoryJpeg } from '@/lib/stories/render/render';
 import { MAX_JPEG_BYTES, type FrameData } from '@/lib/stories/render/types';
 import { frameObjectPath } from '@/lib/stories/storage';
 
@@ -12,6 +13,7 @@ import type { FieldKind, KitCtx, RenderOut, Snapshot, Target, Touched } from '..
 import { failed, notFound, staleNote, type Engines, type TypeAdapter } from '../../toolbox';
 
 import type { StoriesKitDeps } from './deps';
+import { handEditedPage } from './html-store';
 import {
   asFrame,
   clone,
@@ -19,6 +21,7 @@ import {
   filesOf,
   frameOf,
   getIn,
+  handEditedHtml,
   overlayOf,
   readRecipe,
   same,
@@ -130,6 +133,22 @@ export function storiesField(r: SetRecipe, path: string, lockRaw?: (keys: string
       },
     };
   }
+  if (keys[2] === 'html' && keys.length === 3) {
+    // A hand edit's HTML (edit_html writes it). Clearing it (null) goes back to the template; new HTML goes through edit_html.
+    return {
+      path: p, kind: 'text', element: el, what: 'look', ...(sent ? { locked: sent } : {}),
+      get: (rr) => handEditedHtml(rr.frames.find((x) => x.id === f.id)!.copy) ?? '',
+      apply: (rr, value) => {
+        const cur = rr.frames.find((x) => x.id === f.id)!;
+        if (value !== null && String(value ?? '').trim()) return 'a frame\'s own HTML is changed with edit_html';
+        const copy = { ...cur.copy } as Record<string, unknown>;
+        delete copy.html;
+        delete copy.handEdited;
+        rr.frames[rr.frames.indexOf(cur)] = { ...cur, copy: copy as unknown as FrameData };
+        return null;
+      },
+    };
+  }
   if (keys[2] === 'overlay' && (keys.length === 3 || (keys.length === 4 && keys[3] === 'brief'))) {
     const brief = keys.length === 4;
     return {
@@ -207,6 +226,28 @@ export async function overlayPng(deps: StoriesKitDeps, d: FrameData): Promise<Bu
 }
 
 /**
+ * One frame's JPEG: from its template, or, for a hand-edited frame, from its stored HTML drawn opaque at 1080×1920
+ * (media swapped in; a custom design layer still goes on top).
+ */
+async function drawStill(deps: StoriesKitDeps, frame: ReturnType<typeof asFrame>, f: FrameRec): Promise<{ jpeg: Buffer; problems: string[] }> {
+  const page = await handEditedPage(f);
+  if (!page) return deps.renderStill(frame, await overlayPng(deps, f.copy));
+  let png = await deps.htmlToPng(page, { opaque: true });
+  const over = await overlayPng(deps, f.copy);
+  if (over) {
+    const sharp = (await import('sharp')).default;
+    png = await sharp(png).composite([{ input: over, top: 0, left: 0 }]).png().toBuffer();
+  }
+  return { jpeg: await toStoryJpeg(png), problems: [] };
+}
+
+/** A hand-edited band-clip frame's top layer: its HTML on a transparent page, the photo left out (the clip plays there). Null when not hand-edited. */
+export async function handEditedOver(deps: StoriesKitDeps, f: FrameRec): Promise<Buffer | null> {
+  const page = await handEditedPage(f, { over: true });
+  return page ? deps.htmlToPng(page) : null;
+}
+
+/**
  * Redraw these still frames (and, for a Morning Download band-clip frame, its MP4, with the clip's level when set):
  * new keys, the frame's columns updated. Throws on a frame that doesn't draw cleanly (nothing is written then).
  */
@@ -217,7 +258,7 @@ export async function redrawStills(deps: StoriesKitDeps, r: SetRecipe, ids: Read
   for (const [i, f] of next.frames.entries()) {
     if (!ids.has(f.id)) continue;
     const frame = asFrame(next, f);
-    const { jpeg, problems } = await deps.renderStill(frame, await overlayPng(deps, f.copy));
+    const { jpeg, problems } = await drawStill(deps, frame, f);
     if (problems.length) throw new Error(`frame ${f.seq} (${f.role}) did not draw cleanly: ${problems.join('; ')}`);
     if (jpeg.length > MAX_JPEG_BYTES) throw new Error(`frame ${f.seq}'s image is over Instagram's 8 MB`);
     const key = revKey(r.set.id, f, 'jpg', id);

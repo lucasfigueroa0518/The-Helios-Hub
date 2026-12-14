@@ -276,3 +276,11 @@ export function asFocus(v: unknown): { x: number; y: number } | null {
  */
 export type Overlay = { html: string; brief: string; /** AI Trivia: the span it shows (ms into the clip); whole clip when absent. */ from_ms?: number; to_ms?: number };
 export const overlayOf = (d: FrameData): Overlay | undefined => (d as { overlay?: Overlay }).overlay;
+/**
+ * A hand-edited frame (edit_html): its HTML (media as {{placeholders}}) is stored on the frame's copy with `handEdited`,
+ * and the frame is drawn from it in place of its template. Rides in the copy, so Undo (the whole recipe) gives it back.
+ */
+export const handEditedHtml = (d: FrameData): string | null => {
+  const c = d as { html?: unknown; handEdited?: unknown };
+  return c.handEdited === true && typeof c.html === 'string' && c.html.trim() ? c.html : null;
+};

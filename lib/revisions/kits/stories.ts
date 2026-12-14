@@ -17,10 +17,11 @@ import { BACKDROPS, framePhoto, type FrameData, type OpenerData, type Photo, typ
 import type { PhotoStory } from '@/lib/news-photos/candidates';
 
 import type { CheckResult, KitCtx, RevisionKit, SetAside, Target, ToolResult, Touched } from '../kit';
-import { bad, createKit, errText, failed, isResult, metered, notFor, notFound, type Change, type Metered, type TypeAdapter } from '../toolbox';
+import { adapterElementOf, bad, createKit, errText, failed, isResult, metered, notFor, notFound, withHtml, type Change, type Metered, type TypeAdapter } from '../toolbox';
 
-import { ANY, DESIGN_ESTIMATE_USD, idsToRedraw, redrawStills, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
+import { ANY, DESIGN_ESTIMATE_USD, handEditedOver, idsToRedraw, redrawStills, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
 import type { MdIdea, MdSource, StoriesKitDeps } from './stories/deps';
+import { STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
 import { liveStoriesKitDeps } from './stories/live';
 import {
   asBool,
@@ -708,7 +709,8 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
       const { next, images } = await redrawStills(deps, work, ids, {
         video: async (f) => {
           if (f.copy.role !== 'story' || !f.copy.video) return null;
-          const mp4 = await deps.composeStoryVideo({ series: work.set.series, style: work.set.style, backdrop: f.backdrop, index: f.seq, total: work.frames.length, data: f.copy });
+          const over = await handEditedOver(deps, f);
+          const mp4 = await deps.composeStoryVideo({ series: work.set.series, style: work.set.style, backdrop: f.backdrop, index: f.seq, total: work.frames.length, data: f.copy }, over ?? undefined);
           const db = (f.copy.video as { volume_db?: number }).volume_db;
           if (typeof db !== 'number' || db === 0) return mp4;
           return deps.ffmpeg((x) => ['-y', '-v', 'error', '-i', x.in!, '-c:v', 'copy', '-af', `volume=${db}dB`, '-c:a', 'aac', '-b:a', '192k', x['out.mp4']!], { in: mp4 }, 'out.mp4');
@@ -718,7 +720,8 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
       return { files: next.frames.flatMap((f) => [f.storage_path, f.poster_path]).filter((p): p is string => Boolean(p)), images: await signAll(deps, images) };
     },
   };
-  return createKit(adapter);
+  // A frame's HTML is editable (edit_html); a hand-edited band-clip frame's HTML is the layer over its clip (render).
+  return withHtml(createKit(adapter), storiesHtmlStore({ main: '{{photo}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
 }
 
 export const storiesKit: RevisionKit = createStoriesKit(liveStoriesKitDeps);

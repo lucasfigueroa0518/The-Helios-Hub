@@ -69,25 +69,36 @@ function withUrls(frame: Frame): Frame {
   return { ...frame, data: { ...d, photo: fix(d.photo) } } as Frame;
 }
 
-export async function framesHtml(frames: Frame[]): Promise<string> {
+/** One frame's markup (not its page): the same React template and emoji pass the renderer uses, with local photos as URLs on the private origin. */
+async function frameInner(f: Frame): Promise<string> {
   const React = await import('react');
   (globalThis as { React?: unknown }).React = React;
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { StoryFrame } = await import('./StoryFrame');
   const { HomemadeFrame } = await import('./HomemadeFrame');
+  const markup = f.style === 'homemade'
+    ? appleEmoji(renderToStaticMarkup(React.createElement(HomemadeFrame, { frame: withUrls(f) })), ORIGIN)
+    : f.series === 'real_or_ai'
+      ? appleEmoji(renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` })), ORIGIN)
+      : renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` }));
+  return markup;
+}
+
+const hostDiv = (inner: string, n: number) => `<div class="st-host" data-frame="${n}" style="width:${FRAME_W}px;height:${FRAME_H}px">${inner}</div>`;
+
+/** One frame as the renderer draws it, without the page around it (its CSS and fonts): what edit_html shows and edits. */
+export async function frameHtml(frame: Frame): Promise<string> {
+  // React hoists a preload link for every image; edited as plain markup it needs none (and edit_html refuses links).
+  return hostDiv((await frameInner(frame)).replace(/<link rel="preload"[^>]*>/g, ''), 1);
+}
+
+/** The URL the renderer loads a frame's photo from (a repo path becomes one on the private origin). */
+export const storyPhotoUrl = photoUrl;
+
+/** The page around frame markup: the fonts, the Stories CSS and the frame hosts. */
+export async function storyPage(body: string): Promise<string> {
   const css = await fsp.readFile(path.join(process.cwd(), 'lib/stories/render/stories.css'), 'utf8');
   const homemadeCss = await fsp.readFile(path.join(process.cwd(), 'lib/stories/render/homemade.css'), 'utf8');
-  const body = frames
-    .map((f, i) => {
-      const inner =
-        f.style === 'homemade'
-          ? appleEmoji(renderToStaticMarkup(React.createElement(HomemadeFrame, { frame: withUrls(f) })), ORIGIN)
-          : f.series === 'real_or_ai'
-            ? appleEmoji(renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` })), ORIGIN)
-            : renderToStaticMarkup(React.createElement(StoryFrame, { frame: withUrls(f), logoSrc: `${ORIGIN}/__assets/helios-logo.png` }));
-      return `<div class="st-host" data-frame="${i + 1}" style="width:${FRAME_W}px;height:${FRAME_H}px">${inner}</div>`;
-    })
-    .join('\n');
   const face = (file: string, family: string, weight: number) =>
     `@font-face { font-family: '${family}'; src: url('${ORIGIN}/__assets/${file}'); font-weight: ${weight}; font-style: normal; font-display: block; }`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -99,6 +110,26 @@ html, body { margin: 0; background: #111; }
 ${css}
 ${homemadeCss}
 </style></head><body>${body}</body></html>`;
+}
+
+export async function framesHtml(frames: Frame[]): Promise<string> {
+  const body = await Promise.all(frames.map(async (f, i) => hostDiv(await frameInner(f), i + 1)));
+  return storyPage(body.join('\n'));
+}
+
+/**
+ * Answers a request to the private origin (the fonts, the logo, repo photos) from disk; false when the URL is not
+ * one of those. For a page that loads frame markup outside the renderer (a hand-edited frame drawn on its own).
+ */
+export async function serveStoryAsset(route: { request(): { url(): string }; fulfill(o: { body?: Buffer | string; contentType?: string; status?: number }): Promise<void> }): Promise<void> {
+  const url = new URL(route.request().url());
+  const file = localFile(url.pathname);
+  try {
+    if (!file) throw new Error('outside');
+    await route.fulfill({ body: await fsp.readFile(file), contentType: MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream' });
+  } catch {
+    await route.fulfill({ status: 404, body: '' });
+  }
 }
 
 function localFile(pathname: string): string | null {
@@ -295,7 +326,7 @@ export async function openRenderer(): Promise<Renderer> {
 export type VideoLayers = { under: Buffer; matte: Buffer; over: Buffer; box: { x: number; y: number; w: number; h: number } };
 
 /** Layer switches for a video frame (see layers()). Only active while a host carries data-layer. */
-const LAYER_CSS = `
+export const LAYER_CSS = `
 html, body { background: transparent !important; }
 .st-host[data-layer] { background: transparent !important; }
 .st-host[data-layer="under"] .st-frame > :not(.st-bg) { visibility: hidden !important; }

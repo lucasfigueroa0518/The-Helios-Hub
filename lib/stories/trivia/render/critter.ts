@@ -105,6 +105,9 @@ export function critterProblems(d: CritterDirection, clipS: { question: number; 
   return out;
 }
 
+/** The critter's direction inside a slide's markup (TriviaSlide.tsx): data for the page's critter module, not something drawn. */
+export const CRITTER_DATA = /<script id="tv-critter-data"[\s\S]*?<\/script>/;
+
 /**
  * The page's critter module: reads the direction (#tv-critter-data), finds its spot and its targets from
  * the slide's boxes, adds one clock tween to the main timeline, and redraws the critter on every tick.
