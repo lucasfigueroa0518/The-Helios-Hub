@@ -56,26 +56,48 @@ export const viewElementOf: HtmlStore['elementOf'] = (post, target) => {
 
 const htmlOfArgs = (v: unknown): string => (typeof v === 'string' && v.trim() ? v : '');
 
-/** A picture in HTML: an image, an inline drawing, a video or canvas, a CSS url() or a media placeholder. */
-const PICTURE = /<(?:img|svg|picture|video|canvas|object|embed)\b|url\(|\{\{[a-z_][a-z0-9_]*\}\}/i;
+/**
+ * A picture in HTML: an image, an inline drawing, a video or canvas, a CSS url(), a media placeholder, or an element
+ * that says it is one (role="img", an aria-label: an icon or logo drawn by a class).
+ */
+const PICTURE = /<(?:img|svg|picture|video|canvas|object|embed)\b|url\(|\{\{[a-z_][a-z0-9_]*\}\}|\brole\s*=\s*["']?img\b|\baria-label\s*=\s*["'][^"']*[\p{L}\p{N}]/iu;
+/** Words CSS draws itself (content: "MORNING DOWNLOAD" on a ::before or ::after). */
+const CSS_WORDS = /\bcontent\s*:\s*(["'])((?:\\.|(?!\1).)*)\1/giu;
 
 /**
- * HTML that draws nothing a reader sees: no words and no picture (a plain colour or gradient only). Saving it over an
- * element that showed something blanks the element (live 2026-12-14, revision 8b2c76e6: the closer became a white page).
+ * HTML that draws nothing a reader sees: no words (the store's own textOf, else htmlText, plus words CSS draws) and no
+ * picture (a plain colour or gradient only). Saving it over an element that showed something blanks the element
+ * (live 2026-12-14, revision 8b2c76e6: the closer became a white page).
  */
-export function showsNothing(html: string): boolean {
-  return !htmlText(html) && !PICTURE.test(html);
+export function showsNothing(html: string, textOf: (html: string) => string = htmlText): boolean {
+  if (textOf(html) || PICTURE.test(html)) return false;
+  for (const m of html.matchAll(CSS_WORDS)) if (/[\p{L}\p{N}]/u.test(m[2] ?? '')) return false;
+  return true;
+}
+
+/** The person's words ask for an element with nothing on it ("a plain orange card, no text"): a blank save is then the ask. */
+export function asksForBlank(words: string | undefined): boolean {
+  return !!words && /\b(?:blank|plain|empty|solid\s+colou?r|no\s+(?:text|words|copy|writing)|without\s+(?:any\s+)?(?:text|words|copy)|nothing\s+on\s+it|just\s+(?:a\s+|the\s+)?colou?r)\b/i.test(words);
+}
+
+/** The refusal line for a blank save, or null: the new HTML shows nothing where the old showed something, and the person didn't ask for blank. */
+export function blankProblem(next: string, current: string | null | undefined, o: { textOf?: (html: string) => string; request?: string } = {}): string | null {
+  if (asksForBlank(o.request)) return null;
+  // No current HTML: the element is drawn by its template, which shows something.
+  if (current != null && current.trim() && showsNothing(current, o.textOf)) return null;
+  return showsNothing(next, o.textOf) ? 'the new HTML shows nothing (no words and no picture where the element had them)' : null;
 }
 
 /** Why the new HTML can't be stored: designProblems, a dropped placeholder, or one the store doesn't know. */
-export function htmlProblems(next: string, cur: { html: string; placeholders: readonly string[]; language: 'html' | 'scene-module' }): string[] {
+export function htmlProblems(next: string, cur: { html: string; placeholders: readonly string[]; language: 'html' | 'scene-module' }, o: { textOf?: (html: string) => string; request?: string } = {}): string[] {
   // Links already in the current HTML stay allowed; anything new from outside is refused.
   const had = cur.html.match(/https?:\/\/[^\s"')<>]+/gi) ?? [];
   let out = designProblems(next, had);
   // A scene module is code: its own script and handlers are what it is made of, and a tag name inside one of its
   // strings loads nothing. What it may not do is reach outside its folder (moduleProblems).
   if (cur.language === 'scene-module') out = [...out.filter((p) => p !== 'it has a script' && p !== 'it has an event handler' && p !== 'it loads an outside page or file'), ...moduleProblems(next)];
-  if (cur.language === 'html' && showsNothing(next) && !showsNothing(cur.html)) out.push('the new HTML shows nothing (no words and no picture where the element had them)');
+  const blank = cur.language === 'html' ? blankProblem(next, cur.html, o) : null;
+  if (blank) out.push(blank);
   for (const p of cur.placeholders) if (!next.includes(p)) out.push(`it drops the placeholder ${p} (keep every placeholder: they are the element's media)`);
   for (const p of new Set(next.match(/\{\{[a-z_][a-z0-9_]*\}\}/gi) ?? [])) if (!cur.placeholders.includes(p)) out.push(`it uses an unknown placeholder ${p}`);
   return out;
@@ -161,7 +183,7 @@ export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSys
       }
 
       const textOf = store.textOf ?? htmlText;
-      const problems = htmlProblems(next, cur);
+      const problems = htmlProblems(next, cur, { textOf: store.textOf, request: ctx.request });
       if (problems.length) return bad(`The HTML was refused: ${problems.join('; ')}. Nothing was saved.`, m.spent);
       const saved = await store.save(ctx, element, next);
       if (!saved.ok) return withSpent(saved, m.spent);

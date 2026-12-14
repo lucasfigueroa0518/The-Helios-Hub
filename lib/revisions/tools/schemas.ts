@@ -56,13 +56,14 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
     input_schema: obj({ path: { type: 'string', description: 'A field path from read_post.' }, value: { description: 'The new value, in the field\'s kind.' } }, ['path', 'value']),
   },
   arrange: {
-    description: 'Change which elements exist and their order: add, remove, move, split, merge or duplicate a slide or scene, or choose the cover. `to` is the new position; `kind` the kind of element to add. Adding or removing an element runs only when the person asked for it.',
+    description: 'Change which elements exist and their order: add, remove, move, split, merge or duplicate a slide or scene, or choose the cover. `to` is the new position; `kind` the kind of element to add. Adding or removing an element needs `because`, an exact quote of the person asking for it; never use it to get past a check miss.',
     input_schema: obj(
       {
         op: { type: 'string', enum: ['add', 'remove', 'move', 'split', 'merge', 'duplicate', 'cover'] },
         target: TARGET,
         to: { type: 'integer', minimum: 1 },
         kind: { type: 'string' },
+        because: { type: 'string', description: 'For add, remove, split, merge and duplicate: the person\'s own words in this message that ask for it, quoted exactly.' },
       },
       ['op', 'target'],
     ),
@@ -133,8 +134,8 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
     ),
   },
   swap_item: {
-    description: 'Bring in a different story, tip, event, question or round from the type\'s pool: on a topic, from a link, or (both empty) the best one passed over. Runs only when the person asked to replace or add an item.',
-    input_schema: obj({ target: TARGET, topic: { type: 'string' }, url: { type: 'string' } }, ['target']),
+    description: 'Bring in a different story, tip, event, question or round from the type\'s pool: on a topic, from a link, or (both empty) the best one passed over. It needs `because`, an exact quote of the person asking for a new item; never use it to get past a check miss.',
+    input_schema: obj({ target: TARGET, topic: { type: 'string' }, url: { type: 'string' }, because: { type: 'string', description: 'The person\'s own words in this message that ask for a new item, quoted exactly.' } }, ['target', 'because']),
   },
   // D. Check
   fact_check: {

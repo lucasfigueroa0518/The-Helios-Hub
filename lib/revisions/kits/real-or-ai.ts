@@ -548,7 +548,10 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
     },
   };
   // A round's frame can be drawn from its own HTML; its image is the placeholder {{image}}, so the image stays the one its provenance vouches for and swap_item still swaps it.
-  return withHtml(createKit(adapter), storiesHtmlStore({ main: '{{image}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\nThe round's image is {{image}}: keep it, shown as the guide says; never change what it shows.\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
+  const kit = withHtml(createKit(adapter), storiesHtmlStore({ main: '{{image}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\nThe round's image is {{image}}: keep it, shown as the guide says; never change what it shows.\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
+  // swap_item gives a round a new image of the same drawn truth: the same round, so not a structural change.
+  kit.swapKeepsStructure = true;
+  return kit;
 }
 
 export const realOrAiKit: RevisionKit = createRealOrAiKit(liveStoriesKitDeps);

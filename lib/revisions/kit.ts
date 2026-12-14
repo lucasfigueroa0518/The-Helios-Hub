@@ -61,7 +61,8 @@ export type ToolArgs = {
   view: { target?: Target; at_ms?: number };
   browse: { pool: BrowsePool; query?: string; limit?: number };
   set: { path: string; value: unknown };
-  arrange: { op: 'add' | 'remove' | 'move' | 'split' | 'merge' | 'duplicate' | 'cover'; target: Target; to?: number; kind?: string };
+  /** `because`: the person's words asking for it, quoted from this message (required to add or remove an element; agent.ts structureRefusal). */
+  arrange: { op: 'add' | 'remove' | 'move' | 'split' | 'merge' | 'duplicate' | 'cover'; target: Target; to?: number; kind?: string; because?: string };
   time: { op: 'place' | 'move' | 'remove'; what: string; at_ms: number; end_ms?: number };
   write: { target: Target; brief: string };
   find: { target: Target; query?: string; url?: string; attachment_id?: string };
@@ -71,7 +72,7 @@ export type ToolArgs = {
   design: { target: Target; brief: string };
   /** Exactly one of `html` (the new HTML as is, free) and `brief` (the designer changes it). `fresh`: redraw from the brief without the current HTML. */
   edit_html: { target: Target; html?: string; brief?: string; fresh?: boolean };
-  swap_item: { target: Target; topic?: string; url?: string };
+  swap_item: { target: Target; topic?: string; url?: string; because?: string };
   fact_check: { targets?: Target[] };
   type_checks: Record<string, never>;
   render: Record<string, never>;
@@ -144,6 +145,8 @@ export type KitCtx = {
   meter: CostMeter;
   attachments: readonly Attachment[];
   now: () => Date;
+  /** The person's words in this message (its request, and their answer to the agent's question), when the agent set it. */
+  request?: string;
 };
 
 /**
@@ -247,6 +250,11 @@ export interface RevisionKit {
   unschedule(q: Query, refs: ActionTarget): Promise<{ ok: boolean; note: string }>;
   /** What one fact check of this type really costs (the agent adds it to a step that can change a fact). Absent: FACT_CHECK_ESTIMATE_USD. */
   factCheckUsd?: number;
+  /**
+   * swap_item here only replaces what one element shows, one for one, and never which elements exist (Real or AI:
+   * a new image for the same round and truth), so the agent's structure gate skips it.
+   */
+  swapKeepsStructure?: boolean;
   /** The kit's HTML store, when its elements can be edited as HTML (edit_html, and the hand-edited refusal). */
   html?: HtmlStore;
   /** A kit built on first use (lazyKit) is built once this resolves, so its estimates are real. The agent awaits it first. */

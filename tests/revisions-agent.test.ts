@@ -310,12 +310,27 @@ test('an estimate of $2.51 waits for an OK (free changes stay); OK resumes where
   });
 });
 
+test('costFirstNote: the step\'s price and a one-line cost call with that step, long strings cut', async () => {
+  const { costFirstNote } = await import('@/lib/revisions/agent');
+  const note = costFirstNote('edit_html', { target: { element: 'closer' }, brief: 'x'.repeat(200) }, 0.07);
+  assert.match(note, /about \$0\.07 for this step/);
+  const line = note.slice(note.indexOf('cost {'));
+  assert.ok(!line.includes('\n'));
+  const call = JSON.parse(line.slice('cost '.length)) as { steps: { tool: string; args: { brief: string } }[] };
+  assert.equal(call.steps[0]!.tool, 'edit_html');
+  assert.equal(call.steps[0]!.args.brief.length, 60);
+});
+
 test('a paid step before cost is refused', async () => {
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {
     const s = stub([[tu('write', { target: {}, brief: 'b' })], [tu('report', { changes: [] })]]);
     const row = await run(q, itemId, s.client);
-    assert.match(text(resultsOf(s.agentReqs[1]!)[0]!.content), /call cost/);
+    const said = text(resultsOf(s.agentReqs[1]!)[0]!.content);
+    assert.match(said, /call cost/);
+    // The step's price (write $0.50 + the $0.02 fact check) and a one-line cost call with this very step.
+    assert.match(said, /about \$0\.52 for this step/);
+    assert.ok(said.includes('cost {\\"steps\\":[{\\"tool\\":\\"write\\",\\"args\\":{\\"target\\":{},\\"brief\\":\\"b\\"}}]}'), said);
     // I1: report([]) with nothing made, no ask and nothing excused is refused (the loop tries again, never ends blocked).
     assert.match(text(resultsOf(s.agentReqs[2]!)[1]!.content), /try another route/);
     assert.notEqual(row.status, 'blocked');
@@ -718,6 +733,11 @@ test('A5: images are downscaled to JPEG; only the latest render or view keeps it
   const meta = await sharp(Buffer.from(img.data, 'base64')).metadata();
   assert.equal(Math.max(meta.width!, meta.height!), IMAGE_LONG_EDGE);
   assert.equal(await imageForApi(Buffer.alloc(4_000_000), 'image/png'), null, 'unreadable and too big is left out');
+  // Bytes sharp can't decode are left out, never sent raw under the extension's type (a 400 fails the whole request).
+  assert.equal(await imageForApi(Buffer.alloc(0), 'image/png'), null, 'an empty file');
+  assert.equal(await imageForApi(Buffer.from('<html>Not found</html>'), 'image/jpeg'), null, 'an error page saved as .jpg');
+  assert.equal(await imageForApi(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'image/png'), null, 'a PNG header with nothing after it');
+  assert.equal(await imageForApi(Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(64)]), 'image/png'), null, 'a video under a picture name');
 
   const pic = { type: 'image', source: { type: 'url', url: 'https://x.test/a.png' } };
   const res = (id: string) => ({ role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: [pic, { type: 'text', text: 'x' }] }] });
@@ -1357,7 +1377,7 @@ test('swap_item on a hand-edited element is refused with the hand-edited note', 
   f.kit.tools.swap_item = { estimateUsd: () => 0, run: async () => ((swaps += 1), { ok: true, summary: 'swapped', touched: [{ element: 'slide-0', what: 'media' as const }], spentUsd: 0 }) };
   f.kit.html = { handEdited: () => new Set(['slide-0']), elementOf: (_p: unknown, t?: { element?: string }) => t?.element ?? null, stillOpen: () => false } as never;
   await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub([[tu('swap_item', { target: { element: 'slide-0' }, brief: 'another' })], ...FINISH()]);
+    const s = stub([[tu('swap_item', { target: { element: 'slide-0' }, brief: 'another', because: 'Replace slide 1 with another story' })], ...FINISH()]);
     // The message asks for a new item, so only the hand-edited rule stands in the way.
     await runAgentMessage(deps(q, s.client), await submit(q, itemId, 'carousels', 'Replace slide 1 with another story'));
     const r = text(resultsOf(s.agentReqs[1]!)[0]!.content);
@@ -1426,6 +1446,7 @@ test('an element excused after its change passed counts as done, not as nothing 
 });
 
 // ---- Structure only when asked (live 2026-12-14, revision 8b2c76e6: a white-theme request ended with the closer deleted) ----
+// arrange add/remove and swap_item take `because`: an exact quote of the person asking for it, from this message.
 
 /** The fake kit with a working arrange and swap_item that count their runs. */
 function structKit() {
@@ -1436,67 +1457,191 @@ function structKit() {
   return { ...f, runs };
 }
 
-async function runWith(q: Query, itemId: string, client: AgentClient, instruction: string): Promise<RevisionRow> {
-  const row = await submit(q, itemId, 'stories', instruction);
+async function runWith(q: Query, itemId: string, client: AgentClient, instruction: string, parentId?: string): Promise<RevisionRow> {
+  const r = await createRequest(q, { vertical: 'stories', refs, itemId, by: 'tommy', instruction, kind: 'message', parentId: parentId ?? null });
+  const row = (await claimNextRequested(q))!;
+  assert.equal(row.id, r.id);
   await runAgentMessage(deps(q, client), row);
   return (await getRequest(q, row.id))!;
 }
 
-test('asksForStructure: add, remove, reorder or replace an element counts; a recolor, restyle or new photo does not', async () => {
-  const { asksForStructure } = await import('@/lib/revisions/agent');
-  for (const yes of ['remove the last story', 'Remove story 3', 'add a story about OpenAI', 'swap stories 2 and 3', 'replace the closer', 'drop the 4th slide', 'story 3 should be removed', 'one more story please', 'only 3 stories', 'reorder the stories', 'swap in a new round', 'use a different story for #2', 'Swap the Nvidia story for another one', 'Replace the second tip with the vector search one', 'Make this one about RAG instead', 'Make this about the Meta Paris lab instead', 'Use a different AI image in round 2', 'Swap the #3 event for the vector database hack night', 'Use a different question', 'Replace story 2 with the Meta robotics story']) {
-    assert.ok(asksForStructure(yes), yes);
-  }
-  for (const no of ['full visual refresh, white theme across the post, new image of the Anthropic CEO', 'make the backdrop white', 'the headline on slide 3 is cut off', 'cut the slide 3 headline', "replace the closer's photo", 'move the logo on story 3 up', 'swap the photo on story 3', 'give story 2 a new look']) {
-    assert.ok(!asksForStructure(no), no);
-  }
+/** Every phrasing from the 2026-12-14 review that asks for a structural change, each quoted from itself. */
+const STRUCT_ASKS = [
+  'Make it white. Remove the closer.',
+  'Looks good overall. Delete slide 4.',
+  'Great. Swap the second story for a fresher one.',
+  'Thanks!\nAdd a slide about pricing',
+  'Please make the cover pop. Also, Drop story 2',
+  'Please Remove Story 3',
+  'I want you to Swap the Nvidia story',
+  'Make it white\nRemove the closer',
+  'remove the openai story',
+  'swap the gpt-5 story',
+  'Replace the drama story with the Sam Altman one',
+  'replace the openai devday event',
+  'Story 3 should go',
+  'The last slide is redundant, kill it',
+  'The third story is a repeat, replace it',
+  'This question is boring, swap it',
+  'Give me a different trivia question',
+  "I don't like the second tip, give me another one",
+  'Cut it down to 6 slides',
+  'Make it 8 slides instead of 10',
+  'Too many slides, trim it',
+  'We have too many stories, cut one',
+  'This story is old news, use something fresher',
+  'Use the next story in the pool',
+  'Use a different topic',
+  'add a cta at the end',
+  'Remake it from the laundry robots post',
+  'Swap the Nvidia story for another one',
+];
+/** The clause of each that asks (what the agent quotes). */
+const QUOTES: Record<string, string> = {
+  'Make it white. Remove the closer.': 'Remove the closer',
+  'Looks good overall. Delete slide 4.': 'Delete slide 4',
+  'Great. Swap the second story for a fresher one.': 'swap the second story for a fresher one',
+  'Thanks!\nAdd a slide about pricing': 'Add a slide about pricing',
+  'Please make the cover pop. Also, Drop story 2': 'drop story 2',
+  'Make it white\nRemove the closer': 'remove the closer',
+};
+
+test('structureReason: every structural phrasing from the review passes when quoted, in any case, from multi-sentence messages', async () => {
+  const { structureReason } = await import('@/lib/revisions/agent');
+  for (const m of STRUCT_ASKS) assert.equal(structureReason(QUOTES[m] ?? m, m), null, m);
+  // Curly quotes, case and spacing don't matter; the quote may carry its own quote marks and end punctuation.
+  assert.equal(structureReason('“I don’t like the second tip,  give me another one.”', "I don't like the second tip, give me another one"), null);
 });
 
-test('arrange remove and add are refused on a recolor message, and the post keeps every element', async () => {
+test('structureReason: recolors, restyles and new photos are refused even when quoted; so is a quote not in the message or under two words', async () => {
+  const { structureReason } = await import('@/lib/revisions/agent');
+  const white = 'I want a full visual refresh. go with the white color theme across the post and give me a new image of the anthropic ceo';
+  for (const q of ['go with the white color theme', 'a new image of the anthropic ceo', 'give me a new image', 'full visual refresh']) assert.match(structureReason(q, white) ?? '', /does not ask to add, remove or replace/, q);
+  for (const [q, m] of [['swap the photo on story 3', 'swap the photo on story 3'], ['make the backdrop white', 'make the backdrop white'], ['Make it white', 'Make it white. Remove the closer.']]) assert.match(structureReason(q, m) ?? '', /does not ask/, q);
+  assert.match(structureReason('remove the closer', white) ?? '', /is not in the person's message/);
+  assert.match(structureReason('remove', 'remove the closer') ?? '', /under two words/);
+  assert.match(structureReason(undefined, 'remove the closer') ?? '', /because is missing/);
+});
+
+test('arrange remove and add are refused on a recolor message without a quote, and the post keeps every element', async () => {
   const f = structKit();
   await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' } })], [tu('arrange', { op: 'add', to: 2, kind: 'story', target: { element: 'slide-1' } })], ...FINISH()]);
+    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' } })], [tu('arrange', { op: 'add', to: 2, kind: 'story', target: { element: 'slide-1' }, because: 'new image of the Anthropic CEO' })], ...FINISH()]);
     const row = await runWith(q, itemId, s.client, 'full visual refresh, white theme across the post, new image of the Anthropic CEO');
     const r1 = text(resultsOf(s.agentReqs[1]!)[0]!.content);
     const r2 = text(resultsOf(s.agentReqs[2]!).at(-1)!.content);
     assert.match(r1, /not_asked/);
-    assert.match(r1, /did not ask to add, remove or replace anything/);
+    assert.match(r1, /because is missing/);
+    assert.match(r1, /Never use arrange or swap_item to get past a check miss/);
     assert.match(r2, /not_asked/);
+    assert.match(r2, /does not ask to add, remove or replace an element/);
     assert.deepEqual(f.runs.arrange, []);
     const log = await toolCallsOf(q, row.id);
     assert.ok(log.filter((c) => c.tool === 'arrange').every((c) => !c.ok));
   });
 });
 
-test('arrange runs when the message asks for it ("remove the last story"); a move never needs the ask', async () => {
+test('arrange runs with a quote of the ask ("remove the last story", or a later sentence); a move never needs one', async () => {
   const f = structKit();
   await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' } })], ...FINISH()]);
+    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' }, because: 'remove the last story' })], ...FINISH()]);
     await runWith(q, itemId, s.client, 'remove the last story');
     assert.deepEqual(f.runs.arrange, ['remove']);
   });
   const g = structKit();
   await withKits([g.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' }, because: 'Remove the closer' })], ...FINISH()]);
+    await runWith(q, itemId, s.client, 'Make it white. Remove the closer.');
+    assert.deepEqual(g.runs.arrange, ['remove']);
+  });
+  const h = structKit();
+  await withKits([h.kit], async ({ q, itemId }) => {
     const s = stub([[tu('arrange', { op: 'move', to: 1, target: { element: 'slide-1' } })], ...FINISH()]);
     await runWith(q, itemId, s.client, 'make the backdrop white');
-    assert.deepEqual(g.runs.arrange, ['move']);
+    assert.deepEqual(h.runs.arrange, ['move']);
   });
 });
 
-test('swap_item is refused unless the message asks to replace or add an item', async () => {
+test('a two-turn thread: an earlier "Remove slide 3" never opens the gate for a later recolor; an answer to the agent\'s question counts with its request', async () => {
   const f = structKit();
   await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub([[tu('swap_item', { target: { element: 'slide-1' } })], ...FINISH()]);
+    const first = await createRequest(q, { vertical: 'stories', refs, itemId, by: 'tommy', instruction: 'Remove slide 3', kind: 'message' });
+    await q(`UPDATE revisions.requests SET status = 'applied' WHERE id = $1`, [first.id]);
+    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' }, because: 'Remove slide 3' })], ...FINISH()]);
+    await runWith(q, itemId, s.client, 'Make the whole post white', first.id);
+    assert.match(text(resultsOf(s.agentReqs[1]!)[0]!.content), /is not in the person's message/);
+    assert.deepEqual(f.runs.arrange, []);
+  });
+  const g = structKit();
+  await withKits([g.kit], async ({ q, itemId }) => {
+    const asked = await createRequest(q, { vertical: 'stories', refs, itemId, by: 'tommy', instruction: 'Remove one of the stories', kind: 'message' });
+    await q(`UPDATE revisions.requests SET status = 'asking', question = 'Which story: the second or the last?' WHERE id = $1`, [asked.id]);
+    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' }, because: 'Remove one of the stories' })], ...FINISH()]);
+    await runWith(q, itemId, s.client, 'the last one', asked.id);
+    assert.deepEqual(g.runs.arrange, ['remove']);
+  });
+});
+
+test('swap_item is refused without a quote of the ask; with one it runs; a kit whose swap keeps the structure (Real or AI) is never gated', async () => {
+  const f = structKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('swap_item', { target: { element: 'slide-1' }, because: 'make every frame white' })], ...FINISH()]);
     await runWith(q, itemId, s.client, 'make every frame white');
     assert.match(text(resultsOf(s.agentReqs[1]!)[0]!.content), /not_asked/);
     assert.equal(f.runs.swap, 0);
   });
   const g = structKit();
   await withKits([g.kit], async ({ q, itemId }) => {
-    const s = stub([[tu('swap_item', { target: { element: 'slide-1' } })], ...FINISH()]);
-    await runWith(q, itemId, s.client, 'replace story 2 with something about Gemini');
+    const s = stub([[tu('swap_item', { target: { element: 'slide-1' }, because: 'This question is boring, swap it' })], ...FINISH()]);
+    await runWith(q, itemId, s.client, 'This question is boring, swap it');
     assert.equal(g.runs.swap, 1);
   });
+  for (const m of ['Replace the image in round 2, it is obviously fake', 'The round 1 picture is blurry, replace it', 'Change the image on round 2', 'Round 3 is too easy, use a harder image', "Change round 2's image, it is too obviously AI"]) {
+    const h = structKit();
+    h.kit.swapKeepsStructure = true;
+    await withKits([h.kit], async ({ q, itemId }) => {
+      const s = stub([[tu('swap_item', { target: { element: 'slide-1' } })], ...FINISH()]);
+      await runWith(q, itemId, s.client, m);
+      assert.equal(h.runs.swap, 1, m);
+    });
+  }
+});
+
+test('the live Real or AI kit marks its swap as keeping the structure', async () => {
+  const { realOrAiKit } = await import('@/lib/revisions/kits/real-or-ai');
+  assert.equal(realOrAiKit.swapKeepsStructure, true);
+});
+
+test('render with nothing changed since the last check is refused free: no render, no check', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [[tu('set', { path: 'slides/0/headline', value: 'A' })], [tu('render')], [tu('set', { path: 'nope', value: 'x' })], [tu('render')], [tu('set', { path: 'slides/0/headline', value: 'B' })], [tu('render')], [tu('type_checks')], [tu('report', { changes: [{ what: 'Slide 1 headline changed', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['set'] }] })]],
+      [miss(['Slide 1 still old']), pass()],
+    );
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal(f.calls.render, 2, 'the render after only a failed set never drew');
+    assert.equal(s.checkReqs.length, 2);
+    assert.match(text(resultsOf(s.agentReqs[4]!).at(-1)!.content), /nothing has changed since the last check/);
+  });
+});
+
+test('a check reply that cannot be read is asked once more before it counts as a miss', async () => {
+  const { runChecker, UNREADABLE_MISS } = await import('@/lib/revisions/checker');
+  const replies = ['not json at all', JSON.stringify({ done: ['x'], misses: [], unasked: [] })];
+  let calls = 0;
+  const client: AgentClient = async () => ({ content: [{ type: 'text', text: replies[Math.min(calls++, 1)]! }], stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5 } });
+  const input = { request: 'r', attachments: [], before: [], after: [], diff: [], follows: [], excused: [], notes: [] };
+  const ok = await runChecker(client, async () => null, input);
+  assert.equal(calls, 2);
+  assert.equal(ok.verdict.pass, true);
+  assert.equal(ok.usage.input_tokens, 20, 'both calls are paid for');
+  calls = 0;
+  replies[1] = 'still not json';
+  const bad = await runChecker(client, async () => null, input);
+  assert.equal(calls, 2, 'only one retry');
+  assert.deepEqual(bad.verdict.misses, [UNREADABLE_MISS]);
 });
 
 test('the widening rung never means adding or removing an element', () => {
@@ -1506,6 +1651,15 @@ test('the widening rung never means adding or removing an element', () => {
   assert.doesNotMatch(h, /swap_item/);
 });
 
+test('design that blanks an element is refused before it saves; a template-drawn element counts as showing something', async () => {
+  const { designTool } = await import('@/lib/revisions/toolbox/tools/design');
+  const { blankProblem } = await import('@/lib/revisions/toolbox/tools/edit_html');
+  assert.match(blankProblem('<div style="background:#fff"></div>', null) ?? '', /the new HTML shows nothing/);
+  assert.equal(blankProblem('<div style="background:#fff"></div>', null, { request: 'a blank white closer' }), null);
+  assert.equal(blankProblem('{"fill":"#fff"}', null), null, 'a JSON plate is no HTML: design.ts skips it, and it shows nothing only as HTML');
+  assert.equal(typeof designTool, 'function');
+});
+
 test('edit_html that blanks an element (no words, no picture where it had them) is refused at save: the new HTML shows nothing', async () => {
   const { editHtmlTool, htmlProblems } = await import('@/lib/revisions/toolbox/tools/edit_html');
   const closer = `<div style="background:#000"><img src="https://example.test/logo.png"><p>THAT'S TODAY'S DOWNLOAD</p></div>`;
@@ -1513,6 +1667,16 @@ test('edit_html that blanks an element (no words, no picture where it had them) 
   assert.ok(htmlProblems(blank, { html: closer, placeholders: [], language: 'html' }).some((p) => /the new HTML shows nothing/.test(p)));
   assert.ok(!htmlProblems('<div style="background:#fff"><img src="https://example.test/logo.png"></div>', { html: closer, placeholders: [], language: 'html' }).some((p) => /shows nothing/.test(p)), 'a picture alone still shows something');
   assert.ok(!htmlProblems(blank, { html: '<div style="background:#000"></div>', placeholders: [], language: 'html' }).some((p) => /shows nothing/.test(p)), 'an element that was already blank may stay blank');
+  const cur = { html: closer, placeholders: [], language: 'html' as const };
+  const blankOf = (next: string, o: { request?: string; textOf?: (h: string) => string } = {}) => htmlProblems(next, cur, o).some((p) => /shows nothing/.test(p));
+  // MEDIUM 6: words CSS draws, an icon by role or aria-label, and a plain card the person asked for all count as showing something.
+  assert.ok(!blankOf('<style>.t::after{content:"MORNING DOWNLOAD"}</style><div class="t"></div>'), 'CSS content words');
+  assert.ok(blankOf('<style>.t::after{content:""}</style><div class="t"></div>'), 'empty CSS content is still nothing');
+  assert.ok(!blankOf('<div role="img" class="logo-mark"></div>'), 'role="img"');
+  assert.ok(!blankOf('<div aria-label="Helios logo" class="logo-mark"></div>'), 'aria-label');
+  assert.ok(!blankOf('<div style="background:#ff6a00"></div>', { request: 'make the closer a plain orange card, no text' }), 'the person asked for a plain card');
+  assert.ok(blankOf('<div style="background:#ff6a00"></div>', { request: 'make the closer orange' }), 'a colour alone was not the ask');
+  assert.ok(!blankOf('<div data-say="hi"></div>', { textOf: (h) => (h.includes('data-say') ? 'hi' : '') }), "the store's own textOf is used");
   let saves = 0;
   const store = {
     elements: () => ['closer'],

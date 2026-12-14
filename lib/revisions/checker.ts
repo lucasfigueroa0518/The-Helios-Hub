@@ -51,9 +51,12 @@ function verdictOf(done: string[], misses: string[], unasked: string[]): Verdict
   return { done, misses, unasked, pass: misses.length === 0 && unasked.length === 0 };
 }
 
+/** The miss a reply that can't be read becomes. */
+export const UNREADABLE_MISS = 'the check could not be read';
+
 /** Reads the checker's reply; a reply that can't be read is a miss, so it never passes by accident. */
 export function parseVerdict(text: string): Verdict {
-  const unreadable = verdictOf([], ['the check could not be read'], []);
+  const unreadable = verdictOf([], [UNREADABLE_MISS], []);
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
   const body = (fenced ? fenced[1]! : text).trim();
   const from = body.indexOf('{');
@@ -126,6 +129,20 @@ async function pairBlocks(frames: FramePair[], readImage: (p: string) => Promise
   return out;
 }
 
+const isUnreadable = (v: Verdict) => v.misses.length === 1 && v.misses[0] === UNREADABLE_MISS && !v.unasked.length;
+
+/** Two calls' usage as one. */
+function addUsage(a: CompleteUsage, b: CompleteUsage): CompleteUsage {
+  const n = (x: number | null | undefined) => x ?? 0;
+  return {
+    ...a,
+    input_tokens: n(a.input_tokens) + n(b.input_tokens),
+    output_tokens: n(a.output_tokens) + n(b.output_tokens),
+    cache_read_input_tokens: n(a.cache_read_input_tokens) + n(b.cache_read_input_tokens),
+    cache_creation_input_tokens: n(a.cache_creation_input_tokens) + n(b.cache_creation_input_tokens),
+  };
+}
+
 const list = (title: string, items: string[]) => (items.length ? `${title}:\n${items.map((i) => `- ${i}`).join('\n')}` : '');
 
 export async function runChecker(
@@ -152,14 +169,20 @@ export async function runChecker(
       .join('\n\n');
 
     const content: Block[] = [{ type: 'text', text }, ...attached, ...paired, ...before, ...after];
-    const res = await client({
-      model: EDITOR_MODEL,
-      max_tokens: CHECK_MAX_TOKENS,
-      system: [{ type: 'text', text: CHECK_INSTRUCTION }],
-      messages: [{ role: 'user', content }],
-    });
-    const reply = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    return { verdict: parseVerdict(reply), usage: res.usage };
+    const ask = async () => {
+      const res = await client({
+        model: EDITOR_MODEL,
+        max_tokens: CHECK_MAX_TOKENS,
+        system: [{ type: 'text', text: CHECK_INSTRUCTION }],
+        messages: [{ role: 'user', content }],
+      });
+      return { verdict: parseVerdict(res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')), usage: res.usage };
+    };
+    const first = await ask();
+    if (!isUnreadable(first.verdict)) return first;
+    // A reply that can't be read is asked once more before it counts as a miss (cost-review 2026-12-14: 8b2c76e6's last check).
+    const again = await ask();
+    return { verdict: again.verdict, usage: addUsage(first.usage, again.usage) };
   } catch (e) {
     // The check never throws: a failed call is a miss that costs nothing we know of.
     const why = e instanceof Error ? e.message : String(e);

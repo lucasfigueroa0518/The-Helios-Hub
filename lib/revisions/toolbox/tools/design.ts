@@ -6,9 +6,10 @@
 import type { ArgsOf, ToolImpl } from '../../kit';
 import { applyPatch, changeOf, commit, guardOf, paid, working } from '../commit';
 import { DESIGN_ESTIMATE_USD, generalDesigner } from '../engines/designer';
-import { bad, clone, metered, withSpent } from '../results';
+import { bad, clone, failed, metered, withSpent } from '../results';
 import { isResult, type ToolboxOptions, type TypeAdapter } from '../types';
 import { briefOf, estimateOf, madeExtras, needsBrief, partOf } from './common';
+import { blankProblem } from './edit_html';
 
 export function designTool<R>(adapter: TypeAdapter<R>, opts: ToolboxOptions): ToolImpl<ArgsOf<'design'>> {
   const own = adapter.engines?.designer;
@@ -26,6 +27,15 @@ export function designTool<R>(adapter: TypeAdapter<R>, opts: ToolboxOptions): To
       const m = metered(ctx.meter);
       const made = await paid(m, 'the designer', () => engine(ctx, { recipe: clone(r), target: part.target, brief, fields: part.fields }, m));
       if (isResult(made)) return withSpent(made, m.spent);
+      // A designed part that replaces the element and shows nothing blanks it, the same rule as edit_html. Only HTML
+      // (a scene module or a JSON plate is not checked), and never an overlay: the Stories types' design layer sits
+      // on top of the frame's own template, so a thin rule alone still shows the whole frame.
+      for (const p of made.patch) {
+        if (typeof p.value !== 'string' || !p.value.trim().startsWith('<') || /(?:^|\/)overlay(?:\/|$)/.test(p.path)) continue;
+        const now = part.fields.find((f) => f.path === p.path)?.get(r);
+        const blank = blankProblem(p.value, typeof now === 'string' ? now : null, { request: ctx.request });
+        if (blank) return failed(`The design was refused: ${blank}. Nothing was saved.`, m.spent);
+      }
       const applied = await applyPatch(adapter, ctx, r, made.patch, 'designer');
       if (isResult(applied)) return withSpent(applied, m.spent);
       const x = madeExtras(made);

@@ -67,6 +67,12 @@ const ownOf = (r: SetRecipe, q?: { cellId: string; n?: number }): TriviaOwn => {
   return { keys: [...new Set([...keys, ...swapKeys(r)])], cellId: (q ?? cur)?.cellId ?? null };
 };
 
+/**
+ * A swap candidate's own key only: the set's current question (and any it swapped away) stays in the earlier list,
+ * because the person asked for a different question, so a candidate with the same fact is still caught.
+ */
+const swapOwnOf = (q: { cellId: string; n?: number }): TriviaOwn => ({ keys: [poolKeyOf(q)], cellId: q.cellId });
+
 /** Write the question's shared copy to both frames and the payload's copy of the question. Keeps each frame's own role and overlay. */
 function putShared(r: SetRecipe, edit: (c: TriviaCopy) => string | null): string | null {
   const base = copyOf(r);
@@ -354,7 +360,7 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
         let picked: TriviaPoolPayload | null = null;
         const tried: string[] = [];
         for (const p of list.slice(0, TRIVIA_SWAP_TRIES)) {
-          const fc = await deps.triviaCheck(ctx.q, { setId: r.set.id, text: textOf({ ...p.q, critter: undefined } as TriviaCopy, p.q.sources), own: ownOf(r, p.q) }, m);
+          const fc = await deps.triviaCheck(ctx.q, { setId: r.set.id, text: textOf({ ...p.q, critter: undefined } as TriviaCopy, p.q.sources), own: swapOwnOf(p.q) }, m);
           m.check();
           if (fc.verdict === 'pass') {
             picked = p;

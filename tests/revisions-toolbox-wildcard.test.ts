@@ -205,7 +205,8 @@ function fakeCreate() {
   const reqs: Anthropic.MessageCreateParamsNonStreaming[] = [];
   const create: MessagesCreate = async (p) => {
     reqs.push(copy(p));
-    const tool = (p.tool_choice as { name?: string } | undefined)?.name;
+    // Calls name their one tool in `tools` (tool_choice is auto on Claude 5 models), so answer with that tool.
+    const tool = (p.tool_choice as { name?: string } | undefined)?.name ?? (p.tools?.length === 1 ? (p.tools[0] as { name?: string }).name : undefined);
     const user = JSON.stringify(p.messages);
     let input: unknown = {};
     if (tool === 'submit_patch') {
@@ -498,14 +499,15 @@ test('agent: every tool on the Wildcard kit in one message; snapshot first, repo
         tu('write', { target: { element: 'slide-s2' }, brief: 'tighter' }),
         tu('find', { target: { element: 'slide-s3' }, query: 'crane' }),
         tu('design', { target: { element: 'slide-s2' }, brief: 'one big number' }),
-        tu('swap_item', { target: { element: 'slide-s1' } }),
+        // swap_item brings in a new item: it quotes the person asking for it (agent.ts structureRefusal).
+        tu('swap_item', { target: { element: 'slide-s1' }, because: 'swap slide 1 for a new one' }),
       ],
       [tu('arrange', { op: 'move', target: { element: 'slide-s3' }, to: 1 }), tu('generate', { target: { element: 'slide-s1' }, kind: 'image', brief: 'x' })],
       [tu('report', { changes: [{ what: 'too early', errorCategory: 'other', stageTag: 'remake', tools: ['set'] }] })],
       [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Reworked the slides', errorCategory: 'wording_style', stageTag: 'remake', tools: ['set', 'find', 'design', 'swap_item', 'arrange'] }] })],
     ]);
-    const row = await message(q, itemId, s.client, 'Punch it up and give slide 3 a photo');
+    const row = await message(q, itemId, s.client, 'Punch it up, give slide 3 a photo and swap slide 1 for a new one');
     assert.equal(row.status, 'applied', row.note ?? '');
     assert.deepEqual((row.snapshot as Snapshot).recipe, before.recipe, 'the snapshot is the post before the first change');
 
@@ -541,7 +543,7 @@ test('agent: a paid step over the money line waits for the OK (free changes stay
   await withKit(w.kit, async ({ q, itemId }) => {
     const s = script([
       [tu('set', { path: 'slides/s3/body', value: 'Hands are next.' })],
-      [tu('cost', { steps: [{ tool: 'swap_item', args: { topic: 'laundry' } }] }), tu('swap_item', { topic: 'laundry' })],
+      [tu('cost', { steps: [{ tool: 'swap_item', args: { topic: 'laundry' } }] }), tu('swap_item', { topic: 'laundry', because: 'Remake it from the laundry robots post' })],
     ]);
     const first = await message(q, itemId, s.client, 'Remake it from the laundry robots post');
     assert.equal(first.status, 'waiting_ok', first.note ?? '');
@@ -553,7 +555,7 @@ test('agent: a paid step over the money line waits for the OK (free changes stay
 
     assert.ok((await okMessage(engineDeps(q), itemId, first.id, 'tommy')).ok);
     const s2 = script([
-      [tu('swap_item', { topic: 'laundry' })],
+      [tu('swap_item', { topic: 'laundry', because: 'Remake it from the laundry robots post' })],
       [tu('set', { path: 'slides/n1/body', value: 'It is WRONG about this.' })],
       [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Remade from the laundry robots post', errorCategory: 'other', stageTag: 'remake', tools: ['swap_item'] }] })],

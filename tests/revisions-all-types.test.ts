@@ -139,7 +139,9 @@ async function okAndResume(env: Env, client: AgentClient, id: string): Promise<R
 }
 
 const CATEGORY: Record<string, string> = { wording: 'wording_style', visual: 'photo_wrong', remake: 'other' };
-const call = (c: Call) => [tu(c.tool, c.input)];
+/** A step that adds, removes or swaps in an element: it quotes the person asking for it (agent.ts structureRefusal). */
+const structural = (c: Call) => c.tool === 'swap_item' || (c.tool === 'arrange' && ['add', 'remove', 'split', 'merge', 'duplicate'].includes(String((c.input as { op?: unknown }).op)));
+const call = (c: Call, words?: string) => [tu(c.tool, words && structural(c) ? { ...(c.input as object), because: words } : c.input)];
 const reportOf = (n: Note, category: string) => tu('report', { changes: [{ what: n.instruction, errorCategory: category, stageTag: n.stageTag, tools: [...new Set(n.calls.map((c) => c.tool))] }] });
 const finish = (n: Note, category: string): AgentBlock[][] => [[tu('render')], [tu('type_checks')], [reportOf(n, category)]];
 
@@ -149,11 +151,11 @@ const finish = (n: Note, category: string): AgentBlock[][] => [[tu('render')], [
  */
 async function runNote(env: Env, n: Note, category: string): Promise<{ row: RevisionRow; paused: boolean }> {
   const steps = n.calls.map((c) => ({ tool: c.tool, args: c.input }));
-  const first = scripted([[tu('read_post')], [tu('cost', { steps })], ...n.calls.map(call), ...finish(n, category)]);
+  const first = scripted([[tu('read_post')], [tu('cost', { steps })], ...n.calls.map((c) => call(c, n.instruction)), ...finish(n, category)]);
   let row = await send(env, first.client, n.instruction);
   if (row.status !== 'waiting_ok') return { row, paused: false };
   const done = (await toolCallsOf(env.q, row.id)).filter((c) => c.ok && c.tool !== 'read_post' && c.tool !== 'cost').length;
-  const second = scripted([...n.calls.slice(done).map(call), ...finish(n, category)]);
+  const second = scripted([...n.calls.slice(done).map((c) => call(c, n.instruction)), ...finish(n, category)]);
   row = await okAndResume(env, second.client, row.id);
   return { row, paused: true };
 }
@@ -475,15 +477,16 @@ for (const [vertical, loader] of Object.entries(TYPES) as [Vertical, () => Promi
         assert.ok(est > 0, `${h.paid.tool} is a paid step (estimate ${est})`);
         const seed = Math.max(0, Math.round((okLineFor(vertical) - est / 2) * 1e6) / 1e6);
         const steps = [{ tool: h.paid.tool, args: h.paid.input }];
-        const first = scripted([[tu('read_post')], [tu('cost', { steps })], call(h.paid)]);
-        const waiting = await send(env, first.client, 'A paid change', { spendUsd: seed });
+        const words = structural(h.paid) ? 'A paid change: replace it with a new one' : 'A paid change';
+        const first = scripted([[tu('read_post')], [tu('cost', { steps })], call(h.paid, words)]);
+        const waiting = await send(env, first.client, words, { spendUsd: seed });
         assert.equal(waiting.status, 'waiting_ok', await why(env, waiting));
         assert.ok((waiting.estimateUsd ?? 0) > okLineFor(vertical), `estimate ${waiting.estimateUsd}`);
         assert.ok(close(waiting.spendUsd, seed), `nothing paid ran before the OK (spent ${waiting.spendUsd}, seeded ${seed})`);
         assert.deepEqual((await load(env)).recipe, before.recipe, 'the paid step did not run');
 
         const rep = { what: 'A paid change', errorCategory: 'wording_style', stageTag: h.notes.wording.stageTag, tools: [h.paid.tool] };
-        const second = scripted([call(h.paid), [tu('render')], [tu('type_checks')], [tu('report', { changes: [rep] })]]);
+        const second = scripted([call(h.paid, words), [tu('render')], [tu('type_checks')], [tu('report', { changes: [rep] })]]);
         const done = await okAndResume(env, second.client, waiting.id);
         assert.equal(done.status, 'applied', await why(env, done));
         const log = await toolCallsOf(env.q, done.id);

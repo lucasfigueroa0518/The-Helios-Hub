@@ -24,7 +24,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type Anthropic from '@anthropic-ai/sdk';
-import sharp from 'sharp';
 
 import type { Query } from '@/lib/social/store/pg';
 import type { Vertical } from '@/lib/social-hub/types';
@@ -58,8 +57,9 @@ import {
 } from './kit';
 import { VERTICAL_LABELS, kitFor } from './registry';
 import { atMsOf, isVideo, stillsOf } from './stills';
-import { createGap, createReportedChange, earlierOf, finishMessage, logToolCall, markWaitingOk, saveSnapshot, savePlan, threadOf } from './store';
+import { createGap, createReportedChange, earlierOf, finishMessage, getRequest, logToolCall, markWaitingOk, saveSnapshot, savePlan, threadOf } from './store';
 import { normPath } from './toolbox/fields';
+import { toApiImage } from './image-bytes';
 import { buildTools } from './tools/schemas';
 import { ERROR_CATEGORIES, type CostMeter, type ErrorCategory, type PostSnapshot, type RevisionRow } from './types';
 
@@ -107,8 +107,6 @@ export const UNPRICED_STEP_USD = 10;
 export const STEP_SLACK_USD = 0.25;
 /** Images sent to the model: long edge at most this (the API's own working size), re-encoded as JPEG. */
 export const IMAGE_LONG_EDGE = 1568;
-/** An image sharp can't read is sent as is only up to this size (its base64 stays under the API's 5 MB per image). */
-const RAW_IMAGE_MAX_BYTES = 3_700_000;
 /** What an image older than the latest render or view becomes in the conversation (keeps requests under the API's limits). */
 export const OLD_IMAGE_NOTE = '[an earlier image was here; view or render again to see the post as it is now]';
 const MAX_IMAGES = 8;
@@ -183,7 +181,7 @@ export const SHARED_INSTRUCTIONS = [
   '- Read first. Start with read_post. Read the person\'s message, what they attached and the earlier messages on this post. Use view when the request is about how the post looks, and read_guide when you need a part of how it is made or the hub\'s design system.',
   '- Do the whole request. Every clear part of it gets done, across as many elements as it names. Pick the tools each change needs and chain them when one change takes several steps.',
   '- Pick the fastest route to what the person asked for: a field tool or edit_html on the element. set, arrange and time change what already exists and never call a model; write, find, voice, score, design and swap_item make something new through the type\'s own generation code. One field change through set is usually the fastest.',
-  '- Keep the post\'s structure unless the person asks to change it. Adding, removing, splitting, merging or duplicating an element (arrange) and swapping in a new item (swap_item) run only when their message asks to add, remove, reorder or replace a story, slide, frame, round or scene; otherwise they are refused. A miss is never fixed by deleting or adding an element.',
+  '- Keep the post\'s structure unless the person asks to change it. Adding, removing, splitting, merging or duplicating an element (arrange) and swapping in a new item (swap_item) need `because`: the person\'s own words in this message that ask for that change, quoted exactly (at least two words). Without such words they are refused. Never use them to get past a check miss: a miss is never fixed by deleting, adding or swapping an element.',
   '- Photos come from find (the photo bank, then a targeted search). Make an image with generate only when the person asks for one.',
   '- Paths and ids come from read_post exactly as given. A tool that answers not_for_this_type can\'t do that here: take another route.',
   '- Price before paying. Before the first step that costs money, call cost with the paid steps you plan. Over the line, the message pauses for the person\'s OK and carries on after it; changes already made stay.',
@@ -389,8 +387,8 @@ type Run = {
   allowanceUsd: number;
   /** The check's before pictures, fetched and grabbed once per message; their temp files are deleted when it finishes. */
   before: BeforeCache;
-  /** Whether the person's words ask to add, remove, reorder or replace an element (asksForStructure), decided once. */
-  structure?: boolean;
+  /** The person's words in this message (messageWordsOf): what a structural step's `because` must quote. */
+  words?: string;
 };
 
 type BeforeCache = { fetched: Map<string, string | null>; stills: Map<string, string[]>; temps: Set<string> };
@@ -442,21 +440,15 @@ const refuse = (note: string): Out => textOut(false, note);
 const MEDIA: Record<string, Anthropic.Base64ImageSource['media_type']> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 
 /**
- * An image the way the model gets it: long edge at most IMAGE_LONG_EDGE, JPEG. A full-size render sent as is
- * can pass the API's 5 MB per image and, kept turn after turn, the 32 MB request limit (A5).
+ * An image the way the model gets it: long edge at most IMAGE_LONG_EDGE, JPEG (toApiImage). A full-size render sent as
+ * is can pass the API's 5 MB per image and, kept turn after turn, the 32 MB request limit (A5). Bytes sharp can't
+ * decode (an empty file, a video or an error page under a picture's name) are left out, never sent raw: one such
+ * image failed the whole request with a 400 (explainers-review, 2026-12-14). `_mediaType` is the file's extension's
+ * type, kept for callers; the bytes decide.
  */
-export async function imageForApi(buf: Buffer, mediaType: Anthropic.Base64ImageSource['media_type']): Promise<{ data: string; media_type: Anthropic.Base64ImageSource['media_type'] } | null> {
-  try {
-    const out = await sharp(buf)
-      .rotate()
-      .resize({ width: IMAGE_LONG_EDGE, height: IMAGE_LONG_EDGE, fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' })
-      .jpeg({ quality: 85 })
-      .toBuffer();
-    return { data: out.toString('base64'), media_type: 'image/jpeg' };
-  } catch {
-    return buf.length <= RAW_IMAGE_MAX_BYTES ? { data: buf.toString('base64'), media_type: mediaType } : null;
-  }
+export async function imageForApi(buf: Buffer, _mediaType: Anthropic.Base64ImageSource['media_type']): Promise<{ data: string; media_type: Anthropic.Base64ImageSource['media_type'] } | null> {
+  const r = await toApiImage(buf, { longEdge: IMAGE_LONG_EDGE });
+  return r.ok ? r.image : null;
 }
 
 async function imageBlocks(run: Run, paths: readonly string[]): Promise<Anthropic.ImageBlockParam[]> {
@@ -654,6 +646,10 @@ export function framePairsOf(beforeFiles: readonly string[], afterFiles: readonl
 
 async function renderTool(run: Run): Promise<Out> {
   const { state } = run;
+  // Nothing changed since the last check (only failed or refused calls): the check would see the same post again. Free.
+  if (state.attempts > 0 && state.lastVerdict && !state.routesSinceCheck.length) {
+    return refuse('render refused: nothing has changed since the last check, so it would draw and check the same post again. Make a change by another route first, then render.');
+  }
   const stuck = sameMissRefusal(run);
   if (stuck) return stuck;
   const seen = new Set<string>();
@@ -699,50 +695,68 @@ export function rungHint(seen: number, tried: string[]): string {
   return `${rung}; do not repeat: ${tried.length ? tried.join(', ') : 'nothing tried yet'}`;
 }
 
-/** The element kinds a person adds, removes, reorders or replaces across the types (and the items swap_item brings in). */
-const STRUCT_NOUN = String.raw`(?:stor(?:y|ies)|slides?|frames?|rounds?|scenes?|questions?|tips?|events?|cards?|items?|pages?|clips?|opener|closer|cover|intro|outro)(?!['’]s)\b`;
-const STRUCT_VERB = String.raw`(?:add|adding|remove|removing|delete|deleting|drop|dropping|cut|cutting|insert|inserting|reorder|reordering|re-order|rearrange|rearranging|move|moving|swap|swapping|replace|replacing|split|splitting|merge|merging|combine|combining|duplicate|duplicating|scrap|ditch|kill|lose|get rid of|take out|switch out|bring back|put back)`;
-/** Words that may sit between the verb and the element ("remove the last story", "swap in a new round"). */
-const STRUCT_FILLER = String.raw`(?:the|a|an|one|two|three|four|five|another|this|that|these|those|last|first|second|third|fourth|fifth|sixth|final|new|extra|next|previous|whole|entire|opening|closing|middle|different|other|both|in|out|name|#?\d+(?:st|nd|rd|th)?)`;
-/** A part of an element named right after it ("cut the slide 3 headline"): that is a change inside the element, not to which exist. */
-const STRUCT_PART = String.raw`(?!(?:\s+#?\d+)?\s+(?:headline|title|subtitle|text|copy|caption|photo|image|picture|logo|background|backdrop|colou?r|font|label|date|counter|number|credit|body|line|words?|design|look|layout|style|theme)\b)`;
-const STRUCT_ASKS: readonly RegExp[] = [
-  new RegExp(String.raw`\b${STRUCT_VERB}\s+(?:${STRUCT_FILLER}\s+){0,3}${STRUCT_NOUN}${STRUCT_PART}`, 'i'),
-  new RegExp(String.raw`\b${STRUCT_NOUN}\s+(?:#?\d+\s+)?(?:and\s+#?\d+\s+)?(?:should\s+be\s+|to\s+be\s+|is\s+|gets?\s+|be\s+)?(?:removed|deleted|dropped|cut|added|swapped|replaced|reordered|moved|merged|split|duplicated|scrapped|gone)\b(?!\s+off)`, 'i'),
-  new RegExp(String.raw`\b(?:fewer|more|less|extra|additional|another)\s+(?:\w+\s+)?${STRUCT_NOUN}`, 'i'),
-  new RegExp(String.raw`\b(?:only|just)\s+(?:\d+|one|two|three|four|five|six)\s+${STRUCT_NOUN}`, 'i'),
-  new RegExp(String.raw`\b(?:different|new)\s+${STRUCT_NOUN}${STRUCT_PART}`, 'i'),
-  /\b(?:reorder|re-order|rearrange|shuffle)\b|\border of the\b/i,
-  /\b(?:swap|replace|switch|trade)\b.*\b(?:for|with)\s+(?:another|a\s+new|a\s+different|a\s+fresh|something\s+else)\b/i,
-  // A whole new subject for a one-item post ("make this one about RAG instead").
-  /\bmake\s+(?:this|it)(?:\s+(?:one|post|reel|video|carousel))?\s+about\b|\babout\b.*\binstead\b/i,
-  // Real or AI: a round is its image, so a different image for a round replaces the round's item.
-  /\b(?:different|new|another|other)\s+(?:\w+\s+){0,2}(?:image|picture|photo)\s+(?:in|on|for)\s+(?:the\s+)?(?:\w+\s+)?round\b/i,
-];
-const STRUCT_NOUN_ONLY = new RegExp(String.raw`^${STRUCT_NOUN}$`, 'i');
-
-/**
- * Whether the person's words ask for a structural change: adding, removing, reordering or replacing a story, slide,
- * frame, round or scene. Refuses by default; a recolor, restyle or new photo never counts (live 2026-12-14, revision
- * 8b2c76e6: a white-theme request ended with the closer deleted and the story counters off).
- */
-export function asksForStructure(words: string): boolean {
-  // A name inside a sentence ("swap the Nvidia story") reads as one filler word; an element word stays itself ("Story 3").
-  const named = words.replace(/(?<=\S\s+)[A-Z][\w.&'’-]*/g, (w) => (STRUCT_NOUN_ONLY.test(w) ? w : 'name'));
-  return STRUCT_ASKS.some((re) => re.test(named));
-}
-
 /** arrange ops that change which elements exist (move and cover keep them all). */
 const STRUCT_OPS: readonly string[] = ['add', 'remove', 'split', 'merge', 'duplicate'];
-export const STRUCTURE_NOTE =
-  'Refused: the person did not ask to add, remove or replace anything, so the post keeps every element it has. Fix the miss within the elements asked for (a narrow tool, edit_html, a redraw, a broader redesign of the same element) and put back anything changed that nobody asked for.';
 
-/** The refusal for an arrange that adds or removes an element, or a swap_item, when the message didn't ask for one; decided once per message. */
-async function structureRefusal(run: Run, name: KitToolName, args: Record<string, unknown>): Promise<Out | null> {
-  if (name !== 'swap_item' && !(name === 'arrange' && STRUCT_OPS.includes(String(args.op)))) return null;
-  run.structure ??= asksForStructure(await requestOf(run));
-  if (run.structure) return null;
-  return textOut(false, 'refused: no structural change was asked for', { ok: false, error: 'not_asked', note: STRUCTURE_NOTE });
+const NUM = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)`;
+const ELEMENTS = String.raw`(?:stor(?:y|ies)|slides?|frames?|rounds?|scenes?|questions?|tips?|events?|cards?|items?)`;
+/**
+ * Words that ask to add, remove or replace an element (the ruling's list, 2026-12-14). A word counts only when the
+ * thing it acts on is not a part of an element: "new image of the CEO" or "swap the photo" change what an element
+ * shows, never which elements exist (revision 8b2c76e6's message holds "new image", and that must not open the gate).
+ */
+const STRUCT_WORD = new RegExp(
+  String.raw`\b(?:remov\w*|delet\w*|cut|cutting|drop\w*|lose|losing|go(?=\s*(?:$|[.,;:!?]|away\b))|gone|get(?:ting)?\s+rid|add|adding|added|insert\w*|includ\w*|another|more|fewer|less|trim\w*|down\s+to|swap\w*|replac\w*|instead|different|new|next|fresh(?:er)?|remake|rebuild|redo|reorder\w*|split\w*|merg\w*|combin\w*|duplicat\w*|extra|kill|ditch|scrap|only\s+${NUM}|${NUM}\s+${ELEMENTS})\b` +
+    String.raw`(?!\s+(?:(?:the|a|an|its|this|that|their|of)\s+)?(?:\w+\s+)?(?:image|images|photo|photos|picture|pictures|colou?rs?|font|look|theme|backdrop|background|logo|headline|text|copy|caption|style|design|music|sound|voice|hook|green|white|black|orange)\b)`,
+  'i',
+);
+/** Case, curly quotes and whitespace as the quote check compares them. */
+export const normQuote = (s: string): string =>
+  s.toLowerCase().replace(/[‘’‚‛`´]/g, "'").replace(/[“”„«»]/g, '"').replace(/\s+/g, ' ').trim();
+const STRUCT_TAIL = 'Never use arrange or swap_item to get past a check miss: fix it within the elements asked for (a narrow tool, edit_html, a redraw, a broader redesign of the same element) and put back anything changed that nobody asked for.';
+export const STRUCTURE_NOTE = `Refused: the person did not ask to add, remove or replace anything, so the post keeps every element it has. ${STRUCT_TAIL}`;
+
+/**
+ * Why `because` doesn't show the person asking for this structural change, or null when it does. It must quote the
+ * person's own words in this message (its request, or their answer to the agent's question): at least two words,
+ * found in their text after normalizing case, quotes and whitespace, and holding a word that asks to add, remove or
+ * replace an element (STRUCT_WORD).
+ */
+export function structureReason(because: unknown, words: string): string | null {
+  if (typeof because !== 'string' || !because.trim()) return 'because is missing: quote the person\'s own words in this message that ask for this change';
+  const quote = normQuote(because).replace(/^["']+|["'.,;:!?]+$/g, '').trim();
+  if (quote.split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length < 2) return `because "${because.trim()}" is under two words: quote the person's words that ask for this change`;
+  if (!normQuote(words).includes(quote)) return `because "${because.trim()}" is not in the person's message: quote their words exactly`;
+  if (!STRUCT_WORD.test(quote)) return `because "${because.trim()}" does not ask to add, remove or replace an element`;
+  return null;
+}
+
+/**
+ * The refusal for an arrange that adds or removes an element, or a swap_item that brings in a new item, when its
+ * `because` doesn't quote the person asking for it (live 2026-12-14, revision 8b2c76e6: a white-theme request ended
+ * with the closer deleted and the story counters off). A kit whose swap only replaces an element's picture
+ * (swapKeepsStructure: Real or AI's round image) is not gated.
+ */
+function structureRefusal(run: Run, name: KitToolName, args: Record<string, unknown>): Out | null {
+  if (name === 'swap_item' ? run.kit.swapKeepsStructure : !(name === 'arrange' && STRUCT_OPS.includes(String(args.op)))) return null;
+  const why = structureReason(args.because, run.words ?? run.row.instruction);
+  if (!why) return null;
+  return textOut(false, `refused: ${why}`, { ok: false, error: 'not_asked', note: `Refused: ${why}. The post keeps every element it has unless the person asked to add, remove or replace one. ${STRUCT_TAIL}` });
+}
+
+/**
+ * The person's words in this message: its request and, when it answers the agent's one question, the request that
+ * question was about. Earlier finished messages on the thread never count (an old "remove slide 3" must not open the
+ * structure gate for a later recolor).
+ */
+async function messageWordsOf(q: Query, row: RevisionRow): Promise<string> {
+  if (!row.parentId) return row.instruction;
+  try {
+    const parent = await getRequest(q, row.parentId);
+    return parent?.question ? `${parent.instruction}\n${row.instruction}` : row.instruction;
+  } catch {
+    return row.instruction;
+  }
 }
 
 /** The person's words for the check: every turn they typed in this conversation (an answer alone means little). */
@@ -1228,6 +1242,19 @@ function handEditedRefusal(run: Run, name: KitToolName, args: Record<string, unk
   return textOut(false, 'bad_args: hand-edited', { ok: false, error: 'bad_args', note: HAND_EDITED_NOTE });
 }
 
+/** Long strings in an example call, cut so the example stays one short line. */
+const shortArgs = (v: unknown): unknown =>
+  typeof v === 'string' ? (v.length > 60 ? `${v.slice(0, 57)}...` : v) : Array.isArray(v) ? v.map(shortArgs) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shortArgs(x)])) : v;
+
+/**
+ * The refusal for a paid step before any `cost` call: its price and a one-line `cost` call with this step, so the
+ * agent prices its plan at once (live 2026-12-14: an agent hit the bare refusal seven times in a row).
+ */
+export function costFirstNote(name: string, args: Record<string, unknown>, usdEach: number): string {
+  const example = JSON.stringify({ steps: [{ tool: name, args: shortArgs(args) }] });
+  return `${name} costs money (about ${usd(usdEach)} for this step), so price the plan first: call cost once with every paid step you plan, then call ${name} again. For this step alone: cost ${example}`;
+}
+
 /** A Change or Make tool, or browse: the kit's code, with the snapshot, paid-step and fact rules around it. */
 async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown>): Promise<Out> {
   const { state, kit, deps } = run;
@@ -1235,7 +1262,7 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   if (!impl) return textOut(false, 'not for this type', { ok: false, error: 'not_for_this_type', note: `${run.label} has no ${name} tool.` });
   const broken = brokenRefusal(run, name, args);
   if (broken) return broken;
-  const unasked = await structureRefusal(run, name, args);
+  const unasked = structureRefusal(run, name, args);
   if (unasked) return unasked;
   const handEdited = handEditedRefusal(run, name, args);
   if (handEdited) return handEdited;
@@ -1246,7 +1273,7 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
     return textOut(false, 'bad args', { ok: false, error: 'bad_args', note: errText(e) });
   }
   if (!Number.isFinite(est) || est < 0) est = 0;
-  if (est > 0 && !state.costCalled) return refuse(`${name} costs money: call cost with the planned paid steps first.`);
+  if (est > 0 && !state.costCalled) return refuse(costFirstNote(name, args, est + factCheckOf(run, name, args)));
   if (est > 0) {
     // A2: every paid step is held to the allowance, not only the plan `cost` priced.
     const stepUsd = est + factCheckOf(run, name, args);
@@ -1571,7 +1598,8 @@ export async function runAgentMessage(deps: AgentDeps, row: RevisionRow): Promis
     const post = await kit.load(deps.q, row.refs);
     if (!post) return await fail(run, `This ${label} post could not be found, so nothing was changed.`);
     if (LOCKED.includes(post.status)) return await fail(run, `This ${label} post is ${post.status} and can no longer be revised.`);
-    run.ctx = { q: deps.q, refs: row.refs, post, meter: meterOf(state), attachments: row.attachments ?? [], now: deps.now };
+    run.words = await messageWordsOf(deps.q, row);
+    run.ctx = { q: deps.q, refs: row.refs, post, meter: meterOf(state), attachments: row.attachments ?? [], now: deps.now, request: run.words };
 
     if (!plan) run.messages.push(await firstMessage(run));
     else {

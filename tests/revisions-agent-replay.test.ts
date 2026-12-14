@@ -322,7 +322,7 @@ test('(a) replay 8b2c76e6: edit_html throwing the 400 counts the same; the run e
     [tu('render')], // check 2: streak 2
     [tu('edit_html', { brief: 'Change only the date line color from green to the dark text color.', target: { element: 'opener' } }), tu('edit_html', { brief: "Change only the \"THAT'S TODAY'S DOWNLOAD\" label color from green to dark.", target: { element: 'closer' } })],
     [tu('design', { brief: 'On the white backdrop, keep the date line dark.', target: { element: 'opener' } })],
-    [tu('render')], // check 3
+    [tu('render')], // live check 3: now refused free (nothing changed since check 2)
     [tu('design', { brief: 'White backdrop: label dark instead of green, logo ring back.', target: { element: 'closer' } })], // design broken: every route is
     // What the live run did next: a blank closer from html as is, a rewritten closer, then arrange remove/add five times.
     [tu('edit_html', { html: '<div style="position:absolute;inset:0;background:#fff"></div>', target: { element: 'closer' } })],
@@ -337,7 +337,9 @@ test('(a) replay 8b2c76e6: edit_html throwing the 400 counts the same; the run e
   const log = logOf(row);
   assert.equal(log.at(-1)!.tool, 'design');
   assert.ok(log.length <= 25, `far fewer calls than the live 57 (${log.length})`);
-  assert.equal(s.checkReqs.length, 3);
+  // The third render came after only failed calls: refused free, so it never paid for the same check again (cost-review cut 2).
+  assert.equal(s.checkReqs.length, 2);
+  assert.ok(log.some((c) => c.tool === 'render' && !c.ok && /nothing has changed since the last check/.test(c.summary ?? '')));
   assert.deepEqual(f.calls.arrange, []);
   assert.equal(f.post.recipe.frames[5]!.html, undefined, 'the closer was never blanked');
   // Ended right after a checked render: the work stays (Undo puts it back).
@@ -375,8 +377,9 @@ test('(b) replay 8b2c76e6: arrange remove and add on the closer are refused on a
   const turns: AgentBlock[][] = [
     ...OPENING(),
     [tu('arrange', { op: 'remove', target: { element: 'closer' } })],
-    [tu('arrange', { op: 'add', to: 6, kind: 'closer', target: { element: 'story-4' } })],
-    [tu('arrange', { op: 'remove', target: { element: 'story-4' } })],
+    // Quoting the person's own words does not help when they ask for a new photo, not a new frame.
+    [tu('arrange', { op: 'add', to: 6, kind: 'closer', target: { element: 'story-4' }, because: 'a new photo of Anthropic CEO' })],
+    [tu('arrange', { op: 'remove', target: { element: 'story-4' }, because: 'remove the closer' })],
     [tu('render')],
     [tu('type_checks')],
     [tu('report', { changes: [{ what: 'Every frame white', errorCategory: 'other', stageTag: 'design', tools: ['set'] }, { what: 'New CEO photo', errorCategory: 'other', stageTag: 'photo_pick', tools: ['find'] }] })],
@@ -387,9 +390,12 @@ test('(b) replay 8b2c76e6: arrange remove and add on the closer are refused on a
   assert.deepEqual(f.calls.arrange, [], 'no arrange ran');
   const arranges = logOf(row).filter((c) => c.tool === 'arrange');
   assert.equal(arranges.length, 3);
-  assert.ok(arranges.every((c) => !c.ok && /no structural change was asked for/.test(c.summary)));
+  assert.ok(arranges.every((c) => !c.ok && /^refused: because/.test(c.summary ?? '')), JSON.stringify(arranges.map((c) => c.summary)));
+  assert.match(arranges[0]!.summary ?? '', /because is missing/);
+  assert.match(arranges[1]!.summary ?? '', /does not ask to add, remove or replace an element/);
+  assert.match(arranges[2]!.summary ?? '', /is not in the person's message/);
   assert.equal(f.post.recipe.frames.length, 6);
-  assert.match(text(resultsOf(s.agentReqs[10]!).at(-1)!.content), /did not ask to add, remove or replace anything/);
+  assert.match(text(resultsOf(s.agentReqs[10]!).at(-1)!.content), /keeps every element it has unless the person asked to add, remove or replace one/);
 });
 
 // ---- (c) The same miss three times: the fourth render is refused ----
