@@ -5,8 +5,8 @@
  * image model → band check → words on the still; motion writer → video model), stores the results under
  * NEW keys and records them in the draft. composeReel lays the words, the opening hook and its sound over
  * a clean clip: the old path's relayPlate when the reel uses the house plate and the effect's own sound,
- * the same steps with a custom plate (G6) or another sound otherwise. Nothing fails open: a reel without
- * the words, hook or sound a person asked for is an error.
+ * the same steps with a custom plate (G6), a hand-edited HTML plate (edit_html) or another sound otherwise.
+ * Nothing fails open: a reel without the words, hook or sound a person asked for is an error.
  */
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -21,7 +21,8 @@ import type { Query } from '@/lib/social/store/pg';
 import type { Metered } from '../../descriptions/carousels';
 import type { TextOnScreenDeps } from '../../descriptions/text-on-screen';
 import { relayPlate } from '../../text-on-screen-plate';
-import type { Metered as ToolboxMetered } from '../../toolbox';
+import type { HtmlDesigner, Metered as ToolboxMetered } from '../../toolbox';
+import { htmlText } from '../../toolbox/engines/designer';
 
 import { effective, type Draft, type HookSound, type MadeStill, type PlateDesign, type Reel } from './recipe';
 import type { ReelStore } from './store';
@@ -55,6 +56,12 @@ export type KitDeps = {
   customPlate: (copy: string, width: number, height: number, profile: ColorProfile, cue: string | null, design: PlateDesign) => Promise<{ png: Buffer; lines: string[]; warnings: string[] }>;
   /** The text engine with a custom plate spec over a still; ok:false = the words do not fit. */
   customFrame: (png: Buffer, copy: string, profile: ColorProfile, cue: string | null, design: PlateDesign) => Promise<{ ok: true; png: Buffer; lines: string[]; warnings: string[] } | { ok: false; error: string }>;
+  /** The hand-edited plate's HTML as a transparent PNG at the clip's size (html-plate.ts htmlPlatePng). Free. */
+  htmlPlate: (html: string, width: number, height: number) => Promise<Buffer>;
+  /** The hand-edited plate's HTML over a still, at the still's size (html-plate.ts htmlOverStill). Free. */
+  htmlFrame: (png: Buffer, html: string) => Promise<Buffer>;
+  /** edit_html's designer for a brief (one design call). Charges `m`. */
+  designHtml: HtmlDesigner;
   /** ONE copy-writer call with the person's brief as its own note. Charges `meter`. */
   rewrite: (q: Query, input: { reel: Reel; brief: string; part: 'words' | 'caption' }, meter: Metered) => Promise<RewriteOut>;
   /** A supplied image's bytes (G1). */
@@ -70,8 +77,9 @@ export type KitDeps = {
 
 export const newRevId = (deps: KitDeps) => (deps.newId ?? (() => randomUUID().replace(/-/g, '').slice(0, 10)))();
 
-/** Words over a still: the house plate or the custom one. */
-export async function frameWith(deps: KitDeps, png: Buffer, copy: string, grade: ColorProfile, cue: string | null, plate: PlateDesign | null) {
+/** Words over a still: the hand-edited HTML plate, the custom one or the house plate. */
+export async function frameWith(deps: KitDeps, png: Buffer, copy: string, grade: ColorProfile, cue: string | null, plate: PlateDesign | null, html: string | null = null) {
+  if (html) return { ok: true as const, png: await deps.htmlFrame(png, html), lines: [htmlText(html)], warnings: [] as string[] };
   return plate && Object.keys(plate).length ? deps.customFrame(png, copy, grade, cue, plate) : deps.media.renderText(png, copy, grade, cue);
 }
 
@@ -85,19 +93,25 @@ export type ComposeInput = {
   timing: HookTiming;
   hookSound: HookSound;
   plate: PlateDesign | null;
+  /** The hand-edited plate's HTML: drawn by the browser in place of the text engine. */
+  html?: string | null;
 };
 
 /** The words, the hook and its sound over a clean clip (G3: a words change re-composes the hook and its sound). */
 export async function composeReel(deps: KitDeps, input: ComposeInput): Promise<{ videoPath: string; lines: string[]; warnings: string[]; sfx: string | null }> {
   const custom = !!input.plate && Object.keys(input.plate).length > 0;
-  if (!custom && input.hookSound === 'auto') {
+  const hand = input.html ?? null;
+  if (!hand && !custom && input.hookSound === 'auto') {
     const out = await relayPlate(deps.media.plate, { storedClipPath: input.clip, newCopy: input.copy, workDir: input.workDir, profile: input.profile, fullStoryCue: input.cue, hook: input.hook, timing: input.timing });
     return { videoPath: out.videoPath, lines: out.lines, warnings: out.warnings, sfx: out.sfx };
   }
   const [{ hookSfxPlan }, { SFX_FPS }] = await Promise.all([import('@/lib/reels/sfx/manifest'), import('@/lib/reels/sfx/frame-map')]);
   const p = deps.media.plate;
   const shape = await p.probeVideo(input.clip);
-  const plate = custom
+  // The plate alone changes; the hook, its timing and its sound below are the same for every plate.
+  const plate = hand
+    ? { png: await deps.htmlPlate(hand, shape.width, shape.height), lines: [htmlText(hand)], warnings: [] as string[] }
+    : custom
     ? await deps.customPlate(input.copy, shape.width, shape.height, input.profile, input.cue, input.plate!)
     : await p.renderTextPlate(input.copy, shape.width, shape.height, input.profile, input.cue);
   const platePath = path.join(input.workDir, 'kit-plate.png');
@@ -165,7 +179,7 @@ export async function makeMedia(
     } catch (err) {
       warnings.push(`Background check did not run: ${err instanceof Error ? err.message : String(err)}`);
     }
-    const fit = await frameWith(deps, png, e.onScreenCopy, e.grade, e.fullStoryCue, e.plate);
+    const fit = await frameWith(deps, png, e.onScreenCopy, e.grade, e.fullStoryCue, e.plate, e.plateHtml);
     if (!fit.ok) throw new Error(`The words do not fit this background (${fit.error}).`);
     const id = randomUUID();
     const backgroundPath = `${id}/background.png`;

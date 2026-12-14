@@ -2,7 +2,8 @@
  * Text on screen kit checks. Code only, free.
  *
  * Fact check (never bends, D16): every number and every quoted phrase in the words on the video and in
- * the caption must appear in the idea's sources (their headlines and bodies, reels.idea_sources_v).
+ * the caption must appear in the idea's sources (their headlines and bodies, reels.idea_sources_v). A hand-edited
+ * plate's words are the visible text of its HTML.
  * Type checks: the copy stage's own review aids (lib/reels/copy/report.ts checkCopy): broken text that
  * would show on the video or be refused at posting is hard; the house rules (word range, stake length,
  * caption length and fold, 3–5 hashtags, no dashes, no links, no first person, known source links) are
@@ -12,6 +13,7 @@ import { checkCopy, type CopyReport } from '@/lib/reels/copy/report';
 import type { BucketId } from '@/lib/reels/scoring/decide';
 
 import type { CheckResult, SetAside, Target } from '../../kit';
+import { htmlText } from '../../toolbox/engines/designer';
 
 import { CHECKED_BAND, effective, HOUSE_CENTER_Y, type Reel } from './recipe';
 
@@ -50,7 +52,7 @@ export function factCheckReel(r: Reel, sourceText: string, targets?: readonly Ta
   const srcNumbers = new Set(numbersIn(sourceText));
   const e = effective(r);
   const pieces: Array<{ where: string; text: string; part: string }> = [
-    { where: 'the text on screen', text: e.onScreenCopy, part: 'words' },
+    { where: 'the text on screen', text: e.plateHtml ? htmlText(e.plateHtml) : e.onScreenCopy, part: 'words' },
     { where: 'the caption', text: r.caption.text, part: 'caption' },
     { where: 'the call to action', text: r.caption.callToAction, part: 'caption' },
     { where: 'the viewer stake', text: r.caption.viewerStake, part: 'caption' },

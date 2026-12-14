@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { plateHtml } from '@/lib/reels/visual/html-plate';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, RevisionKit, ToolResult } from '@/lib/revisions/kit';
@@ -310,4 +311,143 @@ test('item 4: write and design take a default target; generate and design need n
   assert.deepEqual(calls.motion, [null], 'generate with no brief re-draws the same scene');
   const off = ok(await kit.tools.time!.run(await ctxFor(kit, q), { op: 'remove', what: 'hook' } as never));
   assert.match(off.summary, /No opening effect/);
+});
+
+// ── edit_html: the text plate as HTML (Task 10) ─────────────────────────────────────────────────────────────
+
+const PLATE_HTML = `<div class="plate" style="position:absolute;top:500px;width:100%;text-align:center;color:#fff">${NEW_COPY}</div>`;
+
+test('plateHtml places the text at center_y', () => {
+  const html = plateHtml(COPY, { center_y: 0.3, font_px: 80, line_height: 1.5, text_width_px: 700, stroke: '#112233', stroke_px: 4, fill: '#ffeedd' }, 1080, 1920);
+  assert.match(html, /top:576px;transform:translate\(-50%,-50%\)/);
+  assert.match(html, /font-size:80px/);
+  assert.match(html, /line-height:1\.5/);
+  assert.match(html, /max-width:700px/);
+  assert.match(html, /color:#ffeedd/);
+  assert.match(html, /-webkit-text-stroke:8px #112233/);
+  assert.ok(html.includes(COPY));
+  assert.match(plateHtml(COPY, {}, 1080, 1920), /top:883\.2px/, 'the house center (0.46) by default');
+  assert.match(plateHtml(COPY, { font_px: 80 }, 540, 960), /font-size:40px/, 'sizes scale from the 1080 reference width');
+  assert.match(plateHtml(COPY, {}, 1080, 1920, { profile: 'paper' }), /color:#000000/, 'the ink follows the grade');
+  assert.match(plateHtml('Fish & <chips>', {}, 1080, 1920), /Fish &amp; &lt;chips&gt;/);
+});
+
+test('htmlOf starts from the engine plate; edit_html stores the plate HTML in the draft and marks it hand-edited', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const ctx = await ctxFor(kit, q);
+  const cur = await kit.html!.htmlOf(ctx, 'plate');
+  assert.equal(cur.language, 'html');
+  assert.ok(cur.html.includes(COPY), 'the starting HTML carries the words');
+  assert.match(cur.html, /top:883\.2px/);
+  assert.deepEqual(kit.html!.elements(ctx.post), ['plate']);
+  assert.equal(kit.html!.handEdited(ctx.post).size, 0);
+  assert.equal(kit.html!.elementOf(ctx.post, undefined, 'edit_html'), 'plate', 'edit_html with no target is the plate');
+  assert.equal(kit.html!.elementOf(ctx.post, { element: 'words' }, 'edit_html'), 'plate', 'the words are drawn by the plate');
+  const res = ok(await kit.tools.edit_html!.run(ctx, { target: { element: 'words' }, html: PLATE_HTML }));
+  assert.deepEqual(res.touched, [{ element: 'plate', what: 'look' }]);
+  assert.equal(res.factsChanged, true, 'the visible words changed');
+  const r = await read(q);
+  assert.equal(r.draft.plateHtml, PLATE_HTML);
+  assert.deepEqual(r.handEdited, ['plate']);
+  assert.equal(r.plateHtml, null, 'the stored video is unchanged until render');
+  const post = (await kit.load(q, REFS))!;
+  assert.deepEqual([...kit.html!.handEdited(post)].sort(), ['plate', 'words'], 'the words are drawn by the hand-edited plate too');
+  assert.equal(kit.html!.elementOf(post, { path: 'words/text' }, 'set'), 'words');
+  assert.equal(kit.html!.stillOpen('plate/html', null), true, 'clearing the HTML is open');
+  assert.equal(kit.html!.stillOpen('plate/html', '<div>x</div>'), false, 'new HTML goes through edit_html');
+  assert.equal(kit.html!.stillOpen('words/text', 'x'), false);
+});
+
+test('hand-edited plate uses htmlPlatePng, not the engine', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const ctx = await ctxFor(kit, q);
+  const res = ok(await kit.tools.edit_html!.run(ctx, { target: { element: 'plate' }, html: PLATE_HTML }));
+  await kit.render(ctx, res.touched);
+  assert.deepEqual(calls.plates, [], 'the house engine plate is not drawn');
+  assert.deepEqual(calls.custom, [], 'the custom engine plate is not drawn');
+  assert.deepEqual(calls.htmlPlates, [PLATE_HTML], 'the reel plate is the HTML');
+  assert.deepEqual(calls.htmlFrames, [PLATE_HTML], 'the stored frame is the HTML over the still');
+  const r = await read(q);
+  assert.equal(r.plateHtml, PLATE_HTML);
+  assert.deepEqual(r.draft, {});
+  assert.deepEqual(r.handEdited, ['plate']);
+  assert.deepEqual(calls.overlays, ['glitch']);
+});
+
+test('hook timing unchanged: a hand-edited plate is laid over the clip with the same hook, timing and sound', async () => {
+  const plain = setup();
+  {
+    const q = await seed();
+    const ctx = await ctxFor(plain.kit, q);
+    ok(await plain.kit.tools.set!.run(ctx, { path: 'words/text', value: NEW_COPY }));
+    await plain.kit.render(ctx, []);
+  }
+  const edited = setup();
+  {
+    const q = await seed();
+    const ctx = await ctxFor(edited.kit, q);
+    ok(await edited.kit.tools.edit_html!.run(ctx, { target: { element: 'plate' }, html: PLATE_HTML }));
+    await edited.kit.render(ctx, []);
+  }
+  assert.equal(edited.calls.overlayArgs.length, 1);
+  assert.deepEqual(edited.calls.overlayArgs, plain.calls.overlayArgs);
+  assert.deepEqual(edited.calls.sfx, plain.calls.sfx);
+});
+
+test('edit_html with a brief: the designer gets the current plate HTML and its brief', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const ctx = await ctxFor(kit, q);
+  assert.ok(kit.tools.edit_html!.estimateUsd({ target: { element: 'plate' }, brief: 'a yellow box behind the words' }, ctx.post) > 0);
+  const res = ok(await kit.tools.edit_html!.run(ctx, { target: { element: 'plate' }, brief: 'a yellow box behind the words' }));
+  assert.deepEqual(calls.designs, ['a yellow box behind the words']);
+  assert.ok(res.spentUsd > 0);
+  assert.equal((await read(q)).draft.plateHtml, `<div class="plate">${NEW_COPY}</div>`);
+});
+
+test('hand-edited plate: text in the HTML goes through the fact check', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const ctx = await ctxFor(kit, q);
+  ok(await kit.tools.edit_html!.run(ctx, { target: { element: 'plate' }, html: '<div>90 teams and "everyone loved it right away"</div>' }));
+  const fc = await kit.factCheck(ctx, [{ element: 'plate' }]);
+  assert.equal(fc.hard.length, 2, fc.hard.join(' | '));
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'plate' }, html: '<div>40 teams and "nobody noticed for a week"</div>' }));
+  assert.deepEqual((await kit.factCheck(ctx, [{ element: 'plate' }])).hard, []);
+});
+
+test('hand-edited plate: set plate/html to null goes back to the template and clears the mark; new HTML through set is refused', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const ctx = await ctxFor(kit, q);
+  const res = ok(await kit.tools.edit_html!.run(ctx, { target: { element: 'plate' }, html: PLATE_HTML }));
+  await kit.render(ctx, res.touched);
+  const viaSet = await kit.tools.set!.run(ctx, { path: 'plate/html', value: '<div>x</div>' });
+  assert.equal(viaSet.ok, false);
+  ok(await kit.tools.set!.run(ctx, { path: 'plate/html', value: null }));
+  const r = await read(q);
+  assert.equal(r.draft.plateHtml, null);
+  assert.deepEqual(r.handEdited, []);
+  await kit.render(ctx, []);
+  assert.deepEqual(calls.htmlPlates, [PLATE_HTML], 'only the first render drew the HTML');
+  assert.equal(calls.plates.length, 1, 'the engine draws the plate again');
+  assert.equal((await read(q)).plateHtml, null);
+});
+
+test('hand-edited plate: Undo restores the template and the mark is gone', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const ctx = await ctxFor(kit, q);
+  const snap = await kit.snapshot(q, REFS);
+  const res = ok(await kit.tools.edit_html!.run(ctx, { target: { element: 'plate' }, html: PLATE_HTML }));
+  await kit.render(ctx, res.touched);
+  assert.equal((await read(q)).plateHtml, PLATE_HTML);
+  await kit.restore(q, REFS, snap);
+  const r = await read(q);
+  assert.equal(r.plateHtml, null);
+  assert.deepEqual(r.handEdited, []);
+  assert.equal(recipeKey(r), recipeKey(snap.recipe as Reel));
+  assert.equal(kit.html!.handEdited((await kit.load(q, REFS))!).size, 0);
 });

@@ -7,6 +7,9 @@
  * The copy writer call (`rewrite`) sends the copy stage's own cached prompt (assembleCopyPrompt: tools →
  * system → the idea's sources, each with its cache breakpoint) and adds the person's brief as its own
  * block AFTER them, so the cached prefix still hits (CLAUDE.md prompt caching rule).
+ *
+ * The hand-edited plate is drawn by Playwright (html-plate.ts), free. edit_html's designer is the shared design call
+ * (toolbox engines/designer.ts buildDesignRequest) on the plate's 1080x1920 canvas, with no caching (lib/revisions).
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -19,6 +22,7 @@ import type { ColorProfile } from '@/lib/reels/visual/color';
 import { meteredCreate } from '../../descriptions/carousels-live';
 import { liveTextOnScreenDeps } from '../../descriptions/text-on-screen-live';
 
+import { PLATE_CANVAS } from './html-store';
 import type { KitDeps } from './media';
 import { effective, plateSpec, type PlateDesign } from './recipe';
 import { sqlReelStore } from './store';
@@ -106,6 +110,37 @@ export const liveKitDeps: KitDeps = {
       const s = summaryOf(res.stdout);
       return { ok: true as const, png: await readFile(out), lines: s.lines ?? [], warnings: s.warnings ?? [] };
     });
+  },
+
+  async htmlPlate(html, width, height) {
+    const { htmlPlatePng } = await import('@/lib/reels/visual/html-plate');
+    return htmlPlatePng(html, width, height);
+  },
+
+  async htmlFrame(png, html) {
+    const { htmlOverStill } = await import('@/lib/reels/visual/html-plate');
+    return htmlOverStill(png, html);
+  },
+
+  async designHtml(input, m) {
+    const [{ buildDesignRequest, liveDesignDocs }, { liveCreate, priceOf }, { DESIGN_TOOL_NAME }] = await Promise.all([
+      import('../../toolbox/engines/designer'),
+      import('../../toolbox/engines/writer'),
+      import('../../toolbox/prompts'),
+    ]);
+    if (m.stopped()) m.halt();
+    const req = buildDesignRequest({
+      label: 'text on screen',
+      typeDesign: input.designSystem,
+      docs: await liveDesignDocs(),
+      size: PLATE_CANVAS,
+      part: { element: 'plate', current_html: input.current ?? null, placeholders: input.placeholders },
+      brief: input.brief,
+    });
+    const res = await (await liveCreate())(req);
+    m.spend(priceOf(res, String(req.model)));
+    const call = res.content.find((b) => b.type === 'tool_use' && b.name === DESIGN_TOOL_NAME) as { input?: { html?: unknown } } | undefined;
+    return { html: typeof call?.input?.html === 'string' ? call.input.html : '' };
   },
 
   async rewrite(q, { reel, brief, part }, m) {

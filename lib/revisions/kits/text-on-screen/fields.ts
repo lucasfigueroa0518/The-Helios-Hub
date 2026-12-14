@@ -42,6 +42,7 @@ export const RENDER_NOTE: Record<string, string> = {
   'words/text': 'shown after render',
   'words/full_story_cue': 'shown after render',
   'plate/design': 'shown after render',
+  'plate/html': 'shown after render',
   'hook/type': 'shown after render',
   'hook/timing': 'shown after render',
   'hook/sound': 'shown after render',
@@ -170,7 +171,11 @@ export function elementsOf(r: Reel): ElementDef<Reel>[] {
     {
       id: 'plate',
       kind: 'text_plate',
-      label: e.plate && Object.keys(e.plate).length ? 'Custom text plate (how the words sit on the clip)' : 'House text plate (how the words sit on the clip)',
+      label: e.plateHtml
+        ? 'Hand-edited text plate (HTML drawn over the clip; change it with edit_html)'
+        : e.plate && Object.keys(e.plate).length
+          ? 'Custom text plate (how the words sit on the clip)'
+          : 'House text plate (how the words sit on the clip)',
       fields: [
         field(
           'plate/design',
@@ -184,6 +189,23 @@ export function elementsOf(r: Reel): ElementDef<Reel>[] {
             return null;
           },
           { limit: 'change with design; {} = the house plate', design: true },
+        ),
+        field(
+          'plate/html',
+          'text',
+          'look',
+          (x) => effective(x).plateHtml ?? '',
+          (x, v) => {
+            // Only a clear is set here (back to the engine's plate, and the mark goes with it); new HTML goes through
+            // edit_html, which checks it.
+            if (v != null && v !== '') return 'change the plate HTML with edit_html; set takes only empty (back to the engine plate).';
+            // The committed HTML is cleared by render; HTML only in the draft simply goes.
+            if (x.plateHtml) x.draft.plateHtml = null;
+            else delete x.draft.plateHtml;
+            x.handEdited = x.handEdited.filter((el) => el !== 'plate');
+            return null;
+          },
+          { limit: 'the hand-edited plate HTML; change it with edit_html; empty = back to the engine plate' },
         ),
       ],
     },

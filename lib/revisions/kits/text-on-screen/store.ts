@@ -94,7 +94,7 @@ const vol = (v: unknown): number | null => (typeof v === 'number' && Number.isIn
 
 function toReel(x: Row): Reel {
   const rec = readRecord(x.motion_prompt);
-  const state = (x.revision_state && typeof x.revision_state === 'object' ? x.revision_state : {}) as { hookSound?: unknown; plate?: unknown; draft?: unknown };
+  const state = (x.revision_state && typeof x.revision_state === 'object' ? x.revision_state : {}) as { hookSound?: unknown; plate?: unknown; plateHtml?: unknown; handEdited?: unknown; draft?: unknown };
   const mix = (x.mix && typeof x.mix === 'object' ? x.mix : {}) as { audioVolume?: unknown; videoVolume?: unknown };
   const working = (x.working && typeof x.working === 'object' ? x.working : {}) as { builderRead?: unknown };
   const coverAt = x.cover_at_ms == null ? null : Number(x.cover_at_ms);
@@ -131,6 +131,8 @@ function toReel(x: Row): Reel {
     video: { path: x.video_storage_path, higgsfieldJobId: x.higgsfield_job_id },
     hookSound,
     plate: state.plate && typeof state.plate === 'object' ? (state.plate as PlateDesign) : null,
+    plateHtml: str(state.plateHtml),
+    handEdited: Array.isArray(state.handEdited) ? state.handEdited.filter((e): e is string => typeof e === 'string') : [],
     music: { pickId: str(x.pick_id), audioId: str(x.picked_audio_id), title: str(x.picked_title), artist: str(x.picked_artist) },
     mix: { song: vol(mix.audioVolume), clip: vol(mix.videoVolume) },
     cover: { atMs: coverAt != null && Number.isFinite(coverAt) ? coverAt : null, url: str(x.cover_url) },
@@ -146,7 +148,7 @@ function copyChanged(a: Reel, b: Reel): boolean {
 
 /** The kit's state column: everything the reel's own columns don't hold. */
 function stateOf(r: Reel): Record<string, unknown> {
-  return { hookSound: r.hookSound, plate: r.plate, draft: r.draft };
+  return { hookSound: r.hookSound, plate: r.plate, plateHtml: r.plateHtml, handEdited: r.handEdited, draft: r.draft };
 }
 
 function checksFor(r: Reel, known: readonly string[]): unknown {
