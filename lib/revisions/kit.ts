@@ -29,6 +29,7 @@ export const TOOL_NAMES = [
   'voice',
   'score',
   'design',
+  'edit_html',
   'swap_item',
   // D. Check
   'fact_check',
@@ -42,11 +43,11 @@ export const TOOL_NAMES = [
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 /** Tools each kit implements. The rest are implemented once by the engine on top of the kit. */
-export const KIT_TOOLS = ['browse', 'set', 'arrange', 'time', 'write', 'find', 'generate', 'voice', 'score', 'design', 'swap_item'] as const;
+export const KIT_TOOLS = ['browse', 'set', 'arrange', 'time', 'write', 'find', 'generate', 'voice', 'score', 'design', 'edit_html', 'swap_item'] as const;
 export type KitToolName = (typeof KIT_TOOLS)[number];
 
 /** Change and Make tools: the first of these in a message triggers the snapshot. */
-export const CHANGING_TOOLS: readonly KitToolName[] = ['set', 'arrange', 'time', 'write', 'find', 'generate', 'voice', 'score', 'design', 'swap_item'];
+export const CHANGING_TOOLS: readonly KitToolName[] = ['set', 'arrange', 'time', 'write', 'find', 'generate', 'voice', 'score', 'design', 'edit_html', 'swap_item'];
 
 /** A field, a whole element (slide, scene, caption, cover, music…), or a moment in a video. */
 export type Target = { path?: string; element?: string; at_ms?: number };
@@ -68,6 +69,8 @@ export type ToolArgs = {
   voice: { target: Target; text?: string; voice?: string; speed?: number; pause_ms?: number; say_as?: string };
   score: { op: 'music' | 'sfx' | 'mix'; target?: Target; pick?: string; query?: string; level_db?: number };
   design: { target: Target; brief: string };
+  /** Exactly one of `html` (the new HTML as is, free) and `brief` (the designer changes it). `fresh`: redraw from the brief without the current HTML. */
+  edit_html: { target: Target; html?: string; brief?: string; fresh?: boolean };
   swap_item: { target: Target; topic?: string; url?: string };
   fact_check: { targets?: Target[] };
   type_checks: Record<string, never>;
@@ -178,6 +181,33 @@ export type ToolImpl<A> = {
   notForThisType?: string;
 };
 
+/**
+ * A kit's HTML for its elements, so `edit_html` can change any element's look or words directly (each type's kit
+ * supplies its own). Media stay as the store's placeholders (e.g. {{photo}}); the store swaps them back when it draws.
+ */
+export type HtmlStore = {
+  /** Element ids that edit_html can edit. */
+  elements(post: LoadedPost): string[];
+  /** Current HTML (or scene module source for Explainers/Drama); media as the store's placeholders. */
+  htmlOf(ctx: KitCtx, element: string): Promise<{ html: string; placeholders: string[]; language: 'html' | 'scene-module' }>;
+  /** Stores it, marks the element hand-edited, returns the touched element (what: 'look'). */
+  save(ctx: KitCtx, element: string, html: string): Promise<ToolResult>;
+  handEdited(post: LoadedPost): Set<string>;
+  /** Paths that still work on a hand-edited element (media, caption, alt text, clearing the custom design). */
+  stillOpen(path: string): boolean;
+};
+
+/** What set, write and design answer on a hand-edited element (outside the paths its store keeps open). */
+export const HAND_EDITED_NOTE = 'This element is hand-edited: change its look or words with edit_html.';
+
+/** The element a target names on the post: its `element`, else the element whose fields hold its `path`. */
+export function elementOfTarget(post: LoadedPost, t: Target | undefined): string | null {
+  if (!t) return null;
+  if (t.element) return t.element;
+  if (!t.path) return null;
+  return post.view.elements.find((e) => e.fields.some((f) => f.path === t.path))?.id ?? null;
+}
+
 /** Rendered output: file paths stored on the post, and images (absolute local paths or https URLs) the agent can look at. */
 export type RenderOut = { files: string[]; images: string[] };
 
@@ -200,6 +230,8 @@ export interface RevisionKit {
   unschedule(q: Query, refs: ActionTarget): Promise<{ ok: boolean; note: string }>;
   /** What one fact check of this type really costs (the agent adds it to a step that can change a fact). Absent: FACT_CHECK_ESTIMATE_USD. */
   factCheckUsd?: number;
+  /** The kit's HTML store, when its elements can be edited as HTML (edit_html, and the hand-edited refusal). */
+  html?: HtmlStore;
   /** A kit built on first use (lazyKit) is built once this resolves, so its estimates are real. The agent awaits it first. */
   ready?(): Promise<void>;
 }

@@ -89,6 +89,9 @@ export function designProblems(html: string, allowedUrls: readonly string[]): st
   return out;
 }
 
+/** Plain text of designed HTML (for fact checks, alt text, and whether an HTML edit changed the words). */
+export const htmlText = (html: string) => html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+
 const urlOf = (v: unknown): string | null => (typeof v === 'string' ? v : v && typeof v === 'object' ? ((v as { src?: unknown }).src as string | undefined) ?? ((v as { url?: unknown }).url as string | undefined) ?? null : null);
 
 /** The general designer for a type, as an engine. Patches the element's design field (FieldDef.design). */
