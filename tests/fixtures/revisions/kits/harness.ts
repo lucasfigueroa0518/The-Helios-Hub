@@ -168,6 +168,8 @@ export function scripted(turns: AgentBlock[][], look: Look[] = [{ matches: true,
     }
     agentReqs.push(JSON.parse(JSON.stringify(req)) as AgentRequest);
     await o.before?.(agentReqs.length, req);
+    // The agent has no nudge limit now, so a script that runs dry must end the run, not loop it.
+    if (i > turns.length + 5) throw new Error('scripted client ran out of turns');
     const turn = turns[i++] ?? [{ type: 'text', text: 'done' }];
     return { content: turn, stop_reason: turn.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn', usage };
   };

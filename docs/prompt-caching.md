@@ -23,6 +23,8 @@ turn), the shared prefix should be a read, not a full input charge.
 exists.** Do not add a new `messages.create` that sends a large system prompt,
 tool schema, skill, or positioning block without `cache_control`.
 
+Exception: revision agent and checker calls (`lib/revisions/`) use no caching (Tommy, 2026-12-13: quick runs).
+
 The API accepts a top-level `cache_control` (automatic caching). It moves the
 breakpoint to the last cacheable block. Use that only for a growing
 conversation. A one-shot call whose last block is the lead, the image, or a

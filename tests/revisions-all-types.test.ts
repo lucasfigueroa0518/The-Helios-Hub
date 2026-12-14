@@ -18,7 +18,7 @@ import { PassThrough } from 'node:stream';
 import { describe, test } from 'node:test';
 
 import { reviseVerbs } from '@/lib/revisions/actions';
-import { OK_LINE_USD, runAgentMessage, type AgentBlock, type AgentClient, type AgentDeps } from '@/lib/revisions/agent';
+import { okLineFor, runAgentMessage, type AgentBlock, type AgentClient, type AgentDeps } from '@/lib/revisions/agent';
 import { revisionBoxState, toBoxRow, type BoxRow } from '@/lib/revisions/box-state';
 import { CHANGED_AFTER_NOTE, okMessage, undoMessage, WORKER_UNDO, type EngineDeps } from '@/lib/revisions/engine';
 import { signShownFiles } from '@/lib/revisions/file-urls';
@@ -465,19 +465,19 @@ for (const [vertical, loader] of Object.entries(TYPES) as [Vertical, () => Promi
       });
     }
 
-    test('money: a paid step that pushes the estimate over $2 waits for the OK, resumes where it stopped, spend counted once', async () => {
+    test('money: a paid step that pushes the estimate over its money line waits for the OK, resumes where it stopped, spend counted once', async () => {
       const h = await H();
       await withEnv(h, async (env) => {
         const before = await load(env);
         const impl = toolOf(env.kit, h.paid.tool)!;
         const est = impl.estimateUsd(h.paid.input, before) + (['write', 'swap_item'].includes(h.paid.tool) ? 0.02 : 0);
         assert.ok(est > 0, `${h.paid.tool} is a paid step (estimate ${est})`);
-        const seed = Math.max(0, Math.round((OK_LINE_USD - est / 2) * 1e6) / 1e6);
+        const seed = Math.max(0, Math.round((okLineFor(vertical) - est / 2) * 1e6) / 1e6);
         const steps = [{ tool: h.paid.tool, args: h.paid.input }];
         const first = scripted([[tu('read_post')], [tu('cost', { steps })], call(h.paid)]);
         const waiting = await send(env, first.client, 'A paid change', { spendUsd: seed });
         assert.equal(waiting.status, 'waiting_ok', await why(env, waiting));
-        assert.ok((waiting.estimateUsd ?? 0) > OK_LINE_USD, `estimate ${waiting.estimateUsd}`);
+        assert.ok((waiting.estimateUsd ?? 0) > okLineFor(vertical), `estimate ${waiting.estimateUsd}`);
         assert.ok(close(waiting.spendUsd, seed), `nothing paid ran before the OK (spent ${waiting.spendUsd}, seeded ${seed})`);
         assert.deepEqual((await load(env)).recipe, before.recipe, 'the paid step did not run');
 

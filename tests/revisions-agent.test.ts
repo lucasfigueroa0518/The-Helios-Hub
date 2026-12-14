@@ -8,7 +8,7 @@ import test from 'node:test';
 import type { Query } from '@/lib/social/store/pg';
 
 import { reviseVerbs } from '@/lib/revisions/actions';
-import { IMAGE_LONG_EDGE, MAX_TOOL_CALLS, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
+import { IMAGE_LONG_EDGE, OK_LINE_OTHER_USD, OK_LINE_VIDEO_USD, okLineFor, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
 import { okMessage, undoMessage, type EngineDeps } from '@/lib/revisions/engine';
 import { TOOL_NAMES, notForThisType, type LoadedPost, type RevisionKit, type Snapshot } from '@/lib/revisions/kit';
 import { clearRegistryForTest, registerKit, restoreRegistryForTest } from '@/lib/revisions/registry';
@@ -118,6 +118,8 @@ function stub(turns: AgentBlock[][], look: { matches: boolean; misses: string[] 
       return { content: [{ type: 'text', text: JSON.stringify(l) }], stop_reason: 'end_turn', usage };
     }
     agentReqs.push(JSON.parse(JSON.stringify(req)));
+    // The agent has no nudge limit now, so a script that runs dry must end the run, not loop it.
+    if (i > turns.length + 5) throw new Error('scripted client ran out of turns');
     const turn = turns[i++] ?? [{ type: 'text', text: 'done' }];
     return { content: turn, stop_reason: turn.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn', usage };
   };
@@ -165,16 +167,15 @@ const resultsOf = (req: AgentRequest) =>
   req.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => (b as { type: string }).type === 'tool_result') as { content: unknown; is_error?: boolean }[];
 const text = (c: unknown) => JSON.stringify(c);
 
-test('the tools array is TOOL_NAMES in order, the same bytes every call, last tool cached', () => {
+test('the tools array is TOOL_NAMES in order, the same bytes every call, no cache marks', () => {
   assert.deepEqual(TOOL_DEFS.map((t) => t.name), [...TOOL_NAMES]);
   const a = buildTools();
   const b = buildTools();
   assert.equal(JSON.stringify(a), JSON.stringify(b));
-  assert.ok(a[a.length - 1]!.cache_control);
-  assert.ok(a.slice(0, -1).every((t) => !t.cache_control));
+  assert.ok(a.every((t) => !t.cache_control));
 });
 
-test('set → render → type_checks → look → report ends applied, with one snapshot, the change rows and the tool log; caching holds', async () => {
+test('set → render → type_checks → look → report ends applied, with one snapshot, the change rows and the tool log; nothing is cached', async () => {
   const f = fakeKit();
   const g = fakeKit('stories');
   await withKits([f.kit, g.kit], async ({ q, itemId }) => {
@@ -198,22 +199,16 @@ test('set → render → type_checks → look → report ends applied, with one 
     assert.ok(row.spendUsd > 0);
     assert.equal(s.lookReqs.length, 1);
 
-    // Caching: tools identical across turns, breakpoints on the last tool, the guide block and the latest turn.
+    // No caching: tools identical across turns, no cache_control anywhere in a request.
     const tools0 = JSON.stringify(s.agentReqs[0]!.tools);
     for (const r of s.agentReqs) {
       assert.equal(JSON.stringify(r.tools), tools0);
       assert.equal(r.system.length, 2);
-      assert.ok(!r.system[0]!.cache_control);
-      assert.ok(r.system[1]!.cache_control);
       assert.match(r.system[1]!.text, /STEPS TEXT/);
       assert.doesNotMatch(r.system[0]!.text, /STEPS TEXT/);
-      const last = r.messages[r.messages.length - 1]!;
-      const blocks = last.content as { cache_control?: unknown }[];
-      assert.ok(blocks[blocks.length - 1]!.cache_control);
-      const marked = r.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => (b as { cache_control?: unknown }).cache_control);
-      assert.equal(marked.length, 1);
+      assert.doesNotMatch(JSON.stringify(r), /cache_control/);
     }
-    assert.ok(s.lookReqs[0]!.system[0]!.cache_control);
+    assert.doesNotMatch(JSON.stringify(s.lookReqs[0]), /cache_control/);
 
     // Another vertical: the same tools bytes.
     const s2 = stub(FINISH());
@@ -250,8 +245,8 @@ test('report before render is refused; report with a hard type_checks item is re
   });
 });
 
-test('an estimate of $2.01 waits for an OK (free changes stay); OK resumes where it stopped; $2.00 runs', async () => {
-  const f = fakeKit('carousels', { writeUsd: 1.99 }); // + the $0.02 fact-check allowance = $2.01
+test('an estimate of $2.51 waits for an OK (free changes stay); OK resumes where it stopped; $2.50 runs', async () => {
+  const f = fakeKit('carousels', { writeUsd: 2.49 }); // + the $0.02 fact-check allowance = $2.51
   await withKits([f.kit], async ({ q, itemId }) => {
     const s = stub([
       [tu('set', { path: 'caption', value: 'free change' })],
@@ -259,7 +254,7 @@ test('an estimate of $2.01 waits for an OK (free changes stay); OK resumes where
     ], undefined, { free: true });
     const first = await run(q, itemId, s.client);
     assert.equal(first.status, 'waiting_ok', first.note ?? '');
-    assert.equal(first.estimateUsd, 2.01);
+    assert.equal(first.estimateUsd, 2.51);
     assert.equal(f.post.recipe.caption, 'free change');
     assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline', 'the paid step in the same turn did not run');
     assert.ok(first.snapshot);
@@ -268,7 +263,7 @@ test('an estimate of $2.01 waits for an OK (free changes stay); OK resumes where
     assert.ok(ok.ok, ok.note);
     const queued = (await getRequest(q, first.id))!;
     assert.equal(queued.status, 'requested');
-    assert.equal(queued.okUsd, 2.01);
+    assert.equal(queued.okUsd, 2.51);
     assert.equal(queued.okBy, 'tommy');
 
     const s2 = stub([
@@ -284,11 +279,11 @@ test('an estimate of $2.01 waits for an OK (free changes stay); OK resumes where
     // The resumed conversation carries the first segment and says it was OK'd.
     const resumed = s2.agentReqs[0]!;
     assert.match(text(resumed.messages[0]!.content), /Change the slide 1 headline/);
-    assert.match(text(resumed.messages[resumed.messages.length - 1]!.content), /OK'd spending up to \$2\.01/);
+    assert.match(text(resumed.messages[resumed.messages.length - 1]!.content), /OK'd spending up to \$2\.51/);
     assert.deepEqual((await toolCallsOf(q, first.id)).map((c) => c.tool), ["set", "cost", "write", "render", "type_checks", "look", "report"], "the paid step that waited was not logged as run");
   });
 
-  const g = fakeKit('carousels', { writeUsd: 1.98 }); // + $0.02 = $2.00
+  const g = fakeKit('carousels', { writeUsd: 2.48 }); // + $0.02 = $2.50
   await withKits([g.kit], async ({ q, itemId }) => {
     const s = stub([
       [tu('cost', { steps: [{ tool: 'write', args: { target: {}, brief: 'b' } }] })],
@@ -340,14 +335,42 @@ test('a second ask is refused; the message ends asking with its question and two
   });
 });
 
-test(`tool call ${MAX_TOOL_CALLS + 1} ends the message failed`, async () => {
+test('okLineFor: video types $7, every other type $2.50', () => {
+  assert.equal(OK_LINE_VIDEO_USD, 7);
+  assert.equal(OK_LINE_OTHER_USD, 2.5);
+  assert.equal(okLineFor('explainers'), 7);
+  assert.equal(okLineFor('reel_ai_drama'), 7);
+  assert.equal(okLineFor('carousels'), 2.5);
+});
+
+test('no request carries cache_control (system, tools, messages, look)', async () => {
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub([Array.from({ length: MAX_TOOL_CALLS + 1 }, () => tu('read_post'))]);
+    const s = stub(FINISH());
     const row = await run(q, itemId, s.client);
-    assert.equal(row.status, 'failed');
-    assert.match(row.note ?? '', /60-tool-call limit/);
-    assert.equal((await toolCallsOf(q, row.id)).length, MAX_TOOL_CALLS);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.ok(s.agentReqs.length > 0);
+    for (const r of [...s.agentReqs, ...s.lookReqs]) assert.doesNotMatch(JSON.stringify(r), /cache_control/);
+  });
+});
+
+test('no tool-call cap: 70 read_post calls and then a passing run ends applied', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([Array.from({ length: 70 }, () => tu('read_post')), ...FINISH()]);
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.ok((await toolCallsOf(q, row.id)).length > 70);
+  });
+});
+
+test('no nudge fail: three text-only turns in a row, then a passing run, ends applied', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const text1: AgentBlock[] = [{ type: 'text', text: 'thinking' }];
+    const s = stub([text1, text1, text1, ...FINISH()]);
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
   });
 });
 
@@ -560,7 +583,7 @@ test('S4: a step whose estimate throws is never priced $0: cost counts it at the
     assert.equal(row.estimateUsd, UNPRICED_STEP_USD);
     assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline', 'the unpriced step did not run');
     const calls = await toolCallsOf(q, row.id);
-    assert.match(calls.find((c) => c.tool === 'cost')?.summary ?? '', /over the \$2\.00 line/);
+    assert.match(calls.find((c) => c.tool === 'cost')?.summary ?? '', /over the \$2\.50 line/);
   });
 });
 
@@ -589,21 +612,21 @@ test('A1: after look misses twice, report goes through even with a hard type_che
 });
 
 test('A2: one cost call no longer unlocks every paid step; cost counts what was already spent', async () => {
-  const f = fakeKit('carousels', { writeUsd: 1, writeSpend: 1 });
+  const f = fakeKit('carousels', { writeUsd: 1.25, writeSpend: 1.25 });
   await withKits([f.kit], async ({ q, itemId }) => {
     const w = tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' });
     const s = stub([[tu('cost', { steps: [{ tool: 'write', args: {} }] })], [w], [tu('write', { target: {}, brief: 'c' })], [tu('write', { target: {}, brief: 'd' })]], undefined, { free: true });
     const row = await run(q, itemId, s.client);
     assert.equal(row.status, 'waiting_ok', row.note ?? '');
-    assert.equal(row.spendUsd, 2, 'the third write did not run');
-    assert.equal(row.estimateUsd, 3.02);
+    assert.equal(row.spendUsd, 2.5, 'the third write did not run');
+    assert.equal(row.estimateUsd, 3.77);
   });
-  const g = fakeKit('carousels', { writeUsd: 1, writeSpend: 1 });
+  const g = fakeKit('carousels', { writeUsd: 1.25, writeSpend: 1.25 });
   await withKits([g.kit], async ({ q, itemId }) => {
     const s = stub([[tu('cost', { steps: [{ tool: 'write', args: {} }] })], [tu('write', { target: {}, brief: 'b' })], [tu('cost', { steps: [{ tool: 'write', args: {} }] })]], undefined, { free: true });
     const row = await run(q, itemId, s.client);
     assert.equal(row.status, 'waiting_ok', row.note ?? '');
-    assert.equal(row.estimateUsd, 2.02, 'spent $1 + about $1.02 more');
+    assert.equal(row.estimateUsd, 2.52, 'spent $1.25 + about $1.27 more');
   });
 });
 

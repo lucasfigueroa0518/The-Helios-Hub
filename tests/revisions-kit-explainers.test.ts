@@ -11,7 +11,7 @@ import test from 'node:test';
 import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, ToolResult } from '@/lib/revisions/kit';
-import { OK_LINE_USD } from '@/lib/revisions/agent';
+import { OK_LINE_VIDEO_USD } from '@/lib/revisions/agent';
 import { EXPLAINERS_ESTIMATES, explainersKit, explainersProductionUsd, explainersSceneUsd } from '@/lib/revisions/kits/explainers';
 import { musicFilter, scriptByFrame } from '@/lib/revisions/kits/explainers/files';
 import { planRender, type VideoRecipe } from '@/lib/revisions/kits/explainers/video-core';
@@ -260,7 +260,7 @@ test('M2: swap_item queues a whole new Explainer, priced at what making this one
   // Only a reel with no recorded spend falls back to the cap a new render runs under.
   assert.equal(explainersProductionUsd(null, 8), 8);
   assert.equal(explainersProductionUsd(12, 8, 0), 12);
-  assert.ok(explainersProductionUsd(null, 8) > OK_LINE_USD);
+  assert.ok(explainersProductionUsd(null, 8) > OK_LINE_VIDEO_USD);
   // A reel with no recorded spend: the live per-reel cap a new render would get, read with the post.
   const live = await fixture({ perReelCapUsd: 12, spendUsd: 0 });
   const ctx2 = await ctxOf(live);

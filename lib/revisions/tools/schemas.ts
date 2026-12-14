@@ -1,12 +1,11 @@
 /**
  * The shared revision tools as sent to Claude (CONTRACT §3, TOOLS.md). One fixed array, in TOOL_NAMES
- * order, identical for every content type and every turn, so the tools prefix is always a cache hit.
+ * order, identical for every content type and every turn, with no cache marks (revisions use no caching).
  * A type that can't do a tool answers `not_for_this_type`; tools are never hidden per type.
  * Argument shapes match `ToolArgs` in lib/revisions/kit.ts exactly.
  */
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { withToolCache } from '@/lib/anthropic-cache';
 
 import { TOOL_NAMES, type ToolName } from '../kit';
 import { ERROR_CATEGORIES } from '../types';
@@ -199,7 +198,7 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
 /** The tools in TOOL_NAMES order, without cache marks. */
 export const TOOL_DEFS: readonly Anthropic.Tool[] = TOOL_NAMES.map((name) => ({ name, ...DEFS[name] }));
 
-/** The tools array for every agent request: the fixed list, last tool cached (CONTRACT §6). Same bytes every call. */
+/** The tools array for every agent request: the fixed list, no cache marks. Same bytes every call. */
 export function buildTools(): Anthropic.Tool[] {
-  return TOOL_DEFS.map((t, i) => (i === TOOL_DEFS.length - 1 ? withToolCache(t) : t));
+  return [...TOOL_DEFS];
 }

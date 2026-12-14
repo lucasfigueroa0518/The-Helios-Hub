@@ -48,6 +48,7 @@ only for a growing conversation. A one-shot call keeps the breakpoint on the
 stable prefix. Helpers: `lib/anthropic-cache.ts`. Full guide:
 `docs/prompt-caching.md` (official API:
 https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
+Exception: revision agent and checker calls (`lib/revisions/`) use no caching (Tommy, 2026-12-13: quick runs).
 
 ### Read-only DB checks (standing rule, 2026-10-14)
 Never run a session-level `SET` (e.g. `set default_transaction_read_only=on`)

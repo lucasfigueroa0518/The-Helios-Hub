@@ -451,6 +451,8 @@ function script(turns: AgentBlock[][]) {
     const usage = { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
     if (!req.tools) return { content: [{ type: 'text', text: '{"matches": true, "misses": []}' }], stop_reason: 'end_turn', usage };
     agentReqs.push(copy(req));
+    // The agent has no nudge limit now, so a script that runs dry must end the run, not loop it.
+    if (i > turns.length + 5) throw new Error('scripted client ran out of turns');
     const turn = turns[i++] ?? [{ type: 'text', text: 'done' }];
     return { content: turn, stop_reason: 'tool_use', usage };
   };

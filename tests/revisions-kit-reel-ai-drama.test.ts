@@ -15,7 +15,7 @@ import { createCostMeter } from '@/lib/revisions/caps';
 import { LEAF_TOOLS, TYPE_LEAVES } from '@/lib/revisions/coverage';
 import type { KitCtx, ToolResult } from '@/lib/revisions/kit';
 import { DEFAULT_SETTINGS as DRAMA_DEFAULT_SETTINGS } from '@/lib/reel-ai-drama/settings';
-import { OK_LINE_USD } from '@/lib/revisions/agent';
+import { OK_LINE_VIDEO_USD } from '@/lib/revisions/agent';
 import { DRAMA_MAKE_CAP_USD, DRAMA_MAKE_USD, dramaProductionUsd, reelAiDramaKit } from '@/lib/revisions/kits/reel-ai-drama';
 import { MAKE_ESTIMATE_USD } from '@/lib/reel-ai-drama/render/make';
 import type { VideoRecipe } from '@/lib/revisions/kits/explainers/video-core';
@@ -178,7 +178,7 @@ test('M2: swap_item queues a whole new production, so it is priced at one produc
   const est = fx.kit.tools.swap_item!.estimateUsd({ target: {}, topic: 'chatbot' }, ctx.post);
   assert.equal(est, dramaProductionUsd(null, 6));
   assert.equal(est, DRAMA_DEFAULT_SETTINGS.per_reel_cap_usd);
-  assert.ok(est > OK_LINE_USD, 'over the $2 line: the agent waits for the OK');
+  assert.ok(est > OK_LINE_VIDEO_USD, 'over the $7 video line: the agent waits for the OK');
   // A live per-reel cap above the default is what the new reel may spend.
   assert.equal(dramaProductionUsd(14, 6), 14);
 });
