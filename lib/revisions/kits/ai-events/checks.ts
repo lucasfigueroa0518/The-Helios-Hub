@@ -13,6 +13,7 @@ import { weekRangeLabel } from '@/lib/ai-events/post';
 import type { AeSlide } from '@/lib/social/render/types';
 
 import type { CheckResult, SetAside } from '../../kit';
+import { htmlText } from '../../toolbox/engines/designer';
 import { designProblems, numbersIn, splitHashtags, words } from './common';
 import { cityOf, totalOf, type AeRow, type AeSlideRow } from './recipe';
 
@@ -73,6 +74,14 @@ export function postFactProblems(row: AeRow, slides: readonly AeSlideRow[], chec
     const where = `slide ${s.position + 1} (cover)`;
     if (total !== null) for (const n of numbersIn(a.lead)) if (Number(n) !== total) out.push(`${where}: "${n}" is not the number of events this week (${total})`);
     if (week && norm(a.week) !== norm(week)) out.push(`${where}: the week "${a.week}" is not the post's week (${week})`);
+  }
+  // A custom design's words are not the template's: its numbers must still come from the post's own data.
+  for (const s of slides) {
+    if (!s.customHtml) continue;
+    const a = s.aiEvents as (AeSlide & { rank?: number }) | undefined;
+    const own = new Set<string>(['1', ...listingNumbers, ...(total !== null ? [String(total)] : []), ...numbersIn(week ?? ''), ...(a ? numbersIn(copyOf(a).join(' ')) : []), ...(typeof a?.rank === 'number' ? [String(a.rank)] : [])]);
+    const stray = numbersIn(htmlText(s.customHtml)).filter((n) => !own.has(n));
+    if (stray.length) out.push(`slide ${s.position + 1} (custom design): numbers not in the post's data (${[...new Set(stray)].join(', ')})`);
   }
   if (checkCaption) {
     const allowed = new Set<string>(['1', ...(total !== null ? [String(total)] : []), ...listingNumbers]);

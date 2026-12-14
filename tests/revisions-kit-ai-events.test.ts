@@ -339,3 +339,78 @@ test('a rank slide\'s rank is read-only (it ties the slide to its event); arrang
   assert.match(res.ok ? '' : res.note, /arrange move/);
   assert.deepEqual(await recipe(kit, q), before);
 });
+
+// ── edit_html on slides (agentic revision loop, Task 7) ──────────────────────────────────────────────────────────
+
+const POSTER2 = 'https://images.test/poster-2.jpg';
+
+test('htmlOf has the poster placeholder', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const store = kit.html!;
+  const r = await recipe(kit, q);
+  const id = rankId(r, 2);
+  assert.ok(store.elements((await kit.load(q, REFS))!).includes(id));
+  const cur = await store.htmlOf(await ctxFor(kit, q), id);
+  assert.equal(cur.language, 'html');
+  assert.deepEqual(cur.placeholders, ['{{poster}}']);
+  assert.match(cur.html, /\{\{poster\}\}/);
+  assert.ok(!cur.html.includes(POSTER2), 'the poster URL is the placeholder');
+});
+
+test('edit_html then render draws the custom HTML', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const id = rankId(await recipe(kit, q), 2);
+  const html = '<div class="p"><img src="{{poster}}" style="object-fit:contain"></div>';
+  const r = okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: id }, html }));
+  assert.deepEqual(r.touched, [{ element: id, what: 'look' }]);
+  const slide = (await recipe(kit, q)).render.slides.find((s) => s.revId === id)!;
+  assert.equal(slide.customHtml, html);
+  assert.equal(slide.handEdited, true);
+  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, REFS))!)], [id]);
+  await kit.render(await ctxFor(kit, q), [{ element: id, what: 'look' }]);
+  assert.equal(calls.custom.length, 1);
+  assert.equal(calls.renders.length, 0);
+});
+
+test('custom text is fact-checked', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const id = rankId(await recipe(kit, q), 2);
+  const r = okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: id }, html: '<div><img src="{{poster}}"><h1>Win a $5000 prize</h1></div>' }));
+  assert.equal(r.factsChanged, true);
+  const checked = await kit.factCheck(await ctxFor(kit, q), [{ element: id }]);
+  assert.ok(checked.hard.some((h) => /custom design.*5000/.test(h)), checked.hard.join(' | '));
+  // Words the template had are fine.
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: id }, html: '<div><img src="{{poster}}"><h1>Miami AI Builders Night 2</h1></div>' }));
+  assert.deepEqual((await kit.factCheck(await ctxFor(kit, q), [{ element: id }])).hard.filter((h) => /custom design/.test(h)), []);
+});
+
+test('clearing custom_html clears hand-edited; the poster and alt text stay open', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const id = rankId(await recipe(kit, q), 2);
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: id }, html: '<div><img src="{{poster}}"></div>' }));
+  const store = kit.html!;
+  assert.equal(store.stillOpen(`slides/${id}/title`, 'x'), false);
+  assert.equal(store.stillOpen(`slides/${id}/custom_html`, '<div>x</div>'), true);
+  assert.equal(store.stillOpen(`slides/${id}/image`, 'https://images.test/x.jpg'), true);
+  assert.equal(store.stillOpen(`slides/${id}/alt_text`, 'x'), true);
+  assert.equal(store.stillOpen('caption/text', 'x'), true);
+  okRes(await kit.tools.set!.run(await ctxFor(kit, q), { path: `slides/${id}/custom_html`, value: '' }));
+  const slide = (await recipe(kit, q)).render.slides.find((s) => s.revId === id)!;
+  assert.equal(slide.customHtml, undefined);
+  assert.equal(slide.handEdited, undefined);
+  assert.deepEqual([...store.handEdited((await kit.load(q, REFS))!)], []);
+});
+
+test('undo gives back the template, with nothing hand-edited', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const id = rankId(await recipe(kit, q), 2);
+  const snap = await kit.snapshot(q, REFS);
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: id }, html: '<div><img src="{{poster}}"></div>' }));
+  await kit.restore(q, REFS, snap);
+  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, REFS))!)], []);
+});

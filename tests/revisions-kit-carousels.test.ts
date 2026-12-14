@@ -276,3 +276,98 @@ test('tools not for carousels say so; writes are refused outside review', async 
   const s = await kit.tools.set!.run(ctx, { path: 'post/canvas', value: 'white' });
   assert.equal(s.ok, false);
 });
+
+// ── edit_html on slides (agentic revision loop, Task 6) ──────────────────────────────────────────────────────────
+
+const htmlKit = async (kit: RevisionKit) => {
+  await kit.ready?.();
+  assert.ok(kit.html, 'the kit has an HTML store');
+  return kit.html!;
+};
+
+test('htmlOf returns the template slide\'s HTML', async () => {
+  const { q, id } = await seed();
+  const kit = createCarouselsKit(stubs().deps);
+  const store = await htmlKit(kit);
+  assert.deepEqual(store.elements((await kit.load(q, { postId: id }))!), ['slide-1', 'slide-2', 'slide-3', 'slide-4']);
+  const cur = await store.htmlOf(await ctxFor(kit, q, id), 'slide-2');
+  assert.equal(cur.language, 'html');
+  assert.deepEqual(cur.placeholders, []);
+  assert.match(cur.html, /^<div class="fit-frame" data-slide="2"/);
+  assert.match(cur.html, /The money goes to data centers/);
+  assert.match(cur.html, /https:\/\/img\.test\/scene\.jpg/, 'photos stay inline');
+});
+
+test('edit_html saves under customDesign and render draws it with renderHtml', async () => {
+  const { q, id } = await seed();
+  const { deps, calls } = stubs();
+  const kit = createCarouselsKit(deps);
+  await htmlKit(kit);
+  const html = '<div class="x">The money goes to data centers</div>';
+  const r = ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, html }));
+  assert.deepEqual(r.touched, [{ element: 'slide-2', what: 'look' }]);
+  const rec = await recipe(kit, q, id);
+  const d = (rec.render.slides[1] as unknown as { customDesign: { html: string; brief: string; handEdited: boolean } }).customDesign;
+  assert.equal(d.html, html);
+  assert.equal(d.brief, 'edit_html');
+  assert.equal(d.handEdited, true);
+  // The stored HTML is what comes back next time.
+  assert.equal((await kit.html!.htmlOf(await ctxFor(kit, q, id), 'slide-2')).html, html);
+  const out = await kit.render(await ctxFor(kit, q, id), [{ element: 'slide-2', what: 'look' }]);
+  assert.deepEqual(calls.html, [out.files[1]]);
+  assert.deepEqual(calls.rendered, []);
+});
+
+test('a brief goes to the kit\'s design call with the current HTML', async () => {
+  const { q, id } = await seed();
+  const { deps } = stubs();
+  const seen: Array<{ brief: string; slide: unknown }> = [];
+  const kit = createCarouselsKit({ ...deps, design: async (input, m) => (seen.push({ brief: input.brief, slide: input.slide }), m.spend(0.04), { html: '<div>Crusoe will build in Texas first.</div>' }) });
+  await htmlKit(kit);
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, brief: 'bigger text' }));
+  assert.match(seen[0]!.brief, /bigger text/);
+  assert.match((seen[0]!.slide as { currentHtml: string }).currentHtml, /The money goes to data centers/);
+});
+
+test('find on a hand-edited slide swaps the URL in its HTML', async () => {
+  const { q, id } = await seed();
+  const kit = createCarouselsKit(stubs().deps);
+  await htmlKit(kit);
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, html: '<div><img src="https://img.test/scene.jpg"><p>Words</p></div>' }));
+  ok(await kit.tools.find!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' } }));
+  const s = (await recipe(kit, q, id)).render.slides[1] as unknown as { photoUrl: string; customDesign: { html: string; handEdited: boolean } };
+  assert.equal(s.photoUrl, 'https://img.test/new.jpg');
+  assert.equal(s.customDesign.html, '<div><img src="https://img.test/new.jpg"><p>Words</p></div>');
+  assert.equal(s.customDesign.handEdited, true);
+});
+
+test('headline set on hand-edited slide refused', async () => {
+  const { q, id } = await seed();
+  const kit = createCarouselsKit(stubs().deps);
+  const store = await htmlKit(kit);
+  assert.deepEqual([...store.handEdited((await kit.load(q, { postId: id }))!)], []);
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, html: '<div>Hand made</div>' }));
+  assert.deepEqual([...store.handEdited((await kit.load(q, { postId: id }))!)], ['slide-2']);
+  // What the agent asks the store before running set, write or design.
+  assert.equal(store.stillOpen('slides/2/headline', 'New headline'), false);
+  assert.equal(store.stillOpen('slides/2/body', 'New body'), false);
+  assert.equal(store.stillOpen('slides/2/customDesign', JSON.stringify({ html: '<div>x</div>' })), false);
+  assert.equal(store.stillOpen('slides/2/customDesign', null), true);
+  assert.equal(store.stillOpen('slides/2/photo', undefined), true);
+  assert.equal(store.stillOpen('slides/2/altText', 'x'), true);
+  assert.equal(store.stillOpen('caption', 'x'), true);
+  assert.equal(store.elementOf((await kit.load(q, { postId: id }))!, { path: 'slides/2/headline' }, 'set'), 'slide-2');
+});
+
+test('clearing customDesign hands the slide back to the template; undo restores the template', async () => {
+  const { q, id } = await seed();
+  const kit = createCarouselsKit(stubs().deps);
+  const store = await htmlKit(kit);
+  const snap = await kit.snapshot(q, { postId: id });
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, html: '<div>Hand made</div>' }));
+  await kit.restore(q, { postId: id }, snap);
+  assert.deepEqual([...store.handEdited((await kit.load(q, { postId: id }))!)], []);
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, html: '<div>Hand made</div>' }));
+  ok(await kit.tools.set!.run(await ctxFor(kit, q, id), { path: 'slides/2/customDesign', value: null }));
+  assert.deepEqual([...store.handEdited((await kit.load(q, { postId: id }))!)], []);
+});

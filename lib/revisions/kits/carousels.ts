@@ -21,7 +21,8 @@ import type { Post as RenderPost, SlideCopy, SpanRun } from '@/lib/social/render
 import type { Query } from '@/lib/social/store/pg';
 
 import type { CheckResult, FieldKind, KitCtx, RevisionKit, SetAside, Target, ToolResult, Touched, TouchedWhat } from '../kit';
-import { bad, clone, createKit, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFound, same, suppliedPhoto, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
+import { followPhotos, slideDesigner, slideHtmlStore } from '../toolbox/slide-html-store';
+import { bad, clone, createKit, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFound, same, suppliedPhoto, withHtml, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
 import type { PostSnapshot } from '../types';
 
 import {
@@ -666,6 +667,8 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
     /** A photo on one half of a spread lands on both: the other half is redrawn too. */
     afterChange(_ctx, next, prev, touched) {
       if (next.render.slides.length !== prev.render.slides.length) return;
+      // A new photo on a hand-edited slide goes into its HTML (a custom slide keeps its photos inline).
+      followPhotos(next.render.slides as unknown as Rec[], prev.render.slides as unknown as Rec[], CUSTOM_DESIGN_KEY);
       const extra: Touched[] = [];
       for (const t of touched) {
         const n = t.what === 'media' ? slideOfTarget({ element: t.element }) : null;
@@ -917,11 +920,22 @@ export const CAROUSELS_NOT_FOR = {
   browse: 'Carousels have no music, sound effects or voices.',
 } as const;
 /** The tools a Carousels kit has, declared before it is built (tests/revisions-coverage.test.ts checks the built kit). */
-export const CAROUSELS_TOOLS = ['browse', 'set', 'arrange', 'write', 'find', 'design', 'swap_item'] as const;
+export const CAROUSELS_TOOLS = ['browse', 'set', 'arrange', 'write', 'find', 'design', 'edit_html', 'swap_item'] as const;
 
 /** The kit for `deps`; it builds on first use (loading the renderer helpers `set` needs), so creating it opens nothing. */
 export function createCarouselsKit(deps: CarouselsKitDeps): LazyKit {
-  return lazyKit('carousels', 'Carousels', CAROUSELS_KIT_STAGE_TAGS, CAROUSELS_GUIDE, { tools: CAROUSELS_TOOLS, notFor: CAROUSELS_NOT_FOR }, async () => createKit(carouselsAdapter(deps, await loadMods())));
+  return lazyKit('carousels', 'Carousels', CAROUSELS_KIT_STAGE_TAGS, CAROUSELS_GUIDE, { tools: CAROUSELS_TOOLS, notFor: CAROUSELS_NOT_FOR }, async () => {
+    const adapter = carouselsAdapter(deps, await loadMods());
+    // Photos stay inline in a slide's HTML, so there are no placeholders.
+    const store = slideHtmlStore<CarouselRecipe>({
+      adapter,
+      slides: (r) => r.render.slides as unknown as Rec[],
+      renderPost: (r) => r.render,
+      slideHtml: async (post, i) => (await import('@/lib/social/render/fit-check')).oneSlideHtml(post, i),
+      key: CUSTOM_DESIGN_KEY,
+    });
+    return withHtml(createKit(adapter), store, slideDesigner(deps.design, 'Helios carousel'), CAROUSELS_GUIDE.design, CALL_USD);
+  });
 }
 
 // ── arrange ─────────────────────────────────────────────────────────

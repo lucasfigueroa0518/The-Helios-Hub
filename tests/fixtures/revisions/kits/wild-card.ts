@@ -69,11 +69,11 @@ export async function seed(o: { postedAt?: string } = {}) {
   return { pg, q, itemId: String(rows[0]!.id), frames };
 }
 
-export type EngineCalls = { writer: string[][]; composer: string[][]; caption: number; reviewer: number; downloads: string[]; stored: { numbers: number[]; tag?: string }[] };
+export type EngineCalls = { drawn: number[][]; writer: string[][]; composer: string[][]; caption: number; reviewer: number; downloads: string[]; stored: { numbers: number[]; tag?: string }[] };
 
 /** The fake engine: canned makers that charge their tally, as Lucas's do. */
 export function fakeEngine() {
-  const calls: EngineCalls = { writer: [], composer: [], caption: 0, reviewer: 0, downloads: [], stored: [] };
+  const calls: EngineCalls = { drawn: [], writer: [], composer: [], caption: 0, reviewer: 0, downloads: [], stored: [] };
   let facts = true;
   const engine: StepEngine = {
     async writeWords(o) {
@@ -119,6 +119,11 @@ export function setup(o: { unschedule?: WildCardKitDeps['unschedule'] | null } =
     now: () => new Date(Date.UTC(2026, 11, 11, 12, 0, tick++)),
     log: () => undefined,
     fetchImage: async () => Buffer.from('a given picture'),
+    // The renderer opens Chromium: stood in for by one PNG path per frame it was given.
+    renderFrames: async ({ frames, outDir }) => {
+      fx.calls.drawn.push(frames.map((f) => f.n));
+      return { rendered: frames.map((f) => ({ n: f.n, png: path.join(outDir, `frame-${f.n}.png`) })), issues: [] };
+    },
     storeFrames: async (postId, _pngs, so) => {
       fx.calls.stored.push({ numbers: so!.numbers!, tag: so!.tag });
       return so!.numbers!.map((n) => ({ path: framePath(postId, n, so!.tag), width: 1080, height: 1350 }));

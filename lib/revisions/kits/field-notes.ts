@@ -26,7 +26,8 @@ import type { Query } from '@/lib/social/store/pg';
 
 import type { CheckResult, KitCtx, RenderOut, RevisionKit, SetAside, Snapshot, Target, ToolResult, Touched } from '../kit';
 import { notForThisType } from '../kit';
-import { bad, clone, commit, createKit, errText, failed, guardOf, normPath, notFound, ok, same, staleNote, working, type Change, type Engines, type Metered, type TypeAdapter } from '../toolbox';
+import { slideHtmlStore } from '../toolbox/slide-html-store';
+import { bad, clone, commit, createKit, errText, failed, guardOf, normPath, notFound, ok, same, staleNote, withHtml, working, htmlText, type Change, type Engines, type HtmlDesigner, type Metered, type TypeAdapter } from '../toolbox';
 import { setTool } from '../toolbox/tools/set';
 import {
   captionDef,
@@ -76,6 +77,13 @@ export type FieldNotesKitDeps = {
   drawSlide: (input: SlideInput, o: DrawOptions) => Promise<DrawnSlide>;
   /** Plan only, to test a photo at a frame (live: planSlide with face detection, no screenshot). */
   planSlide: (input: SlideInput, o: { frame?: Reframe; darkenCap: number }) => Promise<{ placementFailed: boolean; failReason?: string }>;
+  /**
+   * One slide as the template draws it, as a full HTML page, with the data URIs it holds (the photo and the logo), so
+   * edit_html can start from it (live: the planner's layout through buildSlideHtml, no screenshot).
+   */
+  slideHtml: (input: SlideInput, o: DrawOptions) => Promise<{ html: string; photo: string; logo: string | null }>;
+  /** The Helios logo as a data URI: what `{{logo}}` in a custom slide stands for. */
+  logoSrc: () => Promise<string>;
   /** Draw a custom slide's full HTML page to a JPEG. */
   drawHtml: (html: string) => Promise<Buffer>;
   /** A bank photo's bytes by its id. */
@@ -343,6 +351,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
       slide.name = w.slide.name;
       slide.tryIt = w.slide.tryIt;
       delete slide.customHtml;
+      delete slide.handEdited;
       const change: Change<FnRecipe> = { next, summary: `Slide ${id} now carries the tip "${tip.subject}".`, touched: [t(slide, 'words')], factsChanged: true };
       return { change };
     },
@@ -540,7 +549,9 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
           if (words) hard.push(`${where}: its words have no tip (no source) behind them; bring one in with swap_item`);
           continue;
         }
-        draftSlides.push({ kind: 'tip' as const, headline: blockText(s, 'headline'), body: blockText(s, 'body'), name: s.name ?? '', tryIt: s.tryIt ?? '', tipId: s.tipId });
+        // A custom design shows its own words, not the blocks': those are what is checked.
+        const shown = s.customHtml ? htmlText(s.customHtml) : '';
+        draftSlides.push({ kind: 'tip' as const, headline: shown || blockText(s, 'headline'), body: shown ? '' : blockText(s, 'body'), name: s.name ?? '', tryIt: s.tryIt ?? '', tipId: s.tipId });
       }
       if (draftSlides.length) {
         const draft = { slides: draftSlides };
@@ -588,11 +599,11 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
           const input = await inputOf(ctx.q, s);
           let jpeg: Buffer;
           if (s.customHtml) {
-            jpeg = await deps.drawHtml(await designDocument(s.customHtml, { '{{photo}}': `data:image/jpeg;base64,${input.photo.toString('base64')}` }));
+            const images: Record<string, string> = { '{{photo}}': `data:image/jpeg;base64,${input.photo.toString('base64')}` };
+            if (s.customHtml.includes('{{logo}}')) images['{{logo}}'] = await deps.logoSrc();
+            jpeg = await deps.drawHtml(await designDocument(s.customHtml, images));
           } else {
-            const texts: Partial<Record<BlockRole, string>> = {};
-            if (s.kind !== 'tip') for (const b of s.blocks) if (b.role === 'hand' || (s.kind === 'follow' && b.role === 'headline')) texts[b.role] = b.text;
-            const drawn = await deps.drawSlide(input, { ...(s.frame ? { frame: s.frame } : {}), darkenCap, ...(s.darken !== undefined ? { darken: s.darken } : {}), ...(s.textColor ? { textColor: s.textColor } : {}), texts });
+            const drawn = await deps.drawSlide(input, drawOptionsOf(s, darkenCap));
             jpeg = drawn.jpeg;
             s.blocks = drawn.blocks;
             problems.push(...drawn.problems.map((p) => ({ ...p, slide: i + 1 })));
@@ -632,7 +643,52 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
     unschedule: (q, refs) => deps.unschedule(q, postIdOf(refs)),
   };
 
-  return createKit(adapter);
+  // A slide's HTML keeps its photo as {{photo}} and the logo as {{logo}}; the render swaps them back (designDocument).
+  const store = slideHtmlStore<FnRecipe>({
+    adapter,
+    slides: (r) => r.slides as unknown as Array<Record<string, unknown>>,
+    renderPost: (r) => r,
+    elementOfSlide: (r, n) => r.slides[n - 1]!.revId!,
+    // The template's drawing is planned from the slide's own photo, so its HTML is made here with the placeholders already in.
+    slideHtml: async (post, i, ctx) => {
+      const s = (post as FnRecipe).slides[i]!;
+      const { darkenCap } = await deps.settings(ctx.q);
+      const made = await deps.slideHtml(await inputOf(ctx.q, s), drawOptionsOf(s, darkenCap));
+      return fragmentOf(made.html, made.photo, made.logo);
+    },
+    key: 'customHtml',
+    placeholders: { photo: () => null, logo: () => null },
+    // The photo and its reframe, the darkening, custom_html (any value; emptying it clears the hand-edited mark) stay open.
+    open: (p) => /^slides\/[^/]+\/(custom_html|photo|frame_zoom|frame_x|frame_y|darken)$/.test(p),
+  });
+  const designer: HtmlDesigner = async (input, m) => {
+    const client = meteredClient(await deps.claude(), m, deps.price);
+    const images = Object.fromEntries(input.placeholders.map((p) => [p, p === '{{logo}}' ? 'the Helios logo (keep it where it is)' : "the slide's real photo (use it full bleed or as the design needs)"]));
+    const brief = input.current ? `Change the slide's current HTML as asked, keeping everything else: ${input.brief}` : input.brief;
+    const made = await designSlide(client, { designSystem: input.designSystem, slideContext: JSON.stringify({ images }, null, 2), brief, ...(input.current ? { current: input.current } : {}) }, input.placeholders);
+    if (!made.ok) throw new Error(made.reason);
+    return { html: made.html };
+  };
+  return withHtml(createKit(adapter), store, designer, DESIGN_SYSTEM, DESIGN_ESTIMATE_USD);
+}
+
+/** What a slide is drawn with: its reframe, darkening and text colour, and the hand lines the planner writes itself. */
+function drawOptionsOf(s: FnSlideRow, darkenCap: number): DrawOptions {
+  const texts: Partial<Record<BlockRole, string>> = {};
+  if (s.kind !== 'tip') for (const b of s.blocks) if (b.role === 'hand' || (s.kind === 'follow' && b.role === 'headline')) texts[b.role] = b.text;
+  return { ...(s.frame ? { frame: s.frame } : {}), darkenCap, ...(s.darken !== undefined ? { darken: s.darken } : {}), ...(s.textColor ? { textColor: s.textColor } : {}), texts };
+}
+
+/**
+ * The template's page as the fragment a custom slide stores: its style (without the font data, which every custom
+ * page already gets) and body, with the photo and logo data URIs as {{photo}} and {{logo}}.
+ */
+function fragmentOf(page: string, photo: string, logo: string | null): string {
+  const css = [...page.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]!.replace(/@font-face\s*\{[^}]*\}/g, '').trim()).filter(Boolean).join('\n');
+  let body = /<body[^>]*>([\s\S]*)<\/body>/.exec(page)?.[1] ?? page;
+  body = body.split(photo).join('{{photo}}');
+  if (logo) body = body.split(logo).join('{{logo}}');
+  return `<style>${css}</style>\n${body}`;
 }
 
 const EMOJI = /\p{Extended_Pictographic}/u;
@@ -665,7 +721,7 @@ export function fieldNotesTypeProblems(row: FnRow, pool: readonly PoolPhoto[], d
     if (s.blocks.some((b) => EMOJI.test(b.text) || b.text.includes('!'))) soft.push({ rule: 'No emoji or exclamation marks', where });
     if (s.kind === 'tip' && !s.customHtml && !blockText(s, 'headline')) soft.push({ rule: 'Every tip slide has a headline', where });
     if (s.customHtml) {
-      const p = designProblems(s.customHtml, ['{{photo}}']);
+      const p = designProblems(s.customHtml, ['{{photo}}', '{{logo}}']);
       if (p.length) hard.push(`${where}: the custom design ${p.join('; ')}`);
     }
   });
@@ -679,6 +735,8 @@ export function fieldNotesTypeProblems(row: FnRow, pool: readonly PoolPhoto[], d
 export const fieldNotesKit: RevisionKit = createFieldNotesKit({
   drawSlide: async (input, o) => (await import('./field-notes/live')).liveDrawSlide(input, o),
   planSlide: async (input, o) => (await import('./field-notes/live')).livePlanSlide(input, o),
+  slideHtml: async (input, o) => (await import('./field-notes/live')).liveSlideHtml(input, o),
+  logoSrc: async () => (await import('./field-notes/live')).liveLogoSrc(),
   drawHtml: async (html) => (await import('./ai-events/common')).renderHtmlJpeg(html),
   photoBytes: async (q, photoId) => (await import('./field-notes/live')).livePhotoBytes(q, photoId),
   fetchImage: async (url) => (await import('./field-notes/live')).liveFetchImage(url),

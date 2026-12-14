@@ -14,6 +14,7 @@ import type { FrameRef } from '@/lib/wild-card/db/types';
 import { archivePhoto, generatedPicture, PictureSpend } from '@/lib/wild-card/generator/images';
 import type { AssetRow } from '@/lib/wild-card/generator/types';
 import { orderLine, postFlags } from '@/lib/wild-card/generator/make-post';
+import { renderFrames as renderFramesLive } from '@/lib/wild-card/generator/render';
 import type { CallStats } from '@/lib/wild-card/ideator/types';
 import type { Post, RenderedFrame } from '@/lib/wild-card/generator/post-types';
 import type { Engine } from '@/lib/wild-card/hub/deps';
@@ -36,6 +37,8 @@ export type WildCardStepOptions = {
   capUsd: number;
   /** The inspiring post's slides, when its card is still on this machine (revisePost reads them the same way). */
   inspiring?: (post: Post) => Promise<Anthropic.ImageBlockParam[]>;
+  /** renderFrames (tests stub it: it opens Chromium). */
+  renderFrames?: typeof renderFramesLive;
   /** storePostFrames (tests stub it: it converts real PNGs). */
   storeFrames?: typeof storePostFrames;
   now?: () => Date;
@@ -56,9 +59,26 @@ async function fetchImageLive(source: string): Promise<Buffer> {
 
 const exists = (file: string) => stat(file).then(() => true, () => false);
 
+/**
+ * The composer draws every frame again on a fix, so it never sees a hand edit: the hand-edited frames come back as
+ * they were (HTML, mark, render and issues), and so count as unchanged (their stored files stay).
+ */
+export function keepHandEdited(before: Post['composed'], after: Post['composed']): Post['composed'] {
+  const mine = new Map(before.frames.filter((f) => f.handEdited).map((f) => [f.n, f]));
+  if (!mine.size) return after;
+  const rendered = new Map(before.rendered.map((r) => [r.n, r]));
+  return {
+    ...after,
+    frames: after.frames.map((f) => mine.get(f.n) ?? f),
+    rendered: after.rendered.map((r) => (mine.has(r.n) && rendered.has(r.n) ? rendered.get(r.n)! : r)),
+    issues: [...after.issues.filter((x) => !mine.has(x.frame)), ...before.issues.filter((x) => mine.has(x.frame))],
+  };
+}
+
 export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
   const { engine, create, capUsd } = o;
   const store = o.storeFrames ?? storePostFrames;
+  const render = o.renderFrames ?? renderFramesLive;
   const now = o.now ?? (() => new Date());
   const log = o.log ?? ((line: string) => console.log(`[wild-card revise] ${line}`));
   const stampOf = () => now().toISOString().replace(/[-:]/g, '').slice(0, 15);
@@ -135,8 +155,9 @@ export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
       const stats: CallStats[] = [];
       const w = await call(m, stats, (tally) => engine.writeWords({ create, charter: p.charter, images, fix: { words: p.words, orders: [order] }, tally, capUsd }));
       const wordsChanged = JSON.stringify(w.words.slots) !== JSON.stringify(p.words.slots);
-      const composed = await call(m, stats, (tally) =>
-        engine.composePost({ create, charter: p.charter, words: w.words, assets: p.assets, images, outDir: dir, fixOrders: [order], tally, capUsd, root: o.rootDir }),
+      const composed = keepHandEdited(
+        p.composed,
+        await call(m, stats, (tally) => engine.composePost({ create, charter: p.charter, words: w.words, assets: p.assets, images, outDir: dir, fixOrders: [order], tally, capUsd, root: o.rootDir })),
       );
       let caption = p.caption;
       // A caption set earlier in this message is kept: the remake never writes over the person's own caption.
@@ -171,8 +192,9 @@ export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
       await needAssets(p);
       const images = await inspiring(p);
       const stats: CallStats[] = [];
-      const composed = await call(m, stats, (tally) =>
-        engine.composePost({ create, charter: p.charter, words: p.words, assets: p.assets, images, outDir: dirOf(i.postId, stamp), fixOrders: i.orders, tally, capUsd, root: o.rootDir }),
+      const composed = keepHandEdited(
+        p.composed,
+        await call(m, stats, (tally) => engine.composePost({ create, charter: p.charter, words: p.words, assets: p.assets, images, outDir: dirOf(i.postId, stamp), fixOrders: i.orders, tally, capUsd, root: o.rootDir })),
       );
       const stored = await storeChanged(i, p.composed, composed, stamp);
       return { post: { ...p, composed, flags: postFlags(p.review, composed.issues, p.assets), ...spentOn(p, m, start, stats) }, frames: stored.frames, changed: stored.changed };
@@ -227,11 +249,56 @@ export function createWildCardSteps(o: WildCardStepOptions): WildCardSteps {
       const images = await inspiring(p);
       const order = `frame ${i.n}: use the new picture for ${i.element} (\`${file}\`) in place of the old one; keep the frame's words, layout and everything else as it was.`;
       const stats: CallStats[] = [];
-      const composed = await call(m, stats, (tally) =>
-        engine.composePost({ create, charter: p.charter, words: p.words, assets, images, outDir: dir, fixOrders: [order], tally, capUsd, root: o.rootDir }),
+      const composed = keepHandEdited(
+        p.composed,
+        await call(m, stats, (tally) => engine.composePost({ create, charter: p.charter, words: p.words, assets, images, outDir: dir, fixOrders: [order], tally, capUsd, root: o.rootDir })),
       );
       const stored = await storeChanged(i, p.composed, composed, stamp);
       return { post: { ...p, assets, composed, flags: postFlags(p.review, composed.issues, assets), ...spentOn(p, m, start, stats) }, frames: stored.frames, changed: stored.changed };
+    },
+
+    async drawFrames(i) {
+      const p = i.post;
+      const stamp = stampOf();
+      await needAssets(p);
+      const frames = p.composed.frames.filter((f) => i.draw.includes(f.n));
+      const { rendered, issues } = await render({ frames, charter: p.charter, words: p.words, outDir: dirOf(i.postId, stamp), root: o.rootDir });
+      // renderFrames reports every charter frame it was not given; only the drawn frames' issues are this step's.
+      const mine = issues.filter((x) => i.draw.includes(x.frame));
+      const png = new Map(rendered.map((r) => [r.n, r.png]));
+      for (const n of i.draw) {
+        if (!png.has(n)) throw new Error(`frame ${n} could not be drawn (${mine.find((x) => x.frame === n && x.kind === 'render-error')?.message ?? 'no picture came back'})`);
+      }
+      const stored = await store(i.postId, i.draw.map((n) => png.get(n)!), { upload: engine.upload, numbers: i.draw, tag: `r${stamp}` });
+      const next = [...i.frames];
+      i.draw.forEach((n, k) => (next[n - 1] = stored[k]!));
+      log(`edit_html ${i.postId}: frames ${i.draw.join(', ')} drawn without the composer`);
+      const done = new Set(i.draw);
+      const composed: Post['composed'] = {
+        ...p.composed,
+        rendered: [...p.composed.rendered.filter((r) => !done.has(r.n)), ...i.draw.map((n) => ({ n, png: png.get(n)! }))].sort((a, b) => a.n - b.n),
+        issues: [...p.composed.issues.filter((x) => !done.has(x.frame)), ...mine],
+      };
+      return { post: { ...p, composed, flags: postFlags(p.review, composed.issues, p.assets) }, frames: next, changed: [...i.draw] };
+    },
+
+    async designFrame(i, m) {
+      const p = i.post;
+      await needAssets(p);
+      const images = await inspiring(p);
+      const order = [
+        `frame ${i.n}: ${i.brief}`,
+        i.current ? `Start from this HTML for frame ${i.n} and change only what is asked:\n${i.current}` : `Draw frame ${i.n} fresh from the brief.`,
+        `Keep the frame's words exactly and every picture it shows. The post's look:\n${i.designSystem}`,
+        `Change only frame ${i.n}; submit every other frame exactly as it is.`,
+      ].join('\n');
+      const stats: CallStats[] = [];
+      const composed = await call(m, stats, (tally) =>
+        engine.composePost({ create, charter: p.charter, words: p.words, assets: p.assets, images, outDir: dirOf(i.postId, stampOf()), fixOrders: [order], tally, capUsd, root: o.rootDir }),
+      );
+      const frame = composed.frames.find((f) => f.n === i.n);
+      if (!frame?.html.trim()) throw new Error(`the composer did not draw frame ${i.n}`);
+      return { html: frame.html };
     },
 
     async images(i) {

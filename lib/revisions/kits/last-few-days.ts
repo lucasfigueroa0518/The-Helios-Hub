@@ -26,7 +26,8 @@ import type { Query } from '@/lib/social/store/pg';
 import type { Photo } from '@/lib/stories/render/types';
 
 import type { CheckResult, KitCtx, RevisionKit, SetAside, Target, Touched } from '../kit';
-import { bad, clone, createKit, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFor, notFound, same, suppliedPhoto, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
+import { followPhotos, slideDesigner, slideHtmlStore } from '../toolbox/slide-html-store';
+import { bad, clone, createKit, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFor, notFound, same, suppliedPhoto, withHtml, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
 import { pickItem } from '../toolbox/pools';
 import type { PostSnapshot } from '../types';
 
@@ -813,7 +814,12 @@ function lfdAdapter(deps: LfdKitDeps, mods: Mods): TypeAdapter<LfdRecipe> {
       return def && houseField(def, setAsides);
     },
     resolveTarget: targetOf,
-    afterChange: (_ctx, next, prev) => followStories(mods, next, prev),
+    afterChange(_ctx, next, prev) {
+      const touched = followStories(mods, next, prev);
+      // A new photo on a hand-edited slide goes into its HTML (a custom slide keeps its photos inline).
+      if (next.render.slides.length === prev.render.slides.length) followPhotos(next.render.slides as unknown as Rec[], prev.render.slides as unknown as Rec[], CUSTOM_DESIGN_KEY);
+      return touched;
+    },
 
     async snapshot(q, refs) {
       const row = await readRow(q, postIdOf(refs));
@@ -1227,11 +1233,24 @@ export const LFD_NOT_FOR = {
   browse: 'Last Few Days has no music, sound effects or voices.',
 } as const;
 /** The tools a Last Few Days kit has, declared before it is built (tests/revisions-coverage.test.ts checks the built kit). */
-export const LFD_TOOLS = ['browse', 'set', 'arrange', 'write', 'find', 'generate', 'design', 'swap_item'] as const;
+export const LFD_TOOLS = ['browse', 'set', 'arrange', 'write', 'find', 'generate', 'design', 'edit_html', 'swap_item'] as const;
 
 /** The kit for `deps`; it builds on first use (loading the run's helpers `set` needs), so creating it opens nothing. */
 export function createLastFewDaysKit(deps: LfdKitDeps): LazyKit {
-  return lazyKit('last_few_days', 'Last Few Days', LFD_KIT_STAGE_TAGS, LFD_GUIDE, { tools: LFD_TOOLS, notFor: LFD_NOT_FOR }, async () => createKit(lfdAdapter(deps, await loadMods())));
+  return lazyKit('last_few_days', 'Last Few Days', LFD_KIT_STAGE_TAGS, LFD_GUIDE, { tools: LFD_TOOLS, notFor: LFD_NOT_FOR }, async () => {
+    const adapter = lfdAdapter(deps, await loadMods());
+    // Photos stay inline in a slide's HTML, so there are no placeholders. A story's photo still changes on a hand-edited slide.
+    const store = slideHtmlStore<LfdRecipe>({
+      adapter,
+      slides: (r) => r.render.slides as unknown as Rec[],
+      renderPost: (r) => r.render,
+      slideHtml: async (post, i) => (await import('@/lib/social/render/fit-check')).oneSlideHtml(post, i),
+      key: CUSTOM_DESIGN_KEY,
+      elementOfSlide,
+      open: (p) => /^stories\/\d+\/photo(\/|$)/.test(p),
+    });
+    return withHtml(createKit(adapter), store, slideDesigner(deps.design, 'Last Few Days'), LFD_GUIDE.design, DESIGN_USD);
+  });
 }
 
 /** Live deps load lazily on first use. */

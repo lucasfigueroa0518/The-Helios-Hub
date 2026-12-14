@@ -276,3 +276,78 @@ test('swap_item topic matches on most words: a natural topic finds its story; an
   assert.equal(none.ok, false);
   assert.equal((await recipe(kit, q, id)).stories[2]!.key, 'k3');
 });
+
+// ── edit_html on slides (agentic revision loop, Task 6) ──────────────────────────────────────────────────────────
+
+const htmlKit = async (kit: RevisionKit) => {
+  await kit.ready?.();
+  assert.ok(kit.html, 'the kit has an HTML store');
+  return kit.html!;
+};
+
+test('htmlOf returns the template slide\'s HTML, with the cover, stories and follow as elements', async () => {
+  const { q, id } = await seed();
+  const kit = createLastFewDaysKit(stubs().deps);
+  const store = await htmlKit(kit);
+  assert.deepEqual(store.elements((await kit.load(q, refs(id)))!), ['cover', 'story-1', 'story-2', 'story-3', 'follow']);
+  const cur = await store.htmlOf(await ctxFor(kit, q, id), 'story-2');
+  assert.deepEqual(cur.placeholders, []);
+  assert.match(cur.html, /^<div class="fit-frame" data-slide="3"/);
+  assert.match(cur.html, /OpenAI opens a London office/);
+});
+
+test('edit_html saves under customDesign and render draws it with renderHtml', async () => {
+  const { q, id } = await seed();
+  const { deps, calls } = stubs();
+  const kit = createLastFewDaysKit(deps);
+  await htmlKit(kit);
+  const html = '<div>OpenAI opens a London office</div>';
+  const r = ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'story-2' }, html }));
+  assert.deepEqual(r.touched, [{ element: 'story-2', what: 'look' }]);
+  const d = (await recipe(kit, q, id)).render.slides[2] as unknown as { customDesign: { html: string; brief: string; handEdited: boolean } };
+  assert.deepEqual({ html: d.customDesign.html, brief: d.customDesign.brief, handEdited: d.customDesign.handEdited }, { html, brief: 'edit_html', handEdited: true });
+  const out = await kit.render(await ctxFor(kit, q, id), [{ element: 'story-2', what: 'look' }]);
+  assert.deepEqual(calls.html, [out.files[2]]);
+  assert.deepEqual(calls.rendered, []);
+});
+
+test('a new story photo on a hand-edited slide swaps the URL in its HTML', async () => {
+  const { q, id } = await seed();
+  const kit = createLastFewDaysKit(stubs().deps);
+  await htmlKit(kit);
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'story-1' }, html: '<div><img src="https://img.test/one.jpg"><p>Words</p></div>' }));
+  ok(await kit.tools.set!.run(await ctxFor(kit, q, id), { path: 'stories/1/photo/src', value: 'https://img.test/newer.jpg' }));
+  const s = (await recipe(kit, q, id)).render.slides[1] as unknown as { photoUrl: string; customDesign: { html: string; handEdited: boolean } };
+  assert.equal(s.photoUrl, 'https://img.test/newer.jpg');
+  assert.equal(s.customDesign.html, '<div><img src="https://img.test/newer.jpg"><p>Words</p></div>');
+  assert.equal(s.customDesign.handEdited, true);
+});
+
+test('headline set on hand-edited slide refused; photo and clearing stay open', async () => {
+  const { q, id } = await seed();
+  const kit = createLastFewDaysKit(stubs().deps);
+  const store = await htmlKit(kit);
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'story-2' }, html: '<div>Hand made</div>' }));
+  const post = (await kit.load(q, refs(id)))!;
+  assert.deepEqual([...store.handEdited(post)], ['story-2']);
+  assert.equal(store.elementOf(post, { path: 'stories/2/headline' }, 'set'), 'story-2');
+  assert.equal(store.stillOpen('stories/2/headline', 'New'), false);
+  assert.equal(store.stillOpen('stories/2/body', 'New'), false);
+  assert.equal(store.stillOpen('stories/2/photo', undefined), true);
+  assert.equal(store.stillOpen('stories/2/photo/src', 'https://x.test/a.jpg'), true);
+  assert.equal(store.stillOpen('slides/3/customDesign', null), true);
+  assert.equal(store.stillOpen('slides/3/customDesign', '{"html":"<p>x</p>"}'), false);
+  ok(await kit.tools.set!.run(await ctxFor(kit, q, id), { path: 'slides/3/customDesign', value: null }));
+  assert.deepEqual([...store.handEdited((await kit.load(q, refs(id)))!)], []);
+});
+
+test('undo gives back the template, with nothing hand-edited', async () => {
+  const { q, id } = await seed();
+  const kit = createLastFewDaysKit(stubs().deps);
+  const store = await htmlKit(kit);
+  const snap = await kit.snapshot(q, refs(id));
+  ok(await kit.tools.edit_html!.run(await ctxFor(kit, q, id), { target: { element: 'follow' }, html: '<div>Hand made</div>' }));
+  await kit.restore(q, refs(id), snap);
+  assert.deepEqual([...store.handEdited((await kit.load(q, refs(id)))!)], []);
+  assert.deepEqual(await recipe(kit, q, id), snap.recipe);
+});

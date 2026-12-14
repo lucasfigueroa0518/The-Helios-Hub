@@ -77,27 +77,16 @@ export async function designSlideLive(input: DesignInput, m: Metered): Promise<{
   return { html, note: call?.input?.note ?? '' };
 }
 
-/** The renderer's CSS, as the template's slides are drawn with it (fit-check.ts slideHtml). */
-async function rendererCss(): Promise<string> {
-  const [fsp, path, { PREMIUM_CSS }] = await Promise.all([import('node:fs/promises'), import('node:path'), import('@/lib/social/render/fit-check')]);
-  const draftsDir = path.join(process.cwd(), 'lib/social/render/drafts');
-  const files = [...(await fsp.readFile(path.join(draftsDir, 'index.css'), 'utf8')).matchAll(/@import\s+['"]\.\/([^'"]+)['"]/g)].map((x) => x[1]!);
-  return [
-    await fsp.readFile(path.join(process.cwd(), 'app/social/render/preview/preview.css'), 'utf8'),
-    await fsp.readFile(path.join(process.cwd(), PREMIUM_CSS), 'utf8'),
-    ...(await Promise.all(files.map((f) => fsp.readFile(path.join(draftsDir, f), 'utf8')))),
-  ].join('\n');
-}
-
 /** Draws designed HTML at 1080×1350 and uploads the JPEG under `key` (never overwriting: keys are new per revision). */
 export async function renderHtmlSlideLive(html: string, key: string): Promise<{ file: string; png: Buffer; problems: string[] }> {
-  const [fsp, path, { chromium }, sharpMod, { mediaBucket }, { SLIDE_BUCKET }] = await Promise.all([
+  const [fsp, path, { chromium }, sharpMod, { mediaBucket }, { SLIDE_BUCKET }, { rendererCss }] = await Promise.all([
     import('node:fs/promises'),
     import('node:path'),
     import('playwright'),
     import('sharp'),
     import('@/lib/media-bucket'),
     import('@/lib/social/overnight/config'),
+    import('@/lib/social/render/fit-check'),
   ]);
   const page = `<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&display=block">

@@ -29,7 +29,8 @@ import { REVISE_ESTIMATES } from '@/lib/wild-card/hub/revise-estimates';
 
 import { CAPTION_MAX, statusOf, WILD_CARD_STAGE_TAGS, wildCardDescription, type PostRow } from '../descriptions/wild-card';
 import { onceUsd, type ArgsOf, type CheckResult, type CostPlan, type KitCtx, type LoadedPost, type RevisionKit, type SetAside, type Snapshot, type Target, type ToolImpl, type ToolResult, type Touched } from '../kit';
-import { bad, clone, commit, createKit, errText, failed, guardOf, isResult, metered, notFor, notFound, paid, staleNote, viewOf, withSpent, working, type ElementDef, type FieldDef, type Metered, type TypeAdapter } from '../toolbox';
+import { wildCardHtmlStore } from './wild-card/html-store';
+import { bad, clone, commit, createKit, errText, failed, guardOf, isResult, metered, notFor, notFound, paid, staleNote, viewOf, withHtml, withSpent, working, type ElementDef, type FieldDef, type HtmlDesigner, type Metered, type TypeAdapter } from '../toolbox';
 
 export { CAPTION_MAX };
 
@@ -60,6 +61,14 @@ export interface WildCardSteps {
    * picked by vision) for `search`, or an AI picture from `prompt` (the post's own picture maker).
    */
   picture(i: StepIn & { n: number; element: string } & PictureFrom, m: Metered): Promise<{ post: Post; frames: FrameRef[]; changed: number[] }>;
+  /**
+   * Frames `draw` drawn straight from their stored HTML by the renderer, with no composer (hand-edited frames): the
+   * frames stored again under fresh names, and the post with those frames' render and issues. Throws when the post's
+   * picture files are not on this machine.
+   */
+  drawFrames(i: StepIn & { draw: number[] }, m: Metered): Promise<{ post: Post; frames: FrameRef[]; changed: number[] }>;
+  /** One frame's HTML from the composer in fix mode with a brief (and the frame's current HTML, when it starts from it). Only that frame's HTML is taken. */
+  designFrame(i: StepIn & { n: number; brief: string; designSystem: string; current?: string }, m: Metered): Promise<{ html: string }>;
   /** The stored frames as local image files the agent can look at, in order. */
   images(i: { postId: string; frames: FrameRef[] }): Promise<string[]>;
 }
@@ -88,6 +97,9 @@ export const WILD_CARD_KIT_ESTIMATES = {
   /** One word slot set exactly: the composer draws its frame again, then the reviewer. */
   words: REVISE_ESTIMATES.composer + REVISE_ESTIMATES.reviewer,
 };
+
+/** Why a caption rewrite after a frame's words changed is expected. */
+const CAPTION_FOLLOWS = 'Wild Card captions follow the frame words';
 
 /** The reviewer's note on a check it left unjudged (lib/wild-card/generator/reviewer.ts NOT_JUDGED). */
 const NOT_JUDGED = 'not judged';
@@ -229,9 +241,12 @@ export function shownText(html: string): string {
 /** Frames whose composed HTML no longer shows every one of their written words: the composer must draw them again. */
 export function staleFrames(post: Post, frames?: readonly number[]): number[] {
   const html = new Map(post.composed.frames.map((f) => [f.n, shownText(f.html)]));
+  const hand = new Set(post.composed.frames.filter((f) => f.handEdited).map((f) => f.n));
   const out = new Set<number>();
   for (const s of post.words.slots) {
     if (frames && !frames.includes(s.frame)) continue;
+    // A hand-edited frame's HTML is the truth; the composer never draws it again.
+    if (hand.has(s.frame)) continue;
     const shown = html.get(s.frame);
     if (shown === undefined || !shown.includes(squash(s.text))) out.add(s.frame);
   }
@@ -393,13 +408,15 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
         if (out.captionRewritten) touched.push({ element: 'caption', what: 'words' });
         if (!touched.length) touched.push({ element: elementOfWhere(w), what: 'look' });
         const which = out.changed.length ? `frame${out.changed.length === 1 ? '' : 's'} ${out.changed.join(', ')} changed` : 'no frame changed';
-        return commit(adapter, ctx, {
+        const done = await commit(adapter, ctx, {
           next,
           summary: `Remade ${scope.kind === 'frame' ? `frame ${scope.n}` : 'the post'}: ${which}${out.captionRewritten ? '; the caption was written again to match' : ''}.`,
           touched,
           factsChanged: true,
           spentUsd: m.spent,
         });
+        // The caption step runs after the frame's words changed: that follows from the change, so the checker expects it.
+        return done.ok && out.captionRewritten ? { ...done, follows: [{ element: 'caption', what: 'words', why: CAPTION_FOLLOWS }] } : done;
       },
     };
   }
@@ -409,6 +426,7 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
       const r = working<WcRecipe>(ctx);
       const w = whereOf(r, a.target) as { kind: 'frame'; n: number };
       if (!r.post) return failed(NO_MADE);
+      if (r.post.composed.frames.some((f) => f.n === w.n && f.handEdited)) return bad(`frame ${w.n} is hand-edited: its picture changes inside its HTML with edit_html (the composer no longer draws it).`);
       const element = pictureElementOf(r.post, w.n);
       if (!element) return bad(`frame ${w.n} has no picture (the composer draws it all); its look changes with design.`);
       const m = metered(ctx.meter);
@@ -614,7 +632,27 @@ export function createWildCardKit(deps: WildCardKitDeps): RevisionKit {
     overrides: { write: makerTool('write'), design: makerTool('design'), find: findTool, generate: generateTool },
   };
 
-  return createKit(adapter);
+  const store = wildCardHtmlStore({ adapter, steps: stepsOf, stepIn, charge, changed: (ctx) => void toReview.add(ctx) });
+  // The designer is the composer in fix mode for one frame (the same maker as design); it needs the post's frame and look.
+  const designer: HtmlDesigner = async (input, m) => {
+    const r = input.ctx.post.recipe as WcRecipe;
+    const n = Number(/^frame-(\d+)$/.exec(input.element)?.[1]);
+    if (!r.post || !Number.isInteger(n)) throw new Error(`${input.element} is not a frame of this post`);
+    try {
+      const out = await (await stepsOf(input.ctx)).designFrame({ ...stepIn(r), n, brief: input.brief, designSystem: input.designSystem, ...(input.current ? { current: input.current } : {}) }, m);
+      return { html: out.html };
+    } finally {
+      await charge(input.ctx, r.id, m);
+    }
+  };
+  return withHtml(createKit(adapter), store, designer, lookOf, REVISE_ESTIMATES.composer);
+}
+
+/** The post's look as the designer reads it: the house looks its charter drew from, with the colour, space and type direction. */
+function lookOf(post: LoadedPost): string {
+  const d = (post.recipe as WcRecipe).post?.charter.direction;
+  if (!d) return 'Helios look: bold type, the brand’s orange and green, the frame kit’s cards, icons and rules.';
+  return ['Helios look for this post (keep to it):', `Looks: ${d.looks.join(', ')}`, `Colour: ${d.color.join('; ')}`, `Space: ${d.space.join('; ')}`, `Type: ${JSON.stringify(d.text)}`, `Reading order: ${d.readingOrder.join(' → ')}`].join('\n');
 }
 
 /** The live kit. Its makers load only on the Wild Card worker (kits/wild-card/live.ts, kept out of the web bundle). */

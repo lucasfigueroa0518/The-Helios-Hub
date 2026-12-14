@@ -282,3 +282,87 @@ test('a caption set earlier in the message is kept when a frame is remade afterw
   assert.equal(s.caption, 'My own caption #helios');
   assert.equal(s.post.caption, 'My own caption #helios');
 });
+
+// ── edit_html on frames (agentic revision loop, Task 8) ──────────────────────────────────────────────────────────
+
+const HAND = '<p data-el="punch" class="lit">Tools &amp; taste win</p><div style="color:#ff5e1a">hand made</div>';
+
+test('edit_html frame renders without the composer', async () => {
+  const { q, frames } = await seed();
+  const { kit, fx } = setup();
+  const store = kit.html!;
+  assert.deepEqual(store.elements((await kit.load(q, REFS))!), ['frame-1', 'frame-2']);
+  assert.match((await store.htmlOf(await ctxFor(kit, q), 'frame-2')).html, /Tools &amp; taste win/);
+  const ctx = await ctxFor(kit, q);
+  const r = okRes(await kit.tools.edit_html!.run(ctx, { target: { element: 'frame-2' }, html: HAND }));
+  assert.deepEqual(r.touched, [{ element: 'frame-2', what: 'look' }]);
+  // The composer, writer, caption step and reviewer were not called; the renderer drew frame 2 only.
+  assert.equal(fx.calls.composer.length, 0);
+  assert.equal(fx.calls.writer.length, 0);
+  assert.deepEqual(fx.calls.drawn, [[2]]);
+  assert.deepEqual(fx.calls.stored.map((s) => s.numbers), [[2]]);
+  const s = await stored(q);
+  assert.equal(s.post.composed.frames[1]!.html, HAND);
+  assert.equal(s.post.composed.frames[1]!.handEdited, true);
+  assert.equal(s.post.composed.frames[0]!.handEdited, undefined);
+  assert.equal(s.frames[0]!.path, frames[0]!.path);
+  assert.notEqual(s.frames[1]!.path, frames[1]!.path);
+  assert.deepEqual([...store.handEdited((await kit.load(q, REFS))!)], ['frame-2']);
+  // Render shows the stored frames and redraws nothing; the words rule keeps the frame out of the composer's stale list.
+  await kit.render(ctx, r.touched);
+  assert.equal(fx.calls.composer.length, 0);
+  assert.deepEqual(staleFrames(s.post), []);
+  assert.equal(store.stillOpen('frames/2/punch', 'x'), false);
+  assert.equal(store.stillOpen('caption', 'x'), true);
+});
+
+test('write on a frame declares the caption follow-on', async () => {
+  const { q } = await seed();
+  const { kit } = setup();
+  const r = okRes(await kit.tools.write!.run(await ctxFor(kit, q), { target: { element: 'frame-1' }, brief: 'punchier headline' }));
+  assert.deepEqual(r.follows, [{ element: 'caption', what: 'words', why: 'Wild Card captions follow the frame words' }]);
+});
+
+test('missing assets on disk come back as a failed tool result, not an end', async () => {
+  const { q, frames } = await seed();
+  const post = makePost();
+  post.assets = [{ element: 'photo', tool: 'photo bank', status: 'ready', file: '/nowhere/photo.jpg', width: 10, height: 10, note: '', frame: 1, source: 'x', costUsd: 0 }] as never;
+  await q(`UPDATE wild_card.posts SET post = $2::jsonb WHERE id = $1::uuid`, [POST, JSON.stringify(post)]);
+  const { kit, fx } = setup();
+  const res = await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'frame-2' }, html: HAND });
+  assert.equal(res.ok, false);
+  assert.match(!res.ok ? res.note : '', /working files are not on this machine/);
+  // Nothing was saved or drawn.
+  assert.deepEqual(fx.calls.drawn, []);
+  const s = await stored(q);
+  assert.equal(s.post.composed.frames[1]!.handEdited, undefined);
+  assert.deepEqual(s.frames.map((f) => f.path), frames.map((f) => f.path));
+});
+
+test('a remake of another frame keeps a hand-edited frame, and undo gives back the template', async () => {
+  const { q } = await seed();
+  const { kit, fx } = setup();
+  const snap = await kit.snapshot(q, REFS);
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'frame-2' }, html: HAND }));
+  okRes(await kit.tools.write!.run(await ctxFor(kit, q), { target: { element: 'frame-1' }, brief: 'punchier headline' }));
+  assert.equal(fx.calls.composer.length, 1);
+  const s = await stored(q);
+  assert.equal(s.post.composed.frames[1]!.html, HAND, 'the composer\'s own drawing of frame 2 was not kept');
+  assert.equal(s.post.composed.frames[1]!.handEdited, true);
+  assert.equal(fx.calls.stored.at(-1)!.numbers.includes(2), false, 'frame 2 was not stored again');
+  await kit.restore(q, REFS, snap);
+  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, REFS))!)], []);
+});
+
+test('find on a hand-edited frame is refused: its picture is in its HTML', async () => {
+  const { q } = await seed();
+  const post = makePost();
+  post.assets = [{ element: 'photo', tool: 'photo bank', status: 'ready', file: null, width: 10, height: 10, note: '', frame: 2, source: 'x', costUsd: 0 }] as never;
+  post.charter.frames.frames[1]!.elements.push({ name: 'photo', kind: 'picture', tags: [], what: 'a photo', text: '', says: '', room: '' } as never);
+  await q(`UPDATE wild_card.posts SET post = $2::jsonb WHERE id = $1::uuid`, [POST, JSON.stringify(post)]);
+  const { kit } = setup();
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 'frame-2' }, html: HAND }));
+  const res = await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: 'frame-2' }, url: 'https://x.test/p.jpg' });
+  assert.equal(res.ok, false);
+  assert.match(!res.ok ? res.note : '', /hand-edited/);
+});

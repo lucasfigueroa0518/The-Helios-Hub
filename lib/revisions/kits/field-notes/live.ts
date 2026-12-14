@@ -56,6 +56,33 @@ export async function liveDrawSlide(input: SlideInput, o: DrawOptions): Promise<
   });
 }
 
+/** One slide as the template draws it (planned the way liveDrawSlide plans it, never screenshotted), with its photo and logo data URIs. */
+export async function liveSlideHtml(input: SlideInput, o: DrawOptions): Promise<{ html: string; photo: string; logo: string | null }> {
+  const [{ withBrowser }, { buildSlideHtml }, { darkenPhoto }, { OFF_BLACK_HEX }] = await Promise.all([
+    import(/* webpackIgnore: true */ '@/lib/field-notes/render/render'),
+    import(/* webpackIgnore: true */ '@/lib/field-notes/render/SlideView'),
+    import('@/lib/field-notes/render/darken'),
+    import('@/lib/field-notes/render/contrast'),
+  ]);
+  const layout = await withBrowser(async (browser) => {
+    let l = await plan(input, o, browser);
+    if (o.darken !== undefined) {
+      const photo = await darkenPhoto(l.basePhoto, l.darken, o.darken);
+      l = { ...l, photo, darken: { ...l.darken, value: o.darken }, blocks: l.blocks.map((b) => ({ ...b, darken: o.darken! })) };
+    }
+    if (o.texts) l = { ...l, blocks: l.blocks.map((b) => (o.texts![b.role] && b.text !== o.texts![b.role] ? { ...b, text: o.texts![b.role]! } : b)) };
+    if (o.textColor === 'off_black') l = { ...l, blocks: l.blocks.map((b) => ({ ...b, fill: 'off_black', color: OFF_BLACK_HEX })) };
+    return l;
+  });
+  return { html: await buildSlideHtml(layout), photo: `data:image/jpeg;base64,${layout.photo.jpeg.toString('base64')}`, logo: layout.logo ? await liveLogoSrc() : null };
+}
+
+/** The Helios logo as a data URI, as the slide view embeds it. */
+export async function liveLogoSrc(): Promise<string> {
+  const [{ promises: fsp }, path, { LOGO_FILE }] = await Promise.all([import('node:fs'), import('node:path'), import(/* webpackIgnore: true */ '@/lib/field-notes/render/SlideView')]);
+  return `data:image/png;base64,${(await fsp.readFile(path.join(process.cwd(), LOGO_FILE))).toString('base64')}`;
+}
+
 export async function livePhotoBytes(q: Query, photoId: string): Promise<Buffer> {
   const [{ mediaBucket }, { PHOTO_BANK_BUCKET }] = await Promise.all([import('@/lib/media-bucket'), import('@/lib/media-library/types')]);
   const { rows } = await q(`SELECT master_path FROM media_library.photos WHERE id::text = $1`, [photoId]);

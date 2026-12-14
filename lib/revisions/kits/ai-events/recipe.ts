@@ -22,7 +22,7 @@ export const AE_LAYOUTS = ['poster', 'ambient', 'type'] as const;
 export const AE_TREATS = ['ghost', 'panorama', 'none'] as const;
 
 /** A slide as stored: the render's SlideCopy plus the kit's stable id and an optional custom design (D5). */
-export type AeSlideRow = SlideCopy & { revId?: string; customHtml?: string };
+export type AeSlideRow = SlideCopy & { revId?: string; customHtml?: string; handEdited?: boolean };
 export type AeRender = Omit<RenderPost, 'slides'> & { slides: AeSlideRow[] };
 
 /** Everything that defines one post (D1). Opaque to the engine; the snapshot holds it whole. */
@@ -252,7 +252,11 @@ export function setField(slide: AeSlideRow, field: string, value: unknown): stri
   if (field === 'custom_html') {
     const html = (value as string).trim();
     if (html) slide.customHtml = html;
-    else delete slide.customHtml;
+    else {
+      // Removing the custom design hands the slide back to the template: it is no longer hand-edited.
+      delete slide.customHtml;
+      delete slide.handEdited;
+    }
     return null;
   }
   const a = ae(slide)!;

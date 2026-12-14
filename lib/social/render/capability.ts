@@ -10,11 +10,11 @@ const note: CapabilityNote = {
   paths: ['lib/social/render'],
   makes: '1080x1350 feed slides and carousels from HTML templates in the Helios design system: text, photos, logos and icons, with a fit check. AI Events has five premium looks.',
   strongAt: 'Clean, on-brand text-and-photo carousels; overflowing text is caught before posting.',
-  weakAt: 'Layouts come from a fixed set of templates and layout buckets, so a new arrangement needs a new template. Icons stand in when there is no photo.',
+  weakAt: 'Layouts come from a fixed set of templates and layout buckets, so a new arrangement needs a new template. Icons stand in when there is no photo. A slide can also be hand-edited as HTML (the revision agent opens its current HTML and changes it): that slide then stops following its template, so later word changes go through the HTML, not the fields.',
   adaptable: 'A new layout is new HTML; any slide content can be passed in.',
   runs: 'Headless Chromium on the Social VM; no paid API.',
   reuse: 'Callable today with a slide\'s content; new arrangements are added as templates.',
-  updated: '2026-12-04',
+  updated: '2026-12-13',
 };
 
 export default note;
