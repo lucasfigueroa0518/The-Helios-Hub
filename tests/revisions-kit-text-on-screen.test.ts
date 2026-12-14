@@ -258,8 +258,19 @@ test('find (G1): a supplied image becomes the background with a new clip; no lin
   const q = await seed();
   const { kit, calls } = setup();
   const ctx = await ctxFor(kit, q, [{ id: 'att1', kind: 'image', url: 'https://up.test/a.jpg' }]);
-  const none = await kit.tools.find!.run(ctx, { target: { element: 'scene' }, query: 'a server room' });
+  const none = await kit.tools.find!.run(ctx, { target: { element: 'scene' } });
   assert.equal(none.ok ? '' : none.error, 'not_for_this_type');
+  // Search words go to the photo route; its hit is the background.
+  ok(await kit.tools.find!.run(ctx, { target: { element: 'scene' }, query: 'a server room' }));
+  assert.deepEqual(calls.routes, ['a server room']);
+  assert.equal(calls.vertical, 1);
+  calls.vertical = 0;
+  calls.kling.length = 0;
+  const { kit: k2, calls: c2 } = setup({ route: null });
+  const miss = await k2.tools.find!.run(await ctxFor(k2, q), { target: { element: 'scene' }, query: 'zzz' });
+  assert.equal(miss.ok, false);
+  assert.match(miss.ok ? '' : miss.note, /No photo found for "zzz"/);
+  assert.equal(c2.vertical, 0);
   ok(await kit.tools.find!.run(ctx, { target: { element: 'scene' }, attachment_id: 'att1' }));
   assert.equal(calls.vertical, 1);
   assert.equal(calls.image, 0);

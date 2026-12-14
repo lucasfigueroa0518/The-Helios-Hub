@@ -27,8 +27,10 @@ import type { Query } from '@/lib/social/store/pg';
 import type { CheckResult, KitCtx, RenderOut, RevisionKit, SetAside, Snapshot, Target, ToolResult, Touched } from '../kit';
 import { notForThisType } from '../kit';
 import { slideHtmlStore } from '../toolbox/slide-html-store';
-import { bad, clone, commit, createKit, errText, failed, guardOf, normPath, notFound, ok, same, staleNote, withHtml, working, htmlText, type Change, type Engines, type HtmlDesigner, type Metered, type TypeAdapter } from '../toolbox';
+import { bad, clone, commit, createKit, errText, failed, guardOf, isResult, normPath, notFor, notFound, ok, same, staleNote, withHtml, working, htmlText, type Change, type Engines, type HtmlDesigner, type Metered, type TypeAdapter } from '../toolbox';
 import { setTool } from '../toolbox/tools/set';
+import { livePhotoRoute, type PhotoRoute } from '../toolbox/engines/bank-then-search';
+import { liveImageMaker, makeImageFor, MADE_IMAGE_USD, type ImageMaker } from '../toolbox/engines/made-image';
 import {
   captionDef,
   DESIGN_ESTIMATE_USD,
@@ -73,6 +75,10 @@ export type DrawOptions = { frame?: Reframe; darkenCap: number; darken?: number;
 export type DrawnSlide = { jpeg: Buffer; blocks: Block[]; placementFailed: boolean; failReason?: string; problems: FitProblem[] };
 
 export type FieldNotesKitDeps = {
+  /** The photo route (bank, then a targeted archive search). Default: the live route; tests stub it. */
+  photoRoute?: PhotoRoute;
+  /** An AI-made image, only when the person asks (generate). Default: the live maker; tests stub it. */
+  makeImage?: ImageMaker;
   /** Plan and draw one slide with the type's planner and renderer (live: planSlide + renderSlide, faces detected). */
   drawSlide: (input: SlideInput, o: DrawOptions) => Promise<DrawnSlide>;
   /** Plan only, to test a photo at a frame (live: planSlide with face detection, no screenshot). */
@@ -112,9 +118,9 @@ export type FieldNotesKitDeps = {
 
 const GUIDE = {
   steps: `A Field Notes post is a carousel of our own real photos with plain text on them: a cover, three to six tip slides (one tip each) and a follow slide. Tips come from a scored pool (a person's seeded links first, then found sources) and each is about one AI tool, skill, repo or technique. One Writer call writes each tip slide's headline (the value the reader gets), body (what it is in plain words, naming it once), name (its real name) and tryIt (the exact usage as the source states it). An Editor only cuts, and a fact gate checks every number and command against the tip's source. The cover headline and the cover and follow hand lines are written by code. Photos come from the team's photo pool: the cover takes a people photo with a detected face, tip slides spread the photo kinds, and a used photo rests for several posts. The planner sets one left-aligned block centred on the photo (the cover's moves off the faces), darkens the photo gently behind it until white text reads (up to a cap), and may reframe the photo (zoom up to 1.15 and shift) when the centre is too busy. The caption is built by code: a numbered how-to-try line per tip from its name and tryIt (or its source link), the Helios line and four fixed hashtags; a hand-edited caption is locked and kept when slides change. Slides are drawn at 1080x1350 in a headless browser and stored as JPEGs.`,
-  design: `Field Notes design system (Helios): the photo is the background and the text does the work. White text with a faint shadow over a gently darkened real photo; headlines in Pragmatica Extended bold with tight tracking, body in Roboto; the hand lines (the category over a tip headline, "field notes" on the cover, the follow line) are thin pen strokes. One text block per slide, left-aligned, centred, generous margins (80px), never over a face. No marks, arrows, underlines, boxes, emoji or exclamation marks; no filters or AI-made imagery; real photos only. Off-black is #171717, never pure black; orange #FF5E1A and green #138510 are the only accents and are used sparingly.`,
+  design: `Field Notes design system (Helios): the photo is the background and the text does the work. White text with a faint shadow over a gently darkened real photo; headlines in Pragmatica Extended bold with tight tracking, body in Roboto; the hand lines (the category over a tip headline, "field notes" on the cover, the follow line) are thin pen strokes. One text block per slide, left-aligned, centred, generous margins (80px), never over a face. No marks, arrows, underlines, boxes, emoji or exclamation marks; no filters; real photos (an AI-made picture only when a person asks for one). Off-black is #171717, never pure black; orange #FF5E1A and green #138510 are the only accents and are used sparingly.`,
   rules: `House rules (an edit may set them aside on this post; the review screen notes it): the cover photo shows our faces (a people photo), white text only, the darkening stays under the cap, three to six tip slides, one tip per slide, a photo appears once per post and rests after use, the four fixed hashtags, no emoji or exclamation marks. Never bends: every number, command, key or flag on a tip slide or in its how-to-try line comes from that tip's source; a tip slide's claims come only from its tip.`,
-  fields: `Paths: slides/<id>/<field>, where <id> is the slide's stable id (s1, s2, …; it stays with the slide when slides move). Cover: hand, headline. Tip: label (the hand-drawn category), headline, body, name and try_it (these two make the slide's how-to-try line in the caption). Follow: hand, handle. Every slide: photo (a pool photo id from browse photos), frame_zoom, frame_x, frame_y (the reframe), darken (0 to 1, empty for the planner's choice), text_color (white, off_black), custom_html (a custom design that replaces the template for that slide; the photo is the placeholder {{photo}}; empty removes it). caption/text (editing it locks it), caption/hashtags, caption/locked (false rebuilds it from the slides). find on a slide picks another pool photo (query may name a kind: people, working, scenery, event) or takes a link or attachment; swap_item on a tip slide brings in another tip from the pool and writes its slide.`,
+  fields: `Paths: slides/<id>/<field>, where <id> is the slide's stable id (s1, s2, …; it stays with the slide when slides move). Cover: hand, headline. Tip: label (the hand-drawn category), headline, body, name and try_it (these two make the slide's how-to-try line in the caption). Follow: hand, handle. Every slide: photo (a pool photo id from browse photos), frame_zoom, frame_x, frame_y (the reframe), darken (0 to 1, empty for the planner's choice), text_color (white, off_black), custom_html (a custom design that replaces the template for that slide; the photo is the placeholder {{photo}}; empty removes it). caption/text (editing it locks it), caption/hashtags, caption/locked (false rebuilds it from the slides). find on a slide runs the photo route (the photo bank, then a targeted search of the open archives, by the slide's words or the query) or takes a link or attachment; generate makes an AI picture for a slide only when the person asks for one; swap_item on a tip slide brings in another tip from the pool and writes its slide.`,
 };
 
 const DESIGN_SYSTEM = `Field Notes design system.\n${GUIDE.design}`;
@@ -278,36 +284,29 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
         if (slide.kind === 'cover') setAside.push({ rule: 'The cover photo shows our faces (a people photo)', where: `slide ${id}` });
         return { patch: [at(id!, 'photo_url', given.url)], setAside };
       }
-      const { pool, nextSeq, settings } = await withPool(ctx.q);
-      const kind = PHOTO_KINDS.find((k) => (i.query ?? '').toLowerCase().includes(k));
-      const chosen = i.recipe.slides.map((s) => s.photoId);
-      const tried: string[] = [slide.photoId];
-      for (let round = 0; round < 4; round += 1) {
-        const ofKind = kind ? pool.filter((p) => p.kind === kind) : pool;
-        // The type's own pick; a kind the reviewer named that the pick would never take for this slide (a cover
-        // takes only people photos) comes straight from the rested photos of that kind.
-        const pick =
-          pickReplacement({ pool: ofKind, nextSeq, restPosts: settings.photoRestPosts, chosen, index, exclude: tried }) ??
-          (kind
-            ? ofKind
-                .filter((p) => p.status === 'live' && !tried.includes(p.photoId) && !chosen.includes(p.photoId))
-                .filter((p) => p.lastUsedPostSeq === null || nextSeq - p.lastUsedPostSeq > settings.photoRestPosts)
-                .map((p) => ({ photoId: p.photoId }))[0] ?? null
-            : null);
-        if (!pick) break;
-        tried.push(pick.photoId);
-        const bytes = await deps.photoBytes(ctx.q, pick.photoId);
-        const input = await inputOf(ctx.q, slide, { id: pick.photoId, bytes });
-        for (const frame of REFRAMES) {
-          const plan = await deps.planSlide(input, { frame, darkenCap: settings.darkenCap });
-          if (plan.placementFailed && !(slide.kind === 'cover' && plan.failReason === 'cover_no_face' && kind && kind !== 'people')) continue;
-          const pk = pool.find((p) => p.photoId === pick.photoId)?.kind;
-          if (slide.kind === 'cover' && pk !== 'people') setAside.push({ rule: 'The cover photo shows our faces (a people photo)', where: `slide ${id}` });
-          // `photo` clears the old reframe; a centred frame is no reframe (the defaults are skipped as unchanged).
-          return { patch: [at(id!, 'photo', pick.photoId), at(id!, 'frame_zoom', frame.zoom), at(id!, 'frame_x', frame.fx), at(id!, 'frame_y', frame.fy)], setAside, data: { photoId: pick.photoId, frame } };
-        }
-      }
-      return notFound(`No rested pool photo${kind ? ` of kind ${kind}` : ''} lets slide ${id}'s text read, even reframed.`);
+      // One photo route: the photo bank, then a targeted search of the open archives. The slide is drawn from the
+      // link like a photo the person gave (the planner and the face check run on it then).
+      const query = i.query?.trim();
+      const what = [blockText(slide, 'headline'), blockText(slide, 'body')].filter(Boolean).join('. ');
+      const hit = await (deps.photoRoute ?? livePhotoRoute)({ what, ...(query ? { query } : {}), size: { width: 1080, height: 1350 }, exclude: new Set(i.exclude) });
+      if (!hit) return notFound(`No photo found for "${query || what.slice(0, 120)}" in the photo bank or the open archives; try other words.`);
+      if (!/^https:\/\//i.test(hit.url)) return notFound(`The photo found for "${query || what.slice(0, 120)}" is not an https link; try other words.`);
+      setAside.push({ rule: 'Photos come from the team\'s own photo pool', where: `slide ${id}` });
+      if (slide.kind === 'cover') setAside.push({ rule: 'The cover photo shows our faces (a people photo)', where: `slide ${id}` });
+      return { patch: [at(id!, 'photo_url', hit.url)], setAside, data: { source: hit.source, credit: hit.credit } };
+    },
+
+    /** An AI-made picture for one slide, only because the person asked for one. */
+    async media(ctx, i, m) {
+      if (i.kind !== 'image') return notFor('Field Notes slides are stills; generate makes an image, not a clip.');
+      const id = targetElement(i.target);
+      const { slide } = slideAt(i.recipe, id);
+      if (!slide) return notFound(`There is no slide ${id ?? '(none named)'} on this post.`);
+      const made = await makeImageFor(deps.makeImage ?? liveImageMaker, i.brief, `slide ${id}`, m);
+      if (isResult(made)) return made;
+      const setAside = [...made.setAside, { rule: 'Photos come from the team\'s own photo pool', where: `slide ${id}` }];
+      if (slide.kind === 'cover') setAside.push({ rule: 'The cover photo shows our faces (a people photo)', where: `slide ${id}` });
+      return { patch: [at(id!, 'photo_url', made.image.url)], setAside };
     },
 
     /** One Claude call for a custom slide in the Field Notes design system (D5, D6); the photo is {{photo}}. */
@@ -429,7 +428,6 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
     stageTags: FIELD_NOTES_KIT_STAGE_TAGS,
     guide: GUIDE,
     notFor: {
-      generate: 'Field Notes uses only the team\'s own real photos; it makes no AI images. Use find or design.',
       time: 'Field Notes slides are stills; there is no timeline.',
       voice: 'Field Notes has no voice.',
       score: 'Field Notes has no music or sound.',
@@ -519,6 +517,8 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
         return kind === 'tip' ? WRITE_ESTIMATE_USD : 0;
       },
       swap_item: () => WRITE_ESTIMATE_USD,
+      find: () => 0,
+      generate: () => MADE_IMAGE_USD,
       design: () => DESIGN_ESTIMATE_USD,
     },
 

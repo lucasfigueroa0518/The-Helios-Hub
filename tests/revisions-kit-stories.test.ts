@@ -65,11 +65,26 @@ test('find takes a url (G1) and finds a band clip; caption is not for this type'
   ok(await kit.tools.find!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/3/photo' }, url: 'https://img.test/given.jpg' } as never));
   assert.equal(((await readRecipe(q, setId))!.frames[2]!.copy as { photo: Photo }).photo.src, 'https://img.test/given.jpg');
   assert.ok(s.calls.includes('photoFromUrl:https://img.test/given.jpg'));
+  // Search words: the photo route (never the old finder), the hit fitted to the band like a given link.
+  ok(await kit.tools.find!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/3/photo' }, query: 'a London street' } as never));
+  assert.ok(s.calls.some((c) => c.startsWith('route:a London street|')), s.calls.join(' | '));
+  assert.ok(s.calls.includes('photoFromUrl:https://found.test/route.jpg'));
+  assert.ok(!s.calls.some((c) => c.startsWith('findPhoto:')), 'the old finder is not called');
   ok(await kit.tools.find!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/2/video' }, query: 'clip' } as never));
   assert.ok(s.calls.some((c) => c.startsWith("findClip:")), s.calls.join(" | "));
   assert.ok(((await readRecipe(q, setId))!.frames[1]!.copy as { video?: unknown }).video);
   const caption = await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'caption', value: 'x' });
   assert.equal(caption.ok, false);
+});
+
+test('generate makes a picture on request, fits it to the band, and sets aside the no-AI rule', async () => {
+  const { q, setId } = await seed();
+  const s = stubs();
+  const kit = createStoriesKit(s.deps);
+  const r = ok(await kit.tools.generate!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/3/photo' }, kind: 'image', brief: 'a glowing city' } as never));
+  assert.ok(s.calls.includes('made:a glowing city'));
+  assert.ok(s.calls.includes('photoFromUrl:https://signed.test/made.png'));
+  assert.ok((r.setAside ?? []).some((x) => x.rule === 'Makes no AI images'));
 });
 
 test('swap_item replaces one story frame from the passed-over stories; the other frames stay', async () => {

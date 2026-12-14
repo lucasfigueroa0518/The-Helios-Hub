@@ -23,6 +23,8 @@ import { ANY, DESIGN_ESTIMATE_USD, handEditedOver, idsToRedraw, redrawStills, sa
 import type { MdIdea, MdSource, StoriesKitDeps } from './stories/deps';
 import { STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
 import { liveStoriesKitDeps } from './stories/live';
+import { livePhotoRoute } from '../toolbox/engines/bank-then-search';
+import { liveImageMaker, makeImageFor, MADE_IMAGE_USD } from '../toolbox/engines/made-image';
 import {
   asBool,
   asFocus,
@@ -344,13 +346,13 @@ const GUIDE = {
   rules: [
     'Never bends: every claim in a story line must be supported by its article (the fact check); the outlet named is the story\'s source.',
     'House rules a person\'s edit may set aside (noted on the review screen): one or two sentences and at most 260 characters per line; two to five stories; no photo shown twice in a set or published in the last 20 days; logos are never cropped; the closer is last.',
-    'A news frame shows a real photo or clip: no AI images on story frames.',
+    'A news frame shows a real photo or clip: no AI images on story frames, unless the person asks for one (generate sets the no-AI rule aside).',
   ].join('\n'),
   fields: [
     'Frames are addressed by number (frames/<n>/…), by "story <n>" (the n-th story frame, as it shows on screen), or by element id.',
     'Story frames: headline (the whole line), source/verb, source/name, layout (photo or type), photo/focus (crop), photo/contained (the photo sits whole in the band over its blur), photo/credit, and for a clip video/seconds and video/volume_db. A clip\'s fit in the band (crop, blur or vertical) is chosen when it is stored; find on its link stores it again. Every frame: backdrop.',
     'The opener: date and promise/0–2 (the three cover lines); its count and peek follow from the story frames, and arrange cover puts one story\'s photo first in the peek.',
-    'Anything else stored on a frame: frames/<n>/copy/<key>. find takes a query, a link (url) or an attachment for a photo; a target path ending in video finds a clip. swap_item replaces one story frame\'s story.',
+    'Anything else stored on a frame: frames/<n>/copy/<key>. find takes search words (query: the photo bank, then the open archives), a link (url) or an attachment for a photo; a target path ending in video finds a clip. swap_item replaces one story frame\'s story.',
   ].join('\n'),
 };
 
@@ -398,7 +400,6 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
     stageTags: STORIES_KIT_STAGE_TAGS,
     guide: GUIDE,
     notFor: {
-      generate: 'Morning Download story frames show real news photos or clips, never AI images; use find.',
       voice: 'Stories have no voiceover.',
       browse: 'Morning Download frames have no music, sound effects or voices.',
     },
@@ -410,7 +411,8 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
 
     estimates: {
       write: () => MD_WRITE_USD,
-      find: (a) => (a.url || a.attachment_id ? 0.02 : isClipTarget(a.target) ? MD_FIND_CLIP_USD : MD_FIND_PHOTO_USD),
+      find: (a) => (a.url || a.attachment_id ? 0.02 : isClipTarget(a.target) ? MD_FIND_CLIP_USD : 0.02),
+      generate: () => MADE_IMAGE_USD + 0.02,
       design: () => DESIGN_ESTIMATE_USD,
       swap_item: () => MD_SWAP_USD,
     },
@@ -468,11 +470,16 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
           photo = got.photo;
           note = got.why ?? '';
         } else {
+          // One photo route: the photo bank, then a targeted search of the open archives. The hit is fetched and
+          // fitted to the band the same way a link the person gives is.
           const src = story?.url ? await sourceFor(ctx.q, story) : null;
-          const ps: PhotoStory = { id: story?.key ?? f.id, headline: src?.headline ?? d.headline, text: (src?.text ?? d.headline).slice(0, BODY_CHARS), url: story?.url ?? '', duplicateUrls: [] };
-          const hint = i.query?.trim();
-          const got = await deps.findPhoto({ setId: r.set.id, story: ps, ...(hint ? { hint } : {}), exclude }, m);
+          const query = i.query?.trim();
+          const what = (src?.headline ?? d.headline).slice(0, 200);
+          const hit = await (deps.photoRoute ?? livePhotoRoute)({ what, ...(query ? { query } : {}), size: { width: 1080, height: 1920 }, exclude });
+          if (!hit) return failed(`No photo found for "${query || what.slice(0, 120)}" in the photo bank or the open archives; try other words. The original was kept.`);
+          const got = await deps.photoFromUrl({ setId: r.set.id, storyKey: story?.key ?? f.id, url: hit.url, credit: hit.credit }, m);
           photo = got.photo;
+          note = got.why ?? '';
         }
         m.check();
         if (!photo?.src || !photo.credit?.trim()) return failed(`No usable photo came back for frame ${f.seq}${note ? ` (${note})` : ''}; the original was kept.`);
@@ -481,10 +488,25 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
         return {
           patch: [
             { path: `${p}/photo`, value: photo },
-            { path: `${p}/photo_log`, value: `revision: replaced ${was ?? 'no photo'} with ${photo.sourceUrl ?? photo.src} (${url ? 'a photo the person gave' : 'a person asked for a different photo'})` },
+            { path: `${p}/photo_log`, value: `revision: replaced ${was ?? 'no photo'} with ${photo.sourceUrl ?? photo.src} (${url ? 'a photo the person gave' : 'a person asked for a different photo, from the photo bank or the open archives'})` },
           ],
           setAside,
         };
+      },
+
+      /** An AI-made picture for one frame's band, only because the person asked for one. */
+      async media(ctx, i, m) {
+        if (i.kind !== 'image') return notFor('Morning Download frames are stills or news clips; generate makes an image, not a clip.');
+        const f = storyFrame(i.recipe, i.target, 'generate');
+        if (isResult(f)) return f;
+        const story = storiesOf(i.recipe)[storyIndex(i.recipe, f)];
+        const made = await makeImageFor(deps.makeImage ?? liveImageMaker, i.brief, `frame ${f.seq}`, m);
+        if (isResult(made)) return made;
+        const got = await deps.photoFromUrl({ setId: i.recipe.set.id, storyKey: story?.key ?? f.id, url: made.image.url, credit: made.image.credit }, m);
+        m.check();
+        if (!got.photo?.src) return failed(`The made picture could not be fitted to frame ${f.seq}${got.why ? ` (${got.why})` : ''}; the frame was not changed.`, m.spent);
+        const p = `frames/${f.seq}`;
+        return { patch: [{ path: `${p}/photo`, value: got.photo }, { path: `${p}/photo_log`, value: `revision: an AI-made picture, because a person asked for one` }], setAside: made.setAside };
       },
 
       designer: storiesDesigner(deps, GUIDE.design, wordsOf),

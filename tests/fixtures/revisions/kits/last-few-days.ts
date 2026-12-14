@@ -55,7 +55,7 @@ export async function seed(o: { status?: string; caption?: 'template' | 'model';
 }
 
 export function stubs(o: { grounded?: boolean; unschedule?: LfdKitDeps['unschedule'] } = {}) {
-  const calls = { rendered: [] as number[], keys: [] as string[], html: [] as string[], finds: [] as Array<{ exclude: string[]; hint?: string }>, rewrites: [] as Array<string | undefined>, checks: [] as string[], covers: [] as string[] };
+  const calls = { rendered: [] as number[], keys: [] as string[], html: [] as string[], finds: [] as Array<{ exclude: string[]; hint?: string }>, routes: [] as Array<{ what: string; query?: string; exclude: string[] }>, rewrites: [] as Array<string | undefined>, checks: [] as string[], covers: [] as string[] };
   let ids = 0;
   const deps: LfdKitDeps = {
     async renderSlides({ slides }) {
@@ -78,6 +78,11 @@ export function stubs(o: { grounded?: boolean; unschedule?: LfdKitDeps['unschedu
       m.spend(0.05);
       calls.rewrites.push(input.instruction);
       return { key: input.pick.key, setup: '', headline: 'Fresh words for the story', highlight: 'Fresh words', names: [], body: 'The new body says the same facts', photo: { kind: '', query: '', subjects: [], alts: [] } } as StoryCopy;
+    },
+    // The one photo route (bank, then a targeted archive search): revisions' find calls it, never findPhoto.
+    async photoRoute(input) {
+      calls.routes.push({ what: input.what, ...(input.query ? { query: input.query } : {}), exclude: [...(input.exclude ?? [])] });
+      return { url: 'https://img.test/new.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const };
     },
     async findPhoto(input, m) {
       m.spend(0.02);

@@ -39,6 +39,7 @@ import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { ArgsOf, BrowsePool, CheckResult, KitCtx, RevisionKit, SetAside, Snapshot, Target, ToolImpl, ToolResult } from '../kit';
 
 import { copyBack, copyOut, pruneCopies, SNAPSHOT_PATHS } from './explainers/files';
+import { livePhotoRoute, type PhotoRoute } from '../toolbox/engines/bank-then-search';
 import { bad, clone, lazyKit, notFor, type LazyKit } from '../toolbox';
 import { newId, numbersIn, sceneOf, type Scene, type VideoRecipe, type VideoRules } from './explainers/video-core';
 import { createVideoKit, videoShape, type VideoSpec } from './explainers/video-kit';
@@ -101,6 +102,8 @@ const GUIDE: RevisionKit['guide'] = {
 // ── Deps ───────────────────────────────────────────────────────────────────
 
 export type DramaKitDeps = {
+  /** The photo route (bank, then a targeted archive search). Default: the live route; tests stub it. */
+  photoRoute?: PhotoRoute;
   db(): Promise<Queryable>;
   /** The job's working project folder, or null when it is gone. */
   projectDir(jobId: string): string | null;
@@ -357,7 +360,17 @@ export function createReelAiDramaKit(deps: DramaKitDeps): RevisionKit {
       },
       async find(ctx, recipe, target, want) {
         const { job, rows } = await need(ctx.refs);
-        const out = await deps.findPicture({ job, rows, url: want.url, file: want.attachment?.url, query: want.query, credit: null });
+        let url = want.url;
+        let credit: string | null = null;
+        const query = want.query?.trim();
+        // No link or upload: the one photo route, the photo bank then a targeted search of the open archives.
+        if (!url && !want.attachment?.url && query) {
+          const hit = await (deps.photoRoute ?? livePhotoRoute)({ what: query, query, size: { width: 1080, height: 1920 } });
+          if (!hit) throw new Error(`no photo found for "${query}" in the photo bank or the open archives; try other words`);
+          url = hit.url;
+          credit = hit.credit;
+        }
+        const out = await deps.findPicture({ job, rows, url, file: want.attachment?.url, query, credit });
         return { patch: placePicture(recipe, target, out.asset), spentUsd: out.usd };
       },
       async generate(ctx, recipe, target, kind, brief) {

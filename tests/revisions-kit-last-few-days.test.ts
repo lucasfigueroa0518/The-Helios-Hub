@@ -159,9 +159,10 @@ test('find: a supplied link records credit and licence; the photo rung skips pos
   assert.match(s.photoSupplied?.licence ?? '', /^supplied by the reviewer/);
   assert.equal(calls.finds.length, 0);
   const r = ok(await kit.tools.find!.run(await ctxFor(kit, q, id), { target: { element: 'story-2' }, query: 'a London street' }));
-  assert.ok(r.spentUsd > 0);
-  for (const u of ['https://img.test/three.jpg', 'https://img.test/last-post.jpg', 'https://img.test/recent.jpg', 'https://pics.test/a.jpg']) assert.ok(calls.finds[0]!.exclude.includes(u), u);
-  assert.equal(calls.finds[0]!.hint, 'a London street');
+  assert.equal(r.spentUsd, 0, 'the photo route is free');
+  assert.equal(calls.finds.length, 0, 'find calls the photo route, never the old rung');
+  for (const u of ['https://img.test/three.jpg', 'https://img.test/last-post.jpg', 'https://img.test/recent.jpg', 'https://pics.test/a.jpg']) assert.ok(calls.routes[0]!.exclude.includes(u), u);
+  assert.equal(calls.routes[0]!.query, 'a London street');
   s = (await recipe(kit, q, id)).stories[1]!;
   assert.equal(s.photo.src, 'https://img.test/new.jpg');
 });

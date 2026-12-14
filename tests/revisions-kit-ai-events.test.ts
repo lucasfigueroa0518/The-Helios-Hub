@@ -258,12 +258,31 @@ test('design: one metered call stores a custom slide; render draws it from HTML;
   assert.deepEqual(await recipe(bad.kit, q), before);
 });
 
+test('find with search words calls the photo route, never the listing images', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const id = rankId(await recipe(kit, q), 3);
+  const r = okRes(await kit.tools.find!.run(await ctxFor(kit, q), { target: { element: id }, query: 'a conference hall' }));
+  assert.equal(calls.routes[0]!.query, 'a conference hall');
+  assert.equal(((await recipe(kit, q)).render.slides.find((s) => s.revId === id)!.aiEvents as { pick: { image: string } }).pick.image, 'https://found.test/new.jpg');
+  assert.ok(r.setAside?.some((x) => /own listing poster/.test(x.rule)));
+});
+
+test('generate makes an image on request and sets aside the no-AI rule', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const id = rankId(await recipe(kit, q), 3);
+  const r = okRes(await kit.tools.generate!.run(await ctxFor(kit, q), { target: { element: id }, kind: 'image', brief: 'a glowing hall' }));
+  assert.deepEqual(calls.made, ['a glowing hall']);
+  assert.ok(r.setAside?.some((x) => x.rule === 'Makes no AI images'));
+  assert.equal(((await recipe(kit, q)).render.slides.find((s) => s.revId === id)!.aiEvents as { pick: { image: string } }).pick.image, 'https://signed.test/made.png');
+});
+
 test('tools the type has no use for say so, in its own words', async () => {
   const q = await seed();
   const { kit } = setup();
   const ctx = await ctxFor(kit, q);
   const runs = {
-    generate: () => kit.tools.generate!.run(ctx, { target: { element: 'cover' }, kind: 'image', brief: 'x' }),
     time: () => kit.tools.time!.run(ctx, { op: 'place', what: 'x', at_ms: 0 }),
     voice: () => kit.tools.voice!.run(ctx, { target: {} }),
     score: () => kit.tools.score!.run(ctx, { op: 'music' }),
@@ -273,7 +292,7 @@ test('tools the type has no use for say so, in its own words', async () => {
     assert.ok(!r.ok && r.error === 'not_for_this_type' && /AI Events/.test(r.note), `${t}: ${JSON.stringify(r)}`);
     assert.ok(kit.tools[t as keyof typeof runs]!.notForThisType, `${t} is not counted as coverage`);
   }
-  assert.equal(kit.tools.generate!.notForThisType, "AI Events shows the organizers' own posters; it makes no AI images. Use find or design.");
+  assert.equal(kit.tools.generate!.notForThisType, undefined, 'generate is a real tool now: an image on request');
   const b = await kit.tools.browse!.run(ctx, { pool: 'music' });
   assert.ok(!b.ok && b.error === 'not_for_this_type' && /stills with no music/.test(b.note));
 });

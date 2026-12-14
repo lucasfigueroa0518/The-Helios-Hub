@@ -49,6 +49,8 @@ export type RewriteOut = {
 };
 
 export type KitDeps = {
+  /** The photo route (bank, then a targeted archive search). Default: the live route; tests stub it. */
+  photoRoute?: import('../../toolbox/engines/bank-then-search').PhotoRoute;
   /** The old path's deps: storage, text engine, ffmpeg, writers, image model, video model, unschedule. Reused as is. */
   media: TextOnScreenDeps;
   store: ReelStore;

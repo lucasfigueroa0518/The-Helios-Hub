@@ -85,7 +85,8 @@ test('a fresh lazy kit prices a paid step above $0 on the agent\'s path (ready, 
   assert.throws(() => kit.tools.write!.estimateUsd(args, post), /not built yet/);
   await kit.ready();
   assert.ok(kit.tools.write!.estimateUsd(args, post) > 0);
-  assert.ok(kit.tools.find!.estimateUsd({ target: { element: 'slide-2' } }, post) > 0);
+  assert.equal(kit.tools.find!.estimateUsd({ target: { element: 'slide-2' } }, post), 0, 'the photo route is free');
+  assert.ok(kit.tools.generate!.estimateUsd({ target: { element: 'slide-2' }, kind: 'image', brief: 'x' }, post) > 0, 'a made image is paid');
   for (const live of lazyKits()) {
     await live.ready();
     assert.ok(live.tools.write!.estimateUsd({ target: { element: 'caption' }, brief: 'x' }, post as never) > 0, `${live.vertical} write is priced`);

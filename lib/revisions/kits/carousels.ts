@@ -22,7 +22,7 @@ import type { Query } from '@/lib/social/store/pg';
 
 import type { CheckResult, FieldKind, KitCtx, RevisionKit, SetAside, Target, ToolResult, Touched, TouchedWhat } from '../kit';
 import { followPhotos, slideDesigner, slideHtmlStore } from '../toolbox/slide-html-store';
-import { bad, clone, createKit, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFound, same, suppliedPhoto, withHtml, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
+import { bad, clone, createKit, isResult, notFor, staleNote, type LazyKit, errText, failed, lazyKit, metered, normPath, notFound, same, suppliedPhoto, withHtml, type Change, type ElementDef, type FieldDef, type TypeAdapter } from '../toolbox';
 import type { PostSnapshot } from '../types';
 
 import {
@@ -51,6 +51,8 @@ import {
   type RenderedSlide,
 } from './carousels/common';
 import type { DesignInput } from './carousels/design-live';
+import { livePhotoRoute, type PhotoRoute } from '../toolbox/engines/bank-then-search';
+import { liveImageMaker, makeImageFor, MADE_IMAGE_USD, type ImageMaker } from '../toolbox/engines/made-image';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -105,7 +107,11 @@ export type CarouselsKitDeps = {
   imageUrl: (key: string) => Promise<string>;
   /** The carousel Fact-checker on a draft built from the slides as they are. Charges the meter. */
   factCheck: (input: { brief: unknown; draft: unknown }, m: Metered) => Promise<{ ok: true; flags: FactFlag[]; mainClaimFalse: boolean } | { ok: false; reason: string }>;
-  /** The photo chain for one slide (never a URL in `exclude`). Charges the meter. */
+  /** The photo route (bank, then a targeted archive search). Default: the live route; tests stub it. */
+  photoRoute?: PhotoRoute;
+  /** An AI-made image, only when the person asks (generate). Default: the live maker; tests stub it. */
+  makeImage?: ImageMaker;
+  /** The old photo chain for one slide. Revisions no longer call it: find takes the photo route. */
   findPhoto: (input: { brief: unknown; draft: unknown; slide: number; exclude: ReadonlySet<string>; hint?: string }, m: Metered) => Promise<FoundPhoto | null>;
   /** The Editor with the person's request riding along: new words for slide `slide` (1 = the chosen cover). */
   rewrite: (input: { brief: unknown; draft: unknown; slide: number; instruction: string }, m: Metered) => Promise<{ headline?: string; body?: string } | { error: string }>;
@@ -584,7 +590,7 @@ export const CAROUSELS_GUIDE = {
     'Pipeline: selection (Jev scores the day\'s stories) → Reporter (a brief of facts, numbers, quotes and subjects, each with an id) → Writer (three cover options, the slides\' headlines and bodies, each line tagged with the brief ids it rests on) → Editor (tightens the draft) → captioner (the caption\'s news line and the builder\'s read) → Fact-checker (every line against the brief) → mechanical checks → design (photo chain per slide, a template per slide, canvas, render, render review).',
     'Words live twice: in the render (what is drawn, as span runs with colour roles) and in the draft (what the fact-checker reads). The kit keeps the two in step for headlines, bodies and the chosen cover.',
     'The closing follow slide\'s line is written by code from the follow topic. The caption\'s Source line is built by code; its Photos credits are rebuilt from the slides\' photo credits on every render.',
-    'write runs the Editor (slides) or the captioner (caption) with the request added; find runs the photo chain, or takes a photo the person supplied; design makes one custom HTML slide; swap_item starts a new carousel on another story (a one-idea post), leaving this post as it is.',
+    'write runs the Editor (slides) or the captioner (caption) with the request added; find runs the photo route (the photo bank, then a targeted search of the open archives by the slide\'s words or the search words given), or takes a photo the person supplied; generate makes an AI image for a slide only when the person asks for one; design makes one custom HTML slide; swap_item starts a new carousel on another story (a one-idea post), leaving this post as it is.',
   ].join('\n'),
   design: [
     'Canvas: black (default), green, orange or white; one per slide, usually one for the whole post.',
@@ -756,19 +762,27 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
         const given = suppliedPhoto({ url: i.url, attachment: i.attachment, query: i.query });
         if (given && 'error' in given) return bad(given.error);
         if (given) return { patch: [{ path: `slides/${n}/photo`, value: { url: given.src, credit: given.credit, supplied: { by: i.attachment ? 'attachment' : 'link', licence: given.licence ?? 'supplied by the reviewer' } } }] };
-        const row = await rowOf(ctx);
-        if (!row?.brief || !rec.draft) return failed('This carousel has no saved brief and draft, so the photo chain cannot run.');
-        let draft = rec.draft;
-        const blankDraft = n > 1 && draftIndex(draft, n) < 0;
-        if (blankDraft) {
-          if (!i.query) return bad(`Slide ${n} has no photo request in the draft; give find a query.`);
-          draft = clone(draft);
-          draft.slides.splice(n - 2, 0, blankDraftSlide());
-        }
-        const found = await deps.findPhoto({ brief: row.brief, draft, slide: n, exclude: i.exclude, ...(i.query ? { hint: i.query } : {}) }, m);
+        // One photo route: the photo bank, then a targeted search of the open archives (never the old chain).
+        const blankDraft = !!rec.draft && n > 1 && draftIndex(rec.draft, n) < 0;
+        if (blankDraft && !i.query) return bad(`Slide ${n} has no photo request in the draft; give find a query.`);
+        const what = [s.headline, s.body].map((v) => (v == null ? '' : typeof v === 'string' ? v : runText(v as SpanRun))).filter(Boolean).join('. ');
+        const query = i.query?.trim();
+        const hit = await (deps.photoRoute ?? livePhotoRoute)({ what, ...(query ? { query } : {}), size: { width: 1080, height: 1350 }, exclude: i.exclude });
         m.check();
-        if (!found?.url || !found.credit?.trim()) return failed(`No usable new photo for slide ${n} (not in this post nor published in the last 20 days).`, m.spent);
-        return { patch: [{ path: `slides/${n}/photo`, value: { ...found, ...(blankDraft ? { blankDraft: true } : {}) } }] };
+        if (!hit) return failed(`No photo found for "${query || what.slice(0, 120)}" in the photo bank or the open archives; try other words (a place, a thing, a year).`, m.spent);
+        return { patch: [{ path: `slides/${n}/photo`, value: { url: hit.url, credit: hit.credit, source: hit.source, ...(blankDraft ? { blankDraft: true } : {}) } }] };
+      },
+
+      /** An AI-made image for one slide, only because the person asked for one. */
+      async media(ctx, i, m) {
+        if (i.kind !== 'image') return notFor('Carousels are still slides; generate makes an image, not a clip.');
+        const n = slideOfTarget(i.target) ?? 0;
+        const s = i.recipe.render.slides[n - 1];
+        if (!s) return bad('generate needs a slide (element slide-N).');
+        if (s.layoutVariant === 'follow') return bad('The follow slide has no photo.');
+        const made = await makeImageFor(deps.makeImage ?? liveImageMaker, i.brief, `slide ${n}`, m);
+        if (isResult(made)) return made;
+        return { patch: [{ path: `slides/${n}/photo`, value: { url: made.image.url, credit: made.image.credit, source: 'generated' } }], setAside: made.setAside };
       },
 
       /** One custom HTML slide (D5, D6) from the slide design call. */
@@ -807,7 +821,8 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
     // Recorded costs. The fact check a write or a fact field causes is priced by the agent (factCheckUsd), once.
     estimates: {
       write: (a) => (isCaptionTarget(a.target) ? costs.caption : costs.write),
-      find: (a) => (a.url || a.attachment_id ? 0 : PHOTO_USD),
+      find: () => 0,
+      generate: () => MADE_IMAGE_USD,
       design: () => costs.design,
       swap_item: () => costs.swap,
     },
@@ -913,14 +928,13 @@ function carouselsAdapter(deps: CarouselsKitDeps, mods: Mods): TypeAdapter<Carou
 
 /** The type's own reasons for the tools it doesn't have (said by the kit; coverage doesn't count them). */
 export const CAROUSELS_NOT_FOR = {
-  generate: 'Carousels use found photos, not AI-made images.',
   time: 'Carousels are still slides; nothing is placed in time.',
   voice: 'Carousels have no voiceover.',
   score: 'Carousels have no music or sound.',
   browse: 'Carousels have no music, sound effects or voices.',
 } as const;
 /** The tools a Carousels kit has, declared before it is built (tests/revisions-coverage.test.ts checks the built kit). */
-export const CAROUSELS_TOOLS = ['browse', 'set', 'arrange', 'write', 'find', 'design', 'edit_html', 'swap_item'] as const;
+export const CAROUSELS_TOOLS = ['browse', 'set', 'arrange', 'write', 'find', 'generate', 'design', 'edit_html', 'swap_item'] as const;
 
 /** The kit for `deps`; it builds on first use (loading the renderer helpers `set` needs), so creating it opens nothing. */
 export function createCarouselsKit(deps: CarouselsKitDeps): LazyKit {

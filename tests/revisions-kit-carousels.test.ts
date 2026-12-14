@@ -160,15 +160,38 @@ test('find with a supplied attachment records credit and licence, and costs noth
   assert.match(s.photoSource?.licence ?? '', /^supplied by the reviewer/);
 });
 
-test('find runs the photo chain, never reusing post or ledger photos', async () => {
+test('find calls the photo route (never the old chain) and never reuses post or ledger photos', async () => {
   const { q, id } = await seed();
   const { deps, calls } = stubs();
   const kit = createCarouselsKit(deps);
   const r = ok(await kit.tools.find!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, query: 'a data center at night' }));
-  assert.ok(r.spentUsd > 0);
-  assert.equal(calls.finds[0]!.hint, 'a data center at night');
-  for (const u of ['https://img.test/cover.jpg', 'https://img.test/scene.jpg', 'https://img.test/recent.jpg']) assert.ok(calls.finds[0]!.exclude.includes(u));
+  assert.equal(r.spentUsd, 0, 'the route is free');
+  assert.equal(calls.finds.length, 0, 'the old chain is not called');
+  assert.equal(calls.routes[0]!.query, 'a data center at night');
+  assert.match(calls.routes[0]!.what, /data centers/);
+  for (const u of ['https://img.test/cover.jpg', 'https://img.test/scene.jpg', 'https://img.test/recent.jpg']) assert.ok(calls.routes[0]!.exclude.includes(u));
   assert.equal((await recipe(kit, q, id)).render.slides[1]!.photoUrl, 'https://img.test/new.jpg');
+});
+
+test('find that misses tells the agent the words it used', async () => {
+  const { q, id } = await seed();
+  const { deps } = stubs({ photo: null });
+  const kit = createCarouselsKit(deps);
+  const r = await kit.tools.find!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, query: 'zzz nothing' });
+  assert.equal(r.ok, false);
+  assert.match((r as { note: string }).note, /No photo found for "zzz nothing"/);
+});
+
+test('generate makes an image on request and sets aside the no-AI rule', async () => {
+  const { q, id } = await seed();
+  const { deps, calls } = stubs();
+  const kit = createCarouselsKit(deps);
+  const r = ok(await kit.tools.generate!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, kind: 'image', brief: 'a glowing data center' }));
+  assert.deepEqual(calls.made, ['a glowing data center']);
+  assert.ok((r.setAside ?? []).some((x) => x.rule === 'Makes no AI images' && x.where === 'slide 2'));
+  assert.equal((await recipe(kit, q, id)).render.slides[1]!.photoUrl, 'https://signed.test/made.png');
+  const clip = await kit.tools.generate!.run(await ctxFor(kit, q, id), { target: { element: 'slide-2' }, kind: 'clip', brief: 'x' });
+  assert.equal(clip.ok, false);
 });
 
 test('render redraws only touched slides to NEW versioned keys and rebuilds the credits (G3)', async () => {

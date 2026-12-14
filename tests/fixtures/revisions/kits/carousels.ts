@@ -50,10 +50,10 @@ export async function seed(status = 'review') {
   return { pg, q, id: rows[0]!.id as string };
 }
 
-export type Calls = { rendered: Array<{ slide: number; key: string }>; html: string[]; finds: Array<{ slide: number; exclude: string[]; hint?: string }>; rewrites: Array<{ slide: number; instruction: string }>; runs: string[]; factChecks: unknown[] };
+export type Calls = { rendered: Array<{ slide: number; key: string }>; html: string[]; finds: Array<{ slide: number; exclude: string[]; hint?: string }>; routes: Array<{ what: string; query?: string; exclude: string[] }>; made: string[]; rewrites: Array<{ slide: number; instruction: string }>; runs: string[]; factChecks: unknown[] };
 
 export function stubs(o: { photo?: FoundPhoto | null; flags?: FactFlag[]; renderProblems?: string[]; unschedule?: CarouselsKitDeps['unschedule'] } = {}) {
-  const calls: Calls = { rendered: [], html: [], finds: [], rewrites: [], runs: [], factChecks: [] };
+  const calls: Calls = { rendered: [], html: [], finds: [], routes: [], made: [], rewrites: [], runs: [], factChecks: [] };
   const deps: CarouselsKitDeps = {
     async renderSlides({ slides }) {
       calls.rendered.push(...slides);
@@ -68,6 +68,17 @@ export function stubs(o: { photo?: FoundPhoto | null; flags?: FactFlag[]; render
       m.spend(0.01);
       calls.factChecks.push(input.draft);
       return { ok: true, flags: o.flags ?? [], mainClaimFalse: false };
+    },
+    // The one photo route (bank, then a targeted archive search): revisions' find calls it, never findPhoto.
+    async photoRoute(input) {
+      calls.routes.push({ what: input.what, ...(input.query ? { query: input.query } : {}), exclude: [...(input.exclude ?? [])] });
+      const p = o.photo === undefined ? { url: 'https://img.test/new.jpg', credit: 'OPENVERSE · CC0' } : o.photo;
+      return p ? { url: p.url, credit: p.credit, source: 'commons' as const } : null;
+    },
+    async makeImage(input, m) {
+      m.spend(0.07);
+      calls.made.push(input.brief);
+      return { url: 'https://signed.test/made.png', credit: 'AI-generated image', model: 'stub' };
     },
     async findPhoto(input, m) {
       m.spend(0.02);
