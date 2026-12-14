@@ -16,7 +16,7 @@ import { FACT_CHECK_TOOL_NAME, WRITER_TOOL_NAME } from '@/lib/field-notes/write/
 import { createFieldNotesKit, type FieldNotesKitDeps } from '@/lib/revisions/kits/field-notes';
 import type { Query } from '@/lib/social/store/pg';
 
-import { contentItem, openKitDb, setSpineStatus, type KitHarness } from './harness';
+import { contentItem, openKitDb, setSpineStatus, editHtmlCases, type KitHarness } from './harness';
 
 export const POST = '73000000-0000-4000-8000-000000000001';
 export const REFS = { fieldNotesPostId: POST };
@@ -206,6 +206,13 @@ export const harness: KitHarness = {
       missingField: { args: { topic: 'vector search' }, errors: ['bad_args', 'not_found'] },
       lockedField: { na: 'no Field Notes field is locked' },
     },
+    generate: {
+      happy: { args: { target: { element: 's3' }, kind: 'image', brief: 'a glowing scene' } },
+      badTarget: { args: { target: { element: 's9' }, kind: 'image', brief: 'x' }, errors: ['not_found', 'bad_args', 'failed'] },
+      missingField: { args: { target: { element: 's3' }, kind: 'image' }, errors: ['bad_args'] },
+      lockedField: { na: 'a made image sets the no-AI rule aside; nothing locks the photo' },
+    },
+    edit_html: editHtmlCases(),
   },
   freeSet: { path: 'slides/s3/headline', values: ['Clear your inbox in seconds', 'Empty your inbox without effort'] },
   notes: {

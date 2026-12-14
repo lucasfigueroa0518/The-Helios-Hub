@@ -7,7 +7,7 @@ import { createCarouselsKit, type CarouselsKitDeps, type FactFlag, type FoundPho
 import type { Post as RenderPost, SlideCopy } from '@/lib/social/render/types';
 import type { Query } from '@/lib/social/store/pg';
 
-import { contentItem, openKitDb, setSpineStatus, type KitHarness } from './harness';
+import { contentItem, openKitDb, setSpineStatus, editHtmlCases, type KitHarness } from './harness';
 
 export const SLUG = 'post-2026-12-10-1';
 export const OBJECTS = [1, 2, 3, 4].map((i) => `posts/${SLUG}/slide-0${i}.jpg`);
@@ -197,6 +197,13 @@ export const harness: KitHarness = {
       missingField: { na: 'swap_item needs no topic or link: with neither it takes the best idea in the pool (toolbox/tools/swap_item.ts)' },
       lockedField: { na: 'no carousel field is locked' },
     },
+    generate: {
+      happy: { args: { target: { element: 'slide-2' }, kind: 'image', brief: 'a glowing scene' } },
+      badTarget: { args: { target: { element: 'slide-9' }, kind: 'image', brief: 'x' }, errors: ['not_found', 'bad_args', 'failed'] },
+      missingField: { args: { target: { element: 'slide-2' }, kind: 'image' }, errors: ['bad_args'] },
+      lockedField: { na: 'a made image sets the no-AI rule aside; nothing locks the photo' },
+    },
+    edit_html: editHtmlCases(),
   },
   freeSet: { path: 'slides/2/body', values: ['Crusoe will build in Texas and then Norway.', 'Crusoe builds in Texas before anywhere else.'] },
   notes: {

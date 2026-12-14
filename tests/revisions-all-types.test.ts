@@ -375,7 +375,8 @@ for (const [vertical, loader] of Object.entries(TYPES) as [Vertical, () => Promi
               const c = cases.happy;
               if (isNA(c)) return void st.skip(c.na);
               const before = await load(env);
-              const r = await toolOf(env.kit, name)!.run(await ctxOf(env, c.attachments ?? []), c.args);
+              const args = typeof c.args === 'function' ? await c.args(env) : c.args;
+              const r = await toolOf(env.kit, name)!.run(await ctxOf(env, c.attachments ?? []), args);
               assert.equal(r.ok, true, r.ok ? '' : `${r.error}: ${r.note}`);
               if (isChanging(name) && !c.unchanged) assert.notDeepEqual((await load(env)).recipe, before.recipe, `${name} changed the post`);
             });
@@ -510,7 +511,9 @@ for (const [vertical, loader] of Object.entries(TYPES) as [Vertical, () => Promi
           assert.match(JSON.stringify(r.content), /boom after saving/);
           assert.ok(events.includes('restore'), 'the step was put back');
           assert.deepEqual(cmp(h, (await load(env)).recipe), cmp(h, before.recipe), 'the step rolled back');
-          assert.equal(row.status, 'blocked', await why(env, row));
+          // Since the checker round (ef3fdb2d) an empty report is refused and the agent goes round again; the scripted client has no
+          // more turns, so the message ends failed, never applied. The post was put back and nothing was kept.
+          assert.equal(row.status, 'failed', await why(env, row));
         },
         (kit) => {
           const inner = instrument(events)(kit);

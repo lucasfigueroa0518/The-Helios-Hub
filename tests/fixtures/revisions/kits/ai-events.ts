@@ -15,7 +15,7 @@ import { createAiEventsKit, type AiEventsKitDeps } from '@/lib/revisions/kits/ai
 import type { AeRecipe } from '@/lib/revisions/kits/ai-events/recipe';
 import type { Query } from '@/lib/social/store/pg';
 
-import { contentItem, openKitDb, setSpineStatus, type KitHarness } from './harness';
+import { contentItem, openKitDb, setSpineStatus, editHtmlCases, type KitHarness } from './harness';
 
 export const POST = '72000000-0000-4000-8000-000000000001';
 export const REFS = { aiEventsPostId: POST };
@@ -180,6 +180,13 @@ export const harness: KitHarness = {
       missingField: { na: 'swap_item needs no topic or link: with neither it takes the next event in the week\'s pool (toolbox/tools/swap_item.ts)' },
       lockedField: { na: 'no AI Events field is locked' },
     },
+    generate: {
+      happy: { args: { target: { element: 's2' }, kind: 'image', brief: 'a glowing scene' } },
+      badTarget: { args: { target: { element: 's99' }, kind: 'image', brief: 'x' }, errors: ['not_found', 'bad_args', 'failed'] },
+      missingField: { args: { target: { element: 's2' }, kind: 'image' }, errors: ['bad_args'] },
+      lockedField: { na: 'a made image sets the no-AI rule aside; nothing locks the photo' },
+    },
+    edit_html: editHtmlCases(),
   },
   freeSet: { path: 'slides/s2/alt_text', values: ['The builders night poster', 'A poster for the builders night'] },
   notes: {

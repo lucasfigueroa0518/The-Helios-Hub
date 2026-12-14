@@ -13,6 +13,7 @@ import type { PGlite } from '@electric-sql/pglite';
 
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { AgentBlock, AgentClient, AgentRequest } from '@/lib/revisions/agent';
+import { htmlProblems } from '@/lib/revisions/toolbox/tools/edit_html';
 import { createCostMeter } from '@/lib/revisions/caps';
 import type { Attachment, KitCtx, KitToolName, LoadedPost, RevisionKit, ToolError, ToolResult } from '@/lib/revisions/kit';
 import type { PostSnapshot, Vertical } from '@/lib/revisions/types';
@@ -79,7 +80,8 @@ export const isNA = (x: unknown): x is NA => !!x && typeof x === 'object' && typ
 
 export type Refusal = { args: Record<string, unknown>; errors?: ToolError[]; attachments?: Attachment[] } | NA;
 export type Happy = {
-  args: Record<string, unknown>;
+  /** The tool's input; a function reads it off the post (the first element that has HTML, for edit_html). */
+  args: Record<string, unknown> | ((env: Env) => Promise<Record<string, unknown>>);
   /** A changing tool's happy path changes the recipe, unless this says why it does not (e.g. a swap that starts a new post). */
   unchanged?: string;
   attachments?: Attachment[];
@@ -182,3 +184,29 @@ export function toolResults(req: AgentRequest | undefined): { content: unknown; 
   if (!req) return [];
   return req.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => (b as { type: string }).type === 'tool_result') as { content: unknown; is_error?: boolean }[];
 }
+
+/**
+ * The cases every kit's `edit_html` shares: the happy path rewrites the post's first editable element with its own HTML
+ * (a marker added, every placeholder kept); a target the post does not have, and a call with neither html nor brief, are
+ * refused. An element already hand-edited can be edited again; what is refused on it is set, write and design (agent.ts).
+ */
+export const editHtmlCases = (): ToolCases => ({
+  happy: {
+    args: async (env) => {
+      const ctx = await ctxOf(env);
+      const store = env.kit.html;
+      if (!store) throw new Error('the kit has no HTML store');
+      // The first element whose HTML can be saved as it is with a marker added (a cover's template may draw outside links).
+      for (const element of store.elements(ctx.post)) {
+        const read = await store.htmlOf(ctx, element);
+        if ('ok' in read) continue;
+        const html = `${read.html}${read.language === 'scene-module' ? '\n// hand edit' : '<!-- hand edit -->'}`;
+        if (!htmlProblems(html, read).length) return { target: { element }, html };
+      }
+      throw new Error('no element on the post can be saved as it is');
+    },
+  },
+  badTarget: { args: { target: { element: 'no-such-element-9' }, html: '<div>x</div>' }, errors: ['not_found', 'bad_args'] },
+  missingField: { args: { target: { element: 'no-such-element-9' } }, errors: ['bad_args'] },
+  lockedField: { na: 'editing an element that is already hand-edited is allowed; the refusal is for set, write and design on it (agent.ts kitTool)' },
+});
