@@ -56,6 +56,17 @@ export const viewElementOf: HtmlStore['elementOf'] = (post, target) => {
 
 const htmlOfArgs = (v: unknown): string => (typeof v === 'string' && v.trim() ? v : '');
 
+/** A picture in HTML: an image, an inline drawing, a video or canvas, a CSS url() or a media placeholder. */
+const PICTURE = /<(?:img|svg|picture|video|canvas|object|embed)\b|url\(|\{\{[a-z_][a-z0-9_]*\}\}/i;
+
+/**
+ * HTML that draws nothing a reader sees: no words and no picture (a plain colour or gradient only). Saving it over an
+ * element that showed something blanks the element (live 2026-12-14, revision 8b2c76e6: the closer became a white page).
+ */
+export function showsNothing(html: string): boolean {
+  return !htmlText(html) && !PICTURE.test(html);
+}
+
 /** Why the new HTML can't be stored: designProblems, a dropped placeholder, or one the store doesn't know. */
 export function htmlProblems(next: string, cur: { html: string; placeholders: readonly string[]; language: 'html' | 'scene-module' }): string[] {
   // Links already in the current HTML stay allowed; anything new from outside is refused.
@@ -64,6 +75,7 @@ export function htmlProblems(next: string, cur: { html: string; placeholders: re
   // A scene module is code: its own script and handlers are what it is made of, and a tag name inside one of its
   // strings loads nothing. What it may not do is reach outside its folder (moduleProblems).
   if (cur.language === 'scene-module') out = [...out.filter((p) => p !== 'it has a script' && p !== 'it has an event handler' && p !== 'it loads an outside page or file'), ...moduleProblems(next)];
+  if (cur.language === 'html' && showsNothing(next) && !showsNothing(cur.html)) out.push('the new HTML shows nothing (no words and no picture where the element had them)');
   for (const p of cur.placeholders) if (!next.includes(p)) out.push(`it drops the placeholder ${p} (keep every placeholder: they are the element's media)`);
   for (const p of new Set(next.match(/\{\{[a-z_][a-z0-9_]*\}\}/gi) ?? [])) if (!cur.placeholders.includes(p)) out.push(`it uses an unknown placeholder ${p}`);
   return out;

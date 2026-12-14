@@ -465,7 +465,7 @@ test('a tool the type does not have answers not_for_this_type; set aside rules l
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {
     const s = stub([
-      [tu('arrange', { op: 'add', target: {} }), tu('generate', { target: {}, kind: 'image', brief: 'x' }), tu('cost', { steps: [] })],
+      [tu('arrange', { op: 'move', target: {} }), tu('generate', { target: {}, kind: 'image', brief: 'x' }), tu('cost', { steps: [] })],
       [tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' })],
       [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Headline', errorCategory: 'bogus', stageTag: 'nope', tools: ['write'] }] })],
@@ -932,7 +932,7 @@ test('rung hint climbs: a narrow tool, then edit_html, then a redraw, then widen
   assert.match(rungHint(1, ['set']), /narrow tool.*do not repeat: set$/);
   assert.match(rungHint(2, ['set', 'write']), /edit_html on the element.*do not repeat: set, write$/);
   assert.match(rungHint(3, ['set', 'edit_html']), /from scratch.*do not repeat: set, edit_html$/);
-  assert.match(rungHint(4, ['set']), /widen it.*swap_item.*go round again/);
+  assert.match(rungHint(4, ['set']), /widen it within the elements asked for.*never add or remove an element.*go round again/);
   assert.match(rungHint(7, []), /widen it/);
   assert.equal(normMiss('  Slide 1  still OLD.\n'), 'slide 1 still old');
 
@@ -1358,7 +1358,8 @@ test('swap_item on a hand-edited element is refused with the hand-edited note', 
   f.kit.html = { handEdited: () => new Set(['slide-0']), elementOf: (_p: unknown, t?: { element?: string }) => t?.element ?? null, stillOpen: () => false } as never;
   await withKits([f.kit], async ({ q, itemId }) => {
     const s = stub([[tu('swap_item', { target: { element: 'slide-0' }, brief: 'another' })], ...FINISH()]);
-    await run(q, itemId, s.client);
+    // The message asks for a new item, so only the hand-edited rule stands in the way.
+    await runAgentMessage(deps(q, s.client), await submit(q, itemId, 'carousels', 'Replace slide 1 with another story'));
     const r = text(resultsOf(s.agentReqs[1]!)[0]!.content);
     assert.ok(r.includes(HAND_EDITED_NOTE), r);
     assert.equal(swaps, 0);
@@ -1422,4 +1423,109 @@ test('an element excused after its change passed counts as done, not as nothing 
     assert.equal(row.status, 'applied', row.note ?? '');
     assert.match(row.note ?? '', /Caption fixed/);
   });
+});
+
+// ---- Structure only when asked (live 2026-12-14, revision 8b2c76e6: a white-theme request ended with the closer deleted) ----
+
+/** The fake kit with a working arrange and swap_item that count their runs. */
+function structKit() {
+  const f = fakeKit('stories');
+  const runs = { arrange: [] as string[], swap: 0 };
+  f.kit.tools.arrange = { estimateUsd: () => 0, run: async (_ctx, a) => (runs.arrange.push(String(a.op)), { ok: true, summary: `${a.op} done`, touched: [{ element: 'slide-1', what: 'look' as const }], spentUsd: 0 }) };
+  f.kit.tools.swap_item = { estimateUsd: () => 0, run: async () => ((runs.swap += 1), { ok: true, summary: 'swapped', touched: [{ element: 'slide-1', what: 'words' as const }], spentUsd: 0 }) };
+  return { ...f, runs };
+}
+
+async function runWith(q: Query, itemId: string, client: AgentClient, instruction: string): Promise<RevisionRow> {
+  const row = await submit(q, itemId, 'stories', instruction);
+  await runAgentMessage(deps(q, client), row);
+  return (await getRequest(q, row.id))!;
+}
+
+test('asksForStructure: add, remove, reorder or replace an element counts; a recolor, restyle or new photo does not', async () => {
+  const { asksForStructure } = await import('@/lib/revisions/agent');
+  for (const yes of ['remove the last story', 'Remove story 3', 'add a story about OpenAI', 'swap stories 2 and 3', 'replace the closer', 'drop the 4th slide', 'story 3 should be removed', 'one more story please', 'only 3 stories', 'reorder the stories', 'swap in a new round', 'use a different story for #2', 'Swap the Nvidia story for another one', 'Replace the second tip with the vector search one', 'Make this one about RAG instead', 'Make this about the Meta Paris lab instead', 'Use a different AI image in round 2', 'Swap the #3 event for the vector database hack night', 'Use a different question', 'Replace story 2 with the Meta robotics story']) {
+    assert.ok(asksForStructure(yes), yes);
+  }
+  for (const no of ['full visual refresh, white theme across the post, new image of the Anthropic CEO', 'make the backdrop white', 'the headline on slide 3 is cut off', 'cut the slide 3 headline', "replace the closer's photo", 'move the logo on story 3 up', 'swap the photo on story 3', 'give story 2 a new look']) {
+    assert.ok(!asksForStructure(no), no);
+  }
+});
+
+test('arrange remove and add are refused on a recolor message, and the post keeps every element', async () => {
+  const f = structKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' } })], [tu('arrange', { op: 'add', to: 2, kind: 'story', target: { element: 'slide-1' } })], ...FINISH()]);
+    const row = await runWith(q, itemId, s.client, 'full visual refresh, white theme across the post, new image of the Anthropic CEO');
+    const r1 = text(resultsOf(s.agentReqs[1]!)[0]!.content);
+    const r2 = text(resultsOf(s.agentReqs[2]!).at(-1)!.content);
+    assert.match(r1, /not_asked/);
+    assert.match(r1, /did not ask to add, remove or replace anything/);
+    assert.match(r2, /not_asked/);
+    assert.deepEqual(f.runs.arrange, []);
+    const log = await toolCallsOf(q, row.id);
+    assert.ok(log.filter((c) => c.tool === 'arrange').every((c) => !c.ok));
+  });
+});
+
+test('arrange runs when the message asks for it ("remove the last story"); a move never needs the ask', async () => {
+  const f = structKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('arrange', { op: 'remove', target: { element: 'slide-1' } })], ...FINISH()]);
+    await runWith(q, itemId, s.client, 'remove the last story');
+    assert.deepEqual(f.runs.arrange, ['remove']);
+  });
+  const g = structKit();
+  await withKits([g.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('arrange', { op: 'move', to: 1, target: { element: 'slide-1' } })], ...FINISH()]);
+    await runWith(q, itemId, s.client, 'make the backdrop white');
+    assert.deepEqual(g.runs.arrange, ['move']);
+  });
+});
+
+test('swap_item is refused unless the message asks to replace or add an item', async () => {
+  const f = structKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('swap_item', { target: { element: 'slide-1' } })], ...FINISH()]);
+    await runWith(q, itemId, s.client, 'make every frame white');
+    assert.match(text(resultsOf(s.agentReqs[1]!)[0]!.content), /not_asked/);
+    assert.equal(f.runs.swap, 0);
+  });
+  const g = structKit();
+  await withKits([g.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('swap_item', { target: { element: 'slide-1' } })], ...FINISH()]);
+    await runWith(q, itemId, s.client, 'replace story 2 with something about Gemini');
+    assert.equal(g.runs.swap, 1);
+  });
+});
+
+test('the widening rung never means adding or removing an element', () => {
+  const h = rungHint(4, ['set', 'edit_html']);
+  assert.match(h, /within the elements asked for/);
+  assert.match(h, /never add or remove an element/);
+  assert.doesNotMatch(h, /swap_item/);
+});
+
+test('edit_html that blanks an element (no words, no picture where it had them) is refused at save: the new HTML shows nothing', async () => {
+  const { editHtmlTool, htmlProblems } = await import('@/lib/revisions/toolbox/tools/edit_html');
+  const closer = `<div style="background:#000"><img src="https://example.test/logo.png"><p>THAT'S TODAY'S DOWNLOAD</p></div>`;
+  const blank = '<div style="position:absolute;inset:0;background:#fff"></div>';
+  assert.ok(htmlProblems(blank, { html: closer, placeholders: [], language: 'html' }).some((p) => /the new HTML shows nothing/.test(p)));
+  assert.ok(!htmlProblems('<div style="background:#fff"><img src="https://example.test/logo.png"></div>', { html: closer, placeholders: [], language: 'html' }).some((p) => /shows nothing/.test(p)), 'a picture alone still shows something');
+  assert.ok(!htmlProblems(blank, { html: '<div style="background:#000"></div>', placeholders: [], language: 'html' }).some((p) => /shows nothing/.test(p)), 'an element that was already blank may stay blank');
+  let saves = 0;
+  const store = {
+    elements: () => ['closer'],
+    elementOf: () => 'closer',
+    htmlOf: async () => ({ html: closer, placeholders: [], language: 'html' as const }),
+    save: async () => ((saves += 1), { ok: true as const, summary: 'saved', touched: [{ element: 'closer', what: 'look' as const }], spentUsd: 0 }),
+    handEdited: () => new Set<string>(),
+    stillOpen: () => false,
+  };
+  const tool = editHtmlTool(store as never, async () => ({ html: blank }), 'DS', 0);
+  const ctx = { post: { view: { elements: [] } }, meter: { spend: () => {} } } as never;
+  const r = await tool.run(ctx, { target: { element: 'closer' }, html: blank });
+  assert.equal(r.ok, false);
+  assert.match(r.ok ? '' : r.note, /the new HTML shows nothing/);
+  assert.equal(saves, 0);
 });

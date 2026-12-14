@@ -179,6 +179,7 @@ export const SHARED_INSTRUCTIONS = [
   '- Read first. Start with read_post. Read the person\'s message, what they attached and the earlier messages on this post. Use view when the request is about how the post looks, and read_guide when you need a part of how it is made or the hub\'s design system.',
   '- Do the whole request. Every clear part of it gets done, across as many elements as it names. Pick the tools each change needs and chain them when one change takes several steps.',
   '- Pick the fastest route to what the person asked for: a field tool or edit_html on the element. set, arrange and time change what already exists and never call a model; write, find, voice, score, design and swap_item make something new through the type\'s own generation code. One field change through set is usually the fastest.',
+  '- Keep the post\'s structure unless the person asks to change it. Adding, removing, splitting, merging or duplicating an element (arrange) and swapping in a new item (swap_item) run only when their message asks to add, remove, reorder or replace a story, slide, frame, round or scene; otherwise they are refused. A miss is never fixed by deleting or adding an element.',
   '- Photos come from find (the photo bank, then a targeted search). Make an image with generate only when the person asks for one.',
   '- Paths and ids come from read_post exactly as given. A tool that answers not_for_this_type can\'t do that here: take another route.',
   '- Price before paying. Before the first step that costs money, call cost with the paid steps you plan. Over the line, the message pauses for the person\'s OK and carries on after it; changes already made stay.',
@@ -371,6 +372,8 @@ type Run = {
   allowanceUsd: number;
   /** The check's before pictures, fetched and grabbed once per message; their temp files are deleted when it finishes. */
   before: BeforeCache;
+  /** Whether the person's words ask to add, remove, reorder or replace an element (asksForStructure), decided once. */
+  structure?: boolean;
 };
 
 type BeforeCache = { fetched: Map<string, string | null>; stills: Map<string, string[]>; temps: Set<string> };
@@ -660,8 +663,54 @@ export function rungHint(seen: number, tried: string[]): string {
         ? 'use edit_html on the element: change its current HTML directly'
         : seen === 3
           ? 'redraw the element\'s HTML from scratch with edit_html and a brief (fresh: true), not an edit of the current one'
-          : 'widen it: a new picture or asset, swap_item, or the neighbouring elements the miss depends on; then go round again (narrow tool, edit_html, a redraw) with briefs built from every miss so far';
+          : 'widen it within the elements asked for: a broader redesign of the same element (edit_html with a brief built from every miss so far), a new picture or asset for it, or the styling of the neighbouring elements the miss depends on; never add or remove an element. Then go round again (narrow tool, edit_html, a redraw)';
   return `${rung}; do not repeat: ${tried.length ? tried.join(', ') : 'nothing tried yet'}`;
+}
+
+/** The element kinds a person adds, removes, reorders or replaces across the types (and the items swap_item brings in). */
+const STRUCT_NOUN = String.raw`(?:stor(?:y|ies)|slides?|frames?|rounds?|scenes?|questions?|tips?|events?|cards?|items?|pages?|clips?|opener|closer|cover|intro|outro)(?!['’]s)\b`;
+const STRUCT_VERB = String.raw`(?:add|adding|remove|removing|delete|deleting|drop|dropping|cut|cutting|insert|inserting|reorder|reordering|re-order|rearrange|rearranging|move|moving|swap|swapping|replace|replacing|split|splitting|merge|merging|combine|combining|duplicate|duplicating|scrap|ditch|kill|lose|get rid of|take out|switch out|bring back|put back)`;
+/** Words that may sit between the verb and the element ("remove the last story", "swap in a new round"). */
+const STRUCT_FILLER = String.raw`(?:the|a|an|one|two|three|four|five|another|this|that|these|those|last|first|second|third|fourth|fifth|sixth|final|new|extra|next|previous|whole|entire|opening|closing|middle|different|other|both|in|out|name|#?\d+(?:st|nd|rd|th)?)`;
+/** A part of an element named right after it ("cut the slide 3 headline"): that is a change inside the element, not to which exist. */
+const STRUCT_PART = String.raw`(?!(?:\s+#?\d+)?\s+(?:headline|title|subtitle|text|copy|caption|photo|image|picture|logo|background|backdrop|colou?r|font|label|date|counter|number|credit|body|line|words?|design|look|layout|style|theme)\b)`;
+const STRUCT_ASKS: readonly RegExp[] = [
+  new RegExp(String.raw`\b${STRUCT_VERB}\s+(?:${STRUCT_FILLER}\s+){0,3}${STRUCT_NOUN}${STRUCT_PART}`, 'i'),
+  new RegExp(String.raw`\b${STRUCT_NOUN}\s+(?:#?\d+\s+)?(?:and\s+#?\d+\s+)?(?:should\s+be\s+|to\s+be\s+|is\s+|gets?\s+|be\s+)?(?:removed|deleted|dropped|cut|added|swapped|replaced|reordered|moved|merged|split|duplicated|scrapped|gone)\b(?!\s+off)`, 'i'),
+  new RegExp(String.raw`\b(?:fewer|more|less|extra|additional|another)\s+(?:\w+\s+)?${STRUCT_NOUN}`, 'i'),
+  new RegExp(String.raw`\b(?:only|just)\s+(?:\d+|one|two|three|four|five|six)\s+${STRUCT_NOUN}`, 'i'),
+  new RegExp(String.raw`\b(?:different|new)\s+${STRUCT_NOUN}${STRUCT_PART}`, 'i'),
+  /\b(?:reorder|re-order|rearrange|shuffle)\b|\border of the\b/i,
+  /\b(?:swap|replace|switch|trade)\b.*\b(?:for|with)\s+(?:another|a\s+new|a\s+different|a\s+fresh|something\s+else)\b/i,
+  // A whole new subject for a one-item post ("make this one about RAG instead").
+  /\bmake\s+(?:this|it)(?:\s+(?:one|post|reel|video|carousel))?\s+about\b|\babout\b.*\binstead\b/i,
+  // Real or AI: a round is its image, so a different image for a round replaces the round's item.
+  /\b(?:different|new|another|other)\s+(?:\w+\s+){0,2}(?:image|picture|photo)\s+(?:in|on|for)\s+(?:the\s+)?(?:\w+\s+)?round\b/i,
+];
+const STRUCT_NOUN_ONLY = new RegExp(String.raw`^${STRUCT_NOUN}$`, 'i');
+
+/**
+ * Whether the person's words ask for a structural change: adding, removing, reordering or replacing a story, slide,
+ * frame, round or scene. Refuses by default; a recolor, restyle or new photo never counts (live 2026-12-14, revision
+ * 8b2c76e6: a white-theme request ended with the closer deleted and the story counters off).
+ */
+export function asksForStructure(words: string): boolean {
+  // A name inside a sentence ("swap the Nvidia story") reads as one filler word; an element word stays itself ("Story 3").
+  const named = words.replace(/(?<=\S\s+)[A-Z][\w.&'’-]*/g, (w) => (STRUCT_NOUN_ONLY.test(w) ? w : 'name'));
+  return STRUCT_ASKS.some((re) => re.test(named));
+}
+
+/** arrange ops that change which elements exist (move and cover keep them all). */
+const STRUCT_OPS: readonly string[] = ['add', 'remove', 'split', 'merge', 'duplicate'];
+export const STRUCTURE_NOTE =
+  'Refused: the person did not ask to add, remove or replace anything, so the post keeps every element it has. Fix the miss within the elements asked for (a narrow tool, edit_html, a redraw, a broader redesign of the same element) and put back anything changed that nobody asked for.';
+
+/** The refusal for an arrange that adds or removes an element, or a swap_item, when the message didn't ask for one; decided once per message. */
+async function structureRefusal(run: Run, name: KitToolName, args: Record<string, unknown>): Promise<Out | null> {
+  if (name !== 'swap_item' && !(name === 'arrange' && STRUCT_OPS.includes(String(args.op)))) return null;
+  run.structure ??= asksForStructure(await requestOf(run));
+  if (run.structure) return null;
+  return textOut(false, 'refused: no structural change was asked for', { ok: false, error: 'not_asked', note: STRUCTURE_NOTE });
 }
 
 /** The person's words for the check: every turn they typed in this conversation (an answer alone means little). */
@@ -917,7 +966,7 @@ function reportTool(run: Run, args: Record<string, unknown>): Out {
     // report is the end only when the one question is open or the fact check excused what was asked.
     if (!state.asked && !state.excused.length) {
       return refuse(
-        'report refused: nothing has been changed yet, and a message does not end without the change made. Do not give up: try another route up the ladder (a narrow tool on the element, edit_html on it, a redraw with edit_html fresh: true, or widen it with a new picture, swap_item or the neighbouring elements), then render. If a bit could mean two different things, ask once.',
+        'report refused: nothing has been changed yet, and a message does not end without the change made. Do not give up: try another route up the ladder (a narrow tool on the element, edit_html on it, a redraw with edit_html fresh: true, or widen it within the same element: a broader redesign, a new picture, or the styling of the neighbouring elements), then render. If a bit could mean two different things, ask once.',
       );
     }
     return { ...textOut(true, 'reported, nothing changed'), stop: { kind: 'report', changes: [] } };
@@ -999,6 +1048,8 @@ async function kitTool(run: Run, name: KitToolName, args: Record<string, unknown
   const { state, kit, deps } = run;
   const impl = kit.tools[name] as { estimateUsd(a: unknown, p: LoadedPost): number; run(ctx: KitCtx, a: unknown): Promise<ToolResult> } | undefined;
   if (!impl) return textOut(false, 'not for this type', { ok: false, error: 'not_for_this_type', note: `${run.label} has no ${name} tool.` });
+  const unasked = await structureRefusal(run, name, args);
+  if (unasked) return unasked;
   const handEdited = handEditedRefusal(run, name, args);
   if (handEdited) return handEdited;
   let est: number;
@@ -1229,7 +1280,7 @@ async function finishReport(run: Run, changes: ReportedChange[]) {
 
 /** Routes on the ladder's fallback rungs (2 to 4): an HTML edit, a fresh redraw, swapping the item. */
 const FALLBACK_ROUTES: readonly string[] = ['edit_html', 'edit_html (fresh)', 'swap_item'];
-/** The rung where the ladder widens the change (a new asset, swap_item, the neighbouring elements). */
+/** The rung where the ladder widens the change within the asked elements (a broader redesign, a new asset, the neighbours' styling). */
 const WIDEN_RUNG = 4;
 
 /**
