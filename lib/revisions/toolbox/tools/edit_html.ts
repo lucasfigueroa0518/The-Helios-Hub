@@ -6,18 +6,44 @@
  * `html`: the new HTML as is, free. `brief`: the kit's designer changes the current HTML (or, `fresh`, redraws it
  * from the brief alone). Either way the result goes through designProblems and must keep every placeholder.
  */
-import type { ArgsOf, HtmlStore, KitCtx, RevisionKit, ToolImpl, ToolResult } from '../../kit';
-import { elementOfTarget } from '../../kit';
+import type { ArgsOf, HtmlStore, KitCtx, LoadedPost, RevisionKit, Target, ToolImpl, ToolResult } from '../../kit';
 import { paid } from '../commit';
 import { designProblems, htmlText } from '../engines/designer';
+import { normPath } from '../fields';
 import { bad, dedupeAside, failed, metered, notFound, withSpent } from '../results';
-import { isResult, type Metered } from '../types';
-import { briefOf } from './common';
+import { isResult, type Metered, type TypeAdapter } from '../types';
+import { briefOf, partOf } from './common';
 
 /** What a kit's designer gets for a brief: its design system, the brief, the current HTML (left out when fresh), its placeholders. */
 export type HtmlDesignInput = { designSystem: string; brief: string; current?: string; placeholders: string[]; language: 'html' | 'scene-module' };
 /** The kit's designer (built on its own design call, e.g. designSlide). Spends through `m`. */
 export type HtmlDesigner = (input: HtmlDesignInput, m: Metered) => Promise<{ html: string }>;
+
+/** A kit's design system: fixed, or read from the post (a Wild Card look, a pillar's look note). */
+export type DesignSystemOf = string | ((post: LoadedPost) => string);
+
+/** A target with its path normalized (no leading or trailing slash), as every tool reads it. */
+const normTarget = (t: Target | undefined): Target | undefined => (t ? { ...t, ...(t.path !== undefined ? { path: normPath(t.path) } : {}) } : t);
+
+/**
+ * HtmlStore.elementOf for a kit built on a toolbox adapter: the element partOf lands on (the adapter's
+ * defaultTarget, resolveTarget and its aliases, fields served by field()), so the hand-edited refusal and edit_html
+ * resolve exactly as the kit's own tools do.
+ */
+export function adapterElementOf<R>(adapter: Pick<TypeAdapter<R>, 'elements' | 'resolveTarget' | 'defaultTarget' | 'field'>): HtmlStore['elementOf'] {
+  return (post, target, tool) => {
+    const part = partOf(adapter as TypeAdapter<R>, post.recipe as R, normTarget(target), tool);
+    return isResult(part) ? null : (part.target.element ?? null);
+  };
+}
+
+/** HtmlStore.elementOf for a kit without an adapter: its `element`, else the view element whose fields hold the normalized path. */
+export const viewElementOf: HtmlStore['elementOf'] = (post, target) => {
+  const t = normTarget(target);
+  if (t?.element) return post.view.elements.some((e) => e.id === t.element) ? t.element : null;
+  if (!t?.path) return null;
+  return post.view.elements.find((e) => e.fields.some((f) => normPath(f.path) === t.path))?.id ?? null;
+};
 
 const htmlOfArgs = (v: unknown): string => (typeof v === 'string' && v.trim() ? v : '');
 
@@ -33,7 +59,7 @@ export function htmlProblems(next: string, cur: { html: string; placeholders: re
   return out;
 }
 
-export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSystem: string, designUsd: number): ToolImpl<ArgsOf<'edit_html'>> {
+export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSystem: DesignSystemOf, designUsd: number): ToolImpl<ArgsOf<'edit_html'>> {
   return {
     estimateUsd: (a) => (htmlOfArgs(a.html) ? 0 : designUsd),
     // Editing HTML can change its words, so cost prices the fact check; it runs only when the words did change.
@@ -43,8 +69,8 @@ export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSys
       const brief = briefOf(a.brief);
       if (!given === !brief) return bad('edit_html needs exactly one of html (the new HTML as is) or brief (what the designer should change).');
       if (a.fresh && given) return bad('fresh redraws from a brief: give a brief, not html.');
-      const element = elementOfTarget(ctx.post, a.target);
-      if (!element) return bad('edit_html needs a target: an element id or a field path from read_post.');
+      const element = store.elementOf(ctx.post, a.target, 'edit_html');
+      if (!element) return bad('edit_html needs a target on this post: an element id or a field path from read_post.');
       const editable = store.elements(ctx.post);
       if (!editable.includes(element)) return notFound(`${element} has no HTML to edit. edit_html works on: ${editable.join(', ') || 'nothing on this post'}.`);
 
@@ -52,7 +78,8 @@ export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSys
       const m = metered(ctx.meter);
       let next = given;
       if (!next) {
-        const input: HtmlDesignInput = { designSystem, brief, ...(a.fresh ? {} : { current: cur.html }), placeholders: [...cur.placeholders], language: cur.language };
+        const system = typeof designSystem === 'function' ? designSystem(ctx.post) : designSystem;
+        const input: HtmlDesignInput = { designSystem: system, brief, ...(a.fresh ? {} : { current: cur.html }), placeholders: [...cur.placeholders], language: cur.language };
         const made = await paid(m, 'the designer', () => designer(input, m));
         if (isResult(made)) return withSpent(made, m.spent);
         next = typeof made.html === 'string' ? made.html.trim() : '';
@@ -75,7 +102,7 @@ export function editHtmlTool(store: HtmlStore, designer: HtmlDesigner, designSys
 }
 
 /** Gives a kit its HTML store and the edit_html tool on it together, so a kit never has one without the other. */
-export function withHtml<K extends RevisionKit>(kit: K, store: HtmlStore, designer: HtmlDesigner, designSystem: string, designUsd: number): K {
+export function withHtml<K extends RevisionKit>(kit: K, store: HtmlStore, designer: HtmlDesigner, designSystem: DesignSystemOf, designUsd: number): K {
   kit.html = store;
   kit.tools.edit_html = editHtmlTool(store, designer, designSystem, designUsd);
   return kit;

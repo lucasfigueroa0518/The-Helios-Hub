@@ -9,10 +9,10 @@ import test from 'node:test';
 import type { Query } from '@/lib/social/store/pg';
 
 import { runAgentMessage, type AgentBlock, type AgentClient, type AgentRequest } from '@/lib/revisions/agent';
-import { HAND_EDITED_NOTE, type HtmlStore, type KitCtx, type LoadedPost, type RevisionKit, type Snapshot } from '@/lib/revisions/kit';
+import { HAND_EDITED_NOTE, UNPLACED_NOTE, type HtmlStore, type KitCtx, type LoadedPost, type RevisionKit, type Snapshot } from '@/lib/revisions/kit';
 import { clearRegistryForTest, registerKit, restoreRegistryForTest } from '@/lib/revisions/registry';
 import { claimNextRequested, createRequest, getRequest } from '@/lib/revisions/store';
-import { editHtmlTool, withHtml, type HtmlDesigner } from '@/lib/revisions/toolbox/tools/edit_html';
+import { adapterElementOf, editHtmlTool, viewElementOf, withHtml, type HtmlDesigner } from '@/lib/revisions/toolbox/tools/edit_html';
 
 import { setupRevisionsDb } from './fixtures/revisions/pglite';
 
@@ -23,7 +23,28 @@ type Recipe = { slides: Slide[]; caption: string; handEdited: string[] };
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const templateHtml = (s: Slide) => `<style>.h{color:#fff}</style><div class="h">${s.headline}</div><img src="{{photo}}">`;
 
-function fakeKit(o: { html?: boolean } = {}) {
+/**
+ * The kit's own target grammar, as a toolbox adapter has it: `slide:N` (1-based) is an alias of `slide-(N-1)`,
+ * write and design default to slide 1, and `slides/N/customDesign` is served by field() but not listed in the view.
+ */
+const adapter = {
+  elements: (r: Recipe) => [
+    ...r.slides.map((_, i) => ({ id: `slide-${i}`, kind: 'slide', label: `Slide ${i + 1}`, fields: [{ path: `slides/${i}/headline` }, { path: `slides/${i}/photo` }] })),
+    { id: 'caption', kind: 'caption', label: 'Caption', fields: [{ path: 'caption' }] },
+  ],
+  resolveTarget: (r: Recipe, t: { element?: string; path?: string }) => {
+    const alias = /^slide:(\d+)$/.exec(t.element ?? '');
+    if (alias) return Number(alias[1]) - 1 < r.slides.length ? { element: `slide-${Number(alias[1]) - 1}` } : null;
+    if (t.element) return /^slide-\d+$|^caption$/.test(t.element) ? { element: t.element } : null;
+    const m = /^slides\/(\d+)\//.exec(t.path ?? '');
+    if (m && Number(m[1]) < r.slides.length) return { element: `slide-${m[1]}`, path: t.path };
+    return t.path === 'caption' ? { element: 'caption', path: 'caption' } : null;
+  },
+  defaultTarget: (tool: string) => (tool === 'write' || tool === 'design' ? { element: 'slide-0' } : null),
+  field: (_r: Recipe, p: string) => (/^slides\/\d+\/customDesign$/.test(p) ? { path: p } : null),
+};
+
+function fakeKit(o: { html?: boolean; designSystem?: string | ((post: LoadedPost) => string) } = {}) {
   const post = { status: 'review' as const, recipe: { slides: [{ headline: 'Old headline', photo: 'a.jpg' }, { headline: 'Second', photo: 'b.jpg' }], caption: 'cap', handEdited: [] } as Recipe, files: ['s0.png', 's1.png'] };
   const calls = { set: [] as string[], find: 0 };
   const loaded = (): LoadedPost => ({
@@ -50,6 +71,7 @@ function fakeKit(o: { html?: boolean } = {}) {
   const slideOf = (element: string) => post.recipe.slides[Number(/^slide-(\d+)$/.exec(element)?.[1] ?? -1)];
   const store: HtmlStore = {
     elements: (p) => (p.recipe as Recipe).slides.map((_, i) => `slide-${i}`),
+    elementOf: adapterElementOf(adapter as never),
     htmlOf: async (_ctx, element) => {
       const s = slideOf(element)!;
       return { html: s.html ?? templateHtml(s), placeholders: ['{{photo}}'], language: 'html' };
@@ -60,7 +82,8 @@ function fakeKit(o: { html?: boolean } = {}) {
       return { ok: true, summary: `saved ${element}`, touched: [{ element, what: 'look' }], spentUsd: 0 };
     },
     handEdited: (p) => new Set((p.recipe as Recipe).handEdited),
-    stillOpen: (path) => /\/photo$/.test(path) || path === 'caption',
+    // A null clear of the custom design is open; new HTML through set is not.
+    stillOpen: (path, value) => /\/photo$/.test(path) || path === 'caption' || (/\/customDesign$/.test(path) && value === null),
   };
   const kit: RevisionKit = {
     vertical: 'carousels',
@@ -78,6 +101,15 @@ function fakeKit(o: { html?: boolean } = {}) {
         estimateUsd: () => 0,
         async run(_ctx, a) {
           calls.set.push(a.path);
+          const d = /^slides\/(\d+)\/customDesign$/.exec(a.path);
+          if (d) {
+            const s = post.recipe.slides[Number(d[1])]!;
+            if (a.value === null) {
+              delete s.html;
+              post.recipe.handEdited = post.recipe.handEdited.filter((e) => e !== `slide-${d[1]}`);
+            } else s.html = String(a.value);
+            return { ok: true, summary: `set ${a.path}`, touched: [{ element: `slide-${d[1]}`, what: 'look' }], spentUsd: 0 };
+          }
           const m = /^slides\/(\d+)\/(headline|photo)$/.exec(a.path);
           if (m) post.recipe.slides[Number(m[1])]![m[2] as 'headline' | 'photo'] = String(a.value);
           else if (a.path === 'caption') post.recipe.caption = String(a.value);
@@ -110,7 +142,7 @@ function fakeKit(o: { html?: boolean } = {}) {
     m.spend(0.05);
     return { html: `<div class="h">Designed</div><img src="{{photo}}">` };
   };
-  if (o.html !== false) withHtml(kit, store, designer, 'DESIGN SYSTEM', 0.12);
+  if (o.html !== false) withHtml(kit, store, designer, o.designSystem ?? 'DESIGN SYSTEM', 0.12);
   return { kit, post, store, calls, designed, designer, loaded };
 }
 
@@ -312,4 +344,66 @@ test('a kit without html answers not_for_this_type', async () => {
   assert.equal(e.error, true);
   assert.ok(e.content.includes('not_for_this_type'), e.content);
   assert.equal(out.find((r) => r.name === 'set')!.error, false, 'no html store: nothing is hand-edited');
+});
+
+test('edit_html resolves its target the kit\'s way: an alias, an unnormalized path', async () => {
+  const f = fakeKit();
+  const tool = f.kit.tools.edit_html!;
+  const a = await tool.run(ctxOf(f.loaded()), { target: { element: 'slide:2' }, html: '<div class="h">Two</div><img src="{{photo}}">' });
+  assert.ok(a.ok, JSON.stringify(a));
+  assert.deepEqual(a.touched, [{ element: 'slide-1', what: 'look' }]);
+  const b = await tool.run(ctxOf(f.loaded()), { target: { path: '/slides/0/headline/' }, html: '<div class="h">One</div><img src="{{photo}}">' });
+  assert.ok(b.ok, JSON.stringify(b));
+  assert.deepEqual([...f.store.handEdited(f.loaded())].sort(), ['slide-0', 'slide-1']);
+});
+
+test('withHtml takes the design system as text or read from the post', async () => {
+  const fixed = fakeKit();
+  await fixed.kit.tools.edit_html!.run(ctxOf(fixed.loaded()), { target: { element: 'slide-0' }, brief: 'warmer' });
+  assert.equal(fixed.designed[0]!.designSystem, 'DESIGN SYSTEM');
+  const perPost = fakeKit({ designSystem: (post) => `LOOK FOR ${(post.recipe as Recipe).caption}` });
+  await perPost.kit.tools.edit_html!.run(ctxOf(perPost.loaded()), { target: { element: 'slide-0' }, brief: 'warmer' });
+  assert.equal(perPost.designed[0]!.designSystem, 'LOOK FOR cap');
+});
+
+test('viewElementOf normalizes paths and knows only the view', () => {
+  const f = fakeKit();
+  const post = f.loaded();
+  assert.equal(viewElementOf(post, { path: '/slides/1/photo/' }, 'set'), 'slide-1');
+  assert.equal(viewElementOf(post, { element: 'slide-0' }, 'write'), 'slide-0');
+  assert.equal(viewElementOf(post, { element: 'nope' }, 'write'), null);
+  assert.equal(viewElementOf(post, undefined, 'write'), null);
+});
+
+test('the refusal resolves like the kit: defaults, unnormalized paths, fields outside the view, aliases, unplaced targets; a null clear is open', async () => {
+  const f = fakeKit();
+  const { s } = await runWith(f.kit, [
+    [tu('edit_html', { target: { element: 'slide-0' }, html: '<div class="h">Old headline</div><img src="{{photo}}" style="border-radius:24px">' })],
+    // (a) no target: write and design default to slide 1, which is hand-edited.
+    [tu('write', { brief: 'shorter' }), tu('design', { brief: 'bigger' })],
+    // (b) an unnormalized path, (c) a field served outside the view (new HTML through set), (d) an alias of slide 1.
+    [tu('set', { path: '/slides/0/headline/', value: 'x' }), tu('set', { path: 'slides/0/customDesign', value: '<div>x {{photo}}</div>' }), tu('write', { target: { element: 'slide:1' }, brief: 'shorter' })],
+    // A target the kit can't place, while the post has hand-edited elements.
+    [tu('set', { path: 'nowhere/x', value: 'y' })],
+    // Clearing the custom design with null is open, and the slide takes set again after.
+    [tu('set', { path: 'slides/0/customDesign', value: null })],
+    [tu('set', { path: 'slides/0/headline', value: 'Back on the template' })],
+    [tu('render')],
+    [tu('type_checks')],
+    [tu('report', REPORT)],
+  ]);
+  const out = results(s).filter((r) => r.name !== 'render' && r.name !== 'type_checks' && r.name !== 'report');
+  const [edit, wDefault, dDefault, setSlash, setHtml, wAlias, setNowhere, clear, setAfter] = out;
+  assert.equal(edit!.error, false);
+  for (const r of [wDefault, dDefault, setSlash, setHtml, wAlias]) {
+    assert.equal(r!.error, true, `${r!.name} ${r!.content}`);
+    assert.ok(r!.content.includes(HAND_EDITED_NOTE), r!.content);
+  }
+  assert.equal(setNowhere!.error, true);
+  assert.ok(setNowhere!.content.includes(UNPLACED_NOTE), setNowhere!.content);
+  assert.equal(clear!.error, false, clear!.content);
+  assert.equal(setAfter!.error, false, setAfter!.content);
+  assert.deepEqual(f.calls.set, ['slides/0/customDesign', 'slides/0/headline'], 'only the clear and the set after it reached the kit');
+  assert.equal(f.post.recipe.slides[0]!.headline, 'Back on the template');
+  assert.deepEqual(f.post.recipe.handEdited, []);
 });

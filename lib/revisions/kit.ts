@@ -188,25 +188,29 @@ export type ToolImpl<A> = {
 export type HtmlStore = {
   /** Element ids that edit_html can edit. */
   elements(post: LoadedPost): string[];
+  /**
+   * The element a tool's target lands on, resolved the way the kit's own tools resolve it (its default target, its
+   * aliases, normalized paths, fields served outside the view); null when it can't tell. Built on the adapter with
+   * adapterElementOf, else viewElementOf (toolbox/tools/edit_html.ts).
+   */
+  elementOf(post: LoadedPost, target: Target | undefined, tool: KitToolName): string | null;
   /** Current HTML (or scene module source for Explainers/Drama); media as the store's placeholders. */
   htmlOf(ctx: KitCtx, element: string): Promise<{ html: string; placeholders: string[]; language: 'html' | 'scene-module' }>;
   /** Stores it, marks the element hand-edited, returns the touched element (what: 'look'). */
   save(ctx: KitCtx, element: string, html: string): Promise<ToolResult>;
   handEdited(post: LoadedPost): Set<string>;
-  /** Paths that still work on a hand-edited element (media, caption, alt text, clearing the custom design). */
-  stillOpen(path: string): boolean;
+  /**
+   * Whether a change at `path` still works on a hand-edited element (media, caption, alt text, clearing the custom
+   * design with null). `value` is what `set` would put there (undefined for write and design), so a null clear is
+   * open while new HTML through `set` is not: that goes through edit_html.
+   */
+  stillOpen(path: string, value: unknown): boolean;
 };
 
 /** What set, write and design answer on a hand-edited element (outside the paths its store keeps open). */
 export const HAND_EDITED_NOTE = 'This element is hand-edited: change its look or words with edit_html.';
-
-/** The element a target names on the post: its `element`, else the element whose fields hold its `path`. */
-export function elementOfTarget(post: LoadedPost, t: Target | undefined): string | null {
-  if (!t) return null;
-  if (t.element) return t.element;
-  if (!t.path) return null;
-  return post.view.elements.find((e) => e.fields.some((f) => f.path === t.path))?.id ?? null;
-}
+/** What they answer when the post has hand-edited elements and the target can't be placed on one element. */
+export const UNPLACED_NOTE = 'This post has hand-edited elements and this target could not be placed on one element: name the element or a field path from read_post.';
 
 /** Rendered output: file paths stored on the post, and images (absolute local paths or https URLs) the agent can look at. */
 export type RenderOut = { files: string[]; images: string[] };

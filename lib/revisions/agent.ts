@@ -30,7 +30,6 @@ import { recipeDiff, runChecker, type Verdict } from './checker';
 import { EDITOR_MODEL, type CompleteUsage } from './editor';
 import {
   CHANGING_TOOLS,
-  elementOfTarget,
   HAND_EDITED_NOTE,
   KIT_TOOLS,
   TOOL_NAMES,
@@ -50,11 +49,13 @@ import {
   type Target,
   type ToolName,
   type ToolResult,
+  UNPLACED_NOTE,
   type Touched,
 } from './kit';
 import { VERTICAL_LABELS, kitFor } from './registry';
 import { atMsOf, stillsOf } from './stills';
 import { createGap, earlierOf, finishMessage, logToolCall, markWaitingOk, saveSnapshot, savePlan, threadOf, createReportedChange } from './store';
+import { normPath } from './toolbox/fields';
 import { buildTools } from './tools/schemas';
 import { ERROR_CATEGORIES, type CostMeter, type ErrorCategory, type PostSnapshot, type RevisionRow } from './types';
 
@@ -860,10 +861,15 @@ const HAND_EDIT_REFUSED: readonly KitToolName[] = ['set', 'write', 'design'];
 function handEditedRefusal(run: Run, name: KitToolName, args: Record<string, unknown>): Out | null {
   const store = run.kit.html;
   if (!store || !HAND_EDIT_REFUSED.includes(name)) return null;
+  const edited = store.handEdited(run.ctx.post);
+  if (!edited.size) return null;
   const target = name === 'set' ? (typeof args.path === 'string' ? { path: args.path } : undefined) : targetOf(args.target);
-  const element = elementOfTarget(run.ctx.post, target);
-  if (!element || !store.handEdited(run.ctx.post).has(element)) return null;
-  if (target?.path && store.stillOpen(target.path)) return null;
+  // The kit's own resolution (defaults, aliases, normalized paths), never a second guess here.
+  const element = store.elementOf(run.ctx.post, target, name);
+  if (!element) return textOut(false, 'bad_args: target not placed', { ok: false, error: 'bad_args', note: UNPLACED_NOTE });
+  if (!edited.has(element)) return null;
+  const path = normPath(target?.path);
+  if (path && store.stillOpen(path, name === 'set' ? args.value : undefined)) return null;
   return textOut(false, 'bad_args: hand-edited', { ok: false, error: 'bad_args', note: HAND_EDITED_NOTE });
 }
 
