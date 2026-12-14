@@ -28,7 +28,7 @@ import type { TriviaCopy as RenderTriviaCopy } from '@/lib/stories/render/types'
 import { deliveryProblems, masterProblems, MASTER_FILE, muxArgs, parseProbe, posterArgs, probeArgs } from './audio';
 import { boxDelta, fitLinePx, fitQuestionPx, LINE_PX, lineSlotH, QUESTION_PX, slideLayout, type LinePx, type QuestionPx, type SlideRole } from './layout';
 import { defaultDirection } from '../direction';
-import { critterModule, critterProblems, KIT_FILES, kitDir } from './critter';
+import { CRITTER_DATA, critterModule, critterProblems, KIT_FILES, kitDir } from './critter';
 import { openPreflight, type PageBoxes, type Preflight, type SeamShots } from './preflight';
 import { answerTimeline, CLIP_S, FPS, POSTER_AT, questionTimeline, SEAM_T, timelineScript } from './timeline';
 import { SIGN_COPY, type SlideInput } from './TriviaSlide';
@@ -45,8 +45,11 @@ const ROLES: SlideRole[] = ['question', 'answer'];
 /** The renderer lays out two to four options (the writer always gives three, AT-54). */
 export type TriviaCopy = RenderTriviaCopy;
 type TriviaOption = TriviaCopy['options'][number];
-/** One of the set's two frames: its role and the question's copy. No photo, no music. */
-export type TriviaFrameInput = { role: SlideRole; copy: TriviaCopy };
+/**
+ * One of the set's two frames: its role and the question's copy. No photo, no music. `htmlOverride` (a hand-edited
+ * frame): the slide's markup, used in place of TriviaSlide's in that clip's project.
+ */
+export type TriviaFrameInput = { role: SlideRole; copy: TriviaCopy; htmlOverride?: string };
 export type TriviaClip = { role: SlideRole; mp4: Buffer; poster: Buffer };
 export type TriviaClips = { clips: TriviaClip[] };
 export type RenderDeps = {
@@ -83,8 +86,8 @@ export function copyProblems(copy: TriviaCopy): string[] {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** The composition page for one slide. */
-export async function compositionHtml(s: SlideInput): Promise<string> {
+/** The composition page for one slide; `htmlOverride` is the slide's markup in place of TriviaSlide's. */
+export async function compositionHtml(s: SlideInput, htmlOverride?: string): Promise<string> {
   const React = await import('react');
   (globalThis as { React?: unknown }).React = React;
   const { renderToStaticMarkup } = await import('react-dom/server');
@@ -93,7 +96,10 @@ export async function compositionHtml(s: SlideInput): Promise<string> {
   const clipS = CLIP_S[s.role];
   const correct = s.options.findIndex((o) => o.letter === s.correct);
   const tweens = s.role === 'question' ? questionTimeline() : answerTimeline(s.options.length, correct, !!s.opponent);
-  const body = renderToStaticMarkup(React.createElement(TriviaSlide, { s }));
+  const slide = renderToStaticMarkup(React.createElement(TriviaSlide, { s }));
+  // A hand-edited slide keeps the critter's direction (data the critter module reads, not something drawn): it comes from the template.
+  const data = htmlOverride && !htmlOverride.includes('tv-critter-data') ? (slide.match(CRITTER_DATA)?.[0] ?? '') : '';
+  const body = htmlOverride ? `${htmlOverride}${data}` : slide;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -229,8 +235,17 @@ export async function renderTriviaClips(frames: TriviaFrameInput[], deps: Render
     if (!pill) throw new Error('the correct pill was not measured');
     await write('answer', fit.px, linePx, { x: pill.x + pill.w / 2, y: pill.y + pill.h / 2 });
 
-    // The seam (AT-72, a hard rule): clip 2's first frame is clip 1's last, pixel for pixel.
-    const seam = deps.seam ?? browser?.seam;
+    // A hand-edited clip is written last, over what was measured: its own markup need not have the template's boxes.
+    const edited = frames.filter((f) => f.htmlOverride);
+    for (const f of edited) {
+      const s: SlideInput = { role: f.role, ...copy, questionPx: fit.px, linePx, ...(f.role === 'answer' ? { confettiAt: { x: pill.x + pill.w / 2, y: pill.y + pill.h / 2 } } : {}) };
+      fs.writeFileSync(path.join(dirs[f.role], 'index.html'), await compositionHtml(s, f.htmlOverride));
+    }
+
+    // The seam (AT-72, a hard rule): clip 2's first frame is clip 1's last, pixel for pixel. A hand-edited clip is
+    // the person's own look, so the two clips are not compared then (the seam is only as good as the edit).
+    const seam = edited.length ? undefined : (deps.seam ?? browser?.seam);
+    if (edited.length) log(`hand-edited: ${edited.map((f) => f.role).join(' and ')} drawn from its own HTML (fit and seam checks skipped for it)`);
     if (seam) {
       const shots = await seam({ dir: dirs.question, t: SEAM_T }, { dir: dirs.answer, t: 0 });
       if (!shots.a.equals(shots.b)) {

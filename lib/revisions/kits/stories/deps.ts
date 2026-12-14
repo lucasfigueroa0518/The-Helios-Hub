@@ -11,6 +11,7 @@ import type { CritterDirection } from '@/lib/stories/trivia/render/critter';
 import type { FactCheck, TriviaPoolPayload } from '@/lib/stories/trivia/types';
 
 import type { Metered } from '@/lib/revisions/descriptions/carousels';
+import type { HtmlDesignInput } from '@/lib/revisions/toolbox/tools/edit_html';
 
 export type { Metered };
 
@@ -27,14 +28,14 @@ export type StoriesKitDeps = {
   // ── Render and files (no model, no cost) ──
   /** Draw one frame (its own code checks run: fonts, images, fit, bounds, safe zones, contrast). `overlay` is laid on top. */
   renderStill(frame: Frame, overlay?: Buffer | null): Promise<{ jpeg: Buffer; problems: string[] }>;
-  /** A Morning Download band-clip frame's MP4 from its layers and its stored clip (render-stage composeStoryFrameVideo). */
-  composeStoryVideo(frame: Frame): Promise<Buffer>;
+  /** A Morning Download band-clip frame's MP4 from its layers and its stored clip (render-stage composeStoryFrameVideo). `over`: a PNG that replaces the frame's top layer (a hand-edited frame's HTML). */
+  composeStoryVideo(frame: Frame, over?: Buffer): Promise<Buffer>;
   /** AI Trivia's two clips (lib/stories/trivia/render renderTriviaClips: fit, seam, fixed sound, delivery checks). */
   renderTrivia(frames: Frame[]): Promise<{ clips: Clip[] }>;
   /** Run ffmpeg with these inputs (name → bytes); `output` is a file name with its extension (out.mp4, poster.jpg); returns its bytes. */
   ffmpeg(args: (files: Record<string, string>) => string[], inputs: Record<string, Buffer>, output: string): Promise<Buffer>;
-  /** HTML (1080×1920, transparent page) to a PNG. */
-  htmlToPng(html: string): Promise<Buffer>;
+  /** HTML (1080×1920) to a PNG: a transparent page, or with `opaque` a full frame on its own background (a hand-edited frame; the Stories fonts and local photos load). */
+  htmlToPng(html: string, opts?: { opaque?: boolean }): Promise<Buffer>;
   upload(path: string, body: Buffer, type: string): Promise<void>;
   sign(path: string): Promise<string>;
   download(path: string): Promise<Buffer>;
@@ -45,6 +46,9 @@ export type StoriesKitDeps = {
 
   // ── Custom design (D5, D6): one model call that writes the layer's HTML from the design system ──
   design(input: { brief: string; guide: string; size: { w: number; h: number }; words: string; image?: string | null }, m: Metered): Promise<{ html: string }>;
+
+  /** edit_html's designer: one model call that changes a frame's current HTML (or redraws it from the brief). Keeps every placeholder. */
+  designHtml(input: HtmlDesignInput, m: Metered): Promise<{ html: string }>;
 
   // ── Morning Download ──
   /** Photo URLs published in the last 20 days (CI-32 ledger). Free. */

@@ -139,3 +139,38 @@ test('S5: swap_item is priced at its typical real cost (one trivia check and the
   // Two failed checks were real spend: the meter records all of it, above the typical estimate.
   assert.ok(Math.abs(ctx.meter.spent - (3 * TRIVIA_CHECK_USD + TRIVIA_DIRECT_USD)) < 1e-9, `spent ${ctx.meter.spent}`);
 });
+
+// ── edit_html: a clip's slide drawn from its own HTML ───────────────────────────────────────────────────────────────
+
+test('trivia htmlOf is the TriviaSlide markup, and a hand edit reaches the clip build as the frame\'s own HTML', async () => {
+  const { q, setId } = await seed();
+  const s = stubs();
+  const seen: unknown[] = [];
+  const kit = createAiTriviaKit({ ...s.deps, renderTrivia: async (frames) => (seen.push(...frames.map((f) => f.data)), s.deps.renderTrivia(frames)) });
+  const ctx = await ctxOf(kit, q, setId);
+  const id = (await readRecipe(q, setId))!.frames[0]!.id;
+  const cur = await kit.html!.htmlOf(ctx, id);
+  assert.match(cur.html, /id="tv-stage"/);
+  assert.ok(cur.html.includes(COPY.question), 'the question is on the slide');
+  assert.deepEqual(cur.placeholders, []);
+  const edited = ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.replace('<div id="tv-stage"', '<div data-hand="1" id="tv-stage"') }));
+  assert.equal(edited.factsChanged, undefined, 'no words changed');
+  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, { setId }))!)], [id]);
+  await kit.render(await ctxOf(kit, q, setId), edited.touched);
+  const first = seen[0] as { role: string; html?: string; handEdited?: boolean };
+  assert.equal(first.role, 'question');
+  assert.equal(first.handEdited, true);
+  assert.match(first.html!, /data-hand="1"/);
+  assert.equal((seen[1] as { html?: string }).html, undefined, 'the other clip is still drawn from its template');
+  assert.deepEqual((await kit.typeChecks(await ctxOf(kit, q, setId))).hard, []);
+});
+
+test('trivia: a hand-edited slide that drops the question or an option is a hard check', async () => {
+  const { q, setId } = await seed();
+  const kit = createAiTriviaKit(stubs().deps);
+  const ctx = await ctxOf(kit, q, setId);
+  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id);
+  ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.split(COPY.options[1]!.text).join('another one') }));
+  const tc = await kit.typeChecks(await ctxOf(kit, q, setId));
+  assert.ok(tc.hard.some((h) => h.includes(COPY.options[1]!.text)), tc.hard.join('; '));
+});

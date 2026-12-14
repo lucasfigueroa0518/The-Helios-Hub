@@ -115,3 +115,42 @@ test('write asks the reveal writer for an effort line; render redraws only that 
   for (const i of [0, 2, 3]) assert.equal(after.frames[i]!.storage_path, before.frames[i]!.storage_path);
   assert.ok(!s.uploads.some((u) => before.frames.some((f) => f.storage_path === u)), 'never overwrites a file');
 });
+
+// ── edit_html: a round's frame drawn from its own HTML ──────────────────────────────────────────────────────────────
+
+test('roa hand-edited frame keeps the image placeholder; swap_item still swaps the image under it', async () => {
+  const { q, setId } = await seed();
+  const sharp = (await import('sharp')).default;
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } }).png().toBuffer();
+  const pages: string[] = [];
+  const s = stubs({ htmlToPng: async (html, o) => (o?.opaque && pages.push(html), png) });
+  const kit = createRealOrAiKit(s.deps);
+  const before = (await readRecipe(q, setId))!;
+  const q2 = before.frames[2]!;
+  const cur = await kit.html!.htmlOf(await ctxOf(kit, q, setId), q2.id);
+  assert.ok(cur.html.includes('{{image}}'), 'the round image is the placeholder');
+  assert.ok(!cur.html.includes('signed.test'), 'no stored URL in the HTML');
+  ok(await kit.tools.edit_html!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/3' }, html: `${cur.html}<!-- hand edit -->` }));
+  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, { setId }))!)], [q2.id]);
+  // The AI round's image is replaced by the pool's other AI image; the frame keeps its HTML.
+  const swapped = ok(await kit.tools.swap_item!.run(await ctxOf(kit, q, setId), { target: { element: 'round 2' } }));
+  const mid = (await readRecipe(q, setId))!;
+  assert.equal((mid.frames[2]!.copy as { handEdited?: boolean }).handEdited, true);
+  assert.equal((mid.frames[2]!.copy as { photo: Photo }).photo.src, `https://signed.test/${A2.c.storagePath}`);
+  await kit.render(await ctxOf(kit, q, setId), swapped.touched);
+  const page = pages.find((p) => p.includes('hand edit'))!;
+  assert.ok(page.includes(`https://signed.test/${A2.c.storagePath}`) && !page.includes('{{image}}'), 'the new image is drawn into the edited frame');
+  assert.deepEqual(roaChecks((await readRecipe(q, setId))!).hard, []);
+});
+
+test('roa: a hand-edited reveal that no longer shows its proof is a hard fact failure', async () => {
+  const { q, setId } = await seed();
+  const kit = createRealOrAiKit(stubs().deps);
+  const rec = (await readRecipe(q, setId))!;
+  const reveal = rec.frames[1]!;
+  const cur = await kit.html!.htmlOf(await ctxOf(kit, q, setId), reveal.id);
+  const proof = (reveal.copy as { proof: string }).proof;
+  ok(await kit.tools.edit_html!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/2' }, html: cur.html.split(proof).join('') }));
+  const fc = await kit.factCheck(await ctxOf(kit, q, setId));
+  assert.ok(fc.hard.some((h) => /does not show the proof/.test(h)), fc.hard.join('; '));
+});

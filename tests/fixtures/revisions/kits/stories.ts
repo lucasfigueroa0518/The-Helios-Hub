@@ -53,6 +53,7 @@ export function stubs(over: Partial<StoriesKitDeps> = {}) {
     renderTrivia: no('renderTrivia'),
     ffmpeg: async () => Buffer.from('mp4'),
     htmlToPng: async () => Buffer.from('png'),
+    designHtml: no('designHtml'),
     upload: async (p) => void uploads.push(p),
     sign: async (p) => `https://signed.test/${p}`,
     download: async () => Buffer.from(''),

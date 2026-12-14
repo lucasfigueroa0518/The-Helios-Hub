@@ -56,6 +56,7 @@ export function stubs(over: Partial<StoriesKitDeps> = {}) {
       return Buffer.from(output);
     },
     htmlToPng: async () => Buffer.from('png'),
+    designHtml: no('designHtml'),
     upload: async (p) => void uploads.push(p),
     sign: async (p) => `https://signed.test/${p}`,
     download: no('download'),

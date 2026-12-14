@@ -10,11 +10,11 @@ const note: CapabilityNote = {
   paths: ['lib/stories/render', 'lib/stories/video.ts', 'lib/stories/trivia/render', 'lib/stories/roa/render'],
   makes: '9:16 Instagram Story frames and short Story videos: Morning Download photo-band frames and video-in-band clips, Trivia animated clips and Real or AI frames.',
   strongAt: 'Stories that respect Instagram\'s safe zone and size limits (images under 8 MB).',
-  weakAt: 'Built around the three Story products\' layouts; a new Story look means new templates.',
+  weakAt: 'Built around the three Story products\' layouts; a new Story look means new templates. A hand-edited frame (revisions, edit_html) is drawn from its own HTML with none of the template\'s fit, safe-zone or contrast checks, and an edited Trivia clip skips the fit and seam checks; a band-clip frame\'s edit is the layer over its clip, the clip band itself stays the template\'s.',
   adaptable: 'The renderer takes any HTML frame; the layouts belong to each Story product.',
   runs: 'Stories worker on the Social VM; headless Chromium and ffmpeg.',
   reuse: 'The renderer is callable today; layouts are per product.',
-  updated: '2026-12-04',
+  updated: '2026-12-13',
 };
 
 export default note;

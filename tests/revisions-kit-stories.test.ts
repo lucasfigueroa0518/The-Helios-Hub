@@ -146,3 +146,95 @@ test('stale write: a set changed after the agent read it is not overwritten (ite
   assert.ok(!r.ok && r.error === 'failed' && r.note === STALE_NOTE, JSON.stringify(r));
   assert.deepEqual(await readRecipe(q, setId), before, 'nothing was saved');
 });
+
+// ── edit_html: a frame drawn from its own HTML ─────────────────────────────────────────────────────────────────────
+
+/** A real (tiny) PNG: a hand-edited still goes through sharp into a JPEG. */
+const tinyPng = async () => (await import('sharp')).default({ create: { width: 8, height: 8, channels: 3, background: '#102030' } }).png().toBuffer();
+
+test('stories htmlOf returns the frame markup, its photo as a placeholder', async () => {
+  const { q, setId } = await seed();
+  const kit = createStoriesKit(stubs().deps);
+  const r = (await readRecipe(q, setId))!;
+  const got = await kit.html!.htmlOf(await ctxOf(kit, q, setId), r.frames[2]!.id);
+  assert.match(got.html, /class="st-host"/);
+  assert.match(got.html, /Nvidia posted record revenue/);
+  assert.ok(got.html.includes('{{photo}}') && !got.html.includes('img.test/b.jpg'), 'the photo is its placeholder');
+  assert.deepEqual(got.placeholders, ['{{photo}}']);
+  assert.equal(got.language, 'html');
+});
+
+test('hand-edited still frame is drawn from its HTML, opaque, with the current photo; Undo gives the template back', async () => {
+  const { q, setId } = await seed();
+  const seen: Array<{ html: string; opaque?: boolean }> = [];
+  const frames: string[] = [];
+  const s = stubs({
+    htmlToPng: async (html, o) => (seen.push({ html, opaque: o?.opaque }), tinyPng()),
+    renderStill: async (f) => (frames.push(`${f.index}`), { jpeg: Buffer.from('jpeg'), problems: [] }),
+  });
+  const kit = createStoriesKit(s.deps);
+  const before = await readRecipe(q, setId);
+  const snap = await kit.snapshot(q, { setId });
+  const id = before!.frames[2]!.id;
+  const cur = await kit.html!.htmlOf(await ctxOf(kit, q, setId), id);
+  const edited = ok(await kit.tools.edit_html!.run(await ctxOf(kit, q, setId), { target: { path: 'frames/3' }, html: cur.html.replace('Nvidia posted', 'NVIDIA posted') }));
+  assert.equal(edited.factsChanged, true, 'words changed, so the fact check runs');
+  const post = await kit.load(q, { setId });
+  assert.deepEqual([...kit.html!.handEdited(post!)], [id]);
+  const stored = (await readRecipe(q, setId))!.frames[2]!;
+  assert.equal((stored.copy as { handEdited?: boolean }).handEdited, true);
+  await kit.render(await ctxOf(kit, q, setId), edited.touched);
+  assert.deepEqual(frames.filter((n) => n === '3'), [], 'the template did not draw the edited frame');
+  const page = seen.find((x) => x.opaque);
+  assert.ok(page, 'drawn opaque');
+  assert.match(page!.html, /NVIDIA posted/);
+  assert.ok(page!.html.includes('https://img.test/b.jpg') && !page!.html.includes('{{photo}}'), 'the placeholder is swapped for the frame\'s photo');
+  assert.match((await readRecipe(q, setId))!.frames[2]!.storage_path!, /\.revr1\.jpg$/);
+  // Undo: the template and an empty hand-edited set.
+  await kit.restore(q, { setId }, snap);
+  assert.deepEqual(await readRecipe(q, setId), before);
+  assert.equal(kit.html!.handEdited((await kit.load(q, { setId }))!).size, 0);
+});
+
+test('hand-edited band-clip frame passes its HTML as the over layer', async () => {
+  const { q, setId } = await seed();
+  await q(`UPDATE stories.frames SET copy = copy || jsonb_build_object('video', $2::jsonb) WHERE set_id = $1::uuid AND seq = 3`, [setId, JSON.stringify({ path: 'sets/x/clip.mp4', seconds: 6, tier: 'good', sourceUrl: 'https://x.test/v', fit: 'crop' })]);
+  const pages: Array<{ html: string; opaque?: boolean }> = [];
+  const composed: Array<Buffer | undefined> = [];
+  const s = stubs({
+    htmlToPng: async (html, o) => (pages.push({ html, opaque: o?.opaque }), o?.opaque ? tinyPng() : Buffer.from('over-layer')),
+    composeStoryVideo: async (_f, over) => (composed.push(over), Buffer.from('mp4')),
+  });
+  const kit = createStoriesKit(s.deps);
+  const ctx = await ctxOf(kit, q, setId);
+  const id = (await readRecipe(q, setId))!.frames[2]!.id;
+  const cur = await kit.html!.htmlOf(ctx, id);
+  const edited = ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/3' }, html: cur.html.replace('record revenue', 'a record') }));
+  await kit.render(await ctxOf(kit, q, setId), edited.touched);
+  assert.equal(composed.length, 1);
+  assert.equal(composed[0]?.toString(), 'over-layer', 'the clip is composed under the edited HTML');
+  const over = pages.find((p) => !p.opaque)!;
+  assert.match(over.html, /data-layer="over"/);
+  assert.ok(!over.html.includes('img.test/b.jpg'), 'the photo is left out of the top layer: the clip plays there');
+  const after = (await readRecipe(q, setId))!.frames[2]!;
+  assert.equal(after.media, 'video');
+  assert.match(after.storage_path!, /\.revr1\.mp4$/);
+  // A frame that is not hand-edited still gets the template's own layer.
+  composed.length = 0;
+  await kit.render(await ctxOf(kit, q, setId), [{ element: (await readRecipe(q, setId))!.frames[1]!.id, what: 'look' }]);
+  assert.equal(composed.length, 0, 'frame 2 has no clip');
+});
+
+test('set on a hand-edited frame is refused except clearing its HTML', async () => {
+  const { q, setId } = await seed();
+  const kit = createStoriesKit(stubs().deps);
+  const ctx = await ctxOf(kit, q, setId);
+  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[2]!.id);
+  ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/3' }, html: cur.html }));
+  const bad = await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'frames/3/html', value: '<div>x</div>' });
+  assert.equal(bad.ok, false);
+  assert.equal(kit.html!.stillOpen('frames/3/html', null), true);
+  assert.equal(kit.html!.stillOpen('frames/3/html', '<div/>'), false);
+  ok(await kit.tools.set!.run(await ctxOf(kit, q, setId), { path: 'frames/3/html', value: null }));
+  assert.equal(kit.html!.handEdited((await kit.load(q, { setId }))!).size, 0);
+});

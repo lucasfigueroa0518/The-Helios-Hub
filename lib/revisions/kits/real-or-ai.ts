@@ -18,12 +18,14 @@ import { ROA_IMAGE_WORST_USD } from '@/lib/seed/one-box/workers/roa';
 import type { FrameData } from '@/lib/stories/render/types';
 
 import type { CheckResult, RevisionKit, SetAside, Target, ToolResult, Touched } from '../kit';
-import { bad, createKit, failed, findField, isResult, notFound, type Change, type TypeAdapter } from '../toolbox';
+import { htmlText } from '../toolbox/engines/designer';
+import { adapterElementOf, bad, createKit, failed, findField, isResult, notFound, withHtml, type Change, type TypeAdapter } from '../toolbox';
 
 import { DESIGN_ESTIMATE_USD, idsToRedraw, redrawStills, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
 import type { StoriesKitDeps } from './stories/deps';
+import { STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
 import { liveStoriesKitDeps } from './stories/live';
-import { asFocus, asText, clone, field, frameOf, lockSent, overlayOf, readRecipe, renumber, setIdOf, syncPhoto, type ElementDef, type FieldDef, type FrameRec, type SetRecipe } from './stories/recipe';
+import { asFocus, asText, clone, field, frameOf, handEditedHtml, lockSent, overlayOf, readRecipe, renumber, setIdOf, syncPhoto, type ElementDef, type FieldDef, type FrameRec, type SetRecipe } from './stories/recipe';
 
 export const ROA_STAGE_TAGS = ['pick', 'reveal', 'render'] as const;
 /** One reveal line from the writer (Sonnet, image in, cached instructions). */
@@ -69,6 +71,12 @@ export function roundsOf(r: SetRecipe): Round[] {
 function replaceCopy(r: SetRecipe, f: FrameRec, copy: FrameData): void {
   const i = r.frames.findIndex((x) => x.id === f.id);
   r.frames[i] = syncPhoto({ ...r.frames[i]!, copy });
+}
+
+/** A hand-edited frame keeps its HTML through a new image: the image is its placeholder, the words around it stay (roaFacts checks the proof is still on it). */
+function handEditOf(f: FrameRec): { html?: string; handEdited?: true } {
+  const html = handEditedHtml(f.copy);
+  return html ? { html, handEdited: true } : {};
 }
 
 /** The call to action rides on the set's last reveal only; after a structure change it moves there. */
@@ -210,6 +218,8 @@ export function roaChecks(r: SetRecipe): CheckResult {
   return out;
 }
 
+const flat = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+
 /** The words on a reveal that state a fact about the image: they must agree with its provenance. */
 export function roaFacts(r: SetRecipe): string[] {
   const out: string[] = [];
@@ -220,6 +230,9 @@ export function roaFacts(r: SetRecipe): string[] {
     const v = revealData(rd.reveal);
     const at = `round ${rd.n}`;
     const p = d.provenance;
+    // A hand-edited reveal draws from its own HTML, so the proof the checks read must be the one it shows.
+    const own = handEditedHtml(rd.reveal.copy);
+    if (own && v.proof && !flat(htmlText(own)).includes(flat(v.proof))) out.push(`${at}: its own HTML does not show the proof "${v.proof}", so what it shows is not checked against where the image came from`);
     if (v.proof && v.proof !== proofOf(p)) {
       const names = (p.kind === 'generated' ? [p.model] : p.kind === 'dataset' ? [p.dataset, p.model] : p.kind === 'viral' ? [p.model, 'viral'] : [p.credit.replace(/\s*\/\s*(Wikimedia Commons|NASA)$/i, ''), p.place, p.year])
         .filter((x): x is string => Boolean(x && x.trim()))
@@ -303,8 +316,8 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
     const { photo, subject } = await deps.roaPhoto(p);
     const sub = subject ? { subject } : {};
     const keepCta = revealData(v).cta;
-    replaceCopy(r, q, { role: 'roa_question', round: n as 1 | 2, photo, ...sub } as FrameData);
-    replaceCopy(r, v, { ...revealCopy(p, n as 1 | 2, photo), ...sub, ...(keepCta ? { cta: keepCta } : {}) } as FrameData);
+    replaceCopy(r, q, { role: 'roa_question', round: n as 1 | 2, photo, ...sub, ...handEditOf(q) } as FrameData);
+    replaceCopy(r, v, { ...revealCopy(p, n as 1 | 2, photo), ...sub, ...(keepCta ? { cta: keepCta } : {}), ...handEditOf(v) } as FrameData);
   }
 
   const adapter: TypeAdapter<SetRecipe> = {
@@ -528,7 +541,8 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
       return { files: next.frames.map((f) => f.storage_path).filter((p): p is string => Boolean(p)), images: await signAll(deps, images) };
     },
   };
-  return createKit(adapter);
+  // A round's frame can be drawn from its own HTML; its image is the placeholder {{image}}, so the image stays the one its provenance vouches for and swap_item still swaps it.
+  return withHtml(createKit(adapter), storiesHtmlStore({ main: '{{image}}', elementOf: adapterElementOf(adapter) }), (i, m) => deps.designHtml(i, m), `${STORIES_HTML_DESIGN_SYSTEM}\nThe round's image is {{image}}: keep it, shown as the guide says; never change what it shows.\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
 }
 
 export const realOrAiKit: RevisionKit = createRealOrAiKit(liveStoriesKitDeps);

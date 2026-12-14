@@ -19,13 +19,15 @@ import { LIMITS } from '@/lib/stories/trivia/validate';
 import { OPTION_COUNT, poolKeyOf, type TriviaPoolPayload, type TriviaSetPayload } from '@/lib/stories/trivia/types';
 
 import type { CheckResult, RevisionKit, SetAside, ToolResult, Touched } from '../kit';
-import { bad, createKit, errText, failed, metered, notFound, type Change, type Patch, type TypeAdapter } from '../toolbox';
+import { adapterElementOf, bad, createKit, errText, failed, metered, notFound, withHtml, type Change, type Patch, type TypeAdapter } from '../toolbox';
+import { htmlText } from '../toolbox/engines/designer';
 
+import { TRIVIA_HTML_DESIGN_SYSTEM, triviaHtmlStore } from './ai-trivia/html-store';
 import { clipArgs, editOf, editProblems, needsPass, posterArgs, Q_MS, SHOW_MS, type TriviaEdit } from './ai-trivia/edit';
 import { DESIGN_ESTIMATE_USD, revKey, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
 import type { StoriesKitDeps, TriviaText } from './stories/deps';
 import { liveStoriesKitDeps } from './stories/live';
-import { asNumber, asText, clone, field, frameOf, lockSent, overlayOf, readRecipe, setIdOf, type ElementDef, type FieldDef, type FrameRec, type SetRecipe } from './stories/recipe';
+import { asNumber, asText, clone, field, frameOf, handEditedHtml, lockSent, overlayOf, readRecipe, setIdOf, type ElementDef, type FieldDef, type FrameRec, type SetRecipe } from './stories/recipe';
 
 export const TRIVIA_STAGE_TAGS = ['pick', 'check', 'direct', 'render'] as const;
 /** The trivia check with up to 3 web searches (Sonnet + $0.01 a search), rounded up. */
@@ -44,6 +46,7 @@ export const TRIVIA_SWAP_USD = Math.round((TRIVIA_CHECK_USD + TRIVIA_DIRECT_USD)
 export const LETTERS: TriviaLetter[] = ['A', 'B', 'C', 'D'];
 export const BODIES = ['orange', 'green', 'ink', 'white'];
 const EMOJI = new RegExp(EMOJI_RUN.source, 'u');
+const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
 const POST = 'question';
 const SOUND = 'sound';
 const CRITTER = 'critter';
@@ -533,6 +536,15 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
         if (fc.question !== c.question || fc.correct !== c.correct || fc.answerLine !== c.answerLine || JSON.stringify(fc.options) !== JSON.stringify(c.options)) out.hard.push(`frame ${f.seq}'s copy differs from the question's; both clips carry the same question`);
       }
       out.hard.push(...editProblems(editOf(r.set.payload)));
+      // The trivia check reads the copy fields, so a hand-edited slide must still show every word of them.
+      for (const f of r.frames) {
+        const html = handEditedHtml(f.copy);
+        if (!html) continue;
+        const shown = norm(htmlText(html));
+        const fc = f.copy as TriviaCopy;
+        const missing = [fc.question, ...fc.options.map((o) => o.text), ...(f.role === 'answer' ? [fc.answerLine] : [])].filter((t) => !shown.includes(norm(t)));
+        if (missing.length) out.hard.push(`frame ${f.seq}'s own HTML does not show ${missing.map((t) => `"${t}"`).join(', ')}: the trivia check ran on those words, so change them in the copy and keep them on the slide.`);
+      }
       return out;
     },
 
@@ -573,7 +585,8 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
       return { files: next.frames.flatMap((f) => [f.storage_path, f.poster_path]).filter((p): p is string => Boolean(p)), images: await signAll(deps, images) };
     },
   };
-  return createKit(adapter);
+  // A clip's slide can be drawn from its own HTML (edit_html); the clip build writes it in place of the template's markup.
+  return withHtml(createKit(adapter), triviaHtmlStore(adapterElementOf(adapter)), (i, m) => deps.designHtml(i, m), `${TRIVIA_HTML_DESIGN_SYSTEM}\n${GUIDE.design}`, DESIGN_ESTIMATE_USD);
 }
 
 export const aiTriviaKit: RevisionKit = createAiTriviaKit(liveStoriesKitDeps);
