@@ -78,7 +78,7 @@ test('G2: a caption edit locks it; later story edits keep its words and follow o
   ok(await kit.tools.find!.run(await ctxFor(kit, q, id), { target: { element: 'story-3' } }));
   rec = await recipe(kit, q, id);
   assert.match(rec.caption, /^My own caption about the week\./);
-  assert.match(rec.caption, /Reuters \/ CC BY 4\.0/);
+  assert.match(rec.caption, /A\. Person \/ Wikimedia Commons/);
   assert.doesNotMatch(rec.caption, /Jane Doe/);
   // Unlocking lets code rebuild it.
   ok(await kit.tools.set!.run(await ctxFor(kit, q, id), { path: 'caption/locked', value: false }));
