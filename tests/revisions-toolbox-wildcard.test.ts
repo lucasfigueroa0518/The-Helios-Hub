@@ -545,8 +545,9 @@ test('agent: a paid step over the money line waits for the OK (free changes stay
     ]);
     const first = await message(q, itemId, s.client, 'Remake it from the laundry robots post');
     assert.equal(first.status, 'waiting_ok', first.note ?? '');
-    // The estimate is spent so far (the agent's own turns, a fraction of a cent here) plus the plan: $2.50 + the $0.02 fact check.
-    assert.ok(first.estimateUsd! >= 2.52 && first.estimateUsd! < 2.53, String(first.estimateUsd));
+    // The estimate is spent so far (the agent's own turns, a fraction of a cent here) plus the plan: $2.50 + the $0.02 fact check
+    // + the visual check before any check has run (at most ~$0.02 by token count, agent.ts checkUsdOf).
+    assert.ok(first.estimateUsd! >= 2.52 && first.estimateUsd! < 2.55, String(first.estimateUsd));
     assert.equal(w.store.recipe.slides[2]!.body, 'Hands are next.');
     assert.equal(w.calls.remake.length, 0, 'the paid step waited');
 
