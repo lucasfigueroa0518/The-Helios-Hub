@@ -18,18 +18,27 @@ const grabWithFfmpeg: GrabFrame = (video, ms, out) => {
  */
 export type FetchFile = (file: string) => Promise<string | null>;
 
-const isVideo = (f: string) => /\.mp4$/i.test(f.split(/[?#]/)[0] ?? f);
+export const isVideo = (f: string) => /\.mp4$/i.test(f.split(/[?#]/)[0] ?? f);
 
 /**
  * Pictures the checker can look at. Images come back as they are; an .mp4 gives one still per time in `atMs`
  * (1000 ms when none are given). A file not on this disk is fetched first when `fetch` is given (a storage key or a
  * link); a file that can't be had, or a frame that can't be grabbed, is skipped.
+ *
+ * `temps`, when given, collects every file this call made (fetched downloads and grabbed stills, never a file that was
+ * already on this disk), so the caller can delete them when it is done with them.
  */
-export async function stillsOf(files: readonly string[], atMs?: readonly number[], grab: GrabFrame = grabWithFfmpeg, fetch?: FetchFile): Promise<string[]> {
+export async function stillsOf(files: readonly string[], atMs?: readonly number[], grab: GrabFrame = grabWithFfmpeg, fetch?: FetchFile, temps?: string[]): Promise<string[]> {
   const out: string[] = [];
+  const made = (p: string) => {
+    if (temps && !temps.includes(p)) temps.push(p);
+  };
   for (const f of files) {
     let local: string | null = fs.existsSync(f) ? f : null;
-    if (!local && fetch) local = await fetch(f).catch(() => null);
+    if (!local && fetch) {
+      local = await fetch(f).catch(() => null);
+      if (local) made(local);
+    }
     if (!local || !fs.existsSync(local)) continue;
     if (!isVideo(f) && !isVideo(local)) {
       out.push(local);
@@ -37,7 +46,10 @@ export async function stillsOf(files: readonly string[], atMs?: readonly number[
     }
     for (const ms of atMs && atMs.length ? atMs : [1000]) {
       const still = path.join(os.tmpdir(), `check-still-${randomUUID()}.png`);
-      if (grab(local, ms, still)) out.push(still);
+      if (grab(local, ms, still)) {
+        out.push(still);
+        made(still);
+      } else if (fs.existsSync(still)) made(still);
     }
   }
   return out;

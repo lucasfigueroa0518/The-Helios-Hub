@@ -9,7 +9,7 @@
  * Ceilings: the photo finder and its graders catch errors from the calls they make, so a CeilingReached thrown
  * inside a paid call would be swallowed and the search would keep paying. Every paid call (Claude, Jev, Serper) goes
  * through a metered wrapper that refuses BEFORE paying once the meter has stopped; each dep re-throws the stored
- * error when it returns. Claude calls send the cached prefixes the news pieces build (lib/anthropic-cache.ts).
+ * error when it returns.
  */
 import type { Metered, StoriesDeps } from './stories';
 

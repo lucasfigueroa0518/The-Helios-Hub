@@ -9,9 +9,15 @@ import type { FollowOn } from './kit';
 
 export type Verdict = { done: string[]; misses: string[]; unasked: string[]; pass: boolean };
 
+/** One redrawn frame: its before and after pictures under the frame's id (before is null for a frame that is new). */
+export type FramePair = { id: string; before: string | null; after: string };
+
 export type CheckInput = {
   request: string;
   attachments: string[];
+  /** The redrawn frames, as labelled pairs ("slide-3 before" / "slide-3 after"). */
+  frames?: FramePair[];
+  /** Pictures that could not be placed on a frame (a video's stills), shown unlabelled after the pairs. */
   before: string[];
   after: string[];
   diff: string[];
@@ -22,13 +28,14 @@ export type CheckInput = {
 
 /** Before and after images together, split evenly. */
 export const CHECK_MAX_IMAGES = 40;
-const CHECK_MAX_TOKENS = 1200;
+export const CHECK_MAX_TOKENS = 1200;
 const VALUE_MAX = 200;
 
 export const CHECK_INSTRUCTION = [
   `You check a revision of a social post. Compare the before and after images and the diff against the person's words.`,
   `List each part they asked for that was made in "done", each part that was not made in "misses", and each change nobody asked for in "unasked".`,
   `Items listed under follows and excused are expected: never list them.`,
+  `Only the frames this revision redrew are shown, as pairs labelled by frame ("<frame> before" and "<frame> after"). Frames not shown were not redrawn and are unchanged: never count them as removed or missing.`,
   `Sound can't be seen: judge sound changes from the diff.`,
   `With no images, judge from the diff.`,
   `Reply with one JSON object only: {"done":[],"misses":[],"unasked":[]}`,
@@ -83,7 +90,7 @@ export function recipeDiff(before: unknown, after: unknown, max = 80): string[] 
 type Block = Anthropic.TextBlockParam | Anthropic.ImageBlockParam;
 
 /** Evenly spaced picks, so a long list keeps its first and last. */
-function pick(files: string[], n: number): string[] {
+function pick<T>(files: T[], n: number): T[] {
   if (files.length <= n) return files;
   if (n <= 1) return files.slice(0, n);
   return Array.from({ length: n }, (_, i) => files[Math.round((i * (files.length - 1)) / (n - 1))]!);
@@ -101,6 +108,20 @@ async function imageBlocks(label: string, files: string[], readImage: (p: string
   return out;
 }
 
+/** Each frame's before then after, labelled by its id. A frame with no before says so; one whose after can't be read is left out. */
+async function pairBlocks(frames: FramePair[], readImage: (p: string) => Promise<Anthropic.ImageBlockParam | null>): Promise<Block[]> {
+  const out: Block[] = [];
+  for (const f of frames) {
+    const after = await readImage(f.after);
+    if (!after) continue;
+    const before = f.before ? await readImage(f.before) : null;
+    if (before) out.push({ type: 'text', text: `${f.id} before:` }, before);
+    else out.push({ type: 'text', text: `${f.id} before: (none: this frame is new or its old picture could not be had)` });
+    out.push({ type: 'text', text: `${f.id} after:` }, after);
+  }
+  return out;
+}
+
 const list = (title: string, items: string[]) => (items.length ? `${title}:\n${items.map((i) => `- ${i}`).join('\n')}` : '');
 
 export async function runChecker(
@@ -109,7 +130,9 @@ export async function runChecker(
   input: CheckInput,
 ): Promise<{ verdict: Verdict; usage: CompleteUsage }> {
   try {
-    const half = Math.floor(CHECK_MAX_IMAGES / 2);
+    const frames = pick(input.frames ?? [], Math.floor(CHECK_MAX_IMAGES / 2));
+    const paired = await pairBlocks(frames, readImage);
+    const half = Math.floor((CHECK_MAX_IMAGES - 2 * frames.length) / 2);
     const before = await imageBlocks('Before', pick(input.before, half), readImage);
     const after = await imageBlocks('After', pick(input.after, half), readImage);
     const attached = await imageBlocks('Attached by the person', input.attachments, readImage);
@@ -124,7 +147,7 @@ export async function runChecker(
       .filter(Boolean)
       .join('\n\n');
 
-    const content: Block[] = [{ type: 'text', text }, ...attached, ...before, ...after];
+    const content: Block[] = [{ type: 'text', text }, ...attached, ...paired, ...before, ...after];
     const res = await client({
       model: EDITOR_MODEL,
       max_tokens: CHECK_MAX_TOKENS,

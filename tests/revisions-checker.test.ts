@@ -152,3 +152,52 @@ test("atMsOf: touched scenes' start times where the clock knows them, else the n
   assert.deepEqual(atMsOf(['scene:09'], recipe, [50, 50]), [50]);
   assert.deepEqual(atMsOf(['slide-1'], { slides: [] }), []);
 });
+
+/* ── Final-review fixes (2026-12-14) ── */
+
+test('C2: redrawn frames go as labelled before/after pairs; the instruction says frames not shown were not redrawn', async () => {
+  const s = stub('{"done":["slide-3"],"misses":[],"unasked":[]}');
+  await runChecker(s.client, img, input({ frames: [{ id: 'slide-3', before: '/b3.png', after: '/a3.png' }, { id: 'slide-11', before: null, after: '/a11.png' }] }));
+  const b = blocks(s.reqs[0]!);
+  const labels = b.filter((x): x is Anthropic.TextBlockParam => x.type === 'text').map((x) => x.text);
+  assert.deepEqual(labels.slice(1), ['slide-3 before:', 'slide-3 after:', 'slide-11 before: (none: this frame is new or its old picture could not be had)', 'slide-11 after:']);
+  assert.equal(b.filter((x) => x.type === 'image').length, 3);
+  assert.match(CHECK_INSTRUCTION, /Frames not shown were not redrawn and are unchanged: never count them as removed or missing/);
+});
+
+test('I3: stillsOf reports the temp files it made (fetched and grabbed), never a file already on disk', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-temps-'));
+  const local = path.join(dir, 'local.png');
+  fs.writeFileSync(local, 'x');
+  const fetch = async (f: string) => {
+    const out = path.join(dir, `fetched-${path.basename(f)}`);
+    fs.writeFileSync(out, 'v');
+    return out;
+  };
+  const grab = (_v: string, _ms: number, out: string) => (fs.writeFileSync(out, 'p'), true);
+  const temps: string[] = [];
+  const out = await stillsOf([local, 'key/remote.png', 'key/clip.mp4'], [500], grab, fetch, temps);
+  assert.equal(out.length, 3);
+  assert.ok(!temps.includes(local));
+  assert.ok(temps.includes(path.join(dir, 'fetched-remote.png')));
+  assert.ok(temps.includes(path.join(dir, 'fetched-clip.mp4')));
+  assert.equal(temps.length, 3, 'two downloads and one grabbed still');
+  for (const t of temps) fs.rmSync(t, { force: true });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('I3: a download streams to a temp file (no arrayBuffer), and a failed one leaves nothing', async () => {
+  const { downloadTo } = await import('../lib/revisions/fetch-file-live');
+  const body = 'stream-bytes'.repeat(1000);
+  const okFetch = (async () => ({ ok: true, body: new Response(body).body, arrayBuffer: () => { throw new Error('buffered whole'); } })) as unknown as typeof fetch;
+  const out = await downloadTo('https://x.test/a/clip.mp4?token=t', 'a/clip.mp4', okFetch);
+  assert.ok(out && out.endsWith('.mp4'));
+  assert.equal(fs.readFileSync(out!, 'utf8'), body);
+  fs.rmSync(out!, { force: true });
+  const before = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('check-before-')));
+  const broken = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('part')); c.error(new Error('cut')); } });
+  const badFetch = (async () => ({ ok: true, body: broken })) as unknown as typeof fetch;
+  assert.equal(await downloadTo('https://x.test/a/b.png', 'a/b.png', badFetch), null);
+  const left = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('check-before-') && !before.has(f));
+  assert.deepEqual(left, []);
+});

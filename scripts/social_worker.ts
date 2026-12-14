@@ -203,8 +203,8 @@ async function main(): Promise<void> {
   const carouselReaped = await runs.reapRunsAtStartup(query).catch((error) => (log('carousel_startup_reap_failed', { error: errorText(error) }), 0));
   if (carouselReaped) log('carousel_startup_reaped', { runs: carouselReaped });
   /**
-   * Targeted Revisions: the live Sonnet call behind the revisions editor. Its system block arrives
-   * already cached (lib/revisions/editor.ts, cachedSystemText); the client is made on first use.
+   * Targeted Revisions: the live Sonnet call behind the revisions editor. Revisions calls send no cache
+   * marks (lib/revisions/ runs uncached); the client is made on first use.
    */
   let revisionsClient: ReturnType<typeof newAnthropic> | null = null;
   // Revisions that do anything: the tool-using agent for types with a kit (lib/revisions/agent.ts).

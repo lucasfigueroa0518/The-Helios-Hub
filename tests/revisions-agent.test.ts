@@ -8,7 +8,9 @@ import test from 'node:test';
 import type { Query } from '@/lib/social/store/pg';
 
 import { reviseVerbs } from '@/lib/revisions/actions';
-import { gapsOf, IMAGE_LONG_EDGE, normMiss, NOTHING_SEEN_MISS, OK_LINE_OTHER_USD, RETRY_FLOOR_USD, rungHint, OK_LINE_VIDEO_USD, okLineFor, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
+import { CHECK_INSTRUCTION } from '@/lib/revisions/checker';
+import { priceCall } from '@/lib/stories/cost';
+import { AGENT_MODEL, checkUsdOf, frameIdOf, gapsOf, IMAGE_LONG_EDGE, normMiss, NOTHING_SEEN_MISS, OK_LINE_OTHER_USD, RETRY_FLOOR_USD, rungHint, OK_LINE_VIDEO_USD, okLineFor, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
 import { okMessage, undoMessage, type EngineDeps } from '@/lib/revisions/engine';
 import { TOOL_NAMES, notForThisType, type LoadedPost, type RevisionKit, type Snapshot } from '@/lib/revisions/kit';
 import { clearRegistryForTest, registerKit, restoreRegistryForTest } from '@/lib/revisions/registry';
@@ -22,10 +24,12 @@ import { setupRevisionsDb } from './fixtures/revisions/pglite';
 const refs = { postId: 'p1' };
 
 type Recipe = { slides: { headline: string }[]; caption: string };
-type FakeOpts = { status?: PostSnapshot['status']; writeUsd?: number; writeSpend?: number; hardType?: (r: Recipe) => string[] };
+type FakeOpts = { status?: PostSnapshot['status']; writeUsd?: number; writeSpend?: number; hardType?: (r: Recipe) => string[]; slides?: number; changedImages?: boolean };
 
 function fakeKit(vertical: Vertical = 'carousels', o: FakeOpts = {}) {
-  const post = { status: o.status ?? ('review' as PostSnapshot['status']), recipe: { slides: [{ headline: 'Old headline' }, { headline: 'Second' }], caption: 'cap' } as Recipe, files: ['s0-v0.png', 's1-v0.png'] };
+  const n = o.slides ?? 2;
+  const slides = [{ headline: 'Old headline' }, { headline: 'Second' }, ...Array.from({ length: Math.max(0, n - 2) }, (_, i) => ({ headline: `Slide ${i + 3}` }))].slice(0, n);
+  const post = { status: o.status ?? ('review' as PostSnapshot['status']), recipe: { slides, caption: 'cap' } as Recipe, files: slides.map((_, i) => `s${i}-v0.png`) };
   const calls = { unschedule: 0, render: 0, restore: 0, events: [] as string[] };
   let version = 0;
   const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -88,7 +92,9 @@ function fakeKit(vertical: Vertical = 'carousels', o: FakeOpts = {}) {
       version += 1;
       const changed = new Set(touched.map((t) => t.element));
       post.files = post.files.map((f, i) => (changed.has(`slide-${i}`) ? `s${i}-v${version}.png` : f));
-      return { files: [...post.files], images: ['https://example.test/s0.png'] };
+      // changedImages: like the slide kits, only the redrawn frames come back, as signed links to their new files.
+      const images = o.changedImages ? post.files.filter((_, i) => changed.has(`slide-${i}`)).map((f) => `https://example.test/${f}?token=t`) : ['https://example.test/s0.png'];
+      return { files: [...post.files], images };
     },
     view: async () => ['https://example.test/s0.png'],
     unschedule: async () => {
@@ -249,8 +255,12 @@ test('report before render is refused; report with a hard type_checks item is re
   });
 });
 
+/** What `cost` adds for the before/after check before any check has run (its token counts at the model's price). */
+const CHECK0 = checkUsdOf({ elements: [] }, 'Change the slide 1 headline', 1);
+const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
 test('an estimate of $2.51 waits for an OK (free changes stay); OK resumes where it stopped; $2.50 runs', async () => {
-  const f = fakeKit('carousels', { writeUsd: 2.49 }); // + the $0.02 fact-check allowance = $2.51
+  const f = fakeKit('carousels', { writeUsd: r6(2.49 - CHECK0) }); // + the $0.02 fact-check allowance + the check = $2.51
   await withKits([f.kit], async ({ q, itemId }) => {
     const s = stub([
       [tu('set', { path: 'caption', value: 'free change' })],
@@ -287,7 +297,7 @@ test('an estimate of $2.51 waits for an OK (free changes stay); OK resumes where
     assert.deepEqual((await toolCallsOf(q, first.id)).map((c) => c.tool), ["set", "cost", "write", "render", "type_checks", "report"], "the paid step that waited was not logged as run");
   });
 
-  const g = fakeKit('carousels', { writeUsd: 2.48 }); // + $0.02 = $2.50
+  const g = fakeKit('carousels', { writeUsd: r6(2.48 - CHECK0) }); // + $0.02 + the check = $2.50
   await withKits([g.kit], async ({ q, itemId }) => {
     const s = stub([
       [tu('cost', { steps: [{ tool: 'write', args: { target: {}, brief: 'b' } }] })],
@@ -306,7 +316,9 @@ test('a paid step before cost is refused', async () => {
     const s = stub([[tu('write', { target: {}, brief: 'b' })], [tu('report', { changes: [] })]]);
     const row = await run(q, itemId, s.client);
     assert.match(text(resultsOf(s.agentReqs[1]!)[0]!.content), /call cost/);
-    assert.equal(row.status, 'blocked');
+    // I1: report([]) with nothing made, no ask and nothing excused is refused (the loop tries again, never ends blocked).
+    assert.match(text(resultsOf(s.agentReqs[2]!)[1]!.content), /try another route/);
+    assert.notEqual(row.status, 'blocked');
     assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline');
   });
 });
@@ -584,7 +596,7 @@ test('S4: a step whose estimate throws is never priced $0: cost counts it at the
     const s = stub([[tu('cost', { steps: [{ tool: 'write', args: { target: {}, brief: 'b' } }] }), tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' })]], undefined, { free: true });
     const row = await run(q, itemId, s.client);
     assert.equal(row.status, 'waiting_ok', row.note ?? '');
-    assert.equal(row.estimateUsd, UNPRICED_STEP_USD);
+    assert.equal(row.estimateUsd, r6(UNPRICED_STEP_USD + CHECK0), 'the ceiling, plus the check');
     assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline', 'the unpriced step did not run');
     const calls = await toolCallsOf(q, row.id);
     assert.match(calls.find((c) => c.tool === 'cost')?.summary ?? '', /over the \$2\.50 line/);
@@ -610,7 +622,7 @@ test('A2: one cost call no longer unlocks every paid step; cost counts what was 
     const s = stub([[tu('cost', { steps: [{ tool: 'write', args: {} }] })], [tu('write', { target: {}, brief: 'b' })], [tu('cost', { steps: [{ tool: 'write', args: {} }] })]], undefined, { free: true });
     const row = await run(q, itemId, s.client);
     assert.equal(row.status, 'waiting_ok', row.note ?? '');
-    assert.equal(row.estimateUsd, 2.52, 'spent $1.25 + about $1.27 more');
+    assert.equal(row.estimateUsd, r6(2.52 + CHECK0), 'spent $1.25 + about $1.27 more, plus the check');
   });
 });
 
@@ -753,12 +765,10 @@ test('A7: a resume after an OK re-signs image attachment links in the run', asyn
   });
 });
 
-test('A8: conversation cache writes are priced at the 5-minute rate, tools and guide at the 1-hour rate', () => {
-  const base = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 1_000_000 };
-  const all5m = priceAgentCall({ ...base, cache_creation: { ephemeral_5m_input_tokens: 1_000_000, ephemeral_1h_input_tokens: 0 } } as never);
-  const all1h = priceAgentCall({ ...base, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 1_000_000 } } as never);
-  assert.ok(Math.abs(all1h / all5m - 2 / 1.25) < 1e-9);
-  assert.equal(priceAgentCall(base), all1h, 'no split: never priced under');
+test('A8: an agent turn is priced at the plain input and output rates (no cache-write modelling)', () => {
+  const base = { input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  assert.equal(priceAgentCall(base), priceCall(AGENT_MODEL, base as never).usd);
+  assert.equal(priceAgentCall({ ...base, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } } as never), priceCall(AGENT_MODEL, base as never).usd);
 });
 
 test('the check sees every frame this message rendered: a later render keeps an earlier one, a newer copy of a frame replaces it (live 2026-12-13)', () => {
@@ -1176,5 +1186,227 @@ test('a tool that fails is a miss to work around, not something to report as und
     const r = text(resultsOf(s.agentReqs[1]!)[0]!.content);
     assert.match(r, /take another route/);
     assert.doesNotMatch(r, /say in the report/);
+  });
+});
+
+/* ── Final-review fixes (2026-12-14) ── */
+
+test('C1: a gap write that throws (no migration yet) leaves the message applied and the change on the post', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    // Without db/revisions_agentic_loop.sql the insert breaks requests_kind_check.
+    const bad: Query = async (sql, params) => {
+      if (/INSERT INTO revisions\.requests/.test(sql) && /'gap'/.test(sql)) throw new Error('new row violates check constraint "requests_kind_check"');
+      return q(sql, params);
+    };
+    const s = stub([...tries(4), [tu('type_checks')], [tu('report', HEADLINE_REP)]], [miss(['x']), miss(['x']), miss(['x']), pass()]);
+    const logged: string[] = [];
+    const row = await submit(q, itemId);
+    await runAgentMessage({ ...deps(bad, s.client), log: (m) => void logged.push(m) }, row);
+    const after = (await getRequest(q, row.id))!;
+    assert.equal(after.status, 'applied', after.note ?? '');
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Try 3', 'the passed change stays');
+    assert.equal(f.calls.restore, 0, 'nothing was put back');
+    assert.ok(logged.includes('revision_agent_gap_failed'), logged.join(','));
+  });
+});
+
+test('C2: a 10-slide post with one slide changed sends the checker one labelled before/after pair and the not-redrawn line', async () => {
+  const sharp = (await import('sharp')).default;
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#336699' } }).png().toBuffer();
+  const f = fakeKit('carousels', { slides: 10, changedImages: true });
+  const fetched: string[] = [];
+  const fetchFile = async (_v: Vertical, file: string) => {
+    fetched.push(file);
+    const out = path.join(os.tmpdir(), `c2-test-${process.pid}-${fetched.length}.png`);
+    fs.writeFileSync(out, png);
+    return out;
+  };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('set', { path: 'slides/3/headline', value: 'New' })], [tu('render')], [tu('type_checks')], [tu('report', HEADLINE_REP)]]);
+    const row = await submit(q, itemId);
+    await runAgentMessage({ ...deps(q, s.client), fetchFile }, row);
+    assert.equal((await getRequest(q, row.id))!.status, 'applied');
+    assert.deepEqual(fetched, ['s3-v0.png'], 'only the changed slide\'s before is fetched');
+    const content = s.checkReqs[0]!.messages[0]!.content as { type: string; text?: string }[];
+    assert.equal(content.filter((b) => b.type === 'image').length, 2, 'one pair');
+    const labels = content.filter((b) => b.type === 'text').map((b) => b.text);
+    assert.ok(labels.includes('s3-v1 before:'), labels.join(' | '));
+    assert.ok(labels.includes('s3-v1 after:'), labels.join(' | '));
+    assert.ok(labels.indexOf('s3-v1 before:') < labels.indexOf('s3-v1 after:'));
+    assert.match(s.checkReqs[0]!.system[0]!.text, /not shown were not redrawn/i);
+    assert.equal(s.checkReqs[0]!.system[0]!.text, CHECK_INSTRUCTION);
+  });
+});
+
+test('C2: frame ids drop the version mark and the link; frames sort numerically (slide-2 before slide-10)', () => {
+  assert.equal(frameIdOf('https://x.test/sign/b/sets/s/05-story.revw7d.jpg?token=t'), '05-story');
+  assert.equal(frameIdOf('sets/s/slide-3.jpg'), 'slide-3');
+  const u = (f: string) => `https://x.test/sets/${f}?t=1`;
+  assert.deepEqual(mergeRenderImages([u('slide-10.reva.jpg')], [u('slide-2.revb.jpg'), u('slide-1.revb.jpg')]), [u('slide-1.revb.jpg'), u('slide-2.revb.jpg'), u('slide-10.reva.jpg')]);
+});
+
+test('I3: before stills are fetched once per message and their temp files are deleted when it finishes', async () => {
+  const sharp = (await import('sharp')).default;
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#336699' } }).png().toBuffer();
+  const f = fakeKit('carousels', { slides: 3, changedImages: true });
+  const made: string[] = [];
+  const fetchFile = async (_v: Vertical, _file: string) => {
+    const out = path.join(os.tmpdir(), `i3-test-${process.pid}-${made.length}.png`);
+    fs.writeFileSync(out, png);
+    made.push(out);
+    return out;
+  };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/1/headline', value: 'A' })],
+        [tu('render')],
+        [tu('set', { path: 'slides/1/headline', value: 'B' })],
+        [tu('render')],
+        [tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+      ],
+      [miss(['still small']), pass()],
+    );
+    const row = await submit(q, itemId);
+    await runAgentMessage({ ...deps(q, s.client), fetchFile }, row);
+    assert.equal((await getRequest(q, row.id))!.status, 'applied');
+    assert.equal(s.checkReqs.length, 2);
+    assert.equal(made.length, 1, 'two checks, one download');
+    for (const p of made) assert.equal(fs.existsSync(p), false, `${p} was deleted`);
+  });
+});
+
+test('I3: temp before files are deleted on a failed message too', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const f = fakeKit('carousels', { slides: 3, changedImages: true });
+  const made: string[] = [];
+  const fetchFile = async () => {
+    const out = path.join(os.tmpdir(), `i3-fail-${process.pid}-${made.length}.png`);
+    fs.writeFileSync(out, 'x');
+    made.push(out);
+    return out;
+  };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    let n = 0;
+    const s = stub([[tu('set', { path: 'slides/1/headline', value: 'A' })], [tu('render')]], [miss(['x'])]);
+    const client: AgentClient = async (req) => {
+      if (req.tools && ++n > 2) throw new Error('down');
+      return s.client(req);
+    };
+    const row = await submit(q, itemId);
+    await runAgentMessage({ ...deps(q, client), fetchFile }, row);
+    assert.equal((await getRequest(q, row.id))!.status, 'failed');
+    assert.equal(made.length, 1);
+    assert.equal(fs.existsSync(made[0]!), false);
+  });
+});
+
+test('I1: report([]) with nothing made is refused unless an ask is open or the fact check excused the element', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('report', { changes: [] })], ...FINISH()]);
+    const row = await run(q, itemId, s.client);
+    const r = text(resultsOf(s.agentReqs[1]!)[0]!.content);
+    assert.match(r, /report refused/);
+    assert.match(r, /try another route/);
+    assert.equal(row.status, 'applied', row.note ?? '');
+  });
+  const g = fakeKit();
+  await withKits([g.kit], async ({ q, itemId }) => {
+    // Two fact-check refusals excuse the element: then nothing made is a real outcome.
+    const s = stub([[tu('set', { path: 'slides/0/headline', value: 'WRONG 1' })], [tu('set', { path: 'slides/0/headline', value: 'WRONG 2' })], [tu('report', { changes: [] })]]);
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'blocked', row.note ?? '');
+    assert.match(row.note ?? '', /Left as it was/);
+  });
+});
+
+test('the prompt no longer offers "report no changes" as a way out', async () => {
+  const { SHARED_INSTRUCTIONS } = await import('@/lib/revisions/agent');
+  assert.doesNotMatch(SHARED_INSTRUCTIONS, /If nothing could be changed, report no changes/);
+  assert.match(SHARED_INSTRUCTIONS, /report with no changes only/);
+});
+
+test('swap_item on a hand-edited element is refused with the hand-edited note', async () => {
+  const { HAND_EDITED_NOTE } = await import('@/lib/revisions/kit');
+  const f = fakeKit();
+  let swaps = 0;
+  f.kit.tools.swap_item = { estimateUsd: () => 0, run: async () => ((swaps += 1), { ok: true, summary: 'swapped', touched: [{ element: 'slide-0', what: 'media' as const }], spentUsd: 0 }) };
+  f.kit.html = { handEdited: () => new Set(['slide-0']), elementOf: (_p: unknown, t?: { element?: string }) => t?.element ?? null, stillOpen: () => false } as never;
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('swap_item', { target: { element: 'slide-0' }, brief: 'another' })], ...FINISH()]);
+    await run(q, itemId, s.client);
+    const r = text(resultsOf(s.agentReqs[1]!)[0]!.content);
+    assert.ok(r.includes(HAND_EDITED_NOTE), r);
+    assert.equal(swaps, 0);
+  });
+});
+
+test('gapsOf also records fresh redraws, swap_item and a ladder that reached widening', () => {
+  const words = 'w';
+  const one = (routes: string[], seen = 2) => gapsOf({ attempts: 2, misses: { k: { seen, routes, text: 'K', elements: ['slide-0'] } } }, words).length;
+  assert.equal(one(['set', 'edit_html (fresh)']), 1);
+  assert.equal(one(['swap_item']), 1);
+  assert.equal(one(['set', 'write'], 4), 1, 'the fourth rung is widening');
+  assert.equal(one(['set', 'write'], 3), 0);
+});
+
+test('a fresh edit_html is recorded as its own route', async () => {
+  const f = fakeKit();
+  f.kit.tools.edit_html = { estimateUsd: () => 0, run: async () => ({ ok: true, summary: 'redrawn', touched: [{ element: 'slide-0', what: 'look' }], spentUsd: 0 }) };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('set', { path: 'slides/0/headline', value: 'A' })], [tu('render')], [tu('edit_html', { target: { element: 'slide-0' }, brief: 'b', fresh: true })], [tu('render'), tu('type_checks')], [tu('report', HEADLINE_REP)]], [miss(['small']), pass()]);
+    const row = await run(q, itemId, s.client);
+    const plan = row.plan as { agent: { state: { misses: Record<string, { routes: string[] }> } } };
+    assert.deepEqual(plan.agent.state.misses['small']!.routes, ['set', 'edit_html (fresh)']);
+    assert.equal((await listForItem(q, itemId)).filter((x) => x.kind === 'gap').length, 1);
+  });
+});
+
+test('cost prices the before/after check: the last check\'s recorded price once there is one', async () => {
+  const f = fakeKit('carousels', { writeUsd: 0.5 });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub([[tu('cost', { steps: [{ tool: 'set', args: {} }] })], [tu('set', { path: 'caption', value: 'c' })], [tu('render')], [tu('cost', { steps: [{ tool: 'set', args: {} }] })], [tu('type_checks')], [tu('report', HEADLINE_REP)]]);
+    await run(q, itemId, s.client);
+    const first = JSON.parse((resultsOf(s.agentReqs[1]!)[0]!.content as { text: string }[])[0]!.text) as { usd: number; check_usd: number };
+    assert.ok(first.check_usd > 0, 'before any check: priced from token counts');
+    assert.equal(first.usd, first.check_usd, 'a free step plus one check');
+    const last = s.agentReqs[s.agentReqs.length - 1]!;
+    const costs = resultsOf(last).map((r) => (r.content as { type: string; text?: string }[])[0]?.text ?? '').filter((t) => t.includes('check_usd'));
+    const second = JSON.parse(costs[1]!) as { check_usd: number };
+    const recorded = priceCall(AGENT_MODEL, { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } as never).usd;
+    assert.ok(near(second.check_usd, recorded), `${second.check_usd} vs ${recorded}`);
+  });
+});
+
+test('an element excused after its change passed counts as done, not as nothing seen', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'caption', value: 'Fixed caption' })],
+        [tu('render')],
+        [tu('set', { path: 'slides/0/headline', value: 'WRONG 1' })],
+        [tu('set', { path: 'slides/0/headline', value: 'WRONG 2' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', { changes: [{ what: 'Caption fixed', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })],
+      ],
+      [pass(['Caption fixed']), { done: [], misses: [], unasked: [] }],
+    );
+    const row = await run(q, itemId, s.client);
+    const all = text(resultsOf(s.agentReqs[s.agentReqs.length - 1]!));
+    assert.doesNotMatch(all, new RegExp(NOTHING_SEEN_MISS));
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.match(row.note ?? '', /Caption fixed/);
   });
 });

@@ -232,7 +232,7 @@ export interface RevisionKit {
   vertical: Vertical;
   label: string;
   stageTags: readonly string[];
-  /** Static text about how this type is made. Goes in the cached system prompt; never restates the shared instructions. No example posts or edits. */
+  /** Static text about how this type is made. Goes in the system prompt; never restates the shared instructions. No example posts or edits. */
   guide: { steps: string; design: string; rules: string; fields: string };
   load(q: Query, refs: ActionTarget): Promise<LoadedPost | null>;
   snapshot(q: Query, refs: ActionTarget): Promise<Snapshot>;

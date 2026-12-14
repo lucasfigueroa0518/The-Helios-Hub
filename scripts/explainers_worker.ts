@@ -161,7 +161,7 @@ async function main(): Promise<void> {
   if (!shared) log('revisions_off', { reason: 'Explainers keep their own database, so explainer revisions are refused.' });
   const { newAnthropic } = await import('@/lib/anthropic-client');
   let revisionsClient: ReturnType<typeof newAnthropic> | null = null;
-  /** The revisions editor's call; its system block arrives already cached (lib/revisions/editor.ts). */
+  /** The revisions editor's call (lib/revisions/editor.ts); revisions calls send no cache marks. */
   // Revisions that do anything: the tool-using agent for types with a kit (lib/revisions/agent.ts).
   const reviseAgent: import('@/lib/revisions/agent').AgentClient = async (req) => {
     revisionsClient ??= newAnthropic();

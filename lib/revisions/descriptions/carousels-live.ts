@@ -39,7 +39,7 @@ export function meteredJev<A extends (...args: never[]) => Promise<{ usage: { in
 
 /**
  * The news pieces' Anthropic create (lib/news-writer, lib/news-photos: Opus writer, Haiku checks and briefs), metered at
- * each reply's own model price (lib/anthropic-pricing). The pieces send their cached prefixes (lib/anthropic-cache.ts).
+ * each reply's own model price (lib/anthropic-pricing).
  */
 export async function meteredNewsCreate(m: Metered): Promise<import('@/lib/stories/writer').WriterCreate> {
   const [{ newAnthropic }, { priceAnthropicMessages }] = await Promise.all([import('@/lib/anthropic-client'), import('@/lib/anthropic-pricing')]);
