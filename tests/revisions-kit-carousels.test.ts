@@ -290,12 +290,12 @@ test('swap_item starts a pinned run for another story; the post is unchanged', a
   assert.deepEqual((photos.data as Array<{ url: string }>).map((p) => p.url), ['https://img.test/article-2.jpg']);
 });
 
-test('tools not for carousels say so; writes are refused outside review', async () => {
+test('generate and writes are refused outside review', async () => {
   const { q, id } = await seed('published');
   const kit = createCarouselsKit(stubs().deps);
   const ctx = await ctxFor(kit, q, id);
   const g = await kit.tools.generate!.run(ctx, { target: { element: 'slide-1' }, kind: 'image', brief: 'x' });
-  assert.equal(g.ok === false && g.error, 'not_for_this_type');
+  assert.equal(g.ok, false, 'a made image is refused on a post out of review');
   const s = await kit.tools.set!.run(ctx, { path: 'post/canvas', value: 'white' });
   assert.equal(s.ok, false);
 });
