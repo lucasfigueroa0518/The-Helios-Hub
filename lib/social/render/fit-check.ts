@@ -69,26 +69,38 @@ export type FitResult = {
 
 export type FitCheck = (post: Post, opts?: { screenshotDir?: string; name?: string }) => Promise<FitResult>;
 
-async function slideHtml(post: Post): Promise<string> {
-  const React = await import('react');
-  (globalThis as { React?: unknown }).React = React;
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { SlideTemplate } = await import('./SlideTemplate');
-  // preview.css, the design system's Premium recipes (synced copy; scoped under .premium), then the slide
-  // designs' own CSS (drafts/index.css lists them, in order).
+/**
+ * The slide renderer's CSS: preview.css, the design system's Premium recipes (synced copy; scoped under .premium),
+ * then the slide designs' own CSS (drafts/index.css lists them, in order). The one loader the fit check, the custom
+ * slide renderer and the HTML editor all use.
+ */
+export async function rendererCss(): Promise<string> {
   const draftsDir = path.join(process.cwd(), 'lib/social/render/drafts');
   const draftFiles = [...(await fsp.readFile(path.join(draftsDir, 'index.css'), 'utf8')).matchAll(/@import\s+['"]\.\/([^'"]+)['"]/g)].map((m) => m[1]!);
-  const css = [
+  return [
     await fsp.readFile(path.join(process.cwd(), 'app/social/render/preview/preview.css'), 'utf8'),
     await fsp.readFile(path.join(process.cwd(), PREMIUM_CSS), 'utf8'),
     ...(await Promise.all(draftFiles.map((f) => fsp.readFile(path.join(draftsDir, f), 'utf8')))),
   ].join('\n');
-  const slides = post.slides
-    .map((_, i) => {
-      const inner = renderToStaticMarkup(React.createElement(SlideTemplate, { post, position: i }));
-      return `<div class="fit-frame" data-slide="${i + 1}" style="--slide-scale:1;width:${SLIDE_W}px;height:${SLIDE_H}px">${inner}</div>`;
-    })
-    .join('\n');
+}
+
+/** Each slide of `post` as the template draws it, wrapped in a 1080x1350 frame. */
+async function slideFrames(post: Post, only?: number): Promise<string[]> {
+  const React = await import('react');
+  (globalThis as { React?: unknown }).React = React;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { SlideTemplate } = await import('./SlideTemplate');
+  return post.slides.flatMap((_, i) => {
+    if (only !== undefined && i !== only) return [];
+    const inner = renderToStaticMarkup(React.createElement(SlideTemplate, { post, position: i }));
+    return [`<div class="fit-frame" data-slide="${i + 1}" style="--slide-scale:1;width:${SLIDE_W}px;height:${SLIDE_H}px">${inner}</div>`];
+  });
+}
+
+/** One page with every slide of the post in the slide renderer's CSS and fonts. */
+export async function slideHtml(post: Post): Promise<string> {
+  const css = await rendererCss();
+  const slides = (await slideFrames(post)).join('\n');
   return `<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&display=block">
 <style>
@@ -98,6 +110,16 @@ html, body { margin: 0; background: #1a1a1a; }
 .fit-frame { position: relative; overflow: hidden; flex: none; }
 ${css}
 </style></head><body>${slides}</body></html>`;
+}
+
+/**
+ * One slide (0-based) as the template draws it: its frame fragment, with no page or CSS around it (the custom-slide
+ * renderer adds those). What edit_html starts from when a slide has no custom design yet.
+ */
+export async function oneSlideHtml(post: unknown, index: number): Promise<string> {
+  const [frame] = await slideFrames(post as Post, index);
+  if (!frame) throw new Error(`the post has no slide ${index + 1}`);
+  return frame.replace('style="', 'style="position:relative;overflow:hidden;');
 }
 
 const MIME: Record<string, string> = {
