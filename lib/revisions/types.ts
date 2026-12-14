@@ -47,8 +47,11 @@ export const ERROR_CATEGORIES = [
 ] as const;
 export type ErrorCategory = (typeof ERROR_CATEGORIES)[number];
 
-/** A row's role: what a person typed ('message'), one change planned from it ('change'), or null (a request from before one-box revisions). */
-export type RequestKind = 'message' | 'change';
+/**
+ * A row's role: what a person typed ('message'), one change planned from it ('change'), something the agent could only
+ * do by a fallback route ('gap', a developer to-do), or null (a request from before one-box revisions).
+ */
+export type RequestKind = 'message' | 'change' | 'gap';
 
 /** What the editor decided one change is. Shape is owned by the engine. */
 export type Interpretation = {

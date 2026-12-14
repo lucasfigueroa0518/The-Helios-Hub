@@ -15,12 +15,12 @@ export type SignFiles = (vertical: Vertical, keys: string[]) => Promise<Map<stri
 export const isAbsoluteFile = (f: string) => /^(?:https?:|data:|blob:)/i.test(f) || f.startsWith('/');
 
 /**
- * Signs the files of the row the box shows (the newest that is not a change row). One URL per key, so the
+ * Signs the files of the row the box shows (the newest that is not a change or gap row). One URL per key, so the
  * same file on both sides stays the same link (Before | After marks changes by comparing them). A key that
  * could not be signed is dropped rather than drawn broken.
  */
 export async function signShownFiles(rows: BoxRow[], vertical: Vertical, sign: SignFiles): Promise<BoxRow[]> {
-  const shown = [...rows].sort((a, b) => (a.createdAt === b.createdAt ? (a.id < b.id ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1)).find((r) => r.kind !== 'change');
+  const shown = [...rows].sort((a, b) => (a.createdAt === b.createdAt ? (a.id < b.id ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1)).find((r) => r.kind !== 'change' && r.kind !== 'gap');
   if (!shown || (!shown.beforeFiles?.length && !shown.afterFiles?.length)) return rows;
   const keys = [...new Set([...(shown.beforeFiles ?? []), ...(shown.afterFiles ?? [])].filter((f) => f && !isAbsoluteFile(f)))];
   const urls = keys.length ? await sign(vertical, keys) : new Map<string, string>();

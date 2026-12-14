@@ -47,7 +47,7 @@ export type BoxRow = {
   parentId: string | null;
   undoneAt: string | null;
   /** 'message': what a person typed; 'change': one change planned from it (messageId); null: a request from before one-box revisions. */
-  kind: 'message' | 'change' | null;
+  kind: 'message' | 'change' | 'gap' | null;
   messageId: string | null;
   // ---- Revisions that do anything (kit path). Absent on rows from the old path. ----
   /** The files before the message's first change (`snapshot.files`); non-null marks a kit-path message. */
@@ -615,8 +615,8 @@ export function revisionBoxState(rows: readonly BoxRow[], opts: { vertical: Vert
   const sorted = newestFirst(rows);
   const byId = new Map(sorted.map((r) => [r.id, r]));
   // The box follows what the person typed: change rows are shown under their message, never on their own.
-  // An answered question is history: its reply row (newer) is what the box shows.
-  const newest = sorted.find((r) => r.kind !== 'change');
+  // An answered question is history: its reply row (newer) is what the box shows. Gap rows are a developer to-do, never shown.
+  const newest = sorted.find((r) => r.kind !== 'change' && r.kind !== 'gap');
   const changesOf = (id: string) => sorted.filter((r) => r.kind === 'change' && r.messageId === id);
   const current = !newest ? null : currentFor(newest, changesOf(newest.id), now, byId);
 

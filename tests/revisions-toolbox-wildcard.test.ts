@@ -447,7 +447,7 @@ function script(turns: AgentBlock[][]) {
   let i = 0;
   const client: AgentClient = async (req) => {
     const usage = { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
-    if (!req.tools) return { content: [{ type: 'text', text: '{"matches": true, "misses": []}' }], stop_reason: 'end_turn', usage };
+    if (!req.tools) return { content: [{ type: 'text', text: '{"done": ["the change"], "misses": [], "unasked": []}' }], stop_reason: 'end_turn', usage };
     agentReqs.push(copy(req));
     // The agent has no nudge limit now, so a script that runs dry must end the run, not loop it.
     if (i > turns.length + 5) throw new Error('scripted client ran out of turns');
@@ -477,7 +477,7 @@ async function message(q: Query, itemId: string, client: AgentClient, instructio
   return (await getRequest(q, row.id))!;
 }
 
-test('agent: every tool on the Wildcard kit in one message; snapshot first, report refused until render/type_checks/look; Undo puts it back', async () => {
+test('agent: every tool on the Wildcard kit in one message; snapshot first, report refused until render/type_checks and a passing check; Undo puts it back', async () => {
   const w = kitOf({ arrange: true });
   const before = copy({ recipe: w.store.recipe, files: w.store.files });
   await withKit(w.kit, async ({ q, itemId }) => {
@@ -502,7 +502,7 @@ test('agent: every tool on the Wildcard kit in one message; snapshot first, repo
       ],
       [tu('arrange', { op: 'move', target: { element: 'slide-s3' }, to: 1 }), tu('generate', { target: { element: 'slide-s1' }, kind: 'image', brief: 'x' })],
       [tu('report', { changes: [{ what: 'too early', errorCategory: 'other', stageTag: 'remake', tools: ['set'] }] })],
-      [tu('render'), tu('type_checks'), tu('look', { against: 'slide 1 is the cranes photo slide' })],
+      [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Reworked the slides', errorCategory: 'wording_style', stageTag: 'remake', tools: ['set', 'find', 'design', 'swap_item', 'arrange'] }] })],
     ]);
     const row = await message(q, itemId, s.client, 'Punch it up and give slide 3 a photo');
@@ -511,7 +511,7 @@ test('agent: every tool on the Wildcard kit in one message; snapshot first, repo
 
     const log = await toolCallsOf(q, row.id);
     const by = (tool: string, n = 0) => log.filter((c) => c.tool === tool)[n]!;
-    assert.deepEqual(log.map((c) => c.tool), ['read_post', 'browse', 'browse', 'set', 'cost', 'write', 'find', 'design', 'swap_item', 'arrange', 'generate', 'report', 'render', 'type_checks', 'look', 'report']);
+    assert.deepEqual(log.map((c) => c.tool), ['read_post', 'browse', 'browse', 'set', 'cost', 'write', 'find', 'design', 'swap_item', 'arrange', 'generate', 'report', 'render', 'type_checks', 'report']);
     assert.equal(by('browse', 0).ok, true);
     assert.equal(by('browse', 1).ok, false, 'no voices pool');
     assert.equal(by('set').ok, true);
@@ -554,7 +554,7 @@ test('agent: a paid step over the money line waits for the OK (free changes stay
     const s2 = script([
       [tu('swap_item', { topic: 'laundry' })],
       [tu('set', { path: 'slides/n1/body', value: 'It is WRONG about this.' })],
-      [tu('render'), tu('type_checks'), tu('look', { against: 'the laundry robot slides' })],
+      [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Remade from the laundry robots post', errorCategory: 'other', stageTag: 'remake', tools: ['swap_item'] }] })],
     ]);
     const claimed = (await claimNextRequested(q))!;

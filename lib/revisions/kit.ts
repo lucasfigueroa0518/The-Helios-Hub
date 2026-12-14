@@ -3,7 +3,7 @@
  * Spec: planning/Social Hub/2026-12-10-revisions-do-anything/CONTRACT.md (§4).
  *
  * The agent (lib/revisions/agent.ts) calls the shared tools (lib/revisions/tools/schemas.ts). The engine
- * implements the Look, Check and Talk tools on top of the kit; each kit implements the Change and Make
+ * implements the Look, Check and Talk tools on top of the kit (the before/after check runs inside render); each kit implements the Change and Make
  * tools plus `browse` for its own type. Tool names and argument shapes never vary by type.
  */
 import type { ActionTarget } from '@/lib/publishing/actions/types';
@@ -34,7 +34,6 @@ export const TOOL_NAMES = [
   'fact_check',
   'type_checks',
   'render',
-  'look',
   // E. Talk to the person
   'cost',
   'ask',
@@ -73,7 +72,6 @@ export type ToolArgs = {
   fact_check: { targets?: Target[] };
   type_checks: Record<string, never>;
   render: Record<string, never>;
-  look: { against: string };
   cost: { steps: { tool: string; args: Record<string, unknown> }[] };
   ask: { question: string; target: Target; choices: [string, string] };
   report: { changes: ReportedChange[] };
@@ -125,10 +123,10 @@ export type CheckResult = { hard: string[]; soft: SetAside[] };
 /** The recipe and its files before the first change of a message; Undo restores it. */
 export type Snapshot = { recipe: unknown; files: string[] };
 
-/** One change as the agent reports it; one `kind = 'change'` row each (the error trends log). */
-/** What the agent could not do for a message: kept as a `gap` row so recurring misses can be counted. */
+/** What the agent could only do by a fallback route, or after many tries: kept as a `gap` row so recurring misses can be counted. */
 export type Gap = { element: string; words: string; routes: string[]; misses: string[]; attempts: number };
 
+/** One change as the agent reports it; one `kind = 'change'` row each (the error trends log). */
 export type ReportedChange = { what: string; errorCategory: ErrorCategory; stageTag: string; tools: string[] };
 
 /** Something the person attached in the box (G1). Images live in the hub's media storage. */

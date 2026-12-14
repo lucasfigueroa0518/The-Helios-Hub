@@ -8,7 +8,7 @@ import test from 'node:test';
 import type { Query } from '@/lib/social/store/pg';
 
 import { reviseVerbs } from '@/lib/revisions/actions';
-import { IMAGE_LONG_EDGE, OK_LINE_OTHER_USD, OK_LINE_VIDEO_USD, okLineFor, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
+import { gapsOf, IMAGE_LONG_EDGE, normMiss, OK_LINE_OTHER_USD, RETRY_FLOOR_USD, rungHint, OK_LINE_VIDEO_USD, okLineFor, mergeRenderImages, OLD_IMAGE_NOTE, imageForApi, priceAgentCall, pruneOldImages, runAgentMessage, UNPRICED_STEP_USD, type AgentBlock, type AgentClient, type AgentDeps, type AgentRequest } from '@/lib/revisions/agent';
 import { okMessage, undoMessage, type EngineDeps } from '@/lib/revisions/engine';
 import { TOOL_NAMES, notForThisType, type LoadedPost, type RevisionKit, type Snapshot } from '@/lib/revisions/kit';
 import { clearRegistryForTest, registerKit, restoreRegistryForTest } from '@/lib/revisions/registry';
@@ -104,18 +104,22 @@ function fakeKit(vertical: Vertical = 'carousels', o: FakeOpts = {}) {
 let ids = 0;
 const tu = (name: string, input: unknown = {}): AgentBlock => ({ type: 'tool_use', id: `tu_${++ids}`, name, input });
 
-/** A stub client: requests with tools get the next scripted turn; the look call (no tools) gets `look`. */
-function stub(turns: AgentBlock[][], look: { matches: boolean; misses: string[] }[] = [{ matches: true, misses: [] }], o: { free?: boolean } = {}) {
+type V = { done: string[]; misses: string[]; unasked: string[] };
+const pass = (done: string[] = ['Slide 1 headline changed']): V => ({ done, misses: [], unasked: [] });
+const miss = (misses: string[], unasked: string[] = []): V => ({ done: [], misses, unasked });
+
+/** A stub client: requests with tools get the next scripted turn; the check call (no tools) gets the next verdict (the last repeats). */
+function stub(turns: AgentBlock[][], verdicts: V[] = [pass()], o: { free?: boolean } = {}) {
   const agentReqs: AgentRequest[] = [];
-  const lookReqs: AgentRequest[] = [];
+  const checkReqs: AgentRequest[] = [];
   let i = 0;
   const client: AgentClient = async (req) => {
-    // `free`: the agent's own turns cost $0, so a test can hold a step's price to the line exactly.
+    // `free`: the agent's own turns (and the check) cost $0, so a test can hold a step's price to the line exactly.
     const usage = o.free ? { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } : { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
     if (!req.tools) {
-      lookReqs.push(req);
-      const l = look[Math.min(lookReqs.length - 1, look.length - 1)]!;
-      return { content: [{ type: 'text', text: JSON.stringify(l) }], stop_reason: 'end_turn', usage };
+      checkReqs.push(req);
+      const v = verdicts[Math.min(checkReqs.length - 1, verdicts.length - 1)]!;
+      return { content: [{ type: 'text', text: JSON.stringify(v) }], stop_reason: 'end_turn', usage };
     }
     agentReqs.push(JSON.parse(JSON.stringify(req)));
     // The agent has no nudge limit now, so a script that runs dry must end the run, not loop it.
@@ -123,15 +127,15 @@ function stub(turns: AgentBlock[][], look: { matches: boolean; misses: string[] 
     const turn = turns[i++] ?? [{ type: 'text', text: 'done' }];
     return { content: turn, stop_reason: turn.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn', usage };
   };
-  return { client, agentReqs, lookReqs };
+  return { client, agentReqs, checkReqs };
 }
 
+/** set → render (the check runs inside it and passes) → type_checks → report. */
 const FINISH = (headline = 'New headline'): AgentBlock[][] => [
   [tu('read_post')],
   [tu('set', { path: 'slides/0/headline', value: headline })],
   [tu('render')],
   [tu('type_checks')],
-  [tu('look', { against: 'slide 1 shows the new headline' })],
   [tu('report', { changes: [{ what: 'Slide 1 headline changed', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['set'] }] })],
 ];
 
@@ -175,7 +179,7 @@ test('the tools array is TOOL_NAMES in order, the same bytes every call, no cach
   assert.ok(a.every((t) => !t.cache_control));
 });
 
-test('set → render → type_checks → look → report ends applied, with one snapshot, the change rows and the tool log; nothing is cached', async () => {
+test('set → render (checked) → type_checks → report ends applied, with one snapshot, the change rows and the tool log; nothing is cached', async () => {
   const f = fakeKit();
   const g = fakeKit('stories');
   await withKits([f.kit, g.kit], async ({ q, itemId }) => {
@@ -194,10 +198,11 @@ test('set → render → type_checks → look → report ends applied, with one 
     assert.equal(changes[0]!.instruction, 'Slide 1 headline changed');
     assert.equal(changes[0]!.before, null);
     const log = await toolCallsOf(q, row.id);
-    assert.deepEqual(log.map((c) => c.tool), ['read_post', 'set', 'render', 'type_checks', 'look', 'report']);
+    assert.deepEqual(log.map((c) => c.tool), ['read_post', 'set', 'render', 'type_checks', 'report']);
     assert.ok(log.every((c) => c.ok));
     assert.ok(row.spendUsd > 0);
-    assert.equal(s.lookReqs.length, 1);
+    assert.equal(s.checkReqs.length, 1);
+    assert.equal(s.checkReqs[0]!.tools, undefined, 'the check sends no tools');
 
     // No caching: tools identical across turns, no cache_control anywhere in a request.
     const tools0 = JSON.stringify(s.agentReqs[0]!.tools);
@@ -208,7 +213,7 @@ test('set → render → type_checks → look → report ends applied, with one 
       assert.doesNotMatch(r.system[0]!.text, /STEPS TEXT/);
       assert.doesNotMatch(JSON.stringify(r), /cache_control/);
     }
-    assert.doesNotMatch(JSON.stringify(s.lookReqs[0]), /cache_control/);
+    assert.doesNotMatch(JSON.stringify(s.checkReqs[0]), /cache_control/);
 
     // Another vertical: the same tools bytes.
     const s2 = stub(FINISH());
@@ -229,17 +234,16 @@ test('report before render is refused; report with a hard type_checks item is re
       [tu('report', rep)],
       [tu('render')],
       [tu('type_checks')],
-      [tu('look', { against: 'x' })],
       [tu('report', rep)],
       [tu('set', { path: 'slides/0/headline', value: 'Short one' })],
-      [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+      [tu('render'), tu('type_checks')],
       [tu('report', rep)],
     ]);
     const row = await run(q, itemId, s.client);
     const results = resultsOf(s.agentReqs[s.agentReqs.length - 1]!);
     assert.match(text(results[1]!.content), /refused.*render after the last change/);
     assert.equal(results[1]!.is_error, true);
-    assert.match(text(results[5]!.content), /refused.*hard type_checks/);
+    assert.match(text(results[4]!.content), /refused.*hard type_checks/);
     assert.equal(row.status, 'applied', row.note ?? '');
     assert.equal(f.post.recipe.slides[0]!.headline, 'Short one');
   });
@@ -268,7 +272,7 @@ test('an estimate of $2.51 waits for an OK (free changes stay); OK resumes where
 
     const s2 = stub([
       [tu('write', { target: { path: 'slides/0/headline' }, brief: 'punchier' })],
-      [tu('render'), tu('type_checks'), tu('look', { against: 'punchier' })],
+      [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Caption and headline', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['set', 'write'] }] })],
     ]);
     const claimed = (await claimNextRequested(q))!;
@@ -280,7 +284,7 @@ test('an estimate of $2.51 waits for an OK (free changes stay); OK resumes where
     const resumed = s2.agentReqs[0]!;
     assert.match(text(resumed.messages[0]!.content), /Change the slide 1 headline/);
     assert.match(text(resumed.messages[resumed.messages.length - 1]!.content), /OK'd spending up to \$2\.51/);
-    assert.deepEqual((await toolCallsOf(q, first.id)).map((c) => c.tool), ["set", "cost", "write", "render", "type_checks", "look", "report"], "the paid step that waited was not logged as run");
+    assert.deepEqual((await toolCallsOf(q, first.id)).map((c) => c.tool), ["set", "cost", "write", "render", "type_checks", "report"], "the paid step that waited was not logged as run");
   });
 
   const g = fakeKit('carousels', { writeUsd: 2.48 }); // + $0.02 = $2.50
@@ -288,7 +292,7 @@ test('an estimate of $2.51 waits for an OK (free changes stay); OK resumes where
     const s = stub([
       [tu('cost', { steps: [{ tool: 'write', args: { target: {}, brief: 'b' } }] })],
       [tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' })],
-      [tu('render'), tu('type_checks'), tu('look', { against: 'b' })],
+      [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Headline', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['write'] }] })],
     ], undefined, { free: true });
     const row = await run(q, itemId, s.client);
@@ -310,7 +314,7 @@ test('a paid step before cost is refused', async () => {
 test('a change whose fact check fails hard is rolled back', async () => {
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub([[tu('set', { path: 'caption', value: 'kept' }), tu('set', { path: 'slides/0/headline', value: 'WRONG 90%' })], [tu('render'), tu('type_checks'), tu('look', { against: 'x' })], [tu('report', { changes: [{ what: 'Caption', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })]]);
+    const s = stub([[tu('set', { path: 'caption', value: 'kept' }), tu('set', { path: 'slides/0/headline', value: 'WRONG 90%' })], [tu('render'), tu('type_checks')], [tu('report', { changes: [{ what: 'Caption', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })]]);
     const row = await run(q, itemId, s.client);
     assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline');
     assert.equal(f.post.recipe.caption, 'kept', 'only that one change was rolled back');
@@ -343,14 +347,14 @@ test('okLineFor: video types $7, every other type $2.50', () => {
   assert.equal(okLineFor('carousels'), 2.5);
 });
 
-test('no request carries cache_control (system, tools, messages, look)', async () => {
+test('no request carries cache_control (system, tools, messages, the check)', async () => {
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {
     const s = stub(FINISH());
     const row = await run(q, itemId, s.client);
     assert.equal(row.status, 'applied', row.note ?? '');
     assert.ok(s.agentReqs.length > 0);
-    for (const r of [...s.agentReqs, ...s.lookReqs]) assert.doesNotMatch(JSON.stringify(r), /cache_control/);
+    for (const r of [...s.agentReqs, ...s.checkReqs]) assert.doesNotMatch(JSON.stringify(r), /cache_control/);
   });
 });
 
@@ -451,7 +455,7 @@ test('a tool the type does not have answers not_for_this_type; set aside rules l
     const s = stub([
       [tu('arrange', { op: 'add', target: {} }), tu('generate', { target: {}, kind: 'image', brief: 'x' }), tu('cost', { steps: [] })],
       [tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' })],
-      [tu('render'), tu('type_checks'), tu('look', { against: 'b' })],
+      [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Headline', errorCategory: 'bogus', stageTag: 'nope', tools: ['write'] }] })],
     ]);
     const row = await run(q, itemId, s.client);
@@ -463,28 +467,6 @@ test('a tool the type does not have answers not_for_this_type; set aside rules l
     const change = (await listForItem(q, itemId)).find((x) => x.kind === 'change')!;
     assert.equal(change.errorCategory, 'other');
     assert.equal(change.stageTag, 'copy_write');
-  });
-});
-
-test('look missing twice: one more round, then only report is allowed', async () => {
-  const f = fakeKit();
-  await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub(
-      [
-        [tu('set', { path: 'slides/0/headline', value: 'A' })],
-        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
-        [tu('set', { path: 'slides/0/headline', value: 'B' })],
-        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
-        [tu('set', { path: 'slides/0/headline', value: 'C' })],
-        [tu('report', { changes: [{ what: 'Headline', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })],
-      ],
-      [{ matches: false, misses: ['Still the old color.'] }],
-    );
-    const row = await run(q, itemId, s.client);
-    assert.match(text(resultsOf(s.agentReqs[5]!)[8]!.content), /extra round/);
-    assert.equal(f.post.recipe.slides[0]!.headline, 'B');
-    assert.equal(row.status, 'applied');
-    assert.match(row.note ?? '', /Still not as asked: Still the old color/);
   });
 });
 
@@ -500,19 +482,25 @@ test('view never hands the model a video as a picture (live 2026-12-13: an Expla
   });
 });
 
-test('a render that draws no frames (caption-only video change) needs no look: report goes through (audit A1)', async () => {
+test('a render that draws no frames (caption-only video change) is checked from the diff (audit A1)', async () => {
   const f = fakeKit();
   const render = f.kit.render;
   f.kit.render = async (ctx, touched) => ({ ...(await render(ctx, touched)), images: [] });
   await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub([
-      [tu('set', { path: 'caption', value: 'New caption' })],
-      [tu('render'), tu('type_checks')],
-      [tu('report', { changes: [{ what: 'Caption rewritten', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })],
-    ]);
+    const s = stub(
+      [
+        [tu('set', { path: 'caption', value: 'New caption' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', { changes: [{ what: 'Caption rewritten', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })],
+      ],
+      [pass(['Caption rewritten'])],
+    );
     const row = await run(q, itemId, s.client);
     assert.equal(row.status, 'applied', row.note ?? '');
-    assert.equal(s.lookReqs.length, 0, 'no look call was made or needed');
+    assert.equal(s.checkReqs.length, 1);
+    const sent = text(s.checkReqs[0]!.messages);
+    assert.match(sent, /judge from the diff/);
+    assert.match(sent, /caption: \\"cap\\" → \\"New caption\\"/);
     assert.ok(s.agentReqs.length <= 4, 'no loop');
   });
 });
@@ -523,7 +511,7 @@ test('a bare-string target reaches every tool as a target, never as none (audit 
     const s = stub([
       [tu('cost', { steps: [{ tool: 'write', args: { target: 'slides/1/headline' } }] })],
       [tu('write', { target: 'slides/1/headline', brief: 'shorter' })],
-      [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+      [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Slide 2 headline', errorCategory: 'typo', stageTag: 'copy_write', tools: ['write'] }] })],
     ]);
     await run(q, itemId, s.client);
@@ -532,17 +520,18 @@ test('a bare-string target reaches every tool as a target, never as none (audit 
   });
 });
 
-test('what was asked and not changed goes in notDone: a miss in the note, never a change row (live 2026-12-13)', async () => {
+test('the agent\'s own notDone never reaches the note: only excused elements do (the loop never ends unfinished)', async () => {
   const f = fakeKit();
   await withKits([f.kit], async ({ q, itemId }) => {
     const s = stub([
       [tu('set', { path: 'slides/0/headline', value: 'A' })],
-      [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+      [tu('render'), tu('type_checks')],
       [tu('report', { changes: [{ what: 'Headline shortened', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }], notDone: ['Slide 2 keeps its photo: no other photo fits.'] })],
-    ]);
+    ], [pass(['Headline shortened'])]);
     const row = await run(q, itemId, s.client);
     assert.equal(row.status, 'applied');
-    assert.match(row.note ?? '', /Changed: Headline shortened\. Still not as asked: Slide 2 keeps its photo: no other photo fits\./);
+    assert.match(row.note ?? '', /Changed: Headline shortened\./);
+    assert.doesNotMatch(row.note ?? '', /Still not as asked|Slide 2 keeps its photo/);
     assert.equal((await listForItem(q, itemId)).filter((x) => x.kind === 'change').length, 1, 'only the change made is a change row');
   });
 });
@@ -606,26 +595,6 @@ test('S4: a step whose estimate throws is never priced $0: cost counts it at the
 
 const REP = { changes: [{ what: 'Headline', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] };
 
-test('A1: after look misses twice, report goes through even with a hard type_checks item open, which lands as still missing', async () => {
-  const f = fakeKit('carousels', { hardType: (r) => (r.slides[0]!.headline.startsWith('B') ? ['slide 1 headline overflows'] : []) });
-  await withKits([f.kit], async ({ q, itemId }) => {
-    const s = stub(
-      [
-        [tu('set', { path: 'slides/0/headline', value: 'A' })],
-        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
-        [tu('set', { path: 'slides/0/headline', value: 'B' })],
-        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
-        [tu('report', REP)],
-      ],
-      [{ matches: false, misses: ['Still the old color.'] }],
-    );
-    const row = await run(q, itemId, s.client);
-    assert.equal(row.status, 'applied', row.note ?? '');
-    assert.match(row.note ?? '', /slide 1 headline overflows/);
-    assert.ok((await toolCallsOf(q, row.id)).length < 15, 'no loop to the call cap');
-  });
-});
-
 test('A2: one cost call no longer unlocks every paid step; cost counts what was already spent', async () => {
   const f = fakeKit('carousels', { writeUsd: 1.25, writeSpend: 1.25 });
   await withKits([f.kit], async ({ q, itemId }) => {
@@ -667,7 +636,7 @@ test('A3: a post approved while the run went on goes back to review before the n
       const s = stub([
         [tu('set', { path: 'caption', value: 'one' })],
         [tu('set', { path: 'slides/0/headline', value: 'two' })],
-        [tu('render'), tu('type_checks'), tu('look', { against: 'x' })],
+        [tu('render'), tu('type_checks')],
         [tu('report', REP)],
       ]);
       const client: AgentClient = async (req) => {
@@ -792,10 +761,323 @@ test('A8: conversation cache writes are priced at the 5-minute rate, tools and g
   assert.equal(priceAgentCall(base), all1h, 'no split: never priced under');
 });
 
-test('look sees every frame this message rendered: a later render keeps an earlier one, a newer copy of a frame replaces it (live 2026-12-13)', () => {
+test('the check sees every frame this message rendered: a later render keeps an earlier one, a newer copy of a frame replaces it (live 2026-12-13)', () => {
   const u = (f: string) => `https://x.test/sign/stories/sets/s/${f}?token=t${f.length}`;
   const first = [u('05-story.revw7d.jpg')];
   const second = [u('01-opener.revbcf.jpg'), u('02-story.revbcf.jpg')];
   assert.deepEqual(mergeRenderImages(first, second), [u('01-opener.revbcf.jpg'), u('02-story.revbcf.jpg'), u('05-story.revw7d.jpg')]);
   assert.deepEqual(mergeRenderImages(mergeRenderImages(first, second), [u('05-story.revzz9.jpg')]), [u('01-opener.revbcf.jpg'), u('02-story.revbcf.jpg'), u('05-story.revzz9.jpg')]);
+});
+
+/* ── The check after every render: retry until it passes, the ladder, the per-retry OK (Task 4) ── */
+
+const HEADLINE_REP = { changes: [{ what: 'Slide 1 headline changed', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['set'] }] };
+/** The render results the agent got, in order, as text (from its last request, or a kept conversation). */
+const renderResults = (s: { agentReqs: AgentRequest[] } | { messages: AgentRequest['messages'] }) => {
+  const last = 'messages' in s ? s : s.agentReqs[s.agentReqs.length - 1]!;
+  const ids = new Set(last.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => (b as { type: string; name?: string }).type === 'tool_use' && (b as { name: string }).name === 'render').map((b) => (b as { id: string }).id));
+  return last.messages
+    .flatMap((m) => (Array.isArray(m.content) ? m.content : []))
+    .filter((b) => (b as { type: string }).type === 'tool_result' && ids.has((b as { tool_use_id: string }).tool_use_id))
+    .map((b) => text((b as { content: unknown }).content));
+};
+
+test('unchanged render: the check misses, the agent switches route, then it passes', async () => {
+  const f = fakeKit();
+  // set "succeeds" but the render keeps showing the old picture (B2).
+  f.kit.render = async () => ({ files: [...f.post.files], images: ['https://example.test/s0.png'] });
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const still = 'Slide 1 still shows the old headline.';
+    const s = stub(
+      [
+        [tu('read_post')],
+        [tu('set', { path: 'slides/0/headline', value: 'New headline' })],
+        [tu('render')],
+        [tu('set', { path: 'slides/0/headline', value: 'New headline!' })],
+        [tu('render')],
+        // edit_html arrives with Task 5; write stands in as the different route here.
+        [tu('cost', { steps: [{ tool: 'write', args: {} }] }), tu('write', { target: { path: 'slides/0/headline' }, brief: 'the new headline' })],
+        [tu('render')],
+        [tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+      ],
+      [miss([still]), miss([still]), pass()],
+    );
+    const row = await run(q, itemId, s.client);
+    const renders = renderResults(s);
+    assert.equal(renders.length, 3);
+    assert.match(renders[0]!, /narrow tool/);
+    assert.match(renders[1]!, /edit_html/);
+    assert.match(renders[1]!, /do not repeat: set/);
+    assert.match(renders[2]!, /Checked: everything asked for is made\. Call report\./);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal(s.checkReqs.length, 3);
+  });
+});
+
+test('unasked change blocks the pass', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'New headline' }), tu('set', { path: 'caption', value: 'oops' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+        [tu('set', { path: 'caption', value: 'cap' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+      ],
+      [{ done: ['Slide 1 headline changed'], misses: [], unasked: ['The caption changed.'] }, pass()],
+    );
+    const row = await run(q, itemId, s.client);
+    const results = resultsOf(s.agentReqs[s.agentReqs.length - 1]!);
+    assert.match(text(results[2]!.content), /Changed without being asked[\s\S]*The caption changed[\s\S]*put it back/);
+    assert.match(text(results[4]!.content), /report refused: the check on the latest render has not passed.*changed without being asked: The caption changed/);
+    assert.equal(results[4]!.is_error, true);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.equal(f.post.recipe.caption, 'cap');
+  });
+});
+
+test('declared follow-on is not unasked: the follows reach the checker request text', async () => {
+  const f = fakeKit();
+  const set = f.kit.tools.set!;
+  f.kit.tools.set = {
+    ...set,
+    run: async (ctx, a) => {
+      const r = await set.run(ctx, a);
+      return r.ok ? { ...r, follows: [{ element: 'caption', what: 'words', why: 'the caption repeats the headline' }] } : r;
+    },
+  };
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(FINISH());
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    const sent = text(s.checkReqs[0]!.messages);
+    assert.match(sent, /Follow-on changes made on purpose/);
+    assert.match(sent, /caption: words \(the caption repeats the headline\)/);
+    assert.match(sent, /Change the slide 1 headline/, 'the person\'s words');
+    assert.match(sent, /slides\/0\/headline: \\"Old headline\\" → \\"New headline\\"/, 'the diff');
+  });
+});
+
+test('report refused before a passing check', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'New' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+        [tu('set', { path: 'slides/0/headline', value: 'New headline' })],
+        [tu('report', HEADLINE_REP)],
+        [tu('render'), tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+      ],
+      [miss(['The headline is cut short.']), pass()],
+    );
+    const row = await run(q, itemId, s.client);
+    const results = resultsOf(s.agentReqs[s.agentReqs.length - 1]!);
+    assert.match(text(results[3]!.content), /report refused: the check on the latest render has not passed.*cut short/);
+    assert.match(text(results[5]!.content), /report refused: still needs render after the last change/, 'a new change wipes the old check');
+    assert.equal(row.status, 'applied', row.note ?? '');
+  });
+});
+
+test('report drops changes the checker did not see', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'New headline' })],
+        [tu('render'), tu('type_checks')],
+        [
+          tu('report', {
+            changes: [
+              { what: 'Slide 1 headline changed', errorCategory: 'wording_style', stageTag: 'copy_write', tools: ['set'] },
+              { what: 'Slide 2 photo swapped', errorCategory: 'photo_wrong', stageTag: 'photo_pick', tools: ['find'] },
+            ],
+          }),
+        ],
+      ],
+      [pass(['Slide 1 now reads "New headline"'])],
+    );
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    const changes = (await listForItem(q, itemId)).filter((r) => r.kind === 'change');
+    assert.deepEqual(changes.map((c) => c.instruction), ['Slide 1 now reads "New headline"']);
+    assert.equal(changes[0]!.errorCategory, 'wording_style');
+    assert.doesNotMatch(row.note ?? '', /photo swapped/);
+  });
+});
+
+test('rung hint climbs: a narrow tool, then edit_html, then a redraw, then widen; each names what was tried', async () => {
+  assert.match(rungHint(1, ['set']), /narrow tool.*do not repeat: set$/);
+  assert.match(rungHint(2, ['set', 'write']), /edit_html on the element.*do not repeat: set, write$/);
+  assert.match(rungHint(3, ['set', 'edit_html']), /from scratch.*do not repeat: set, edit_html$/);
+  assert.match(rungHint(4, ['set']), /widen it.*swap_item.*go round again/);
+  assert.match(rungHint(7, []), /widen it/);
+  assert.equal(normMiss('  Slide 1  still OLD.\n'), 'slide 1 still old');
+
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'A' })],
+        [tu('render')],
+        [tu('set', { path: 'slides/0/headline', value: 'B' })],
+        [tu('render')],
+        [tu('cost', { steps: [{ tool: 'write', args: {} }] }), tu('write', { target: { path: 'slides/0/headline' }, brief: 'c' })],
+        [tu('render')],
+        [tu('set', { path: 'slides/0/headline', value: 'D' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+      ],
+      // The same miss, worded a little differently each time, is one miss.
+      [miss(['Slide 1 still shows the old headline.']), miss(['slide 1 still shows the old headline']), miss(['Slide 1  still shows the old headline!']), pass()],
+    );
+    const row = await run(q, itemId, s.client);
+    const r = renderResults(s);
+    assert.match(r[0]!, /narrow tool[^"]*do not repeat: set/);
+    assert.match(r[1]!, /use edit_html[^"]*do not repeat: set/);
+    assert.match(r[2]!, /from scratch[^"]*do not repeat: set, write/);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    // Four attempts (over three): a gap row for the developers, never a change row and never what the box shows.
+    const rows = await listForItem(q, itemId);
+    const gaps = rows.filter((x) => x.kind === 'gap');
+    assert.equal(gaps.length, 1);
+    assert.equal(gaps[0]!.messageId, row.id);
+    assert.deepEqual((gaps[0]!.plan as { routes: string[]; attempts: number; misses: string[] }).routes, ['set', 'write']);
+    assert.equal((gaps[0]!.plan as { attempts: number }).attempts, 4);
+    assert.equal(rows.filter((x) => x.kind === 'change').length, 1);
+  });
+});
+
+/** A fake whose every set spends `usd` (the agent and the check are free), so each attempt costs exactly that. */
+function meteredKit(vertical: Vertical, usd: number) {
+  const f = fakeKit(vertical);
+  const set = f.kit.tools.set!;
+  f.kit.tools.set = { ...set, run: async (ctx, a) => (ctx.meter.spend(usd), set.run(ctx, a)) };
+  return f;
+}
+const tries = (n: number, from = 0): AgentBlock[][] => Array.from({ length: n }, (_, i) => [tu('set', { path: 'slides/0/headline', value: `Try ${from + i}` }), tu('render')]);
+const near = (a: number | null | undefined, b: number) => Math.abs((a ?? NaN) - b) < 1e-6;
+
+test('a checker that always misses pauses at the line, then once per retry', async () => {
+  const f = meteredKit('carousels', 0.6);
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(tries(20), [miss(['Slide 1 still shows the old headline.'])], { free: true });
+    const first = await run(q, itemId, s.client);
+    assert.equal(first.status, 'waiting_ok', first.note ?? '');
+    // Attempts at $0.60: $2.40 is under the $2.50 line, so the fifth attempt ($3.00) is the first to pause.
+    assert.equal(f.calls.render, 5);
+    assert.ok(near(first.spendUsd, 3), String(first.spendUsd));
+    assert.ok(near(first.estimateUsd, 3.6), `spent + the last attempt: ${first.estimateUsd}`);
+    assert.match(first.note ?? '', /Paused before the next try.*Tried: set.*still sees: Slide 1 still shows the old headline/);
+    assert.deepEqual((first.plan as { okLines?: { what: string; usd: number }[] }).okLines, [{ what: 'Try again', usd: 0.6 }]);
+
+    assert.ok((await okMessage(engine(q), itemId, first.id, 'tommy')).ok);
+    const s2 = stub(tries(20, 100), [miss(['Slide 1 still shows the old headline.'])], { free: true });
+    await runAgentMessage(deps(q, s2.client), (await claimNextRequested(q))!);
+    const again = (await getRequest(q, first.id))!;
+    assert.equal(again.status, 'waiting_ok', again.note ?? '');
+    assert.equal(f.calls.render, 6, 'one OK = exactly one more attempt');
+    assert.ok(near(again.spendUsd, 3.6), String(again.spendUsd));
+    assert.ok(near(again.estimateUsd, 4.2), String(again.estimateUsd));
+  });
+});
+
+test('explainers line is $7', async () => {
+  const f = meteredKit('explainers', 0.6);
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(tries(20), [miss(['Scene 2 still shows the old title.'])], { free: true });
+    const row = await run(q, itemId, s.client, 'explainers');
+    assert.equal(row.status, 'waiting_ok', row.note ?? '');
+    assert.equal(f.calls.render, 12, '$6.60 is under the $7 line; the twelfth attempt ($7.20) pauses');
+    assert.ok(near(row.estimateUsd, 7.8), String(row.estimateUsd));
+  });
+});
+
+test('a retry is never priced under the floor', async () => {
+  const f = meteredKit('carousels', 0);
+  await withKits([f.kit], async ({ q, itemId }) => {
+    // The message already spent the line before this attempt, which itself costs nothing.
+    const row = await submit(q, itemId);
+    await q(`UPDATE revisions.requests SET spend_usd = 2.5 WHERE id = $1`, [row.id]);
+    await runAgentMessage(deps(q, stub(tries(5), [miss(['x'])], { free: true }).client), { ...row, spendUsd: 2.5 });
+    const paused = (await getRequest(q, row.id))!;
+    assert.equal(paused.status, 'waiting_ok', paused.note ?? '');
+    assert.equal(f.calls.render, 1);
+    assert.ok(near(paused.estimateUsd, 2.5 + RETRY_FLOOR_USD), String(paused.estimateUsd));
+  });
+});
+
+test('resume after a per-retry OK keeps the rung', async () => {
+  const f = meteredKit('carousels', 2.6);
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(tries(5), [miss(['Slide 1 still shows the old headline.'])], { free: true });
+    const first = await run(q, itemId, s.client);
+    assert.equal(first.status, 'waiting_ok', first.note ?? '');
+    const kept = (r: RevisionRow) => ({ messages: (r.plan as { agent: { messages: AgentRequest['messages'] } }).agent.messages });
+    assert.match(renderResults(kept(first))[0]!, /narrow tool/);
+    assert.ok((await okMessage(engine(q), itemId, first.id, 'tommy')).ok);
+    const s2 = stub(tries(5, 10), [miss(['Slide 1 still shows the old headline'])], { free: true });
+    await runAgentMessage(deps(q, s2.client), (await claimNextRequested(q))!);
+    const r = renderResults(kept((await getRequest(q, first.id))!));
+    assert.equal(r.length, 2, 'one attempt before the pause, one after the OK');
+    assert.match(r[1]!, /use edit_html/, 'the second miss climbs to rung 2 across the pause');
+  });
+});
+
+test('second fact refusal excuses the element and report can pass', async () => {
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'WRONG 90%' })],
+        [tu('set', { path: 'slides/0/headline', value: 'WRONG 95%' })],
+        [tu('set', { path: 'caption', value: 'A new caption' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', { changes: [{ what: 'Caption rewritten', errorCategory: 'typo', stageTag: 'copy_write', tools: ['set'] }] })],
+      ],
+      [pass(['Caption rewritten'])],
+    );
+    const row = await run(q, itemId, s.client);
+    const results = resultsOf(s.agentReqs[s.agentReqs.length - 1]!);
+    assert.match(text(results[0]!.content), /You may try one other way/);
+    assert.match(text(results[1]!.content), /leave it as it was; the check will not count it/);
+    assert.match(text(s.checkReqs[0]!.messages), /Excused[^"]*slide-0/);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    assert.match(row.note ?? '', /Left as it was \(the fact check refused the change twice\): slide-0/);
+    assert.equal(f.post.recipe.slides[0]!.headline, 'Old headline');
+  });
+});
+
+test('gap row written when edit_html was needed', async () => {
+  const words = 'Make the headline bigger';
+  assert.deepEqual(gapsOf({ attempts: 2, elements: ['slide-0'], misses: { 'the headline is still small': { seen: 2, routes: ['set', 'edit_html'] } } }, words), [
+    { element: 'slide-0', words, routes: ['set', 'edit_html'], misses: ['the headline is still small'], attempts: 2 },
+  ]);
+  assert.deepEqual(gapsOf({ attempts: 2, elements: ['slide-0'], misses: { 'x': { seen: 1, routes: ['set'] } } }, words), [], 'a narrow route and few tries is no gap');
+  assert.equal(gapsOf({ attempts: 4, elements: [], misses: {} }, words).length, 1, 'more than three attempts is a gap even with no named miss');
+
+  // Through the loop: edit_html is not a tool until Task 5, so the route that fixes the miss is recorded on pass.
+  const f = fakeKit();
+  await withKits([f.kit], async ({ q, itemId }) => {
+    const s = stub(
+      [
+        [tu('set', { path: 'slides/0/headline', value: 'A' })],
+        [tu('render')],
+        [tu('cost', { steps: [{ tool: 'write', args: {} }] }), tu('write', { target: { path: 'slides/0/headline' }, brief: 'b' })],
+        [tu('render'), tu('type_checks')],
+        [tu('report', HEADLINE_REP)],
+      ],
+      [miss(['The headline is still small.']), pass()],
+    );
+    const row = await run(q, itemId, s.client);
+    assert.equal(row.status, 'applied', row.note ?? '');
+    const plan = row.plan as { agent: { state: { misses: Record<string, { routes: string[] }> } } };
+    assert.deepEqual(plan.agent.state.misses['the headline is still small']!.routes, ['set', 'write'], 'the fixing route counts for the miss');
+    assert.equal((await listForItem(q, itemId)).filter((x) => x.kind === 'gap').length, 0, 'write is a narrow route: no gap');
+  });
 });

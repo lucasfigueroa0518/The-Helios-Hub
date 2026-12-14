@@ -133,12 +133,8 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
     input_schema: obj({}),
   },
   render: {
-    description: 'Re-render what changed and run the type\'s downstream steps. Returns the new files and images.',
+    description: 'Re-render what changed and run the type\'s downstream steps, then the before/after check against the person\'s words. Returns the new files, images and the check: what is made, what misses and what changed unasked.',
     input_schema: obj({}),
-  },
-  look: {
-    description: 'Compare the latest render with what the person asked for. Returns whether it matches and what misses.',
-    input_schema: obj({ against: { type: 'string', description: 'What the render should now show, in plain words.' } }, ['against']),
   },
   // E. Talk to the person
   cost: {
@@ -168,7 +164,7 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
     ),
   },
   report: {
-    description: 'Finish the message: one entry per change made, in plain words, with the error it fixed, the pipeline stage tag and the tools used. Only changes actually made go in changes; anything asked for that was not changed goes in notDone.',
+    description: 'Finish the message: one entry per change made, in plain words, with the error it fixed, the pipeline stage tag and the tools used. Only changes the check saw made go in changes. Allowed only once the check on the latest render passes.',
     input_schema: obj(
       {
         changes: {
@@ -185,7 +181,7 @@ const DEFS: Record<ToolName, { description: string; input_schema: Schema }> = {
         },
         notDone: {
           type: 'array',
-          description: 'Each thing the person asked for that was not changed, in one plain sentence saying what and why (e.g. "Frame 3 keeps its photo: the pool has no real image to swap in").',
+          description: 'Elements left as they were because the fact check refused the change twice, one plain sentence each. Nothing else goes here: everything else asked for gets made.',
           items: { type: 'string' },
         },
       },

@@ -149,22 +149,23 @@ export const okResult = (r: ToolResult): Extract<ToolResult, { ok: true }> => {
 
 let ids = 0;
 export const tu = (name: string, input: unknown = {}): AgentBlock => ({ type: 'tool_use', id: `tu_${++ids}`, name, input });
-export type Look = { matches: boolean; misses: string[] };
+export type Verdict = { done: string[]; misses: string[]; unasked: string[] };
 
 /**
- * A stub Messages client: a request with tools gets the next scripted turn; the `look` call (no tools) gets the next
- * look answer. Usage is zero by default, so the message's spend is exactly what its tools metered.
+ * A stub Messages client: a request with tools gets the next scripted turn; the before/after check (no tools) gets the
+ * next verdict (the last repeats; default: one thing made, nothing missed). Usage is zero by default, so the message's
+ * spend is exactly what its tools metered.
  */
-export function scripted(turns: AgentBlock[][], look: Look[] = [{ matches: true, misses: [] }], o: { usage?: boolean; before?: (n: number, req: AgentRequest) => void | Promise<void> } = {}) {
+export function scripted(turns: AgentBlock[][], verdicts: Verdict[] = [{ done: ['the change'], misses: [], unasked: [] }], o: { usage?: boolean; before?: (n: number, req: AgentRequest) => void | Promise<void> } = {}) {
   const agentReqs: AgentRequest[] = [];
-  const lookReqs: AgentRequest[] = [];
+  const checkReqs: AgentRequest[] = [];
   let i = 0;
   const client: AgentClient = async (req) => {
     const usage = o.usage ? { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } : { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
     if (!req.tools) {
-      lookReqs.push(req);
-      const l = look[Math.min(lookReqs.length - 1, look.length - 1)]!;
-      return { content: [{ type: 'text', text: JSON.stringify(l) }], stop_reason: 'end_turn', usage };
+      checkReqs.push(req);
+      const v = verdicts[Math.min(checkReqs.length - 1, verdicts.length - 1)]!;
+      return { content: [{ type: 'text', text: JSON.stringify(v) }], stop_reason: 'end_turn', usage };
     }
     agentReqs.push(JSON.parse(JSON.stringify(req)) as AgentRequest);
     await o.before?.(agentReqs.length, req);
@@ -173,7 +174,7 @@ export function scripted(turns: AgentBlock[][], look: Look[] = [{ matches: true,
     const turn = turns[i++] ?? [{ type: 'text', text: 'done' }];
     return { content: turn, stop_reason: turn.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn', usage };
   };
-  return { client, agentReqs, lookReqs };
+  return { client, agentReqs, checkReqs };
 }
 
 /** The tool results the agent got, in order, across the whole run (from the last request). */

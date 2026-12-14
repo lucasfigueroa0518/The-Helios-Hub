@@ -141,10 +141,10 @@ async function okAndResume(env: Env, client: AgentClient, id: string): Promise<R
 const CATEGORY: Record<string, string> = { wording: 'wording_style', visual: 'photo_wrong', remake: 'other' };
 const call = (c: Call) => [tu(c.tool, c.input)];
 const reportOf = (n: Note, category: string) => tu('report', { changes: [{ what: n.instruction, errorCategory: category, stageTag: n.stageTag, tools: [...new Set(n.calls.map((c) => c.tool))] }] });
-const finish = (n: Note, category: string): AgentBlock[][] => [[tu('render')], [tu('type_checks')], [tu('look', { against: n.instruction })], [reportOf(n, category)]];
+const finish = (n: Note, category: string): AgentBlock[][] => [[tu('render')], [tu('type_checks')], [reportOf(n, category)]];
 
 /**
- * A typical note through the real agent: read, price, the change calls, render, checks, look, report. A note whose
+ * A typical note through the real agent: read, price, the change calls, render (checked), type checks, report. A note whose
  * price is over the line waits for the OK, which the battery gives; the run resumes from the first call not yet run.
  */
 async function runNote(env: Env, n: Note, category: string): Promise<{ row: RevisionRow; paused: boolean }> {
@@ -417,7 +417,7 @@ for (const [vertical, loader] of Object.entries(TYPES) as [Vertical, () => Promi
           const events: string[] = [];
           await withEnv(h, async (env) => {
             const before = await load(env);
-            const s1 = scripted([[tu('set', { path: h.freeSet.path, value: v0 })], [tu('set', { path: h.freeSet.path, value: v1 })], [tu('render')], [tu('type_checks')], [tu('look', { against: 'x' })], [tu('report', { changes: [{ what: 'x', errorCategory: 'typo', stageTag: h.notes.wording.stageTag, tools: ['set'] }] })]], undefined, {
+            const s1 = scripted([[tu('set', { path: h.freeSet.path, value: v0 })], [tu('set', { path: h.freeSet.path, value: v1 })], [tu('render')], [tu('type_checks')], [tu('report', { changes: [{ what: 'x', errorCategory: 'typo', stageTag: h.notes.wording.stageTag, tools: ['set'] }] })]], undefined, {
               before: async (n) => {
                 if (n === 2) await (s === 'gone' ? env.remove() : env.setStatus(s));
               },
@@ -482,7 +482,7 @@ for (const [vertical, loader] of Object.entries(TYPES) as [Vertical, () => Promi
         assert.deepEqual((await load(env)).recipe, before.recipe, 'the paid step did not run');
 
         const rep = { what: 'A paid change', errorCategory: 'wording_style', stageTag: h.notes.wording.stageTag, tools: [h.paid.tool] };
-        const second = scripted([call(h.paid), [tu('render')], [tu('type_checks')], [tu('look', { against: 'the change' })], [tu('report', { changes: [rep] })]]);
+        const second = scripted([call(h.paid), [tu('render')], [tu('type_checks')], [tu('report', { changes: [rep] })]]);
         const done = await okAndResume(env, second.client, waiting.id);
         assert.equal(done.status, 'applied', await why(env, done));
         const log = await toolCallsOf(env.q, done.id);
@@ -533,7 +533,7 @@ for (const [vertical, loader] of Object.entries(TYPES) as [Vertical, () => Promi
       );
     });
 
-    test('failure: two missed looks still let report through', async () => {
+    test('failure: a check that misses sends the agent round again until it passes', async () => {
       const h = await H();
       const [v0, v1] = h.freeSet.values;
       await withEnv(h, async (env) => {
@@ -542,19 +542,20 @@ for (const [vertical, loader] of Object.entries(TYPES) as [Vertical, () => Promi
             [tu('set', { path: h.freeSet.path, value: v0 })],
             [tu('render')],
             [tu('type_checks')],
-            [tu('look', { against: 'new words' })],
+            [tu('report', { changes: [{ what: 'Words', errorCategory: 'typo', stageTag: h.notes.wording.stageTag, tools: ['set'] }] })],
             [tu('set', { path: h.freeSet.path, value: v1 })],
             [tu('render')],
             [tu('type_checks')],
-            [tu('look', { against: 'new words' })],
             [tu('report', { changes: [{ what: 'Words', errorCategory: 'typo', stageTag: h.notes.wording.stageTag, tools: ['set'] }] })],
           ],
-          [{ matches: false, misses: ['Still the old words.'] }],
+          [{ done: [], misses: ['Still the old words.'], unasked: [] }, { done: ['Words'], misses: [], unasked: [] }],
         );
         const row = await send(env, s1.client, 'Change the words');
         assert.equal(row.status, 'applied', await why(env, row));
-        assert.match(row.note ?? '', /Still not as asked: Still the old words/);
-        assert.ok((await toolCallsOf(env.q, row.id)).length <= 10, 'no loop to the call cap');
+        assert.equal(s1.checkReqs.length, 2);
+        const log = await toolCallsOf(env.q, row.id);
+        assert.equal(log.filter((c) => c.tool === 'report')[0]!.ok, false, 'report waits for a passing check');
+        assert.doesNotMatch(row.note ?? '', /Still not as asked/);
       });
     });
 

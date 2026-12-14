@@ -111,7 +111,7 @@ export async function markPlanned(q: Query, id: string, plan: unknown, note: str
 
 /** The change rows planned from a message, oldest first. */
 export async function changesOf(q: Query, messageId: string): Promise<RevisionRow[]> {
-  const { rows } = await q(`SELECT * FROM revisions.requests WHERE message_id = $1 ORDER BY created_at, id`, [messageId]);
+  const { rows } = await q(`SELECT * FROM revisions.requests WHERE message_id = $1 AND kind IS DISTINCT FROM 'gap' ORDER BY created_at, id`, [messageId]);
   return rows.map(toRow);
 }
 
@@ -350,7 +350,7 @@ export async function earlierOf(q: Query, row: RevisionRow, thread: ThreadTurn[]
   const inThread = new Set(thread.filter((t) => t.who === 'person').map((t) => t.text));
   const rows = await recentForItem(q, row.itemId, 30);
   return rows
-    .filter((r) => r.id !== row.id && r.kind !== 'change' && !inThread.has(r.instruction))
+    .filter((r) => r.id !== row.id && r.kind !== 'change' && r.kind !== 'gap' && !inThread.has(r.instruction))
     .slice(0, 6)
     .reverse()
     .map((r) => ({ text: r.instruction, outcome: OUTCOME[r.status] ?? r.status }));
