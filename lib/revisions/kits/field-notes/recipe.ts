@@ -26,6 +26,8 @@ export type FnSlideRow = Slide & {
   darken?: number;
   textColor?: TextColor;
   customHtml?: string;
+  /** The custom HTML was written by edit_html: set, write and design no longer change this slide's look or words. */
+  handEdited?: boolean;
   /** A photo a person supplied by link (G1); `photoId` is then empty. */
   photoUrl?: string;
 };
@@ -289,7 +291,11 @@ export function setField(s: FnSlideRow, field: string, value: unknown): string |
     case 'custom_html': {
       const html = (value as string).trim();
       if (html) s.customHtml = html;
-      else delete s.customHtml;
+      else {
+        // Removing the custom design hands the slide back to the template: it is no longer hand-edited.
+        delete s.customHtml;
+        delete s.handEdited;
+      }
       return null;
     }
     default:

@@ -22,7 +22,8 @@ import type { Query } from '@/lib/social/store/pg';
 import type { CheckResult, KitCtx, RenderOut, RevisionKit, SetAside, Snapshot, Target, ToolResult, Touched } from '../kit';
 import { notForThisType } from '../kit';
 import { pickItem } from '../toolbox/pools';
-import { bad, clone, createKit, errText, failed, notFound, ok, same, staleNote, type Change, type Engines, type Metered, type TypeAdapter } from '../toolbox';
+import { slideHtmlStore } from '../toolbox/slide-html-store';
+import { bad, clone, createKit, errText, failed, notFound, ok, same, staleNote, withHtml, type Change, type Engines, type HtmlDesigner, type Metered, type TypeAdapter } from '../toolbox';
 import { eventIdOf, pickProblems, postFactProblems, typeProblems, type ListingLookup } from './ai-events/checks';
 import {
   captionDef,
@@ -528,7 +529,31 @@ export function createAiEventsKit(deps: AiEventsKitDeps): RevisionKit {
     unschedule: (q, refs) => deps.unschedule(q, postIdOf(refs)),
   };
 
-  return createKit(adapter);
+  // A slide's HTML keeps the poster as {{poster}}; the render swaps it back (designDocument).
+  const store = slideHtmlStore<AeRecipe>({
+    adapter,
+    slides: (r) => r.render.slides as unknown as Array<Record<string, unknown>>,
+    renderPost: (r) => r.render,
+    // Drawn as render draws one slide: alone, at position 0.
+    slideHtml: async (post, i) => {
+      const p = post as { slides: AeSlideRow[] };
+      return (await import('@/lib/social/render/fit-check')).oneSlideHtml({ ...p, slides: [{ ...p.slides[i]!, position: 0 }] }, 0);
+    },
+    key: 'customHtml',
+    elementOfSlide: (r, n) => r.render.slides[n - 1]!.revId!,
+    placeholders: { poster: (post, i) => (post as { slides: AeSlideRow[] }).slides[i]?.aiEvents && ((post as { slides: AeSlideRow[] }).slides[i]!.aiEvents as { pick?: { image?: string } }).pick?.image || null },
+    // The poster, the alt text and custom_html (any value; emptying it clears the hand-edited mark) stay open.
+    open: (p) => /^slides\/[^/]+\/(custom_html|alt_text|image)$/.test(p),
+  });
+  const designer: HtmlDesigner = async (input, m) => {
+    const client = meteredClient(await deps.claude(), m, deps.price);
+    const context = JSON.stringify({ images: Object.fromEntries(input.placeholders.map((p) => [p, 'the event poster (show it whole)'])) }, null, 2);
+    const brief = input.current ? `Change the slide's current HTML as asked, keeping everything else: ${input.brief}` : input.brief;
+    const made = await designSlide(client, { designSystem: input.designSystem, slideContext: context, brief, ...(input.current ? { current: input.current } : {}) }, input.placeholders);
+    if (!made.ok) throw new Error(made.reason);
+    return { html: made.html };
+  };
+  return withHtml(createKit(adapter), store, designer, DESIGN_SYSTEM, DESIGN_ESTIMATE_USD);
 }
 
 /** Live deps: every import is lazy, so importing the kit loads no renderer, storage, model or HTTP client. */

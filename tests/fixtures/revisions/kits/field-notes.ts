@@ -93,6 +93,13 @@ export function setup(o: Opts = {}) {
       return { jpeg: Buffer.from('jpeg'), blocks, placementFailed: false, problems: [] };
     },
     planSlide: async (input, p) => ({ placementFailed: o.failAt?.(input.photoId ?? '', p.frame?.zoom ?? 1) ?? false }),
+    // The template's page as the planner lays it out: fonts as data, the photo and the logo as data URIs, the slide's words.
+    slideHtml: async (input) => ({
+      html: `<!doctype html><html><head><style>@font-face { font-family: 'Roboto'; src: url(data:font/woff2;base64,Rk9OVA==) format('woff2'); }\n.fn-slide { position: relative; }</style></head><body class=""><div class="fn-slide"><img class="fn-photo" src="data:image/jpeg;base64,UEhPVE8="><img class="fn-logo" data-logo="1" src="data:image/png;base64,TE9HTw=="><div class="fn-text">${input.headline ?? ''}</div></div></body></html>`,
+      photo: 'data:image/jpeg;base64,UEhPVE8=',
+      logo: 'data:image/png;base64,TE9HTw==',
+    }),
+    logoSrc: async () => 'data:image/png;base64,TE9HTw==',
     drawHtml: async () => (calls.html++, Buffer.from('html')),
     photoBytes: async (_q, id) => Buffer.from(`photo ${id}`),
     fetchImage: async (url) => (calls.fetched.push(url), Buffer.from('given')),

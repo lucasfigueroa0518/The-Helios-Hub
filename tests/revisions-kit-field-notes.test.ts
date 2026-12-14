@@ -278,3 +278,68 @@ test('S3: a refused save leaves the caption lock as it was (the lock is in the s
   assert.equal((rows[0] as { caption_locked: boolean }).caption_locked, false, 'the lock did not flip on a refused save');
   assert.deepEqual(await recipe(kit, q), before);
 });
+
+// ── edit_html on slides (agentic revision loop, Task 7) ──────────────────────────────────────────────────────────
+
+test('htmlOf has the photo placeholder', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const store = kit.html!;
+  assert.deepEqual(store.elements((await kit.load(q, REFS))!), ['s1', 's2', 's3', 's4', 's5']);
+  const cur = await store.htmlOf(await ctxFor(kit, q), 's2');
+  assert.equal(cur.language, 'html');
+  assert.deepEqual(cur.placeholders, ['{{photo}}', '{{logo}}']);
+  assert.match(cur.html, /Sort your inbox with tool 1/);
+  assert.ok(!/base64/.test(cur.html), 'no photo, logo or font data in the HTML the agent reads');
+  assert.ok(!/@font-face/.test(cur.html));
+});
+
+test('edit_html then render draws the custom HTML', async () => {
+  const q = await seed();
+  const { kit, calls } = setup();
+  const html = '<div class="s"><img src="{{photo}}"><h1>Sort your inbox with tool 1</h1><img src="{{logo}}"></div>';
+  const r = okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 's2' }, html }));
+  assert.deepEqual(r.touched, [{ element: 's2', what: 'look' }]);
+  const slide = (await recipe(kit, q)).slides[1]!;
+  assert.equal(slide.customHtml, html);
+  assert.equal(slide.handEdited, true);
+  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, REFS))!)], ['s2']);
+  await kit.render(await ctxFor(kit, q), [{ element: 's2', what: 'look' }]);
+  assert.equal(calls.html, 1);
+  assert.deepEqual(calls.draw, []);
+});
+
+test('custom text is fact-checked', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 's2' }, html: '<div><img src="{{photo}}"><h1>Saves 90 hours a week</h1><img src="{{logo}}"></div>' }));
+  const bad = await kit.factCheck(await ctxFor(kit, q), [{ element: 's2' }]);
+  assert.ok(bad.hard.some((h) => /90/.test(h)), bad.hard.join(' | '));
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 's2' }, html: '<div><img src="{{photo}}"><h1>Sorts your inbox in seconds</h1><img src="{{logo}}"></div>' }));
+  assert.deepEqual((await kit.factCheck(await ctxFor(kit, q), [{ element: 's2' }])).hard.filter((h) => /90/.test(h)), []);
+});
+
+test('clearing custom_html clears hand-edited; the photo stays open', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 's2' }, html: '<div><img src="{{photo}}"><img src="{{logo}}"></div>' }));
+  const store = kit.html!;
+  assert.equal(store.stillOpen('slides/s2/headline', 'x'), false);
+  assert.equal(store.stillOpen('slides/s2/photo', photo(7)), true);
+  assert.equal(store.stillOpen('slides/s2/custom_html', ''), true);
+  assert.equal(store.stillOpen('caption/text', 'x'), true);
+  okRes(await kit.tools.set!.run(await ctxFor(kit, q), { path: 'slides/s2/custom_html', value: '' }));
+  const slide = (await recipe(kit, q)).slides[1]!;
+  assert.equal(slide.customHtml, undefined);
+  assert.equal(slide.handEdited, undefined);
+  assert.deepEqual([...store.handEdited((await kit.load(q, REFS))!)], []);
+});
+
+test('undo gives back the template, with nothing hand-edited', async () => {
+  const q = await seed();
+  const { kit } = setup();
+  const snap = await kit.snapshot(q, REFS);
+  okRes(await kit.tools.edit_html!.run(await ctxFor(kit, q), { target: { element: 's2' }, html: '<div><img src="{{photo}}"><img src="{{logo}}"></div>' }));
+  await kit.restore(q, REFS, snap);
+  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, REFS))!)], []);
+});

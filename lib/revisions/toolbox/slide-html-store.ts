@@ -24,7 +24,7 @@ export type SlideHtmlStoreOptions<R> = {
   /** The render post the template draws from (what `slideHtml` takes). */
   renderPost: (r: R) => unknown;
   /** One slide (0-based) as the template draws it. */
-  slideHtml: (post: unknown, index: number) => Promise<string>;
+  slideHtml: (post: unknown, index: number, ctx: KitCtx) => Promise<string>;
   key: 'customDesign' | 'customHtml';
   /** Media that stay `{{name}}` in the HTML: the URL (or data URI) the template draws for that slide, or null when it has none. */
   placeholders?: Record<string, (post: unknown, index: number) => string | null>;
@@ -107,7 +107,7 @@ export function slideHtmlStore<R>(o: SlideHtmlStoreOptions<R>): HtmlStore {
       if (i < 0) throw new Error(`${element} is not a slide of this post`);
       const stored = html(o.slides(r)[i], o.key);
       const post = o.renderPost(r);
-      let text = stored || (await o.slideHtml(post, i));
+      let text = stored || (await o.slideHtml(post, i, ctx));
       const tokens: string[] = [];
       for (const [name, valueOf] of Object.entries(o.placeholders ?? {})) {
         const token = tokenOf(name);
