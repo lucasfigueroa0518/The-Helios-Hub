@@ -8,6 +8,7 @@
  * frame's HTML is the layer over its clip. The placeholders are swapped for the frame's current photo at draw time, so
  * a swapped image reaches the edited frame and Real or AI?'s image stays the one its provenance vouches for.
  */
+import { htmlText } from '../../toolbox/engines/designer';
 import type { HtmlStore, KitCtx, LoadedPost, ToolResult } from '../../kit';
 import { failed } from '../../toolbox';
 import { frameHtml, LAYER_CSS, storyPage, storyPhotoUrl } from '@/lib/stories/render/render';
@@ -100,6 +101,26 @@ export async function saveHandEdit(ctx: KitCtx, element: string, html: string): 
   next.frames[i] = { ...f, copy: { ...f.copy, html, handEdited: true } as unknown as FrameData };
   if (!(await writeRecipe(ctx.q, r, next))) return failed('the set changed or left review while this ran, so the HTML was not saved');
   return { ok: true, summary: `Frame ${f.seq} is now drawn from its own HTML.`, touched: [{ element, what: 'look' }], spentUsd: 0 };
+}
+
+const WORD = /[\p{L}\p{N}]+/gu;
+const plain = (t: string) => t.replace(/&#x?[0-9a-f]+;/gi, ' ');
+/** Every string a frame's copy holds (not its HTML): the words the kit's own checks already read. */
+export function copyStrings(v: unknown, out: string[] = []): string[] {
+  if (typeof v === 'string') out.push(v);
+  else if (Array.isArray(v)) v.forEach((x) => copyStrings(x, out));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'html') copyStrings(x, out);
+  return out;
+}
+/** The words of `shown` (in order) that none of `known` has: what a hand edit adds to what the template and the copy say. */
+export function wordsAdded(shown: string, known: readonly string[]): string {
+  const have = new Set(known.flatMap((t) => plain(t).toLowerCase().match(WORD) ?? []));
+  return (plain(shown).match(WORD) ?? []).filter((w) => !have.has(w.toLowerCase())).join(' ');
+}
+/** What a hand-edited frame's HTML adds to what its template would show with the same copy ('' when it adds none or isn't hand-edited). */
+export async function htmlAdds(r: SetRecipe, f: FrameRec): Promise<string> {
+  const html = handEditedHtml(f.copy);
+  return html ? wordsAdded(htmlText(html), [htmlText(await frameHtml(asFrame(r, f))), ...copyStrings(f.copy)]) : '';
 }
 
 /** HtmlStore.handEdited, stillOpen and elements for every Stories-family kit. */

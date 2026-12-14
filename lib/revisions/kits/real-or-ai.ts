@@ -23,7 +23,7 @@ import { adapterElementOf, bad, createKit, failed, findField, isResult, notFound
 
 import { DESIGN_ESTIMATE_USD, idsToRedraw, redrawStills, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
 import type { StoriesKitDeps } from './stories/deps';
-import { STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
+import { htmlAdds, STORIES_HTML_DESIGN_SYSTEM, storiesHtmlStore } from './stories/html-store';
 import { liveStoriesKitDeps } from './stories/live';
 import { asFocus, asText, clone, field, frameOf, handEditedHtml, lockSent, overlayOf, readRecipe, renumber, setIdOf, syncPhoto, type ElementDef, type FieldDef, type FrameRec, type SetRecipe } from './stories/recipe';
 
@@ -519,7 +519,13 @@ export function createRealOrAiKit(deps: StoriesKitDeps): RevisionKit {
 
     async factCheck(ctx) {
       const r = await readRecipe(ctx.q, setIdOf(ctx.refs));
-      return { hard: r ? roaFacts(r) : [], soft: [] };
+      const hard = r ? roaFacts(r) : [];
+      // Words a hand edit adds to what the template shows are not words the provenance can vouch for: hard until they are removed.
+      if (r) for (const f of r.frames) {
+        const added = await htmlAdds(r, f);
+        if (added) hard.push(`frame ${f.seq}: its own HTML adds words (${added.slice(0, 120)}) that nothing checks against the image's provenance; take them out or say them in the proof.`);
+      }
+      return { hard, soft: [] };
     },
 
     async typeChecks(ctx) {

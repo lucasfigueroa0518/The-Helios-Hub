@@ -155,7 +155,7 @@ test('trivia htmlOf is the TriviaSlide markup, and a hand edit reaches the clip 
   assert.deepEqual(cur.placeholders, []);
   const edited = ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.replace('<div id="tv-stage"', '<div data-hand="1" id="tv-stage"') }));
   assert.equal(edited.factsChanged, undefined, 'no words changed');
-  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, { setId }))!)], [id]);
+  assert.deepEqual([...kit.html!.handEdited((await kit.load(q, { setId }))!)].sort(), [id, 'question'].sort());
   await kit.render(await ctxOf(kit, q, setId), edited.touched);
   const first = seen[0] as { role: string; html?: string; handEdited?: boolean };
   assert.equal(first.role, 'question');
@@ -173,4 +173,44 @@ test('trivia: a hand-edited slide that drops the question or an option is a hard
   ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.split(COPY.options[1]!.text).join('another one') }));
   const tc = await kit.typeChecks(await ctxOf(kit, q, setId));
   assert.ok(tc.hard.some((h) => h.includes(COPY.options[1]!.text)), tc.hard.join('; '));
+});
+
+test('trivia: a hand-edited slide puts the question element under the hand-edited refusal', async () => {
+  const { q, setId } = await seed();
+  const kit = createAiTriviaKit(stubs().deps);
+  const ctx = await ctxOf(kit, q, setId);
+  assert.equal(kit.html!.handEdited(ctx.post).size, 0);
+  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id);
+  ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html }));
+  const post = (await kit.load(q, { setId }))!;
+  assert.ok(kit.html!.handEdited(post).has('question'), 'set/write on the question are refused like the frames');
+  assert.equal(kit.html!.elementOf(post, undefined, 'write'), 'question', 'write\'s default target is the question');
+  assert.equal(kit.html!.elementOf(post, { path: 'options/2/text' }, 'set'), 'question');
+});
+
+test('trivia: an edit that drops an id the clip build reads is refused, naming it', async () => {
+  const { q, setId } = await seed();
+  const kit = createAiTriviaKit(stubs().deps);
+  const ctx = await ctxOf(kit, q, setId);
+  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id);
+  const r = await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.replace('id="tv-critter"', 'id="x-critter"') });
+  assert.equal(r.ok, false);
+  assert.match(r.ok === false ? r.note : '', /#tv-critter/);
+  assert.equal(kit.html!.handEdited(ctx.post).size, 0, 'nothing was saved');
+});
+
+test('trivia: words added only in the edited HTML go through the trivia check; a seam note is soft', async () => {
+  const { q, setId } = await seed();
+  const sent: string[] = [];
+  const s = stubs({ triviaCheck: async (_q, i) => (sent.push(i.text.answerLine), { verdict: 'pass', problems: [] } as never) });
+  const kit = createAiTriviaKit({ ...s.deps, renderTrivia: async (f) => ({ ...(await s.deps.renderTrivia(f)), seamNote: 'the seam breaks: test' }) });
+  const ctx = await ctxOf(kit, q, setId);
+  const cur = await kit.html!.htmlOf(ctx, (await readRecipe(q, setId))!.frames[0]!.id);
+  const edited = ok(await kit.tools.edit_html!.run(ctx, { target: { path: 'frames/1' }, html: cur.html.replace('</div>', '<p>Invented on Mars in 1850</p></div>') }));
+  await kit.factCheck(await ctxOf(kit, q, setId));
+  assert.match(sent.at(-1)!, /Invented on Mars 1850/);
+  await kit.render(await ctxOf(kit, q, setId), edited.touched);
+  const tc = await kit.typeChecks(await ctxOf(kit, q, setId));
+  assert.deepEqual(tc.hard, []);
+  assert.ok(tc.soft.some((x) => /seam/.test(x.rule)), 'a soft set-aside, not a hard failure');
 });

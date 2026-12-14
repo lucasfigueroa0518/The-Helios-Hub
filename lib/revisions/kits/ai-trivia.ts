@@ -22,7 +22,7 @@ import type { CheckResult, RevisionKit, SetAside, ToolResult, Touched } from '..
 import { adapterElementOf, bad, createKit, errText, failed, metered, notFound, withHtml, type Change, type Patch, type TypeAdapter } from '../toolbox';
 import { htmlText } from '../toolbox/engines/designer';
 
-import { TRIVIA_HTML_DESIGN_SYSTEM, triviaHtmlStore } from './ai-trivia/html-store';
+import { slideAdds, TRIVIA_HTML_DESIGN_SYSTEM, triviaHtmlStore } from './ai-trivia/html-store';
 import { clipArgs, editOf, editProblems, needsPass, posterArgs, Q_MS, SHOW_MS, type TriviaEdit } from './ai-trivia/edit';
 import { DESIGN_ESTIMATE_USD, revKey, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
 import type { StoriesKitDeps, TriviaText } from './stories/deps';
@@ -511,8 +511,12 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
       const c = r ? copyOf(r) : null;
       if (!r || !c) return out;
       const m = metered(ctx.meter);
+      // Words a hand-edited slide adds to the template's and the copy's go through the same check, as part of the answer line.
+      const added = (await Promise.all(r.frames.map((f) => slideAdds(f)))).filter(Boolean).join(' ');
+      const text = textOf(c, triviaPayload(r)?.q?.sources ?? []);
+      if (added) text.answerLine = `${text.answerLine} ${added}`;
       try {
-        const fc = await deps.triviaCheck(ctx.q, { setId: r.set.id, text: textOf(c, triviaPayload(r)?.q?.sources ?? []) }, m);
+        const fc = await deps.triviaCheck(ctx.q, { setId: r.set.id, text }, m);
         if (fc.verdict !== 'pass') out.hard.push(...fc.problems.map((p) => `trivia check: ${p}`));
       } catch (e) {
         if (m.stopped()) throw e;
@@ -536,6 +540,8 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
         if (fc.question !== c.question || fc.correct !== c.correct || fc.answerLine !== c.answerLine || JSON.stringify(fc.options) !== JSON.stringify(c.options)) out.hard.push(`frame ${f.seq}'s copy differs from the question's; both clips carry the same question`);
       }
       out.hard.push(...editProblems(editOf(r.set.payload)));
+      const seam = r.set.payload.hand_edit_seam;
+      if (typeof seam === 'string' && seam) out.soft.push({ rule: 'the answer clip opens on the question clip\'s last frame (the seam)', where: 'a hand-edited clip' });
       // The trivia check reads the copy fields, so a hand-edited slide must still show every word of them.
       for (const f of r.frames) {
         const html = handEditedHtml(f.copy);
@@ -553,9 +559,12 @@ export function createAiTriviaKit(deps: StoriesKitDeps): RevisionKit {
       const r = await readRecipe(ctx.q, setIdOf(ctx.refs));
       if (!r) throw new Error('This Story set could not be found.');
       const frames = r.frames.map((f) => ({ series: r.set.series, style: r.set.style, backdrop: f.backdrop, index: f.seq, total: r.frames.length, data: f.copy }));
-      const { clips } = await deps.renderTrivia(frames);
+      const { clips, seamNote } = await deps.renderTrivia(frames);
       const edit = editOf(r.set.payload);
       const next = clone(r);
+      // A hand-edited clip whose seam did not match is a soft note (typeChecks); a clean render clears it.
+      if (seamNote) next.set.payload.hand_edit_seam = seamNote;
+      else delete next.set.payload.hand_edit_seam;
       const id = deps.newId();
       const images: string[] = [];
       for (const [i, f] of next.frames.entries()) {

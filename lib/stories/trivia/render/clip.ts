@@ -51,7 +51,8 @@ type TriviaOption = TriviaCopy['options'][number];
  */
 export type TriviaFrameInput = { role: SlideRole; copy: TriviaCopy; htmlOverride?: string };
 export type TriviaClip = { role: SlideRole; mp4: Buffer; poster: Buffer };
-export type TriviaClips = { clips: TriviaClip[] };
+/** `seamNote`: a hand-edited clip's seam did not match (the build went on; it is a soft note, not a failure). */
+export type TriviaClips = { clips: TriviaClip[]; seamNote?: string };
 export type RenderDeps = {
   run?: Runner;
   preflight?: Preflight;
@@ -242,10 +243,11 @@ export async function renderTriviaClips(frames: TriviaFrameInput[], deps: Render
       fs.writeFileSync(path.join(dirs[f.role], 'index.html'), await compositionHtml(s, f.htmlOverride));
     }
 
-    // The seam (AT-72, a hard rule): clip 2's first frame is clip 1's last, pixel for pixel. A hand-edited clip is
-    // the person's own look, so the two clips are not compared then (the seam is only as good as the edit).
-    const seam = edited.length ? undefined : (deps.seam ?? browser?.seam);
-    if (edited.length) log(`hand-edited: ${edited.map((f) => f.role).join(' and ')} drawn from its own HTML (fit and seam checks skipped for it)`);
+    // The seam (AT-72, a hard rule): clip 2's first frame is clip 1's last, pixel for pixel. A hand-edited clip is the
+    // person's own look, so a seam that breaks there is reported (seamNote, a soft note on the review screen), not a failure.
+    if (edited.length) log(`hand-edited: ${edited.map((f) => f.role).join(' and ')} drawn from its own HTML (fit checks skipped for it)`);
+    let seamNote: string | undefined;
+    const seam = deps.seam ?? browser?.seam;
     if (seam) {
       const shots = await seam({ dir: dirs.question, t: SEAM_T }, { dir: dirs.answer, t: 0 });
       if (!shots.a.equals(shots.b)) {
@@ -253,9 +255,11 @@ export async function renderTriviaClips(frames: TriviaFrameInput[], deps: Render
         const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-seam-'));
         fs.writeFileSync(path.join(keep, 'question-last.png'), shots.a);
         fs.writeFileSync(path.join(keep, 'answer-first.png'), shots.b);
-        throw new Error(`the seam breaks: the answer clip's first frame is not the question clip's last (both frames in ${keep})`);
-      }
-      log('seam: the answer clip opens on the question clip\'s last frame, pixel for pixel');
+        const why = `the seam breaks: the answer clip's first frame is not the question clip's last (both frames in ${keep})`;
+        if (!edited.length) throw new Error(why);
+        seamNote = why;
+        log(why);
+      } else log('seam: the answer clip opens on the question clip\'s last frame, pixel for pixel');
     }
 
     const clips: TriviaClip[] = [];
@@ -275,7 +279,7 @@ export async function renderTriviaClips(frames: TriviaFrameInput[], deps: Render
       clips.push({ role, mp4: fs.readFileSync(out), poster: fs.readFileSync(poster) });
     }
     log(`clips: ${clips.map((c) => `${c.role} ${Math.round(c.mp4.length / 1024)} KB`).join(', ')}`);
-    return { clips };
+    return { clips, ...(seamNote ? { seamNote } : {}) };
   } finally {
     await browser?.close();
     if (own) fs.rmSync(work, { recursive: true, force: true });

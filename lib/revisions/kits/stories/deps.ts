@@ -31,7 +31,7 @@ export type StoriesKitDeps = {
   /** A Morning Download band-clip frame's MP4 from its layers and its stored clip (render-stage composeStoryFrameVideo). `over`: a PNG that replaces the frame's top layer (a hand-edited frame's HTML). */
   composeStoryVideo(frame: Frame, over?: Buffer): Promise<Buffer>;
   /** AI Trivia's two clips (lib/stories/trivia/render renderTriviaClips: fit, seam, fixed sound, delivery checks). */
-  renderTrivia(frames: Frame[]): Promise<{ clips: Clip[] }>;
+  renderTrivia(frames: Frame[]): Promise<{ clips: Clip[]; seamNote?: string }>;
   /** Run ffmpeg with these inputs (name → bytes); `output` is a file name with its extension (out.mp4, poster.jpg); returns its bytes. */
   ffmpeg(args: (files: Record<string, string>) => string[], inputs: Record<string, Buffer>, output: string): Promise<Buffer>;
   /** HTML (1080×1920) to a PNG: a transparent page, or with `opaque` a full frame on its own background (a hand-edited frame; the Stories fonts and local photos load). */

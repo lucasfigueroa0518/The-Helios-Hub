@@ -17,6 +17,7 @@ import { BACKDROPS, framePhoto, type FrameData, type OpenerData, type Photo, typ
 import type { PhotoStory } from '@/lib/news-photos/candidates';
 
 import type { CheckResult, KitCtx, RevisionKit, SetAside, Target, ToolResult, Touched } from '../kit';
+import { htmlText } from '../toolbox/engines/designer';
 import { adapterElementOf, bad, createKit, errText, failed, isResult, metered, notFor, notFound, withHtml, type Change, type Metered, type TypeAdapter } from '../toolbox';
 
 import { ANY, DESIGN_ESTIMATE_USD, handEditedOver, idsToRedraw, redrawStills, saveRender, signAll, storiesBase, storiesDesigner, storiesField, storiesTarget } from './stories/common';
@@ -34,6 +35,7 @@ import {
   elementOf,
   field,
   frameOf,
+  handEditedHtml,
   lockSent,
   readRecipe,
   renumber,
@@ -678,7 +680,9 @@ export function createStoriesKit(deps: StoriesKitDeps): RevisionKit {
           continue;
         }
         try {
-          const res = await deps.factCheck({ setId: r.set.id, story: src, words: f.copy.headline }, m);
+          // A hand-edited frame says what its HTML says: that is what the article must support.
+          const own = handEditedHtml(f.copy);
+          const res = await deps.factCheck({ setId: r.set.id, story: src, words: own ? htmlText(own) : f.copy.headline }, m);
           if (!res.ok) out.hard.push(`Frame ${f.seq}: the article does not support ${res.why || 'the line'}.`);
         } catch (e) {
           if (m.stopped()) throw e;

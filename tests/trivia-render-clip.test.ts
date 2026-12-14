@@ -187,14 +187,14 @@ test('the answer line steps down to the largest size that fits its slot, and fai
   await assert.rejects(renderTriviaClips(frames(), { run: stubRunner([]), preflight: never }), /answer line does not fit/);
 });
 
-test('trivia htmlOverride reaches the clip build: that clip\'s project holds the override, the other the template; the seam is not compared', async () => {
+test('trivia htmlOverride reaches the clip build: that clip\'s project holds the override, the other the template; a seam that differs is a soft note, not a failure', async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-override-'));
   const logs: string[] = [];
   let seamCalls = 0;
   try {
     const input = frames();
     input.find((f) => f.role === 'question')!.htmlOverride = '<div id="tv-stage" data-own="yes">my own slide</div>';
-    await renderTriviaClips(input, { run: stubRunner([]), preflight: stubPreflight(), workDir: work, seam: async () => (seamCalls++, { a: Buffer.from('x'), b: Buffer.from('y') }), log: (l) => logs.push(l) });
+    const out = await renderTriviaClips(input, { run: stubRunner([]), preflight: stubPreflight(), workDir: work, seam: async () => (seamCalls++, { a: Buffer.from('x'), b: Buffer.from('y') }), log: (l) => logs.push(l) });
     const qHtml = fs.readFileSync(path.join(work, 'clip-1-question', 'index.html'), 'utf8');
     const aHtml = fs.readFileSync(path.join(work, 'clip-2-answer', 'index.html'), 'utf8');
     assert.match(qHtml, /data-own="yes">my own slide</);
@@ -202,7 +202,8 @@ test('trivia htmlOverride reaches the clip build: that clip\'s project holds the
     assert.match(qHtml, /data-duration="10"/, 'the timeline and project around it are the clip\'s own');
     assert.match(aHtml, /id="tv-timer"/);
     assert.doesNotMatch(aHtml, /my own slide/);
-    assert.equal(seamCalls, 0);
+    assert.equal(seamCalls, 1, 'the seam is still compared');
+    assert.match(out.seamNote ?? '', /the seam breaks/);
     assert.ok(logs.some((l) => /hand-edited: question/.test(l)));
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
