@@ -27,8 +27,8 @@ const okOf = (r: ToolResult) => {
 const plan = async (db: Queryable) =>
   JSON.parse((await db.query<{ content: string }>(`SELECT content FROM reel_ai_drama.artifacts WHERE job_id = $1 AND kind = 'director_plan' ORDER BY seq DESC LIMIT 1`, [JOB])).rows[0]!.content) as DirectorPlan;
 
-async function withNewFrame() {
-  const fx = await fixture();
+async function withNewFrame(o: Parameters<typeof fixture>[0] = {}) {
+  const fx = await fixture(o);
   const ctx = await ctxOf(fx);
   okOf(await fx.kit.tools.arrange!.run(ctx, { op: 'add', target: { element: 'scene:f2' } }));
   const added = recipe(ctx).scenes[2]!;
@@ -59,10 +59,11 @@ test('find with a link on a new, empty frame (a path to the frame) adds a piece 
 });
 
 test('a failed find on a new frame leaves no empty piece behind', async () => {
-  const { fx, ctx, id } = await withNewFrame();
+  const { fx, ctx, id } = await withNewFrame({ noPhotoRoute: true });
   const before = JSON.stringify(recipe(ctx));
   const r = await fx.kit.tools.find!.run(ctx, { target: { element: `scene:${id}` }, query: 'a car' });
-  assert.equal(r.ok, false, 'AI Drama finds only a link or an upload');
+  assert.equal(r.ok, false, 'the photo route found nothing, so find fails');
+  assert.match((r as { note: string }).note, /no photo found/);
   assert.equal(JSON.stringify(recipe(ctx)), before);
   assert.deepEqual(((await fx.kit.load(fx.q, REFS))!.recipe as VideoRecipe).scenes[2]!.media, []);
 });

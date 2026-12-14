@@ -57,7 +57,7 @@ export const CAPTION = 'A chatbot sold a car for a dollar.\n\n#ai #chatbots #car
 
 export type Fx = { kit: RevisionKit; db: Queryable; q: Query; pg: PGlite; root: string; swaps: string[]; dir: string; storage: string; steps: string[]; voiced: number[][]; checked: string[][]; checkedFrames: { id: string; text: string }[][]; routes: string[]; found: Array<{ url: string; credit: string }> };
 
-export async function fixture(o: { folder?: boolean; unsupported?: boolean; unscheduleJob?: DramaKitDeps['unscheduleJob'] } = {}): Promise<Fx> {
+export async function fixture(o: { noPhotoRoute?: boolean; folder?: boolean; unsupported?: boolean; unscheduleJob?: DramaKitDeps['unscheduleJob'] } = {}): Promise<Fx> {
   const { pg } = await openKitDb();
   await pg.exec(fs.readFileSync(path.join(process.cwd(), 'db', 'reel_ai_drama_schema.sql'), 'utf8').split(/\r?\n/).filter((l) => !l.startsWith('\\')).join('\n'));
   const db: Queryable = { query: async (t, p) => (await pg.query(t, p)) as never };
@@ -128,7 +128,7 @@ export async function fixture(o: { folder?: boolean; unsupported?: boolean; unsc
       for (const l of draft.rungs.flatMap((g) => g.lines)) if (lineIds.includes(l.id)) l.text = `${l.text} Then it went viral.`;
       return { draft, usd: 0.2 };
     },
-    photoRoute: async (i) => (routes.push(i.query ?? ''), { url: 'https://found.test/route.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const }),
+    photoRoute: async (i) => (routes.push(i.query ?? ''), o.noPhotoRoute ? null : { url: 'https://found.test/route.jpg', credit: 'A. Person / Wikimedia Commons', source: 'commons' as const }),
     findPicture: async ({ job, rows, url, file, credit }) => {
       if (credit) found.push({ url: url ?? '', credit });
       // As the live finder (kits/reel-ai-drama/live.ts findPicture): a link or an upload, never a web search.
