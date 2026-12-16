@@ -117,7 +117,7 @@ export function reelAiDramaActions(deps: {
       const when = formatPlacement(new Date(booked.publishAt));
       return (await deps.publishingLive(db))
         ? { ok: true, note: `Approved. It posts ${when}.` }
-        : { ok: true, note: `Approved. It holds its slot ${when}, but nothing posts until AI Drama Reels are Live (the Settings tab).` };
+        : { ok: true, note: `Approved. AI Drama Reels are Paused, so nothing posts to Instagram (the Settings tab).` };
     },
     async reject(t, by, input) {
       const review = {

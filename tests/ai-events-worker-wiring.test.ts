@@ -24,9 +24,11 @@ test('the social worker runs AI Events in its own loop: the noon clock, claims, 
   assert.match(text, /aiEventsStore\.failRun\(lfdQuery, aeClaimed\.id, reason\)/);
   assert.match(text, /engine: \(_run, capUsd\) => liveAiEventsDeps\(lfdQuery, \{ capUsd \}\)/);
   assert.match(text, /snapshot: aiEventsSnapshot/);
-  // Release and publish only while Live (D16) and the single publisher doesn't drive the type; approval is never read as off.
-  assert.match(text, /\(await readTypeGate\(lfdQuery, 'ai_events', log\)\)\.posts && !\(await publisherOwnsPublishing\(query, AI_EVENTS_SPINE_VERTICAL\)\)/);
-  assert.match(text, /releaseDueAiEvents\(query, \{ requireApproval: true \}\)/);
+  // Release and publish in Approval and Live (D1, gate.posts) while the single publisher doesn't drive the type;
+  // approval follows the state (requiresApproval: Approval yes, Live no), never a hard-coded true or a stored key.
+  assert.match(text, /const aiEventsGate = await readTypeGate\(lfdQuery, 'ai_events', log\);\s+if \(aiEventsGate\.posts && !\(await publisherOwnsPublishing\(query, AI_EVENTS_SPINE_VERTICAL\)\)\)/);
+  assert.match(text, /releaseDueAiEvents\(query, \{ requireApproval: requiresApproval\(aiEventsGate\.state\) \}\)/);
+  assert.doesNotMatch(text, /releaseDueAiEvents\(query, \{ requireApproval: true \}\)/);
   assert.match(text, /claimAndPublishAiEvents\(/);
   assert.match(text, /pollCarouselInsights\(query, client, new Date\(\), 200, 'ai_events'\)/);
 });

@@ -1,7 +1,8 @@
 /**
- * B5 (Content page Phase B): with require_approval on, a booked slot that no
- * one approved, or one whose content was rejected, never posts, on every
- * type's publisher. Explainers start booking unapproved slots at finish in
+ * B5 (Content page Phase B): while approval is needed (the Approval state,
+ * requiresApproval), a booked slot that no one approved never posts; in Live
+ * (D1, Tommy 2026-12-15) it posts with no approval; a slot whose content was
+ * rejected never posts in either, on every type's publisher. Explainers start booking unapproved slots at finish in
  * Phase B (B2), so this gate is proven first. Offline: the real schema files
  * on PGlite, no Meta, no model.
  */
@@ -81,13 +82,21 @@ test('carousels: a due slot nobody approved is cancelled and never queued', asyn
   assert.equal(await attemptCount(query), 0);
 });
 
-test('carousels: a due slot whose carousel was rejected is cancelled, even with require_approval off', async () => {
+test('carousels: a due slot whose carousel was rejected is cancelled, even in Live (requireApproval false)', async () => {
   const query = await carouselDb();
   const postId = await carouselOnTheClock(query, 'gate-rejected');
   await rejectItem(query, (await carouselItemId(query, postId))!);
   assert.equal(await releaseCarousels(query, { requireApproval: false }), 0);
   assert.deepEqual(await slotRow(query, 'carousels'), ['cancelled', CAROUSEL_REJECTED]);
   assert.equal(await attemptCount(query), 0);
+});
+
+test('carousels: in Live (requireApproval false) a due slot nobody approved is queued (D1)', async () => {
+  const query = await carouselDb();
+  await carouselOnTheClock(query, 'gate-live');
+  assert.equal(await releaseCarousels(query, { requireApproval: false }), 1);
+  assert.deepEqual((await slotRow(query, 'carousels'))[0], 'publishing');
+  assert.equal(await attemptCount(query), 1);
 });
 
 // ── Trial Reels ─────────────────────────────────────────────────────────────
@@ -128,19 +137,28 @@ test('reels: a due slot nobody approved is cancelled and never released', async 
   assert.equal((await pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n, 0);
 });
 
-test('reels: a due slot whose video was rejected is cancelled, even with require_approval off', async () => {
+test('reels: a due slot whose video was rejected is cancelled, even in Live', async () => {
   const pg = await reelsDb();
   await schedulePostIdea(IDEA, 'auto', null, NOW);
   // The rejection sits on the video's item (D39), and the slot was left waiting (as a failed cancel would leave it).
   const itemId = (await reelItemId(VIDEO))!;
   await pg.query(`UPDATE social_hub.schedule SET content_item_id = $1 WHERE vertical = 'reels'`, [itemId]);
   await pg.query(`INSERT INTO social_hub.approvals (content_item_id, decision, via) VALUES ($1, 'rejected', 'user')`, [itemId]);
-  await pg.query(`INSERT INTO reels.settings (key, value) VALUES ('require_approval', 'false'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  await pg.query(`INSERT INTO reels.settings (key, value) VALUES ('auto_run', 'true'::jsonb), ('publishing_live', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
   await reelDue(pg);
   assert.equal(await releaseReels(), 0);
   const row = (await pg.query<{ status: string; error: string }>(`SELECT status, error FROM social_hub.schedule`)).rows[0]!;
   assert.deepEqual([row.status, row.error], ['cancelled', REEL_REJECTED]);
   assert.equal((await pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n, 0);
+});
+
+test('reels: in Live a due slot nobody approved is released (D1)', async () => {
+  const pg = await reelsDb();
+  await pg.query(`INSERT INTO reels.settings (key, value) VALUES ('auto_run', 'true'::jsonb), ('publishing_live', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  assert.equal((await schedulePostIdea(IDEA, 'auto', null, NOW)).scheduled, true);
+  await reelDue(pg);
+  assert.equal(await releaseReels(), 1);
+  assert.equal((await pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n, 1);
 });
 
 // ── Explainers ──────────────────────────────────────────────────────────────
@@ -191,13 +209,13 @@ test('explainers: a slot rejected on the review page only (spine still approved,
   assert.equal(await explainerAttempts(db), 0);
 });
 
-test('explainers: an approved due slot is still released; a stored require_approval false never lets an unreviewed one go (D16)', async () => {
+test('explainers: an approved due slot is still released; a stored require_approval false never lets an unreviewed one go outside Live', async () => {
   const { db } = await scratchExplainersDb();
   await dueExplainerSlot(db, await explainerRender(db, 'approved'));
   assert.equal(await releaseExplainers(db), 1);
   assert.equal(await explainerAttempts(db), 1);
 
-  // Every post needs a person's approval: the stored row is never read as false.
+  // Outside Live a post needs a person's approval: the stored row is never read as false.
   const off = (await scratchExplainersDb()).db;
   await off.query(`UPDATE explainers.settings SET value = 'false'::jsonb WHERE key = 'require_approval'`);
   await dueExplainerSlot(off, await explainerRender(off, null));
@@ -205,6 +223,23 @@ test('explainers: an approved due slot is still released; a stored require_appro
   const slot = await explainerSlot(off);
   assert.deepEqual([slot.status, slot.error], ['cancelled', EXPLAINER_NOT_APPROVED]);
   assert.equal(await explainerAttempts(off), 0);
+});
+
+test('explainers: in Live an unreviewed due slot is released (D1); a rejected one still is not', async () => {
+  const { db } = await scratchExplainersDb();
+  await db.query(`INSERT INTO explainers.settings (key, value) VALUES ('auto_render', 'true'::jsonb), ('publishing_live', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  await dueExplainerSlot(db, await explainerRender(db, null));
+  assert.equal(await releaseExplainers(db), 1);
+  assert.equal(await explainerAttempts(db), 1);
+
+  const rejected = (await scratchExplainersDb()).db;
+  await rejected.query(`INSERT INTO explainers.settings (key, value) VALUES ('auto_render', 'true'::jsonb), ('publishing_live', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  const jobId = await explainerRender(rejected, null);
+  await dueExplainerSlot(rejected, jobId);
+  await saveFeedback(rejected, { jobId, verdict: 'rejected', tags: [] });
+  assert.equal(await releaseExplainers(rejected), 0);
+  assert.equal((await explainerSlot(rejected)).status, 'cancelled');
+  assert.equal(await explainerAttempts(rejected), 0);
 });
 
 // ── Stories ─────────────────────────────────────────────────────────────────
@@ -237,4 +272,19 @@ test('stories: a rejected set is never due', async () => {
   await scheduleSet(db, id, new Date('2026-10-10T13:00:00Z'));
   await rejectSet(db, id, { note: 'no', by: 'tommy' });
   assert.deepEqual(await dueSets(db, new Date('2026-10-10T13:30:00Z')), []);
+});
+
+test('stories (D1): a Live type books a built set nobody approved (scheduleSet unreviewed) and it is due; a rejected set never books', async () => {
+  const { db, id } = await readyStorySet();
+  const minute = new Date('2026-10-10T13:00:00Z');
+  const after = new Date('2026-10-10T13:30:00Z');
+  await assert.rejects(scheduleSet(db, id, minute), /./, 'without unreviewed (Approval), a ready set is not booked');
+  assert.deepEqual(await dueSets(db, after), []);
+  await scheduleSet(db, id, minute, { unreviewed: true });
+  assert.deepEqual((await dueSets(db, after)).map((s) => s.id), [id], 'Live: booked with no approval, and due');
+
+  const other = await readyStorySet();
+  await rejectSet(other.db, other.id, { note: 'no', by: 'tommy' });
+  await assert.rejects(scheduleSet(other.db, other.id, minute, { unreviewed: true }), /./, 'rejected: never booked');
+  assert.deepEqual(await dueSets(other.db, after), [], 'rejected: never due');
 });

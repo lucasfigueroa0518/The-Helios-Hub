@@ -16,14 +16,15 @@
  *      lib/social-hub/lead.ts);
  *      in template mode one set per Stories slot (a series may post twice)
  *   2. build: claim one `requested` set → build, render, review → `ready`;
- *      every set waits for a person's Approve (D16: approval is always
- *      required; require_approval is never read as off)
+ *      in Approval a set waits for a person's Approve; in Live it does not
+ *      (requiresApproval, Tommy 2026-12-15)
  *   3. schedule: each approved set gets a minute in its window (S-20), or in
- *      [slot, slot + 15] when it has a slot
+ *      [slot, slot + 15] when it has a slot; for a Live type, each built
+ *      (ready) set too
  *   4. publish: each due set posts its frames in order (S-59); on success the
  *      history (repeat checks) and Tommy's used-photo log are written (S-24),
  *      and an AI Trivia set's content-map cell is closed
- *      Step 3 runs for a type in Approval or Live (holdsSlots, contract §4.3); step 4 only for a Live type.
+ *      Step 3 runs for a type in Approval or Live (holdsSlots, contract §4.3); step 4 too (postsToInstagram).
  *
  * Refill split (settings standard D3, D14, D16; CONTRACT.md §4): step 0 is the refill. The pool refresh,
  * runTriviaDaily and runRoaDaily run in every state (Paused, Approval, Live), each held to its type's refill cap
@@ -59,6 +60,7 @@ import {
   recordHistory,
   recordInsights,
   rejectSetsGoneOnSpine,
+  returnUnapprovedSet,
   scheduleSet,
   typeDaySpendUsd,
 } from '@/lib/stories/repository';
@@ -80,6 +82,7 @@ import { buildGameDay, dayToBuild, lockDue, readLaunch } from '@/lib/stories/tri
 import { createBankReader } from '@/lib/media-library/reader';
 import type { IntakeJevHandle } from '@/lib/intake/jev';
 import { logRefillCapped, readStoriesRefillCap, typeGate, type RefillLog, type TypeGate } from '@/lib/social/refill';
+import { requiresApproval } from '@/lib/content-type/state';
 import type { RefillBudget } from '@/lib/stories/trivia/daily';
 import { beginRefill, peekRefill, recordRefill, settleRefill, type RefillGrant } from '@/lib/content-type/refill-total';
 import { returnPassedSets, unslottedSetIds } from '@/lib/stories/unslot';
@@ -194,13 +197,14 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
     const r = await buildSet({ log, ...b }, claimed.id);
     out.built++;
     log(`build ${claimed.series} ${claimed.ny_date}: ${r.status}${r.flagged ? ' (flagged)' : ''} ${r.detail.slice(0, 200)}`);
-    // Every set waits for a person's Approve (D16): an auto set never approves itself.
+    // In Approval a set waits for a person's Approve; in Live step 3 books it as built (requiresApproval).
   }
 
-  // Step 3 books only for a type in Approval or Live (holdsSlots, contract §4.3); step 4 posts only for a Live type (D16).
-  // Each Stories-format type has its own state (SS-22).
+  // Step 3 books only for a type in Approval or Live (holdsSlots, contract §4.3); step 4 posts for the same types (D16).
+  // Each Stories-format type has its own state (SS-22). A Live type needs no approval, so its built sets book too.
   const holds = (series: Series) => gates[verticalOfSeries(series)].holds;
   const live = (series: Series) => gates[verticalOfSeries(series)].posts;
+  const noApproval = (series: Series) => !requiresApproval(gates[verticalOfSeries(series)].state);
   // Back to Made (D17): a set whose minute passed while its type is not Live returns to approved, its slot cancelled 'slot-passed'.
   const notLive = SERIES.filter((s) => !live(s));
   // A pass while Paused is marked 'paused-passed' and stays manual; only a pass in Approval may rejoin (slot ring S10).
@@ -218,17 +222,19 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
   //    in its series' ring when the night next makes a set (lib/stories/build/made-ring.ts, R3), which moves a winner onto
   //    the new day, and this step then books it there. A failed booking skips to the next set (P4); a set holds one
   //    live slot, so it books once (P5).
-  const approved = await listSets(deps.db, { statuses: ['approved'] });
+  const approved = await listSets(deps.db, { statuses: ['approved', 'ready'] });
   const unslotted = await unslottedSetIds(deps.db, approved.map((s) => s.id));
   const today = nyDateOf(now)!;
   for (const s of approved) {
     if (!holds(s.series) || unslotted.has(s.id)) continue;
+    const unreviewed = s.status === 'ready';
+    if (unreviewed && !noApproval(s.series)) continue;
     const window = settings.series[s.series].window;
     try {
       // A set with a slot (template mode) books in [slot, slot + 15]; one without, in its series' window.
       const at = s.ny_date >= today ? pickSetPublishAt(window, s, now) : null;
       if (!at) continue;
-      await scheduleSet(deps.db, s.id, at);
+      await scheduleSet(deps.db, s.id, at, { unreviewed });
       out.scheduled++;
       log(`scheduled ${s.series} ${s.ny_date} for ${at.toISOString()}`);
     } catch (err) {
@@ -239,6 +245,14 @@ export async function tick(deps: WorkerDeps): Promise<{ built: number; scheduled
   // 4. Publish due sets.
   for (const s of await dueSets(deps.db, now)) {
     if (!live(s.series)) continue;
+    // A set booked unreviewed while its type was Live never posts once the type needs approval again (D1): it goes back
+    // to ready for a person and its slot is freed. A rejected set never reaches here (never scheduled).
+    if (!s.approved && !noApproval(s.series)) {
+      if (await returnUnapprovedSet(deps.db, s.id).catch((err) => (log(`unapproved ${s.series}: ${err instanceof Error ? err.message : String(err)}`), false))) {
+        log(`not posted ${s.series} ${s.ny_date}: booked in Live, the type needs approval now and nobody approved it; back to ready`);
+      }
+      continue;
+    }
     if (await publishOne(deps, s.id, s.series)) out.published++;
   }
 

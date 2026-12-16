@@ -91,9 +91,14 @@ export type ShadowPlan = {
 
 /** What a live tick would do, read only. */
 export async function shadowPlan(query: SpineQuery, drivers: readonly PublishDriver[]): Promise<ShadowPlan> {
-  // Only Live types post (D16): each driver's live() is stateOf(Generate, publishing_live) === 'live'.
+  // Approval and Live types post (D16): each driver's live() is postsToInstagram(stateOf(Generate, publishing_live)).
   const live: PublishDriver[] = [];
-  for (const d of drivers) if (await d.live()) live.push(d);
+  const approvalNeeded = new Map<SpineVertical, boolean>();
+  for (const d of drivers) {
+    if (!(await d.live())) continue;
+    live.push(d);
+    approvalNeeded.set(d.vertical, await d.requireApproval());
+  }
   const verticals = live.map((d) => d.vertical);
   const due: ShadowPlan['due'] = [];
   if (verticals.length > 0) {
@@ -109,12 +114,12 @@ export async function shadowPlan(query: SpineQuery, drivers: readonly PublishDri
     );
     for (const row of rows) {
       const driver = live.find((d) => d.vertical === row.vertical)!;
-      // Every post needs a person's approval (settings standard D16): only an approved slot is released.
+      // Approval needs a person's approval before the slot; Live releases all but rejected slots (requiresApproval).
       // Each type's own outcome for content it may not post: every driver cancels the slot (Explainers' releaseDueSchedules cancels it too).
       const refuse = driver.refusesAtRelease;
       if (row.decision === 'rejected') due.push({ vertical: row.vertical, scheduleId: row.id, action: refuse, why: 'rejected' });
-      else if (row.decision !== 'approved') due.push({ vertical: row.vertical, scheduleId: row.id, action: refuse, why: 'not approved' });
-      else due.push({ vertical: row.vertical, scheduleId: row.id, action: 'release', why: 'approved' });
+      else if (row.decision !== 'approved' && approvalNeeded.get(row.vertical) !== false) due.push({ vertical: row.vertical, scheduleId: row.id, action: refuse, why: 'not approved' });
+      else due.push({ vertical: row.vertical, scheduleId: row.id, action: 'release', why: row.decision === 'approved' ? 'approved' : 'live: no approval needed' });
     }
   }
   const { rows: next } = await query(

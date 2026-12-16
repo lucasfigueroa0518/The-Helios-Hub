@@ -143,7 +143,7 @@ test('a rejected post is refused by approve and Publish now, and the hub offers 
   }
 });
 
-test('while Last Few Days isn’t Live: the hub offers no Publish now, Publish now refuses with 409; Paused approves without a slot, Approval books it', async () => {
+test('Paused (and the mismatch) refuses Publish now with 409 and approves without a slot; Approval books the slot and Publish now queues (D1); the hub offers no Publish now while its read says off', async () => {
   for (const state of ['paused', 'approval', 'mismatch'] as const) {
     const { query } = await openHubTestDb();
     await setState(query, state);
@@ -156,15 +156,21 @@ test('while Last Few Days isn’t Live: the hub offers no Publish now, Publish n
       assert.ok(actions.includes('approveContent'), state);
     }
     const a = actionsOn(q, TUE_330);
-    assert.deepEqual(await a.publishNow!({ lfdPostId: id }, 'tommy'), { ok: false, status: 409, note: LFD_PUBLISHING_OFF_NOTE }, state);
-    assert.equal((await q(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0].n, 0, state);
+    const attempts = async () => (await q(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0].n;
+    if (state !== 'approval') {
+      assert.deepEqual(await a.publishNow!({ lfdPostId: id }, 'tommy'), { ok: false, status: 409, note: LFD_PUBLISHING_OFF_NOTE }, state);
+      assert.equal(await attempts(), 0, state);
+    }
     const approved = await a.approve!({ lfdPostId: id }, 'tommy');
     const slots = (await q(`SELECT count(*)::int AS n FROM social_hub.schedule WHERE status = 'scheduled'`)).rows[0].n;
     if (state === 'approval') {
-      // Approval holds slots (contract §4.3): the post is ready in its own day's slot; it posts only once Live.
+      // Approval holds slots (contract §4.3): the post is ready in its own day's slot; approved, it posts there (D1).
       assert.equal(approved.ok, true, approved.note);
       assert.match(approved.note, /^Approved and scheduled for 2026-10-13T1[34]:/);
       assert.equal(slots, 1);
+      // Publish now works in Approval as well as Live (D1): refused only when Paused.
+      assert.deepEqual(await a.publishNow!({ lfdPostId: id }, 'tommy'), { ok: true, note: 'Queued to publish now.' }, state);
+      assert.equal(await attempts(), 1, state);
     } else {
       // Paused, and a Generate off + Live on mismatch (reads as paused): approved, it stays in Made (D17).
       assert.deepEqual(approved, { ok: true, note: LFD_APPROVED_OFF_NOTE }, state);

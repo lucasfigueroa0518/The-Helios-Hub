@@ -1,4 +1,4 @@
-import { postsToInstagram, stateOf } from '@/lib/content-type/state';
+import { postsToInstagram, requiresApproval, stateOf } from '@/lib/content-type/state';
 import { checkAccountQuota } from '@/lib/instagram/account-gate';
 import { ensureContentItem } from '@/lib/social-hub/spine';
 import {
@@ -40,7 +40,7 @@ export const WILD_CARD_VERTICAL = 'wild_card' as const;
  */
 const FEED: FeedVertical = WILD_CARD_VERTICAL;
 
-export const WILD_CARD_PUBLISHING_OFF_NOTE = 'Wild Card isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+export const WILD_CARD_PUBLISHING_OFF_NOTE = 'Wild Card is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 export const WILD_CARD_NOT_APPROVED_NOTE = 'Nobody approved this Wild Card post before its slot, so it was not posted.';
 export const WILD_CARD_REJECTED_NOTE = 'This Wild Card post was archived, so it was not posted.';
 export const WILD_CARD_HARD_PUBLISH_NOTE = 'Hard published from the Social Hub (posted now, outside its slot).';
@@ -65,9 +65,14 @@ export async function liveWildCardPublishStore(): Promise<WildCardPublishStore> 
   };
 }
 
-/** Live only (D16): Generate off with Live on reads as paused. Unreadable: not Live. */
+/** Posts in Approval and Live (D16): Generate off with Live on reads as paused. Unreadable: posts nothing. */
 export function wildCardLive(q: Query, store: WildCardPublishStore): Promise<boolean> {
   return store.readSettings(q).then((s) => postsToInstagram(stateOf(s.autoRun, s.publishingLive).state)).catch(() => false);
+}
+
+/** Approval needs a person's approval; Live does not (requiresApproval). Unreadable: approval needed. */
+export function wildCardRequiresApproval(q: Query, store: WildCardPublishStore): Promise<boolean> {
+  return store.readSettings(q).then((s) => requiresApproval(stateOf(s.autoRun, s.publishingLive).state)).catch(() => true);
 }
 
 /** Instagram's feed takes JPEG; the publisher sends nothing else (contract D: JPEG only). */
@@ -104,7 +109,9 @@ export async function queueWildCardPublish(q: Query, store: WildCardPublishStore
   if (!post) return { queued: false, note: 'The post is gone.', terminal: true };
   if (post.postedAt) return { queued: false, note: 'This Wild Card post is already published.', terminal: true, alreadyPublished: true };
   if (post.reviewState === 'archived') return { queued: false, note: WILD_CARD_REJECTED_NOTE, terminal: true };
-  if (post.reviewState !== 'approved') return { queued: false, note: 'Only approved Wild Card posts publish (this one is waiting for review).', terminal: true };
+  if (post.reviewState !== 'approved' && (await wildCardRequiresApproval(q, store))) {
+    return { queued: false, note: 'Only approved Wild Card posts publish (this one is waiting for review).', terminal: true };
+  }
   const problem = checkWildCardPayload(post);
   if (problem) return { queued: false, note: problem, terminal: true };
   const caption = post.caption.trim();
@@ -137,10 +144,10 @@ export async function failStaleWildCardAttempts(q: Query): Promise<void> {
 }
 
 /** Due Wild Card slots become attempts under the shared feed rule (approval on the spine), with this type's queue and notes. */
-export function releaseDueWildCard(q: Query, store: WildCardPublishStore): Promise<number> {
+export async function releaseDueWildCard(q: Query, store: WildCardPublishStore): Promise<number> {
   return releaseDueFor(q, {
     vertical: FEED,
-    requireApproval: true,
+    requireApproval: await wildCardRequiresApproval(q, store),
     queue: (postId, trigger) => queueWildCardPublish(q, store, postId, trigger),
     notApprovedNote: WILD_CARD_NOT_APPROVED_NOTE,
     rejectedNote: WILD_CARD_REJECTED_NOTE,
@@ -272,10 +279,10 @@ export function wildCardDriver(deps: {
   return {
     vertical: WILD_CARD_VERTICAL,
     refusesAtRelease: 'cancel',
-    // Live only when the state is Live (D16): Generate (auto_run) and publishing_live both on.
+    // Posts in Approval and Live (D16).
     live: () => wildCardLive(deps.query, deps.store),
-    // Every post needs a person's approval (decision 5, D16): require_approval is never read as false.
-    requireApproval: async () => true,
+    // Approval needs a person's approval; Live does not (requiresApproval).
+    requireApproval: () => wildCardRequiresApproval(deps.query, deps.store),
     failStale: () => failStaleWildCardAttempts(deps.query),
     releaseDue: () => releaseDueWildCard(deps.query, deps.store),
     carry: (id) => carryWildCardAttempt({ query: deps.query, meta: deps.meta(), signImage: deps.signImage, store: deps.store }, id),

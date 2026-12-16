@@ -38,7 +38,7 @@ export type ReelSong = {
 };
 
 export type MusicStatus = {
-  /** Nightly slot scheduling. Off until the Live switch is on. */
+  /** Nightly slot scheduling: on in Approval and Live, off while Paused (D1). */
   publishingLive: boolean;
   mix: MixSetting | null;
   shareToFeed: boolean | null;

@@ -11,7 +11,7 @@ type Queued = { queued: boolean; note?: string };
 type Place = (q: Query, input: PlacementTarget & Placement & { by?: string }) => Promise<PlacementOutcome>;
 
 const REJECTED_NOTE = 'This post was rejected, so it can’t be approved or published. Its stories are back in the pool.';
-const PUBLISHING_OFF_NOTE = 'Last Few Days isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+const PUBLISHING_OFF_NOTE = 'Last Few Days is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 
 /**
  * Last Few Days (lib/lfd/schedule.ts): approve (approved, and booked in its own

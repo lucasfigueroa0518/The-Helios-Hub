@@ -356,8 +356,8 @@ test('approve follows the state: Paused (or a mismatch) approves without a slot;
   }
 });
 
-test('Hard publish is refused unless Carousels is Live: nothing approved, closed or queued (D16)', async () => {
-  for (const state of ['paused', 'mismatch', 'approval'] as const) {
+test('Hard publish is refused only while Carousels is Paused (or the mismatch): nothing approved, closed or queued; Approval and Live queue it (D1)', async () => {
+  for (const state of ['paused', 'mismatch'] as const) {
     const { query } = await scratchDb();
     await carouselState(query, state);
     const postId = await insertPost(query, { slug: `post-${state}` });
@@ -365,8 +365,11 @@ test('Hard publish is refused unless Carousels is Live: nothing approved, closed
     assert.equal((await query(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0].n, 0, state);
     assert.equal((await query(`SELECT count(*)::int AS n FROM social_hub.approvals`)).rows[0].n, 0, state);
   }
-  const { query } = await scratchDb();
-  await carouselState(query, 'live');
-  const postId = await insertPost(query, { slug: 'post-live' });
-  assert.equal((await hardPublishPost(query, postId)).queued, true);
+  for (const state of ['approval', 'live'] as const) {
+    const { query } = await scratchDb();
+    await carouselState(query, state);
+    const postId = await insertPost(query, { slug: `post-${state}` });
+    assert.equal((await hardPublishPost(query, postId)).queued, true, state);
+    assert.equal((await query(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0].n, 1, state);
+  }
 });

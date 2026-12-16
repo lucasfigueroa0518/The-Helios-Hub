@@ -19,7 +19,7 @@ import { poolDay } from '@/lib/stories/pool';
 import type { StoriesMetaClient } from '@/lib/stories/publish/meta';
 import type { ReviewCall } from '@/lib/stories/render/review';
 import { SERIES_STYLE, VIDEO_SERIES } from '@/lib/stories/render/types';
-import { approveSet, claimNextRequested, getSet, listSets, recentKeys, requestSet } from '@/lib/stories/repository';
+import { claimNextRequested, getSet, listSets, recentKeys, requestSet } from '@/lib/stories/repository';
 import { DEFAULT_SETTINGS, SERIES, loadSettings, saveSeriesSetting } from '@/lib/stories/settings';
 import type { StoriesStorage } from '@/lib/stories/storage';
 import { ROA_DAILY_KEY, tick } from '@/lib/stories/worker';
@@ -83,10 +83,10 @@ test('schema: real_or_ai rows, still roles, the openai cost vendor, archive and 
   assert.deepEqual(rows.map((r) => `${r.vertical}/${r.series}`), ['real_or_ai/real_or_ai']);
 });
 
-test('worker (Live, approval always on): a real_or_ai set → stubbed build → waits for Approve → still render → 4 image containers in order; the daily run once per pool day', async () => {
+test('worker (Live, no approval needed, D1): a real_or_ai set → stubbed build → books with no Approve → still render → 4 image containers in order; the daily run once per pool day', async () => {
   const { db } = await harnessDb();
-  // The Live state (D16): the series' auto (Generate) and publishing_live both on. A stored require_approval false is
-  // left in on purpose: it must never let a set post without a person's Approve.
+  // The Live state (D16): the series' auto (Generate) and publishing_live both on. Live needs no Approve (D1); the stored
+  // require_approval is never read.
   await saveSeriesSetting(db, 'real_or_ai', { auto: true });
   await setSwitches(db, { requireApproval: false, publishingLive: true });
   const renderer = await stubRenderer();
@@ -119,13 +119,9 @@ test('worker (Live, approval always on): a real_or_ai set → stubbed build → 
     insights: () => ({ storyInsights: async () => ({ metrics: { reach: 50, taps_forward: 40 }, raw: [], notEnoughViewers: false }) }),
   };
   const first = await tick(deps);
-  assert.deepEqual(first, { built: 1, scheduled: 0, published: 0, insights: 0 }, 'built, then it waits for a person');
+  assert.deepEqual(first, { built: 1, scheduled: 1, published: 0, insights: 0 }, 'built, then Live books it in its window with no Approve');
   assert.deepEqual(daily, ['ran'], 'the daily candidate run follows the 3:00 refresh');
   assert.equal(renderer.renders, 1, 'Real or AI? goes through the still renderer');
-  const [built] = await listSets(db, { series: 'real_or_ai' });
-  assert.equal(built!.status, 'ready', 'an auto set never approves itself');
-  await approveSet(db, built!.id);
-  assert.equal((await tick(deps)).scheduled, 1, 'approved: it books in its window');
   const [set] = await listSets(db, { series: 'real_or_ai' });
   assert.equal(set!.status, 'scheduled');
   assert.deepEqual(st.uploads, ['01-roa_question.jpg', '02-roa_reveal.jpg', '03-roa_question.jpg', '04-roa_reveal.jpg'].map((n) => `sets/${set!.id}/${n}`));

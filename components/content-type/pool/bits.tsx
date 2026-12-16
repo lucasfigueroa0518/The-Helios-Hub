@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Circle, CircleAlert, CircleCheck, CircleDashed, Clock, Hand, LoaderCircle, Play, X } from 'lucide-react';
+import { Circle, CircleAlert, CircleCheck, CircleDashed, Clock, Hand, LoaderCircle, Play, RefreshCw, X } from 'lucide-react';
 
 import type { ProgressItem } from '@/lib/content-type/progress';
 import type { PoolRowState } from '@/lib/content-type/pool-rules';
@@ -14,6 +14,7 @@ import type { HubIdea, HubPost } from '@/lib/social-hub/types';
 const BADGE_ICON: Record<PoolRowState, typeof Circle> = {
   idea: Circle,
   making: LoaderCircle,
+  regenerating: RefreshCw,
   failed: CircleAlert,
   ready: CircleDashed,
   scheduled: Clock,
@@ -21,14 +22,14 @@ const BADGE_ICON: Record<PoolRowState, typeof Circle> = {
   posted: CircleCheck,
 };
 
-const BADGE_TONE: Partial<Record<PoolRowState, string>> = { failed: ' pl-badge--failed', needs_you: ' pl-badge--you', making: ' pl-badge--making' };
+const BADGE_TONE: Partial<Record<PoolRowState, string>> = { failed: ' pl-badge--failed', needs_you: ' pl-badge--you', making: ' pl-badge--making', regenerating: ' pl-badge--making' };
 
 /** A State Badge: icon plus the one word for the state (POOL_STATE_WORDS). Never an error. */
 export function Badge({ state }: { state: PoolRowState }) {
   const Icon = BADGE_ICON[state];
   return (
     <span className={`pl-badge${BADGE_TONE[state] ?? ''}`}>
-      <Icon className={state === 'making' ? 'pl-spin' : undefined} aria-hidden="true" />
+      <Icon className={state === 'making' || state === 'regenerating' ? 'pl-spin' : undefined} aria-hidden="true" />
       {POOL_STATE_WORDS[state]}
     </span>
   );
@@ -137,15 +138,22 @@ function topicKey(id: string): string {
   return id.startsWith(prefix) ? id.slice(prefix.length) : id;
 }
 
-function snapshot(item: ProgressItem): RunSnapshot {
-  return { state: item.state, stage: item.stage, error: item.error, requestedAt: item.requestedAt, startedAt: item.startedAt };
+/**
+ * A run as the pool reads it: the snapshot, the type's usual running time from past runs (the run poll's
+ * typicalSeconds), and whether it is this post's or idea's own run (`own`) or a whole-type run (a carousel daily run).
+ * Only an own run can make a post Regenerating (D6).
+ */
+export type PoolRun = RunSnapshot & { typicalSeconds?: number | null; own?: boolean };
+
+function snapshot(item: ProgressItem, own = true): PoolRun {
+  return { state: item.state, stage: item.stage, error: item.error, requestedAt: item.requestedAt, startedAt: item.startedAt, typicalSeconds: item.typicalSeconds, own };
 }
 
 /** A carousel run is one job for the type, not one idea: the same strip the header shows. */
-function typeRun(vertical: HubPost['vertical'], live: readonly ProgressItem[]): RunSnapshot | null {
+function typeRun(vertical: HubPost['vertical'], live: readonly ProgressItem[]): PoolRun | null {
   if (vertical !== 'carousels') return null;
   const hit = live.find((item) => item.label === 'Carousel run') ?? live[0];
-  return hit ? snapshot(hit) : null;
+  return hit ? snapshot(hit, false) : null;
 }
 
 /** The idea's own render, from the live poll (matched on its topic) or the dataset; null when none. Rows use only this. */
@@ -160,13 +168,23 @@ export function panelRun(idea: HubIdea, live: readonly ProgressItem[]): RunSnaps
   return ownRun(idea, live) ?? typeRun(idea.vertical, live);
 }
 
-export function runForPost(post: HubPost, ideas: readonly HubIdea[], live: readonly ProgressItem[]): RunSnapshot | null {
-  const topicId = post.refs.topicId ?? (post.idea ? topicKey(post.idea.id) : null);
-  if (topicId) {
-    const hit = live.find((item) => item.topicId === topicId);
-    if (hit) return snapshot(hit);
-    const fromIdea = ideas.find((idea) => topicKey(idea.id) === topicId)?.run;
-    if (fromIdea) return fromIdea;
-  }
-  return typeRun(post.vertical, live);
+/** The keys a run's topicId may name this post by: its topic, pitch or post idea ref, or its idea's id. */
+function postKeys(post: HubPost): string[] {
+  const keys = [post.refs.topicId, post.refs.pitchId, post.refs.postIdeaId, post.idea ? topicKey(post.idea.id) : null, post.idea?.id];
+  return [...new Set(keys.filter((k): k is string => Boolean(k)))];
+}
+
+/** This post's own render only (matched on its idea), from the live poll or the dataset; never a whole-type run. */
+export function ownPostRun(post: HubPost, ideas: readonly HubIdea[], live: readonly ProgressItem[]): PoolRun | null {
+  const keys = postKeys(post);
+  if (!keys.length) return null;
+  const hit = live.find((item) => item.topicId != null && (keys.includes(item.topicId) || keys.some((k) => k.endsWith(`:${item.topicId}`))));
+  if (hit) return snapshot(hit);
+  const fromIdea = ideas.find((idea) => keys.includes(idea.id) || keys.includes(topicKey(idea.id)))?.run;
+  return fromIdea ? { ...fromIdea, own: true } : null;
+}
+
+/** For a post panel's status line: the post's own render, else (Carousels) the type's run (marked not own). */
+export function runForPost(post: HubPost, ideas: readonly HubIdea[], live: readonly ProgressItem[]): PoolRun | null {
+  return ownPostRun(post, ideas, live) ?? typeRun(post.vertical, live);
 }

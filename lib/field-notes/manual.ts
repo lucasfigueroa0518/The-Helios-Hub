@@ -51,7 +51,7 @@ export const TIP_MAKE_REFUSALS = {
 /**
  * Make it on a chosen tip (Tommy, 2026-11-16: Field Notes runs like the other live types): queue one manual run that puts
  * this tip first, the same run Generate queues (same cap check, one run at a time; the social worker runs it). The run
- * fills the post's other slides from the queue. An archived or used tip is refused before anything is queued. Nothing
+ * fills the post's other three tip slides (TIPS_PER_POST in all) from the queue; short of tips, the post waits. An archived or used tip is refused before anything is queued. Nothing
  * here calls a model; the person's click approves the run's spend up to field_notes.settings.run_cap_usd.
  */
 export async function queueTipFieldNotesRun(q: HubQuery, tipId: string, requestedBy: string | null): Promise<{ ok: boolean; note: string; capUsd: number | null }> {

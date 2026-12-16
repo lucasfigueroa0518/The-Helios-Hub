@@ -40,16 +40,17 @@ function actions(over: Record<string, unknown> = {}) {
   return { a: reelAiDramaActions(deps as never), calls };
 }
 
-test('approve books a slot in Live and in Approval (contract §4.3; only Live posts), and books nothing while Paused', async () => {
+test('approve books a slot in Live and in Approval (contract §4.3; both post it at that slot, D1), and books nothing while Paused', async () => {
   const { a, calls } = actions();
   const out = await a.approve!(T, 'lucas');
   assert.equal(out.ok, true);
   assert.match(out.note, /^Approved\. It posts /);
   assert.deepEqual(calls[0], ['setVerdict', JOB, 'approved', 'lucas']);
   let booked = 0;
-  const approval = await actions({ publishingLive: async () => false, scheduleJob: async () => (booked += 1, { scheduled: true, publishAt: '2026-11-09T01:10:00Z' }) }).a.approve!(T, 'lucas');
+  // publishingLive is postsToInstagram(state): true in Approval as in Live (D1), so an approved reel posts at its slot.
+  const approval = await actions({ publishingLive: async () => true, scheduleJob: async () => (booked += 1, { scheduled: true, publishAt: '2026-11-09T01:10:00Z' }) }).a.approve!(T, 'lucas');
   assert.equal(booked, 1, 'Approval books the slot');
-  assert.match(approval.note, /^Approved\. It holds its slot .*nothing posts until AI Drama Reels are Live/);
+  assert.match(approval.note, /^Approved\. It posts /);
   const paused = await actions({ publishingLive: async () => false, holdsSlots: async () => false, scheduleJob: async () => assert.fail('Paused books nothing') }).a.approve!(T, 'lucas');
   assert.equal(paused.ok, true);
   assert.match(paused.note, /AI Drama Reels are Paused, so it stays in the pool/);

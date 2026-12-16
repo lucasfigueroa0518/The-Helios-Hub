@@ -37,6 +37,8 @@ wrapped in `withHangGuard(..., { onHang: fail the run })` (lib/content-runs/hang
 
 The numbered list below is the v1 flow; where it says one tip, `writePost` now takes 3-6 tips (seeds first, then scored candidates only when questions are approved), slide 1 is a Faces photo (`checkPhotoPool` refuses a run with none), and `cover_no_face` swaps the cover for another Faces photo.
 
+2026-12-15 (D10, D11): every post is exactly 6 slides, cover + `TIPS_PER_POST` (4) tips + Follow (`types.ts`; `TIP_SLIDES_MIN`/`TIP_SLIDES_MAX` are deprecated aliases of it). `writeDraft` refuses any other tip count; fewer than 4 usable tips (no tips, Writer skips or fact-check drops that a refill round cannot replace) means no post: the run skips (`no-tip`, `insufficient_source`). At most `MAX_FACE_PHOTOS` (2) people photos per post, the cover's included (`photos/pool.ts` `faceRoom`, used by `pickPostPhotos`, `pickReplacement` and `checkPhotoPool`); `checkPhotoPool` refuses a run before any spend when the pool cannot fill `POST_PHOTOS` (6) under that cap.
+
 
 1. `max_pending_drafts` (review posts not yet approved or rejected on the spine): full -> run `skipped`, `stop_reason` `pending-drafts: ...`. `queueFieldNotesRun` refuses with the same limit.
 2. Unused `candidate` tips older than `tip_expiry_days` become `expired` (the type's own housekeeping).

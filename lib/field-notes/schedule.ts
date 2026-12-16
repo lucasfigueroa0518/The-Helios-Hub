@@ -35,7 +35,7 @@ export const FIELD_NOTES_REJECTED_NOTE = 'This Field Notes post was rejected, so
 export const FIELD_NOTES_HARD_PUBLISH_NOTE = 'Hard published from the Social Hub (posted now, outside its slot).';
 export const FIELD_NOTES_APPROVED_OFF_NOTE = 'Approved. Field Notes is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
 export const FIELD_NOTES_NO_WINDOW_NOTE = 'No Field Notes window is open in the next two weeks.';
-export const FIELD_NOTES_PUBLISHING_OFF_NOTE = 'Field Notes isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+export const FIELD_NOTES_PUBLISHING_OFF_NOTE = 'Field Notes is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 export const FIELD_NOTES_MISSED_NOTE = 'Missed its window; place it again to post.';
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string } | null)?.code === '23505';
@@ -187,14 +187,16 @@ export function releaseDueFieldNotes(query: Query, opts: { requireApproval: bool
     notApprovedNote: FIELD_NOTES_NOT_APPROVED_NOTE,
     rejectedNote: FIELD_NOTES_REJECTED_NOTE,
     missed: { afterMinutes: FIELD_NOTES_MISSED_AFTER_MINUTES, note: FIELD_NOTES_MISSED_NOTE },
+    // Roll forward (2026-12-11): in Approval a post whose slot passed unapproved takes the next open slot.
+    afterNotApproved: (ids) => rollPassedFieldNotes(query, ids),
   });
 }
 
 export { FIELD_NOTES_SLOT };
 
 /**
- * Roll forward (Lucas, 2026-12-11): while Field Notes is in Approval (not Live, not Paused), a slot that passes with its
- * unapproved post is cancelled `slot-passed` by the publisher's sweep (D17, it never posts late); the same post then
+ * Roll forward (Lucas, 2026-12-11): while Field Notes is in Approval, a slot that passes with its unapproved post is
+ * cancelled by the release (FIELD_NOTES_NOT_APPROVED_NOTE; `slot-passed` from an older sweep) and never posts late; the same post then
  * takes the next open Field Notes slot, so an upcoming slot always shows a post waiting for approval rather than
  * nothing. `scheduleIds`: the rows the sweep just cancelled. A rejected post, or one already holding another slot,
  * stays put. Returns the posts rolled. Worker logic: redeploy the VM after changing it.
@@ -207,9 +209,9 @@ export async function rollPassedFieldNotes(query: Query, scheduleIds: readonly s
        JOIN social_hub.content_items ci ON ci.id = s.content_item_id
        JOIN field_notes.posts p ON p.id::text = ci.native_ref
        LEFT JOIN social_hub.approvals ap ON ap.content_item_id = ci.id
-      WHERE s.id = ANY($1::uuid[]) AND s.vertical = $2 AND s.status = 'cancelled' AND s.error = 'slot-passed'
+      WHERE s.id = ANY($1::uuid[]) AND s.vertical = $2 AND s.status = 'cancelled' AND (s.error = 'slot-passed' OR s.error = $3)
         AND p.status = 'review' AND ap.decision IS DISTINCT FROM 'rejected'`,
-    [[...scheduleIds], FIELD_NOTES_VERTICAL],
+    [[...scheduleIds], FIELD_NOTES_VERTICAL, FIELD_NOTES_NOT_APPROVED_NOTE],
   );
   const out: Array<{ postId: string; publishAt?: string; note?: string }> = [];
   for (const r of rows) {

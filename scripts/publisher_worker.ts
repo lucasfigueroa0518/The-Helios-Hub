@@ -143,7 +143,8 @@ async function main(): Promise<void> {
     for (const v of notLive) if (await isPaused(v)) paused.push(v);
     const passed = await cancelPassedSlots(query, notLive, paused);
     if (passed.length) log('slot_passed', { cancelled: passed.length, slots: passed });
-    // Field Notes in Approval: the passed post rolls to the next open slot, still waiting for approval (2026-12-11).
+    // Field Notes: a passed post rolls to the next open slot (2026-12-11). In Approval the release now rolls it
+    // (releaseDueFieldNotes); this covers a slot passed by the sweep.
     const fnPassed = passed.filter((p) => p.vertical === 'field_notes' && !paused.includes('field_notes' as PublishDriver['vertical'])).map((p) => p.id);
     if (fnPassed.length) {
       const { rollPassedFieldNotes } = await import('@/lib/field-notes/schedule');

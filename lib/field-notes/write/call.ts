@@ -3,7 +3,7 @@
  * pass a stub with canned tool_use responses; this module never builds a
  * real client and makes no network call itself.
  */
-import { TIP_SLIDES_MAX, TIP_SLIDES_MIN, type Tip } from '@/lib/field-notes/types';
+import { TIPS_PER_POST, type Tip } from '@/lib/field-notes/types';
 import { callTool, type CacheUsage, type FieldNotesClient } from './client';
 import { enforceCutOnly } from './edit';
 import { modelFactCheck } from './factcheck';
@@ -19,23 +19,23 @@ export type WriteDraftResult =
   | { ok: false; reason: string; skipped?: InsufficientSource[]; usage?: CacheUsage };
 
 /**
- * One Writer call for TIP_SLIDES_MIN to TIP_SLIDES_MAX tips. Tips the source cannot support come back in `skipped` and get no
- * slide. Fewer than TIP_SLIDES_MIN supported slides is `insufficient-source` (the Editor is never
- * called, nothing more is paid). A tip count outside that range is refused before any call.
+ * One Writer call for exactly TIPS_PER_POST tips. Tips the source cannot support come back in `skipped` and get no
+ * slide. Fewer than TIPS_PER_POST supported slides is `insufficient-source` (the Editor is never
+ * called, nothing more is paid). Any other tip count is refused before any call.
  */
 export async function writeDraft(client: FieldNotesClient, tips: Tip[]): Promise<WriteDraftResult> {
-  if (tips.length < TIP_SLIDES_MIN || tips.length > TIP_SLIDES_MAX) {
-    return { ok: false, reason: `the Writer takes ${TIP_SLIDES_MIN} to ${TIP_SLIDES_MAX} tips, got ${tips.length}` };
+  if (tips.length !== TIPS_PER_POST) {
+    return { ok: false, reason: `the Writer takes exactly ${TIPS_PER_POST} tips, got ${tips.length}` };
   }
   const r = await callTool(client, buildWriterRequest(tips), WRITER_TOOL_NAME);
   if (!r.ok) return r;
   const parsed = parseWriterOutput(r.input, tips.map((t) => t.id));
   if (!parsed.ok) return { ok: false, reason: `invalid draft: ${parsed.problems.join('; ')}`, usage: r.usage };
-  if (parsed.draft.slides.length < TIP_SLIDES_MIN) return { ok: false, reason: INSUFFICIENT_SOURCE_REASON, skipped: parsed.skipped, usage: r.usage };
+  if (parsed.draft.slides.length < TIPS_PER_POST) return { ok: false, reason: INSUFFICIENT_SOURCE_REASON, skipped: parsed.skipped, usage: r.usage };
   return { ok: true, draft: parsed.draft, skipped: parsed.skipped, usage: r.usage };
 }
 
-/** The reason writePost returns when fewer than TIP_SLIDES_MIN tips can be written (the source says what the thing is and what it does for the reader). */
+/** The reason writePost returns when fewer than TIPS_PER_POST tips can be written (the source says what the thing is and what it does for the reader). */
 export const INSUFFICIENT_SOURCE_REASON = 'insufficient-source';
 
 /** Editor pass: the model proposes cuts; code keeps only what is a pure cut. */
@@ -57,10 +57,11 @@ export type WritePostResult =
 
 /**
  * Tips -> Writer -> Editor -> gates. `ok` is false only for a hard failure, a failed call, or an
- * `insufficient-source` answer (fewer than TIP_SLIDES_MIN tips are supported; nothing more is paid). On success
+ * `insufficient-source` answer (fewer than TIPS_PER_POST tips are supported; nothing more is paid). On success
  * `draft.slides[].tipId` are the tips used, `skipped` the tips set aside, each with what its
- * source lacked, and `dropped` the slides the fact check failed while the caption and at least
- * TIP_SLIDES_MIN other slides passed (gates.ts): they are off the draft, each with its problems. `factCheck: 'model'` builds the model-backed checker on the SAME client passed
+ * source lacked, and `dropped` the slides the fact check failed while the caption and at least one other slide
+ * passed (gates.ts): they are off the draft, each with its problems, so the draft then holds fewer than
+ * TIPS_PER_POST slides and the caller refills or waits (run.ts; a post never goes out short). `factCheck: 'model'` builds the model-backed checker on the SAME client passed
  * here, so a guarded client meters the fact check too; a function is used as given; omitted means
  * the offline numeral check.
  */

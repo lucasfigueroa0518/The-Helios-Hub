@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, Check } from 'lucide-react';
 
-import { Badge, ScoreSection, SidePanel } from '@/components/content-type/pool/bits';
+import { Badge, ScoreSection, SidePanel, type PoolRun } from '@/components/content-type/pool/bits';
 import { ActionBar } from '@/components/social-hub/house/ActionBar';
 import { CaptionMore } from '@/components/social-hub/post/CaptionMore';
+import { RegeneratingBar } from '@/components/social-hub/post/RegeneratingBar';
 import { RevisionBox } from '@/components/social-hub/post/RevisionBox';
 import '@/components/social-hub/post/review.css';
 import { TypeMark } from '@/components/ui/parts';
@@ -15,8 +16,8 @@ import type { TypeCard } from '@/lib/content-type/model';
 import { lockReason, revisionRefs } from '@/lib/revisions/box-state';
 import { actionEnabled } from '@/lib/social-hub/flags';
 import { verticalInfo } from '@/lib/social-hub/verticals';
-import type { PoolRowState } from '@/lib/content-type/pool-rules';
-import { runStatusText, type RunSnapshot } from '@/lib/content-type/run-status';
+import { isRegenerating, lockWhileRegenerating, type PoolRowState } from '@/lib/content-type/pool-rules';
+import { runStatusText } from '@/lib/content-type/run-status';
 import type { HubIdea, HubPost } from '@/lib/social-hub/types';
 import { clock, displayName, shortDate } from '@/lib/social-hub/views/format';
 
@@ -28,6 +29,9 @@ import { clock, displayName, shortDate } from '@/lib/social-hub/views/format';
  * View on Instagram. On the design system (planning/Design System/migration-02-opened-post.md): the state is one
  * quiet line, with a badge only for Needs you and Failed.
  * A type adds its own post controls through `extras` (Text on Screen: song, finish, publish).
+ * While the post regenerates (D6: its own render in flight, or `state` says so) the panel shows the Regenerating bar
+ * with the time so far and the type's usual time, and Approve, Publish now and Regenerate are off with the reason;
+ * when it finishes, a short "Regenerated" note and the newest version.
  */
 export function PostPanel({ card, versions, onVersion, state, meta, idea, run, now, readOnly, extras, onClose }: {
   card: TypeCard;
@@ -38,7 +42,8 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
   /** "Posts Tue, 7:00 PM · made 2 d ago · archives in 28 d", when the post is in the Made window. */
   meta: string | null;
   idea: HubIdea | null;
-  run: RunSnapshot | null;
+  /** The post's run (bits.ts runForPost): only its own run (`own` not false) can mark it Regenerating. */
+  run: PoolRun | null;
   now: number;
   readOnly: boolean;
   extras?: ReactNode;
@@ -46,7 +51,12 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
 }) {
   const { post, offer } = card;
   const when = post.postedAt ?? post.publishAt;
-  const status = run && run.state !== 'failed' ? runStatusText(run, now) : null;
+  const ownRun = run && run.own !== false ? run : null;
+  const regenerating = state === 'regenerating' || isRegenerating(post, ownRun);
+  const shownState: PoolRowState = regenerating ? 'regenerating' : state;
+  const menu = lockWhileRegenerating(offer.menu, regenerating);
+  const regenerated = useRegenerated(regenerating, versions, post.id, onVersion);
+  const status = run && run.state !== 'failed' && !regenerating ? runStatusText(run, now) : null;
   const versionToggle = versions.length > 1 ? (
     <div className="pl-versions">
       <Segmented
@@ -59,6 +69,9 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
   ) : null;
   const runLines = (
     <>
+      {regenerating && ownRun && ownRun.state !== 'failed' ? <RegeneratingBar run={ownRun} usualSeconds={ownRun.typicalSeconds} /> : null}
+      {regenerating && !ownRun ? <p className="pl-run" role="status">Regenerating · this post is unavailable until the new version is ready</p> : null}
+      {regenerated && !regenerating ? <p className="pl-run" role="status">Regenerated · this is the new version</p> : null}
       {status ? <p className="pl-run">{status}</p> : null}
       {run?.state === 'failed' ? (
         <div className="pl-err pl-err--lead">
@@ -72,7 +85,6 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
   // Not posted yet: the same review layout as the Social drawer (drawer option 1, 2026-12-10). Preview, caption,
   // then Revise and Approve pinned at the bottom; every other action sits in the ⋯ menu.
   if (post.status !== 'published') {
-    const menu = offer.menu;
     const reviewMenu = { primary: menu.primary, secondary: [], more: [...menu.secondary, ...menu.more], links: [], offNote: menu.offNote };
     const reviseRefs = revisionRefs(post.vertical, post.refs);
     return (
@@ -82,7 +94,7 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
           {runLines}
           <p className="sh-review__type">
             <TypeMark type={post.vertical} label={verticalInfo(post.vertical).label} />
-            {state === 'needs_you' || state === 'failed' ? <Badge state={state} /> : null}
+            {shownState === 'needs_you' || shownState === 'failed' || shownState === 'regenerating' ? <Badge state={shownState} /> : null}
             <span>{when ? `${shortDate(when)} ${clock(when)}` : post.slot ? post.slot.label : 'No slot yet'}</span>
           </p>
           <Media key={post.id} post={post} making={state === 'making'} failed={state === 'failed'} />
@@ -114,7 +126,7 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
       </p>
       {offer.state.line ? <p className="pl-meta pl-meta--lead">{offer.state.line}</p> : null}
       <div className="sh pl-actbar">
-        <ActionBar menu={offer.menu} readOnly={readOnly} />
+        <ActionBar menu={menu} readOnly={readOnly} />
       </div>
       <Media key={post.id} post={post} making={state === 'making'} failed={state === 'failed'} />
       {post.description ? (
@@ -157,6 +169,27 @@ export function PostPanel({ card, versions, onVersion, state, meta, idea, run, n
       {extras ? <div className="pl-extras">{extras}</div> : null}
     </SidePanel>
   );
+}
+
+/**
+ * After a regenerate ends: the "Regenerated" note shows, and once the new version arrives (it leads `versions`) the
+ * panel switches to it. True from the end of the regenerate until the panel closes.
+ */
+function useRegenerated(regenerating: boolean, versions: readonly TypeCard[], postId: string, onVersion: (postId: string) => void): boolean {
+  const was = useRef(regenerating);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (was.current && !regenerating) setDone(true);
+    if (regenerating) setDone(false);
+    was.current = regenerating;
+  }, [regenerating]);
+  const newest = versions[0]?.post.id ?? null;
+  useEffect(() => {
+    if (done && newest && newest !== postId) onVersion(newest);
+    // Only when the newest version changes after a regenerate; picking an older version by hand stays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done, newest]);
+  return done;
 }
 
 /** The playable reel, or every carousel / story page side by side (pick 7, C); before media exists, the ghost title. */

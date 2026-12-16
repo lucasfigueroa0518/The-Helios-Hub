@@ -26,7 +26,7 @@ import {
 } from '@/lib/ai-events/schedule';
 import { busyFeedTimes } from '@/lib/instagram/feed-spacing';
 import { setSlotSource } from '@/lib/social-hub/slots/write';
-import { approveItem, bookSlot, ensureContentItem } from '@/lib/social-hub/spine';
+import { approveItem, bookSlot, ensureContentItem, rejectItem } from '@/lib/social-hub/spine';
 import type { Query } from '@/lib/social/store/pg';
 
 import { openAiEventsDb, seedAiEventsPost } from './fixtures/ai-events/seed';
@@ -136,13 +136,20 @@ test('reject cancels the slot and marks the post; unschedule frees it', async ()
   assert.equal((await q(`SELECT status FROM ai_events.posts WHERE id = $1`, [id])).rows[0].status, 'rejected');
 });
 
-test('Hard publish: refused unless Live (Paused, Approval, mismatch); Live, it approves and queues a force attempt', async () => {
-  for (const state of ['paused', 'approval', 'mismatch'] as const) {
+test('Hard publish: refused only when Paused (or the mismatch); Approval and Live approve and queue a force attempt (D1)', async () => {
+  for (const state of ['paused', 'mismatch'] as const) {
     const off = await db({ state });
     const a = await seedAiEventsPost(off.query);
     assert.deepEqual(await hardPublishAiEventsPost(off.q, a), { queued: false, note: AI_EVENTS_PUBLISHING_OFF_NOTE, terminal: true }, state);
     assert.equal((await off.q(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0].n, 0, state);
   }
+  assert.equal(AI_EVENTS_PUBLISHING_OFF_NOTE, 'AI Events is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.');
+
+  const approval = await db({ state: 'approval' });
+  const c = await seedAiEventsPost(approval.query);
+  assert.equal((await hardPublishAiEventsPost(approval.q, c)).queued, true, 'Approval: Hard publish works');
+  assert.deepEqual((await approval.q(`SELECT trigger FROM social_hub.publish_attempts`)).rows.map((r) => r.trigger), ['force']);
+  assert.deepEqual((await approval.q(`SELECT decision, via FROM social_hub.approvals`)).rows.map((r) => [r.decision, r.via]), [['approved', 'force']]);
 
   const live = await db();
   const b = await seedAiEventsPost(live.query);
@@ -196,6 +203,47 @@ test('release: an approved due slot is queued; unapproved and missed ones are ca
   ]);
   assert.ok(rows[0].publish_attempt_id);
   assert.equal((await q(`SELECT trigger FROM social_hub.publish_attempts`)).rows[0].trigger, 'auto');
+});
+
+test('release in Live (requireApproval false): an unapproved due slot is queued; a rejected one is still cancelled (D1)', async () => {
+  const { query, q } = await db();
+  const waiting = await seedAiEventsPost(query);
+  const rejected = await seedAiEventsPost(query, { weekKey: '2026-W45', slug: 'w45', nyDate: '2026-11-01' });
+  const now = Date.now();
+  const book = async (postId: string, nyDate: string) => {
+    const itemId = (await aiEventsItemId(q, postId))!;
+    await bookSlot(q, { vertical: AI_EVENTS_SPINE_VERTICAL, itemId, nyDate, slot: 'evening', publishAt: new Date(now - 5 * 60_000), source: 'auto' });
+    return itemId;
+  };
+  await book(waiting, '2026-10-25');
+  await rejectItem(q, await book(rejected, '2026-11-01'));
+  assert.equal(await releaseDueAiEvents(q, { requireApproval: false }), 1);
+  const rows = (await q(`SELECT ny_date::text AS d, status, error FROM social_hub.schedule ORDER BY ny_date`)).rows;
+  assert.deepEqual(rows.map((r) => [r.d, r.status, r.error]), [
+    ['2026-10-25', 'publishing', null],
+    ['2026-11-01', 'cancelled', AI_EVENTS_REJECTED_NOTE],
+  ]);
+});
+
+test('release in Approval (requireApproval true): the same unapproved slot is cancelled, and a rejected one too (D1)', async () => {
+  const { query, q } = await db({ state: 'approval' });
+  const waiting = await seedAiEventsPost(query);
+  const rejected = await seedAiEventsPost(query, { weekKey: '2026-W45', slug: 'w45', nyDate: '2026-11-01' });
+  const now = Date.now();
+  const book = async (postId: string, nyDate: string) => {
+    const itemId = (await aiEventsItemId(q, postId))!;
+    await bookSlot(q, { vertical: AI_EVENTS_SPINE_VERTICAL, itemId, nyDate, slot: 'evening', publishAt: new Date(now - 5 * 60_000), source: 'auto' });
+    return itemId;
+  };
+  await book(waiting, '2026-10-25');
+  await rejectItem(q, await book(rejected, '2026-11-01'));
+  assert.equal(await releaseDueAiEvents(q, { requireApproval: true }), 0);
+  const rows = (await q(`SELECT ny_date::text AS d, status, error FROM social_hub.schedule ORDER BY ny_date`)).rows;
+  assert.deepEqual(rows.map((r) => [r.d, r.status, r.error]), [
+    ['2026-10-25', 'cancelled', AI_EVENTS_NOT_APPROVED_NOTE],
+    ['2026-11-01', 'cancelled', AI_EVENTS_REJECTED_NOTE],
+  ]);
+  assert.equal((await q(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0].n, 0);
 });
 
 /** Sunday 2026-10-25, 9:31 AM New York (just after the 9:30 run). */

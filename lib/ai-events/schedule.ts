@@ -6,6 +6,7 @@
  * Carousels and Last Few Days (lib/social/overnight/schedule.ts, modelled on lib/lfd/schedule.ts).
  */
 import { holdsSlots, postsToInstagram, stateOf, type TypeState } from '@/lib/content-type/state';
+import { isRegenerating, REGENERATING_PUBLISH_NOTE } from '@/lib/publishing/regenerating';
 import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import { busyFeedTimes, ownFeedTimes } from '@/lib/instagram/feed-spacing';
 import { chooseFromWindows, slotTakenKey, uniformIndex } from '@/lib/instagram/window';
@@ -42,7 +43,7 @@ export const AI_EVENTS_REJECTED_NOTE = 'This AI Events post was rejected, so it 
 export const AI_EVENTS_HARD_PUBLISH_NOTE = 'Hard published from the Social Hub (posted now, outside its slot).';
 export const AI_EVENTS_APPROVED_OFF_NOTE = 'Approved. AI Events is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
 export const AI_EVENTS_DAY_PASSED_NOTE = 'Its Sunday has passed; use Place to pick a day with an AI Events slot.';
-export const AI_EVENTS_PUBLISHING_OFF_NOTE = 'AI Events isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+export const AI_EVENTS_PUBLISHING_OFF_NOTE = 'AI Events is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 export const AI_EVENTS_MISSED_NOTE = 'Missed its window; place it again to post.';
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string } | null)?.code === '23505';
@@ -186,6 +187,8 @@ export async function unscheduleAiEventsPost(query: Query, postId: string): Prom
 export async function hardPublishAiEventsPost(query: Query, postId: string): Promise<Queued> {
   // Only Live posts (D16): otherwise nothing is approved, closed or queued; a force attempt would wait unclaimed.
   if (!postsToInstagram(await aiEventsState(query))) return { queued: false, note: AI_EVENTS_PUBLISHING_OFF_NOTE, terminal: true };
+  // Never posts mid-rebuild (D6, S2): refused before anything is approved or closed.
+  if (await isRegenerating(query, 'ai_events', postId)) return { queued: false, note: REGENERATING_PUBLISH_NOTE, terminal: false, status: 409 };
   const itemId = await aiEventsItemId(query, postId);
   if (itemId) await forceApproveItem(query, itemId, AI_EVENTS_HARD_PUBLISH_NOTE);
   return queueAiEventsPublish(query, postId, 'force');

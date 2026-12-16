@@ -91,7 +91,7 @@ function dedupe(problems: FitProblem[]): FitProblem[] {
 
 export type RenderedPost = { slides: RenderedSlide[]; layouts: SlideLayout[]; problems: FitProblem[] };
 
-/** Plans and renders every slide of a post (cover, TIP_SLIDES_MIN to TIP_SLIDES_MAX tip slides, Follow), numbering problems from 1. */
+/** Plans and renders every slide of a post (cover, TIPS_PER_POST tip slides, Follow), numbering problems from 1. */
 export async function planAndRenderPost(inputs: SlideInput[], deps: PlannerDeps & { browser?: Browser } = {}): Promise<RenderedPost> {
   const run = async (browser: Browser): Promise<RenderedPost> => {
     const layouts: SlideLayout[] = [];

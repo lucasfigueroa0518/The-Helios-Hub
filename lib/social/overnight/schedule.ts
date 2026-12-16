@@ -11,6 +11,7 @@ import { quotaFromSlots, slotPlan } from '@/lib/social-hub/slots';
 import { chooseTemplateSlot } from '@/lib/social-hub/slots/scheduler';
 import type { SlotSource } from '@/lib/social-hub/slots/types';
 import { approveItem, bookSlot, rejectItem } from '@/lib/social-hub/spine';
+import { isRegenerating, isSuperseded, REGENERATING_PUBLISH_NOTE, regeneratingRefs, SUPERSEDED_NOTE, SUPERSEDED_SQL, supersededRefs, waitsForRegenerate } from '@/lib/publishing/regenerating';
 import { readTypeGate } from '@/lib/social/refill';
 import { datesByWeekday } from '@/lib/lfd/days';
 import { carouselOffDays } from '@/lib/lfd/settings';
@@ -155,6 +156,8 @@ WHERE r.id = $1 AND p.status = 'review' AND p.origin = 'pipeline' AND p.slide_ob
                    WHERE ci.vertical = 'carousels' AND ci.native_ref = p.id::text AND s.status IN ('scheduled', 'publishing'))
   -- Back in Made (D17, D18): a post unslotted by Pause or a passed slot stays approved and is never re-slotted here.
   AND NOT ${unslottedSql(`(SELECT ci.id FROM social_hub.content_items ci WHERE ci.vertical = 'carousels' AND ci.native_ref = p.id::text LIMIT 1)`)}
+  -- A post a rerun replaced is never booked again (review M3).
+  AND NOT ${SUPERSEDED_SQL.carousels!('p.id::text')}
 ORDER BY o.n
 LIMIT $2`;
 
@@ -206,7 +209,7 @@ export async function approveSchedule(query: Query, scheduleId: string): Promise
 }
 
 export const CAROUSEL_APPROVED_PAUSED_NOTE = 'Approved. Carousels is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
-export const CAROUSEL_NOT_LIVE_NOTE = 'Carousels isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+export const CAROUSEL_NOT_LIVE_NOTE = 'Carousels is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 
 /**
  * A person approves a carousel that has no slot yet (Content ready, P2-M4). In Approval or Live (holdsSlots,
@@ -258,11 +261,13 @@ export type ReleaseRules = {
   rejectedNote: string;
   /** Optional (Last Few Days only): a slot more than `afterMinutes` past due is cancelled with `note`, never posted late. */
   missed?: { afterMinutes: number; note: string };
+  /** Optional (Field Notes): the slots this pass cancelled because nobody approved them, after the pass. */
+  afterNotApproved?: (scheduleIds: string[]) => Promise<unknown>;
 };
 
 /**
- * Due slots become publish attempts. With require_approval on (the default),
- * an unapproved slot is cancelled instead. A failing queue check fails the
+ * Due slots become publish attempts. While approval is needed (the Approval state,
+ * requiresApproval), an unapproved slot is cancelled instead; a rejected one always is. A failing queue check fails the
  * slot, with the reason. Carousels and Last Few Days share this rule.
  */
 export async function releaseDueFor(query: Query, rules: ReleaseRules): Promise<number> {
@@ -277,14 +282,25 @@ export async function releaseDueFor(query: Query, rules: ReleaseRules): Promise<
   );
   const cancel = (id: string, note: string) =>
     query(`UPDATE social_hub.schedule SET status = 'cancelled', error = $2 WHERE id = $1 AND status = 'scheduled'`, [id, note]);
+  // Never posts mid-regenerate (D6): a slot whose post is regenerating waits for the new version (lib/publishing/regenerating.ts).
+  const regenerating = rows.length ? await regeneratingRefs(query, rules.vertical) : new Set<string>();
+  // A version a newer one replaced never posts, in any state (lib/publishing/regenerating.ts SUPERSEDED_SQL).
+  const superseded = rows.length ? await supersededRefs(query, rules.vertical, rows.map((r) => r.native_ref)) : new Set<string>();
   let released = 0;
+  const notApproved: string[] = [];
   for (const row of rows) {
     if (row.decision === 'rejected') {
       await cancel(row.id, rules.rejectedNote);
       continue;
     }
+    if (waitsForRegenerate(row.native_ref, regenerating)) continue;
+    if (isSuperseded(row.native_ref, superseded)) {
+      await cancel(row.id, SUPERSEDED_NOTE);
+      continue;
+    }
     if (rules.requireApproval && row.decision !== 'approved') {
       await cancel(row.id, rules.notApprovedNote);
+      notApproved.push(String(row.id));
       continue;
     }
     if (rules.missed && new Date(row.publish_at).getTime() < Date.now() - rules.missed.afterMinutes * 60_000) {
@@ -308,6 +324,7 @@ export async function releaseDueFor(query: Query, rules: ReleaseRules): Promise<
       await query(`UPDATE social_hub.schedule SET status = 'scheduled', error = $2 WHERE id = $1`, [row.id, result.note]);
     }
   }
+  if (notApproved.length && rules.afterNotApproved) await rules.afterNotApproved(notApproved);
   return released;
 }
 
@@ -363,6 +380,8 @@ export const HARD_PUBLISH_NOTE = 'Hard published from the Social Hub (posted now
  */
 export async function hardPublishPost(query: Query, postId: string): Promise<Queued> {
   if (!postsToInstagram((await readTypeGate(query, 'carousels')).state)) return { queued: false, note: CAROUSEL_NOT_LIVE_NOTE, terminal: true };
+  // Never posts mid-regenerate (D6, S2): refused before anything is approved or closed.
+  if (await isRegenerating(query, 'carousels', postId)) return { queued: false, note: REGENERATING_PUBLISH_NOTE, terminal: false, status: 409 };
   const itemId = await carouselItemId(query, postId);
   if (itemId) await forceApproveItem(query, itemId, HARD_PUBLISH_NOTE);
   return queuePublish(query, postId, 'force');

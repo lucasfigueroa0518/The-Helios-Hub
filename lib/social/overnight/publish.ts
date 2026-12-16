@@ -41,7 +41,7 @@ const NOUN: Record<FeedVertical, string> = { carousels: 'carousel', last_few_day
 
 export type Queued =
   | { queued: true; id: string }
-  | { queued: false; note: string; terminal: boolean; alreadyPublished?: true };
+  | { queued: false; note: string; terminal: boolean; alreadyPublished?: true; status?: number };
 
 /** The caption Instagram gets: the post's caption, then its photo credits. */
 export function carouselCaption(render: Pick<RenderPost, 'caption' | 'attributionBlock'>): string {

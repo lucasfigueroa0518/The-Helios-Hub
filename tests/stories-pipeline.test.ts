@@ -282,7 +282,7 @@ async function setSwitches(db: Awaited<ReturnType<typeof harnessDb>>['db'], s: {
 
 // Settings standard (D16): every post needs a person's approval, so the old "approval off → self-approve" expectation
 // contradicts the contract; the set now waits at ready, a person approves it, and a Live type schedules it.
-test('worker (Live, approval stored off): auto request at 3 AM → build → waits for Approve → schedule → publish in order → history, no photos, insights, cell stays open (AT-78)', async () => {
+test('worker (Live): auto request at 3 AM → build → books with no Approve (D1) → publish in order → history, no photos, insights, cell stays open (AT-78)', async () => {
   const { db } = await harnessDb();
   await saveSeriesSetting(db, 'ai_trivia', { auto: true });
   await setSwitches(db, { requireApproval: false, publishingLive: true });
@@ -317,13 +317,9 @@ test('worker (Live, approval stored off): auto request at 3 AM → build → wai
     insights: () => ({ storyInsights: async () => ({ metrics: { reach: 50, taps_forward: 40 }, raw: [], notEnoughViewers: false }) }),
   };
   const first = await tick(deps);
-  assert.deepEqual(first, { built: 1, scheduled: 0, published: 0, insights: 0 });
+  assert.deepEqual(first, { built: 1, scheduled: 1, published: 0, insights: 0 }, 'Live needs no Approve: the built set books its minute (D1)');
   assert.equal(daily.length, 1, 'the daily writer runs at the 3:00 refresh');
   assert.equal(renderer.renders, 0, 'AI Trivia never goes through the image renderer');
-  const [built] = await listSets(db, { series: 'ai_trivia' });
-  assert.equal(built!.status, 'ready', 'require_approval stored off is never read: the set waits for a person');
-  await (await import('@/lib/stories/repository')).approveSet(db, built!.id);
-  assert.equal((await tick(deps)).scheduled, 1);
   const [set] = await listSets(db, { series: 'ai_trivia' });
   assert.deepEqual(st.uploads, ['01-question.mp4', '01-question.jpg', '02-answer.mp4', '02-answer.jpg'].map((n) => `sets/${set!.id}/${n}`));
   assert.deepEqual(triviaRender.calls.map((c) => c.roles), [['question', 'answer']]);
@@ -357,7 +353,7 @@ test('worker (Live, approval stored off): auto request at 3 AM → build → wai
 const MD_FRAMES = [{ seq: 1, role: 'opener' as const, backdrop: 'black' as const, copy: { role: 'opener' as const, date: 'Thursday, October 8', storyCount: 1 } }];
 const noDaily = async () => null;
 
-test('worker: a flagged auto set is not self-approved (no set ever is, D16)', async () => {
+test('worker: a flagged auto set is not self-approved (no set ever is, D16); in Live it still books with no approval (D1), in Approval it waits', async () => {
   const { db } = await harnessDb();
   await saveSeriesSetting(db, 'morning_download', { auto: true });
   await setSwitches(db, { requireApproval: false, publishingLive: true });
@@ -373,13 +369,51 @@ test('worker: a flagged auto set is not self-approved (no set ever is, D16)', as
   };
   const r = await tick(deps);
   assert.equal(r.built, 1);
-  assert.equal(r.scheduled, 0);
+  assert.equal(r.scheduled, 1, 'Live books what was made, flagged or not; only a rejected set never posts');
   const sets = await listSets(db, {});
-  assert.equal(sets[0]!.status, 'ready');
+  assert.equal(sets[0]!.status, 'scheduled');
   assert.equal(sets[0]!.flagged, true);
+  assert.equal((await db.query<{ approved_at: string | null }>(`SELECT approved_at::text AS approved_at FROM stories.sets WHERE id = $1`, [sets[0]!.id])).rows[0]!.approved_at, null, 'booked unreviewed, never self-approved');
+
+  // Approval: the same flagged set waits at ready for a person.
+  const { db: db2 } = await harnessDb();
+  await saveSeriesSetting(db2, 'morning_download', { auto: true });
+  const a = await tick({ ...deps, db: db2, sourceDb: db2, builder: async () => ({ ...(await deps.builder()), db: db2, sourceDb: db2 }) });
+  assert.deepEqual([a.built, a.scheduled], [1, 0]);
+  const waiting = await listSets(db2, {});
+  assert.deepEqual([waiting[0]!.status, waiting[0]!.flagged], ['ready', true]);
 });
 
-test('worker (Approval: auto on, Live off): nothing before 3 AM; an auto set waits at ready for Approve; an approved set takes its minute but never posts, and goes back to Made once it passes', async () => {
+// Review M1: a set booked unreviewed in Live, then the type goes back to Approval before its minute: it never posts.
+test('worker: booked in Live with no approval, switched to Approval → at its minute it does not post; back to ready, slot freed (D1)', async () => {
+  const { db } = await harnessDb();
+  await saveSeriesSetting(db, 'morning_download', { auto: true });
+  await setSwitches(db, { requireApproval: false, publishingLive: true });
+  const renderer = await stubRenderer();
+  const st = storage();
+  let clock = new Date('2026-10-08T08:00:00Z');
+  const deps = {
+    db, sourceDb: db, now: () => clock, triviaDaily: noDaily, roaDaily: noDaily,
+    builder: async () => ({ db, sourceDb: db, jevTransport: stubJev(), write: stubWriter({}), photos: stubPhotos(), renderer, review: cleanReview, storage: st, builders: { morning_download: async () => ({ ok: true as const, payload: {}, frames: MD_FRAMES, candidates: [], historyKeys: [] }) } }),
+    meta: () => { throw new Error('an unapproved set must not post'); },
+    storage: () => st,
+    insights: () => ({ storyInsights: async () => ({ metrics: {}, raw: [], notEnoughViewers: false }) }),
+  };
+  assert.equal((await tick(deps)).scheduled, 1, 'Live books the built set unreviewed');
+  const [booked] = await listSets(db, {});
+  assert.equal(booked!.status, 'scheduled');
+  await setSwitches(db, { requireApproval: true, publishingLive: false }); // Live → Approval
+  clock = new Date(new Date(booked!.publish_at!).getTime() + 1000);
+  const r = await tick(deps);
+  assert.equal(r.published, 0, 'nobody approved it: it does not post');
+  const [after] = await listSets(db, {});
+  assert.deepEqual([after!.status, after!.publish_at], ['ready', null], 'back to ready, waiting for a person');
+  const { rows } = await db.query<{ status: string }>(`SELECT status FROM social_hub.schedule WHERE legacy_id = $1::uuid`, [booked!.id]);
+  assert.deepEqual(rows.map((x) => x.status), ['cancelled'], 'its slot is freed');
+  assert.equal((await tick(deps)).scheduled, 0, 'Approval does not re-book an unreviewed set');
+});
+
+test('worker (Approval: auto on, Live off): nothing before 3 AM; an auto set waits at ready for Approve; an approved set takes its minute and posts at it (D1)', async () => {
   const { db } = await harnessDb();
   await saveSeriesSetting(db, 'morning_download', { auto: true });
   const renderer = await stubRenderer();
@@ -401,16 +435,15 @@ test('worker (Approval: auto on, Live off): nothing before 3 AM; an auto set wai
   const [set] = await repo.listSets(db, { series: 'morning_download' });
   assert.equal(set!.status, 'ready', 'require_approval is on by default');
   await repo.approveSet(db, set!.id);
-  // Approval holds slots (contract §4.3): the approved set gets its minute; only Live posts (meta would throw).
+  // Approval holds slots (contract §4.3): the approved set gets its minute; nothing is due before it.
   const booked = await tick(deps);
-  assert.deepEqual([booked.scheduled, booked.published], [1, 0], 'publishing_live is off by default: Approval books, never posts');
+  assert.deepEqual([booked.scheduled, booked.published], [1, 0], 'booked, not yet due');
   assert.equal((await getSet(db, set!.id))!.set.status, 'scheduled');
-  // Its minute passes without posting: back to Made, still approved, never re-slotted (D17, D18).
+  // Its minute comes: Approval posts an approved set (D1), so the publish step reaches Instagram (the stub throws);
+  // it is not sent back to Made.
   clock = new Date('2026-10-08T15:00:00Z'); // 11:00 AM
-  const after = await tick(deps);
-  assert.deepEqual([after.scheduled, after.published], [0, 0]);
-  assert.equal((await getSet(db, set!.id))!.set.status, 'approved');
-  assert.equal((await tick(deps)).scheduled, 0, 'never re-slotted by the worker');
+  await assert.rejects(tick(deps), /nothing may publish/);
+  assert.equal((await getSet(db, set!.id))!.set.status, 'publishing', 'claimed for posting, not back in Made');
 });
 
 test('insights: a frame gets its final capture at 23 hours, before it drops out at 24', async () => {

@@ -1,5 +1,6 @@
 import type { Queryable } from '@/lib/explainers/db';
-import { postsToInstagram, stateOf } from '@/lib/content-type/state';
+import { postsToInstagram, requiresApproval, stateOf } from '@/lib/content-type/state';
+import { isRegenerating, REGENERATING_PUBLISH_NOTE } from '@/lib/publishing/regenerating';
 import { CAPTION_MAX_CHARS, stripEpisodePrefix } from '@/lib/explainers/caption-format';
 import { checkAccountQuota } from '@/lib/instagram/account-gate';
 import { TRIAL_GRADUATION_STRATEGY } from '@/lib/reels/config';
@@ -28,7 +29,7 @@ export type PublishTrigger = 'approve' | 'auto' | 'force';
 
 export type Queued =
   | { queued: true; id: string }
-  | { queued: false; note: string; terminal: boolean; alreadyPublished?: true };
+  | { queued: false; note: string; terminal: boolean; alreadyPublished?: true; status?: number };
 
 function isUniqueViolation(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === '23505';
@@ -57,7 +58,16 @@ export async function nextPublishedEpisode(db: Queryable, meta?: Pick<ReelMetaCl
   }
 }
 
-/** What a job needs before it can go: approved, rendered, video in the bucket, a caption that fits. */
+/** Whether Explainers need a person's approval before posting: Approval yes, Live no (requiresApproval). */
+async function explainersNeedApproval(db: Queryable): Promise<boolean> {
+  const { rows } = await db.query<{ key: string; value: unknown }>(
+    `SELECT key, value FROM explainers.settings WHERE key IN ('auto_render', 'publishing_live')`,
+  );
+  const on = (key: string) => rows.some((row) => row.key === key && row.value === true);
+  return requiresApproval(stateOf(on('auto_render'), on('publishing_live')).state);
+}
+
+/** What a job needs before it can go: approved (unless Live), rendered, video in the bucket, a caption that fits. */
 export async function publishReadiness(
   db: Queryable,
   jobId: string,
@@ -92,8 +102,8 @@ export async function publishReadiness(
   if (job.published) return { ok: false, note: 'This explainer is already published.', alreadyPublished: true };
   if (job.status !== 'ok') return { ok: false, note: `The render is ${job.status}, not finished.` };
   if (job.verdict === 'rejected') return { ok: false, note: 'This reel was rejected.' };
-  // Every post needs a person's approval (settings standard D16): require_approval is never read as false.
-  if (job.verdict !== 'approved') return { ok: false, note: 'Only a reel a person approved can be published.' };
+  // Approval needs a person's approval; Live posts an unreviewed render (requiresApproval). A rejected one never posts.
+  if (job.verdict !== 'approved' && (await explainersNeedApproval(db))) return { ok: false, note: 'Only a reel a person approved can be published.' };
   if (!job.video) return { ok: false, note: 'The render has no video.' };
   if (job.location !== 'bucket') return { ok: false, note: 'The video is only on the machine that rendered it, not in Storage.' };
   const caption = stripEpisodePrefix(job.caption ?? '');
@@ -263,7 +273,7 @@ export async function carryAttempt(deps: PublishDeps, id: string): Promise<{ id:
  * it cannot post twice. Refused unless Explainers are Live (D16), before
  * anything is recorded.
  */
-export const EXPLAINERS_NOT_LIVE_NOTE = 'Explainers aren’t Live, so nothing posts to Instagram. Set them to Live in the Settings tab first.';
+export const EXPLAINERS_NOT_LIVE_NOTE = 'Explainers are Paused, so nothing posts to Instagram. Set them to Approval or Live in the Settings tab first.';
 
 export async function hardPublishJob(db: Queryable, jobId: string, by: string): Promise<Queued> {
   const { rows } = await db.query<{ verdict: string | null }>(`SELECT verdict FROM explainers.feedback WHERE job_id = $1`, [jobId]);
@@ -275,6 +285,8 @@ export async function hardPublishJob(db: Queryable, jobId: string, by: string): 
   );
   const on = (key: string) => keys.some((row) => row.key === key && row.value === true);
   if (!postsToInstagram(stateOf(on('auto_render'), on('publishing_live')).state)) return { queued: false, note: EXPLAINERS_NOT_LIVE_NOTE, terminal: false };
+  // Never posts mid-regenerate (D6, S2): refused before anything is recorded.
+  if (await isRegenerating((t, p) => db.query(t, p as never) as never, 'explainers', jobId)) return { queued: false, note: REGENERATING_PUBLISH_NOTE, terminal: false, status: 409 };
   if (verdict == null) {
     await db.query(
       `INSERT INTO explainers.feedback (job_id, verdict, tags, note, created_by)

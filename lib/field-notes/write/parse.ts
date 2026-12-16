@@ -1,4 +1,4 @@
-import { TIP_SLIDES_MAX } from '@/lib/field-notes/types';
+import { TIPS_PER_POST } from '@/lib/field-notes/types';
 import type { DraftSlide, InsufficientSource, PostDraft } from './types';
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
@@ -56,7 +56,7 @@ export type WriterParse =
  * skipped entry is recorded as skipped (never padded, never invented). A tip is skipped only when its source does
  * not say what the thing is and what it does for the reader, or it is not about AI (a missing install command is no
  * reason; tryIt is then empty). Whether enough slides remain
- * is the caller's decision (fewer than TIP_SLIDES_MIN ends the run as insufficient_source).
+ * is the caller's decision (fewer than TIPS_PER_POST ends the run as insufficient_source); more is invalid.
  */
 export function parseWriterOutput(input: unknown, tipIds: string[]): WriterParse {
   const problems: string[] = [];
@@ -68,7 +68,7 @@ export function parseWriterOutput(input: unknown, tipIds: string[]): WriterParse
   const slides = readSlides(rawSlides ?? [], problems);
   const known = new Set(tipIds);
   for (const s of slides) if (!known.has(s.tipId)) problems.push(`slide for unknown tip ${s.tipId}`);
-  if (slides.length > TIP_SLIDES_MAX) problems.push(`at most ${TIP_SLIDES_MAX} tip slides`);
+  if (slides.length > TIPS_PER_POST) problems.push(`at most ${TIPS_PER_POST} tip slides`);
 
   const skipped: InsufficientSource[] = [];
   (rawSkipped ?? []).forEach((s, i) => {

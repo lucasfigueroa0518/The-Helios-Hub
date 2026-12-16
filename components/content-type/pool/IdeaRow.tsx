@@ -91,7 +91,7 @@ export function IdeaRow({ row, state, pinned, handle, moves, readOnly, confirmin
           {row.made && state !== 'making' ? <MadeMark made={row.made} post={madeCard?.post ?? null} card={madeCard} onOpen={onOpenPost} /> : state === 'idea' ? null : <Badge state={state} />}
         </span>
         <span className="pl-row__num" title={row.number ? 'Score' : undefined}>{row.number ?? ''}</span>
-        <span className="pl-row__acts" data-no-drag="" onClick={stop} onKeyDown={stop}>
+        <span className="pl-row__acts" onClick={stop} onKeyDown={stop}>
           {readOnly ? null : (
             <>
               {moves.pin ? (

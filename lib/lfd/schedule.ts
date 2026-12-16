@@ -94,7 +94,7 @@ export async function scheduleLfdPost(
 
 export const LFD_APPROVED_OFF_NOTE = 'Approved. Last Few Days is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
 export const LFD_DAY_PASSED_NOTE = 'Its day has passed; use Place to pick a day with a Last Few Days slot.';
-export const LFD_PUBLISHING_OFF_NOTE = 'Last Few Days isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+export const LFD_PUBLISHING_OFF_NOTE = 'Last Few Days is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 export const LFD_MISSED_NOTE = 'Missed its window; place it again to post.';
 /** A due LFD slot later than this is cancelled, not posted late. */
 export const LFD_MISSED_AFTER_MINUTES = 60;

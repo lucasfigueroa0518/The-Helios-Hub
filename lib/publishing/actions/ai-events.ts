@@ -7,11 +7,11 @@ import { deleteVerb } from './delete';
 import { need, needPlacement, type ActionInput, type ActionOutcome, type ActionTarget, type ContentActions } from './types';
 
 type Placed = { scheduled: true; id: string; publishAt: string } | { scheduled: false; note: string; approved?: true };
-type Queued = { queued: boolean; note?: string };
+type Queued = { queued: boolean; note?: string; status?: number };
 type Place = (q: Query, input: PlacementTarget & Placement & { by?: string }) => Promise<PlacementOutcome>;
 
 const REJECTED_NOTE = 'This post was rejected, so it can’t be approved, published or rebuilt. Generate makes a new one for its week.';
-const PUBLISHING_OFF_NOTE = 'AI Events isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+const PUBLISHING_OFF_NOTE = 'AI Events is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 const PUBLISHED_NOTE = 'This post is already published, so it isn’t rebuilt.';
 
 /**
@@ -66,7 +66,7 @@ export function aiEventsActions(deps: {
       if ((await postOf(q, postId))?.status === 'rejected') return { ok: false, note: REJECTED_NOTE, status: 409 };
       if (!(await deps.publishingLive(q).catch(() => false))) return { ok: false, note: PUBLISHING_OFF_NOTE, status: 409 };
       const out = await deps.hardPublishPost(q, postId);
-      return out.queued ? { ok: true, note: 'Queued to publish now.' } : { ok: false, note: out.note ?? 'Not queued.' };
+      return out.queued ? { ok: true, note: 'Queued to publish now.' } : { ok: false, note: out.note ?? 'Not queued.', status: out.status };
     },
     async regenerate(t, by) {
       const q = await deps.query();

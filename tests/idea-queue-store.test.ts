@@ -94,3 +94,11 @@ test('expireOldPlacements: a week-old placement goes, a fresh one and any pin st
   await expireOldPlacements(q, V);
   assert.deepEqual((await readMoves(q, V)).map((m) => [m.ideaId.slice(-1), m.kind]).sort(), [['b', 'place'], ['c', 'pin']]);
 });
+
+test('a made post row’s drag (postMoveId) outlives a night: finishPlacements uses up the ideas’ drags only', async () => {
+  const { query: q } = await openHubTestDb();
+  await placeIdea(q, 'last_few_days', 'last_few_days:story:x', 5, null);
+  await placeIdea(q, 'last_few_days', 'last_few_days:made:last_few_days:p1', 4, null);
+  await finishPlacements(q, 'last_few_days');
+  assert.deepEqual((await readMoves(q, 'last_few_days')).map((m) => [m.ideaId, m.kind]), [['last_few_days:made:last_few_days:p1', 'place']]);
+});

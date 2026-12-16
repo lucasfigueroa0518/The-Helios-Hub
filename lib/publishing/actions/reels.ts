@@ -9,7 +9,7 @@ type Outcome = { scheduled: boolean; note: string; status?: number };
 type Queued = { queued: boolean; note?: string; status?: number };
 type Place = (q: SpineQuery, input: PlacementTarget & Placement & { by?: string }) => Promise<PlacementOutcome>;
 
-const NOT_LIVE_NOTE = 'Text on Screen isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+const NOT_LIVE_NOTE = 'Text on Screen is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 const APPROVED_PAUSED_NOTE = 'Approved. Text on Screen is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).';
 const PAUSED_NO_VIDEO_NOTE = 'Text on Screen is Paused and this idea has no reel yet, so there is nothing to approve. Its slot is booked once it’s in Approval or Live.';
 

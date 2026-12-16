@@ -115,9 +115,8 @@ export function approvalNote(w: PostingWindow, date: string, now: Date, state: T
     if (evergreen) return `Approved. The ${label} window has passed for ${date}, so it competes for the next day the night fills.`;
     return `Approved, but the ${label} window has passed for ${date}, so this will not be scheduled and will not post unless you press Publish now.`;
   }
-  // D16, D17: Paused holds no slots; Approval books the slot but only Live posts.
+  // D16, D17 and D1 (2026-12-15): Paused holds no slots; Approval and Live post an approved set at its minute.
   if (state === 'paused') return `Approved. This type is Paused, so it stays in the pool and is not scheduled (its Settings tab).`;
-  if (state === 'approval') return `Approved. It takes a minute in its ${label} window, but nothing posts until this type is Live (its Settings tab).`;
   return `Approved. It posts at a random minute in its ${label} window.`;
 }
 
