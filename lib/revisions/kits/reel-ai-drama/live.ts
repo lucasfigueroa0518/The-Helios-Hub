@@ -139,8 +139,9 @@ export function liveDramaKitDeps(): DramaKitDeps {
         return (await import('@/lib/reel-ai-drama/render/video')).contactSheet(projectDir, video);
       },
       async store(key, localPath) {
-        const { artifactStoreFromEnv } = await import('@/lib/explainers/storage');
-        const out = await artifactStoreFromEnv().put(key, localPath);
+        const [{ artifactStoreFromEnv }, { withDramaReelSpeed }] = await Promise.all([import('@/lib/explainers/storage'), import('@/lib/reel-ai-drama/reel-speed')]);
+        // A revision's reel is re-rendered at 1× from the project folder; the 1.1× rule applies when it is stored.
+        const out = await withDramaReelSpeed(artifactStoreFromEnv()).put(key, localPath);
         return { storagePath: out.storagePath, bytes: out.bytes, location: out.location ?? 'local' };
       },
       newId: () => randomUUID().slice(0, 8),

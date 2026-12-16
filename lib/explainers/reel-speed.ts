@@ -53,12 +53,23 @@ export function speedUpReel(src: string, exec: Run = run, speed = REEL_SPEED): s
   return out;
 }
 
+export type ReelSpeedOptions = {
+  /** Playback speed; Explainers default REEL_SPEED (1.15), AI Drama 1.1 (lib/reel-ai-drama/reel-speed.ts). */
+  speed?: number;
+  /** Swappable for tests; defaults to speedUpReel at `speed`. */
+  speedUp?: (file: string) => string;
+  /** Runs on the sped file before it is stored (AI Drama re-fits it under its upload cap). */
+  after?: (file: string) => void;
+};
+
 /**
- * The Explainers store with the speed rule: a reel video is sped up before it is stored (new renders and
- * revision renders alike); every other file goes through untouched. The one place the rule lives. When ffmpeg
- * fails the reel is stored at 1× (never blocked) and `reel_speed_failed` is logged.
+ * A store with the speed rule: a reel video is sped up before it is stored (new renders and revision renders
+ * alike); every other file goes through untouched. When ffmpeg fails the reel is stored at 1× (never blocked)
+ * and `reel_speed_failed` is logged. Explainers (1.15×) and AI Drama (1.1×) both store through it.
  */
-export function withReelSpeed(store: ArtifactStore, speedUp: (file: string) => string = (f) => speedUpReel(f)): ArtifactStore {
+export function withReelSpeed(store: ArtifactStore, opts: ReelSpeedOptions = {}): ArtifactStore {
+  const speed = opts.speed ?? REEL_SPEED;
+  const speedUp = opts.speedUp ?? ((f: string) => speedUpReel(f, run, speed));
   return {
     ...store,
     put: (key, sourcePath) => {
@@ -66,9 +77,10 @@ export function withReelSpeed(store: ArtifactStore, speedUp: (file: string) => s
       let file = sourcePath;
       try {
         file = speedUp(sourcePath);
+        opts.after?.(file);
       } catch (error) {
         // Never block a reel: it is stored at 1× and the failure is loud in the worker's journal.
-        console.error(JSON.stringify({ event: 'reel_speed_failed', key, error: error instanceof Error ? error.message : String(error) }));
+        console.error(JSON.stringify({ event: 'reel_speed_failed', key, speed, error: error instanceof Error ? error.message : String(error) }));
       }
       return store.put(key, file);
     },

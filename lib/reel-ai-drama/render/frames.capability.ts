@@ -13,6 +13,7 @@ const note: CapabilityNote = {
     'lib/reel-ai-drama/render/make.ts',
     'lib/reel-ai-drama/render/assemble.ts',
     'lib/reel-ai-drama/render/video.ts',
+    'lib/reel-ai-drama/reel-speed.ts',
   ],
   makes:
     '9:16 documentary frames and the reels built from them: real photos, pages, posts, documents ' +
@@ -33,11 +34,13 @@ const note: CapabilityNote = {
     'story its treatments fit works; a new kind of frame means a new treatment in the kit.',
   runs:
     'Social VM (helios-social-worker) in the nightly AI Drama runs, in headless Chromium and ' +
-    'ffmpeg. The gallery renders stills locally with no model or network.',
+    'ffmpeg. The gallery renders stills locally with no model or network. Every reel is stored, ' +
+    'reviewed and posted at 1.1× speed (picture and voice, pitch kept; lib/reel-ai-drama/reel-speed.ts), ' +
+    'so it runs about 9% shorter than its render; the project folder keeps the 1× render.',
   reuse:
     'The treatments and stage solver are general, but today they are driven by the AI Drama ' +
     'storyboard: another use means writing a storyboard in its format.',
-  updated: '2026-12-10',
+  updated: '2026-12-16',
 };
 
 export default note;
