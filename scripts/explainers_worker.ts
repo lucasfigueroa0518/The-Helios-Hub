@@ -86,7 +86,8 @@ async function main(): Promise<void> {
 
   const db = await explainersDb();
   const query = await loadAgentQuery();
-  const store = artifactStoreFromEnv();
+  const { withReelSpeed } = await import('@/lib/explainers/reel-speed');
+  const store = withReelSpeed(artifactStoreFromEnv());
   const jobsRoot = process.env.EXPLAINERS_JOBS_DIR || path.join(process.cwd(), '.explainers-local', 'jobs');
 
   // A scene redo (Targeted Revisions) this worker was running when it stopped: put its job folder back
