@@ -8,7 +8,7 @@ import { need, needPlacement, type ActionOutcome, type ContentActions } from './
 type Queued = { queued: boolean; note?: string; status?: number };
 type Placed = { scheduled: true; id: string; publishAt: string } | { scheduled: false; note: string; approved?: true };
 
-const NOT_LIVE_NOTE = 'Carousels isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+const NOT_LIVE_NOTE = 'Carousels is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 type Place = (q: Query, input: PlacementTarget & Placement & { by?: string }) => Promise<PlacementOutcome>;
 
 /**

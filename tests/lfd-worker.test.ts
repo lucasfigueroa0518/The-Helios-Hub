@@ -75,7 +75,7 @@ test('a claimed run is carried out with the settings cap; its post joins the spi
   assert.deepEqual([slot.d, slot.slot, slot.source], ['2026-10-13', 'morning', 'auto']);
 });
 
-test('Approval (Generate on, Live off): the post joins the spine and takes today’s window (contract §4.3); only Live posts it', async () => {
+test('Approval (Generate on, Live off): the post joins the spine and takes today’s window (contract §4.3); booking only, it posts at the slot once approved (D1)', async () => {
   const { query } = await openHubTestDb();
   await query(`UPDATE lfd.settings SET value = 'true'::jsonb WHERE key = 'auto_run'`);
   await query(`UPDATE lfd.settings SET value = 'false'::jsonb WHERE key = 'publishing_live'`);

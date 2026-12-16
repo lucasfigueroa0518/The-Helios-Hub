@@ -4,6 +4,7 @@ import { isStoryVertical, verticalOfSeries } from '@/lib/social-hub/story-types'
 import type { Vertical } from '@/lib/social-hub/types';
 import { explainersHubQuery } from '@/lib/social-hub/db';
 import { readDramaProgress } from '@/lib/reel-ai-drama/hub-read';
+import { readRegenerateProgress } from '@/lib/content-type/regenerate-progress';
 
 /**
  * What a content type is making right now, for the "it's working" strip on
@@ -76,7 +77,9 @@ export async function readProgress(type: Vertical): Promise<ProgressItem[]> {
       `SELECT id::text, status, story_ids, requested_at::text AS requested_at, started_at::text AS started_at
          FROM social.runs WHERE kind = 'daily' AND status IN ('requested', 'running') ORDER BY requested_at`,
     );
-    if (!rows.length) return [];
+    // A post's Regenerate (a rerun request) shows on its own card even before the worker opens a run for it (D6).
+    const reruns = await readRegenerateProgress('carousels');
+    if (!rows.length) return reruns;
     const secs = await typical(
       `SELECT extract(epoch FROM finished_at - started_at) AS secs FROM social.runs
         WHERE kind = 'daily' AND status IN ('ok', 'partial') AND started_at IS NOT NULL AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 15`,
@@ -86,8 +89,9 @@ export async function readProgress(type: Vertical): Promise<ProgressItem[]> {
       const ids = (r.story_ids as string[] | null) ?? [];
       const item = (id: string, topicId: string | null) => ({ id, label: 'Carousel run', state: r.status === 'running' ? 'running' : 'queued', stage: null, error: null, topicId, requestedAt: r.requested_at, startedAt: r.started_at, typicalSeconds: secs }) as ProgressItem;
       return ids.length ? ids.map((storyId, i) => item(`${r.id}:${i}`, storyId)) : [item(r.id, null)];
-    });
+    }).concat(reruns);
   }
+  if (type === 'reels') return readRegenerateProgress('reels');
   if (type === 'explainers') {
     const { rows } = await dbQuery(
       `SELECT j.id::text, j.topic_id::text AS topic_id, j.status, j.stage, j.error,

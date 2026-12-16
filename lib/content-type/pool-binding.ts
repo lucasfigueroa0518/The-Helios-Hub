@@ -1,9 +1,11 @@
 import { addDays, nyDateOf, nyDayStart } from '@/lib/social-hub/time';
 
 /**
- * Evergreen pools bind to the schedule (Lucas, 2026-12-10): the idea at the TOP of the pool fills the NEXT slot
- * (today or a later day), and the made posts' bookings follow the pool's order. A drag only reorders; nothing made is
- * ever made again: bookings swap. Pure: the pool screen (PoolQueue) and the queue route draw from the same rules.
+ * Pools bind to the schedule (Lucas, 2026-12-10, evergreen; D7/D9, Tommy 2026-12-15: every type): the card at the TOP of
+ * the pool fills the NEXT slot (today or a later day), and the made posts' bookings follow the pool's order. A drag only
+ * reorders; nothing made is ever made again: bookings swap. Pure: the pool screen (PoolQueue) and the queue route draw
+ * from the same rules. A time-sensitive type's post is made for its day, so its bookings swap only within a day; a post
+ * with a last day (Wild Card's good_until) never moves past it.
  *
  *   - An idea with nothing made that lands on top, when that slot is close enough that its night run has already gone
  *     (run day = slot day − lead days), asks "Generate this now?" before the move stands. No → the drag reverts.
@@ -47,12 +49,13 @@ export function nextSlotOf(days: readonly BoardDayLike[], now: Date): NextSlot |
 export type TopVerdict = { kind: 'ok' } | { kind: 'ask'; slot: NextSlot } | { kind: 'refuse'; message: string };
 
 /**
- * What happens when an idea lands at the top of an evergreen pool. `hasContent`: made or being made.
- * Non-evergreen types, and any drop that isn't the top, are always ok here (their own rules stand).
+ * What happens when a card lands at the top of a pool. `hasContent`: made or being made. `bound`: the type's top card
+ * takes the next slot (every type whose ideas are made one per post; not Last Few Days or AI Events, whose posts are
+ * built from the whole list). Unbound types, and any drop that isn't the top, are always ok here.
  */
-export function judgeTopDrop(input: { evergreen: boolean; landsOnTop: boolean; hasContent: boolean; next: NextSlot | null; leadDays: number; now: Date }): TopVerdict {
-  const { evergreen, landsOnTop, hasContent, next, leadDays, now } = input;
-  if (!evergreen || !landsOnTop || hasContent || !next) return { kind: 'ok' };
+export function judgeTopDrop(input: { bound: boolean; landsOnTop: boolean; hasContent: boolean; next: NextSlot | null; leadDays: number; now: Date }): TopVerdict {
+  const { bound, landsOnTop, hasContent, next, leadDays, now } = input;
+  if (!bound || !landsOnTop || hasContent || !next) return { kind: 'ok' };
   if (next.posting || Date.parse(next.at) - now.getTime() <= TOP_REFUSE_MS) {
     return { kind: 'refuse', message: `The next slot (${next.label}) posts too soon to make this in time. It can only take something already made.` };
   }
@@ -61,30 +64,51 @@ export function judgeTopDrop(input: { evergreen: boolean; landsOnTop: boolean; h
   return today >= runDay ? { kind: 'ask', slot: next } : { kind: 'ok' };
 }
 
-/** A made idea's waiting booking. */
-export type Booking = { ideaId: string; scheduleId: string; nyDate: string; slot: string; publishAt: string };
+/** A made card's waiting booking. `ideaId`: the card's list key (an idea id, or a post row's postMoveId). `until`: the last day it may post. */
+/** `lane`: bookings only swap within their lane (a Stories-format set's series: a series posts only in its own slots). */
+export type Booking = { ideaId: string; scheduleId: string; nyDate: string; slot: string; publishAt: string; until?: string | null; lane?: string | null };
 export type BookingMove = { scheduleId: string; ideaId: string; nyDate: string; slot: string; publishAt: string };
 
 /**
- * The schedule follows the pool: the movable bookings (waiting, more than 2 hours out) of ideas in `order` are dealt
- * back out, earliest slot to the highest idea. Returns only the bookings that change. A booking within 2 hours, or of
- * an idea not in `order`, stays put and keeps its slot out of the deal.
+ * The schedule follows the pool: the movable bookings (waiting, more than 2 hours out) of cards in `order` are dealt
+ * back out, earliest slot to the highest card. Returns only the bookings that change. A booking within 2 hours, or of a
+ * card not in `order`, stays put and keeps its slot out of the deal. `sameDay` (time-sensitive types): each day's
+ * bookings are dealt among that day's slots only. Bookings with a `lane` are dealt among their lane's slots only. A
+ * booking whose deal would land past its `until` stays put, and the rest are dealt again without it.
  */
-export function planBookingSwaps(order: readonly string[], bookings: readonly Booking[], now: Date): BookingMove[] {
+export function planBookingSwaps(order: readonly string[], bookings: readonly Booking[], now: Date, opts: { sameDay?: boolean } = {}): BookingMove[] {
   const rank = new Map(order.map((id, i) => [id, i]));
   const seen = new Set<string>();
-  const movable = bookings.filter((b) => {
+  let movable = bookings.filter((b) => {
     if (!rank.has(b.ideaId) || seen.has(b.ideaId)) return false;
     if (Date.parse(b.publishAt) - now.getTime() <= TOP_REFUSE_MS) return false;
     seen.add(b.ideaId);
     return true;
   });
-  const slots = [...movable].sort((a, b) => a.publishAt.localeCompare(b.publishAt) || a.slot.localeCompare(b.slot));
-  const ideas = [...movable].sort((a, b) => rank.get(a.ideaId)! - rank.get(b.ideaId)!);
-  const moves: BookingMove[] = [];
-  ideas.forEach((b, i) => {
-    const s = slots[i]!;
-    if (s.scheduleId !== b.scheduleId) moves.push({ scheduleId: b.scheduleId, ideaId: b.ideaId, nyDate: s.nyDate, slot: s.slot, publishAt: s.publishAt });
-  });
-  return moves;
+  const deal = (list: readonly Booking[]): BookingMove[] => {
+    const groups = new Map<string, Booking[]>();
+    for (const b of list) {
+      const k = `${opts.sameDay ? b.nyDate : ''}|${b.lane ?? ''}`;
+      groups.set(k, [...(groups.get(k) ?? []), b]);
+    }
+    const moves: BookingMove[] = [];
+    for (const group of groups.values()) {
+      const slots = [...group].sort((a, b) => a.publishAt.localeCompare(b.publishAt) || a.slot.localeCompare(b.slot));
+      const cards = [...group].sort((a, b) => rank.get(a.ideaId)! - rank.get(b.ideaId)!);
+      cards.forEach((b, i) => {
+        const s = slots[i]!;
+        if (s.scheduleId !== b.scheduleId) moves.push({ scheduleId: b.scheduleId, ideaId: b.ideaId, nyDate: s.nyDate, slot: s.slot, publishAt: s.publishAt });
+      });
+    }
+    return moves;
+  };
+  for (;;) {
+    const moves = deal(movable);
+    const late = new Set(moves.filter((m) => {
+      const until = movable.find((b) => b.scheduleId === m.scheduleId)?.until;
+      return until != null && m.nyDate > until;
+    }).map((m) => m.scheduleId));
+    if (!late.size) return moves.sort((a, b) => rank.get(a.ideaId)! - rank.get(b.ideaId)!);
+    movable = movable.filter((b) => !late.has(b.scheduleId));
+  }
 }

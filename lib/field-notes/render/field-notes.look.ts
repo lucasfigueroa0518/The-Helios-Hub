@@ -14,7 +14,8 @@ const look: LookNote = {
     'Real iPhone photos of the team, full bleed, with feathered darkening behind the words. White, ' +
     'left-aligned text with a faint shadow: a Pragmatica headline, Roboto body, monospace for ' +
     'anything you would type. Pen-stroke handwriting only on the cover ("field notes" over the tip ' +
-    'count) and the follow slide. It reads like a page from someone’s notebook, not an ad.',
+    'count) and the follow slide. Six slides: a cover on our faces, four tips, a follow slide; faces ' +
+    'appear on the cover and at most one other slide. It reads like a page from someone’s notebook, not an ad.',
   durableAssets: [
     { path: 'lib/field-notes/render/hershey-sans.ts', what: 'the single-stroke pen handwriting' },
   ],
@@ -22,7 +23,7 @@ const look: LookNote = {
     'Never text over faces. No underlines, arrows or boxes, no marker fonts, no filters or AI on ' +
     'the photos, no outside logos and no Helios logo.',
   madeWith: ['field-notes-slides'],
-  updated: '2026-12-04',
+  updated: '2026-12-15',
 };
 
 export default look;

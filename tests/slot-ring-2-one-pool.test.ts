@@ -54,13 +54,17 @@ test('a made idea keeps its row, with a made mark; it waits for no slot', () => 
   assert.deepEqual(m.made, { postId: 'pm', state: 'ready', stateWord: 'Ready', when: 'Not booked yet', madeDaysAgo: 2 });
   assert.equal(m.state, 'ready', 'a made idea reads as its post');
   assert.equal(poolWaiting(m), false);
-  assert.equal(m.upNext, false);
+  assert.equal(m.upNext, true, 'Up next is the first three cards, made or not (D9)');
   assert.equal(m.meta[0], 'Not booked yet', 'its meta line says when the post goes out');
-  assert.deepEqual(rows.filter((r) => r.upNext).map(poolRowKey), ['a', 'b'], 'Up next is the ideas waiting to be made');
+  assert.deepEqual(rows.filter((r) => r.upNext).map(poolRowKey), ['a', 'm', 'b']);
   assert.equal(postRows(rows).length, 0, 'the post is the mark, not a second row');
-  // The board never gives the made idea a slot of its own.
+  // The board never gives the made idea an idea slot; its Up next slot is the one its made post holds on the board.
   const board = poolBoard(model, TODAY, 3, { ...source, now: NOW });
-  assert.ok(!board.flatMap((d) => d.slots).some((s) => s.kind === 'idea' && s.idea?.id === 'm'));
+  const filled = board.flatMap((d) => d.slots).filter((s) => s.kind !== 'open');
+  assert.ok(!filled.some((s) => s.kind === 'idea' && s.idea?.id === 'm'));
+  const held = filled.find((s) => s.post?.id === 'pm')!;
+  assert.equal(m.slot?.label, held.label, 'the list and the board agree');
+  assert.equal(m.slot?.makes, 'made');
   // A booked post: the mark says when it posts.
   const booked = post('pb', { idea: { id: 'b', label: 'x' }, status: 'scheduled', publishAt: '2026-11-17T18:00:00Z', nyDate: '2026-11-17', generatedAt: ago(0) });
   const again = rowsOf({ ideas, posts: [made, booked] }).rows;
@@ -97,12 +101,13 @@ test('ring order: a made post whose idea left the queue gets its own row by scor
   const posted = post('pp', { idea: { id: 'done', label: 'x' }, status: 'published', postedAt: ago(1), nyDate: '2026-11-14', generatedAt: ago(2) });
   const pin: IdeaAdjustment = { id: 'a1', vertical: 'explainers', ideaId: 'pinned', nyDate: TODAY, kind: 'pin', createdAt: '2026-11-15T10:00:00Z' };
   const { rows } = rowsOf({ ideas, posts: [posted], adjustments: [pin] });
-  assert.deepEqual(keys(rows), ['pinned', 'hi', 'post:pp', 'tie', 'lo']);
+  assert.deepEqual(keys(rows), ['pinned', 'hi', 'explainers:made:pp', 'tie', 'lo']);
   const row = postRows(rows)[0]!;
   assert.equal(row.score, 0.5);
   assert.equal(row.number, '0.50');
   assert.equal(row.made.state, 'posted');
-  assert.equal(row.upNext, false);
+  assert.equal(row.upNext, false, 'a posted card is past its turn');
+  assert.deepEqual(rows.filter((r) => r.upNext).map(poolRowKey), ['pinned', 'hi', 'tie']);
 });
 
 test('a made post with no source idea is its own row; with no score it goes after every scored row', () => {
@@ -110,7 +115,7 @@ test('a made post with no source idea is its own row; with no score it goes afte
   const ideas = [idea('s1', 4, { vertical: 'carousels' }), idea('s2', 3, { vertical: 'carousels' })];
   const loose = post('pc', { vertical: 'carousels', format: 'feed', idea: null, media: { kind: 'slides', slides: [] } as never, status: 'ready', generatedAt: ago(1) });
   const { rows } = rowsOf({ ideas, posts: [loose], vertical: 'carousels' });
-  assert.deepEqual(keys(rows), ['s1', 's2', 'post:pc']);
+  assert.deepEqual(keys(rows), ['s1', 's2', 'carousels:made:pc']);
   const row = postRows(rows)[0]!;
   assert.equal(row.idea, null);
   assert.equal(row.post.id, 'pc');
@@ -121,7 +126,7 @@ test('a made post with no source idea is its own row; with no score it goes afte
   const lfdIdeas = [idea('l1', -1, { vertical: 'last_few_days' }), idea('l2', -2, { vertical: 'last_few_days' })];
   const lfd = post('pl', { vertical: 'last_few_days', idea: { id: 'lfd:2026-11-14', label: 'Last Few Days for 2026-11-14' }, status: 'published', postedAt: ago(1), nyDate: '2026-11-14' });
   const list = rowsOf({ ideas: lfdIdeas, posts: [lfd], vertical: 'last_few_days' }).rows;
-  assert.deepEqual(keys(list), ['l1', 'l2', 'post:pl']);
+  assert.deepEqual(keys(list), ['l1', 'l2', 'last_few_days:made:pl']);
 });
 
 test('Field Notes: a post holding several tips marks every tip it holds', () => {
@@ -141,7 +146,7 @@ test('Field Notes: a post holding several tips marks every tip it holds', () => 
   const own = postRows(later);
   assert.equal(own.length, 1);
   assert.ok(Math.abs(own[0]!.score! - 0.8) < 1e-9, 'the mean of 0.9, 0.8 and 0.7');
-  assert.deepEqual(keys(later), ['post:pf', 'field_notes:tip:t4']);
+  assert.deepEqual(keys(later), ['field_notes:made:pf', 'field_notes:tip:t4']);
 });
 
 test('rejected, 30-day-old and stale time-sensitive posts give no mark and no row', () => {
@@ -189,6 +194,44 @@ test('integration nits: post rows show under every city; the Make it prompt coun
   const screen = readFileSync('components/content-type/pool/PoolScreen.tsx', 'utf8');
   assert.match(screen, /const inGroup = \(r: PoolRow, name: string\) => \(r\.idea \? r\.idea\.group === name : true\);/);
   const queue = readFileSync('components/content-type/PoolQueue.tsx', 'utf8');
-  assert.match(queue, /next\.slice\(0, to\)\.filter\(\(id\) => !byId\.get\(id\)\?\.fixed\)\.length/);
+  // D9: every card holds a place in Up next and the day's slots, made or not.
+  assert.match(queue, /const place = to;/);
   assert.match(queue, /if \(place < topN && !row\.hasContent && generate\)/);
+});
+
+test('D2/D7: a dragged made post row sorts at its drag key, and a Later card dragged up stays in Up next', () => {
+  const ideas = [idea('a', 0.9), idea('b', 0.8), idea('c', 0.7), idea('d', 0.6)];
+  const loose = post('pc', { vertical: 'explainers', idea: null, status: 'ready', generatedAt: ago(1) });
+  const at = (ideaId: string, sortKey: number, n: number): IdeaAdjustment => ({ id: `p${n}`, vertical: 'explainers', ideaId, nyDate: TODAY, kind: 'place', sortKey, createdAt: `2026-11-15T10:00:0${n}Z` });
+  const before = rowsOf({ ideas, posts: [loose] }).rows;
+  assert.deepEqual(keys(before), ['a', 'b', 'c', 'd', 'explainers:made:pc'], 'unscored: after every scored card, so in Later');
+  assert.equal(before.at(-1)!.upNext, false);
+  // Dragged between a and b (the server's key: 0.01 above b).
+  const after = rowsOf({ ideas, posts: [loose], adjustments: [at('explainers:made:pc', 0.81, 1)] }).rows;
+  assert.deepEqual(keys(after), ['a', 'explainers:made:pc', 'b', 'c', 'd']);
+  const row = postRows(after)[0]!;
+  assert.equal(row.placed, true);
+  assert.equal(row.effective, 0.81);
+  assert.equal(row.upNext, true, 'it stays in Up next after the refresh');
+  assert.deepEqual(after.filter((r) => r.upNext).map(poolRowKey), ['a', 'explainers:made:pc', 'b']);
+  // A Later idea dragged to the top stays there too.
+  const up = rowsOf({ ideas, adjustments: [at('d', 0.91, 2)] }).rows;
+  assert.deepEqual(up.filter((r) => r.upNext).map(poolRowKey), ['d', 'a', 'b']);
+});
+
+test('a drop on its way: the list, Up next and the board take the order the person sees (seen)', () => {
+  const ideas = [idea('a', 0.9), idea('b', 0.8), idea('c', 0.7), idea('d', 0.6)];
+  const { model, source } = rowsOf({ ideas });
+  const seen = poolRows(model, NOW, { ...source, seen: ['d', 'a', 'b', 'c'] });
+  assert.deepEqual(keys(seen), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(seen.filter((r) => r.upNext).map(poolRowKey), ['d', 'a', 'b']);
+  const first = poolBoard(model, TODAY, 3, { ...source, seen: ['d', 'a', 'b', 'c'], now: NOW }).flatMap((d) => d.slots).find((s) => s.kind === 'idea');
+  assert.equal(first?.idea?.id, 'd');
+});
+
+test('D12: a made post waiting for approval is a card in the one list; no Needs you band', () => {
+  const screen = readFileSync('components/content-type/pool/PoolScreen.tsx', 'utf8');
+  assert.doesNotMatch(screen, /pl-band--review|pl-list--review|hidePos/);
+  const made = readFileSync('components/content-type/pool/MadeRow.tsx', 'utf8');
+  assert.doesNotMatch(made, /hidePos/);
 });

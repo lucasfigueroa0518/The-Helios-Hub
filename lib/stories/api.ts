@@ -152,10 +152,9 @@ const NY_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York',
  * Approve. While the type holds slots (Approval or Live, contract §4.3) and the
  * set is today's with its window still open, it gets its minute now (B1), the
  * same draw the worker makes (worker.ts step 3), so the Content page shows its
- * time at once. Only Live posts it. The returned set carries `approvalNote`:
+ * time at once. Approval and Live post it (D1). The returned set carries `approvalNote`:
  * when it posts, or why it won't (the window has passed: only Publish now posts
- * it; Paused: it stays in the pool; Approval: it holds its slot but posts
- * only once Live).
+ * it; Paused: it stays in the pool).
  * The spine slot's source follows the set's trigger (spine.ts projectSet).
  */
 export async function approve(db: Queryable, id: string, now = new Date()): Promise<StorySet & { approvalNote: string }> {
@@ -175,7 +174,7 @@ export async function approve(db: Queryable, id: string, now = new Date()): Prom
       out = await scheduleSet(db, id, minute);
       approvalNote = postsToInstagram(state)
         ? `Approved. It posts at ${NY_TIME.format(minute)}.`
-        : `Approved. It holds its ${NY_TIME.format(minute)} slot, but nothing posts until this type is Live (its Settings tab). If the slot passes first, it goes back to the pool.`;
+        : `Approved. This type is Paused, so nothing posts to Instagram (its Settings tab). If the slot passes first, it goes back to the pool.`;
     }
   } catch {
     // The note and the minute are conveniences: the approval already happened, and the worker books an approved set within 15 seconds.
@@ -217,7 +216,7 @@ export async function publishNow(db: Queryable, id: string, now = new Date()) {
     const settings = await loadSettings(db);
     const series = got.set.series;
     if (!postsToInstagram(stateOf(settings.series[series].auto, seriesTypeSettings(settings, series).publishingLive).state)) {
-      throw new ApiError(409, 'This type isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.');
+      throw new ApiError(409, 'This type is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.');
     }
   }
   if (got.set.status === 'ready') await approve(db, id);

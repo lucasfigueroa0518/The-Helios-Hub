@@ -82,7 +82,7 @@ const worker = (query: HubQuery, engine: StubEngine): CarryOutDeps => ({ query, 
 test('a run: a pinned tip leads the post, an archived seed stays out, and the moves it read are used up', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const [s0, s1, s2, s3] = await seeds(query, 4, 'q');
+  const [s0, s1, s2, s3, s4] = await seeds(query, 5, 'q');
   await move(query, s1!, 'archive');
   await move(query, s3!, 'pin');
   await move(query, s2!, 'place', 0.5);
@@ -92,7 +92,7 @@ test('a run: a pinned tip leads the post, an archived seed stays out, and the mo
   const post = (await query<{ tip_ids: string[] }>(`SELECT tip_ids::text[] AS tip_ids FROM field_notes.posts`)).rows[0]!;
   assert.equal(post.tip_ids[0], s3, 'the pinned tip is first');
   assert.ok(!post.tip_ids.includes(s1!), 'the archived seed is never picked');
-  assert.deepEqual([...post.tip_ids].sort(), [s0, s2, s3].sort());
+  assert.deepEqual([...post.tip_ids].sort(), [s0, s2, s3, s4].sort(), 'four tips: the next seed takes the archived one\'s place');
   const active = (await query<{ idea_id: string; kind: string }>(`SELECT idea_id, kind FROM social_hub.idea_adjustments WHERE vertical = 'field_notes' AND consumed_at IS NULL ORDER BY kind`)).rows;
   assert.deepEqual(active, [{ idea_id: `field_notes:tip:${s1}`, kind: 'archive' }], 'the pin and the placement are spent; the archive stays');
 });

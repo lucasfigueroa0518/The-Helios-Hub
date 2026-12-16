@@ -9,9 +9,9 @@ import type { SpineVertical } from '@/lib/social-hub/spine';
  */
 export interface PublishDriver {
   vertical: SpineVertical;
-  /** Whether the type is Live (D16): stateOf(its Generate key, publishing_live) is 'live'. Posts go out only then. */
+  /** Whether the type posts (D16): postsToInstagram(stateOf(its Generate key, publishing_live)), so Approval or Live. */
   live(): Promise<boolean>;
-  /** Always true: every post needs a person's approval (settings standard D16); require_approval is never read as false. */
+  /** requiresApproval(state): true in Approval, false in Live (a rejected post still never posts). */
   requireApproval(): Promise<boolean>;
   /** What happens to a due slot whose content may not post: Carousels cancel it, Explainers fail it at queueing. */
   refusesAtRelease: 'cancel' | 'fail';

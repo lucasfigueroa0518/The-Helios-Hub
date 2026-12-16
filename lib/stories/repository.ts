@@ -392,7 +392,9 @@ export async function rejectSetsGoneOnSpine(db: StoriesDb): Promise<string[]> {
 }
 
 /** The minute it posts (S-20). Publish now is a schedule at now(). */
-export const scheduleSet = (db: Queryable, setId: string, publishAt: Date) => move(db, setId, ['approved', 'scheduled'], 'scheduled', 'publish_at = $4', [publishAt.toISOString()]);
+/** Book a set's minute. `unreviewed` (a Live type: no approval needed) also books a built set nobody approved yet. */
+export const scheduleSet = (db: Queryable, setId: string, publishAt: Date, o: { unreviewed?: boolean } = {}) =>
+  move(db, setId, o.unreviewed ? ['ready', 'approved', 'scheduled'] : ['approved', 'scheduled'], 'scheduled', 'publish_at = $4', [publishAt.toISOString()]);
 
 /**
  * A person puts an approved set on another day or minute (Social Hub
@@ -444,9 +446,32 @@ export async function moveMadeSet(
   return rows[0];
 }
 
-/** Scheduled sets whose minute has come, oldest first. */
-export async function dueSets(db: Queryable, now: Date = new Date()): Promise<StorySet[]> {
-  const { rows } = await db.query<StorySet>(`SELECT ${SET_COLS} FROM stories.sets WHERE status = 'scheduled' AND publish_at <= $1 ORDER BY publish_at`, [now.toISOString()]);
+/**
+ * A set booked while its type was Live (no approval needed) whose minute came after the type went back to Approval:
+ * nobody approved it, so it does not post (requiresApproval, D1). It goes back to `ready` to wait for a person and
+ * its slot on the spine is cancelled, so the slot is free. False when the set was approved or is no longer booked.
+ */
+export async function returnUnapprovedSet(db: Queryable, setId: string): Promise<boolean> {
+  const { rows } = await db.query<{ id: string }>(
+    `UPDATE stories.sets SET status = 'ready', publish_at = NULL, updated_at = now()
+      WHERE id = $1 AND status = 'scheduled' AND approved_at IS NULL RETURNING id`,
+    [setId],
+  );
+  if (!rows[0]) return false;
+  await db.query(
+    `UPDATE social_hub.schedule SET status = 'cancelled', error = $2 WHERE legacy_id = $1::uuid AND status = 'scheduled'`,
+    [setId, 'Booked while the type was Live; the type is in Approval now and nobody approved it, so it waits for a person.'],
+  );
+  await projectSet(db, setId);
+  return true;
+}
+
+/** Scheduled sets whose minute has come, oldest first. `approved` says whether a person approved it (approved_at set). */
+export async function dueSets(db: Queryable, now: Date = new Date()): Promise<Array<StorySet & { approved: boolean }>> {
+  const { rows } = await db.query<StorySet & { approved: boolean }>(
+    `SELECT ${SET_COLS}, approved_at IS NOT NULL AS approved FROM stories.sets WHERE status = 'scheduled' AND publish_at <= $1 ORDER BY publish_at`,
+    [now.toISOString()],
+  );
   return rows;
 }
 

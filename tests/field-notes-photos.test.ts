@@ -13,7 +13,7 @@ import { facesInline, ingestPhoto, hamming, NEAR_DUPLICATE_MAX_DISTANCE } from '
 import { FACES_LEASE_MINUTES, FACES_MAX_ATTEMPTS, runFacesStep } from '@/lib/field-notes/photos/faces-worker';
 import { isHeif, toJpeg } from '@/lib/field-notes/photos/heic';
 import { parseExif } from '@/lib/field-notes/photos/exif';
-import { isAvailable, markUsed, pickPhotos, pickPostPhotos, checkPhotoPool, pickReplacement, poolVariety, publishedPhotoIds, rejectPhoto, releaseIfRested, restorePhoto } from '@/lib/field-notes/photos/pool';
+import { isAvailable, markUsed, MAX_FACE_PHOTOS, POST_PHOTOS, pickPhotos, pickPostPhotos, checkPhotoPool, pickReplacement, poolVariety, publishedPhotoIds, rejectPhoto, releaseIfRested, restorePhoto } from '@/lib/field-notes/photos/pool';
 import { mediaLibraryKey } from '@/lib/photos/used';
 import { listPool, recordUse, releaseRested, restorePhotoToPool, retirePhoto, setPhotoTags } from '@/lib/field-notes/photos/store';
 import { masterPath, type Query } from '@/lib/media-library/types';
@@ -355,10 +355,54 @@ test('picker: Follow takes scenery first', () => {
 });
 
 test('picker: a forced repeat or a people photo on a tip slide is reported, not hidden', () => {
-  const pool = [...many('people', 3, 1), ...many('working', 3, 10)];
+  const pool = [...many('people', 2, 1), ...many('working', 4, 10)];
   const r = pickPostPhotos({ pool, ...R, count: 6 });
   assert.equal(r.photoIds.length, 6);
   assert.ok(r.warnings.some((w) => /share a kind|people photo|photos on the tip slides/.test(w)), r.warnings.join(' | '));
+});
+
+const faceCount = (pool: PoolPhoto[], ids: string[]) => kindsOf(pool, ids).filter((k) => k === 'people').length;
+
+test('face cap: a post holds at most MAX_FACE_PHOTOS (2) people photos, the cover included, and the cover is one', () => {
+  assert.equal(MAX_FACE_PHOTOS, 2);
+  assert.equal(POST_PHOTOS, 6, 'cover + 4 tips + Follow');
+  // A face-heavy pool: plenty of non-people photos means only the cover is a face.
+  const rich = [...many('people', 6, 1), ...many('working', 3, 10), ...many('scenery', 2, 20), ...many('event', 2, 30)];
+  const a = pickPostPhotos({ pool: rich, ...R, count: POST_PHOTOS });
+  assert.equal(a.photoIds.length, 6);
+  assert.equal(kindsOf(rich, a.photoIds)[0], 'people');
+  assert.equal(faceCount(rich, a.photoIds), 1, 'the other slides take working, scenery or event photos');
+  // Only four non-people photos: one more face fills the post, never a third.
+  const four = [...many('people', 6, 1), ...many('working', 2, 10), ...many('scenery', 2, 20)];
+  const b = pickPostPhotos({ pool: four, ...R, count: POST_PHOTOS });
+  assert.equal(b.photoIds.length, 6);
+  assert.equal(faceCount(four, b.photoIds), 2);
+  assert.equal(kindsOf(four, b.photoIds)[0], 'people');
+  // Three non-people photos: the post cannot be filled under the cap; it comes back short and says so.
+  const three = [...many('people', 6, 1), ...many('working', 3, 10)];
+  const c = pickPostPhotos({ pool: three, ...R, count: POST_PHOTOS });
+  assert.equal(c.photoIds.length, 5);
+  assert.equal(faceCount(three, c.photoIds), 2, 'never a third face to make up the count');
+  assert.ok(c.warnings.some((w) => /pool too narrow: 5 photos are available and the post needs 6/.test(w)), c.warnings.join(' | '));
+});
+
+test('face cap: a swap never brings in a third people photo; the cover swap is always a people photo', () => {
+  const pool = [photo('face1', { kind: 'people', uploadedAt: day(9) }), photo('face2', { kind: 'people', uploadedAt: day(8) }), photo('face3', { kind: 'people', uploadedAt: day(7) }),
+    photo('w1', { kind: 'working', uploadedAt: day(6) }), photo('s1', { kind: 'scenery', uploadedAt: day(5) }), photo('e1', { kind: 'event', uploadedAt: day(4) }), photo('s2', { kind: 'scenery', uploadedAt: day(3) })];
+  // Two faces on the post already (the cover and a tip slide).
+  const chosen = ['face1', 'w1', 'face2', 's1', 'e1', 's2'];
+  // A tip slide's swap with only faces left: nothing, rather than a third face.
+  assert.equal(pickReplacement({ pool, ...R, chosen, index: 1, exclude: ['w1'] }), null);
+  assert.equal(pickReplacement({ pool, ...R, chosen, index: 5, exclude: ['s2'] }), null, 'Follow too');
+  // With a non-people photo left, that is the swap.
+  const more = [...pool, photo('w2', { kind: 'working', uploadedAt: day(2) })];
+  assert.equal(pickReplacement({ pool: more, ...R, chosen, index: 1, exclude: ['w1'] })!.photoId, 'w2');
+  // Swapping the second face's own slide may take another face: the post still holds two.
+  const own = pickReplacement({ pool, ...R, chosen, index: 2, exclude: ['face2'] })!;
+  assert.equal(faceCount(pool, chosen.map((id, i) => (i === 2 ? own.photoId : id))), 2);
+  // The cover's swap is another people photo.
+  const cover = pickReplacement({ pool, ...R, chosen, index: 0, exclude: ['face1'] })!;
+  assert.equal(cover.photoId, 'face3');
 });
 
 test('picker: only photos available under the rest rule, never retired ones', () => {
@@ -390,12 +434,18 @@ test('picker: does not mutate its input and is deterministic', () => {
   assert.deepEqual(pickPostPhotos({ pool, ...R, count: 5 }), a);
 });
 
-test('pool check: a run needs a people photo and 5 ready photos before anything is paid for', () => {
-  assert.equal(checkPhotoPool({ pool: [...many('people', 1), ...many('working', 4)], ...R }).ok, true);
+test('pool check: a run needs a people photo and 6 ready photos with at most 2 Faces before anything is paid for', () => {
+  assert.equal(checkPhotoPool({ pool: [...many('people', 1), ...many('working', 5)], ...R }).ok, true);
+  assert.equal(checkPhotoPool({ pool: [...many('people', 2), ...many('working', 4)], ...R }).ok, true);
+  assert.equal(checkPhotoPool({ pool: [...many('people', 1), ...many('working', 4)], ...R }).ok, false, 'five photos: one short');
   const noFaces = checkPhotoPool({ pool: many('working', 8), ...R });
   assert.equal(noFaces.ok, false);
   assert.match(!noFaces.ok ? noFaces.message : '', /Faces/);
   assert.equal(checkPhotoPool({ pool: [...many('people', 1), ...many('working', 2)], ...R }).ok, false);
+  // Enough photos, but too many of them are faces: the post waits with the reason.
+  const faceHeavy = checkPhotoPool({ pool: [...many('people', 5), ...many('working', 3)], ...R });
+  assert.equal(faceHeavy.ok, false);
+  assert.match(!faceHeavy.ok ? faceHeavy.message : '', /3 working, scenery or event photo\(s\) are ready and a post needs 4: it uses 6 photos and at most 2 of them may be Faces photos/);
 });
 
 test('replacement: a different available photo, honouring neighbours, the opener rule and the exclude list', () => {

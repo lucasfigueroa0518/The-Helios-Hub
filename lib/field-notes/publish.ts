@@ -27,7 +27,7 @@ import { recordPostedUse } from './photos/store';
 import { readFieldNotesSettings } from './settings';
 import { POST_TIP_IDS_SQL } from './store';
 
-export const FIELD_NOTES_PUBLISHING_OFF_NOTE = 'Field Notes isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+export const FIELD_NOTES_PUBLISHING_OFF_NOTE = 'Field Notes is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 
 /** Live only (D16): Generate off with Live on reads as paused. Unreadable: not Live. */
 const publishingLive = (query: Query) =>

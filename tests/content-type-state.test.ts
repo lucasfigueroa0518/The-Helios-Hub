@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { fieldsOf, writePosting, type Stored } from '@/lib/content-type/posting';
-import { keysOf, refillCapUsd, REFILL_CAP_DEFAULT_USD, stateOf, TYPE_STATES } from '@/lib/content-type/state';
+import { holdsSlots, keysOf, makesPosts, postsToInstagram, refillCapUsd, REFILL_CAP_DEFAULT_USD, requiresApproval, STATE_COPY, stateOf, TYPE_STATES } from '@/lib/content-type/state';
 import { cancelPassedSlots, scheduledAhead, typeSlotWhere, unslotType, unslottedSql } from '@/lib/content-type/unslot';
 import { parsePanelSettings, parsePatch } from '@/app/api/field-notes/settings/handler';
 import { parseAiEventsSettings } from '@/lib/ai-events/settings';
@@ -46,6 +46,18 @@ test('stateOf: Generate off with Live on reads as paused and flags the mismatch;
   assert.deepEqual(stateOf(null, true), { state: 'paused', mismatch: true });
   assert.deepEqual(stateOf(undefined, undefined), { state: 'paused', mismatch: false });
   assert.deepEqual(stateOf(true, null), { state: 'approval', mismatch: false });
+});
+
+test('the mode rule (D1, Tommy 2026-12-15): Approval and Live post; only Live skips approval; Paused does nothing', () => {
+  const row = (st: (typeof TYPE_STATES)[number]) => [makesPosts(st), holdsSlots(st), postsToInstagram(st), requiresApproval(st)];
+  // [makes, holds slots, posts to Instagram, needs a person's approval]
+  assert.deepEqual(row('paused'), [false, false, false, true]);
+  assert.deepEqual(row('approval'), [true, true, true, true]);
+  assert.deepEqual(row('live'), [true, true, true, false]);
+  // Generate off with Live on reads as paused: nothing posts.
+  assert.equal(postsToInstagram(stateOf(false, true).state), false);
+  assert.match(STATE_COPY.approval.line, /Approved posts go out at their slot time/);
+  assert.match(STATE_COPY.live.line, /No approval needed; a rejected post never posts/);
 });
 
 test('refillCapUsd: stored positive numbers win; missing or bad falls back to the type default (D19)', () => {

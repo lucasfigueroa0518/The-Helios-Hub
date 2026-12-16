@@ -1,5 +1,6 @@
 import type { Queryable } from '@/lib/explainers/db';
-import { postsToInstagram, stateOf } from '@/lib/content-type/state';
+import { postsToInstagram, requiresApproval, stateOf } from '@/lib/content-type/state';
+import { isRegenerating, REGENERATING_PUBLISH_NOTE } from '@/lib/publishing/regenerating';
 import {
   CAPTION_MAX_CHARS,
   PUBLISH_POLL_SECONDS,
@@ -126,6 +127,15 @@ export async function dramaFeedMode(db: Queryable, itemId: string): Promise<'tri
   }
 }
 
+/** Whether AI Drama needs a person's approval before posting: Approval yes, Live no (requiresApproval). */
+async function dramaNeedsApproval(db: Queryable): Promise<boolean> {
+  const { rows } = await db.query<{ key: string; value: unknown }>(
+    `SELECT key, value FROM reel_ai_drama.settings WHERE key IN ('auto', 'publishing_live')`,
+  );
+  const on = (key: string) => rows.some((row) => row.key === key && row.value === true);
+  return requiresApproval(stateOf(on('auto'), on('publishing_live')).state);
+}
+
 /** What a reel needs before it can go: finished, not rejected, approved (or approval off, or forced), video in the bucket, a caption that fits. */
 export async function dramaPublishReadiness(
   db: Queryable,
@@ -152,9 +162,9 @@ export async function dramaPublishReadiness(
   if (job.published) return { ok: false, note: 'This AI Drama reel is already published.', alreadyPublished: true };
   if (job.status !== 'ok') return { ok: false, note: `The reel is ${job.status}, not finished.` };
   if (job.verdict === 'rejected') return { ok: false, note: 'This reel was rejected.' };
-  // Every post needs a person's approval (D16): require_approval is never read as false. Hard publish ('force') is a
+  // Approval needs a person's approval; Live posts an unreviewed reel (requiresApproval). Hard publish ('force') is a
   // person's own approval, recorded before it posts.
-  if (job.verdict !== 'approved' && trigger !== 'force') return { ok: false, note: 'Only a reel a person approved can be published.' };
+  if (job.verdict !== 'approved' && trigger !== 'force' && (await dramaNeedsApproval(db))) return { ok: false, note: 'Only a reel a person approved can be published.' };
   if (!job.video) return { ok: false, note: 'The reel has no video.' };
   if (job.location !== 'bucket') return { ok: false, note: 'The video is only on the machine that rendered it, not in Storage.' };
   const caption = await dramaCaption(db, jobId);
@@ -317,8 +327,10 @@ export async function hardPublishDramaJob(db: Queryable, jobId: string, by: stri
   );
   const on = (key: string) => state.some((row) => row.key === key && row.value === true);
   if (!postsToInstagram(stateOf(on('auto'), on('publishing_live')).state)) {
-    return { queued: false, note: 'AI Drama Reels aren’t Live, so nothing posts to Instagram. Set them to Live in the Settings tab first, then post it.', terminal: false, status: 409 };
+    return { queued: false, note: 'AI Drama Reels are Paused, so nothing posts to Instagram. Set them to Approval or Live in the Settings tab first, then post it.', terminal: false, status: 409 };
   }
+  // Never posts mid-regenerate (D6, S2): refused before anything is recorded.
+  if (await isRegenerating((t, p) => db.query(t, p as never) as never, 'reel_ai_drama', jobId)) return { queued: false, note: REGENERATING_PUBLISH_NOTE, terminal: false, status: 409 };
   const ready = await dramaPublishReadiness(db, jobId, 'force');
   if (!ready.ok) return { queued: false, note: ready.note, terminal: true, status: 409, ...(ready.alreadyPublished ? { alreadyPublished: true } : {}) };
   if (verdict == null) {

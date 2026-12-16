@@ -30,9 +30,9 @@ test('approvalNote: before and inside the window it posts; after, it will not', 
   assert.match(late, /will not post unless you press Publish now/);
   assert.match(approvalNote(W, '2026-10-11', at('2026-10-13T08:10:00Z')), /will not post unless you press Publish now/, 'a stale day');
   assert.match(approvalNote(W, '2026-10-14', at('2026-10-13T08:10:00Z')), /posts at a random minute/, 'a future day');
-  // The state (D16): Paused holds no slot (D17); Approval takes its minute but posts nothing until Live.
+  // The state (D16, D1): Paused holds no slot (D17); Approval and Live post an approved set at its minute.
   assert.match(approvalNote(W, '2026-10-13', at('2026-10-13T08:10:00Z'), 'paused'), /Paused, so it stays in the pool/);
-  assert.match(approvalNote(W, '2026-10-13', at('2026-10-13T08:10:00Z'), 'approval'), /nothing posts until this type is Live/);
+  assert.match(approvalNote(W, '2026-10-13', at('2026-10-13T08:10:00Z'), 'approval'), /posts at a random minute/);
   assert.match(approvalNote(W, '2026-10-13', at('2026-10-13T08:10:00Z'), 'live'), /posts at a random minute/);
 });
 
@@ -101,13 +101,13 @@ test('approve after the window, or with publishing off, approves without a minut
   assert.match(offDone.approvalNote, /Paused, so it stays in the pool/);
 });
 
-test('approve in Approval (Generate on, Live off) books today’s window (contract §4.3) and says nothing posts until Live', async () => {
+test('approve in Approval (Generate on, Live off) books today’s window (contract §4.3) and says it posts then (D1)', async () => {
   const s = await ready(at('2026-10-10T08:00:00Z'));
   await publishingOn(s.db);
   await s.db.query(`UPDATE stories.settings SET value = 'false'::jsonb WHERE key = 'publishing_live'`);
   await s.db.query(`DELETE FROM stories.settings WHERE key = 'types'`);
   const done = await approve(s.db, s.id, at('2026-10-10T12:00:00Z')); // 8:00 AM NY
   assert.equal(done.status, 'scheduled', done.approvalNote);
-  assert.match(done.approvalNote, /^Approved\. It holds its \d{1,2}:\d{2} AM slot, but nothing posts until this type is Live/);
-  assert.equal((await s.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n, 0, 'nothing is queued');
+  assert.match(done.approvalNote, /^Approved\. It posts at \d{1,2}:\d{2} AM\.$/);
+  assert.equal((await s.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n, 0, 'booked, not queued before its minute');
 });

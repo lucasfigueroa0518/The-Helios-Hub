@@ -1,5 +1,6 @@
 /**
- * One Field Notes run (a person's Generate; auto_run ships off): one post from TIP_SLIDES_MIN to TIP_SLIDES_MAX (3 to 6) tips, one per tip slide.
+ * One Field Notes run (a person's Generate; auto_run ships off): one post of exactly TIPS_PER_POST (4) tips, one per tip
+ * slide: cover + 4 tips + Follow, 6 slides (Tommy, 2026-12-15). With fewer usable tips the post waits; it never goes out shorter.
  *
  *   expire old unused tips -> the tips:
  *     a person's seeded tip goes first (no scoring; it keeps the seeder's leaf and want), then other
@@ -12,13 +13,14 @@
  *     found again by a later run). Then selection: DISTINCT subjects (normalized title, one per GitHub repo), nothing
  *     already posted (URL, repo, subject, or a head naming a posted subject or repo), at most half the post of one
  *     want (rounded up, never under two: maxPerWant) and at most half the post from repo leaves (rounded down, never
- *     under two: maxRepoTips; each relaxed only to reach TIP_SLIDES_MIN), a feature-leaf tip
+ *     under two: maxRepoTips; each relaxed only to reach TIPS_PER_POST), a feature-leaf tip
  *     (coding agent, chat app, technique) on every post that has one eligible, feature leaves then the least recently
- *     used want on near ties, up to TIP_SLIDES_MAX (scores carry the about_ai gate: a non-AI tip scores 0)
- *   -> a people photo and enough rested photos before anything is paid for -> one Writer call over all
+ *     used want on near ties, up to TIPS_PER_POST (scores carry the about_ai gate: a non-AI tip scores 0)
+ *   -> a people photo and POST_PHOTOS rested photos under the face cap (at most MAX_FACE_PHOTOS people photos)
+ *   before anything is paid for -> one Writer call over all
  *   the tips, Editor, gates (write/writePost; a tip the source cannot support is skipped, and fewer
- *   than TIP_SLIDES_MIN supported slides ends the run `insufficient_source` with no draft) -> pick
- *   photos (cover: people; the rest rule) -> place and render (render/planAndRenderPost via the
+ *   than TIPS_PER_POST supported slides ends the run `insufficient_source` with no draft) -> pick
+ *   photos (cover: people; at most MAX_FACE_PHOTOS people photos; the rest rule) -> place and render (render/planAndRenderPost via the
  *   injected `renderPost`; a cover with no face swaps for another people photo) -> JPEGs to Storage
  *   -> the post row, then the photos rest and each used tip is drafted with its slide's headline as its subject.
  *
@@ -57,7 +59,7 @@ import type { HubQuery } from '@/lib/social-hub/db';
 import { markPromoteUsed, recordPromoteSkip, type MovesQuery } from '@/lib/social-hub/moves-store';
 import { finishNightPlacements, readNightQueue } from '@/lib/social-hub/queue-store';
 import type { JevTransport } from '@/lib/reels/jev/runner';
-import { checkPhotoPool, MIN_POST_PHOTOS, pickPhotos, pickPostPhotos, pickReplacement, publishedPhotoIds } from './photos/pool';
+import { checkPhotoPool, MAX_FACE_PHOTOS, POST_PHOTOS, pickPhotos, pickPostPhotos, pickReplacement, publishedPhotoIds } from './photos/pool';
 import { readUsedLedger, USED_PHOTO_DAYS } from '@/lib/photos/used';
 import { listPool, pendingDraftPhotoIds, publishedPostCount, releaseRested } from './photos/store';
 import type { RenderedPost } from './render/render';
@@ -91,7 +93,7 @@ import {
   type StoredTip,
 } from './store';
 import type { ParsedFieldNotesSettings } from './settings';
-import { TIP_SLIDES_MAX, TIP_SLIDES_MIN, type Tip, type Want } from './types';
+import { TIPS_PER_POST, type Tip, type Want } from './types';
 import { DUPE_CHECK_MAX, findPostedDuplicates } from './sources/dupe-check';
 import { COVER_HOOK_GAP, pickCoverHeadline } from './write/caps';
 import { INSUFFICIENT_SOURCE_REASON, writePost, type FieldNotesClient } from './write/call';
@@ -102,8 +104,8 @@ import { scheduleFieldNotesPost } from './schedule';
 import type { ScheduleOutcome } from '@/lib/social/overnight/schedule';
 import type { Query } from '@/lib/social/store/pg';
 
-/** The fewest photos a post can need: cover, three tip slides and the Follow slide (checked before the Writer is paid). Each further tip, up to TIP_SLIDES_MAX, needs one more (6 tips: 8 photos). */
-export { MIN_POST_PHOTOS };
+/** The photos every post uses: cover, TIPS_PER_POST tip slides and the Follow slide, at most MAX_FACE_PHOTOS of them people photos (checked before the Writer is paid). */
+export { MAX_FACE_PHOTOS, POST_PHOTOS };
 /** Rounds of swapping a photo whose slide found no calm region for the text. */
 export const MAX_PHOTO_SWAPS = 3;
 export { MAX_SCORED_PER_RUN };
@@ -292,7 +294,7 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
 
     // 3. The tips: a person's seeded tip first, other unused seeds next (oldest first), then (scoring approved) the best
     // stored scored tips. Seeds obey the post rules too: distinct subjects and at most maxPerWant(post size) of one want; a seed that
-    // does not fit waits for a later post. A post needs TIP_SLIDES_MIN and takes up to TIP_SLIDES_MAX.
+    // does not fit waits for a later post. A post takes exactly TIPS_PER_POST.
     const seeds: StoredTip[] = [];
     if (input.seedTipId) {
       const seed = await getTip(q, input.seedTipId);
@@ -312,7 +314,7 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
     }
     for (const seed of await listUnusedSeedTips(q)) if (!seeds.some((t) => t.id === seed.id) && !night.archived.has(seed.id)) seeds.push(seed);
     if (night.pins.length || night.placed.size || night.archived.size) record.queue = { pinned: pinnedIds, placed: night.placed.size, archived: night.archived.size };
-    const seedFit = admitSeeds(seeds, TIP_SLIDES_MAX);
+    const seedFit = admitSeeds(seeds, TIPS_PER_POST);
     let tips: Tip[] = seedFit.admitted;
     if (seedFit.waiting.length) record.seedsWaiting = seedFit.waiting.map((t) => t.id);
     record.seeded = tips.length > 0;
@@ -320,8 +322,8 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
       return skipped('scoring-not-approved', 'there is no seeded tip and the scoring questions are not approved yet (Tommy approves them for Lucas), so nothing is scored. Paste seed links, or approve the questions.');
     }
 
-    // 4. A people photo and enough rested photos before anything is paid for. The tip count is capped by the photos
-    // (cover + one per tip + Follow), so a draft is never written that cannot be placed.
+    // 4. A people photo and POST_PHOTOS rested photos under the face cap before anything is paid for (photos/pool.ts
+    // checkPhotoPool), so a draft is never written that cannot be placed. Short of them, the post waits.
     // The rest clock counts PUBLISHED posts: a photo rests only once a post that used it went out (Lucas,
     // 2026-11-27). Photos in drafts still in review are free, and only taken last (`pending`).
     const nextSeq = (await publishedPostCount(q)) + 1;
@@ -347,27 +349,17 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
       if (published.size) console.log(`field notes: photo pool short; ${published.size} photo(s) are held back as published in the last ${USED_PHOTO_DAYS} days (CI-32)`);
       return skipped('photos-short', published.size ? `${poolCheck.message} (${published.size} more are held back: published in the last ${USED_PHOTO_DAYS} days.)` : poolCheck.message);
     }
-    const maxTips = Math.min(TIP_SLIDES_MAX, available.length - 2);
+    const maxTips = TIPS_PER_POST;
 
     // Only seeds are used while the scoring questions are not approved; with them approved the rest is found and scored.
-    // Re-admitted at the photo-capped size: the per-want cap scales with the post, so a smaller post may hold fewer
-    // seeds of one want (the rest wait for a later post, like any seed that does not fit).
-    if (tips.length) {
-      const fit = admitSeeds(tips, maxTips);
-      tips = fit.admitted;
-      if (fit.waiting.length) {
-        const waiting = new Set([...((record.seedsWaiting as string[] | undefined) ?? []), ...fit.waiting.map((t) => t.id)]);
-        record.seedsWaiting = seeds.filter((t) => waiting.has(t.id)).map((t) => t.id);
-      }
-    }
     if (config.questionsApproved && tips.length < maxTips) {
       const recentWants = ((record.found as { recentWants?: Want[] } | undefined)?.recentWants) ?? (await recentPostWants(q));
       tips.push(...(await selectStoredTips(d, input, { count: maxTips - tips.length, taken: tips, recentWants, budget, record })));
     }
-    if (tips.length < TIP_SLIDES_MIN) {
+    if (tips.length < TIPS_PER_POST) {
       return skipped(
         'no-tip',
-        `a post needs at least ${TIP_SLIDES_MIN} tips with different subjects and ${tips.length} ${tips.length === 1 ? 'is' : 'are'} available (seeded links, plus scored ones once the questions are approved). Paste more seed links.`,
+        `a post needs ${TIPS_PER_POST} tips with different subjects and ${tips.length} ${tips.length === 1 ? 'is' : 'are'} available (seeded links, plus scored ones once the questions are approved). Paste more seed links.`,
       );
     }
     // 3b. The slot ring (2026-11-29 R3, made.ts): before the clock's run makes a post for its day, every unbooked made
@@ -431,17 +423,16 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
         await rejectTip(q, dr.tipId, `fact-check: ${dr.problems[0] ?? 'a claim on its slide is not supported by the source'}`);
       }
       const supported = written.ok ? written.draft.slides.length : tips.filter((t) => !skippedTipIds.has(t.id)).length;
-      const short = (!written.ok && written.reason === INSUFFICIENT_SOURCE_REASON) || (written.ok && supported < TIP_SLIDES_MIN);
-      // Refill whenever the Writer skipped a tip and the post has room, not only when it fell below the minimum: a post
-      // that reaches the fact check with spare slides can lose one there and still stand (local run, 2026-11-08).
-      const roomLeft = supported < maxTips;
-      if (round > 1 || !(short || roomLeft) || !roundSkips.length || !config.questionsApproved || !budget.canSpend()) break;
+      const short = (!written.ok && written.reason === INSUFFICIENT_SOURCE_REASON) || (written.ok && supported < TIPS_PER_POST);
+      // Refill when the Writer skipped a tip or the fact check dropped a slide: the post needs all TIPS_PER_POST, so one
+      // more round writes the kept tips with others in place of the ones set aside (local run, 2026-11-08).
+      if (round > 1 || !short || !(roundSkips.length || roundDropped.length) || !config.questionsApproved || !budget.canSpend()) break;
       const kept = tips.filter((t) => !skippedTipIds.has(t.id));
       const keptIds = new Set(kept.map((t) => t.id));
       const more = (await selectStoredTips(d, input, { count: maxTips - kept.length, taken: kept, recentWants: (((record.found as { recentWants?: Want[] } | undefined)?.recentWants) ?? []), budget, record }))
         .filter((t) => !keptIds.has(t.id) && !skippedTipIds.has(t.id))
         .slice(0, maxTips - kept.length);
-      if (kept.length + more.length < TIP_SLIDES_MIN) break;
+      if (kept.length + more.length < TIPS_PER_POST) break;
       tips = [...kept, ...more];
       record.tipIds = tips.map((t) => t.id);
       await claimTips(more.map((t) => t.id));
@@ -452,12 +443,12 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
     draftedTipIds = written.draft ? [...new Set(written.draft.slides.map((sl) => sl.tipId))] : attemptedTipIds.filter((id) => !skippedTipIds.has(id));
     const insufficient = async (reason: string) => {
       // Spend is recorded; no draft. Skipped tips are rejected above; the supported ones count an attempt.
-      record.insufficientSource = { supported: written.ok ? written.draft.slides.length : draftedTipIds.length, needed: TIP_SLIDES_MIN, skippedTips };
+      record.insufficientSource = { supported: written.ok ? written.draft.slides.length : draftedTipIds.length, needed: TIPS_PER_POST, skippedTips };
       await settleUnsavedTips('insufficient_source');
       return skipped('insufficient_source', reason);
     };
     if (!written.ok) {
-      if (written.reason === INSUFFICIENT_SOURCE_REASON) return await insufficient(`the sources support fewer than ${TIP_SLIDES_MIN} tips the source can explain, so no draft was written (${skippedTips.map((x) => x.missing).filter(Boolean).slice(0, 3).join('; ') || 'no source said what the thing is and does'}).`);
+      if (written.reason === INSUFFICIENT_SOURCE_REASON) return await insufficient(`the sources support fewer than ${TIPS_PER_POST} tips the source can explain, so no draft was written (${skippedTips.map((x) => x.missing).filter(Boolean).slice(0, 3).join('; ') || 'no source said what the thing is and does'}).`);
       if (budget.exhausted()) {
         await settleUnsavedTips('cap');
         return failed(`the run cap stopped the writing: ${written.reason}`, 'cap');
@@ -471,7 +462,7 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
       return failed(`writing failed: ${written.reason}`, 'write-failed');
     }
     const draft = written.draft;
-    if (draft.slides.length < TIP_SLIDES_MIN) return await insufficient(`only ${draft.slides.length} tip(s) were supported by their sources; a post needs ${TIP_SLIDES_MIN}.`);
+    if (draft.slides.length < TIPS_PER_POST) return await insufficient(`only ${draft.slides.length} tip(s) were supported by their sources (or passed the fact check); a post needs ${TIPS_PER_POST}, so it waits.`);
     // The tips on the post, in slide order (a tip the Writer skipped or the fact check dropped was rejected above and
     // has no slide; the cover count and the photos follow these slides).
     const tipIds = [...new Set(draft.slides.map((sl) => sl.tipId))];
@@ -479,17 +470,18 @@ export async function runFieldNotes(d: FieldNotesEngineDeps, input: FieldNotesRu
     record.tipIds = tipIds;
     record.tipId = tipIds[0];
 
-    // 6. Photos: cover + one per tip slide + Follow. The picker (photos/pool.ts) puts a people photo first (a starred
-    // opener preferred), spreads working, scenery and event over the tip slides and never repeats a photo; newest upload
-    // wins ties. Its warnings are kept on the run record. A slide the renderer cannot place text on gets a replacement
-    // photo (step 7); a cover with no face gets another people photo.
-    const need = draft.slides.length + 2;
-    if (available.length < need) {
+    // 6. Photos: cover + one per tip slide + Follow (POST_PHOTOS). The picker (photos/pool.ts) puts a people photo first
+    // (a starred opener preferred), takes at most MAX_FACE_PHOTOS people photos in all, spreads working, scenery and event
+    // over the tip slides and never repeats a photo; newest upload wins ties. Its warnings are kept on the run record. A
+    // slide the renderer cannot place text on gets a replacement photo (step 7, under the same face cap); a cover with no
+    // face gets another people photo. The pool was checked before the Writer was paid (step 4); a pick still short waits.
+    const need = POST_PHOTOS;
+    const pick = pickPostPhotos({ pool: await listPool(q), nextSeq, restPosts: input.settings.photoRestPosts, count: need, published, pending });
+    if (pick.photoIds.length < need) {
       if (published.size) console.log(`field notes: photo pool short for ${need} photos; ${published.size} photo(s) are held back as published in the last ${USED_PHOTO_DAYS} days (CI-32)`);
       await settleUnsavedTips('photos-short');
-      return skipped('photos-short', `the post has ${draft.slides.length} tip slides and needs ${need} photos; ${available.length} are ready. Upload more.`);
+      return skipped('photos-short', `the post needs ${need} photos with at most ${MAX_FACE_PHOTOS} Faces photos and only ${pick.photoIds.length} fit. Upload more working, scenery or event photos.`);
     }
-    const pick = pickPostPhotos({ pool: await listPool(q), nextSeq, restPosts: input.settings.photoRestPosts, count: need, published, pending });
     record.photoWarnings = pick.warnings;
     const byId = new Map(available.map((p) => [p.photoId, p]));
     const chosen = pick.photoIds.map((id) => byId.get(id)!);
@@ -752,7 +744,7 @@ async function selectStoredTips(
       takenWants: o.taken.map((t) => t.want),
       takenLeaves: o.taken.map((t) => t.leaf),
       recentWants,
-      minTotal: TIP_SLIDES_MIN,
+      minTotal: TIPS_PER_POST,
     },
     o.count,
   );

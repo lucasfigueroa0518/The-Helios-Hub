@@ -1,11 +1,12 @@
 import type { Queryable } from '@/lib/explainers/db';
-import { holdsSlots, postsToInstagram, stateOf, type TypeState } from '@/lib/content-type/state';
+import { holdsSlots, postsToInstagram, requiresApproval, stateOf, type TypeState } from '@/lib/content-type/state';
 import { holdApprovedWhilePaused, REJOIN_MAX_UNAPPROVED, UNAPPROVED_MADE_DAYS, unslottedSql } from '@/lib/content-type/unslot';
 import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import { busyFeedTimes, ownFeedTimes } from '@/lib/instagram/feed-spacing';
 import { chooseFromWindows, slotTakenKey, uniformIndex } from '@/lib/instagram/window';
 import { slotPlan } from '@/lib/social-hub/slots';
 import { chooseTemplateSlot } from '@/lib/social-hub/slots/scheduler';
+import { isSuperseded, regeneratingRefs, SUPERSEDED_NOTE, SUPERSEDED_SQL, supersededRefs, waitsForRegenerate } from '@/lib/publishing/regenerating';
 import { bookSlot } from '@/lib/social-hub/spine';
 
 import { DEFAULT_DRAMA_POSTS_PER_DAY, DRAMA_WINDOWS } from './config';
@@ -33,7 +34,7 @@ export async function dramaState(db: Queryable): Promise<TypeState> {
   return stateOf(generate === true, live === true).state;
 }
 
-/** Whether AI Drama is Live (D16): reels are posted only in the Live state. */
+/** Whether AI Drama posts (D16): Approval and Live. */
 export async function dramaPublishingLive(db: Queryable): Promise<boolean> {
   return postsToInstagram(await dramaState(db));
 }
@@ -54,11 +55,11 @@ export async function holdApprovedDrama(db: Queryable, jobId: string, now = new 
 }
 
 /**
- * Every post needs a person's approval (settings standard D16): `require_approval` is always true and is never read
- * as false. Kept async with its db argument for its callers.
+ * Whether a reel needs a person's approval before its slot: in Approval yes, in Live no (requiresApproval). A rejected
+ * reel never posts. The stored require_approval row is not read.
  */
-export async function dramaRequireApproval(_db: Queryable): Promise<boolean> {
-  return true;
+export async function dramaRequireApproval(db: Queryable): Promise<boolean> {
+  return requiresApproval(await dramaState(db));
 }
 
 /** posts_per_day within 1..DRAMA_WINDOWS.length; a bad row reads as the default. */
@@ -267,7 +268,9 @@ SELECT j.id, j.pitch_id, f.created_at AS reviewed_at, j.finished_at
    AND NOT EXISTS (SELECT 1 FROM social_hub.schedule s WHERE s.content_item_id = ci.id AND s.status IN ('scheduled', 'publishing', 'published'))
    AND NOT EXISTS (SELECT 1 FROM social_hub.publish_attempts p WHERE p.content_item_id = ci.id AND p.status IN ('requested', 'creating', 'processing', 'publishing', 'published'))
    -- Back in Made (D17, D18): a reel unslotted by a person's hold is never re-slotted here; an evergreen pass rejoins (S6).
-   AND NOT ${unslottedSql('ci.id', { rejoin: true })}`;
+   AND NOT ${unslottedSql('ci.id', { rejoin: true })}
+   -- A reel a newer one replaced is never booked again (review M3).
+   AND NOT ${SUPERSEDED_SQL.reel_ai_drama!('j.id::text')}`;
 }
 
 /**
@@ -316,10 +319,19 @@ export async function dramaReleaseDue(db: Queryable): Promise<number> {
   const cancel = (id: string, note: string) =>
     db.query(`UPDATE social_hub.schedule SET status = 'cancelled', error = $2 WHERE id = $1 AND status = 'scheduled'`, [id, note]);
   const approvalNeeded = rows.some((row) => row.decision !== 'approved') && (await dramaRequireApproval(db));
+  // Never posts mid-regenerate (D6): a slot whose reel is being made again waits for the new one (lib/publishing/regenerating.ts).
+  const regenerating = rows.length ? await regeneratingRefs((t, p) => db.query(t, p), 'reel_ai_drama') : new Set<string>();
+  // A reel a newer one replaced never posts, in any state (lib/publishing/regenerating.ts SUPERSEDED_SQL).
+  const superseded = rows.length ? await supersededRefs((t, p) => db.query(t, p), 'reel_ai_drama', rows.map((r) => r.job_id)) : new Set<string>();
   let released = 0;
   for (const row of rows) {
     if (row.decision === 'rejected') {
       await cancel(row.id, DRAMA_REJECTED_SLOT_NOTE);
+      continue;
+    }
+    if (waitsForRegenerate(row.job_id, regenerating)) continue;
+    if (isSuperseded(row.job_id, superseded)) {
+      await cancel(row.id, SUPERSEDED_NOTE);
       continue;
     }
     if (approvalNeeded && row.decision !== 'approved') {

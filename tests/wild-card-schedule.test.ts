@@ -1,6 +1,7 @@
 /**
  * Wild Card on the calendar (lib/wild-card/hub/schedule.ts) and the type's Approve / Unschedule actions
- * (lib/publishing/actions/wild-card.ts): approving books the next open Wild Card template slot, oldest approved first;
+ * (lib/publishing/actions/wild-card.ts): approving books the next open Wild Card template slot, in the pool list's order
+ * (D12: a dragged post at its drag, the rest newest made first; no longer oldest approved first);
  * Paused books nothing; the fill skips posts past good_until and books a dated post only through its date; Approve
  * refuses a post past good_until; Unschedule sends the post back to waiting. A stub query over the spine tables; no
  * database.
@@ -20,11 +21,12 @@ import { approveWildCardPost, fillWildCardSlots, WILD_CARD_APPROVED_PAUSED_NOTE,
 const NOW = new Date('2026-12-10T15:00:00Z');
 const rng = () => 0;
 
-type Post = { id: string; item: string | null; approvedAt: string; goodUntil: string | null; state?: string };
+type Post = { id: string; item: string | null; approvedAt: string; goodUntil: string | null; state?: string; madeAt?: string; rank?: number };
 type Booking = { id: string; item: string; nyDate: string; slot: string; publishAt: string; status: string };
 
 /** The spine tables the fill touches. `slots`: weekdays (0 = Sunday) with a 12:00 Wild Card slot; default every day. */
-function spine(o: { posts: Post[]; slots?: number[]; settings?: Record<string, unknown>; template?: boolean }) {
+/** `drags`: the pool's drag keys on post rows, by post id (social_hub.idea_adjustments `place` rows on postMoveId). */
+function spine(o: { posts: Post[]; slots?: number[]; settings?: Record<string, unknown>; template?: boolean; drags?: Record<string, number> }) {
   const bookings: Booking[] = [];
   const items = new Map<string, string>();
   const sql: string[] = [];
@@ -39,10 +41,15 @@ function spine(o: { posts: Post[]; slots?: number[]; settings?: Record<string, u
       const booked = new Set(bookings.filter((b) => b.status === 'scheduled').map((b) => b.item));
       return {
         rows: o.posts
-          .filter((p) => (p.state ?? 'approved') === 'approved' && (!p.goodUntil || p.goodUntil >= today) && !(p.item && booked.has(p.item)))
-          .sort((a, b) => a.approvedAt.localeCompare(b.approvedAt))
-          .map((p) => ({ id: p.id, content_item_id: p.item, good_until: p.goodUntil })),
+          // $2: Live (no approval needed, D1) books posts still waiting for review too; an archived one never.
+          .filter((p) => ((p.state ?? 'approved') === 'approved' || (params[1] === true && p.state === 'waiting')) && (!p.goodUntil || p.goodUntil >= today) && !(p.item && booked.has(p.item)))
+          // UNBOOKED_APPROVED_SQL: newest made first.
+          .sort((a, b) => (b.madeAt ?? '').localeCompare(a.madeAt ?? '') || a.id.localeCompare(b.id))
+          .map((p) => ({ id: p.id, content_item_id: p.item, good_until: p.goodUntil, made_at: p.madeAt ?? null, idea_id: null, score: p.rank == null ? null : -p.rank })),
       };
+    }
+    if (/FROM social_hub\.idea_adjustments/.test(text)) {
+      return { rows: Object.entries(o.drags ?? {}).map(([id, key]) => ({ idea_id: `wild_card:made:wild_card:${id}`, kind: 'place', sort_key: key })) };
     }
     if (/INSERT INTO social_hub\.content_items/.test(text)) {
       const id = `item-for-${params[2]}`;
@@ -74,8 +81,9 @@ function spine(o: { posts: Post[]; slots?: number[]; settings?: Record<string, u
 
 const P = (n: number) => `${n}${n}${n}${n}${n}${n}${n}${n}-1111-4111-8111-111111111111`;
 
-test('fill: approved posts take the open Wild Card slots oldest approved first, one a day, starting today', async () => {
-  const s = spine({ posts: [{ id: P(2), item: 'i2', approvedAt: '2026-12-09T10:00:00Z', goodUntil: null }, { id: P(1), item: 'i1', approvedAt: '2026-12-08T10:00:00Z', goodUntil: null }] });
+test('fill: approved posts take the open Wild Card slots in the pool list’s order, one a day, starting today', async () => {
+  // Newest made first (the pool's post-row order), whatever the approval order.
+  const s = spine({ posts: [{ id: P(2), item: 'i2', approvedAt: '2026-12-08T10:00:00Z', goodUntil: null, madeAt: '2026-12-01T00:00:00Z' }, { id: P(1), item: 'i1', approvedAt: '2026-12-09T10:00:00Z', goodUntil: null, madeAt: '2026-12-05T00:00:00Z' }] });
   const out = await fillWildCardSlots(s.q, { now: NOW, rng });
   assert.equal(out.state, 'approval');
   assert.deepEqual(out.booked.map((b) => [b.postId, b.nyDate]), [[P(1), '2026-12-10'], [P(2), '2026-12-11']]);
@@ -84,6 +92,19 @@ test('fill: approved posts take the open Wild Card slots oldest approved first, 
   // A second pass books nothing more: both already hold a slot.
   assert.equal((await fillWildCardSlots(s.q, { now: NOW, rng })).booked.length, 0);
   assert.equal(s.bookings.length, 2);
+  // A person dragged the older post above the newer one: it books first.
+  const dragged = spine({ drags: { [P(2)]: 1 }, posts: [{ id: P(2), item: 'i2', approvedAt: '2026-12-08T10:00:00Z', goodUntil: null, madeAt: '2026-12-01T00:00:00Z' }, { id: P(1), item: 'i1', approvedAt: '2026-12-09T10:00:00Z', goodUntil: null, madeAt: '2026-12-05T00:00:00Z' }] });
+  assert.deepEqual((await fillWildCardSlots(dragged.q, { now: NOW, rng })).booked.map((b) => [b.postId, b.nyDate]), [[P(2), '2026-12-10'], [P(1), '2026-12-11']]);
+});
+
+// Review S3: the fill orders as the pool list does: drag, else the idea's score (critic rank), then made-at.
+test('fill: undragged posts book in the list’s order (critic rank first), even after the lower-ranked one is edited', async () => {
+  const s = spine({ posts: [
+    { id: P(1), item: 'i1', approvedAt: '2026-12-08T10:00:00Z', goodUntil: null, madeAt: '2026-12-01T00:00:00Z', rank: 1 },
+    // Rank 2, and edited today: its made-at is the newest, but the list still shows it second.
+    { id: P(2), item: 'i2', approvedAt: '2026-12-09T10:00:00Z', goodUntil: null, madeAt: '2026-12-10T14:00:00Z', rank: 2 },
+  ] });
+  assert.deepEqual((await fillWildCardSlots(s.q, { now: NOW, rng })).booked.map((b) => [b.postId, b.nyDate]), [[P(1), '2026-12-10'], [P(2), '2026-12-11']]);
 });
 
 test('fill: a dated post is booked only through its good_until; a post past it is never booked; Paused books nothing', async () => {
@@ -112,9 +133,26 @@ test('fill: a dated post is booked only through its good_until; a post past it i
   assert.deepEqual(l.unbooked, [P(1)]);
 });
 
-test('approve: the post takes the next open slot unless older approved posts are waiting; Paused keeps it in the pool', async () => {
-  const s = spine({ slots: [4], posts: [{ id: P(1), item: 'i1', approvedAt: '2026-12-01T00:00:00Z', goodUntil: null }, { id: P(2), item: 'i2', approvedAt: '2026-12-10T14:59:00Z', goodUntil: null }] });
-  // Thursdays only (12-10, 12-17): the older post takes today's slot, the newly approved one the next.
+test('fill (D1): Approval books approved posts only; Live books a post waiting for review too; an archived post never', async () => {
+  const posts = [
+    { id: P(1), item: 'i1', approvedAt: '2026-12-01T00:00:00Z', goodUntil: null, madeAt: '2026-12-05T00:00:00Z' },
+    { id: P(2), item: 'i2', approvedAt: '2026-12-02T00:00:00Z', goodUntil: null, madeAt: '2026-12-04T00:00:00Z', state: 'waiting' },
+    { id: P(3), item: 'i3', approvedAt: '2026-12-03T00:00:00Z', goodUntil: null, madeAt: '2026-12-03T00:00:00Z', state: 'archived' },
+  ];
+  const approval = spine({ posts });
+  const a = await fillWildCardSlots(approval.q, { now: NOW, rng });
+  assert.equal(a.state, 'approval');
+  assert.deepEqual(a.booked.map((b) => b.postId), [P(1)]);
+  const live = spine({ posts, settings: { auto_run: true, publishing_live: true } });
+  const l = await fillWildCardSlots(live.q, { now: NOW, rng });
+  assert.equal(l.state, 'live');
+  assert.deepEqual(l.booked.map((b) => b.postId).sort(), [P(1), P(2)].sort());
+  assert.ok(!l.booked.some((b) => b.postId === P(3)), 'archived never books');
+});
+
+test('approve: the post takes the next open slot unless posts above it in the list are waiting; Paused keeps it in the pool', async () => {
+  const s = spine({ slots: [4], posts: [{ id: P(1), item: 'i1', approvedAt: '2026-12-01T00:00:00Z', goodUntil: null, madeAt: '2026-12-09T00:00:00Z' }, { id: P(2), item: 'i2', approvedAt: '2026-12-10T14:59:00Z', goodUntil: null, madeAt: '2026-12-01T00:00:00Z' }] });
+  // Thursdays only (12-10, 12-17): the post above it in the list takes today's slot, the newly approved one the next.
   const mine = await approveWildCardPost(s.q, P(2), { now: NOW, rng });
   assert.equal(mine.booked, true);
   assert.match(mine.note, /2026-12-17/);
@@ -122,7 +160,7 @@ test('approve: the post takes the next open slot unless older approved posts are
   const again = await approveWildCardPost(s.q, P(2), { now: NOW, rng });
   assert.match(again.note, /keeps its Wild Card slot on 2026-12-17/);
 
-  const full = spine({ slots: [4], posts: [{ id: P(1), item: 'i1', approvedAt: '2026-12-01T00:00:00Z', goodUntil: null }, { id: P(2), item: 'i2', approvedAt: '2026-12-02T00:00:00Z', goodUntil: null }, { id: P(3), item: 'i3', approvedAt: '2026-12-10T00:00:00Z', goodUntil: null }] });
+  const full = spine({ slots: [4], posts: [{ id: P(1), item: 'i1', approvedAt: '2026-12-01T00:00:00Z', goodUntil: null, madeAt: '2026-12-09T00:00:00Z' }, { id: P(2), item: 'i2', approvedAt: '2026-12-02T00:00:00Z', goodUntil: null, madeAt: '2026-12-08T00:00:00Z' }, { id: P(3), item: 'i3', approvedAt: '2026-12-10T00:00:00Z', goodUntil: null, madeAt: '2026-12-01T00:00:00Z' }] });
   assert.deepEqual(await approveWildCardPost(full.q, P(3), { now: NOW, rng }), { booked: false, note: WILD_CARD_NO_SLOT_NOTE });
 
   const paused = spine({ posts: [{ id: P(1), item: 'i1', approvedAt: '2026-12-01T00:00:00Z', goodUntil: null }], settings: { auto_run: false, publishing_live: true } });

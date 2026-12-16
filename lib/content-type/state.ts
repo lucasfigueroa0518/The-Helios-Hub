@@ -2,11 +2,14 @@
  * The one control every content type has (settings standard, D16; planning/settings-standard/CONTRACT.md §1):
  *
  *  - paused:   the pool refills; nothing is made; nothing posts.
- *  - approval: the pool refills; posts are made and wait for review; nothing posts.
- *  - live:     the pool refills; posts are made and wait for review; approved posts go out at their slot time.
+ *  - approval: the pool refills; posts are made and wait for review; a post goes out at its slot only once a person
+ *              approved it.
+ *  - live:     the pool refills; posts are made and go out at their slot time with no approval needed (Tommy,
+ *              2026-12-15). A rejected post still never posts.
  *
  * Refill is not a control: it runs in every state, on its own spend cap, even when the day's quota is full (D3).
- * Every post needs a person's approval (require_approval is always true; there is no setting for it).
+ * Whether a post needs a person's approval follows the state (requiresApproval); the stored require_approval keys are
+ * not read.
  *
  * The state is stored in the two keys each type already has (D7, contract §3): its Generate key
  * (auto_run / auto_render / auto / series auto) and publishing_live. Pure: no server imports, so workers,
@@ -23,8 +26,8 @@ export const isTypeState = (v: unknown): v is TypeState => TYPE_STATES.includes(
 /** What the Settings tab shows for each state. */
 export const STATE_COPY: Record<TypeState, { label: string; line: string }> = {
   paused: { label: 'Paused', line: 'The pool keeps refilling. Nothing new is made and nothing posts.' },
-  approval: { label: 'Approval', line: 'Posts are made and wait for your review. Nothing posts.' },
-  live: { label: 'Live', line: 'Posts are made and wait for your review. Approved posts go out at their slot time.' },
+  approval: { label: 'Approval', line: 'Posts are made and wait for your review. Approved posts go out at their slot time.' },
+  live: { label: 'Live', line: 'Posts are made and go out at their slot time. No approval needed; a rejected post never posts.' },
 };
 
 /** The stored pair behind a state. */
@@ -47,8 +50,11 @@ export function stateOf(generate: boolean | null | undefined, live: boolean | nu
 /** Whether a night run may make new posts in this state (the quota still applies). */
 export const makesPosts = (state: TypeState): boolean => state !== 'paused';
 
-/** Whether approved posts may go to Instagram in this state. */
-export const postsToInstagram = (state: TypeState): boolean => state === 'live';
+/** Whether posts may go to Instagram in this state: Approval (approved ones) and Live (all but rejected ones). */
+export const postsToInstagram = (state: TypeState): boolean => state !== 'paused';
+
+/** Whether a post needs a person's approval before its slot: only Live skips it. A rejected post never posts. */
+export const requiresApproval = (state: TypeState): boolean => state !== 'live';
 
 /** A paused type holds no slots (D17): its scheduled posts go back to the pool, still approved (D18). */
 export const holdsSlots = (state: TypeState): boolean => state !== 'paused';

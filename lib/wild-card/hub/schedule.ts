@@ -1,6 +1,9 @@
 /**
  * Wild Card on the calendar (hub-wiring decisions 5 and 6; hub-contract.md §Rules, Slots). Approved posts wait as a
- * backlog and fill Wild Card's template slots, oldest approved first; a slot with no approved post posts nothing.
+ * backlog and fill Wild Card's template slots in the pool list's order (D12, Tommy 2026-12-15: "do not keep oldest
+ * approval first"): a post a person dragged sits at its drag, the rest newest made first (queue.ts byPostRowOrder, the
+ * order the pool draws its post rows in); a slot with no approved post posts nothing. A drag on the pool swaps the
+ * bookings already made to follow it (lib/content-type/pool-follow.ts).
  * Modelled on Field Notes (lib/field-notes/schedule.ts): bookings go through the spine's bookSlot, the slot is chosen
  * by chooseTemplateSlot over the calendar's Wild Card slots, and nothing is booked while the type is Paused (D16).
  *
@@ -11,10 +14,10 @@
  *   good_until is never booked, and a dated post is booked only on or before its good_until.
  *
  * Due slots become publish attempts through releaseDueWildCard (lib/publishing/drivers/wild-card.ts), which checks
- * the spine approval, so a booking here never posts an unapproved or archived post. Pure over a query function.
+ * the spine approval in Approval (Live books and posts posts waiting for review too; never an archived one). Pure over a query function.
  */
 import { holdApprovedWhilePaused, MANUAL_HOLD_REASONS } from '@/lib/content-type/unslot';
-import { holdsSlots, stateOf, type TypeState } from '@/lib/content-type/state';
+import { holdsSlots, requiresApproval, stateOf, type TypeState } from '@/lib/content-type/state';
 import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import { busyFeedTimes } from '@/lib/instagram/feed-spacing';
 import { addCalendarDays, uniformIndex } from '@/lib/instagram/window';
@@ -22,6 +25,8 @@ import { slotPlan, type SlotPlan } from '@/lib/social-hub/slots';
 import { chooseTemplateSlot } from '@/lib/social-hub/slots/scheduler';
 import { bookSlot, ensureContentItem, type SpineQuery } from '@/lib/social-hub/spine';
 import { readSettings } from '@/lib/wild-card/db/settings';
+import { byPostRowOrder, placeKeys, postMoveId } from '@/lib/social-hub/queue';
+import { wildCardIdeaHubId } from '@/lib/social-hub/adapters/wild-card';
 
 /** How far ahead the fill books (the schedulers' two weeks, lib/social-hub/slots PLAN_DAYS). */
 export const WILD_CARD_FILL_DAYS = 14;
@@ -42,11 +47,13 @@ export function wildCardState(q: SpineQuery): Promise<TypeState> {
 
 /**
  * Approved, unposted posts still in stock (good_until today or later, or evergreen) with no waiting, posting or posted
- * slot and not rejected on the spine, oldest approved first.
+ * slot and not rejected on the spine, newest made first (the pool's order before any drag; fillWildCardSlots applies the
+ * drags). With $2 true (Live: no approval needed), posts still waiting for review are booked too; an archived post never is.
  */
-export const UNBOOKED_APPROVED_SQL = `SELECT p.id::text AS id, p.content_item_id::text AS content_item_id, p.good_until::text AS good_until
+export const UNBOOKED_APPROVED_SQL = `SELECT p.id::text AS id, p.content_item_id::text AS content_item_id, p.good_until::text AS good_until, coalesce(p.updated_at, p.created_at) AS made_at,
+       p.idea_id::text AS idea_id, (SELECT -i.rank FROM wild_card.ideas i WHERE i.id = p.idea_id) AS score
   FROM wild_card.posts p
- WHERE p.review_state = 'approved' AND p.posted_at IS NULL AND (p.good_until IS NULL OR p.good_until >= $1::date)
+ WHERE (p.review_state = 'approved' OR ($2::boolean AND p.review_state = 'waiting')) AND p.posted_at IS NULL AND (p.good_until IS NULL OR p.good_until >= $1::date)
    AND NOT EXISTS (SELECT 1 FROM social_hub.schedule s
                     WHERE s.content_item_id = p.content_item_id AND s.status IN ('scheduled', 'publishing', 'published'))
    AND NOT EXISTS (SELECT 1 FROM social_hub.approvals a WHERE a.content_item_id = p.content_item_id AND a.decision = 'rejected')
@@ -55,7 +62,7 @@ export const UNBOOKED_APPROVED_SQL = `SELECT p.id::text AS id, p.content_item_id
    AND COALESCE((SELECT s.status = 'cancelled' AND s.error IN (${MANUAL_HOLD_REASONS.map((r) => `'${r}'`).join(', ')})
                    FROM social_hub.schedule s WHERE s.content_item_id = p.content_item_id
                   ORDER BY s.created_at DESC, s.id DESC LIMIT 1), false) = false
- ORDER BY p.approved_at NULLS LAST, p.created_at, p.id`;
+ ORDER BY coalesce(p.updated_at, p.created_at) DESC, p.id`;
 
 const ACTIVE_SLOT_SQL = `SELECT id, ny_date::text AS ny_date, publish_at FROM social_hub.schedule
   WHERE content_item_id = $1 AND status IN ('scheduled', 'publishing') LIMIT 1`;
@@ -63,6 +70,38 @@ const ACTIVE_SLOT_SQL = `SELECT id, ny_date::text AS ny_date, publish_at FROM so
 /** Wild Card's own booked instants (busyFeedTimes covers the other feed types). */
 const OWN_TIMES_SQL = `SELECT publish_at FROM social_hub.schedule
   WHERE vertical = 'wild_card' AND status IN ('scheduled', 'publishing', 'published') AND publish_at >= $1::timestamptz`;
+
+/** The pool list's drags on Wild Card's post rows (postMoveId keys). Unreadable: none, so the fill keeps made order. */
+async function wildCardDrags(q: SpineQuery): Promise<Map<string, number>> {
+  try {
+    const { rows } = await q(
+      `SELECT idea_id, kind, sort_key FROM social_hub.idea_adjustments
+        WHERE vertical = 'wild_card' AND kind = 'place' AND consumed_at IS NULL ORDER BY created_at, id`,
+      [],
+    );
+    return placeKeys(rows.map((r) => ({ ideaId: String(r.idea_id), kind: String(r.kind), sortKey: r.sort_key == null ? null : Number(r.sort_key) })));
+  } catch {
+    return new Map();
+  }
+}
+
+/**
+ * The candidates in the pool list's order (D12): a post's hub id is `wild_card:<post id>` (lib/social-hub/lifecycle.ts),
+ * its row's move id postMoveId of that; byPostRowOrder sorts them as the pool draws its rows (review S3): a drag on the
+ * post's row, else a drag on its idea's row (the idea row stands for the post while the idea is in the pool), else its
+ * idea's score (the critic's rank, carried as its negative, as the adapter does), then made-at (updated, else created,
+ * the adapter's generatedAt), then id. Pins are not read here (a pinned Wild Card post books in this order).
+ */
+export async function wildCardListOrder<R extends Record<string, unknown>>(q: SpineQuery, rows: readonly R[]): Promise<R[]> {
+  if (rows.length < 2) return [...rows];
+  const drags = await wildCardDrags(q);
+  return byPostRowOrder(rows, (r) => {
+    const hubPostId = `wild_card:${String(r.id)}`;
+    const ideaDrag = r.idea_id == null ? undefined : drags.get(wildCardIdeaHubId(String(r.idea_id)));
+    const score = r.score == null || !Number.isFinite(Number(r.score)) ? null : Number(r.score);
+    return { id: hubPostId, effective: drags.get(postMoveId('wild_card', hubPostId)) ?? ideaDrag ?? score, madeAt: r.made_at == null ? null : new Date(String(r.made_at)).toISOString() };
+  });
+}
 
 export type WildCardBooking = { postId: string; itemId: string; id: string; nyDate: string; publishAt: string };
 
@@ -99,8 +138,8 @@ async function bookOne(q: SpineQuery, plan: SlotPlan, itemId: string, now: Date,
 }
 
 /**
- * Book approved, unbooked, in-stock posts into the open Wild Card slots of the next WILD_CARD_FILL_DAYS days, oldest
- * approved first. Nothing while Paused, and nothing while the calendar is on legacy slots (Wild Card books template
+ * Book approved, unbooked, in-stock posts into the open Wild Card slots of the next WILD_CARD_FILL_DAYS days, in the
+ * pool list's order (wildCardListOrder). Nothing while Paused, and nothing while the calendar is on legacy slots (Wild Card books template
  * slots only). A dated post is booked only through its good_until; once the evergreen posts find no slot, the rest stop.
  */
 export async function fillWildCardSlots(q: SpineQuery, o: { now?: Date; rng?: Rng; state?: TypeState } = {}): Promise<FillResult> {
@@ -109,7 +148,7 @@ export async function fillWildCardSlots(q: SpineQuery, o: { now?: Date; rng?: Rn
   const state = o.state ?? (await wildCardState(q));
   if (!holdsSlots(state)) return { state, booked: [], unbooked: [] };
   const today = calendarDateKey(now, SOCIAL_TIMEZONE);
-  const { rows } = await q(UNBOOKED_APPROVED_SQL, [today]);
+  const rows = await wildCardListOrder(q, (await q(UNBOOKED_APPROVED_SQL, [today, !requiresApproval(state)])).rows);
   if (!rows.length) return { state, booked: [], unbooked: [] };
   const plan = await slotPlan(q, today, WILD_CARD_FILL_DAYS);
   const all = rows.map((r) => String(r.id));
@@ -135,7 +174,7 @@ export type WildCardApproveOutcome = { booked: true; nyDate: string; publishAt: 
 
 /**
  * After a person approves a post (its review state and spine approval written by the action): in Approval or Live the
- * fill runs, so it takes the next open slot (oldest approved first when several wait). Paused: it stays in the pool.
+ * fill runs, so it takes the next open slot (in the pool list's order when several wait). Paused: it stays in the pool.
  */
 export async function approveWildCardPost(q: SpineQuery, postId: string, o: { now?: Date; rng?: Rng; state?: TypeState } = {}): Promise<WildCardApproveOutcome> {
   const state = o.state ?? (await wildCardState(q));

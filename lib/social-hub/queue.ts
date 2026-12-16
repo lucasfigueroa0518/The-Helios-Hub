@@ -71,6 +71,66 @@ export function queueOrder<T extends QueueItem>(items: readonly T[], moves: read
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/**
+ * A made post with no idea row (Stories sets, Last Few Days, AI Events, Carousels without a story, Field Notes date
+ * posts; pool R7) in the moves (D2/D7, 2026-12-15): `<vertical>:made:<post id>`. It has the moves' idea-id shape, so a
+ * drag on it is a `place` row like an idea's, and the pool list and the booking follow read it back. Nothing makes a
+ * post row, so no night reads it (nightQueue's prefixes never match it) and a night's finishPlacements leaves it.
+ */
+export const postMoveId = (vertical: string, postId: string): string => `${vertical}:made:${postId}`;
+
+/** Whether a move's id names a made post's own row (postMoveId), and of which type. */
+export function isPostMoveId(id: string, vertical?: string): boolean {
+  const at = id.indexOf(':made:');
+  return at > 0 && (vertical == null ? !id.slice(0, at).includes(':') : id.slice(0, at) === vertical);
+}
+
+/** The post id inside a postMoveId, or null. */
+export function postIdOfMove(id: string): string | null {
+  const at = id.indexOf(':made:');
+  return at > 0 && !id.slice(0, at).includes(':') ? id.slice(at + ':made:'.length) || null : null;
+}
+
+/** Each id's latest drag key among `moves` (active rows, oldest first). Used for post rows, which are never pinned. */
+export function placeKeys(moves: ReadonlyArray<{ ideaId: string; kind: string; sortKey?: number | null }>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const m of moves) if (m.kind === 'place' && m.sortKey != null) out.set(m.ideaId, m.sortKey);
+  return out;
+}
+
+/**
+ * Made posts' own rows among themselves (pool R7; D7/D9, 2026-12-15): best effective first (a drag's key, else the
+ * post's score), unscored last, then newest made, then id. The pool list (pool-view placePosts) and Wild Card's own fill
+ * (lib/wild-card/hub/schedule.ts) both order by this, so its slots follow the list.
+ */
+export function byPostRowOrder<T>(list: readonly T[], of: (x: T) => { id: string; effective: number | null; madeAt: string | null }): T[] {
+  return [...list].sort((x, y) => {
+    const a = of(x);
+    const b = of(y);
+    return (b.effective ?? -Infinity) - (a.effective ?? -Infinity) || (b.madeAt ?? '').localeCompare(a.madeAt ?? '') || a.id.localeCompare(b.id);
+  });
+}
+
+/** Whether an idea is pinned now: its latest pin, promote or demote row is a pin or promote. */
+export function pinnedNow(moves: ReadonlyArray<{ ideaId: string; kind: string }>, ideaId: string): boolean {
+  let pinned = false;
+  for (const m of moves) {
+    if (m.ideaId !== ideaId) continue;
+    if (m.kind === 'pin' || m.kind === 'promote') pinned = true;
+    else if (m.kind === 'demote' || m.kind === 'archive') pinned = false;
+  }
+  return pinned;
+}
+
+/**
+ * Each unpinned idea's effective score (its drag key, else its machine score, lead picks a step above): the numbers a
+ * drop's key is worked out between. The one place both the server (idea-queue keyFor) and the pool list (pool-view, for
+ * where a dragged post row sorts among the ideas) read them, so the two agree.
+ */
+export function unpinnedEffective<T extends QueueItem & { runPick?: number | null }>(ideas: readonly T[], moves: readonly IdeaAdjustment[]): Map<string, number | null> {
+  return new Map(queueOrder(ideas, moves, runLead(ideas)).filter((q) => !q.pinned).map((q) => [q.item.id, q.effective]));
+}
+
 /** The last run's picks as queueOrder's `lead`, best first (ideas carry `runPick`, 0 first; Text on Screen sets it). */
 export function runLead(ideas: ReadonlyArray<{ id: string; runPick?: number | null }>): string[] {
   return ideas.filter((i) => i.runPick != null).sort((a, b) => a.runPick! - b.runPick!).map((i) => i.id);

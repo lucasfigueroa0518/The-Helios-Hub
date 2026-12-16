@@ -66,13 +66,13 @@ const has = (logs: Logged, message: string) => logs.some((l) => l.message === me
 
 /* ── The shared gate ─────────────────────────────────────────────────── */
 
-test('the gate: stateOf over the stored pair; Approval and Live hold slots; Live is the only state that posts; Generate off + Live on reads as paused and logs state_mismatch', () => {
+test('the gate: stateOf over the stored pair; Approval and Live hold slots and post (D1); Generate off + Live on reads as paused and logs state_mismatch', () => {
   resetMismatchLog();
   const { logs, log } = recorder();
   const paused = typeGate('carousels', { generate: false, live: false }, log);
   assert.deepEqual([paused.state, paused.makes, paused.holds, paused.posts, paused.mismatch], ['paused', false, false, false, false]);
   const approval = typeGate('carousels', { generate: 'true', live: null }, log);
-  assert.deepEqual([approval.state, approval.makes, approval.holds, approval.posts], ['approval', true, true, false], 'Approval books slots (contract §4.3), posts nothing');
+  assert.deepEqual([approval.state, approval.makes, approval.holds, approval.posts], ['approval', true, true, true], 'Approval books slots (contract §4.3) and posts what a person approved (D1)');
   const live = typeGate('carousels', { generate: true, live: true }, log);
   assert.deepEqual([live.state, live.makes, live.holds, live.posts], ['live', true, true, true]);
   const mismatch = typeGate('carousels', { generate: false, live: true }, log, 1_000);
@@ -152,13 +152,14 @@ test('carousels: a full quota never skips the run; it refills (no story) under m
   assert.equal(carouselNight({ slot: null, fill: { stories: 0, note: 'full' }, runStories: 2, runCapUsd: 2, refillCapUsd: 0.1 }).capUsd, 0.1);
 });
 
-test('carousels: the worker never skips for the quota, books in Approval and Live, posts only while Live, and never reads approval as off', () => {
+test('carousels: the worker never skips for the quota, books and posts in Approval and Live (D1), and takes approval from the state, never the stored row', () => {
   const text = readFileSync(path.join(process.cwd(), 'scripts/social_worker.ts'), 'utf8');
   assert.doesNotMatch(text, /skipRun\(/, 'no quota-filled skip');
   assert.doesNotMatch(text, /requireApproval\(\)|\.requireApproval\b/, 'require_approval is never read');
   assert.doesNotMatch(text, /publishingLive\(\)|\?\.publishingLive/, 'publishing follows the state, not publishing_live alone');
   assert.match(text, /if \(!rerun && \(await readTypeGate\(lfdQuery, 'carousels', log\)\)\.holds\)/, 'the night books by holdsSlots');
-  assert.match(text, /\(await standDown\(\)\) && \(await readTypeGate\(lfdQuery, 'carousels', log\)\)\.posts/, 'the release posts by postsToInstagram');
+  assert.match(text, /const carouselGate = await readTypeGate\(lfdQuery, 'carousels', log\);\s+if \(!\(await standDown\(\)\) && carouselGate\.posts\)/, 'the release posts by postsToInstagram');
+  assert.match(text, /releaseDueSchedules\(query, \{ requireApproval: requiresApproval\(carouselGate\.state\) \}\)/, 'approval by requiresApproval: Approval yes, Live no');
   assert.match(text, /logRefillCapped\(log, 'carousels'/);
   // A refill-only run uses no hand placements: they stay for the next night that makes stories.
   assert.ok(text.indexOf("log('run_refill_complete'") < text.indexOf('await finishNightPlacements(query'));
@@ -448,7 +449,7 @@ test('stories: an approved set is scheduled only while its type is Live; Live wi
   assert.equal((await tick(b.deps as never)).scheduled, 1, 'Live: the approved set takes its window');
 });
 
-test('stories: in Approval (auto on, Live off) an approved set takes its minute (contract §4.3) but never posts; Publish now is refused', async () => {
+test('stories: in Approval (auto on, Live off) an approved set takes its minute (contract §4.3); Publish now works (D1)', async () => {
   const { db } = await harnessDb();
   const before3 = new Date('2026-10-08T06:00:00Z'); // 2:00 AM New York: only steps 3–5
   const { set } = await requestSet(db, { series: 'ai_trivia', nyDate: '2026-10-08', trigger: 'click', style: DEFAULT_SETTINGS.series.ai_trivia.style });
@@ -458,8 +459,27 @@ test('stories: in Approval (auto on, Live off) an approved set takes its minute 
   const a = storiesDeps(db, before3);
   const out = await tick(a.deps as never);
   assert.deepEqual([out.scheduled, out.published], [1, 0]);
-  await assert.rejects(publishNow(db, set.id, before3), (e: unknown) => (e as { status?: number }).status === 409 && /isn’t Live.*Settings tab/.test(String((e as Error).message)));
-  assert.equal((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n, 0);
+  const now = await publishNow(db, set.id, before3);
+  assert.equal(now.status, 'scheduled', 'Approval: Publish now books it for now');
+  assert.equal(new Date(now.publish_at!).toISOString(), before3.toISOString());
+});
+
+test('stories (D1): a built set nobody approved books its minute only while its type is Live; in Approval it waits; a rejected set never books', async () => {
+  const { db } = await harnessDb();
+  const before3 = new Date('2026-10-08T06:00:00Z'); // 2:00 AM New York: only steps 3–5
+  const { set } = await requestSet(db, { series: 'ai_trivia', nyDate: '2026-10-08', trigger: 'click', style: DEFAULT_SETTINGS.series.ai_trivia.style });
+  const { set: rejected } = await requestSet(db, { series: 'ai_trivia', nyDate: '2026-10-09', trigger: 'click', style: DEFAULT_SETTINGS.series.ai_trivia.style });
+  await db.query(`UPDATE stories.sets SET status = 'ready' WHERE id = $1`, [set.id]);
+  await db.query(`UPDATE stories.sets SET status = 'rejected' WHERE id = $1`, [rejected.id]);
+  await saveSeriesSetting(db, 'ai_trivia', { auto: true });
+  await saveTypeSetting(db, 'ai_trivia', { publishingLive: false });
+  assert.equal((await tick(storiesDeps(db, before3).deps as never)).scheduled, 0, 'Approval: an unapproved set waits for a person');
+  assert.equal((await db.query<{ status: string }>(`SELECT status FROM stories.sets WHERE id = $1`, [set.id])).rows[0]!.status, 'ready');
+  await saveTypeSetting(db, 'ai_trivia', { publishingLive: true });
+  assert.equal((await tick(storiesDeps(db, before3).deps as never)).scheduled, 1, 'Live: the built set takes its window with no approval');
+  const rows = (await db.query<{ id: string; status: string }>(`SELECT id, status FROM stories.sets WHERE id = ANY($1::uuid[])`, [[set.id, rejected.id]])).rows;
+  assert.equal(rows.find((r) => r.id === set.id)!.status, 'scheduled');
+  assert.equal(rows.find((r) => r.id === rejected.id)!.status, 'rejected', 'a rejected set never books');
 });
 
 test('stories: approval is never turned off through the settings API', async () => {
@@ -521,32 +541,21 @@ test('stories: a set whose slot passes while its type is Paused goes back to app
   assert.equal((await tick(later.deps as never)).scheduled, 0);
 });
 
-test('stories (slot ring S6/S12): an evergreen set whose slot passes in Approval rejoins and books from today on', async () => {
-  const { db } = await harnessDb();
-  const id = await scheduledTriviaSet(db, new Date('2026-10-08T05:30:00Z'));
-  await saveSeriesSetting(db, 'ai_trivia', { auto: true }); // Approval: holds slots, posts nothing
-  const now = new Date('2026-10-08T06:00:00Z');
-  const { deps, lines } = storiesDeps(db, now);
-  const out = await tick(deps as never);
-  assert.ok(lines.some((l) => l.startsWith('slot-passed: 1 set(s) back to Made')));
-  assert.equal(out.scheduled, 1, 'the pass in Approval does not hold it: it competes again and books');
-  const row = (await db.query<{ status: string; publish_at: string; ny_date: string }>(`SELECT status, publish_at, ny_date::text AS ny_date FROM stories.sets WHERE id = $1`, [id])).rows[0]!;
-  assert.equal(row.status, 'scheduled');
-  assert.ok(new Date(row.publish_at) > now, 'never on a minute already passed');
-  assert.ok(row.ny_date >= '2026-10-08', 'from today on (P4)');
-});
-
-test('stories (slot ring S12): a Morning Download set whose slot passed in Approval does not rejoin', async () => {
-  const { db } = await harnessDb();
-  const { set } = await requestSet(db, { series: 'morning_download', nyDate: '2026-10-08', trigger: 'click', style: DEFAULT_SETTINGS.series.morning_download.style });
-  await db.query(`UPDATE stories.sets SET status = 'approved' WHERE id = $1`, [set.id]);
-  const repo = await import('@/lib/stories/repository');
-  await repo.scheduleSet(db, set.id, new Date('2026-10-08T05:30:00Z'));
-  await saveSeriesSetting(db, 'morning_download', { auto: true }); // Approval
-  const { deps } = storiesDeps(db, new Date('2026-10-08T06:00:00Z'));
-  assert.equal((await tick(deps as never)).scheduled, 0);
-  assert.deepEqual((await spineSlot(db, set.id)).map((r) => [r.status, r.error]), [['cancelled', 'slot-passed']]);
-  assert.equal((await db.query<{ status: string }>(`SELECT status FROM stories.sets WHERE id = $1`, [set.id])).rows[0]!.status, 'approved');
+test('stories (D1): in Approval an approved set whose minute passed is left to the publish step, not sent back to Made (evergreen and Morning Download)', async () => {
+  for (const series of ['ai_trivia', 'morning_download'] as const) {
+    const { db } = await harnessDb();
+    const { set } = await requestSet(db, { series, nyDate: '2026-10-08', trigger: 'click', style: DEFAULT_SETTINGS.series[series].style });
+    await db.query(`UPDATE stories.sets SET status = 'approved' WHERE id = $1`, [set.id]);
+    const repo = await import('@/lib/stories/repository');
+    await repo.scheduleSet(db, set.id, new Date('2026-10-08T05:30:00Z'));
+    await saveSeriesSetting(db, series, { auto: true }); // Approval: holds slots and posts approved sets
+    const { deps, lines } = storiesDeps(db, new Date('2026-10-08T06:00:00Z'));
+    // The publish step reaches Instagram for it (the stub throws), as it does in Live.
+    await assert.rejects(tick(deps as never), /nothing posts/, series);
+    assert.ok(!lines.some((l) => l.startsWith('slot-passed:')), series);
+    assert.equal((await db.query<{ status: string }>(`SELECT status FROM stories.sets WHERE id = $1`, [set.id])).rows[0]!.status, 'publishing', `${series}: claimed for posting, not back in Made`);
+    assert.deepEqual((await spineSlot(db, set.id)).filter((r) => r.status === 'cancelled'), [], series);
+  }
 });
 
 test('stories: a Live type’s passed slot is left to the publish step, not sent back to Made', async () => {

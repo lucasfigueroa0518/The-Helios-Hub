@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
 /**
  * Body: `{ vertical, action: 'pin' | 'unpin' | 'archive', ideaId }`, a drag
  * `{ vertical, action: 'place', ideaId, aboveId, belowId, up }`, or
- * `{ vertical, action: 'reorder-pins', order }`. Moves this idea in the type's queue.
+ * `{ vertical, action: 'reorder-pins', order }`. Moves this card in the type's queue (an idea, or a made post's own row by
+ * its move id: postMoveId). A drag also sends `poolOrder` and `nextSlot`, and the bookings follow.
  */
 export async function POST(request: Request) {
   const session = await getSession();
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   }
   try {
     await recordQueueAction(move, session.email, await loadHubDataset());
-    // Evergreen pools: the schedule follows the pool's new order (bookings swap; nothing is made again).
+    // Every type (D7/D9): the schedule follows the pool's new order (bookings swap; nothing is made again).
     let note: string | null = null;
     if ((move.action === 'place' || move.action === 'reorder-pins') && move.poolOrder?.length) {
       await followPoolOrder(move.vertical, move.poolOrder, move.nextSlot ?? null, session.email).catch((e: unknown) => {

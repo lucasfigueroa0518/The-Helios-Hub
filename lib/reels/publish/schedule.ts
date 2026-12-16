@@ -1,6 +1,7 @@
+import { isRegenerating, isSuperseded, REGENERATING_PUBLISH_NOTE, regeneratingRefs, SUPERSEDED_NOTE, supersededRefs, waitsForRegenerate } from '@/lib/publishing/regenerating';
 import { dbQuery } from '@/lib/db';
 import { queuePublish, publishReadiness, type PublishTrigger } from '@/lib/reels/music/publish';
-import { holdsSlots, postsToInstagram, stateOf, type TypeState } from '@/lib/content-type/state';
+import { holdsSlots, postsToInstagram, requiresApproval, stateOf, type TypeState } from '@/lib/content-type/state';
 import { HOLD_REASONS, holdApprovedWhilePaused, MANUAL_HOLD_REASONS, missedSlotSql, REJOIN_MAX_UNAPPROVED, REJOIN_SINCE } from '@/lib/content-type/unslot';
 import { getSetting } from '@/lib/reels/music/store';
 import { calendarDateKey } from '@/lib/reels/schedule';
@@ -143,11 +144,11 @@ export async function reelsHoldsSlots(): Promise<boolean> {
 }
 
 /**
- * Every post needs a person's approval (settings standard D16: require_approval is always true and is never read
- * as false). An auto-scheduled reel posts only once approved. Kept async for its callers.
+ * Whether an auto-scheduled reel needs a person's approval before its slot: in Approval yes, in Live no
+ * (requiresApproval). A rejected reel never posts. The stored require_approval row is not read.
  */
 export async function requireApproval(): Promise<boolean> {
-  return true;
+  return requiresApproval(await reelsState());
 }
 
 export const NOT_APPROVED_NOTE = 'Nobody approved this reel before its slot, so it was not posted.';
@@ -587,9 +588,16 @@ export async function releaseDueSchedules(): Promise<number> {
   );
   const approved = (row: (typeof rows)[number]) => Boolean(row.approved_at) || row.decision === 'approved';
   const approvalNeeded = rows.some((row) => !approved(row)) && (await requireApproval());
+  // Never posts mid-regenerate (D6): a slot whose idea's reel is being rebuilt waits for the new one (lib/publishing/regenerating.ts).
+  const regenerating = rows.length ? await regeneratingRefs(hubQ, 'reels') : new Set<string>();
+  // A slot pinned to a video a newer one of its idea replaced never posts it (lib/publishing/regenerating.ts SUPERSEDED_SQL).
+  const superseded = rows.length ? await supersededRefs(hubQ, 'reels', rows.map((r) => r.video_job_id)) : new Set<string>();
   let released = 0;
   for (const row of rows) {
-    const refusal = row.decision === 'rejected' ? REJECTED_NOTE : approvalNeeded && !approved(row) ? NOT_APPROVED_NOTE : null;
+    if (row.decision !== 'rejected' && waitsForRegenerate(row.post_idea_id, regenerating)) continue;
+    const refusal = row.decision === 'rejected' ? REJECTED_NOTE
+      : isSuperseded(row.video_job_id, superseded) ? SUPERSEDED_NOTE
+      : approvalNeeded && !approved(row) ? NOT_APPROVED_NOTE : null;
     if (refusal) {
       await dbQuery(
         `UPDATE social_hub.schedule SET status = 'cancelled', error = $2 WHERE id = $1 AND status = 'scheduled'`,
@@ -721,12 +729,14 @@ export async function loadSchedulesForIdeas(postIdeaIds: string[]): Promise<Reco
  * force branch of POST /api/reels/publish, in one place. Refused unless Text
  * on Screen is Live (D16), before anything is recorded.
  */
-export const REELS_NOT_LIVE_NOTE = 'Text on Screen isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+export const REELS_NOT_LIVE_NOTE = 'Text on Screen is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 
 export async function forcePost(videoJobId: string): Promise<{ queued: true; id: string; note: string } | { queued: false; status: number; note: string }> {
   if (!(await publishingLive())) return { queued: false, status: 409, note: REELS_NOT_LIVE_NOTE };
   const ready = await publishReadiness(videoJobId, { trigger: 'force' });
   if (!ready.ok) return { queued: false, status: ready.status, note: ready.note };
+  // Never posts mid-rebuild (D6, S2): the idea's reel is being made again.
+  if (await isRegenerating(hubQ, 'reels', ready.postIdeaId)) return { queued: false, status: 409, note: REGENERATING_PUBLISH_NOTE };
   await cancelScheduledPost(ready.postIdeaId);
   // Force post is a person's click: it counts as approval (SH-17).
   await approveReel(videoJobId, 'force');

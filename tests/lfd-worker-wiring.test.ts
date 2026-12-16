@@ -26,9 +26,11 @@ test('the social worker runs Last Few Days in its own loop: the 3:00 slot, claim
   // The carousel run is queued every night (refill, D3/D16); it makes stories only when the slot belongs to it.
   assert.match(text, /const making = slot\.queue === 'carousels';/);
   assert.match(text, /const plan = carouselNight\(\{\s*slot: night\?\.slot \?\? null,/);
-  // Posting only while Live, and never with approval read as off.
-  assert.match(text, /\(await readTypeGate\(lfdQuery, 'last_few_days', log\)\)\.posts && !\(await publisherOwnsPublishing\(query, 'last_few_days'\)\)/);
-  assert.match(text, /releaseDueLfd\(query, \{ requireApproval: true \}\)/);
+  // Release and publish in Approval and Live (D1, gate.posts) while the single publisher doesn't drive the type;
+  // approval follows the state (requiresApproval: Approval yes, Live no), never a hard-coded true or a stored key.
+  assert.match(text, /const lfdGate = await readTypeGate\(lfdQuery, 'last_few_days', log\);\s+if \(lfdGate\.posts && !\(await publisherOwnsPublishing\(query, 'last_few_days'\)\)\)/);
+  assert.match(text, /releaseDueLfd\(query, \{ requireApproval: requiresApproval\(lfdGate\.state\) \}\)/);
+  assert.doesNotMatch(text, /releaseDueLfd\(query, \{ requireApproval: true \}\)/);
 });
 
 test('a deploy waits for a running Last Few Days run', () => {

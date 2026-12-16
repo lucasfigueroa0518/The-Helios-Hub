@@ -5,9 +5,11 @@ import { MetricChart } from '@/components/social-hub/MetricChart';
 import { RevisionBox } from '@/components/social-hub/post/RevisionBox';
 import { CaptionMore } from '@/components/social-hub/post/CaptionMore';
 import { CommentsSection } from '@/components/social-hub/post/CommentsSection';
+import { RegeneratingBar } from '@/components/social-hub/post/RegeneratingBar';
 import { fromHubMedia, MediaSpread } from '@/components/ui/media-base';
 import { badgeOf } from '@/components/social-hub/post/badge-of';
 import { Badge, TypeMark } from '@/components/ui/parts';
+import { isRegenerating, lockWhileRegenerating } from '@/lib/content-type/pool-rules';
 import { lockReason, revisionRefs } from '@/lib/revisions/box-state';
 import { formatUsd, perDollar } from '@/lib/social-hub/cost';
 import type { HubDataset } from '@/lib/social-hub/dataset';
@@ -48,7 +50,13 @@ const EMPTY = new Set(['', '—', '-', 'n/a', 'null', 'undefined']);
  * app/social/(hub)/post-view.css, loaded only by the post page and the drawer.
  */
 export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; dataset: HubDataset }) {
-  const { state, menu } = o.offer(post);
+  const offered = o.offer(post);
+  const { state } = offered;
+  // Regenerating (D6): the post's own idea has a new render queued or running. Approve, Publish now and Regenerate
+  // are off with the reason until it is ready; the bar says so, with the time so far.
+  const ownRun = post.idea ? dataset.ideas.find((i) => i.vertical === post.vertical && i.id === post.idea!.id)?.run ?? null : null;
+  const regenerating = isRegenerating(post, ownRun);
+  const menu = lockWhileRegenerating(offered.menu, regenerating);
   const reviseRefs = revisionRefs(post.vertical, post.refs);
   const info = verticalInfo(post.vertical);
   const posted = post.status === 'published';
@@ -80,6 +88,7 @@ export function PostView({ post, o, dataset }: { post: HubPost; o: Offerer; data
         <section className="sh-review__media" aria-label="Media">
           <MediaSpread media={fromHubMedia(post.media, { making: state.id === 'in_production', failed: state.tone === 'failed' })} shape={post.format === 'feed' ? 'feed' : 'tall'} title={displayName(post)} ghostLabel="No preview" />
         </section>
+        {regenerating && ownRun ? <RegeneratingBar run={ownRun} className="sh-post__state" /> : null}
         {post.description ? <CaptionMore text={post.description} /> : <p className="sh-muted">No caption.</p>}
         {state.line ? <p className={`sh-post__state${state.tone === 'failed' ? ' sh-post__state--failed' : ''}`}>{state.line}</p> : null}
         <div className="sh-review__foot">

@@ -449,7 +449,7 @@ test('explainers: a surviving render below the cut is not placed by the night; i
   assert.equal((await db.query(`SELECT 1 FROM social_hub.schedule`)).rows.length, 0, 'the night placed nothing');
 
   // Next night, ranked first in Approval (Generate on, Live off): it takes a place and its slot, gets no render, and
-  // nothing posts (only Live releases a due slot, D16).
+  // nothing is queued yet (Approval posts it at its slot only once a person approves it, D1).
   const db2 = await explainersOn();
   const top = await renderedTopic(db2, 'Top', 95);
   const c = await poolTopic(db2, 'C', 90);

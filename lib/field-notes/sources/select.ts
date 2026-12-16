@@ -33,8 +33,8 @@ import { candidateTitle, canonicalSourceUrl, githubRepoOf, type TipCandidate } f
 
 /**
  * At most this many tips with one want on a post of `postSize` tips (relaxed only to reach `minTotal`): half the post,
- * rounded up, and never under 2 (3 or 4 tips: 2; 5 or 6 tips: 3). Scaled when posts grew to TIP_SLIDES_MAX = 6
- * (Tommy, 2026-11-08): a flat 2 would need three different wants on every 6-tip post, which starves it.
+ * rounded up, and never under 2 (a post of TIPS_PER_POST = 4 tips: 2). Scaled when posts were up to 6 tips
+ * (Tommy, 2026-11-08); posts are a fixed 4 tips since 2026-12-15, where it is the floor.
  */
 export const maxPerWant = (postSize: number): number => Math.max(MAX_PER_WANT, Math.ceil(postSize / 2));
 /** The floor of the per-want cap (the whole cap for posts of up to 4 tips). */

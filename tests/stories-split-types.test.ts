@@ -140,7 +140,7 @@ test('AI Trivia posting: the standard days-based state, saved for its own type o
   assert.deepEqual([approval.state, approval.generate, approval.live], ['approval', true, false]);
   const live = await writePosting('ai_trivia', { state: 'live' }, 't');
   assert.deepEqual([live.state, live.generate, live.live], ['live', true, true]);
-  // Approval is always required: there is no Auto-publish to set.
+  // There is no Auto-publish to set: the state alone decides approval (Live skips it, D1).
   await assert.rejects(() => writePosting('ai_trivia', { autoPublish: true } as never, 't'), /no longer a setting/);
   const md = await readPosting('stories');
   assert.deepEqual([md.state, md.live, md.generate], ['paused', false, false], 'Morning Download keeps its own');

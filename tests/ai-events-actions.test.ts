@@ -172,7 +172,7 @@ test('a rejected post is refused by approve and Publish now, and the hub offers 
   }
 });
 
-test('while AI Events isn’t Live: no Publish now in the hub, Publish now refuses with 409; Paused approves without a slot, Approval books it', async () => {
+test('Paused (and the mismatch) refuses Publish now with 409 and approves without a slot; Approval books the slot and Publish now queues (D1); the hub offers no Publish now while its read says off', async () => {
   for (const state of ['paused', 'approval', 'mismatch'] as const) {
     const { query } = await openAiEventsDb(state === 'mismatch' ? { publishingLive: true } : { state });
     const q = query as unknown as Query;
@@ -184,15 +184,21 @@ test('while AI Events isn’t Live: no Publish now in the hub, Publish now refus
       assert.ok(actions.includes('approveContent'), state);
     }
     const a = actionsOn(q, SAT_9);
-    assert.deepEqual(await a.publishNow!({ aiEventsPostId: id }, 'tommy'), { ok: false, status: 409, note: AI_EVENTS_PUBLISHING_OFF_NOTE }, state);
-    assert.equal((await q(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0].n, 0, state);
+    const attempts = async () => (await q(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0].n;
+    if (state !== 'approval') {
+      assert.deepEqual(await a.publishNow!({ aiEventsPostId: id }, 'tommy'), { ok: false, status: 409, note: AI_EVENTS_PUBLISHING_OFF_NOTE }, state);
+      assert.equal(await attempts(), 0, state);
+    }
     const approved = await a.approve!({ aiEventsPostId: id }, 'tommy');
     const slots = (await q(`SELECT count(*)::int AS n FROM social_hub.schedule WHERE status = 'scheduled'`)).rows[0].n;
     if (state === 'approval') {
-      // Approval holds slots (contract §4.3): ready in its own Sunday's window; it posts only once Live.
+      // Approval holds slots (contract §4.3): ready in its own Sunday's window; approved, it posts at that slot (D1).
       assert.equal(approved.ok, true, approved.note);
       assert.match(approved.note, /^Approved and scheduled for 2026-10-25T22:/);
       assert.equal(slots, 1);
+      // Publish now works in Approval as well as Live (D1): refused only when Paused.
+      assert.deepEqual(await a.publishNow!({ aiEventsPostId: id }, 'tommy'), { ok: true, note: 'Queued to publish now.' }, state);
+      assert.equal(await attempts(), 1, state);
     } else {
       // Paused, and a Generate off + Live on mismatch (reads as paused): approved, it stays in Made (D17).
       assert.deepEqual(approved, { ok: true, note: AI_EVENTS_APPROVED_OFF_NOTE }, state);

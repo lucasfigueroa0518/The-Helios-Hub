@@ -8,7 +8,7 @@ import test from 'node:test';
 import { checkAccountQuota, DEFAULT_QUOTA_RESERVE } from '@/lib/instagram/account-gate';
 import { carouselsDriver } from '@/lib/publishing/drivers/carousels';
 import type { PublishDriver } from '@/lib/publishing/drivers/types';
-import { claimNextAttempt, HEARTBEAT_STALE_MS, publisherMode, publisherOwnsPublishing, publisherTick, recordHeartbeat } from '@/lib/publishing/publisher';
+import { claimNextAttempt, HEARTBEAT_STALE_MS, publisherMode, publisherOwnsPublishing, publisherTick, recordHeartbeat, shadowPlan } from '@/lib/publishing/publisher';
 import type { SpineQuery } from '@/lib/social-hub/spine';
 import type { CarouselMetaClient } from '@/lib/social/overnight/meta';
 import { queuePublish } from '@/lib/social/overnight/publish';
@@ -169,7 +169,7 @@ test('one type\'s attempt stuck past the stale limit does not block every type\'
   assert.deepEqual(await claimNextAttempt(q, ['carousels']), { id: next, vertical: 'carousels' });
 });
 
-test('the Carousels driver is live only in the Live state (D16), and approval is always required', async () => {
+test('the Carousels driver posts in Approval and Live (D1); approval is needed in Approval only, never read from require_approval', async () => {
   const stored: Record<string, unknown> = {};
   const q = (async (_text: string, params?: unknown[]) => {
     const key = String(params?.[0]);
@@ -181,8 +181,46 @@ test('the Carousels driver is live only in the Live state (D16), and approval is
   assert.equal(await driver.live(), false, 'Generate off with Live on reads as paused (contract §3)');
   stored.auto_run = true;
   assert.equal(await driver.live(), true, 'Live');
+  assert.equal(await driver.requireApproval(), false, 'Live: no approval needed');
+  stored.require_approval = true;
+  assert.equal(await driver.requireApproval(), false, 'a stored true is never read');
   stored.publishing_live = false;
-  assert.equal(await driver.live(), false, 'Approval: nothing posts');
+  assert.equal(await driver.live(), true, 'Approval: approved posts post');
   stored.require_approval = false;
-  assert.equal(await driver.requireApproval(), true, 'a stored false is never read as false');
+  assert.equal(await driver.requireApproval(), true, 'Approval: a stored false is never read as false');
+  stored.auto_run = false;
+  assert.equal(await driver.requireApproval(), true, 'Paused');
+});
+
+test('shadowPlan (D1): Live releases an unapproved due slot, Approval cancels it, a rejected one is cancelled in both, Paused is not read', async () => {
+  const rows = [
+    { id: 'c-ok', vertical: 'carousels', decision: 'approved' },
+    { id: 'c-wait', vertical: 'carousels', decision: null },
+    { id: 'c-no', vertical: 'carousels', decision: 'rejected' },
+    { id: 'e-ok', vertical: 'explainers', decision: 'approved' },
+    { id: 'e-wait', vertical: 'explainers', decision: null },
+    { id: 'e-no', vertical: 'explainers', decision: 'rejected' },
+  ];
+  const seen: unknown[][] = [];
+  const q = (async (text: string, params: unknown[] = []) => {
+    if (/FROM social_hub\.schedule/.test(text)) {
+      seen.push(params);
+      const verticals = params[0] as string[];
+      return { rows: rows.filter((r) => verticals.includes(r.vertical)) };
+    }
+    return { rows: [] };
+  }) as unknown as SpineQuery;
+  const live = { ...stubDriver('carousels'), requireApproval: async () => false };
+  const approval = stubDriver('explainers');
+  const paused = { ...stubDriver('reels' as PublishDriver['vertical'], { live: false }), requireApproval: async () => false };
+  const plan = await shadowPlan(q, [live, approval, paused]);
+  assert.deepEqual(seen, [[['carousels', 'explainers']]], 'a Paused type is not read');
+  assert.deepEqual(plan.due.map((d) => [d.scheduleId, d.action, d.why]), [
+    ['c-ok', 'release', 'approved'],
+    ['c-wait', 'release', 'live: no approval needed'],
+    ['c-no', 'cancel', 'rejected'],
+    ['e-ok', 'release', 'approved'],
+    ['e-wait', 'cancel', 'not approved'],
+    ['e-no', 'cancel', 'rejected'],
+  ]);
 });

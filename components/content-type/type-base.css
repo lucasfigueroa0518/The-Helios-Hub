@@ -541,7 +541,6 @@ p.sh-subtle { max-width: 75ch; }
 .rh-row__grip:focus-visible { outline: 2px solid var(--rh-accent); outline-offset: 1px; }
 .rh-queue-item { background: var(--rh-surface); }
 .rh-queue-item.is-dragging { box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.35); border-radius: 12px; background: var(--rh-surface); }
-.rh-pinzone { display: grid; place-items: center; min-height: 40px; margin: 0 0 8px; border: 1.5px dashed var(--rh-line-strong, var(--rh-line)); border-radius: 14px; color: var(--rh-muted); font-size: 12.5px; font-weight: 600; transition: background 160ms ease, border-color 160ms ease, color 160ms ease; }
 .rh-genconfirm { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.4); }
 .rh-genconfirm__panel { width: min(420px, 100%); padding: 22px; border-radius: 18px; background: var(--rh-surface); box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.45); }
 .rh-genconfirm__title { margin: 0 0 8px; font-size: 17px; }
@@ -651,8 +650,6 @@ p.sh-subtle { max-width: 75ch; }
 .pl-list { list-style: none; margin: 0; padding: 0; }
 .pl-list > li { list-style: none; }
 /* While a row is held, the Later divider (carried by a row) steps aside so it never rides along. */
-.pl-pinzone ~ .pl-list .pl-band--later { display: none; }
-.pl-pinzone { margin: 0 0 8px; padding: 10px 16px; border: 1px dashed var(--pl-hair-strong); border-radius: var(--pl-r-md); color: var(--pl-muted); font-size: 12px; text-align: center; transition: background-color 150ms var(--pl-ease), border-color 150ms var(--pl-ease); }
 /* Idea row */
 .pl-row { display: grid; grid-template-columns: 20px 24px minmax(0, 1fr) 136px 48px 148px; align-items: center; column-gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--pl-hair); background: var(--pl-surface); cursor: pointer; transition: background-color 150ms var(--pl-ease), opacity 200ms var(--pl-ease), transform 200ms var(--pl-ease); }
 .pl-list > li:last-child .pl-row, .pl-list > li:last-child > .pl-row { border-bottom: 0; }
@@ -823,7 +820,6 @@ p.sh-subtle { max-width: 75ch; }
 
 .sh-thumb--lg { width: 72px; }
 .sh-actions__note--failed { color: var(--sh-failed-ink); }
-.pl-pinzone.is-active { border-color: var(--pl-orange); background: var(--pl-orange-soft); color: var(--pl-orange-ink); }
 .pl-row.is-leaving { opacity: 0; transform: translateX(12px); }
 .pl-pop svg { animation: pl-pop 360ms var(--pl-ease); }
 

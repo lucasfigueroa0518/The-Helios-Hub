@@ -16,7 +16,7 @@ import { FIELD_NOTES_CAPS } from '@/lib/field-notes/caps';
 import { assembleFieldNotesCaption, buildFieldNotesCaption, withSourceLinks, FIELD_NOTES_HASHTAGS, HOW_TO_TRY_HEADING, parseHowToTry, SOURCE_LINK_LABEL } from '@/lib/field-notes/caption';
 import { heliosLine, longestHeliosLine } from '@/lib/social/captions/helios-line';
 import { draftToSlideInputs } from '@/lib/field-notes/post';
-import { TIP_SLIDES_MAX, WANTS, type Tip, type Want } from '@/lib/field-notes/types';
+import { TIPS_PER_POST, WANTS, type Tip, type Want } from '@/lib/field-notes/types';
 
 type WriterOut = { slides: PostDraft['slides'] extends Array<infer S> ? Array<Omit<S & object, 'kind'>> : never; skipped: Array<{ tipId: string; missing: string }> };
 const canned = JSON.parse(readFileSync('tests/fixtures/field-notes/write/writer-response.json', 'utf8')) as WriterOut;
@@ -58,16 +58,45 @@ function stub(...responses: Anthropic.Message[]) {
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const okCheck = async () => ({ ok: true, problems: [] as string[] });
 
-// ── Writer: one call, 3-4 tips ───────────────────────────────────────────────
+const claim = (c: string, supported: boolean, evidence: string, kind = 'command', tipId = 't2') => ({ claim: c, tipId, kind, supported, evidence });
+const supportedClaims = [
+  claim('`/trim` shortens the thread', true, 'The /trim command shortens the current thread'),
+  claim('`/trim 20` keeps the last 20 messages', true, 'only the last 20 messages stay'),
+  claim('`--snapshot` saves the state of a run', true, 'The --snapshot flag saves the state of a run', 'flag', 't3'),
+];
+const src = tipsSourceText(tips);
 
-test('one Writer call for several tips: slides carry tipId, skipped tips get no slide', async () => {
-  const { client, calls } = stub(msg('submit_field_note', canned));
-  const r = await writeDraft(client, tips);
+// A full post: exactly TIPS_PER_POST (4) supported tips. `tips` above has one the source cannot support (t4).
+const pinTip: Tip = { ...base, id: 't5', subject: 'Pin option', useWithResult: 'Pin a message to keep it at the top of the thread.',
+  untrustedContent: 'The pin option keeps a message at the top of the thread, where it stays in view.' };
+const tips4: Tip[] = [tips[0]!, tips[1]!, tips[2]!, pinTip];
+const src4 = tipsSourceText(tips4);
+const pinSlide = { tipId: 't5', headline: 'Keep the message you need in view', body: 'A built-in option called pin keeps a message at the top of the thread.', name: 'Pin option', tryIt: 'Pin a message to keep it at the top of the thread.' };
+const canned4: WriterOut = { ...clone(canned), slides: [...clone(canned).slides, pinSlide], skipped: [] };
+const draft4 = asDraft(canned4);
+const fourClaims = (tipIdOf: (real: string) => string = (x) => x) => [
+  claim('a second pass on each run', true, 'each run gets a second pass', 'behavior', tipIdOf('t1')),
+  claim('`/trim 20` keeps the last 20 messages', true, 'only the last 20 messages stay', 'command', tipIdOf('t2')),
+  claim('`--snapshot` saves the state of a run', true, 'The --snapshot flag saves the state of a run', 'flag', tipIdOf('t3')),
+  claim('pin keeps a message at the top', true, 'The pin option keeps a message at the top of the thread', 'behavior', tipIdOf('t5')),
+];
+const ids4 = tips4.map((t) => t.id);
+
+// ── Writer: one call, exactly 4 tips ───────────────────────────────────────────────
+
+test('one Writer call for the post\'s 4 tips: slides carry tipId; a skipped tip gets no slide and leaves the post short', async () => {
+  const { client, calls } = stub(msg('submit_field_note', canned4));
+  const r = await writeDraft(client, tips4);
   assert.ok(r.ok);
   assert.equal(calls.length, 1);
-  assert.deepEqual(r.draft.slides.map((s) => [s.kind, s.tipId]), [['tip', 't1'], ['tip', 't2'], ['tip', 't3']]);
-  assert.deepEqual(r.draft.slides[1], { kind: 'tip', ...canned.slides[1]! }, 'all four fields reach the draft');
-  assert.deepEqual(r.skipped, [{ tipId: 't4', missing: 'the source does not say what the helper is or what it does for the reader' }]);
+  assert.deepEqual(r.draft.slides.map((s) => [s.kind, s.tipId]), [['tip', 't1'], ['tip', 't2'], ['tip', 't3'], ['tip', 't5']]);
+  assert.deepEqual(r.draft.slides[1], { kind: 'tip', ...canned4.slides[1]! }, 'all four fields reach the draft');
+  assert.deepEqual(r.skipped, []);
+  // Three slides and a skip: no draft (a post never goes out with 3).
+  const short = await writeDraft(stub(msg('submit_field_note', canned)).client, tips);
+  assert.equal(short.ok, false);
+  assert.equal(!short.ok && short.reason, 'insufficient-source');
+  assert.deepEqual(!short.ok && short.skipped, [{ tipId: 't4', missing: 'the source does not say what the helper is or what it does for the reader' }]);
   assert.equal(calls[0]!.tool_choice, undefined, 'no forced tool_choice (Sonnet 5.5 refuses it)');
   assert.equal((calls[0]!.tools![0] as { name: string }).name, 'submit_field_note');
   assert.equal(calls[0]!.max_tokens, 20_000);
@@ -80,57 +109,55 @@ test('one Writer call for several tips: slides carry tipId, skipped tips get no 
   assert.equal(tool.input_schema.properties.slides.items.properties.note, undefined, 'no margin notes');
 });
 
-test('the Writer refuses a tip count outside TIP_SLIDES_MIN to TIP_SLIDES_MAX (3 to 6) before any call', async () => {
+test('the Writer refuses any tip count but TIPS_PER_POST (4), 3 and 5 included, before any call', async () => {
   const { client, calls } = stub();
-  assert.equal((await writeDraft(client, tips.slice(0, 2))).ok, false);
-  const seven = [...tips, ...[5, 6, 7].map((n) => ({ ...base, id: `t${n}` }))];
-  assert.equal(seven.length, TIP_SLIDES_MAX + 1);
-  const r = await writeDraft(client, seven);
+  assert.equal(TIPS_PER_POST, 4);
+  const three = await writeDraft(client, tips4.slice(0, 3));
+  assert.equal(three.ok, false);
+  assert.match((three as { reason: string }).reason, /exactly 4 tips, got 3/);
+  const five = [...tips4, { ...base, id: 't6' }];
+  const r = await writeDraft(client, five);
   assert.equal(r.ok, false);
-  assert.match((r as { reason: string }).reason, /3 to 6 tips, got 7/);
+  assert.match((r as { reason: string }).reason, /exactly 4 tips, got 5/);
   assert.equal(calls.length, 0);
 });
 
-test('six tips: one Writer call takes them all; the prompt, parser, cover and request follow TIP_SLIDES_MAX', async () => {
-  assert.equal(TIP_SLIDES_MAX, 6);
-  const six = [...tips.slice(0, 3), ...[4, 5, 6].map((n) => ({ ...base, id: `t${n}`, subject: `Helper ${n}` }))];
-  const sixIds = six.map((t) => t.id);
-  const slides = six.map((t, i) => ({ tipId: t.id, headline: `Value line number ${i + 1} for you`, body: `Plain words about helper ${i + 1}.`, name: `Helper ${i + 1}`, tryIt: '' }));
+test('four tips: one Writer call takes them all; the prompt, parser, cover and request follow TIPS_PER_POST', async () => {
+  const slides = canned4.slides;
   const { client, calls } = stub(msg('submit_field_note', { slides, skipped: [] }));
-  const r = await writeDraft(client, six);
+  const r = await writeDraft(client, tips4);
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal(calls.length, 1);
-  assert.equal(r.draft.slides.length, 6);
+  assert.equal(r.draft.slides.length, 4);
   const text = (calls[0]!.messages[0]!.content as Array<{ text: string }>)[0]!.text;
-  assert.match(text, /^Write the post for these 6 tips\./);
-  assert.match(text, /=== tip 6 of 6 ===/);
-  assert.match(WRITER_SYSTEM, /You receive 3 to 6 tips in one request/);
-  assert.match(WRITER_SYSTEM, /Write at most 6 slides\./);
-  assert.ok(!/at most 4 slides|3 to 4/.test(WRITER_SYSTEM));
-  // A seventh slide is a structure problem, never silently cut.
-  const seven = parseWriterOutput({ slides: [...slides, { ...slides[0]!, tipId: 't7' }], skipped: [] }, [...sixIds, 't7']);
-  assert.equal(seven.ok, false);
-  assert.ok(JSON.stringify(seven).includes('at most 6 tip slides'));
-  assert.equal(coverHeadline(6), '6 AI tips to try');
-  assert.equal(coverHeadline(5), '5 AI tips to try');
+  assert.match(text, /^Write the post for these 4 tips\./);
+  assert.match(text, /=== tip 4 of 4 ===/);
+  assert.match(WRITER_SYSTEM, /You receive exactly 4 tips in one request, one for each of the post's 4 tip slides/);
+  assert.ok(!/3 to 6|3 to 4|Write at most/.test(WRITER_SYSTEM), 'no range and no second count rule in the prompt');
+  // A fifth slide is a structure problem, never silently cut; a draft of 3 is insufficient (writeDraft above).
+  const five = parseWriterOutput({ slides: [...slides, { ...slides[0]!, tipId: 't6' }], skipped: [] }, [...ids4, 't6']);
+  assert.equal(five.ok, false);
+  assert.ok(JSON.stringify(five).includes('at most 4 tip slides'));
+  assert.equal(coverHeadline(4), '4 AI tips to try');
 });
 
-test('caption with six how-to-try lines at their caps and the longest Helios line still fits 2,200 with the hashtags; past that the hashtags go first', () => {
+test('caption with four how-to-try lines at their caps and the longest Helios line fits 2,200 with the hashtags; past that the hashtags go first', () => {
   const line = (i: number) => ({ name: `N${i}`.padEnd(TIP_SLIDE_CAPS.name, 'n'), tryIt: `T${i}`.padEnd(TIP_SLIDE_CAPS.tryIt, 't') });
-  const six = Array.from({ length: TIP_SLIDES_MAX }, (_, i) => line(i + 1));
+  const four = Array.from({ length: TIPS_PER_POST }, (_, i) => line(i + 1));
   const helios = longestHeliosLine('field_notes');
-  const full = assembleFieldNotesCaption(six, helios);
+  const full = assembleFieldNotesCaption(four, helios);
   assert.equal(full.droppedHashtags, false, `${full.caption.length} characters`);
   assert.equal(full.over, 0);
-  assert.ok(full.caption.length <= CAPTION_CAP && full.caption.length > 1800, `${full.caption.length}`);
-  assert.equal(parseHowToTry(full.caption).length, 6);
+  assert.ok(full.caption.length <= CAPTION_CAP, `${full.caption.length}`);
+  assert.equal(parseHowToTry(full.caption).length, 4);
   assert.ok(full.caption.endsWith(`${helios}\n\n${FIELD_NOTES_HASHTAGS.join(' ')}`));
-  // Longer usage lines (a soft overrun of tryIt) push it past the cap: the hashtags are dropped first.
-  const longer = six.map((l) => ({ ...l, tryIt: l.tryIt + 't'.repeat(55) }));
+  // Longer usage lines (a soft overrun of tryIt) push it just past the cap: the hashtags are dropped first.
+  const extra = Math.floor((CAPTION_CAP - full.caption.length) / 4) + 3;
+  const longer = four.map((l) => ({ ...l, tryIt: l.tryIt + 't'.repeat(extra) }));
   const tight = assembleFieldNotesCaption(longer, helios);
   assert.equal(tight.droppedHashtags, true);
   assert.equal(tight.over, 0);
-  assert.ok(tight.caption.endsWith(helios) && parseHowToTry(tight.caption).length === 6);
+  assert.ok(tight.caption.endsWith(helios) && parseHowToTry(tight.caption).length === 4);
 });
 
 test('parse: structure and tip ids only, never style; unaddressed tips become skipped, never padded', () => {
@@ -159,10 +186,10 @@ test('parse: structure and tip ids only, never style; unaddressed tips become sk
   assert.equal(parseWriterOutput({ ...clone(canned), slides: [{ tipId: 't1', headline: 'h', solves: 's', how: 'w' }] }, ids).ok, false);
   const forgot = parseWriterOutput({ ...clone(canned), skipped: [] }, ids);
   assert.ok(forgot.ok && forgot.skipped.length === 1 && forgot.skipped[0]!.tipId === 't4');
-  const seven = clone(canned);
-  for (const id of ['t4', 't5', 't6', 't7']) seven.slides.push({ tipId: id, headline: `x ${id}`, body: `y ${id}`, name: 'n', tryIt: 'z' } as any);
-  assert.equal(seven.slides.length, TIP_SLIDES_MAX + 1);
-  assert.equal(parseWriterOutput(seven, [...ids, 't5', 't6', 't7']).ok, false, 'more than TIP_SLIDES_MAX slides');
+  const five = clone(canned);
+  for (const id of ['t4', 't5']) five.slides.push({ tipId: id, headline: `x ${id}`, body: `y ${id}`, name: 'n', tryIt: 'z' } as any);
+  assert.equal(five.slides.length, TIPS_PER_POST + 1);
+  assert.equal(parseWriterOutput(five, [...ids, 't5']).ok, false, 'more than TIPS_PER_POST slides');
   // The Writer writes no caption: a stray one is ignored and never reaches the draft.
   const stray = parseWriterOutput({ ...clone(canned), caption: 'Save this.' }, ids);
   assert.ok(stray.ok && !('caption' in stray.draft));
@@ -184,7 +211,7 @@ test('parse: a stray emphasis field (or any extra field) is ignored and never re
   assert.ok(e.ok && !('emphasis' in e.draft.slides[0]!), 'the Editor parse ignores it too');
 });
 
-test('fewer than 3 supported tips ends insufficient-source before the Editor: nothing more is paid', async () => {
+test('fewer than 4 supported tips ends insufficient-source before the Editor: nothing more is paid', async () => {
   const { client, calls } = stub(msg('submit_field_note', thin));
   const r = await writePost(client, tips, { factCheck: 'model' });
   assert.equal(r.ok, false);
@@ -206,9 +233,12 @@ test('a tip is skipped only when the source cannot say what it is and does; a mi
   assert.ok(parsed.ok);
   assert.deepEqual(parsed.skipped, [{ tipId: 't3', missing: 'it cannot be explained to a general viewer without overstating what the source says' }]);
   assert.ok(!parsed.draft.slides.some((s) => s.tipId === 't3'), 'a skipped tip gets no slide');
-  const { client } = stub(msg('submit_field_note', plain), msg('submit_cut_field_note', { ...asDraft(plain), cut_notes: [] }));
+  // One skip leaves three slides: no draft, the Editor is never paid, and the skip is reported.
+  const { client, calls } = stub(msg('submit_field_note', plain));
   const r = await writePost(client, tips, { factCheck: okCheck });
-  assert.ok(r.ok, !r.ok ? r.reason : '');
+  assert.equal(r.ok, false);
+  assert.equal(!r.ok && r.reason, 'insufficient-source');
+  assert.equal(calls.length, 1);
   assert.ok(r.notes.includes('Tip t3 skipped: it cannot be explained to a general viewer without overstating what the source says'));
   // The prompt and the tool schema own the mechanism.
   assert.match(WRITER_SYSTEM, /Skip a tip only when you cannot honestly say from its fields or source data what the thing is and what it does for the reader, or when it is not about AI\./);
@@ -221,16 +251,16 @@ test('a tip is skipped only when the source cannot say what it is and does; a mi
 });
 
 test('a slide with an empty or absent tryIt parses, passes the gates, and its caption line links the source', async () => {
-  const noTry = clone(canned);
+  const noTry = clone(canned4);
   noTry.slides[2]!.tryIt = '';
-  const parsed = parseWriterOutput(noTry, ids);
+  const parsed = parseWriterOutput(noTry, ids4);
   assert.ok(parsed.ok);
   assert.equal(parsed.draft.slides[2]!.tryIt, '');
-  const { tryIt: _gone, ...absent } = clone(canned).slides[2]!;
-  const p2 = parseWriterOutput({ ...clone(canned), slides: [...clone(canned).slides.slice(0, 2), absent] }, ids);
+  const { tryIt: _gone, ...absent } = clone(canned4).slides[2]!;
+  const p2 = parseWriterOutput({ ...clone(canned4), slides: [...clone(canned4).slides.slice(0, 2), absent] }, ids4);
   assert.ok(p2.ok && p2.draft.slides[2]!.tryIt === '', 'an absent tryIt reads as empty');
-  assert.ok(!parseWriterOutput({ ...clone(canned), slides: [{ ...absent, tryIt: 5 }] }, ids).ok, 'a non-string tryIt is still malformed');
-  const linked = tips.map((t) => (t.id === 't3' ? { ...t, sourceUrl: 'https://example.test/snapshot' } : t));
+  assert.ok(!parseWriterOutput({ ...clone(canned4), slides: [{ ...absent, tryIt: 5 }] }, ids4).ok, 'a non-string tryIt is still malformed');
+  const linked = tips4.map((t) => (t.id === 't3' ? { ...t, sourceUrl: 'https://example.test/snapshot' } : t));
   const g = await runGates(parsed.draft, linked, okCheck);
   assert.equal(g.hard.length, 0, JSON.stringify(g.hard));
   const caption = buildFieldNotesCaption(withSourceLinks(parsed.draft.slides, linked), 'slug');
@@ -246,14 +276,18 @@ test('a slide with an empty or absent tryIt parses, passes the gates, and its ca
   assert.equal(r.draft.slides.find((sl) => sl.tipId === 't3')!.tryIt, '');
 });
 
-test('writePost: end to end with stubs, skipped tips reported', async () => {
-  const { client } = stub(msg('submit_field_note', canned), msg('submit_cut_field_note', { ...draft, cut_notes: [] }));
-  const r = await writePost(client, tips);
-  assert.ok(r.ok);
+test('writePost: end to end with stubs, four slides; a skip in the answer is reported and leaves no draft', async () => {
+  const { client } = stub(msg('submit_field_note', canned4), msg('submit_cut_field_note', { ...draft4, cut_notes: [] }));
+  const r = await writePost(client, tips4);
+  assert.ok(r.ok, !r.ok ? r.reason : '');
   assert.equal((r as Record<string, unknown>).follow, undefined, 'the Follow slide is the render\'s, not the Writer\'s');
   assert.equal(r.usage.length, 2);
-  assert.deepEqual(r.skipped.map((s) => s.tipId), ['t4']);
-  assert.ok(r.notes.some((n) => /t4/.test(n)));
+  assert.equal(r.draft.slides.length, 4);
+  assert.deepEqual(r.skipped, []);
+  const short = await writePost(stub(msg('submit_field_note', canned)).client, tips);
+  assert.equal(short.ok, false);
+  assert.deepEqual(short.skipped?.map((x) => x.tipId), ['t4']);
+  assert.ok(short.notes.some((n) => /t4/.test(n)));
 });
 
 // ── Editor: cuts only ────────────────────────────────────────────────────────
@@ -326,19 +360,21 @@ test('hard gate: fact check, over all tips, via an injected checker and the defa
   const bad = await runGates(draft, tips, async (i) => { seen = i.sourceText; return { ok: false, problems: ['claim not in source'] }; });
   assert.equal(bad.hard[0]!.gate, 'fact_check');
   for (const t of tips) assert.ok(seen.includes(`tip_id: ${t.id}`) && seen.includes(t.subject), 'every tip is in the source');
+  // The numeral check names the slide, so a failure there drops that slide (the run then refills the post or it waits).
+  const droppedT1 = async (d: PostDraft) => { const g = await runGates(d, tips); return g.hard.length === 0 && g.dropped.map((x) => x.tipId).join() === 't1'; };
   const numeric = clone(draft); numeric.slides[0]!.body = 'A setting that adds 40 seconds to every run.';
-  assert.equal((await runGates(numeric, tips)).hard[0]!.gate, 'fact_check');
+  assert.ok(await droppedT1(numeric));
   const grounded = clone(draft); grounded.slides[0]!.body = 'A setting that adds 2 seconds to every run.';
   assert.equal((await runGates(grounded, tips)).hard.length, 0);
   // A command from another tip's text is allowed (all slides against all tips); one in no tip is not.
   const cross = clone(draft); cross.slides[0]!.tryIt = 'Pairs with `--resume` for long runs.';
   assert.equal((await runGates(cross, tips)).hard.length, 0);
   const invented = clone(draft); invented.slides[0]!.tryIt = 'Pairs with `--nope` for long runs.';
-  assert.equal((await runGates(invented, tips)).hard[0]!.gate, 'fact_check');
+  assert.ok(await droppedT1(invented));
   const inHeadline = clone(draft); inHeadline.slides[0]!.headline = 'Save 9 hours a week';
-  assert.equal((await runGates(inHeadline, tips)).hard[0]!.gate, 'fact_check', 'every piece is checked, the headline included');
+  assert.ok(await droppedT1(inHeadline), 'every piece is checked, the headline included');
   const inName = clone(draft); inName.slides[0]!.name = 'Review option 9';
-  assert.equal((await runGates(inName, tips)).hard[0]!.gate, 'fact_check', 'the name too');
+  assert.ok(await droppedT1(inName), 'the name too');
 });
 
 test('hard gate: no two slides share a headline or a body (the two pieces the slide shows)', async () => {
@@ -486,13 +522,6 @@ test('style issues produce notes and never reject', async () => {
 
 // ── model fact check ─────────────────────────────────────────────────────────
 
-const claim = (c: string, supported: boolean, evidence: string, kind = 'command', tipId = 't2') => ({ claim: c, tipId, kind, supported, evidence });
-const supportedClaims = [
-  claim('`/trim` shortens the thread', true, 'The /trim command shortens the current thread'),
-  claim('`/trim 20` keeps the last 20 messages', true, 'only the last 20 messages stay'),
-  claim('`--snapshot` saves the state of a run', true, 'The --snapshot flag saves the state of a run', 'flag', 't3'),
-];
-const src = tipsSourceText(tips);
 
 test('fact check passes a supported draft against all tips; usage is returned', async () => {
   const { client, calls } = stub(msg('report_claim_check', { claims: supportedClaims }, { input_tokens: 7, output_tokens: 3 }));
@@ -510,25 +539,16 @@ test('fact check fails an unsupported claim and names it', async () => {
   assert.equal(r.ok, false);
   assert.match(r.problems.join(' '), /saves the thread to a file/);
   const gate = await runGates(draft, tips, async () => r);
-  assert.equal(gate.hard[0]!.gate, 'fact_check');
-  assert.match(gate.hard[0]!.detail, /saves the thread to a file/);
+  assert.deepEqual(gate.dropped.map((x) => x.tipId), ['t2'], 'the slide it sits on is dropped');
+  assert.match(gate.dropped[0]!.problems.join(' '), /saves the thread to a file/);
+  // A problem the check cannot place on a slide fails the whole draft.
+  const unplaced = await runGates(draft, tips, async () => ({ ok: false, problems: r.problems }));
+  assert.equal(unplaced.hard[0]!.gate, 'fact_check');
+  assert.match(unplaced.hard[0]!.detail, /saves the thread to a file/);
 });
 
 // ── per-slide fact gate: a failing slide is dropped when enough clean slides remain ──
 
-const pinTip: Tip = { ...base, id: 't5', subject: 'Pin option', useWithResult: 'Pin a message to keep it at the top of the thread.',
-  untrustedContent: 'The pin option keeps a message at the top of the thread, where it stays in view.' };
-const tips4: Tip[] = [tips[0]!, tips[1]!, tips[2]!, pinTip];
-const src4 = tipsSourceText(tips4);
-const pinSlide = { tipId: 't5', headline: 'Keep the message you need in view', body: 'A built-in option called pin keeps a message at the top of the thread.', name: 'Pin option', tryIt: 'Pin a message to keep it at the top of the thread.' };
-const canned4: WriterOut = { ...clone(canned), slides: [...clone(canned).slides, pinSlide], skipped: [] };
-const draft4 = asDraft(canned4);
-const fourClaims = (tipIdOf: (real: string) => string = (x) => x) => [
-  claim('a second pass on each run', true, 'each run gets a second pass', 'behavior', tipIdOf('t1')),
-  claim('`/trim 20` keeps the last 20 messages', true, 'only the last 20 messages stay', 'command', tipIdOf('t2')),
-  claim('`--snapshot` saves the state of a run', true, 'The --snapshot flag saves the state of a run', 'flag', tipIdOf('t3')),
-  claim('pin keeps a message at the top', true, 'The pin option keeps a message at the top of the thread', 'behavior', tipIdOf('t5')),
-];
 
 test('fact check: every problem is attributed to its slide or the caption; the flat list stays', async () => {
   const claims = [...fourClaims(), claim('trim also saves the thread to a file', false, 'the source says nothing about saving', 'behavior', 't2'), claim('costs nothing to use', false, 'the source states no price', 'other', 'caption')];
@@ -546,7 +566,7 @@ test('fact check: every problem is attributed to its slide or the caption; the f
   assert.match(m.problems.join(' '), /malformed/);
 });
 
-test('fact gate: one of 4 slides fails, it is dropped and the post passes with 3 (labels map back)', async () => {
+test('fact gate: one of 4 slides fails, it is dropped and the draft keeps 3 for the run to refill (labels map back)', async () => {
   // The models see labels (tip-1 ...); the fact check files the bad claim under tip-2, the label of t2.
   const label = (real: string) => `tip-${['t1', 't2', 't3', 't5'].indexOf(real) + 1}`;
   const claims = [...fourClaims(label), claim('the review option is free', false, 'the source says nothing about cost', 'other', label('t2'))];
@@ -567,15 +587,17 @@ test('fact gate: one of 4 slides fails, it is dropped and the post passes with 3
   assert.deepEqual(g.draft.slides.map((sl) => sl.tipId), ['t1', 't2', 't5']);
 });
 
-test('fact gate: two of 4 slides failing is a hard failure (fewer than 3 clean slides)', async () => {
+test('fact gate: two of 4 slides failing are both dropped (the draft is short, the run refills or waits); all 4 failing is a hard failure', async () => {
   const claims = [...fourClaims(), claim('trim keeps 50 messages', false, 'the source says 20', 'number', 't2'), claim('pin also syncs across devices', false, 'no such feature in the source', 'behavior', 't5')];
   const { client } = stub(msg('submit_field_note', canned4), msg('submit_cut_field_note', { ...draft4, cut_notes: [] }), msg('report_claim_check', { claims }));
   const r = await writePost(client, tips4, { factCheck: 'model' });
-  assert.equal(r.ok, false);
-  assert.match(!r.ok ? r.reason : '', /^fact_check: /);
-  assert.equal(r.gates?.hard[0]!.gate, 'fact_check');
-  assert.deepEqual(r.gates?.dropped, []);
-  assert.equal(r.draft?.slides.length, 4, 'nothing is dropped from a draft that fails');
+  assert.ok(r.ok, !r.ok ? r.reason : '');
+  assert.deepEqual(r.draft.slides.map((sl) => sl.tipId), ['t1', 't3']);
+  assert.deepEqual(r.dropped.map((d) => d.tipId), ['t2', 't5']);
+  const all = await runGates(draft4, tips4, async () => ({ ok: false, problems: ['a', 'b', 'c', 'd'], bySlide: { t1: ['a'], t2: ['b'], t3: ['c'], t5: ['d'] }, caption: [] }));
+  assert.equal(all.hard[0]!.gate, 'fact_check');
+  assert.deepEqual(all.dropped, []);
+  assert.equal(all.draft.slides.length, 4, 'nothing is dropped from a draft that fails');
 });
 
 test('fact gate: an unsupported claim in the caption is a hard failure, however clean the slides', async () => {
@@ -594,15 +616,14 @@ test('fact gate: an unsupported claim in the caption is a hard failure, however 
   assert.equal((await runGates(draft4, tips4, async () => unknown)).hard[0]!.gate, 'fact_check');
 });
 
-test('free check attribution: a bad numeral on one slide drops that slide; the model checks only the rest', async () => {
+test('free check attribution: a bad numeral on one slide drops that slide; the model is not paid for a post already short', async () => {
   const bad = clone(draft4); bad.slides[1]!.body = 'A built-in command called trim keeps 500 messages.';
   const { client, calls } = stub(msg('report_claim_check', { claims: fourClaims().filter((c) => c.tipId !== 't2') }));
   const r = await modelFactCheck(client)({ draft: bad, sourceText: src4 });
   assert.equal(r.ok, false);
   assert.deepEqual(Object.keys(r.bySlide ?? {}), ['t2']);
   assert.match(r.bySlide!.t2![0]!, /slide 2 body: "500"/);
-  assert.equal(calls.length, 1, 'three clean slides left, so the model checked them');
-  assert.ok(!JSON.stringify(calls[0]!.messages).includes('keeps 500 messages'), 'the failing slide is not sent');
+  assert.equal(calls.length, 0, 'three clean slides cannot make a 4-tip post, so the model is not paid');
   const g = await runGates(bad, tips4, async () => r);
   assert.deepEqual(g.draft.slides.map((sl) => sl.tipId), ['t1', 't3', 't5']);
   // The offline default attributes too.
@@ -637,11 +658,11 @@ test('fact check that cannot run is unavailable, never a pass; writePost reports
   let n = 0;
   const flaky: FieldNotesClient = { messages: { create: async () => {
     n += 1;
-    if (n === 1) return msg('submit_field_note', canned);
-    if (n === 2) return msg('submit_cut_field_note', { ...draft, cut_notes: [] });
+    if (n === 1) return msg('submit_field_note', canned4);
+    if (n === 2) return msg('submit_cut_field_note', { ...draft4, cut_notes: [] });
     throw new Error('overloaded');
   } } };
-  const w = await writePost(flaky, tips, { factCheck: 'model' });
+  const w = await writePost(flaky, tips4, { factCheck: 'model' });
   assert.equal(w.ok, false);
   assert.match(!w.ok ? w.reason : '', /fact check could not run/);
   assert.equal(!w.ok && w.gates, undefined);
@@ -649,19 +670,19 @@ test('fact check that cannot run is unavailable, never a pass; writePost reports
 
 test('writePost with the model fact check: all three calls go through the guarded client and are metered and recorded', async () => {
   const { client, calls } = stub(
-    msg('submit_field_note', canned, { input_tokens: 100, output_tokens: 400 }),
-    msg('submit_cut_field_note', { ...draft, cut_notes: [] }, { input_tokens: 100, output_tokens: 400 }),
-    msg('report_claim_check', { claims: supportedClaims }, { input_tokens: 100, output_tokens: 200 }),
+    msg('submit_field_note', canned4, { input_tokens: 100, output_tokens: 400 }),
+    msg('submit_cut_field_note', { ...draft4, cut_notes: [] }, { input_tokens: 100, output_tokens: 400 }),
+    msg('report_claim_check', { claims: fourClaims() }, { input_tokens: 100, output_tokens: 200 }),
   );
   const budget = createFieldNotesBudget({ capUsd: 1 });
-  const r = await writePost(budget.guardClaude(client), tips, { factCheck: 'model' });
+  const r = await writePost(budget.guardClaude(client), tips4, { factCheck: 'model' });
   assert.ok(r.ok, !r.ok ? r.reason : '');
   assert.deepEqual(calls.map((c) => (c.tools![0] as { name: string }).name), ['submit_field_note', 'submit_cut_field_note', 'report_claim_check']);
   assert.ok(calls.every((c) => c.tool_choice === undefined));
   assert.equal(r.usage.length, 3);
   assert.equal(budget.calls().length, 3, 'the fact check was metered by the same budget');
-  const off = stub(msg('submit_field_note', canned), msg('submit_cut_field_note', { ...draft, cut_notes: [] }));
-  const w = await writePost(off.client, tips);
+  const off = stub(msg('submit_field_note', canned4), msg('submit_cut_field_note', { ...draft4, cut_notes: [] }));
+  const w = await writePost(off.client, tips4);
   assert.ok(w.ok); assert.equal(off.calls.length, 2, 'the offline numeral check makes no model call');
 });
 

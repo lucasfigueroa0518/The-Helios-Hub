@@ -62,13 +62,14 @@ test('carousel hard publish: the waiting slot is approved and closed with the re
   }
 });
 
-test('explainer hard publish: an unreviewed render is recorded approved; a rejected one is refused', async () => {
+test('explainer hard publish: an unreviewed render is recorded approved (Approval or Live, D1); Paused refuses; a rejected one is refused', async () => {
   const { pg, explainers } = await db();
-  // Not Live (Approval here): refused before anything is recorded (D16).
-  await pg.exec(`UPDATE explainers.settings SET value = 'false'::jsonb WHERE key = 'publishing_live'`);
+  // Paused (Generate off, Live off): refused before anything is recorded.
+  await pg.exec(`UPDATE explainers.settings SET value = 'false'::jsonb WHERE key IN ('auto_render', 'publishing_live')`);
   assert.equal((await hardPublishJob(explainers as never, IDS.job2, 'tommy@helios.test')).queued, false);
-  assert.equal((await pg.query(`SELECT 1 FROM explainers.feedback WHERE job_id = '${IDS.job2}'`)).rows.length, 0, 'nothing recorded unless Live');
-  await pg.exec(`UPDATE explainers.settings SET value = 'true'::jsonb WHERE key = 'publishing_live'`);
+  assert.equal((await pg.query(`SELECT 1 FROM explainers.feedback WHERE job_id = '${IDS.job2}'`)).rows.length, 0, 'nothing recorded while Paused');
+  // Approval (Generate on, Live off): Hard publish works (D1).
+  await pg.exec(`UPDATE explainers.settings SET value = 'true'::jsonb WHERE key = 'auto_render'`);
   const out = await hardPublishJob(explainers as never, IDS.job2, 'tommy@helios.test');
   const fb = (await pg.query<{ verdict: string; note: string; created_by: string }>(`SELECT verdict, note, created_by FROM explainers.feedback WHERE job_id = '${IDS.job2}'`)).rows[0]!;
   assert.deepEqual([fb.verdict, fb.created_by], ['approved', 'tommy@helios.test']);

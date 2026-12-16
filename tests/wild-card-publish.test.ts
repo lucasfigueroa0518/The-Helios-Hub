@@ -18,6 +18,7 @@ import type { Query } from '@/lib/social/store/pg';
 import { SETTING_DEFAULTS, type WildCardPostRow, type WildCardSettings } from '@/lib/wild-card/db/types';
 
 const LIVE: WildCardSettings = { ...SETTING_DEFAULTS, autoRun: true, publishingLive: true };
+const APPROVAL: WildCardSettings = { ...SETTING_DEFAULTS, autoRun: true, publishingLive: false };
 
 function post(over: Partial<WildCardPostRow> = {}): WildCardPostRow {
   return {
@@ -197,24 +198,38 @@ test('a carousel takes the carousel path: one item per frame, one CAROUSEL paren
   assert.equal(marked.length, 1);
 });
 
-test('only an approved, unposted, JPEG post with the right frame count queues, and only while Live', async () => {
+test('only an unposted, JPEG post with the right frame count queues, approved in Approval (waiting too in Live, D1), and never while Paused', async () => {
   const cases: Array<[Partial<WildCardPostRow>, RegExp]> = [
     [{ frames: [] }, /photo post needs exactly 1 image/],
     [{ frames: [{ path: 'a.jpg', width: 1, height: 1 }, { path: 'b.jpg', width: 1, height: 1 }] }, /photo post needs exactly 1 image in Storage \(has 2\)/],
     [{ format: 'carousel' }, /carousel needs 2–10 images/],
     [{ frames: [{ path: 'wild-card/posts/p/frame-1.png', width: 1, height: 1 }] }, /JPEG frames only/],
     [{ caption: '  ' }, /no caption/],
-    [{ reviewState: 'waiting' }, /Only approved Wild Card posts publish/],
     [{ reviewState: 'archived' }, /archived/],
   ];
-  for (const [over, note] of cases) {
-    const row = post(over);
-    const spine = stubSpine();
-    const out = await queueWildCardPublish(spine.query, stubStore(row).store, row.id, 'approve');
-    assert.equal(out.queued, false);
-    assert.match(out.queued ? '' : out.note, note);
-    assert.equal(spine.attempts.length, 0);
+  for (const settings of [LIVE, APPROVAL]) {
+    for (const [over, note] of cases) {
+      const row = post(over);
+      const spine = stubSpine();
+      const out = await queueWildCardPublish(spine.query, stubStore(row, settings).store, row.id, 'approve');
+      assert.equal(out.queued, false);
+      assert.match(out.queued ? '' : out.note, note);
+      assert.equal(spine.attempts.length, 0);
+    }
   }
+  // A post waiting for review: Approval refuses it; Live posts it with no approval (D1).
+  const waiting = post({ reviewState: 'waiting' });
+  const approvalSpine = stubSpine();
+  const refused = await queueWildCardPublish(approvalSpine.query, stubStore(waiting, APPROVAL).store, waiting.id, 'approve');
+  assert.equal(refused.queued, false);
+  assert.match(refused.queued ? '' : refused.note, /Only approved Wild Card posts publish/);
+  assert.equal(approvalSpine.attempts.length, 0);
+  const liveSpine = stubSpine();
+  assert.equal((await queueWildCardPublish(liveSpine.query, stubStore(waiting, LIVE).store, waiting.id, 'approve')).queued, true, 'Live');
+  assert.equal(liveSpine.attempts.length, 1);
+  // Approval posts an approved one.
+  const approvedRow = post();
+  assert.equal((await queueWildCardPublish(stubSpine().query, stubStore(approvedRow, APPROVAL).store, approvedRow.id, 'approve')).queued, true, 'Approval');
   const posted = post({ postedAt: '2026-12-01T00:00:00Z' });
   const already = await queueWildCardPublish(stubSpine().query, stubStore(posted).store, posted.id, 'approve');
   assert.equal(!already.queued && already.alreadyPublished, true);
@@ -223,7 +238,7 @@ test('only an approved, unposted, JPEG post with the right frame count queues, a
   const spine = stubSpine();
   const off = await queueWildCardPublish(spine.query, stubStore(row, SETTING_DEFAULTS).store, row.id, 'approve');
   assert.equal(off.queued, false);
-  assert.equal(spine.sql.length, 0, 'not Live: nothing is read or written on the spine');
+  assert.equal(spine.sql.length, 0, 'Paused: nothing is read or written on the spine');
 });
 
 test('a photo attempt fails before any container when the client has no single-image call', async () => {
@@ -240,7 +255,7 @@ test('a photo attempt fails before any container when the client has no single-i
   assert.match(String(spine.attempts[0].error), /cannot make a single-image post/);
 });
 
-test('the driver is the wild_card vertical, always needs approval, and reads not Live when settings are unreadable', async () => {
+test('the driver is the wild_card vertical; approval follows the state (D1); unreadable settings: posts nothing and needs approval', async () => {
   const { store } = stubStore(post());
   const broken: WildCardPublishStore = { ...store, readSettings: async () => { throw new Error('no wild_card schema'); } };
   const { meta } = stubMeta();
@@ -248,7 +263,12 @@ test('the driver is the wild_card vertical, always needs approval, and reads not
   assert.equal(d.vertical, 'wild_card');
   assert.equal(await d.requireApproval(), true);
   assert.equal(await d.live(), false);
-  assert.equal(await wildCardDriver({ query: stubSpine().query, meta: () => meta, signImage: sign, store, token: () => 't' }).live(), true);
+  const live = wildCardDriver({ query: stubSpine().query, meta: () => meta, signImage: sign, store, token: () => 't' });
+  assert.deepEqual([await live.live(), await live.requireApproval()], [true, false], 'Live: posts, no approval');
+  const approval = wildCardDriver({ query: stubSpine().query, meta: () => meta, signImage: sign, store: stubStore(post(), APPROVAL).store, token: () => 't' });
+  assert.deepEqual([await approval.live(), await approval.requireApproval()], [true, true], 'Approval: posts approved ones');
+  const paused = wildCardDriver({ query: stubSpine().query, meta: () => meta, signImage: sign, store: stubStore(post(), SETTING_DEFAULTS).store, token: () => 't' });
+  assert.deepEqual([await paused.live(), await paused.requireApproval()], [false, true], 'Paused');
 });
 
 test('payload check: a carousel of 10 JPEGs passes; 11 does not', () => {

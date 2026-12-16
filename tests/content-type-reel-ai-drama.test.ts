@@ -56,7 +56,7 @@ test('posting: a bad patch is refused before any connection; the state writes th
   await assert.rejects(() => writePosting('reel_ai_drama', { perDay: 0 }, 't'), /from 1 to 1/);
   await assert.rejects(() => writePosting('reel_ai_drama', { perDay: 2 }, 't'), /from 1 to 1/);
   await assert.rejects(() => writePosting('reel_ai_drama', { state: 'yes' as never }, 't'), /Paused, Approval or Live/);
-  // live / generate / autoPublish are no longer settings: approval is always required.
+  // live / generate / autoPublish are no longer settings: the state alone decides approval (requiresApproval, D1).
   await assert.rejects(() => writePosting('reel_ai_drama', { live: true } as never, 't'), /no longer a setting/);
   await assert.rejects(() => writePosting('reel_ai_drama', { autoPublish: true } as never, 't'), /no longer a setting/);
   await assert.rejects(() => writePosting('reel_ai_drama', { cap: 4 }, 't'), /Calendar sets how many a day/);

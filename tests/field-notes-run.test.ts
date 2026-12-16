@@ -1,8 +1,8 @@
 /**
- * The Field Notes orchestration core, offline (contract v2: one post from 3-4 tips, one tip per slide): PGlite with the
+ * The Field Notes orchestration core, offline (one post of exactly 4 tips, one tip per slide, 6 slides: 2026-12-15): PGlite with the
  * real hub, media_library and field_notes schemas; a stub Claude client, stub Jev transport and a stub render (the real
  * planner, no browser, a stub face detector). Seeded tips run end to end and a seeded tip goes first; scoring refuses
- * without approval; fewer than three supported tips ends the run insufficient_source; the cap stops a run; the
+ * without approval; fewer than four supported tips ends the run insufficient_source; the cap stops a run; the
  * pending-drafts limit and the photo rest rule hold; the cover is always a people photo; nothing is booked or posted
  * while publishing is off. `fetch` is replaced for the whole file, so any unplanned network call fails.
  */
@@ -17,12 +17,14 @@ import { fieldNotesTarget, firstFieldNotesCheckAt, nextFieldNotesRunAt, noonQueu
 import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import { FIELD_NOTES_SLIDE_PREFIX } from '@/lib/field-notes/config';
 import { queueManualFieldNotesRun } from '@/lib/field-notes/manual';
-import { checkPhotoPool, MAX_PER_KIND, pickPostPhotos, pickReplacement } from '@/lib/field-notes/photos/pool';
+import { checkPhotoPool, MAX_FACE_PHOTOS, MAX_PER_KIND, POST_PHOTOS, pickPostPhotos, pickReplacement } from '@/lib/field-notes/photos/pool';
 import { draftToSlideInputs, splitProblems } from '@/lib/field-notes/post';
 import { claimAndPublishFieldNotes, queueFieldNotesPublish } from '@/lib/field-notes/publish';
 import { FOLLOW_HAND_TEXT } from '@/lib/field-notes/render/layout';
 import { runFieldNotes } from '@/lib/field-notes/run';
-import { approveFieldNotesPost, hardPublishFieldNotesPost, rejectFieldNotesPost } from '@/lib/field-notes/schedule';
+import { approveFieldNotesPost, FIELD_NOTES_NOT_APPROVED_NOTE, hardPublishFieldNotesPost, rejectFieldNotesPost, releaseDueFieldNotes } from '@/lib/field-notes/schedule';
+import { fieldNotesItemId } from '@/lib/field-notes/items';
+import { bookSlot } from '@/lib/social-hub/spine';
 import { parseFieldNotesSettings, readFieldNotesSettings } from '@/lib/field-notes/settings';
 import { REFILL_CAP_DEFAULT_USD } from '@/lib/content-type/state';
 import { claimRun, expireOldTips, getPost, getTip, insertPost, listSelectableTips, nextPostSeq, pendingDraftCount, recentPostWants, requestRun, saveCandidateTip, saveSeededLink, scheduledRunToday, setTipContent, fieldNotesFilledDates } from '@/lib/field-notes/store';
@@ -75,7 +77,7 @@ async function seed(q: HubQuery, url = 'https://docs.example.com/review-option',
 const SEED_WANTS: Want[] = ['faster', 'better', 'newly_possible', 'cheaper'];
 
 /** `n` seeded tips (distinct links, subjects and wants in turn), oldest first; the first is the one a Generate click names. */
-async function seedSet(q: HubQuery, n = 3, tag = 'a'): Promise<string[]> {
+async function seedSet(q: HubQuery, n = 4, tag = 'a'): Promise<string[]> {
   const ids: string[] = [];
   for (let i = 0; i < n; i++) {
     const id = await seed(q, `https://docs.example.com/${tag}-${i}`, { subject: `${tag} subject ${i}`, want: SEED_WANTS[i % SEED_WANTS.length] });
@@ -117,7 +119,7 @@ async function tagRow(q: HubQuery, id: string, score: number, tags: TipTags) {
 test('a seeded run is one post: a cover, one tip slide per tip, Follow; every tip drafted; no photo repeats; spend recorded', async () => {
   const { query } = await freshDb();
   const photoIds = await addPool(query, 6);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const engine = stubEngine(query);
   const { w } = worker(query, engine);
   const r = await carryOutFieldNotesRun(w, await claim(query, tipIds[0]));
@@ -126,13 +128,13 @@ test('a seeded run is one post: a cover, one tip slide per tip, Follow; every ti
   const [post] = await posts(query);
   assert.ok(post);
   assert.equal(post.status, 'review');
-  assert.deepEqual(post.slides.map((s) => s.kind), ['cover', 'tip', 'tip', 'tip', 'follow'], '5 slides for 3 tips');
+  assert.deepEqual(post.slides.map((s) => s.kind), ['cover', 'tip', 'tip', 'tip', 'tip', 'follow'], '6 slides for 4 tips');
   assert.deepEqual(post.tip_ids, tipIds, 'every tip, in slide order');
   assert.equal(post.tip_id, tipIds[0], 'tip_id stays the first tip');
-  assert.deepEqual(engine.claudeStub.tipIds, [tipIds.map((_, i) => `tip-${i + 1}`)], 'one Writer call carried all three tips (as short labels)');
+  assert.deepEqual(engine.claudeStub.tipIds, [tipIds.map((_, i) => `tip-${i + 1}`)], 'one Writer call carried all four tips (as short labels)');
   const cover = post.slides[0]!;
-  assert.deepEqual(cover.blocks.map((b) => [b.role, b.text]), [['hand', 'field notes'], ['headline', "3 AI hacks we've seen this week"]], 'the cover is code-written (CONTRACT-v4 section 6)');
-  assert.deepEqual(post.slides.slice(1, 4).map((s) => s.blocks.find((b) => b.role === 'headline')!.text), CANNED_SLIDES.slice(0, 3).map((x) => x.headline));
+  assert.deepEqual(cover.blocks.map((b) => [b.role, b.text]), [['hand', 'field notes'], ['headline', "4 AI hacks we've seen this week"]], 'the cover is code-written (CONTRACT-v4 section 6)');
+  assert.deepEqual(post.slides.slice(1, 5).map((s) => s.blocks.find((b) => b.role === 'headline')!.text), CANNED_SLIDES.slice(0, 4).map((x) => x.headline));
   // Follow: one code-written hand line and the handle.
   assert.deepEqual(post.slides.at(-1)!.blocks.map((b) => b.text), [FOLLOW_HAND_TEXT, '@heliosgroup.ai']);
   assert.equal(post.slides.at(-1)!.blocks[0]!.role, 'hand');
@@ -141,10 +143,10 @@ test('a seeded run is one post: a cover, one tip slide per tip, Follow; every ti
   // Photos: the people photo is the cover; Follow's calm photo (the newest scenery) is reserved before the tip slides,
   // which then vary without a neighbour of Follow's kind (Tommy, 2026-11-08).
   const kinds = await kindsOf(query);
-  assert.deepEqual(post.photo_ids.map((id) => kinds.get(id)), ['people', 'working', 'event', 'working', 'scenery']);
-  assert.deepEqual(post.photo_ids, [photoIds[0], photoIds[4], photoIds[3], photoIds[1], photoIds[5]]);
+  assert.deepEqual(post.photo_ids.map((id) => kinds.get(id)), ['people', 'working', 'event', 'scenery', 'working', 'scenery']);
+  assert.deepEqual(post.photo_ids, [photoIds[0], photoIds[4], photoIds[3], photoIds[2], photoIds[1], photoIds[5]]);
   // Storage, caption.
-  assert.equal(post.slide_objects.length, 5);
+  assert.equal(post.slide_objects.length, 6);
   assert.ok(post.slide_objects.every((p) => p.startsWith(`${FIELD_NOTES_SLIDE_PREFIX}/`) && engine.uploaded.has(p)));
   // The caption is all code's: how-to-try lines, the Helios line seeded by the post's slug, hashtags.
   const slug = (await query<{ slug: string }>(`SELECT slug FROM field_notes.posts WHERE id = $1`, [post.id])).rows[0]!.slug;
@@ -154,7 +156,6 @@ test('a seeded run is one post: a cover, one tip slide per tip, Follow; every ti
   // A draft rests no photo (they rest once posted), the tips are drafted, the post is on the spine, nothing is approved or booked.
   const pool = (await query<{ photo_id: string; status: string; last_used_post_seq: number | null }>(`SELECT photo_id::text AS photo_id, status, last_used_post_seq FROM field_notes.pool`)).rows;
   for (const id of post.photo_ids) assert.deepEqual({ s: pool.find((p) => p.photo_id === id)!.status, q: pool.find((p) => p.photo_id === id)!.last_used_post_seq }, { s: 'live', q: null });
-  assert.equal(pool.find((p) => p.photo_id === photoIds[2])!.status, 'live');
   for (const id of tipIds) assert.equal(await tipStatus(query, id), 'drafted');
   assert.equal((await query(`SELECT 1 FROM social_hub.content_items WHERE vertical = 'field_notes' AND native_ref = $1`, [post.id])).rows.length, 1);
   assert.equal((await query(`SELECT 1 FROM social_hub.approvals`)).rows.length, 0);
@@ -171,7 +172,7 @@ test('a seeded run is one post: a cover, one tip slide per tip, Follow; every ti
   assert.deepEqual(row.record.tipIds, tipIds);
 });
 
-test('six tips (TIP_SLIDES_MAX): eight photos make one post of cover + 6 tip slides + Follow, with six how-to-try lines', async () => {
+test('exactly four tips (TIPS_PER_POST): six seeds and eight photos make one post of cover + 4 tip slides + Follow; the other seeds wait', async () => {
   const { query } = await freshDb();
   await addPool(query, 8);
   const tipIds = await seedSet(query, 6);
@@ -179,24 +180,16 @@ test('six tips (TIP_SLIDES_MAX): eight photos make one post of cover + 6 tip sli
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
   assert.equal(r.status, 'ok', r.note);
   const [post] = await posts(query);
-  assert.deepEqual(post!.slides.map((s) => s.kind), ['cover', 'tip', 'tip', 'tip', 'tip', 'tip', 'tip', 'follow']);
-  assert.deepEqual(post!.tip_ids, tipIds, 'every tip, in slide order');
-  assert.deepEqual(engine.claudeStub.tipIds, [tipIds.map((_, i) => `tip-${i + 1}`)], 'one Writer call carried all six tips');
-  assert.equal(post!.slides[0]!.blocks.find((b) => b.role === 'headline')!.text, "6 AI hacks we've seen this week");
-  assert.equal(new Set(post!.photo_ids).size, 8, 'eight different photos');
-  assert.equal(post!.slide_objects.length, 8);
-  assert.deepEqual(parseHowToTry(post!.caption).map((l) => l.name), CANNED_SLIDES.map((x) => x.name));
+  assert.deepEqual(post!.slides.map((s) => s.kind), ['cover', 'tip', 'tip', 'tip', 'tip', 'follow']);
+  assert.deepEqual(post!.tip_ids, tipIds.slice(0, 4), 'the first four tips, in slide order');
+  assert.deepEqual(engine.claudeStub.tipIds, [['tip-1', 'tip-2', 'tip-3', 'tip-4']], 'one Writer call carried exactly four tips');
+  assert.equal(post!.slides[0]!.blocks.find((b) => b.role === 'headline')!.text, "4 AI hacks we've seen this week");
+  assert.equal(new Set(post!.photo_ids).size, 6, 'six different photos');
+  assert.equal(post!.slide_objects.length, 6);
+  assert.deepEqual(parseHowToTry(post!.caption).map((l) => l.name), CANNED_SLIDES.slice(0, 4).map((x) => x.name));
   assert.ok(post!.caption.length <= CAPTION_MAX_CHARS);
-  // Seven photos for the same six seeds: five tips (photo-capped); the sixth seed waits for a later post.
-  const again = await freshDb();
-  await addPool(again.query, 7);
-  const ids7 = await seedSet(again.query, 6, 'b');
-  const r7 = await carryOutFieldNotesRun(worker(again.query, stubEngine(again.query)).w, await claim(again.query, ids7[0]));
-  assert.equal(r7.status, 'ok', r7.note);
-  const [post7] = await posts(again.query);
-  assert.deepEqual(post7!.tip_ids, ids7.slice(0, 5));
-  assert.equal(await tipStatus(again.query, ids7[5]!), 'candidate');
-  assert.deepEqual((await runRow(again.query, r7.runId)).record.seedsWaiting, [ids7[5]]);
+  for (const id of tipIds.slice(4)) assert.equal(await tipStatus(query, id), 'candidate');
+  assert.deepEqual((await runRow(query, r.runId)).record.seedsWaiting, tipIds.slice(4));
 });
 
 test('a seeded tip goes first and, with scoring approved, the post fills with scored candidates of DISTINCT subjects', async () => {
@@ -214,19 +207,19 @@ test('a seeded tip goes first and, with scoring approved, the post fills with sc
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, seedId));
   assert.equal(r.status, 'ok', r.note);
   const [post] = await posts(query);
-  assert.equal(post!.tip_ids.length, 5, 'seven photos: cover + 5 tip slides + Follow (the photo-capped size, under TIP_SLIDES_MAX)');
+  assert.equal(post!.tip_ids.length, 4, 'always four tips, however many photos are ready');
   assert.equal(post!.tip_ids[0], seedId, 'the seeded tip is first');
   const subjects = (await query<{ id: string; subject: string; source_label: string; status: string }>(`SELECT id::text AS id, subject, source_label, status FROM field_notes.tips`)).rows;
   // The candidates' titles are their labels here, so the label shows which subject each one stood for.
   const used = post!.tip_ids.slice(1).map((id) => subjects.find((t) => t.id === id)!.source_label);
-  assert.equal(new Set(used).size, 4, `distinct subjects: ${used.join(', ')}`);
+  assert.equal(new Set(used).size, 3, `distinct subjects: ${used.join(', ')}`);
   // Each drafted tip's subject is now its slide's headline.
-  assert.deepEqual(post!.tip_ids.map((id) => subjects.find((t) => t.id === id)!.subject), CANNED_SLIDES.slice(0, 5).map((x) => x.name));
+  assert.deepEqual(post!.tip_ids.map((id) => subjects.find((t) => t.id === id)!.subject), CANNED_SLIDES.slice(0, 4).map((x) => x.name));
   assert.ok(used.every((x) => ['Alpha docs', 'Beta docs', 'Gamma docs', 'Delta docs'].includes(x)));
   assert.ok(used.filter((x) => x === 'Alpha docs').length <= 1, 'the two Alpha pages never share a post');
   assert.equal(engine.jevStub.calls, 5, 'only the five newly found candidates were scored');
-  assert.equal(subjects.filter((t) => t.status === 'drafted').length, 5);
-  assert.equal(subjects.filter((t) => t.status === 'candidate').length, 1, 'the duplicate subject stays a candidate');
+  assert.equal(subjects.filter((t) => t.status === 'drafted').length, 4);
+  assert.equal(subjects.filter((t) => t.status === 'candidate').length, 2, 'the duplicate subject and the fourth find stay candidates');
 });
 
 test('an unseeded run with no approved scoring stops with a clear reason, scores nothing and spends nothing', async () => {
@@ -246,27 +239,27 @@ test('an unseeded run with no approved scoring stops with a clear reason, scores
   assert.equal((await posts(query)).length, 0);
 });
 
-test('fewer than three tips available: the run stops before any paid call and the seeded tip is untouched', async () => {
+test('fewer than four tips available (three seeds): the run waits before any paid call and the seeded tip is untouched', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const [one] = await seedSet(query, 2);
+  const [one] = await seedSet(query, 3);
   const engine = stubEngine(query);
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, one));
   assert.equal(r.status, 'skipped');
   const row = await runRow(query, r.runId);
-  assert.match(row.stop_reason ?? '', /^no-tip: a post needs at least 3 tips/);
+  assert.match(row.stop_reason ?? '', /^no-tip: a post needs 4 tips with different subjects and 3 are available/);
   assert.equal(engine.claudeStub.calls.length, 0);
   assert.equal(row.total_usd, 0);
   assert.equal(await tipStatus(query, one!), 'candidate');
   assert.equal((await posts(query)).length, 0);
 });
 
-test('with approved scoring, an unseeded run finds, scores and picks three or four tips (Jev under the cap)', async () => {
+test('with approved scoring, an unseeded run finds, scores and picks four tips (Jev under the cap); three finds wait', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
   const engine = stubEngine(query, {
     config: { questionsApproved: true },
-    collect: async () => [candidate('https://docs.example.com/one', 'One docs'), candidate('https://docs.example.com/two', 'Two docs'), candidate('https://docs.example.com/three', 'Three docs')],
+    collect: async () => [candidate('https://docs.example.com/one', 'One docs'), candidate('https://docs.example.com/two', 'Two docs'), candidate('https://docs.example.com/three', 'Three docs'), candidate('https://docs.example.com/four', 'Four docs')],
   });
   // A posted tip and an old rejected one already exist: the run must leave them alone (Rule 2).
   const posted = await query<{ id: string }>(`INSERT INTO field_notes.tips (source_kind, source_url, subject, use_with_result, status, score) VALUES ('docs', 'https://docs.example.com/old', 's', 'u', 'posted', 0.99) RETURNING id::text AS id`);
@@ -275,19 +268,19 @@ test('with approved scoring, an unseeded run finds, scores and picks three or fo
   assert.equal(r.status, 'ok', r.note);
   const row = await runRow(query, r.runId);
   const dupeAsked = (row.record.dupeCheck?.asked as number | undefined) ?? 0;
-  assert.equal(engine.jevStub.calls - dupeAsked, 3, 'only the three newly found candidates were scored (duplicate-check questions counted apart)');
+  assert.equal(engine.jevStub.calls - dupeAsked, 4, 'only the four newly found candidates were scored (duplicate-check questions counted apart)');
   assert.ok(row.jev_usd > 0 && row.claude_usd > 0);
-  assert.equal(row.record.found.added, 3);
+  assert.equal(row.record.found.added, 4);
   const tips = (await query<{ source_url: string; status: string }>(`SELECT source_url, status FROM field_notes.tips ORDER BY source_url`)).rows;
-  assert.equal(tips.filter((t) => t.status === 'drafted').length, 3);
+  assert.equal(tips.filter((t) => t.status === 'drafted').length, 4);
   assert.equal(await tipStatus(query, posted.rows[0]!.id), 'posted');
   assert.equal((await posts(query)).length, 1);
-  assert.equal((await posts(query))[0]!.tip_ids.length, 3);
+  assert.equal((await posts(query))[0]!.tip_ids.length, 4);
 
-  // Two candidates only: scored (that is paid), but the run stops before the Writer.
+  // Three candidates only: scored (that is paid), but the post waits before the Writer (never a post of three).
   const { query: q2 } = await freshDb();
   await addPool(q2, 6);
-  const two = stubEngine(q2, { config: { questionsApproved: true }, collect: async () => [candidate('https://docs.example.com/x', 'X docs'), candidate('https://docs.example.com/y', 'Y docs')] });
+  const two = stubEngine(q2, { config: { questionsApproved: true }, collect: async () => [candidate('https://docs.example.com/x', 'X docs'), candidate('https://docs.example.com/y', 'Y docs'), candidate('https://docs.example.com/z', 'Z docs')] });
   const r2 = await carryOutFieldNotesRun(worker(q2, two).w, await claim(q2));
   assert.equal(r2.status, 'skipped');
   assert.match((await runRow(q2, r2.runId)).stop_reason ?? '', /^no-tip:/);
@@ -316,28 +309,26 @@ test('insufficient source: no draft, spend recorded; the skipped tips are reject
   assert.equal((await query(`SELECT 1 FROM field_notes.pool WHERE status <> 'live'`)).rows.length, 0, 'photos untouched');
 });
 
-test('a skipped tip gets no slide and is rejected (never paid for again); the three supported tips are drafted', async () => {
+test('a skipped tip is rejected (never paid for again) and leaves three: the post waits, no draft, the Editor is never paid', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
   const tipIds = await seedSet(query, 4);
   const engine = stubEngine(query, { claudeStub: stubClaude({ supported: 3 }) });
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
-  assert.equal(r.status, 'ok', r.note);
-  const [post] = await posts(query);
-  assert.deepEqual(post!.tip_ids, tipIds.slice(0, 3));
-  assert.deepEqual(post!.slides.map((s) => s.kind), ['cover', 'tip', 'tip', 'tip', 'follow']);
-  assert.equal(post!.slides[0]!.blocks.at(-1)!.text, "3 AI hacks we've seen this week", 'n is the supported slide count');
-  assert.deepEqual(await Promise.all(tipIds.map((id) => tipStatus(query, id))), ['drafted', 'drafted', 'drafted', 'rejected']);
+  assert.equal(r.status, 'skipped');
   const row = await runRow(query, r.runId);
+  assert.match(row.stop_reason ?? '', /^insufficient_source:/);
+  assert.deepEqual(engine.claudeStub.calls, ['submit_field_note']);
+  assert.equal((await posts(query)).length, 0, 'never a post of three');
+  assert.deepEqual(await Promise.all(tipIds.map((id) => tipStatus(query, id))), ['candidate', 'candidate', 'candidate', 'rejected']);
   assert.equal(row.record.write.skippedTips.length, 1);
-  assert.equal(post!.photo_ids.length, 5);
   // The Writer-skipped tip is never selected again: the next run's seed list leaves it out.
   const { listUnusedSeedTips } = await import('@/lib/field-notes/store');
   assert.ok(!(await listUnusedSeedTips(query)).some((t) => t.id === tipIds[3]));
   assert.match((await query<{ reject_reason: string }>(`SELECT reject_reason FROM field_notes.tips WHERE id = $1`, [tipIds[3]])).rows[0]!.reject_reason, /^writer-skipped: /);
 });
 
-test('a slide the fact check drops is set aside like a Writer skip; the post, cover count and photos follow the other three', async () => {
+test('a slide the fact check drops is set aside like a Writer skip; the three left are not a post: it waits', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
   const tipIds = await seedSet(query, 4);
@@ -348,22 +339,18 @@ test('a slide the fact check drops is set aside like a Writer skip; the post, co
   ];
   const engine = stubEngine(query, { claudeStub: stubClaude({ claims }), factCheck: 'model' });
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
-  assert.equal(r.status, 'ok', r.note);
+  assert.equal(r.status, 'skipped');
   assert.deepEqual(engine.claudeStub.calls, ['submit_field_note', 'submit_cut_field_note', 'report_claim_check']);
-  const [post] = await posts(query);
-  assert.deepEqual(post!.tip_ids, [tipIds[0], tipIds[2], tipIds[3]], 'the dropped tip is never on the post');
-  assert.deepEqual(post!.slides.map((s) => s.kind), ['cover', 'tip', 'tip', 'tip', 'follow']);
-  assert.equal(post!.slides[0]!.blocks.at(-1)!.text, "3 AI hacks we've seen this week", 'the cover counts the remaining slides');
-  assert.equal(post!.photo_ids.length, 5, 'cover + 3 tips + follow');
-  assert.deepEqual(await Promise.all(tipIds.map((id) => tipStatus(query, id))), ['drafted', 'rejected', 'drafted', 'drafted']);
+  const row = await runRow(query, r.runId);
+  assert.match(row.stop_reason ?? '', /^insufficient_source: only 3 tip\(s\) .*a post needs 4/);
+  assert.equal((await posts(query)).length, 0, 'never a post of three');
+  assert.deepEqual(await Promise.all(tipIds.map((id) => tipStatus(query, id))), ['candidate', 'rejected', 'candidate', 'candidate']);
   const t = (await query<{ attempts: number; reject_reason: string }>(`SELECT attempts, reject_reason FROM field_notes.tips WHERE id = $1`, [tipIds[1]])).rows[0]!;
   assert.match(t.reject_reason, /^fact-check: unsupported limit: "it works on every thread"/);
   assert.equal(t.attempts, 0, 'set aside, not counted as an attempt');
-  const row = await runRow(query, r.runId);
   assert.deepEqual(row.record.write.dropped.map((d: { tipId: string }) => d.tipId), [tipIds[1]], 'the run record carries the real tip id');
   assert.match(row.record.write.dropped[0].problems[0], /every thread/);
   assert.ok(row.record.write.notes.some((n: string) => n.startsWith(`Tip ${tipIds[1]} dropped by the fact check: `)));
-  assert.deepEqual(row.record.tipIds, [tipIds[0], tipIds[2], tipIds[3]]);
 });
 
 test('the cap stops a run before the first call, and a spent cap skips the Editor but never overspends', async () => {
@@ -371,7 +358,7 @@ test('the cap stops a run before the first call, and a spent cap skips the Edito
   {
     const { query } = await freshDb();
     await addPool(query, 6);
-    const tipIds = await seedSet(query, 3);
+    const tipIds = await seedSet(query, 4);
     await setSetting(query, 'run_cap_usd', 0.05);
     const engine = stubEngine(query);
     const { w } = worker(query, engine);
@@ -389,7 +376,7 @@ test('the cap stops a run before the first call, and a spent cap skips the Edito
   {
     const { query } = await freshDb();
     await addPool(query, 6);
-    const tipIds = await seedSet(query, 3);
+    const tipIds = await seedSet(query, 4);
     await setSetting(query, 'run_cap_usd', 0.2);
     const engine = stubEngine(query, { claudeStub: stubClaude({ usage: { output_tokens: 13000 } }) });
     const { w } = worker(query, engine);
@@ -413,13 +400,13 @@ test('max_pending_drafts: a full review queue stops neither the Generate button 
   // The run itself ignores the limit: posts waiting for review are a safety net, not a reason to skip the night.
   await setSetting(query, 'max_pending_drafts', 1);
   assert.ok((await pendingDraftCount(query)) > 1);
-  const [tipId] = await seedSet(query, 3);
+  const [tipId] = await seedSet(query, 4);
   const { w } = worker(query, stubEngine(query));
   const r = await carryOutFieldNotesRun(w, await claim(query, tipId));
   assert.doesNotMatch((await runRow(query, r.runId)).stop_reason ?? '', /^pending-drafts:/);
   // So does the Generate button.
   assert.equal(await pendingDraftCount(query), 4);
-  const [fresh] = await seedSet(query, 3, 'fresh');
+  const [fresh] = await seedSet(query, 4, 'fresh');
   { const g = await queueManualFieldNotesRun(query, 'tommy', { seedTipId: fresh }); assert.equal(g.ok, true, g.note); }
   void ids;
 });
@@ -427,8 +414,8 @@ test('max_pending_drafts: a full review queue stops neither the Generate button 
 test('the photo rest rule: photos rest only once their post is published, sit out the next 8 published posts, and come back after', async () => {
   const { query } = await freshDb();
   const ids = await addPool(query, 6);
-  // First post uses 5 of 6 (the only people photo among them).
-  const first = await seedSet(query, 3, 'first');
+  // First post uses all 6 (the only people photo among them).
+  const first = await seedSet(query, 4, 'first');
   const { w } = worker(query, stubEngine(query));
   const r1 = await carryOutFieldNotesRun(w, await claim(query, first[0]));
   assert.equal(r1.status, 'ok');
@@ -441,7 +428,7 @@ test('the photo rest rule: photos rest only once their post is published, sit ou
   const firstPhotos = (await posts(query))[0]!.photo_ids;
   for (const id of firstPhotos) assert.deepEqual(rested.filter((p) => p.photo_id === id).map((p) => [p.status, p.last_used_post_seq]), [['resting', 1]]);
   // Second post: the one photo of our faces is resting and one photo is left: skipped, tips untouched, nothing paid.
-  const second = await seedSet(query, 3, 'second');
+  const second = await seedSet(query, 4, 'second');
   const engine2 = stubEngine(query);
   const r2 = await carryOutFieldNotesRun(worker(query, engine2).w, await claim(query, second[0]));
   assert.equal(r2.status, 'skipped');
@@ -473,17 +460,17 @@ test('the photo rest rule: photos rest only once their post is published, sit ou
 test('photos in a draft still in review are free but picked last: never twice across waiting drafts while the pool can avoid it', () => {
   const photo = (id: string, kind: PhotoKind, minutes: number): PoolPhoto => ({ photoId: id, uploadedBy: 't', uploadedAt: new Date(NOW.getTime() - minutes * 60_000).toISOString(), status: 'live', lastUsedPostSeq: null, rejectReason: null, kind, opener: false });
   const pool = [photo('p1', 'people', 1), photo('w1', 'working', 2), photo('s1', 'scenery', 3), photo('e1', 'event', 4), photo('w2', 'working', 5),
-    photo('p2', 'people', 6), photo('w3', 'working', 7), photo('s2', 'scenery', 8), photo('e2', 'event', 9), photo('w4', 'working', 10)];
-  const R = { nextSeq: 1, restPosts: 8, count: 5 };
+    photo('p2', 'people', 6), photo('w3', 'working', 7), photo('s2', 'scenery', 8), photo('e2', 'event', 9), photo('w4', 'working', 10), photo('s3', 'scenery', 11), photo('e3', 'event', 12)];
+  const R = { nextSeq: 1, restPosts: 8, count: POST_PHOTOS };
   const firstDraft = pickPostPhotos({ pool, ...R }).photoIds;
-  assert.equal(firstDraft.length, 5);
+  assert.equal(firstDraft.length, 6);
   const second = pickPostPhotos({ pool, ...R, pending: new Set(firstDraft) }).photoIds;
-  assert.equal(second.length, 5);
+  assert.equal(second.length, 6);
   assert.deepEqual(second.filter((id) => firstDraft.includes(id)), [], 'a second waiting draft takes other photos');
   // When the free photos cannot make a post on their own, the waiting draft's photos are used: a draft never blocks a post.
-  const short = pickPostPhotos({ pool: pool.slice(0, 6), ...R, pending: new Set(firstDraft) }).photoIds;
-  assert.equal(short.length, 5);
-  assert.equal(checkPhotoPool({ pool: pool.slice(0, 5), nextSeq: 1, restPosts: 8 }).ok, true);
+  const short = pickPostPhotos({ pool: pool.slice(0, 7), ...R, pending: new Set(firstDraft) }).photoIds;
+  assert.equal(short.length, 6);
+  assert.equal(checkPhotoPool({ pool: pool.slice(0, 6), nextSeq: 1, restPosts: 8 }).ok, true);
 });
 
 test('photos: the cover is the starred people opener even when an unstarred people photo is newer; tip slides keep to two of a kind', async () => {
@@ -510,19 +497,19 @@ test('photos: the cover is the starred people opener even when an unstarred peop
 test('photos: no starred opener is a warning, and the newest people photo is the cover', async () => {
   const { query } = await freshDb();
   const ids = await addPool(query, 7, ['people', 'working', 'scenery', 'event', 'working', 'scenery', 'people']);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const r = await carryOutFieldNotesRun(worker(query, stubEngine(query)).w, await claim(query, tipIds[0]));
   assert.equal(r.status, 'ok', r.note);
   assert.equal((await posts(query))[0]!.photo_ids[0], ids[6]);
   assert.ok(((await runRow(query, r.runId)).record.photoWarnings as string[]).some((x) => /no people photo is starred as an opener/.test(x)));
 });
 
-test('photo pre-check: no people photo, or fewer than five photos, refuses before anything is paid, with a clear message', async () => {
+test('photo pre-check: no people photo, fewer than six photos, or too few non-Faces photos for the 2-face cap refuses before anything is paid, with a clear message', async () => {
   // No photo of our faces at all.
   {
     const { query } = await freshDb();
     await addPool(query, 6, ['working', 'scenery', 'event', 'working', 'scenery', 'event']);
-    const tipIds = await seedSet(query, 3);
+    const tipIds = await seedSet(query, 4);
     const engine = stubEngine(query);
     const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
     assert.equal(r.status, 'skipped');
@@ -536,45 +523,65 @@ test('photo pre-check: no people photo, or fewer than five photos, refuses befor
   {
     const { query } = await freshDb();
     await addPool(query, 4);
-    const tipIds = await seedSet(query, 3);
+    const tipIds = await seedSet(query, 4);
     const engine = stubEngine(query);
     const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
     assert.equal(r.status, 'skipped');
-    assert.match((await runRow(query, r.runId)).stop_reason ?? '', /^photos-short: 4 photo\(s\) are ready and a post needs 5/);
+    assert.match((await runRow(query, r.runId)).stop_reason ?? '', /^photos-short: 4 photo\(s\) are ready and a post needs 6/);
     assert.equal(engine.claudeStub.calls.length, 0);
   }
-  // Exactly five photos: a post of three tips fits, and a fourth tip is left out rather than paid for without a photo.
+  // Six photos but three are Faces photos: at most two may be on a post, so only five fit. The post waits, nothing paid.
   {
     const { query } = await freshDb();
-    await addPool(query, 5);
+    await addPool(query, 6, ['people', 'people', 'people', 'working', 'scenery', 'event']);
+    const tipIds = await seedSet(query, 4);
+    const engine = stubEngine(query);
+    const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
+    assert.equal(r.status, 'skipped');
+    const row = await runRow(query, r.runId);
+    assert.match(row.stop_reason ?? '', /^photos-short: 3 working, scenery or event photo\(s\) are ready and a post needs 4: it uses 6 photos and at most 2 of them may be Faces photos/);
+    assert.equal(engine.claudeStub.calls.length, 0);
+    assert.equal(row.total_usd, 0);
+    for (const id of tipIds) assert.equal(await tipStatus(query, id), 'candidate');
+  }
+  // Two Faces photos and four others: exactly a post. The Writer is asked for four tips; both Faces photos are used.
+  {
+    const { query } = await freshDb();
+    const ids = await addPool(query, 6, ['people', 'working', 'scenery', 'event', 'working', 'people']);
     const tipIds = await seedSet(query, 4);
     const engine = stubEngine(query);
     const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
     assert.equal(r.status, 'ok', r.note);
-    assert.deepEqual(engine.claudeStub.tipIds, [['tip-1', 'tip-2', 'tip-3']], 'the Writer was asked for three tips, the most five photos can carry');
-    assert.equal(await tipStatus(query, tipIds[3]!), 'candidate');
+    assert.deepEqual(engine.claudeStub.tipIds, [['tip-1', 'tip-2', 'tip-3', 'tip-4']]);
+    const [post] = await posts(query);
+    const kinds = await kindsOf(query);
+    assert.equal(post!.photo_ids.filter((id) => kinds.get(id) === 'people').length, MAX_FACE_PHOTOS);
+    assert.equal(kinds.get(post!.photo_ids[0]!), 'people');
+    assert.equal(new Set(post!.photo_ids).size, 6);
+    void ids;
   }
 });
 
 test('a cover with no face swaps for another people photo; with none left the problem is stored and shown on review', async () => {
   const { query } = await freshDb();
-  // 0 people (older, has a face), 1-4 others, 5 people (newest, no face in it).
-  const ids = await addPool(query, 6, ['people', 'working', 'scenery', 'event', 'working', 'people']);
-  FACELESS_PHOTOS.add(ids[5]!);
-  const tipIds = await seedSet(query, 3);
+  // 0 people (older, has a face), 1-5 others, 6 people (newest, no face in it).
+  const ids = await addPool(query, 7, ['people', 'working', 'scenery', 'event', 'working', 'scenery', 'people']);
+  FACELESS_PHOTOS.add(ids[6]!);
+  const tipIds = await seedSet(query, 4);
   const r = await carryOutFieldNotesRun(worker(query, stubEngine(query)).w, await claim(query, tipIds[0]));
   assert.equal(r.status, 'ok', r.note);
   const [post] = await posts(query);
   assert.equal(post!.photo_ids[0], ids[0], 'the cover swapped to the other people photo');
   const run = await runRow(query, r.runId);
-  assert.deepEqual(run.record.photoSwaps, [{ slide: 1, from: ids[5], to: ids[0] }]);
+  assert.deepEqual(run.record.photoSwaps, [{ slide: 1, from: ids[6], to: ids[0] }]);
+  assert.equal(post!.photo_ids.filter((id) => id === ids[0] || id === ids[6]).length, 1, 'the swap keeps the post within the Faces cap');
   assert.ok(!post!.fit_problems.some((x) => /cover_no_face/.test(x)));
 
   // Only one people photo and it has no face: nothing to swap to, the post is stored with the problem for a person to see.
   const { query: q2 } = await freshDb();
   const ids2 = await addPool(q2, 6);
   FACELESS_PHOTOS.add(ids2[0]!);
-  const tips2 = await seedSet(q2, 3);
+  const tips2 = await seedSet(q2, 4);
   const r2 = await carryOutFieldNotesRun(worker(q2, stubEngine(q2)).w, await claim(q2, tips2[0]));
   assert.equal(r2.status, 'ok', r2.note);
   assert.ok((await posts(q2))[0]!.fit_problems.some((x) => /cover_no_face/.test(x)));
@@ -626,7 +633,7 @@ test('the photo picker: people cover, at most two of a kind on the tip slides, F
   assert.equal(checkPhotoPool({ pool: rich, ...R }).ok, true);
   assert.deepEqual(checkPhotoPool({ pool: many('working', 8), ...R }).ok, false);
   const four = checkPhotoPool({ pool: [photo('face', 'people'), ...many('working', 3)], ...R });
-  assert.ok(!four.ok && /needs 5/.test(four.message));
+  assert.ok(!four.ok && /needs 6/.test(four.message));
 });
 
 const tipState = async (q: HubQuery, ids: string[]) =>
@@ -635,7 +642,7 @@ const tipState = async (q: HubQuery, ids: string[]) =>
 test('a failed paid write (no draft) stores nothing; its tips count an attempt each and are set aside, with the reason, at two', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const engine = stubEngine(query, { claudeStub: stubClaude({ failWith: 'I cannot help with that' }) });
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
   assert.equal(r.status, 'failed');
@@ -643,7 +650,7 @@ test('a failed paid write (no draft) stores nothing; its tips count an attempt e
   assert.equal(row.stop_reason, 'write-failed');
   assert.equal((await posts(query)).length, 0);
   assert.equal(engine.uploaded.size, 0);
-  assert.deepEqual((await tipState(query, tipIds)).map((t) => `${t.status}/${t.attempts}`), ['candidate/1', 'candidate/1', 'candidate/1'], 'one failed write never sinks a seed for good');
+  assert.deepEqual((await tipState(query, tipIds)).map((t) => `${t.status}/${t.attempts}`), ['candidate/1', 'candidate/1', 'candidate/1', 'candidate/1'], 'one failed write never sinks a seed for good');
   assert.equal((await query(`SELECT 1 FROM field_notes.pool WHERE status <> 'live'`)).rows.length, 0);
   // A second failed write: two attempts, set aside with a reason (never a bare reject).
   const again = stubEngine(query, { claudeStub: stubClaude({ failWith: 'I cannot help with that' }) });
@@ -667,21 +674,21 @@ test('a paid write that throws (a 529 in the fact check) or returns an invalid d
   ] as const) {
     const { query } = await freshDb();
     await addPool(query, 6);
-    const tipIds = await seedSet(query, 3);
+    const tipIds = await seedSet(query, 4);
     const r = await carryOutFieldNotesRun(worker(query, stubEngine(query, over as Partial<FieldNotesEngineDeps>)).w, await claim(query, tipIds[0]));
     assert.equal(r.status, 'failed', name);
     assert.equal((await posts(query)).length, 0, name);
     const state = await tipState(query, tipIds);
-    assert.deepEqual(state.map((t) => `${t.status}/${t.attempts}`), ['candidate/1', 'candidate/1', 'candidate/1'], `${name}: an attempt each, never a bare reject`);
+    assert.deepEqual(state.map((t) => `${t.status}/${t.attempts}`), ['candidate/1', 'candidate/1', 'candidate/1', 'candidate/1'], `${name}: an attempt each, never a bare reject`);
   }
 });
 
 test('a hard gate fails the draft and nothing is stored; its tips count an attempt and are set aside at two', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const repeated = (ids: string[]) => ({
-    slides: [{ tipId: ids[0], ...CANNED_SLIDES[0]! }, { tipId: ids[1], ...CANNED_SLIDES[1]! }, { tipId: ids[2], ...CANNED_SLIDES[1]!, headline: CANNED_SLIDES[2]!.headline }],
+    slides: [{ tipId: ids[0], ...CANNED_SLIDES[0]! }, { tipId: ids[1], ...CANNED_SLIDES[1]! }, { tipId: ids[2], ...CANNED_SLIDES[1]!, headline: CANNED_SLIDES[2]!.headline }, { tipId: ids[3], ...CANNED_SLIDES[3]! }],
     skipped: [],
   });
   const engine = stubEngine(query, { claudeStub: stubClaude({ draft: repeated }) });
@@ -690,12 +697,12 @@ test('a hard gate fails the draft and nothing is stored; its tips count an attem
   assert.equal((await runRow(query, r.runId)).stop_reason, 'gate');
   assert.equal((await posts(query)).length, 0);
   const state = async () => (await query<{ status: string; attempts: number }>(`SELECT status, attempts FROM field_notes.tips WHERE id = ANY($1::uuid[]) ORDER BY created_at`, [tipIds])).rows.map((t) => `${t.status}/${t.attempts}`);
-  assert.deepEqual(await state(), ['candidate/1', 'candidate/1', 'candidate/1'], 'one near-duplicate slide no longer sinks every tip for good');
+  assert.deepEqual(await state(), ['candidate/1', 'candidate/1', 'candidate/1', 'candidate/1'], 'one near-duplicate slide no longer sinks every tip for good');
   // Second try fails the same gate: two attempts, set aside, never selected again.
   const again = stubEngine(query, { claudeStub: stubClaude({ draft: repeated }) });
   const r2 = await carryOutFieldNotesRun(worker(query, again).w, await claim(query, tipIds[0]));
   assert.equal((await runRow(query, r2.runId)).stop_reason, 'gate');
-  assert.deepEqual(await state(), ['rejected/2', 'rejected/2', 'rejected/2']);
+  assert.deepEqual(await state(), ['rejected/2', 'rejected/2', 'rejected/2', 'rejected/2']);
   const third = stubEngine(query);
   const r3 = await carryOutFieldNotesRun(worker(query, third).w, await claim(query));
   assert.equal(third.claudeStub.calls.length, 0, 'a third run pays nothing for them');
@@ -717,7 +724,7 @@ test('old unused tips expire; used and expired ones are never touched or sweep-e
 
 test('tip_ids: stored in slide order, read back by getPost; the schema file is idempotent and backfills an older row', async () => {
   const { pg, query } = await freshDb();
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const [olderTip] = await seedSet(query, 1, 'older');
   const saved = await insertPost(query, 'field-notes-2026-11-04', { runId: null, tipIds, nyDate: '2026-11-04', slides: [], photoIds: [], caption: 'c', slideObjects: ['a'], fitProblems: [], renderProblems: [], softNotes: [] });
   const got = await getPost(query, saved.id);
@@ -848,7 +855,7 @@ test('a scored run tags the found tips, caps one want at two per post, and hands
 test('a scored run: a non-AI tip scores 0 and is never picked; at most two repo tips; the feature tip is on the post', async () => {
   const { query } = await freshDb();
   await addPool(query, 7);
-  const leafOf: Record<string, string> = { notai: 'repo_data', mcp: 'repo_mcp', memory: 'repo_free_alternative', runtime: 'repo_data', feature: 'coding_agent_feature' };
+  const leafOf: Record<string, string> = { notai: 'repo_data', mcp: 'repo_mcp', memory: 'repo_free_alternative', runtime: 'repo_data', feature: 'coding_agent_feature', helper: 'skill' };
   const found = Object.keys(leafOf).map((k, i) => ({
     ...candidate(`https://docs.example.com/${k}`, `${k} docs`, `2026-11-0${3 - (i % 3)}T00:00:00Z`),
     untrustedContent: `${k} docs\n\nSwitch on the review option in settings. Type /review after a run. [${k}]`,
@@ -862,7 +869,7 @@ test('a scored run: a non-AI tip scores 0 and is never picked; at most two repo 
   const engine = stubEngine(query, { config: { questionsApproved: true }, collect: async () => found, jevStub });
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query));
   assert.equal(r.status, 'ok', r.note);
-  assert.equal(jevStub.calls, 5, 'every new find is scored once (stub, no live call)');
+  assert.equal(jevStub.calls, 6, 'every new find is scored once (stub, no live call)');
   const tips = (await query<{ id: string; source_url: string; leaf: string; score: number; status: string }>(
     `SELECT id::text AS id, source_url, leaf, score, status FROM field_notes.tips`)).rows;
   const notAi = tips.find((t) => t.source_url.endsWith('/notai'))!;
@@ -873,28 +880,28 @@ test('a scored run: a non-AI tip scores 0 and is never picked; at most two repo 
   assert.ok(!onPost.some((t) => t.id === notAi.id), 'the non-AI tip is not on the post');
   assert.equal(onPost.filter((t) => t.leaf.startsWith('repo_')).length, 2, `two repo tips at most: ${onPost.map((t) => t.leaf).join(', ')}`);
   assert.ok(onPost.some((t) => t.leaf === 'coding_agent_feature'), 'the feature tip is on the post');
-  assert.equal(onPost.length, 3, 'the repo cap holds once the post reaches TIP_SLIDES_MIN');
+  assert.equal(onPost.length, 4, 'a full post of four, the repo cap held');
 });
 
 test('approving, rejecting and publishing a post move every one of its tips', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const r = await carryOutFieldNotesRun(worker(query, stubEngine(query)).w, await claim(query, tipIds[0]));
   const postId = r.postId!;
   await approveFieldNotesPost(query, postId, NOW, 'tommy');
-  assert.deepEqual(await Promise.all(tipIds.map((id) => tipStatus(query, id))), ['approved', 'approved', 'approved']);
+  assert.deepEqual(await Promise.all(tipIds.map((id) => tipStatus(query, id))), ['approved', 'approved', 'approved', 'approved']);
   const { markFieldNotesPublished } = await import('@/lib/field-notes/publish');
   await markFieldNotesPublished(query, postId, NOW.toISOString());
-  assert.deepEqual(await Promise.all(tipIds.map((id) => tipStatus(query, id))), ['posted', 'posted', 'posted']);
+  assert.deepEqual(await Promise.all(tipIds.map((id) => tipStatus(query, id))), ['posted', 'posted', 'posted', 'posted']);
 
   // Rejecting a fresh post rejects all of its tips.
-  const more = await seedSet(query, 3, 'later');
+  const more = await seedSet(query, 4, 'later');
   await query(`UPDATE field_notes.pool SET status = 'live', last_used_post_seq = NULL`);
   const r2 = await carryOutFieldNotesRun(worker(query, stubEngine(query)).w, await claim(query, more[0]));
   assert.equal(r2.status, 'ok', r2.note);
   assert.equal(await rejectFieldNotesPost(query, r2.postId!, 'lucas'), true);
-  assert.deepEqual(await Promise.all(more.map((id) => tipStatus(query, id))), ['rejected', 'rejected', 'rejected']);
+  assert.deepEqual(await Promise.all(more.map((id) => tipStatus(query, id))), ['rejected', 'rejected', 'rejected', 'rejected']);
 
   // A row made before tip_ids existed (tip_id only) still moves its tip.
   const [solo] = await seedSet(query, 1, 'solo');
@@ -1008,7 +1015,7 @@ test('the 2:00 AM check never queues twice a night: a scheduled run requested to
 test('lead time: a clock run dates its post with its target; the filled check and approval book that date, not today', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const tipIds = await seedSet(query, 3, 'lead');
+  const tipIds = await seedSet(query, 4, 'lead');
   const target = '2026-11-20';
   await requestRun(query, 'scheduled', 0.5, { nyDate: target, seedTipId: tipIds[0] });
   const claimed = (await claimRun(query, NOW))!;
@@ -1022,7 +1029,7 @@ test('lead time: a clock run dates its post with its target; the filled check an
   assert.equal(run.ny_date.slice(0, 10), target);
   assert.deepEqual([...(await fieldNotesFilledDates(query, ['2026-11-19', target]))], [target], 'one post per Field Notes day');
   // A person's Generate (no target) is dated today, as before.
-  const manual = await seedSet(query, 3, 'manual');
+  const manual = await seedSet(query, 4, 'manual');
   await query(`UPDATE field_notes.pool SET status = 'live', last_used_post_seq = NULL`);
   const r2 = await carryOutFieldNotesRun(worker(query, stubEngine(query)).w, await claim(query, manual[0]));
   assert.equal(r2.status, 'ok', r2.note);
@@ -1116,11 +1123,12 @@ test('seeds obey the post rules: at most two of one want and distinct subjects; 
   const c3 = await add('c3', 'three', 'cheaper'); // a third cheaper: waits
   const dupe = await add('dupe', 'one', 'faster'); // the same subject as c1: waits
   const b = await add('b', 'four', 'better');
+  const n = await add('n', 'five', 'newly_possible');
   const engine = stubEngine(query);
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, c1));
   assert.equal(r.status, 'ok', r.note);
   const [post] = await posts(query);
-  assert.deepEqual(post!.tip_ids, [c1, c2, b]);
+  assert.deepEqual(post!.tip_ids, [c1, c2, b, n]);
   assert.deepEqual(await Promise.all([c3, dupe].map((id) => tipStatus(query, id))), ['candidate', 'candidate'], 'the overflow seeds wait');
   assert.deepEqual((await runRow(query, r.runId)).record.seedsWaiting, [c3, dupe]);
 });
@@ -1143,11 +1151,11 @@ test('Rule 2: a run scores only candidates it just found that are not stored, ne
   const { query } = await freshDb();
   await addPool(query, 6);
   const leftover = (await saveCandidateTip(query, candidate('https://docs.example.com/leftover', 'Leftover docs')))!;
-  const found = [candidate('https://docs.example.com/n1', 'N1 docs'), candidate('https://docs.example.com/n2', 'N2 docs'), candidate('https://docs.example.com/n3', 'N3 docs')];
+  const found = [candidate('https://docs.example.com/n1', 'N1 docs'), candidate('https://docs.example.com/n2', 'N2 docs'), candidate('https://docs.example.com/n3', 'N3 docs'), candidate('https://docs.example.com/n4', 'N4 docs')];
   const engine = stubEngine(query, { config: { questionsApproved: true }, collect: async () => found });
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query));
   assert.equal(r.status, 'ok', r.note);
-  assert.equal(engine.jevStub.calls, 3, 'the three new tips only');
+  assert.equal(engine.jevStub.calls, 4, 'the four new tips only');
   const left = (await getTip(query, leftover))!;
   assert.deepEqual([left.score, left.leaf], [null, null], 'the earlier candidate is never scored');
   assert.equal(left.status, 'expired', 'unpickable (no score), so the best-30 pool lets it go: a status change only');
@@ -1248,6 +1256,7 @@ test('dedup: a blog post about an already-posted feature, and a link into an alr
     candidate('https://one.example.com/a', 'One', '2026-11-02T00:00:00Z', 'Old docs is not a blocker'),
     candidate('https://two.example.com/a', 'Two', '2026-11-02T00:00:00Z', 'Old docs'),
     candidate('https://three.example.com/a', 'Three', '2026-11-02T00:00:00Z', 'Third thing'),
+    candidate('https://four.example.com/a', 'Four', '2026-11-02T00:00:00Z', 'Fourth thing'),
   ];
   const engine = stubEngine(query, { config: { questionsApproved: true }, collect: async () => found });
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query));
@@ -1256,7 +1265,7 @@ test('dedup: a blog post about an already-posted feature, and a link into an alr
   const urls = (await query<{ id: string; source_url: string }>(`SELECT id::text AS id, source_url FROM field_notes.tips`)).rows;
   const onPost = post!.tip_ids.map((id) => urls.find((t) => t.id === id)!.source_url).sort();
   // 'Old docs' as a stored label (subject = source label) never blocks a title; a real posted subject does.
-  assert.deepEqual(onPost, ['https://one.example.com/a', 'https://three.example.com/a', 'https://two.example.com/a']);
+  assert.deepEqual(onPost, ['https://four.example.com/a', 'https://one.example.com/a', 'https://three.example.com/a', 'https://two.example.com/a']);
   assert.ok(urls.some((t) => t.source_url === 'https://github.com/acme/widget/blob/main/docs/usage.md'), 'the GitHub link is stored canonical (owner/repo lowercased)');
 });
 
@@ -1282,13 +1291,15 @@ test('dedup: one post never takes two candidates with the same title or the same
   assert.equal(onPost.filter((u) => u.includes('github.com/acme/tool')).length, 1, `one acme/tool: ${onPost.join(', ')}`);
 });
 
-test('a found tip the Writer skipped is rejected and never selected again; its subject-mates are drafted under their headline', async () => {
+test('a found tip the Writer skipped is rejected and never selected again; with no tip left to refill, the post waits', async () => {
   const { query } = await freshDb();
   await addPool(query, 7);
   const found = ['a', 'b', 'c', 'd'].map((k) => candidate(`https://${k}.example.com/x`, k.toUpperCase(), '2026-11-02T00:00:00Z', `Thing ${k}`));
   const engine = stubEngine(query, { config: { questionsApproved: true }, collect: async () => found, claudeStub: stubClaude({ supported: 3 }) });
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query));
-  assert.equal(r.status, 'ok', r.note);
+  assert.equal(r.status, 'skipped', r.note);
+  assert.match((await runRow(query, r.runId)).stop_reason ?? '', /^insufficient_source:/);
+  assert.equal((await posts(query)).length, 0);
   const rows = (await query<{ id: string; status: string; reject_reason: string | null }>(`SELECT id::text AS id, status, reject_reason FROM field_notes.tips`)).rows;
   const skippedTip = rows.find((t) => t.status === 'rejected')!;
   assert.match(skippedTip.reject_reason ?? '', /^writer-skipped: /);
@@ -1309,10 +1320,10 @@ test('expiry: an old technique tip stays (evergreen); other old candidates expir
 // ── publish and schedule ───────────────────────────────────────────────────
 
 
-test('Paused (the default): nothing is queued, claimed, booked or sent to Instagram; only Live queues (D16)', async () => {
+test('Paused (the default): nothing is queued, claimed, booked or sent to Instagram; Approval queues an approved post (D1)', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const engine = stubEngine(query);
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
   const postId = r.postId!;
@@ -1331,23 +1342,45 @@ test('Paused (the default): nothing is queued, claimed, booked or sent to Instag
   assert.equal((await query(`SELECT 1 FROM social_hub.approvals WHERE decision = 'approved'`)).rows.length, 1, 'the person approved; that is all that happened');
   assert.equal((await query<{ approved_by: string }>(`SELECT approved_by FROM field_notes.posts`)).rows[0]!.approved_by, 'tommy');
   for (const id of tipIds) assert.equal(await tipStatus(query, id), 'approved');
-  // Live with Generate off is a mismatch (reads as paused), and Approval never posts: still nothing queued.
+  // Live with Generate off is a mismatch (reads as paused): still nothing queued.
   await setSetting(query, 'publishing_live', true);
   assert.equal((await queueFieldNotesPublish(query, postId, 'approve')).queued, false, 'mismatch');
+  assert.equal(await claimAndPublishFieldNotes(deps), null, 'the mismatch claims nothing');
+  // Approval posts what a person approved (D1): the approved post queues an attempt (still no Meta call: only the
+  // worker's claim reaches it).
   await setSetting(query, 'auto_run', true);
   await setSetting(query, 'publishing_live', false);
-  assert.equal((await queueFieldNotesPublish(query, postId, 'approve')).queued, false, 'Approval');
-  assert.equal(await claimAndPublishFieldNotes(deps), null, 'Approval claims nothing');
-  // Live: a post in review queues an attempt (still no Meta call: only the worker's claim reaches it).
-  await setSetting(query, 'publishing_live', true);
   const q3 = await queueFieldNotesPublish(query, postId, 'approve');
-  assert.equal(q3.queued, true);
+  assert.equal(q3.queued, true, 'Approval');
+  assert.equal((await query(`SELECT 1 FROM social_hub.publish_attempts`)).rows.length, 1);
+});
+
+test('Approval: a due slot nobody approved is cancelled at release, never posted, and the post rolls to the next open slot (D1, 2026-12-11)', async () => {
+  const { query } = await freshDb();
+  await addPool(query, 6);
+  const tipIds = await seedSet(query, 4);
+  const r = await carryOutFieldNotesRun(worker(query, stubEngine(query)).w, await claim(query, tipIds[0]));
+  const postId = r.postId!;
+  await setSetting(query, 'auto_run', true);
+  await setSetting(query, 'publishing_live', false);
+  const itemId = (await fieldNotesItemId(query as never, postId))!;
+  const now = new Date();
+  await bookSlot(query as never, { vertical: 'field_notes', itemId, nyDate: calendarDateKey(now, SOCIAL_TIMEZONE), slot: 'afternoon', publishAt: new Date(now.getTime() - 60_000), source: 'auto' });
+  assert.equal(await releaseDueFieldNotes(query as never, { requireApproval: true }), 0);
+  const rows = (await query<{ status: string; error: string | null; publish_at: string }>(
+    `SELECT status, error, publish_at FROM social_hub.schedule WHERE content_item_id = $1 ORDER BY created_at`, [itemId],
+  )).rows;
+  assert.deepEqual([rows[0]!.status, rows[0]!.error], ['cancelled', FIELD_NOTES_NOT_APPROVED_NOTE]);
+  assert.equal((await query(`SELECT 1 FROM social_hub.publish_attempts`)).rows.length, 0, 'never posted');
+  const rolled = rows.filter((x) => x.status === 'scheduled');
+  assert.equal(rolled.length, 1, 'the post took the next open slot');
+  assert.ok(new Date(rolled[0]!.publish_at).getTime() > now.getTime(), 'a later slot');
 });
 
 test('the stored slides are the layout, mapped to types.ts Slide, and the draft maps to render inputs', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const engine = stubEngine(query);
   await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
   const [post] = await posts(query);
@@ -1387,7 +1420,7 @@ test('render problems: the interim cap check is dropped, fonts missing is fatal,
 test('a slide the source gives no exact usage for still posts: its how-to-try line links the tip\'s source', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const claudeStub = stubClaude({
     draft: (ids) => ({ slides: ids.map((tipId, i) => ({ tipId, ...CANNED_SLIDES[i]!, ...(i === 1 ? { tryIt: '' } : {}) })), skipped: [] }),
   });
@@ -1408,7 +1441,7 @@ test('a slide the source gives no exact usage for still posts: its how-to-try li
 test('no live call: the injected clients were the only transports and the engine builds none of its own', async () => {
   const { query } = await freshDb();
   await addPool(query, 6);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const engine = stubEngine(query);
   await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
   assert.equal(engine.claudeStub.calls.length, 2, 'one Writer call for all the tips, one Editor call');
@@ -1417,7 +1450,7 @@ test('no live call: the injected clients were the only transports and the engine
   assert.ok((await query<{ master_path: string }>(`SELECT master_path FROM media_library.photos`)).rows.every((r) => r.master_path.startsWith('field-notes/test/')));
   assert.equal(masterPathOf(1), 'field-notes/test/master-1.jpg');
   // A run engine called directly (no worker) stores one post and finishes nothing itself.
-  const next = await seedSet(query, 3, 'direct');
+  const next = await seedSet(query, 4, 'direct');
   await query(`UPDATE field_notes.pool SET status = 'live', last_used_post_seq = NULL`);
   const direct = await runFieldNotes(engine, { runId: await (async () => { await requestRun(query, 'manual', 0.5); return (await claimRun(query, NOW))!.id; })(), kind: 'build', seedTipId: next[0]!, capUsd: 0.5, settings: { photoRestPosts: 8, maxPendingDrafts: 5, tipExpiryDays: 30, darkenCap: 0.45 } });
   assert.equal(direct.ok, true);
@@ -1441,11 +1474,11 @@ test('score_version: a tip scored by an older question set (or with no version) 
   const before = await snapshot();
   assert.deepEqual(await listSelectableTips(query), [], 'neither is listed as selectable');
 
-  const found = ['a', 'b', 'c'].map((k) => candidate(`https://${k}.example.com/new`, k.toUpperCase(), '2026-11-02T00:00:00Z', `New thing ${k}`));
+  const found = ['a', 'b', 'c', 'd'].map((k) => candidate(`https://${k}.example.com/new`, k.toUpperCase(), '2026-11-02T00:00:00Z', `New thing ${k}`));
   const engine = stubEngine(query, { config: { questionsApproved: true }, collect: async () => found });
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query));
   assert.equal(r.status, 'ok', r.note);
-  assert.equal(engine.jevStub.calls, 3, 'only the new finds are scored; the old rows are never re-scored');
+  assert.equal(engine.jevStub.calls, 4, 'only the new finds are scored; the old rows are never re-scored');
   const [post] = await posts(query);
   assert.ok(post!.tip_ids.every((id) => !old.includes(id)), 'no old-version tip on the post');
   // The best-30 pool (tip-pool.ts) expires them (selection can never pick them): status and reason only, nothing re-scored or rewritten.
@@ -1457,7 +1490,7 @@ test('score_version: a tip scored by an older question set (or with no version) 
   assert.deepEqual(afterRows.map((x) => x.rest), strip(before).map((x) => x.rest), 'the old rows are not re-scored or rewritten');
   assert.ok(afterRows.every((x) => x.status === 'expired' && x.reject_reason === POOL_TRIM_REASON), 'they leave the pool by status only');
   const saved = (await query<{ score_version: string | null }>(`SELECT score_version FROM field_notes.tips WHERE id <> ALL($1::uuid[])`, [old])).rows;
-  assert.equal(saved.length, 3);
+  assert.equal(saved.length, 4);
   assert.ok(saved.every((t) => t.score_version === FIELD_NOTES_SCORE.version), 'each new tip records the version that scored it');
 });
 
@@ -1520,7 +1553,7 @@ test('refill: when the Writer skips tips and too few are left, one round swaps i
   assert.equal(r.status, 'ok', r.note);
   assert.equal(writerCalls, 2, 'one refill round, never more');
   const [post] = await posts(query);
-  assert.ok(post!.tip_ids.length >= 3);
+  assert.equal(post!.tip_ids.length, 4, 'the refill makes a full post of four');
   const row = await runRow(query, r.runId);
   assert.equal(row.record.write.refilled, true);
   assert.equal(row.record.write.skippedTips.length, 2);
@@ -1529,10 +1562,44 @@ test('refill: when the Writer skips tips and too few are left, one round swaps i
   assert.ok(post!.tip_ids.every((id) => !first.tipIds[0]!.slice(2).includes(id)), 'no skipped tip on the post');
 });
 
+test('refill: a slide the fact check drops is replaced by the next stored tip in one more round; the post is a full four', async () => {
+  const { FIELD_NOTES_SCORE } = await import('@/lib/field-notes/sources/questions');
+  const { query } = await freshDb();
+  await addPool(query, 6);
+  const leaves = ['coding_agent_feature', 'llm_app_feature', 'technique', 'skill', 'coding_agent_feature'];
+  const wants = ['faster', 'better', 'newly_possible', 'cheaper', 'better'];
+  for (const [i, leaf] of leaves.entries()) {
+    await query(
+      `INSERT INTO field_notes.tips (source_kind, source_url, source_label, subject, use_with_result, untrusted_content, status, score, leaf, want, score_version)
+       VALUES ('docs', $1, $2, $2, 'u', $3, 'candidate', $4, $5, $6, $7)`,
+      [`https://d${i}.example.com/x`, `Thing ${i}`, `Thing ${i} does a distinct job number ${i}. ${CANNED_SLIDES.map((x) => `${x.name} ${x.tryIt} ${x.headline} ${x.body}`).join(' ')}`, 0.9 - i * 0.05, leaf, wants[i], FIELD_NOTES_SCORE.version],
+    );
+  }
+  let checks = 0;
+  const claims = (request: string) => {
+    checks += 1;
+    const ok = supportedClaimsFor(request);
+    return checks === 1 ? [...ok, { claim: 'it works on every thread', tipId: 'tip-2', kind: 'limit', supported: false, evidence: 'the source does not say every thread' }] : ok;
+  };
+  const engine = stubEngine(query, { config: { questionsApproved: true }, claudeStub: stubClaude({ claims }), factCheck: 'model' });
+  const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query));
+  assert.equal(r.status, 'ok', r.note);
+  assert.equal(engine.claudeStub.tipIds.length, 2, 'one refill round');
+  const [post] = await posts(query);
+  assert.equal(post!.tip_ids.length, 4);
+  assert.deepEqual(post!.slides.map((s) => s.kind), ['cover', 'tip', 'tip', 'tip', 'tip', 'follow']);
+  const row = await runRow(query, r.runId);
+  assert.equal(row.record.write.refilled, true);
+  const dropped = row.record.write.dropped.map((d: { tipId: string }) => d.tipId) as string[];
+  assert.equal(dropped.length, 1);
+  assert.ok(!post!.tip_ids.includes(dropped[0]!), 'the dropped tip is never on the post');
+  assert.equal(await tipStatus(query, dropped[0]!), 'rejected');
+});
+
 test('the Writer sees short tip labels, never the stored uuids; the post maps them back to the real tips', async () => {
   const { query } = await freshDb();
   await addPool(query, 7);
-  const tipIds = await seedSet(query, 3);
+  const tipIds = await seedSet(query, 4);
   const engine = stubEngine(query);
   const r = await carryOutFieldNotesRun(worker(query, engine).w, await claim(query, tipIds[0]));
   assert.equal(r.status, 'ok', r.note);

@@ -67,7 +67,7 @@ test('template booking: the calendar slot and its feed mode', async () => {
   assert.equal(slot.source, 'user');
 });
 
-test('scheduleApprovedDrama books approved reels only while live; releaseDue: reject wins, approval gate, else queue', async () => {
+test('scheduleApprovedDrama books approved reels only while live; releaseDue in Approval: reject wins, approval gate, else queue', async () => {
   const db = await dramaHubDb();
   // Made for today: the worker books an approved reel only on its own day still ahead (slot ring R1, 2026-11-29).
   const approved = await finishedJob(db, { nightDate: '2026-11-09' });
@@ -85,6 +85,8 @@ test('scheduleApprovedDrama books approved reels only while live; releaseDue: re
   await setDramaVerdict(db, rejected.jobId, 'rejected', 'lucas');
   await db.query(`UPDATE social_hub.schedule SET publish_at = now() - interval '1 minute' WHERE status = 'scheduled'`);
 
+  // Approval (Generate on, Live off) posts too, but only what a person approved (D1).
+  await setDrama(db, 'publishing_live', false);
   assert.equal(await dramaReleaseDue(db), 1);
   assert.equal((await slotsOf(db, approved.jobId))[0].status, 'publishing');
   assert.match((await slotsOf(db, unreviewed.jobId))[0].error ?? '', /Nobody approved/);
@@ -93,18 +95,22 @@ test('scheduleApprovedDrama books approved reels only while live; releaseDue: re
   assert.deepEqual(rows.map((r) => r.trigger), ['auto']);
 });
 
-test('releaseDue with a stored require_approval false still cancels an unreviewed reel: approval is always required (D16)', async () => {
+test('releaseDue in Live releases an unreviewed reel with no approval (D1), whatever require_approval stores; a rejected reel never posts', async () => {
   const db = await dramaHubDb();
   await setDrama(db, 'auto', true);
   await setDrama(db, 'publishing_live', true);
-  await setDrama(db, 'require_approval', false);
+  await setDrama(db, 'require_approval', true);
   const { jobId } = await finishedJob(db);
+  const rejected = await finishedJob(db);
   assert.equal((await scheduleDramaJob(db, jobId, 'auto', MONDAY)).scheduled, true);
-  await db.query(`UPDATE social_hub.schedule SET publish_at = now() - interval '1 minute'`);
-  assert.equal(await dramaReleaseDue(db), 0);
-  assert.match((await slotsOf(db, jobId))[0].error ?? '', /Nobody approved/);
-  const { rows } = await db.query(`SELECT 1 FROM social_hub.publish_attempts WHERE vertical = 'reel_ai_drama'`);
-  assert.equal(rows.length, 0, 'never queued');
+  assert.equal((await scheduleDramaJob(db, rejected.jobId, 'auto', MONDAY)).scheduled, true);
+  await setDramaVerdict(db, rejected.jobId, 'rejected', 'lucas');
+  await db.query(`UPDATE social_hub.schedule SET publish_at = now() - interval '1 minute' WHERE status = 'scheduled'`);
+  assert.equal(await dramaReleaseDue(db), 1);
+  assert.equal((await slotsOf(db, jobId))[0].status, 'publishing');
+  assert.match((await slotsOf(db, rejected.jobId))[0].error ?? '', /rejected/);
+  const { rows } = await db.query<{ trigger: string }>(`SELECT trigger FROM social_hub.publish_attempts WHERE vertical = 'reel_ai_drama'`);
+  assert.deepEqual(rows.map((r) => r.trigger), ['auto'], 'only the unreviewed reel is queued');
 });
 
 test('runDramaNight: off, a request per quota under the caps, once a day; made 2 days ahead (Bald-Eagle D4, D8)', async () => {

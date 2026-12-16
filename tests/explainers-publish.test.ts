@@ -235,7 +235,7 @@ const explainerSlots = async (db: Queryable) =>
   (await db.query<{ d: string; slot: string; source: string; status: string }>(`SELECT ny_date::text AS d, slot, source, status FROM social_hub.schedule WHERE vertical = 'explainers'`)).rows;
 const FINISHED_3AM = new Date('2026-10-08T07:10:00Z'); // 3:10 AM New York
 
-test('B2: a render the 2 AM run finished takes today’s next open window, unapproved, and is never queued', async () => {
+test('B2: a render the 2 AM run finished takes today’s next open window, unapproved; in Live it is released at its slot with no approval (D1)', async () => {
   const { db } = await scratchExplainersDb();
   await liveOn(db);
   const jobId = await renderedJob(db, { verdict: null, trigger: 'auto' });
@@ -243,10 +243,37 @@ test('B2: a render the 2 AM run finished takes today’s next open window, unapp
   assert.equal(out?.scheduled, true);
   assert.deepEqual((await explainerSlots(db)).map((s) => [s.d, s.slot, s.source, s.status]), [['2026-10-08', 'afternoon', 'auto', 'scheduled']]);
   assert.equal(Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n), 0, 'booking only');
-  // Nobody approves it before its time: cancelled, never posted (B3).
+  // Live needs no approval: at its time the unreviewed render is queued to post.
+  await db.query(`UPDATE social_hub.schedule SET publish_at = now() - interval '1 minute'`);
+  assert.equal(await releaseDueSchedules(db), 1);
+  assert.notEqual((await explainerSlots(db))[0]!.status, 'cancelled');
+  assert.equal(Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n), 1);
+});
+
+test('B2 in Approval: the same unapproved night render is cancelled at its slot, never posted (B3, D1)', async () => {
+  const { db } = await scratchExplainersDb();
+  await db.query(`INSERT INTO explainers.settings (key, value) VALUES ('auto_render', 'true'::jsonb), ('publishing_live', 'false'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  const jobId = await renderedJob(db, { verdict: null, trigger: 'auto' });
+  assert.equal((await bookFinishedRender(db, { id: jobId, trigger: 'auto' }, FINISHED_3AM, () => 0))?.scheduled, true);
   await db.query(`UPDATE social_hub.schedule SET publish_at = now() - interval '1 minute'`);
   assert.equal(await releaseDueSchedules(db), 0);
   assert.equal((await explainerSlots(db))[0]!.status, 'cancelled');
+  assert.equal(Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n), 0);
+});
+
+test('a rejected render never posts in Live or Approval: its due slot is cancelled (D1)', async () => {
+  for (const live of [true, false]) {
+    const { db } = await scratchExplainersDb();
+    await db.query(`INSERT INTO explainers.settings (key, value) VALUES ('auto_render', 'true'::jsonb), ('publishing_live', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(live)]);
+    const jobId = await renderedJob(db, { verdict: null, trigger: 'auto' });
+    assert.equal((await bookFinishedRender(db, { id: jobId, trigger: 'auto' }, FINISHED_3AM, () => 0))?.scheduled, true, String(live));
+    await saveFeedback(db, { jobId, verdict: 'rejected', tags: [] });
+    await db.query(`UPDATE social_hub.schedule SET publish_at = now() - interval '1 minute'`);
+    assert.equal(await releaseDueSchedules(db), 0, String(live));
+    assert.equal((await explainerSlots(db))[0]?.status ?? 'cancelled', 'cancelled', String(live));
+    assert.equal((await publishReadiness(db, jobId)).ok, false, String(live));
+    assert.equal(Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n), 0, String(live));
+  }
 });
 
 test('B2: a person’s render (Regenerate, Make it) is not booked at finish; Approve books it (Review Focus 3)', async () => {
@@ -321,16 +348,18 @@ test('lead time: the daily spend cap counts a cost against its render’s target
   assert.equal(await spendForDay(db, '2026-10-08'), 2.5);
 });
 
-test('B2 in Approval (Generate on, Live off): a night render books its window (contract §4.3); Hard publish is refused and records nothing (Live only)', async () => {
+test('B2 in Approval (Generate on, Live off): a night render books its window (contract §4.3); Hard publish works (D1); Paused refuses it', async () => {
   const { db } = await scratchExplainersDb();
+  const paused = await renderedJob(db, { verdict: null, trigger: 'auto', title: 'paused' });
+  assert.deepEqual(await hardPublishJob(db, paused, 'tommy'), { queued: false, note: EXPLAINERS_NOT_LIVE_NOTE, terminal: false }, 'Paused by default');
+  assert.equal(EXPLAINERS_NOT_LIVE_NOTE, 'Explainers are Paused, so nothing posts to Instagram. Set them to Approval or Live in the Settings tab first.');
+  assert.equal((await db.query(`SELECT 1 FROM social_hub.publish_attempts`)).rows.length, 0, 'Paused: nothing queued');
   await db.query(`INSERT INTO explainers.settings (key, value) VALUES ('auto_render', 'true'::jsonb), ('publishing_live', 'false'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
   const jobId = await renderedJob(db, { verdict: null, trigger: 'auto' });
   const booked = await bookFinishedRender(db, { id: jobId, trigger: 'auto' }, FINISHED_3AM, () => 0);
   assert.equal(booked?.scheduled, true);
   assert.equal((await explainerSlots(db)).length, 1);
-  const refused = await hardPublishJob(db, jobId, 'tommy');
-  assert.deepEqual(refused, { queued: false, note: EXPLAINERS_NOT_LIVE_NOTE, terminal: false });
-  assert.equal((await db.query(`SELECT 1 FROM explainers.feedback WHERE job_id = $1`, [jobId])).rows.length, 0, 'no approval recorded');
-  assert.equal((await db.query(`SELECT 1 FROM social_hub.publish_attempts`)).rows.length, 0, 'nothing queued');
-  assert.equal((await explainerSlots(db)).length, 1, 'its slot stays');
+  const out = await hardPublishJob(db, jobId, 'tommy');
+  assert.equal(out.queued, true, (out as { note?: string }).note);
+  assert.equal((await db.query(`SELECT 1 FROM social_hub.publish_attempts`)).rows.length, 1, 'queued in Approval');
 });

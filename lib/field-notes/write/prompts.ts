@@ -1,8 +1,8 @@
 /**
  * Field Notes Writer, Editor and fact-check prompts, tool schemas and request builders.
  *
- * Shape (PLAN 2026-11-06, "copy shape for the general public"): one tip per slide. One Writer call takes TIP_SLIDES_MIN to
- * TIP_SLIDES_MAX tips and writes, per tip, four fields: headline (the hook: the most striking true thing, which
+ * Shape (PLAN 2026-11-06, "copy shape for the general public"): one tip per slide. One Writer call takes exactly
+ * TIPS_PER_POST tips (2026-12-15: every post is cover + 4 tips + Follow) and writes, per tip, four fields: headline (the hook: the most striking true thing, which
  * may open with the name, an action or the result), body (with the headline, answers what, why, how and where;
  * the name appears once, in headline or body), name (its real name)
  * and tryIt (the exact usage, verbatim from the source, or empty when the source states none). The slide shows
@@ -46,7 +46,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { cachedSystemText, withToolCache } from '@/lib/anthropic-cache';
 import { STAGE_MODELS, type StageModelConfig } from '@/lib/social/pipeline/models';
-import { TIP_SLIDES_MAX, TIP_SLIDES_MIN, WANTS, type Tip, type Want } from '@/lib/field-notes/types';
+import { TIPS_PER_POST, WANTS, type Tip, type Want } from '@/lib/field-notes/types';
 import { PLACEHOLDER_USE } from '@/lib/field-notes/store';
 import { TIP_BODY_TARGET_WORDS, TIP_HEADLINE_TARGET_CHARS, TIP_SLIDE_CAPS, UNTRUSTED_EXCERPT_CAP } from './caps';
 import type { PostDraft } from './types';
@@ -176,7 +176,7 @@ export const WANT_SHAPES: Record<Want | typeof NO_WANT, string> = {
 /** Every `want:` value the payload can carry, in prompt order. */
 const WANT_KEYS: Array<Want | typeof NO_WANT> = [...WANTS, NO_WANT];
 
-export const WRITER_SYSTEM = `You write the text for one Field Notes post: a short carousel of real photos with words on them. Each tip slide tells a viewer about ONE AI tool, skill, repo or technique they can use today. You receive ${TIP_SLIDES_MIN} to ${TIP_SLIDES_MAX} tips in one request and answer through the ${WRITER_TOOL_NAME} tool with one slide per supported tip and the tips you could not support. Code builds the caption. The cover and the closing follow slide are written by code; you write neither.
+export const WRITER_SYSTEM = `You write the text for one Field Notes post: a short carousel of real photos with words on them. Each tip slide tells a viewer about ONE AI tool, skill, repo or technique they can use today. You receive exactly ${TIPS_PER_POST} tips in one request, one for each of the post's ${TIPS_PER_POST} tip slides, and answer through the ${WRITER_TOOL_NAME} tool with one slide per supported tip and the tips you could not support. Code builds the caption. The cover and the closing follow slide are written by code; you write neither.
 
 The reader
 The average person scrolling social media. They do not know what is being recommended, have most likely never heard of it, and do not know developer tools or technical vocabulary. They care about what a thing will do for them far more than what it is. Every slide must make sense to them on one read. They do not know the account that publishes this post: never mention it, its team or its other posts, and never write as if they follow it.
@@ -198,7 +198,7 @@ Describe the thing as its source does and assume no platform, vendor or product 
 No step numbers, margin notes, labels or extra lines. One tip, one slide.
 
 Structure (required)
-Slides follow the order the tips were given. Each tip appears at most once, either as a slide or in "skipped", and every tip must appear in one of them. Write at most ${TIP_SLIDES_MAX} slides. No two slides may share a headline or a body. Lengths:
+Slides follow the order the tips were given. Each tip appears at most once, either as a slide or in "skipped", and every tip must appear in one of them. No two slides may share a headline or a body. Lengths:
 ${capsBlock()}
 
 Variety (required)
@@ -309,7 +309,7 @@ function build(tool: Anthropic.Tool, system: string, model: StageModelConfig, su
   } as Params;
 }
 
-/** One call for all the post's tips (TIP_SLIDES_MIN to TIP_SLIDES_MAX). */
+/** One call for all the post's tips (exactly TIPS_PER_POST). */
 export const buildWriterRequest = (tips: Tip[]): Params =>
   build(writerTool, WRITER_SYSTEM, WRITER_MODEL, `Write the post for these ${tips.length} tips.\n\n${tipsPayload(tips)}`);
 
@@ -317,7 +317,7 @@ export const buildEditorRequest = (draft: PostDraft): Params =>
   build(editorTool, EDITOR_SYSTEM, EDITOR_MODEL, `Cut this post.\n\n${draftPayload(draft)}`);
 
 /** Source text the fact checker sees: every tip's text, each already capped like the Writer's view of it. */
-const FACT_SOURCE_CAP = (UNTRUSTED_EXCERPT_CAP + 2_000) * TIP_SLIDES_MAX;
+const FACT_SOURCE_CAP = (UNTRUSTED_EXCERPT_CAP + 2_000) * TIPS_PER_POST;
 
 /** The fact check request: stable tools and system, then the draft and the delimited source as the suffix. */
 export const buildFactCheckRequest = (o: { draft: PostDraft; sourceText: string }): Params =>

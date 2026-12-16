@@ -84,7 +84,7 @@ test('madeRowState: approval waiting → needs_you, booked → scheduled, posted
 
 test('one word per state, and no word is an error', () => {
   const want: Record<PoolRowState, string> = {
-    idea: 'Idea', making: 'Making', failed: 'Failed, try again', ready: 'Ready', scheduled: 'Scheduled', needs_you: 'Needs you', posted: 'Published',
+    idea: 'Idea', making: 'Making', regenerating: 'Regenerating', failed: 'Failed, try again', ready: 'Ready', scheduled: 'Scheduled', needs_you: 'Needs you', posted: 'Published',
   };
   assert.deepEqual({ ...POOL_STATE_WORDS }, want);
 });

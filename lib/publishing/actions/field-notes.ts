@@ -11,7 +11,7 @@ type Queued = { queued: boolean; note?: string };
 type Place = (q: Query, input: PlacementTarget & Placement & { by?: string }) => Promise<PlacementOutcome>;
 
 const REJECTED_NOTE = 'This post was rejected, so it can’t be approved, published or rebuilt. Generate makes a new one.';
-const PUBLISHING_OFF_NOTE = 'Field Notes isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.';
+const PUBLISHING_OFF_NOTE = 'Field Notes is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.';
 const PUBLISHED_NOTE = 'This post is already published, so it isn’t rebuilt.';
 
 /**

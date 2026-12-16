@@ -67,12 +67,15 @@ export async function archiveIdea(q: MovesQuery, vertical: Vertical, ideaId: str
  * used up, and the ideas compete by score again. A failed run, or auto-render off,
  * must not call this, so a hand move is never undone by a night that did nothing for it.
  * `scope` limits it to a Stories series (idea ids start with `stories:pool:<series>:`).
+ * A made post's own row (postMoveId, `<vertical>:made:<post id>`) is never a night's pick, so its drag stays (its
+ * booking follows it; it still expires with the week, expireOldPlacements).
  */
 export async function finishPlacements(q: MovesQuery, vertical: Vertical, scope?: string, readAt?: Date): Promise<void> {
   // `readAt`: when the worker read its moves. A drag made after that (3:05 AM, during the run) was never seen, so it stays.
   await q(
     `UPDATE social_hub.idea_adjustments SET consumed_at = now()
       WHERE vertical = $1 AND kind = 'place' AND consumed_at IS NULL AND ($2::text IS NULL OR idea_id LIKE $2::text || '%')
+        AND split_part(idea_id, ':', 2) <> 'made'
         AND ($3::timestamptz IS NULL OR created_at <= $3::timestamptz)`,
     [vertical, scope ?? null, readAt?.toISOString() ?? null],
   );

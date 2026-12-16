@@ -1,7 +1,7 @@
 import { TYPE_CONFIG } from '@/lib/content-type/config';
 import { isStoryVertical } from '@/lib/social-hub/story-types';
 import type { TypeHubModel } from '@/lib/content-type/model';
-import { madeRowState, poolFreshness, poolRowState, POOL_STATE_WORDS, storySeriesOf, type PoolRowState } from '@/lib/content-type/pool-rules';
+import { isRegenerating, madeRowState, poolFreshness, poolRowState, POOL_STATE_WORDS, storySeriesOf, type PoolRowState } from '@/lib/content-type/pool-rules';
 import { leadDaysFor } from '@/lib/social-hub/lead';
 import { groupScore } from '@/lib/social-hub/ring';
 import { clockLabel } from '@/lib/social-hub/slots/times';
@@ -12,15 +12,17 @@ import type { IdeaAdjustment } from '@/lib/social-hub/views/moves';
 import { WHOLE_LIST_TYPES } from '@/lib/social-hub/views/pools';
 import { capacityWindows, type PlanWindow } from '@/lib/social-hub/views/plan';
 import { isRejected, postState } from '@/lib/social-hub/views/state';
+import { byPostRowOrder, placeKeys, postMoveId, unpinnedEffective } from '@/lib/social-hub/queue';
 
 /**
  * The pool screen's lists (pool UI contract 2026-11-15 §4; one pool, slotting 2026-11-29 R7): the one Pool list,
  * the next-three-days board and the runway, built on the type page's model (lib/content-type/model.ts) so the queue
  * order is the model's (dayRanking → the slot ring), never re-derived. Pure: the page and the tests draw the same rows.
  *
- * One list (R7): every idea in ring order, a made one keeping its row with a made mark (`made`), and a made post with
- * no idea in the list (Stories sets, Last Few Days, AI Events, Carousels without a story, Field Notes date posts, or
- * a post whose idea left the queue) as a row of its own, placed by its score.
+ * One list (R7; D9, 2026-12-15): every idea in ring order, a made one keeping its row with a made mark (`made`), and a
+ * made post with no idea in the list (Stories sets, Last Few Days, AI Events, Carousels without a story, Field Notes
+ * date posts, Wild Card posts, or a post whose idea left the queue) as a row of its own, placed by its score or where a
+ * person dragged it (its move id is postMoveId). Up next is the first three cards of the list, made or not.
  *
  * The model alone has no calendar slots and only the posts the type page shows. Pass the dataset's pieces in
  * `source` (posts, dayQuotas, adjustments) for the full picture; without them the board uses the default plan
@@ -32,6 +34,11 @@ export type PoolSource = {
   posts?: readonly HubPost[] | null;
   dayQuotas?: DayQuotas | null;
   adjustments?: readonly IdeaAdjustment[] | null;
+  /**
+   * The list as the person sees it while a drop is on its way (row keys, poolRowKey): those rows take the places they
+   * hold in it, so Up next and the board follow the drop before the server answers.
+   */
+  seen?: readonly string[] | null;
 };
 
 export const MADE_WINDOW_DAYS = 30;
@@ -87,13 +94,18 @@ export type PoolIdeaRow = {
   upNext: boolean;
   /** Up next only: the slot it fills on the board, or null when no open slot in the next 21 days takes it. */
   slot: PoolSlotRef | null;
+  /** Its drag key on the score scale (a drag's key, else its score), null when pinned: a drop's key is worked out between these. */
+  effective: number | null;
   /** The meta line's pieces, in order: slot label · when it gets made (Up next) or when the made post goes out, source, "added N d ago". */
   meta: string[];
   /** Its made post (newest eligible), or null: nothing made, or the post was rejected, aged out of the 30 days or went stale. */
   made: PoolMade | null;
 };
 
-/** A made post with no idea row in the pool (R7): its own row, opened into the post panel, with no idea moves. */
+/**
+ * A made post with no idea row in the pool (R7): its own row, opened into the post panel. It has no Pin, Archive or Make
+ * it; a drag moves it like an idea (D2/D7, its move id is postMoveId) and its booking follows the list.
+ */
 export type PoolPostRow = {
   idea: null;
   post: HubPost;
@@ -106,14 +118,20 @@ export type PoolPostRow = {
   number: string | null;
   /** when · "made today" / "made N d ago" · "archives in N d". */
   meta: string[];
-  upNext: false;
-  slot: null;
+  /** In the first three cards of the list (D9). */
+  upNext: boolean;
+  /** Up next only: the slot its booking holds, or (evergreen, not booked yet) the next open slot it takes. */
+  slot: PoolSlotRef | null;
+  /** A person dragged it to where it sits. */
+  placed: boolean;
+  /** Its drag key, else its score (null: unscored). */
+  effective: number | null;
 };
 
 export type PoolRow = PoolIdeaRow | PoolPostRow;
 
-/** A row's key in the list: the idea id, or `post:<id>` for a post row. */
-export const poolRowKey = (row: PoolRow): string => (row.idea ? row.idea.id : `post:${row.post.id}`);
+/** A row's key in the list and in the moves: the idea id, or the post's move id (postMoveId) for a post row. */
+export const poolRowKey = (row: PoolRow): string => (row.idea ? row.idea.id : postMoveId(row.post.vertical, row.post.id));
 
 export type PoolMadeRow = {
   post: HubPost;
@@ -223,8 +241,10 @@ const markOf = (m: PoolMadeRow): PoolMade => ({ postId: m.post.id, state: m.stat
 type BaseIdea = Omit<PoolIdeaRow, 'upNext' | 'slot' | 'meta' | 'position' | 'number'> & {
   /** Made and done (ready, booked, posting or posted): it fills no slot, and Make it opens its post. */
   done: boolean;
+  /** The made post behind a done row. */
+  madePost: HubPost | null;
 };
-type BasePost = { post: HubPost; made: PoolMadeRow; score: number | null };
+type BasePost = { post: HubPost; made: PoolMadeRow; score: number | null; effective: number | null; placed: boolean };
 
 /**
  * The Pool list before slots are attached: open, unarchived ideas in the model's queue order, each with its made
@@ -243,6 +263,10 @@ function listBase(model: TypeHubModel, now: Date, source?: PoolSource): { ideas:
     .filter((b) => !(b.card && b.idea.id === b.card.post.id))
     .filter((b) => !archived.has(b.idea.id) && b.idea.hold !== 'excluded' && b.idea.state !== 'retired' && b.idea.state !== 'skipped');
   const known = [...model.bench.map((b) => b.idea), ...(model.madeIdeas ?? [])];
+  // Drag keys (D7): the ideas' effective scores and the post rows' own keys, read the way the server works a drop out.
+  const moves = (source?.adjustments ?? []).filter((a) => a.vertical === vertical);
+  const effective = unpinnedEffective(bench.map((b) => b.idea), moves);
+  const keys = placeKeys(moves);
 
   const mark = new Map<string, { made: PoolMadeRow; done: boolean }>();
   const posts: BasePost[] = [];
@@ -253,7 +277,9 @@ function listBase(model: TypeHubModel, now: Date, source?: PoolSource): { ideas:
       // An archived idea takes its made post with it (pool standard, 2026-10-21).
       if ([...archived].some((id) => ownsIdeaId(id, m.post))) continue;
       const mine = wholeList ? [] : known.filter((i) => marks(vertical, i, m.post));
-      posts.push({ post: m.post, made: m, score: groupScore(mine.map((i) => i.score)) });
+      const score = groupScore(mine.map((i) => i.score));
+      const key = keys.get(postMoveId(m.post.vertical, m.post.id));
+      posts.push({ post: m.post, made: m, score, effective: key ?? score, placed: key != null });
       continue;
     }
     if (NO_MARK.has(m.post.status)) continue;
@@ -273,7 +299,7 @@ function listBase(model: TypeHubModel, now: Date, source?: PoolSource): { ideas:
       const m = mark.get(b.idea.id) ?? null;
       const done = m?.done === true;
       // A made idea reads as its post: Ready, Needs you, Scheduled, Published.
-      if (done) state = m!.made.state;
+      if (done) state = isRegenerating(m!.made.post, b.idea.run) ? 'regenerating' : m!.made.state;
       const added = nyDateOf(b.idea.createdAt);
       return {
         idea: b.idea,
@@ -286,6 +312,8 @@ function listBase(model: TypeHubModel, now: Date, source?: PoolSource): { ideas:
         addedDaysAgo: added ? Math.max(0, daysBetween(added, today)) : null,
         made: m ? markOf(m.made) : null,
         done,
+        madePost: m?.made.post ?? null,
+        effective: b.pinned ? null : effective.get(b.idea.id) ?? b.idea.score ?? null,
       };
     })
     // An idea made earlier whose post has left the pool (rejected, past 30 days, stale) is not waiting either.
@@ -293,26 +321,24 @@ function listBase(model: TypeHubModel, now: Date, source?: PoolSource): { ideas:
   return { ideas, posts };
 }
 
-/** An idea row waits to be made (fills an open slot, counts toward the runway): an Idea, Making or Failed row with nothing made. */
-const waitingRow = (r: { state: PoolRowState; done: boolean }) => !r.done && IDEA_STATES.has(r.state);
-
 const isIdea = (r: BaseIdea | BasePost): r is BaseIdea => 'idea' in r;
 
 /**
  * The ring with the post rows placed (R7): ideas keep the queue's order (pins, drags, score, a tie to the made one);
- * a post row goes in by its score, below the pins, ahead of an unmade idea of equal score (made wins a tie). A post
- * row with no score goes after every scored row. Post rows among themselves: score, then newest made.
+ * a post row goes in by its effective score (a person's drag key, else its score), below the pins, ahead of an unmade
+ * idea of equal score (made wins a tie). A post row with neither goes after every scored row. Post rows among
+ * themselves: byPostRowOrder (Wild Card's fill books in the same order).
  */
 function placePosts(ideas: readonly BaseIdea[], posts: readonly BasePost[]): Array<BaseIdea | BasePost> {
-  const sorted = [...posts].sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || (b.post.generatedAt ?? '').localeCompare(a.post.generatedAt ?? '') || a.post.id.localeCompare(b.post.id));
+  const sorted = byPostRowOrder(posts, (p) => ({ id: p.post.id, effective: p.effective, madeAt: p.post.generatedAt }));
   const out: Array<BaseIdea | BasePost> = [...ideas];
   for (const p of sorted) {
     let at = out.length;
-    if (p.score != null) {
+    if (p.effective != null) {
       const i = out.findIndex((r) => {
         if (!isIdea(r) || r.pinned) return false;
-        const s = r.idea.score;
-        return s == null || !Number.isFinite(s) || s < p.score! || (s === p.score && !r.done);
+        const s = r.effective;
+        return s == null || !Number.isFinite(s) || s < p.effective! || (s === p.effective && !r.done && !p.placed);
       });
       if (i >= 0) at = i;
     }
@@ -362,12 +388,30 @@ function seat(posts: readonly HubPost[], windows: readonly PlanWindow[], date: s
   return seated;
 }
 
+/** A list row as the board's fill takes it, in list order (D9: made or not, every card has its place). */
+type FillEntry = {
+  /** poolRowKey of its row. */
+  key: string;
+  idea: HubIdea | null;
+  /** The row's made post (a done idea's, or a post row's); null: an idea that waits to be made. */
+  post: HubPost | null;
+  state: PoolRowState;
+  position: number;
+  /** Stories: the series it is for (its idea's group, or its post's series). */
+  group: string | null;
+};
+
+/** A made post not booked yet that still takes a slot when its turn comes (evergreen). */
+const TAKES_SLOT: ReadonlySet<PoolRowState> = new Set(['ready', 'scheduled', 'needs_you']);
+
 /**
- * The board from `from` through `through`, filled from today forward: each slot holds its made post; otherwise
- * the next waiting idea in the Pool order takes the earliest open slot still ahead (Stories: the next idea of the slot's
- * series). Days before today show their posts only. The Up next labels come from this same fill.
+ * The board from `from` through `through`, filled from today forward: each slot holds its made post; otherwise the next
+ * card in the Pool order that still needs a slot takes the earliest open slot still ahead (Stories: the next card of the
+ * slot's series). A card needs a slot when it is an idea waiting to be made, or (evergreen) a made post not booked yet.
+ * Days before today show their posts only. The Up next labels come from this same fill: a made card's is the slot its
+ * booking holds or the one it takes, an unmade one's when it gets made.
  */
-function fillBoard(model: TypeHubModel, now: Date, rows: ReadonlyArray<{ idea: HubIdea; state: PoolRowState; position: number }>, from: string, through: string, source?: PoolSource): Fill {
+function fillBoard(model: TypeHubModel, now: Date, entries: readonly FillEntry[], from: string, through: string, source?: PoolSource): Fill {
   const vertical = model.vertical;
   const today = model.today;
   // A made post not booked yet has no nyDate of its own; it sits on the day the model put it (today's quota, its target day).
@@ -377,15 +421,24 @@ function fillBoard(model: TypeHubModel, now: Date, rows: ReadonlyArray<{ idea: H
     .map((p) => (p.nyDate || !dayOf.has(p.id) ? p : { ...p, nyDate: dayOf.get(p.id)! }))
     .filter((p) => p.nyDate && ON_BOARD.has(p.status) && !isRejected(p));
   const quotas = source?.dayQuotas ?? null;
+  // Last Few Days and AI Events build each post from the whole list: no one card takes an open slot.
   const fills = !WHOLE_LIST_TYPES.has(vertical);
-  const queue = fills ? rows : [];
+  const evergreen = poolFreshness(vertical) === 'evergreen';
   const used = new Set<string>();
   const slotOf = new Map<string, PoolSlotRef>();
   const days: BoardDay[] = [];
   const start = from < today ? from : today;
-  // An idea whose made post is already on the board does not take a second slot.
   const onBoard = posts.filter((p) => p.nyDate! >= today);
-  for (const r of queue) if (onBoard.some((p) => ideaOwns(r.idea, p))) used.add(r.idea.id);
+  const seatedIds = new Set(onBoard.map((p) => p.id));
+  const byPost = new Map<string, FillEntry>();
+  for (const e of entries) {
+    // A made card whose post is on the board shows that seat; an idea whose made post is there takes no second slot.
+    if (e.post) {
+      if (seatedIds.has(e.post.id)) { used.add(e.key); if (!byPost.has(e.post.id)) byPost.set(e.post.id, e); }
+    } else if (e.idea && onBoard.some((p) => ideaOwns(e.idea!, p))) used.add(e.key);
+  }
+  const needsSlot = (e: FillEntry) => fills && !used.has(e.key) && (e.post == null ? IDEA_STATES.has(e.state) : evergreen && TAKES_SLOT.has(e.state));
+  const ofSeries = (e: FillEntry, series: string) => (e.idea ? (e.idea.group ?? null) === series : e.group == null || e.group === series);
   for (let date = start; date <= through; date = addDays(date, 1)) {
     const mine = posts.filter((p) => p.nyDate === date);
     const windows = dayWindows(vertical, date, today, mine.length, quotas);
@@ -397,15 +450,23 @@ function fillBoard(model: TypeHubModel, now: Date, rows: ReadonlyArray<{ idea: H
       const post = seated.get(w.id) ?? null;
       if (post) {
         const state = madeRowState(post, now);
+        const holder = date >= today ? byPost.get(post.id) : undefined;
+        if (holder && !slotOf.has(holder.key)) slotOf.set(holder.key, { date, slotId: w.id, label: base.label, makes: 'made' });
         return { ...base, past, kind: 'post', post, idea: null, state, stateWord: POOL_STATE_WORDS[state], makes: null, position: null };
       }
       const next = date >= today && !past
-        ? queue.find((r) => !used.has(r.idea.id) && (!isStoryVertical(vertical) || (r.idea.group ?? null) === w.label))
+        ? entries.find((e) => needsSlot(e) && (!isStoryVertical(vertical) || ofSeries(e, w.label)))
         : undefined;
       if (!next) return { ...base, past, kind: 'open', post: null, idea: null, state: null, stateWord: null, makes: null, position: null };
-      used.add(next.idea.id);
-      const makes = next.state === 'making' ? 'making now' : makesText(vertical, date, today, next.idea.group);
-      slotOf.set(next.idea.id, { date, slotId: w.id, label: base.label, makes });
+      used.add(next.key);
+      if (next.post) {
+        // A made post not booked yet: it takes this slot when it is booked (the list order is the booking order, D7).
+        const state = madeRowState(next.post, now);
+        slotOf.set(next.key, { date, slotId: w.id, label: base.label, makes: 'made' });
+        return { ...base, past, kind: 'post', post: next.post, idea: null, state, stateWord: POOL_STATE_WORDS[state], makes: null, position: next.position };
+      }
+      const makes = next.state === 'making' ? 'making now' : makesText(vertical, date, today, next.idea!.group);
+      slotOf.set(next.key, { date, slotId: w.id, label: base.label, makes });
       return { ...base, past, kind: 'idea', post: null, idea: next.idea, state: next.state, stateWord: POOL_STATE_WORDS[next.state], makes, position: next.position };
     });
     if (date >= from) days.push({ date, weekday: weekdayName(date), dayLabel: dayLabelOf(date), isToday: date === today, slots });
@@ -420,39 +481,63 @@ const numberOf = (vertical: Vertical, idea: HubIdea, groupPosition: number): str
   return null;
 };
 
-/** The list in its order with each row's place: the board's queue is its waiting idea rows, places kept. */
+const baseKey = (r: BaseIdea | BasePost): string => (isIdea(r) ? r.idea.id : postMoveId(r.post.vertical, r.post.id));
+
+/** `list` with the rows named in `seen` in the places those rows hold, in `seen`'s order (a drop on its way). */
+function followSeen<T>(list: readonly T[], keyOf: (r: T) => string, seen: readonly string[]): T[] {
+  const byKey = new Map(list.map((r) => [keyOf(r), r]));
+  const queue = seen.flatMap((k) => (byKey.has(k) ? [byKey.get(k)!] : []));
+  const inSeen = new Set(queue.map(keyOf));
+  let k = 0;
+  return list.map((r) => (inSeen.has(keyOf(r)) ? queue[k++] ?? r : r));
+}
+
+/** The list in its order with each row's place, and the board fill's entries (every row, in the same order). */
 function ordered(model: TypeHubModel, now: Date, source?: PoolSource) {
   const { ideas, posts } = listBase(model, now, source);
-  const list = placePosts(ideas, posts).map((r, i) => ({ r, position: i + 1 }));
-  const queue = list.flatMap(({ r, position }) => (isIdea(r) && waitingRow(r) ? [{ ...r, position }] : []));
-  return { list, queue };
+  const placed = placePosts(ideas, posts);
+  const list = (source?.seen?.length ? followSeen(placed, baseKey, source.seen) : placed).map((r, i) => ({ r, position: i + 1 }));
+  const entries: FillEntry[] = list.map(({ r, position }) => (isIdea(r)
+    ? { key: r.idea.id, idea: r.idea, post: r.done ? r.madePost : null, state: r.state, position, group: r.idea.group ?? null }
+    : { key: baseKey(r), idea: null, post: r.post, state: r.made.state, position, group: r.post.idea?.label ?? null }));
+  return { list, entries };
 }
 
 /**
- * The Pool list (R7): every open idea (not archived) in the model's queue order, a made one with its made mark,
- * and the made posts with no idea row, placed by score. The first three ideas waiting to be made are Up next, each
- * with the slot it fills on the board and when it gets made. A made idea's meta line says when its post goes out.
+ * Up next (D9, Tommy 2026-12-15 "Yes, all types"): the first three cards of the list, pins first, made or not. A card
+ * already posted is past its turn, so it is skipped.
+ */
+function upNextKeys(entries: readonly FillEntry[]): Set<string> {
+  return new Set(entries.filter((e) => e.state !== 'posted').slice(0, UP_NEXT).map((e) => e.key));
+}
+
+/**
+ * The Pool list (R7, D9): every open idea (not archived) in the model's queue order, a made one with its made mark, and
+ * the made posts with no idea row, placed by score or where a person dragged them. The first three cards are Up next,
+ * each with the slot it fills on the board: an unmade one says when it gets made, a made one's meta says when it goes out.
  */
 export function poolRows(model: TypeHubModel, now: Date, source?: PoolSource): PoolRow[] {
-  const { list, queue } = ordered(model, now, source);
+  const { list, entries } = ordered(model, now, source);
   const grouped = isStoryVertical(model.vertical) || model.vertical === 'ai_events';
   const inGroup = new Map<string, number>();
   const through = addDays(model.today, HORIZON_DAYS);
-  const { slotOf } = queue.length ? fillBoard(model, now, queue, model.today, through, source) : { slotOf: new Map<string, PoolSlotRef>() };
-  const up = new Set(queue.slice(0, UP_NEXT).map((r) => r.idea.id));
+  const { slotOf } = entries.length ? fillBoard(model, now, entries, model.today, through, source) : { slotOf: new Map<string, PoolSlotRef>() };
+  const up = upNextKeys(entries);
   return list.map(({ r, position }): PoolRow => {
     if (!isIdea(r)) {
+      const key = baseKey(r);
       const order = TYPE_CONFIG[model.vertical].pool.order;
       const number = order === 'score' && r.score != null && Number.isFinite(r.score) ? r.score.toFixed(2) : null;
-      return { idea: null, post: r.post, made: markOf(r.made), position, score: r.score, number, meta: r.made.meta, upNext: false, slot: null };
+      const upNext = up.has(key);
+      return { idea: null, post: r.post, made: markOf(r.made), position, score: r.score, number, meta: r.made.meta, upNext, slot: upNext ? slotOf.get(key) ?? null : null, placed: r.placed, effective: r.effective };
     }
-    const { done: _done, ...row } = r;
+    const { done: _done, madePost: _madePost, ...row } = r;
     const g = grouped ? r.idea.group ?? '' : '';
     inGroup.set(g, (inGroup.get(g) ?? 0) + 1);
     const upNext = up.has(r.idea.id);
     const slot = upNext ? slotOf.get(r.idea.id) ?? null : null;
     const meta = [
-      ...(slot ? [`${slot.label} · ${slot.makes}`] : r.done && r.made?.when ? [r.made.when] : []),
+      ...(r.done && r.made?.when ? [r.made.when] : slot ? [`${slot.label} · ${slot.makes}`] : []),
       r.source,
       ...(r.addedDaysAgo != null ? [r.addedDaysAgo === 0 ? 'added today' : `added ${r.addedDaysAgo} d ago`] : []),
     ];
@@ -539,7 +624,7 @@ export function poolMade(model: TypeHubModel, now: Date, source?: PoolSource): P
 export function poolBoard(model: TypeHubModel, startDay: string, days = 3, source?: PoolSource & { now?: Date }): BoardDay[] {
   const now = source?.now ?? nyDayStart(model.today);
   const through = addDays(startDay, Math.max(1, days) - 1);
-  return fillBoard(model, now, ordered(model, now, source).queue, startDay, through, source).days;
+  return fillBoard(model, now, ordered(model, now, source).entries, startDay, through, source).days;
 }
 
 /** Whole days of posts the pool covers: open ideas over slots a day. No slots: 0. */

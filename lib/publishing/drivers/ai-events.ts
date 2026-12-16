@@ -6,7 +6,7 @@ import { readAiEventsSettings } from '@/lib/ai-events/settings';
 import { createCarouselInsightsClient, pollCarouselInsights } from '@/lib/social/overnight/insights';
 import type { CarouselMetaClient } from '@/lib/social/overnight/meta';
 import type { Query } from '@/lib/social/store/pg';
-import { postsToInstagram, stateOf } from '@/lib/content-type/state';
+import { postsToInstagram, requiresApproval, stateOf } from '@/lib/content-type/state';
 
 import type { PublishDriver } from './types';
 
@@ -30,13 +30,16 @@ export function aiEventsDriver(deps: {
   const driver: PublishDriver = {
     vertical: AI_EVENTS_SPINE_VERTICAL,
     refusesAtRelease: 'cancel',
-    // Live only when the state is Live (D16): Generate (auto_run) and publishing_live both on.
+    // Posts in Approval and Live (D16): Generate (auto_run) on; publishing_live says which.
     live: async () => {
       const s = await settings();
       return s !== null && postsToInstagram(stateOf(s.autoRun, s.publishingLive).state);
     },
-    // Every post needs a person's approval (D16): require_approval is never read as false.
-    requireApproval: async () => true,
+    // Approval needs a person's approval; Live does not (requiresApproval). Unreadable settings: approval needed.
+    requireApproval: async () => {
+      const s = await settings();
+      return s === null || requiresApproval(stateOf(s.autoRun, s.publishingLive).state);
+    },
     failStale: () => failStaleAiEventsAttempts(deps.query),
     releaseDue: async () => releaseDueAiEvents(deps.query, { requireApproval: await driver.requireApproval() }),
     carry: (id) =>

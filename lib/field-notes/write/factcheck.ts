@@ -20,7 +20,7 @@
 import { callTool, type FieldNotesClient } from './client';
 import { numeralFactCheck } from './gates';
 import { buildFactCheckRequest, CAPTION_CLAIM_ID, FACT_CHECK_TOOL_NAME } from './prompts';
-import { TIP_SLIDES_MIN } from '@/lib/field-notes/types';
+import { TIPS_PER_POST } from '@/lib/field-notes/types';
 import type { FactChecker, FactCheckResult, PostDraft } from './types';
 
 type Claim = { claim: string; tipId: string; kind: string; supported: boolean; evidence: string };
@@ -78,7 +78,7 @@ export function modelFactCheck(client: FieldNotesClient): FactChecker {
     if (cheap.ok) return modelCheck(client, draft, sourceText);
     // The free check failed: nothing is paid unless enough clean slides (and a clean caption) could still make a post.
     const clean = draft.slides.filter((s) => !(cheap.bySlide[s.tipId]?.length));
-    if (cheap.caption.length || clean.length < TIP_SLIDES_MIN) return cheap;
+    if (cheap.caption.length || clean.length < TIPS_PER_POST) return cheap;
     const m = await modelCheck(client, { ...draft, slides: clean }, sourceText);
     if (m.unavailable) return m;
     const bySlide: Record<string, string[]> = { ...cheap.bySlide };

@@ -116,8 +116,9 @@ export type PoolPhoto = {
 // ── Post ────────────────────────────────────────────────────────────────────
 
 /**
- * Post shape (Tommy and Lucas, 2026-11-05): slide 1 is a `cover` (a photo of our faces, code-written text),
- * then 3-6 `tip` slides (ONE tip per slide), then `follow`. The old hook/steps/why_catch kinds are retired.
+ * Post shape (Tommy and Lucas, 2026-11-05; count fixed 2026-12-15): slide 1 is a `cover` (a photo of our faces,
+ * code-written text), then exactly TIPS_PER_POST `tip` slides (ONE tip per slide), then `follow`: 6 slides. The old
+ * hook/steps/why_catch kinds are retired.
  */
 export const SLIDE_KINDS = ['cover', 'tip', 'follow'] as const;
 export type SlideKind = (typeof SLIDE_KINDS)[number];
@@ -166,7 +167,7 @@ export type Post = {
   slug: string;
   nyDate: string;
   status: PostStatus;
-  /** One `cover`, 3-6 `tip` slides, one `follow` (5-8 total). */
+  /** One `cover`, TIPS_PER_POST `tip` slides, one `follow` (6 total). */
   slides: Slide[];
   photoIds: string[];
   caption: string;
@@ -179,10 +180,18 @@ export type Post = {
   approvedBy: string | null;
 };
 
-/** Tip slides per post, 3 to 6 (the cover and Follow are extra). */
-export const TIP_SLIDES_MIN = 3;
-/** Raised from 4 (Tommy, 2026-11-08: "I want more tips per post"). */
-export const TIP_SLIDES_MAX = 6;
+/**
+ * Tip slides on every post, exactly (the cover and Follow are extra: 6 slides). Tommy, 2026-12-15: "There should
+ * definitely be enough tips for 4 tips a post ... We should just hold it to 4, not 3." With fewer usable tips the post
+ * waits; it never goes out shorter or longer.
+ */
+export const TIPS_PER_POST = 4;
+/** Every slide of a post: cover + TIPS_PER_POST tip slides + Follow. */
+export const POST_SLIDES = TIPS_PER_POST + 2;
+/** @deprecated The tip count is fixed: use TIPS_PER_POST. Kept so older readers (the revisions kit) still compile. */
+export const TIP_SLIDES_MIN = TIPS_PER_POST;
+/** @deprecated The tip count is fixed: use TIPS_PER_POST. Kept so older readers (the revisions kit) still compile. */
+export const TIP_SLIDES_MAX = TIPS_PER_POST;
 export const FOLLOW_HANDLE = '@heliosgroup.ai';
 
 // ── Settings (rows of field_notes.settings) ─────────────────────────────────

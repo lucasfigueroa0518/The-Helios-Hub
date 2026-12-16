@@ -617,14 +617,14 @@ test('explainers Approve while Paused approves and books nothing; it stays in th
   assert.deepEqual(await explainerSlots(pg), []);
 });
 
-test('explainers Approve in Approval books today’s next open window (contract §4.3) and says nothing posts until Live', async () => {
+test('explainers Approve in Approval books today’s next open window (contract §4.3) and says it posts then (D1)', async () => {
   const { pg } = await spineDb();
   await pg.query(`INSERT INTO explainers.settings (key, value) VALUES ('auto_render', 'true'::jsonb), ('publishing_live', 'false'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
   const e = await explainer(pg);
   const out = await explainerLayer(pg).approve!({ jobId: e.job }, 'tommy', {});
-  assert.deepEqual(out, { ok: true, note: 'Approved. It holds its slot Thu Oct 8, 1:00 PM, but nothing posts until Explainers are Live (the Settings tab).' });
+  assert.deepEqual(out, { ok: true, note: 'Approved. It posts Thu Oct 8, 1:00 PM.' });
   assert.deepEqual((await explainerSlots(pg)).map((s) => [s.ny_date, s.slot, s.source]), [['2026-10-08', 'afternoon', 'auto']]);
-  assert.equal((await pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n, 0, 'nothing is queued in Approval');
+  assert.equal((await pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM social_hub.publish_attempts`)).rows[0]!.n, 0, 'booked, not queued before its slot');
 });
 
 test('explainers Approve on a render that already has a slot keeps that slot', async () => {

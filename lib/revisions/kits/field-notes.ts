@@ -18,9 +18,9 @@ import type { FitProblem } from '@/lib/field-notes/render/problems';
 import { fitProblemStrings } from '@/lib/field-notes/render/problems';
 import { modelFactCheck } from '@/lib/field-notes/write/factcheck';
 import { numeralFactCheck, tipsSourceText } from '@/lib/field-notes/write/gates';
-import { pickReplacement } from '@/lib/field-notes/photos/pool';
+import { MAX_FACE_PHOTOS, pickReplacement } from '@/lib/field-notes/photos/pool';
 import { pickCoverHeadline } from '@/lib/field-notes/write/caps';
-import { LEAF_SLIDE_LABEL, TIP_SLIDES_MAX, TIP_SLIDES_MIN, type Block, type BlockRole, type PoolPhoto, type Tip } from '@/lib/field-notes/types';
+import { LEAF_SLIDE_LABEL, TIPS_PER_POST, type Block, type BlockRole, type PoolPhoto, type Tip } from '@/lib/field-notes/types';
 import type { ActionTarget } from '@/lib/publishing/actions/types';
 import type { Query } from '@/lib/social/store/pg';
 
@@ -103,9 +103,9 @@ export type FieldNotesKitDeps = {
 };
 
 const GUIDE = {
-  steps: `A Field Notes post is a carousel of our own real photos with plain text on them: a cover, three to six tip slides (one tip each) and a follow slide. Tips come from a scored pool (a person's seeded links first, then found sources) and each is about one AI tool, skill, repo or technique. One Writer call writes each tip slide's headline (the value the reader gets), body (what it is in plain words, naming it once), name (its real name) and tryIt (the exact usage as the source states it). An Editor only cuts, and a fact gate checks every number and command against the tip's source. The cover headline and the cover and follow hand lines are written by code. Photos come from the team's photo pool: the cover takes a people photo with a detected face, tip slides spread the photo kinds, and a used photo rests for several posts. The planner sets one left-aligned block centred on the photo (the cover's moves off the faces), darkens the photo gently behind it until white text reads (up to a cap), and may reframe the photo (zoom up to 1.15 and shift) when the centre is too busy. The caption is built by code: a numbered how-to-try line per tip from its name and tryIt (or its source link), the Helios line and four fixed hashtags; a hand-edited caption is locked and kept when slides change. Slides are drawn at 1080x1350 in a headless browser and stored as JPEGs.`,
+  steps: `A Field Notes post is a carousel of our own real photos with plain text on them: a cover, four tip slides (one tip each) and a follow slide: six slides. Tips come from a scored pool (a person's seeded links first, then found sources) and each is about one AI tool, skill, repo or technique. One Writer call writes each tip slide's headline (the value the reader gets), body (what it is in plain words, naming it once), name (its real name) and tryIt (the exact usage as the source states it). An Editor only cuts, and a fact gate checks every number and command against the tip's source. The cover headline and the cover and follow hand lines are written by code. Photos come from the team's photo pool: the cover takes a people photo with a detected face, a post uses at most two people photos (the cover's included), tip slides spread the photo kinds, and a used photo rests for several posts. The planner sets one left-aligned block centred on the photo (the cover's moves off the faces), darkens the photo gently behind it until white text reads (up to a cap), and may reframe the photo (zoom up to 1.15 and shift) when the centre is too busy. The caption is built by code: a numbered how-to-try line per tip from its name and tryIt (or its source link), the Helios line and four fixed hashtags; a hand-edited caption is locked and kept when slides change. Slides are drawn at 1080x1350 in a headless browser and stored as JPEGs.`,
   design: `Field Notes design system (Helios): the photo is the background and the text does the work. White text with a faint shadow over a gently darkened real photo; headlines in Pragmatica Extended bold with tight tracking, body in Roboto; the hand lines (the category over a tip headline, "field notes" on the cover, the follow line) are thin pen strokes. One text block per slide, left-aligned, centred, generous margins (80px), never over a face. No marks, arrows, underlines, boxes, emoji or exclamation marks; no filters or AI-made imagery; real photos only. Off-black is #171717, never pure black; orange #FF5E1A and green #138510 are the only accents and are used sparingly.`,
-  rules: `House rules (an edit may set them aside on this post; the review screen notes it): the cover photo shows our faces (a people photo), white text only, the darkening stays under the cap, three to six tip slides, one tip per slide, a photo appears once per post and rests after use, the four fixed hashtags, no emoji or exclamation marks. Never bends: every number, command, key or flag on a tip slide or in its how-to-try line comes from that tip's source; a tip slide's claims come only from its tip.`,
+  rules: `House rules (an edit may set them aside on this post; the review screen notes it): the cover photo shows our faces (a people photo), white text only, the darkening stays under the cap, four tip slides, one tip per slide, at most two people photos per post (the cover's included), a photo appears once per post and rests after use, the four fixed hashtags, no emoji or exclamation marks. Never bends: every number, command, key or flag on a tip slide or in its how-to-try line comes from that tip's source; a tip slide's claims come only from its tip.`,
   fields: `Paths: slides/<id>/<field>, where <id> is the slide's stable id (s1, s2, …; it stays with the slide when slides move). Cover: hand, headline. Tip: label (the hand-drawn category), headline, body, name and try_it (these two make the slide's how-to-try line in the caption). Follow: hand, handle. Every slide: photo (a pool photo id from browse photos), frame_zoom, frame_x, frame_y (the reframe), darken (0 to 1, empty for the planner's choice), text_color (white, off_black), custom_html (a custom design that replaces the template for that slide; the photo is the placeholder {{photo}}; empty removes it). caption/text (editing it locks it), caption/hashtags, caption/locked (false rebuilds it from the slides). find on a slide picks another pool photo (query may name a kind: people, working, scenery, event) or takes a link or attachment; swap_item on a tip slide brings in another tip from the pool and writes its slide.`,
 };
 
@@ -356,7 +356,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
     const { i, slide } = slideAt(next, id);
     const structure = () => slides.map((s) => t(s, 'structure'));
     const done = (summary: string, touched: Touched[], setAside: SetAside[] = []): Change<FnRecipe> => ({ next, summary, touched, setAside });
-    const tipCountAside = (): SetAside[] => [{ rule: `A post has ${TIP_SLIDES_MIN} to ${TIP_SLIDES_MAX} tip slides`, where: 'whole post' }];
+    const tipCountAside = (): SetAside[] => [{ rule: TIP_COUNT_RULE, where: 'whole post' }];
     if (args.op === 'split' || args.op === 'merge') return notForThisType('A Field Notes slide holds one tip; add, remove or move slides, or rewrite one with write.');
     if (args.op === 'add') {
       const kind = (args.kind ?? 'tip').toLowerCase();
@@ -370,7 +370,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
       const added: FnSlideRow = { kind: 'tip', photoId: pick.photoId, blocks: [], revId: freshId(slides.map((s) => s.revId!)), ...(kind === 'custom' ? { customHtml: '<div></div>' } : {}) };
       slides.splice(pos, 0, added);
       objects.splice(pos, 0, '');
-      const over = slides.filter((s) => s.kind === 'tip').length > TIP_SLIDES_MAX;
+      const over = slides.filter((s) => s.kind === 'tip').length > TIPS_PER_POST;
       return done(`Added an empty ${kind} slide ${added.revId} at position ${pos + 1}; fill it with ${kind === 'custom' ? 'design' : 'swap_item or write'}.`, [...structure(), t(added, 'structure')], over ? tipCountAside() : []);
     }
     if (!slide) return notFound(`There is no slide ${id ?? '(none named)'} on this post.`);
@@ -378,7 +378,7 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
       if (slides.length <= 2) return failed('A carousel needs at least 2 slides.');
       slides.splice(i, 1);
       objects.splice(i, 1);
-      const under = slides.filter((s) => s.kind === 'tip').length < TIP_SLIDES_MIN;
+      const under = slides.filter((s) => s.kind === 'tip').length < TIPS_PER_POST;
       return done(`Removed slide ${id}.`, structure(), under ? tipCountAside() : []);
     }
     const moveTo = (to: number) => {
@@ -638,6 +638,9 @@ export function createFieldNotesKit(deps: FieldNotesKitDeps): RevisionKit {
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 /** House rules (soft, D16) and limits that are not facts (hard: slide count, caption length, safe custom design). */
+const TIP_COUNT_RULE = `A post has ${TIPS_PER_POST} tip slides`;
+const FACE_CAP_RULE = `A post uses at most ${MAX_FACE_PHOTOS} people photos (the cover's included)`;
+
 export function fieldNotesTypeProblems(row: FnRow, pool: readonly PoolPhoto[], darkenCap: number): CheckResult {
   const hard: string[] = [];
   const soft: SetAside[] = [];
@@ -647,7 +650,9 @@ export function fieldNotesTypeProblems(row: FnRow, pool: readonly PoolPhoto[], d
   if (row.caption.length > 2200) hard.push(`The caption is ${row.caption.length} characters; Instagram takes at most 2200.`);
   const kindOf = new Map(pool.map((p) => [p.photoId, p.kind]));
   const tipCount = slides.filter((s) => s.kind === 'tip').length;
-  if (tipCount < TIP_SLIDES_MIN || tipCount > TIP_SLIDES_MAX) soft.push({ rule: `A post has ${TIP_SLIDES_MIN} to ${TIP_SLIDES_MAX} tip slides`, where: 'whole post' });
+  if (tipCount !== TIPS_PER_POST) soft.push({ rule: TIP_COUNT_RULE, where: 'whole post' });
+  const faces = slides.filter((s) => s.photoId && !s.photoUrl && kindOf.get(s.photoId) === 'people').length;
+  if (faces > MAX_FACE_PHOTOS) soft.push({ rule: FACE_CAP_RULE, where: 'whole post' });
   if (slides[0] && slides[0].kind !== 'cover') soft.push({ rule: 'The first slide is the cover', where: 'slide 1' });
   const seen = new Set<string>();
   slides.forEach((s, i) => {

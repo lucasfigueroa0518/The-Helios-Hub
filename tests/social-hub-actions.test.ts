@@ -190,12 +190,13 @@ test('hard publish: each type\'s own function with the right arguments', async (
   assert.deepEqual(hardPublishJob.calls, [['explainers-db', V, 'tommy@helios.test']]);
   assert.deepEqual(storyPublishNow.calls, [[U]]);
   assert.equal((await POST(req({ vertical: 'nope', ref: U }))).status, 400);
-  // Not Live (Paused, Approval or a mismatch): refused with 409 and the Settings-tab note; the pipeline is never asked.
+  // Paused (or a mismatch; publishingLive is postsToInstagram, so Approval and Live pass, D1): refused with 409 and the
+  // Settings-tab note; the pipeline is never asked.
   const notLive = spy<[unknown, string, string], { queued: boolean }>({ queued: true });
   const OFF = actionRoute(hardPublish(registry({ hardPublishJob: notLive, publishingLive: async () => false })), on());
   const refused = await OFF(req({ vertical: 'explainers', ref: V }));
   assert.equal(refused.status, 409);
-  assert.match((await refused.json()).note, /Explainers aren’t Live.*Settings tab/);
+  assert.equal((await refused.json()).note, 'Explainers are Paused, so nothing posts to Instagram. Set them to Approval or Live in the Settings tab first.');
   assert.deepEqual(notLive.calls, []);
 });
 

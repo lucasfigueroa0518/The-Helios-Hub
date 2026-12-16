@@ -92,7 +92,7 @@ test('postedCredit: flattens Helios drawing chains, drops Helios illustration, c
   assert.ok(text.endsWith(`${CREDITS_GAP}\nPhoto: AP\nPhoto: Helios`), 'credits are de-duplicated after mapping');
 });
 
-test('queue readiness: finished, not rejected, approved (or force), video in the bucket, a caption; approval is always on (D16)', async () => {
+test('queue readiness: finished, not rejected, approved (or force, or Live), video in the bucket, a caption; approval follows the state (D1)', async () => {
   const db = await dramaHubDb();
   const unapproved = await finishedJob(db);
   const notReady = await dramaQueuePublish(db, unapproved.jobId, 'auto');
@@ -116,11 +116,19 @@ test('queue readiness: finished, not rejected, approved (or force), video in the
   await setDramaVerdict(db, rejected.jobId, 'rejected', 'lucas');
   assert.equal((await dramaQueuePublish(db, rejected.jobId, 'force')).queued, false);
 
-  // A stored require_approval false is never read as false (D16): an unreviewed reel still waits for a person.
+  // A stored require_approval false is never read as false: an unreviewed reel still waits for a person (not Live).
   await setDrama(db, 'require_approval', false);
-  const stillUnapproved = await dramaQueuePublish(db, (await finishedJob(db)).jobId, 'auto');
+  const waiting = await finishedJob(db);
+  const stillUnapproved = await dramaQueuePublish(db, waiting.jobId, 'auto');
   assert.equal(stillUnapproved.queued, false);
   if (!stillUnapproved.queued) assert.match(stillUnapproved.note, /approved/);
+  // Approval (Generate on, Live off): still waits for a person.
+  await setDrama(db, 'auto', true);
+  assert.equal((await dramaQueuePublish(db, waiting.jobId, 'auto')).queued, false, 'Approval');
+  // Live: no approval needed, so the unreviewed reel queues (D1); a rejected one never does.
+  await setDrama(db, 'publishing_live', true);
+  assert.equal((await dramaQueuePublish(db, rejected.jobId, 'auto')).queued, false, 'Live: rejected never posts');
+  assert.equal((await dramaQueuePublish(db, waiting.jobId, 'auto')).queued, true, 'Live: unreviewed posts');
 });
 
 /** The Live state (D16): Generate (auto) and publishing_live both on. */
@@ -129,21 +137,23 @@ const live = async (db: Awaited<ReturnType<typeof dramaHubDb>>) => {
   await setDrama(db, 'publishing_live', true);
 };
 
-test('hard publish refuses unless Live (Paused, mismatch, Approval), and records nothing', async () => {
+test('hard publish refuses while Paused (and the mismatch) and records nothing; Approval queues it (D1)', async () => {
   const db = await dramaHubDb();
   const { jobId } = await finishedJob(db);
   const out = await hardPublishDramaJob(db, jobId, 'lucas');
   assert.equal(out.queued, false);
-  if (!out.queued) assert.match(out.note, /AI Drama Reels aren’t Live.*Settings tab/);
+  if (!out.queued) assert.equal(out.note, 'AI Drama Reels are Paused, so nothing posts to Instagram. Set them to Approval or Live in the Settings tab first, then post it.');
   // Generate off with Live on reads as paused (contract §3): still refused.
   await setDrama(db, 'publishing_live', true);
   assert.equal((await hardPublishDramaJob(db, jobId, 'lucas')).queued, false);
-  // Approval (Generate on, Live off) never posts: still refused.
-  await setDrama(db, 'auto', true);
-  await setDrama(db, 'publishing_live', false);
-  assert.equal((await hardPublishDramaJob(db, jobId, 'lucas')).queued, false);
   const { rows } = await db.query(`SELECT 1 FROM reel_ai_drama.feedback WHERE job_id = $1`, [jobId]);
   assert.equal(rows.length, 0);
+  assert.equal((await db.query(`SELECT 1 FROM social_hub.publish_attempts WHERE vertical = 'reel_ai_drama'`)).rows.length, 0);
+  // Approval (Generate on, Live off) posts too: Hard publish works.
+  await setDrama(db, 'auto', true);
+  await setDrama(db, 'publishing_live', false);
+  assert.equal((await hardPublishDramaJob(db, jobId, 'lucas')).queued, true, 'Approval');
+  assert.equal((await db.query(`SELECT 1 FROM social_hub.publish_attempts WHERE vertical = 'reel_ai_drama'`)).rows.length, 1);
 });
 
 test('carry with a stub Meta client: container, poll, publish, permalink; the slot is marked', async () => {

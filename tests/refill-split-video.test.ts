@@ -74,14 +74,14 @@ async function captureConsole<T>(work: () => Promise<T>): Promise<{ out: T; mess
 
 // ── Pure gates ──────────────────────────────────────────────────────────────
 
-test('gates: refill on its cap in every state; make by makesPosts; book in Approval and Live; post only Live; mismatch reads as paused', () => {
+test('gates: refill on its cap in every state; make by makesPosts; book and post in Approval and Live (D1); mismatch reads as paused', () => {
   const paused = reelsNightGate('scheduled', { autoRun: false, publishingLive: false, refillCap: null });
   assert.deepEqual(paused, { state: 'paused', mismatch: false, makes: false, books: false, posts: false, refillCapUsd: REFILL_CAP_DEFAULT_USD.reels });
   assert.equal(reelsNightGate('scheduled', { autoRun: null, publishingLive: null, refillCap: null }).state, 'paused', 'a missing auto_run is off (D6)');
   assert.deepEqual(
     reelsNightGate('scheduled', { autoRun: true, publishingLive: false, refillCap: '0.4' }),
-    { state: 'approval', mismatch: false, makes: true, books: true, posts: false, refillCapUsd: 0.4 },
-    'Approval books its slots (contract §4.3) but posts nothing',
+    { state: 'approval', mismatch: false, makes: true, books: true, posts: true, refillCapUsd: 0.4 },
+    'Approval books its slots (contract §4.3) and posts what a person approved (D1)',
   );
   const live = reelsNightGate('scheduled', { autoRun: true, publishingLive: true, refillCap: 1 });
   assert.deepEqual([live.books, live.posts], [true, true]);
@@ -93,8 +93,8 @@ test('gates: refill on its cap in every state; make by makesPosts; book in Appro
   assert.deepEqual(explainersGate({ autoRender: false, publishingLive: false, refillCap: null }), { state: 'paused', mismatch: false, makes: false, books: false, posts: false, refillCapUsd: REFILL_CAP_DEFAULT_USD.explainers });
   assert.deepEqual(
     [explainersGate({ autoRender: true, publishingLive: false, refillCap: null }).books, explainersGate({ autoRender: true, publishingLive: false, refillCap: null }).posts],
-    [true, false],
-    'Approval places renders but posts nothing',
+    [true, true],
+    'Approval places renders and posts approved ones (D1)',
   );
   assert.deepEqual(explainersGate({ autoRender: false, publishingLive: false, refillCap: null }, true).makes, true, 'Run the idea cycle now makes while paused');
   assert.equal(explainersGate({ autoRender: true, publishingLive: true, refillCap: 0 }).refillCapUsd, REFILL_CAP_DEFAULT_USD.explainers, 'a non-positive cap reads as the default');
@@ -102,7 +102,7 @@ test('gates: refill on its cap in every state; make by makesPosts; book in Appro
   assert.deepEqual([exMismatch.mismatch, exMismatch.books, exMismatch.posts], [true, false, false]);
 
   assert.deepEqual(dramaGate({ auto: false, publishingLive: false, refillCap: null }), { state: 'paused', mismatch: false, makes: false, books: false, posts: false, refillCapUsd: REFILL_CAP_DEFAULT_USD.reel_ai_drama });
-  assert.deepEqual(dramaGate({ auto: true, publishingLive: false, refillCap: 0.75 }), { state: 'approval', mismatch: false, makes: true, books: true, posts: false, refillCapUsd: 0.75 });
+  assert.deepEqual(dramaGate({ auto: true, publishingLive: false, refillCap: 0.75 }), { state: 'approval', mismatch: false, makes: true, books: true, posts: true, refillCapUsd: 0.75 });
   assert.deepEqual(dramaGate({ auto: true, publishingLive: true, refillCap: 0.75 }), { state: 'live', mismatch: false, makes: true, books: true, posts: true, refillCapUsd: 0.75 });
   const drMismatch = dramaGate({ auto: false, publishingLive: true, refillCap: null });
   assert.deepEqual([drMismatch.state, drMismatch.books, drMismatch.posts], ['paused', false, false]);
@@ -202,7 +202,7 @@ test('Text on Screen refill cap: once reached, no Jev call starts, refill_capped
   assert.doesNotMatch(out.note ?? '', /Scoring failed/, 'the cap is not a scoring failure');
 });
 
-test('Text on Screen books in Approval and Live, posts only when Live: both read Generate and Live together', async () => {
+test('Text on Screen books and posts in Approval and Live (D1): both read Generate and Live together', async () => {
   await reelsDb({ withSlate: false });
   const set = (key: string, value: unknown) => dbQuery(`INSERT INTO reels.settings (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [key, JSON.stringify(value)]);
   const both = async () => [await reelsHoldsSlots(), await reelsLive()];
@@ -213,7 +213,7 @@ test('Text on Screen books in Approval and Live, posts only when Live: both read
   await set('auto_run', true);
   assert.deepEqual(await both(), [true, true], 'Live books and posts');
   await set('publishing_live', false);
-  assert.deepEqual(await both(), [true, false], 'Approval books its slots but posts nothing');
+  assert.deepEqual(await both(), [true, true], 'Approval books its slots and posts approved reels (D1)');
 });
 
 test('Text on Screen (D18): an idea that went back to Made is never re-slotted by scheduleSelectedSlate / scheduleLatestToday', async () => {
@@ -243,7 +243,7 @@ test('Text on Screen (D18): an idea that went back to Made is never re-slotted b
   assert.equal(await unslotted(), false);
 });
 
-test('Text on Screen Approve (hub verb): Paused approves the reel without a slot (D17); Approval and Live book it; Publish now only when Live', async () => {
+test('Text on Screen Approve (hub verb): Paused approves the reel without a slot (D17); Approval and Live book it; Publish now in Approval and Live, refused when Paused (D1)', async () => {
   const calls: string[] = [];
   const verbs = (state: 'paused' | 'approval' | 'live') =>
     reelActions({
@@ -258,7 +258,8 @@ test('Text on Screen Approve (hub verb): Paused approves the reel without a slot
       todaySlate: async () => null,
       findReelLock: async () => null,
       requestFinish: async () => ({ status: 'done', note: '' }),
-      publishingLive: async () => state === 'live',
+      // publishingLive is postsToInstagram(state) in the real deps: Approval and Live post (D1).
+      publishingLive: async () => state !== 'paused',
       holdsSlots: async () => state !== 'paused',
       approveVideo: async (video) => void calls.push(`approve ${video}`),
     });
@@ -273,11 +274,14 @@ test('Text on Screen Approve (hub verb): Paused approves the reel without a slot
     assert.equal((await verbs(state).approve!({ postIdeaId: 'idea-1', videoJobId: 'video-1' }, 'tommy', {})).ok, true, state);
     assert.deepEqual(calls.splice(0), ['book idea-1'], state);
   }
-  const refused = await verbs('approval').publishNow!({ postIdeaId: 'idea-1', videoJobId: 'video-1' }, 'tommy', {});
+  const refused = await verbs('paused').publishNow!({ postIdeaId: 'idea-1', videoJobId: 'video-1' }, 'tommy', {});
   assert.deepEqual([refused.ok, refused.status], [false, 409]);
-  assert.match(refused.note, /isn’t Live.*Settings tab/);
-  assert.equal((await verbs('live').publishNow!({ postIdeaId: 'idea-1', videoJobId: 'video-1' }, 'tommy', {})).ok, true);
-  assert.deepEqual(calls.splice(0), ['force video-1']);
+  assert.equal(refused.note, 'Text on Screen is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.');
+  assert.deepEqual(calls.splice(0), [], 'Paused: nothing forced');
+  for (const state of ['approval', 'live'] as const) {
+    assert.equal((await verbs(state).publishNow!({ postIdeaId: 'idea-1', videoJobId: 'video-1' }, 'tommy', {})).ok, true, state);
+    assert.deepEqual(calls.splice(0), ['force video-1'], state);
+  }
 });
 
 // ── Explainers ──────────────────────────────────────────────────────────────
@@ -380,14 +384,14 @@ test('Explainers refill cap: no topic is scored past it, refill_capped is logged
   assert.ok(ev.names().includes('refill_capped'));
 });
 
-test('Explainers book in Approval and Live, post only when Live; Run the idea cycle now still makes while paused', async () => {
+test('Explainers book and post in Approval and Live (D1); Run the idea cycle now still makes while paused', async () => {
   const db = await explainersDb({ autoRender: false, live: true });
   const both = async () => [await explainersHoldsSlots(db), await explainersLive(db)];
   assert.deepEqual(await both(), [false, false], 'Generate off + Live on: paused, nothing placed or posted');
   await saveSetting(db, 'auto_render', true);
   assert.deepEqual(await both(), [true, true]);
   await db.query(`UPDATE explainers.settings SET value = 'false'::jsonb WHERE key = 'publishing_live'`);
-  assert.deepEqual(await both(), [true, false], 'Approval places renders but posts nothing');
+  assert.deepEqual(await both(), [true, true], 'Approval places renders and posts approved ones (D1)');
 
   const paused = await explainersDb({ autoRender: false });
   await poolTopic(paused, 'A', 90);
@@ -506,7 +510,7 @@ test('AI Drama refill cap: the development session stops starting paid work once
   assert.ok(left >= 2, 'the pitches the cap stopped stay new for the next session');
 });
 
-test('AI Drama books in Approval (posts only when Live); a mismatch books nothing; a reel that went back to Made is not re-slotted (D18)', async () => {
+test('AI Drama books and posts in Approval (D1); a mismatch books nothing; a reel that went back to Made is not re-slotted (D18)', async () => {
   const db = await dramaHubDb();
   // Made for today: scheduleApprovedDrama books only a reel's own day still ahead (slot ring R1, 2026-11-29).
   const back = await finishedJob(db, { nightDate: '2026-11-09' });
@@ -523,10 +527,10 @@ test('AI Drama books in Approval (posts only when Live); a mismatch books nothin
      VALUES ($1, 'reel_ai_drama', '2026-11-08', 'evening', '2026-11-09T01:00:00Z', 'cancelled', 'auto', 'paused')`,
     [itemId],
   );
-  // Approval: Generate on, Live off. The approved reel books its slot (contract §4.3); nothing posts.
+  // Approval: Generate on, Live off. The approved reel books its slot (contract §4.3) and posts at it (D1).
   await setDrama(db, 'auto', true);
   await setDrama(db, 'publishing_live', false);
-  assert.deepEqual([await dramaHoldsSlots(db), await dramaPublishingLive(db)], [true, false]);
+  assert.deepEqual([await dramaHoldsSlots(db), await dramaPublishingLive(db)], [true, true]);
   assert.equal(await scheduleApprovedDrama(db, MONDAY), 1, 'only the fresh reel books, in Approval');
   const scheduledFor = async (jobId: string) =>
     Number((await db.query<{ n: number }>(

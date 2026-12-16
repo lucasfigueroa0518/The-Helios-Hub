@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { typeHubModel } from '@/lib/content-type/model';
-import { makesText, poolBoard, poolIdeas, poolMade, poolRunway, poolSlotsPerDay, poolWaiting, type BoardDay } from '@/lib/content-type/pool-view';
+import { makesText, poolBoard, poolIdeas, poolMade, poolRows, poolRunway, poolSlotsPerDay, poolWaiting, type BoardDay } from '@/lib/content-type/pool-view';
 import type { HubDataset } from '@/lib/social-hub/dataset';
 import type { HubIdea, HubPost, Vertical } from '@/lib/social-hub/types';
 import type { IdeaAdjustment } from '@/lib/social-hub/views/moves';
@@ -108,7 +108,7 @@ test('made and booked ideas keep their row in the pool, with a made mark', () =>
   assert.equal(e1.made?.postId, 'p1');
   assert.equal(e1.state, 'ready');
   assert.equal(poolWaiting(e1), false);
-  assert.equal(e1.upNext, false);
+  assert.equal(e1.upNext, true, 'Up next is the first three cards, made or not (D9)');
 });
 
 test('an idea still marked idea_only is made once its post is booked or needs approval', () => {
@@ -141,16 +141,20 @@ test('board: a made post wins its slot; queued ideas fill the earliest open slot
   assert.deepEqual(board[1]!.slots.map((s) => s.idea?.id), ['e2', 'e3']);
   assert.deepEqual(board[2]!.slots.map((s) => s.idea?.id), ['e4', 'e5']);
 
+  // Up next is the first three cards (D9): the booked post's own row first, holding its slot, then e1 and e2.
+  const all = poolRows(model, now, source);
+  assert.deepEqual(all.slice(0, 3).map((r) => [r.idea?.id ?? (r as { post?: { id: string } }).post?.id, r.upNext, r.slot?.label, r.slot?.makes]), [
+    ['p0', true, 'Today 1:00 PM', 'made'], ['e1', true, 'Today 3:30 PM', 'not made yet'], ['e2', true, 'Mon 1:00 PM', 'not made yet'],
+  ]);
   const rows = poolIdeas(model, now, source);
-  assert.deepEqual(rows.slice(0, 3).map((r) => r.slot?.label), ['Today 3:30 PM', 'Mon 1:00 PM', 'Mon 3:30 PM']);
   assert.equal(rows[0]!.meta[0], 'Today 3:30 PM · not made yet');
-  for (const r of rows.slice(0, 3)) {
+  for (const r of rows.slice(0, 2)) {
     const slot = poolBoard(model, r.slot!.date, 3, { ...source, now })[0]!.slots.find((s) => s.id === r.slot!.slotId)!;
     assert.equal(slot.idea?.id, r.idea.id, `${r.idea.id}: the list and the board agree`);
     assert.equal(slot.makes, r.slot!.makes);
     assert.equal(slot.position, r.position);
   }
-  assert.ok(rows.slice(3).every((r) => r.slot == null && !r.upNext));
+  assert.ok(all.slice(3).every((r) => r.slot == null && !r.upNext));
 });
 
 test('board: when it gets made follows lead days, and paging ahead never moves an idea', () => {

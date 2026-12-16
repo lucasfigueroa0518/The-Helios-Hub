@@ -12,7 +12,7 @@
  * story (`--stories 0`) and is held to pool_refill_cap_usd; it ends with
  * `refill_capped` when the cap stops it. Making posts follows makesPosts(state)
  * and the quota; booking slots follows holdsSlots(state) (Approval and Live) and
- * posting follows postsToInstagram(state) (Live only).
+ * posting follows postsToInstagram(state) (Approval and Live; Live needs no approval, D1).
  * A queued run (3 AM or manual) is carried out by scripts/social_daily.ts in a
  * child process (--run-id), so a Chromium crash or memory spike ends the
  * child, not the worker. After it: each shipped post's slides are rendered to
@@ -55,11 +55,10 @@
  * Chromium): up to 10 photos queued 'pending' at upload, one shared headless browser per batch, no model
  * call (lib/field-notes/photos/faces-worker.ts).
  *
- * Slots are booked in Approval and Live (contract §4.3); nothing is published
- * unless the type's state is Live (stateOf auto_run + publishing_live; Generate
- * off with Live on reads as paused and logs state_mismatch). A slot that passes
- * unposted goes back to Made (publisher sweep, D17). Every post needs a person's approval: require_approval is never
- * read as off (D16). Insights: every 30 minutes while a carousel is fresh, and a 5:30 AM sweep.
+ * Slots are booked in Approval and Live (contract §4.3), and both publish (stateOf auto_run + publishing_live;
+ * Generate off with Live on reads as paused and logs state_mismatch). Approval posts only what a person approved;
+ * Live posts every made post but a rejected one (requiresApproval). A slot that passes unposted goes back to Made
+ * (publisher sweep, D17). Insights: every 30 minutes while a carousel is fresh, and a 5:30 AM sweep.
  * Once social_hub.settings publisher_mode is 'live', releasing, posting and
  * the 30-minute insights reads belong to the single publisher (D40).
  *
@@ -86,6 +85,7 @@ import path from 'node:path';
 
 import type { HubQuery } from '@/lib/social-hub/db';
 import { beginRefill, settleRefill, type RefillGrant } from '@/lib/content-type/refill-total';
+import { requiresApproval } from '@/lib/content-type/state';
 
 function loadEnvFile(envPath: string): void {
   if (!fs.existsSync(envPath)) return;
@@ -819,9 +819,10 @@ async function main(): Promise<void> {
         continue;
       }
 
-      // Posting only while Live (D16), and only approved posts: require_approval is never read as off.
-      if (!(await standDown()) && (await readTypeGate(lfdQuery, 'carousels', log)).posts) {
-        const due = await releaseDueSchedules(query, { requireApproval: true }).catch((error) => {
+      // Posting in Approval and Live (D16): Approval only approved posts, Live all but rejected ones (requiresApproval).
+      const carouselGate = await readTypeGate(lfdQuery, 'carousels', log);
+      if (!(await standDown()) && carouselGate.posts) {
+        const due = await releaseDueSchedules(query, { requireApproval: requiresApproval(carouselGate.state) }).catch((error) => {
           log('schedule_release_failed', { error: errorText(error) });
           return 0;
         });
@@ -839,8 +840,9 @@ async function main(): Promise<void> {
       }
 
       // Last Few Days posts the same way while the single publisher doesn't drive it (D40, D41), only while Live (D16).
-      if ((await readTypeGate(lfdQuery, 'last_few_days', log)).posts && !(await publisherOwnsPublishing(query, 'last_few_days'))) {
-        const due = await releaseDueLfd(query, { requireApproval: true }).catch((error) => {
+      const lfdGate = await readTypeGate(lfdQuery, 'last_few_days', log);
+      if (lfdGate.posts && !(await publisherOwnsPublishing(query, 'last_few_days'))) {
+        const due = await releaseDueLfd(query, { requireApproval: requiresApproval(lfdGate.state) }).catch((error) => {
           log('lfd_schedule_release_failed', { error: errorText(error) });
           return 0;
         });
@@ -858,8 +860,9 @@ async function main(): Promise<void> {
       }
 
       // AI Events posts the same way while the single publisher doesn't drive it; a post republishes the calendar snapshot.
-      if ((await readTypeGate(lfdQuery, 'ai_events', log)).posts && !(await publisherOwnsPublishing(query, AI_EVENTS_SPINE_VERTICAL))) {
-        const due = await releaseDueAiEvents(query, { requireApproval: true }).catch((error) => {
+      const aiEventsGate = await readTypeGate(lfdQuery, 'ai_events', log);
+      if (aiEventsGate.posts && !(await publisherOwnsPublishing(query, AI_EVENTS_SPINE_VERTICAL))) {
+        const due = await releaseDueAiEvents(query, { requireApproval: requiresApproval(aiEventsGate.state) }).catch((error) => {
           log('ai_events_schedule_release_failed', { error: errorText(error) });
           return 0;
         });
@@ -880,8 +883,9 @@ async function main(): Promise<void> {
       }
 
       // Field Notes posts the same way while the single publisher doesn't drive it.
-      if ((await readTypeGate(lfdQuery, 'field_notes', log)).posts && !(await publisherOwnsPublishing(query, FIELD_NOTES_SPINE_VERTICAL))) {
-        const due = await releaseDueFieldNotes(query, { requireApproval: true }).catch((error) => {
+      const fieldNotesGate = await readTypeGate(lfdQuery, 'field_notes', log);
+      if (fieldNotesGate.posts && !(await publisherOwnsPublishing(query, FIELD_NOTES_SPINE_VERTICAL))) {
+        const due = await releaseDueFieldNotes(query, { requireApproval: requiresApproval(fieldNotesGate.state) }).catch((error) => {
           log('field_notes_schedule_release_failed', { error: errorText(error) });
           return 0;
         });

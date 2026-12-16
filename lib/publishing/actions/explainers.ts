@@ -11,7 +11,7 @@ import { need, needPlacement, type ActionFn, type ContentActions } from './types
 type Queued = { queued: boolean; note?: string; status?: number };
 type Place = (q: SpineQuery, input: PlacementTarget & Placement & { by?: string }) => Promise<PlacementOutcome>;
 
-const NOT_LIVE_NOTE = 'Explainers aren’t Live, so nothing posts to Instagram. Set them to Live in the Settings tab first.';
+const NOT_LIVE_NOTE = 'Explainers are Paused, so nothing posts to Instagram. Set them to Approval or Live in the Settings tab first.';
 const APPROVED_PAUSED_NOTE = 'Approved. Explainers are Paused, so it stays in the pool. Place it in a slot once they’re in Approval or Live (the Settings tab).';
 
 const REFUSAL: Record<string, string> = {
@@ -118,7 +118,7 @@ export function explainerActions(deps: {
       const when = formatPlacement(new Date(booked.publishAt));
       return live
         ? { ok: true, note: `Approved. It posts ${when}.` }
-        : { ok: true, note: `Approved. It holds its slot ${when}, but nothing posts until Explainers are Live (the Settings tab).` };
+        : { ok: true, note: `Approved. Explainers are Paused, so nothing posts to Instagram (the Settings tab).` };
     },
     async reject(t, by, input) {
       const review = {

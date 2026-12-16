@@ -167,7 +167,7 @@ test('intake mode with nothing new saves nothing and still selects from stored t
   const engine = stubEngine(query, { config: { questionsApproved: true }, intake: deps });
   const { r, row } = await run(query, engine);
   assert.equal(r.status, 'skipped');
-  assert.match(String(r.note), /at least 3 tips/);
+  assert.match(String(r.note), /a post needs 4 tips/);
   assert.equal(engine.collected.calls, 0);
   assert.equal(row.record.found.added, 0);
 });
@@ -178,28 +178,28 @@ test('stale-fallback takes the legacy path: collect and score as today, the inta
   const { deps, calls } = intakeDeps('stale-fallback', async () => {
     throw new Error('must not be read');
   });
-  const found: TipCandidate[] = ['One', 'Two', 'Three'].map((n) => ({ sourceUrl: `https://docs.example.com/${n}`, sourceKind: 'docs', sourceLabel: n, publishedAt: '2026-11-01T00:00:00Z', item: {} as TipCandidate['item'], untrustedContent: `${n} docs\n\n${BODY}` }));
+  const found: TipCandidate[] = ['One', 'Two', 'Three', 'Four'].map((n) => ({ sourceUrl: `https://docs.example.com/${n}`, sourceKind: 'docs', sourceLabel: n, publishedAt: '2026-11-01T00:00:00Z', item: {} as TipCandidate['item'], untrustedContent: `${n} docs\n\n${BODY}` }));
   const engine = stubEngine(query, { config: { questionsApproved: true }, intake: deps, collect: async () => found });
   const { r, row } = await run(query, engine);
   assert.equal(r.status, 'ok', r.note);
   assert.equal(calls.mode, 1);
   assert.equal(calls.list, 0, 'the intake is not read when stale');
-  assert.equal(engine.jevStub.calls, 3, 'the legacy path scores what it collected');
-  assert.equal(row.record.found.collected, 3);
+  assert.equal(engine.jevStub.calls, 4, 'the legacy path scores what it collected');
+  assert.equal(row.record.found.collected, 4);
   assert.deepEqual(row.record.intake, { mode: 'stale-fallback' });
 });
 
 test('a failed intake read falls back to the legacy path; no intake wiring is the legacy path with no intake record', async () => {
   const { query } = await db();
   await addPool(query, 7);
-  const found = (tag: string): TipCandidate[] => ['One', 'Two', 'Three'].map((n) => ({ sourceUrl: `https://docs.example.com/${tag}-${n}`, sourceKind: 'docs', sourceLabel: n, publishedAt: '2026-11-01T00:00:00Z', item: {} as TipCandidate['item'], untrustedContent: `${tag} ${n} docs\n\n${BODY}` }));
+  const found = (tag: string): TipCandidate[] => ['One', 'Two', 'Three', 'Four'].map((n) => ({ sourceUrl: `https://docs.example.com/${tag}-${n}`, sourceKind: 'docs', sourceLabel: n, publishedAt: '2026-11-01T00:00:00Z', item: {} as TipCandidate['item'], untrustedContent: `${tag} ${n} docs\n\n${BODY}` }));
   const { deps } = intakeDeps('intake', async () => {
     throw new Error('intake down');
   });
   const broken = stubEngine(query, { config: { questionsApproved: true }, intake: deps, collect: async () => found('a') });
   const one = await run(query, broken);
   assert.equal(one.r.status, 'ok', one.r.note);
-  assert.equal(broken.jevStub.calls, 3);
+  assert.equal(broken.jevStub.calls, 4);
   assert.equal(one.row.record.intake.mode, 'intake');
   assert.match(one.row.record.intake.fallback, /intake down/);
 
@@ -208,7 +208,7 @@ test('a failed intake read falls back to the legacy path; no intake wiring is th
   const plain = stubEngine(q2, { config: { questionsApproved: true }, collect: async () => found('b') });
   const two = await run(q2, plain);
   assert.equal(two.r.status, 'ok', two.r.note);
-  assert.equal(plain.jevStub.calls, 3);
+  assert.equal(plain.jevStub.calls, 4);
   assert.equal('intake' in two.row.record, false, 'legacy runs keep the same record shape');
 });
 

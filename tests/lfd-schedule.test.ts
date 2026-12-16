@@ -18,7 +18,7 @@ import {
   scheduleLfdPost,
   unscheduleLfdPost,
 } from '@/lib/lfd/schedule';
-import { approveItem, bookSlot, ensureContentItem } from '@/lib/social-hub/spine';
+import { approveItem, bookSlot, ensureContentItem, rejectItem } from '@/lib/social-hub/spine';
 import type { Query } from '@/lib/social/store/pg';
 
 import { seedLfdPost } from './fixtures/lfd/seed';
@@ -104,7 +104,7 @@ test('Paused (and a Generate off + Live on mismatch): Approve approves without b
   assert.equal(LFD_APPROVED_OFF_NOTE, 'Approved. Last Few Days is Paused, so it stays in the pool. Place it in a slot once it’s in Approval or Live (its Settings tab).');
 });
 
-test('Approval: Approve books its own day’s slot (contract §4.3); it posts only once Live', async () => {
+test('Approval: Approve books its own day’s slot (contract §4.3); approved, it posts at that slot (D1)', async () => {
   const { query, q } = await db({ state: 'approval' });
   const id = await seedLfdPost(query);
   const out = await approveLfdPost(q, id, TUE_330);
@@ -113,8 +113,8 @@ test('Approval: Approve books its own day’s slot (contract §4.3); it posts on
   assert.equal((await q(`SELECT decision FROM social_hub.approvals`)).rows[0].decision, 'approved');
 });
 
-test('not Live (Paused, Approval, mismatch): Hard publish refuses: no approval, no attempt, the slot stays', async () => {
-  for (const state of ['paused', 'approval', 'mismatch'] as const) {
+test('Paused (and the mismatch): Hard publish refuses: no approval, no attempt, the slot stays; Approval queues it (D1)', async () => {
+  for (const state of ['paused', 'mismatch'] as const) {
     const { query, q } = await db({ state });
     const id = await seedLfdPost(query);
     await scheduleLfdPost(q, id, 'auto', TUE_330, '2026-10-13', () => 0);
@@ -124,7 +124,14 @@ test('not Live (Paused, Approval, mismatch): Hard publish refuses: no approval, 
     assert.equal((await q(`SELECT count(*)::int AS n FROM social_hub.approvals`)).rows[0].n, 0, state);
     assert.equal((await q(`SELECT status FROM social_hub.schedule`)).rows[0].status, 'scheduled', state);
   }
-  assert.equal(LFD_PUBLISHING_OFF_NOTE, 'Last Few Days isn’t Live, so nothing posts to Instagram. Set it to Live in its Settings tab first.');
+  assert.equal(LFD_PUBLISHING_OFF_NOTE, 'Last Few Days is Paused, so nothing posts to Instagram. Set it to Approval or Live in its Settings tab first.');
+
+  const { query, q } = await db({ state: 'approval' });
+  const id = await seedLfdPost(query);
+  await scheduleLfdPost(q, id, 'auto', TUE_330, '2026-10-13', () => 0);
+  assert.equal((await hardPublishLfdPost(q, id)).queued, true, 'Approval: Hard publish works');
+  assert.deepEqual((await q(`SELECT trigger FROM social_hub.publish_attempts`)).rows.map((r) => r.trigger), ['force']);
+  assert.deepEqual((await q(`SELECT decision FROM social_hub.approvals`)).rows.map((r) => r.decision), ['approved']);
 });
 
 test('a due LFD slot more than 60 minutes late is cancelled, not released; a fresh one still goes out', async () => {
@@ -159,6 +166,20 @@ test('a due slot: approved goes out, unapproved is cancelled with the reason', a
   assert.equal(cancelled.error, LFD_NOT_APPROVED_NOTE);
 });
 
+
+test('a due slot in Live (requireApproval false): unapproved goes out with no approval; rejected is still cancelled (D1)', async () => {
+  const { query, q } = await db();
+  const a = await seedLfdPost(query, { slug: 'lfd-a' });
+  const b = await seedLfdPost(query, { slug: 'lfd-b' });
+  await scheduleLfdPost(q, a, 'auto', TUE_330, undefined, () => 0);
+  await scheduleLfdPost(q, b, 'auto', TUE_330, undefined, () => 0);
+  await rejectItem(q, (await lfdItemId(q, b))!);
+  await q(`UPDATE social_hub.schedule SET publish_at = now() - interval '1 minute' WHERE status = 'scheduled'`);
+  assert.equal(await releaseDueLfd(q, { requireApproval: false }), 1);
+  const attempt = (await q(`SELECT content_item_id, trigger FROM social_hub.publish_attempts`)).rows;
+  assert.deepEqual(attempt.map((r) => [r.content_item_id, r.trigger]), [[(await lfdItemId(q, a))!, 'auto']]);
+  assert.equal((await q(`SELECT count(*)::int AS n FROM social_hub.publish_attempts WHERE content_item_id = $1`, [(await lfdItemId(q, b))!])).rows[0].n, 0, 'rejected never posts');
+});
 test('reject, unschedule and hard publish use the shared spine helpers', async () => {
   const { query, q } = await db();
   const rejected = await seedLfdPost(query, { slug: 'lfd-r' });

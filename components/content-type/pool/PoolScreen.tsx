@@ -9,7 +9,7 @@ import { clearOldHold } from '@/components/content-type/AiEventsPoolButtons';
 import { GenerateConfirm } from '@/components/content-type/GenerateConfirm';
 import { postQueue } from '@/components/content-type/queue-post';
 import { useRunProgress } from '@/components/content-type/run-progress';
-import { ownRun, panelRun, runForPost, useTicking } from '@/components/content-type/pool/bits';
+import { ownPostRun, ownRun, panelRun, runForPost, useTicking } from '@/components/content-type/pool/bits';
 import { IdeaPanel } from '@/components/content-type/pool/IdeaPanel';
 import { IdeaRow } from '@/components/content-type/pool/IdeaRow';
 import { PostRow } from '@/components/content-type/pool/MadeRow';
@@ -18,10 +18,10 @@ import { BOARD_AHEAD_DAYS, BOARD_BACK_DAYS, type PoolPageData } from '@/componen
 import { PoolTabs, poolTabOf, type PoolTab } from '@/components/content-type/pool/PoolTabs';
 import { PostPanel } from '@/components/content-type/pool/PostPanel';
 import { TYPE_CONFIG } from '@/lib/content-type/config';
-import type { TypeBenchItem, TypeCard, TypeHubModel } from '@/lib/content-type/model';
+import type { TypeCard, TypeHubModel } from '@/lib/content-type/model';
 import { madeRowState, seedPoolFull, type PoolRowState } from '@/lib/content-type/pool-rules';
 import { wildCardNeeds, wildCardRunwayLine } from '@/lib/content-type/wild-card-needs';
-import { poolBoard, poolMade, poolRowKey, poolRows, poolRunway, poolSlotsPerDay, poolWaiting, type PoolIdeaRow, type PoolPostRow, type PoolRow } from '@/lib/content-type/pool-view';
+import { poolBoard, poolMade, poolRowKey, poolRows, poolRunway, poolSlotsPerDay, poolWaiting, type PoolIdeaRow, type PoolRow } from '@/lib/content-type/pool-view';
 import type { DaySpend } from '@/lib/content-type/day-spend';
 import { fetchDaySpend } from '@/lib/content-type/day-spend-client';
 import { hasDaySpend } from '@/lib/content-type/day-spend-types';
@@ -41,8 +41,9 @@ const PoolQueue = dynamic(() => import('@/components/content-type/PoolQueue').th
 /**
  * The pool screen (pool UI contract §5, mock docs/superpowers/specs/mocks/2026-11-15-pool-screen.html): the header
  * line and runway, the next three days, Pool | Settings, the one list with its Up next band (ideas in ring order, a made
- * one with its made mark, a made post with no idea as its own row: one pool, slotting 2026-11-29 R7), and the idea and
- * post panels.
+ * one with its made mark, a made post with no idea as its own row: one pool, slotting 2026-11-29 R7; one kind of card,
+ * D9/D12 2026-12-15: every card is numbered, held to drag and opened by a click, and Up next is the first three), and
+ * the idea and post panels.
  * Every type page draws its pool with it; the type's settings (TYPE_CONFIG[type].pool) are all that differ.
  *
  * Its writes go only through the existing routes: Pin, Unpin, Archive and the drag through the idea queue
@@ -61,16 +62,6 @@ const WHOLE_LIST = new Set(['last_few_days', 'ai_events']);
 type Open = { kind: 'idea'; id: string } | { kind: 'post'; id: string } | null;
 type Toast = { kind: 'archive'; id: string; title: string } | { kind: 'note'; text: string } | null;
 type Ask = { id: string; title: string; reason: 'top' | 'over_cap'; costUsd: number | null } | null;
-
-/** The bench in the order the person sees it while a drop is on its way: `seen` takes the places its rows hold. */
-function applySeen(bench: readonly TypeBenchItem[], seen: readonly string[] | null): TypeBenchItem[] {
-  if (!seen) return [...bench];
-  const byId = new Map(bench.map((b) => [b.idea.id, b]));
-  const queue = seen.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
-  const inSeen = new Set(queue.map((b) => b.idea.id));
-  let k = 0;
-  return bench.map((b) => (inSeen.has(b.idea.id) ? queue[k++] ?? b : b));
-}
 
 export function PoolScreen({ model, data, readOnly = false, make, generate, seed, postExtras, ideaExtras, progress, settings, initialTab = 'pool', fullPostBase, fromPath }: {
   model: TypeHubModel;
@@ -172,26 +163,28 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   const refresh = useCallback(() => void refreshHubPage(router), [router]);
 
   // ── The lists ──
-  const adjusted = useCallback((withSeen: boolean): TypeHubModel => {
+  const viewModel = useMemo((): TypeHubModel => {
     let bench = model.bench.filter((b) => !hidden.has(b.idea.id)).map((b) => (b.idea.id in pinOverride ? { ...b, pinned: pinOverride[b.idea.id] } : b));
     const newPins = bench.filter((b) => pinOverride[b.idea.id] === true);
     if (newPins.length) bench = [...newPins, ...bench.filter((b) => pinOverride[b.idea.id] !== true)];
-    return { ...model, bench: withSeen ? applySeen(bench, seen) : bench };
-  }, [model, hidden, pinOverride, seen]);
-  const serverRows = useMemo(() => poolRows(adjusted(false), now, source ?? undefined), [adjusted, now, source]);
-  const viewModel = useMemo(() => adjusted(true), [adjusted]);
-  const rows = useMemo(() => (seen ? poolRows(viewModel, now, source ?? undefined) : serverRows), [seen, viewModel, now, source, serverRows]);
+    return { ...model, bench };
+  }, [model, hidden, pinOverride]);
+  const serverRows = useMemo(() => poolRows(viewModel, now, source ?? undefined), [viewModel, now, source]);
+  // While a drop is on its way, the cards take the places the person sees (pool-view `seen`): the list, Up next and the board.
+  const seenSource = useMemo(() => (seen ? { ...(source ?? {}), seen } : source ?? undefined), [seen, source]);
+  const rows = useMemo(() => (seen ? poolRows(viewModel, now, seenSource) : serverRows), [seen, viewModel, now, seenSource, serverRows]);
   // The ideas waiting to be made: the runway, the waiting count and the Seed cap count these, not the made rows.
   const waiting = useMemo(() => rows.filter(poolWaiting) as PoolIdeaRow[], [rows]);
   const madeRows = useMemo(() => poolMade(model, now, source ?? undefined), [model, now, source]);
-  const board = useMemo(() => poolBoard(viewModel, startDay, 3, { ...(source ?? {}), now }), [viewModel, startDay, source, now]);
-  // Evergreen: the top of the pool is bound to the next slot from now (lib/content-type/pool-binding.ts).
-  const evergreen = config.freshness === 'evergreen';
-  const nextSlot = useMemo(() => (evergreen ? nextSlotOf(poolBoard(viewModel, model.today, 14, { ...(source ?? {}), now }), now) : null), [evergreen, viewModel, model.today, source, now]);
-  const bind = useMemo(() => (evergreen ? {
+  const board = useMemo(() => poolBoard(viewModel, startDay, 3, { ...(seenSource ?? {}), now }), [viewModel, startDay, seenSource, now]);
+  // Every type (D7/D9): the top of the pool is bound to the next slot from now, and the bookings follow the list
+  // (lib/content-type/pool-binding.ts). Last Few Days and AI Events build each post from the whole list, so no one of
+  // their items asks to be made for the top slot; their posts' own rows still follow.
+  const nextSlot = useMemo(() => nextSlotOf(poolBoard(viewModel, model.today, 14, { ...(source ?? {}), now }), now), [viewModel, model.today, source, now]);
+  const bind = useMemo(() => ({
     nextSlot,
-    judge: (row: { hasContent: boolean }) => judgeTopDrop({ evergreen, landsOnTop: true, hasContent: row.hasContent, next: nextSlot, leadDays: leadDaysFor(vertical), now: new Date() }),
-  } : undefined), [evergreen, nextSlot, vertical]);
+    judge: (row: { hasContent: boolean }) => judgeTopDrop({ bound: !wholeList, landsOnTop: true, hasContent: row.hasContent, next: nextSlot, leadDays: leadDaysFor(vertical), now: new Date() }),
+  }), [wholeList, nextSlot, vertical]);
   const slotsPerDay = useMemo(() => poolSlotsPerDay(model, source ?? undefined), [model, source]);
   const runway = poolRunway(waiting.length, slotsPerDay);
   // Wild Card: approved posts fill its slots, so its line is the stock and its Needs you rule (decision 5).
@@ -206,7 +199,8 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   const stateOf = (row: PoolIdeaRow): PoolRowState => {
     if (making.has(row.idea.id)) return 'making';
     const run = ownRun(row.idea, live);
-    if (run && (run.state === 'queued' || run.state === 'running')) return 'making';
+    // A made card being made again is Regenerating (D6): it stays draggable and pinnable; only Making never drags.
+    if (run && (run.state === 'queued' || run.state === 'running')) return row.made != null && !poolWaiting(row) ? 'regenerating' : 'making';
     return row.state;
   };
   // AI Events: an event pinned with the retired Pin button (ai_events.pool, `idea.hold`) is still honored by the night,
@@ -224,23 +218,20 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
   // A made post's own row has no group (an AI Events week post holds every city), so it shows under every city.
   const inGroup = (r: PoolRow, name: string) => (r.idea ? r.idea.group === name : true);
   const groupTabs = model.groups.map((name) => ({ name, n: rows.filter((r) => r.idea?.group === name).length }));
-  // A made post waiting for your approval (its own row, no idea) sits in the Needs you band at the top, out of the
-  // ordered list: it fills no slot and never moves, so the pins keep the list's head (Tommy, 2026-11-30).
-  const awaiting = (r: PoolRow): r is PoolPostRow => r.idea == null && r.made.state === 'needs_you';
-  const inView = group ? rows.filter((r) => inGroup(r, group)) : rows;
-  const review = inView.filter(awaiting);
-  const shown = inView.filter((r): boolean => !awaiting(r));
-  const shownServer = (group ? serverRows.filter((r) => inGroup(r, group)) : serverRows).filter((r): boolean => !awaiting(r));
+  // One list (D12, Tommy 2026-12-15: "morph it to look like the other content types' idea pools"): a made post waiting
+  // for your approval is a numbered card in the list like any other; its Needs you badge and Review button say so.
+  const shown = group ? rows.filter((r) => inGroup(r, group)) : rows;
+  const shownServer = group ? serverRows.filter((r) => inGroup(r, group)) : serverRows;
 
   // PoolQueue's rows follow the server's order only, so a drop is not reset by its own echo. A made post's own row
-  // rides in the same list, fixed: it is not an idea, so it never moves and no move names it.
+  // rides in the same list and drags like an idea (D2): its id is its move id (postMoveId), never pinned.
   const hasContentOf = (r: PoolIdeaRow) => model.content[r.idea.id] != null || (r.made != null && !poolWaiting(r));
   const queueKey = shownServer.map((r) => (r.idea ? `${r.idea.id}${r.pinned ? '*' : ''}${hasContentOf(r) ? '+' : ''}` : poolRowKey(r))).join();
   useEffect(() => setSeen(null), [queueKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt only when the server's order changes
   const queueRows = useMemo(() => shownServer.map((r) => (r.idea
     ? { id: r.idea.id, pinned: r.pinned, hasContent: hasContentOf(r), title: r.idea.title }
-    : { id: poolRowKey(r), pinned: false, hasContent: true, title: displayName(r.post), fixed: true })), [queueKey]);
+    : { id: poolRowKey(r), pinned: false, hasContent: true, title: displayName(r.post) })), [queueKey]);
   const onOrder = useCallback((ids: string[]) => setSeen((prev) => (prev && prev.join() === ids.join() ? prev : ids)), []);
   const rowById = new Map(rows.map((r) => [poolRowKey(r), r]));
   const upShown = shown.filter((r) => r.upNext);
@@ -468,18 +459,6 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
         <div id="pl-list" role="tabpanel" aria-labelledby="pl-tab-settings">{settings}</div>
       ) : (
         <div className="pl-panel" id="pl-list" role="tabpanel" aria-labelledby={`pl-tab-${tab}`} aria-live="polite">
-          {review.length ? (
-            <>
-              <div className="pl-band pl-band--review">Needs you <span>{review.length === 1 ? 'A made post waits for your approval' : `${review.length} made posts wait for your approval`}</span></div>
-              <ul className="pl-list pl-list--review">
-                {review.map((r) => (
-                  <li key={poolRowKey(r)}>
-                    <PostRow row={r} card={allCards.get(r.post.id) ?? null} flash={flashes[r.post.id]} onOpen={() => openPost(r.post.id)} hidePos />
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
           {shown.length === 0 ? (
             <div className="pl-empty">
               <h3>No {many} waiting{group ? ` in ${group}` : ''}</h3>
@@ -499,7 +478,7 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
                 generate={moves.make ? askWith : undefined}
                 bind={bind}
                 enabled={dragOn}
-                classes={{ list: 'pl-list', zone: 'pl-pinzone', grip: 'pl-grip' }}
+                classes={{ list: 'pl-list', grip: 'pl-grip' }}
                 renderRow={(id, handle) => {
                   const found = rowById.get(id);
                   if (!found) return null;
@@ -508,7 +487,7 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
                     return (
                       <>
                         {later}
-                        <PostRow row={found} card={allCards.get(found.post.id) ?? null} flash={flashes[found.post.id]} onOpen={() => openPost(found.post.id)} />
+                        <PostRow row={found} state={madeRowState(found.post, now, ownPostRun(found.post, model.bench.map((b) => b.idea), live))} card={allCards.get(found.post.id) ?? null} handle={handle} flash={flashes[found.post.id]} onOpen={() => openPost(found.post.id)} />
                       </>
                     );
                   }
@@ -532,7 +511,8 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
                       leaving={leaving === id}
                       laterBand={later}
                       madeCard={made ? allCards.get(made.postId) ?? null : null}
-                      onOpen={() => setOpen({ kind: 'idea', id })}
+                      // A made card opens its post straight away; an idea with nothing made (or being made) opens its details.
+                      onOpen={() => (made && !poolWaiting(row) ? openPost(made.postId) : setOpen({ kind: 'idea', id }))}
                       onOpenPost={() => { if (made) openPost(made.postId); }}
                       onPin={() => void pin(row)}
                       onArchive={() => archive(row)}
@@ -579,7 +559,7 @@ export function PoolScreen({ model, data, readOnly = false, make, generate, seed
           card={shownPost}
           versions={versions}
           onVersion={setVersionId}
-          state={madeRowState(shownPost.post, now)}
+          state={madeRowState(shownPost.post, now, ownPostRun(shownPost.post, model.bench.map((b) => b.idea), live))}
           meta={madeRows.find((m) => m.post.id === shownPost.post.id)?.meta.join(' · ') ?? null}
           idea={ideaOf(shownPost.post)}
           run={runForPost(shownPost.post, model.bench.map((b) => b.idea), live)}

@@ -5,15 +5,16 @@
  * review screen; style never rejects a draft.
  *
  * The fact gate holds per slide (local runs, 2026-11-08: one unsupported claim on one slide threw away every slide):
- * a slide with an unsupported claim is dropped from the draft when the caption is clean and at least TIP_SLIDES_MIN
- * slides are clean; otherwise the whole draft fails, as before. A dropped slide never reaches the post.
+ * a slide with an unsupported claim is dropped from the draft when the caption is clean and at least one slide is
+ * clean; otherwise the whole draft fails, as before. A dropped slide never reaches the post, and a draft left with
+ * fewer than TIPS_PER_POST slides never becomes one: the run refills it with other tips or the post waits.
  */
 import { assembleFieldNotesCaption, withSourceLinks } from '@/lib/field-notes/caption';
 import { longestHeliosLine } from '@/lib/social/captions/helios-line';
 import { CAPTION_CAP, OVERRUN_HARD_RATIO, TIP_SLIDE_CAPS, UNTRUSTED_EXCERPT_CAP } from './caps';
 import { realUseWithResult } from './prompts';
 import type { DroppedSlide, FactChecker, FactCheckResult, GateReport, PostDraft } from './types';
-import { TIP_SLIDES_MIN, type Tip } from '@/lib/field-notes/types';
+import type { Tip } from '@/lib/field-notes/types';
 
 /** One checked field; `tipId` is the slide's tip (absent for the caption). */
 type Field = { where: string; text: string; cap: number; tipId?: string };
@@ -82,8 +83,8 @@ export const numeralFactCheck = async ({ draft, sourceText }: Parameters<FactChe
 
 /**
  * The slides a failed fact check lets the post drop, or null when the whole draft fails: a problem in the caption,
- * a problem not attributed to a slide of this draft, no slide-level problem at all, or fewer than TIP_SLIDES_MIN
- * clean slides left.
+ * a problem not attributed to a slide of this draft, no slide-level problem at all, or no clean slide left. The kept
+ * draft may hold fewer than TIPS_PER_POST slides: the run then refills the post or it waits (it never goes out short).
  */
 export function slidesToDrop(draft: PostDraft, fact: FactCheckResult): { kept: PostDraft; dropped: DroppedSlide[] } | null {
   if (!fact.bySlide || (fact.caption?.length ?? 0) > 0) return null;
@@ -93,7 +94,7 @@ export function slidesToDrop(draft: PostDraft, fact: FactCheckResult): { kept: P
   const dropped = draft.slides.filter((s) => (fact.bySlide![s.tipId]?.length ?? 0) > 0).map((s) => ({ tipId: s.tipId, problems: [...fact.bySlide![s.tipId]!] }));
   const gone = new Set(dropped.map((d) => d.tipId));
   const kept = { ...draft, slides: draft.slides.filter((s) => !gone.has(s.tipId)) };
-  return kept.slides.length >= TIP_SLIDES_MIN ? { kept, dropped } : null;
+  return kept.slides.length > 0 ? { kept, dropped } : null;
 }
 
 const FLUFF = ['game-changer', 'game changer', 'revolutionary', 'unlock', 'supercharge', 'skyrocket', 'next level', 'cutting-edge', 'seamless', 'effortless', 'powerful', 'amazing', 'incredible', 'ultimate', 'secret'];
@@ -102,7 +103,8 @@ export async function runGates(input: PostDraft, tips: Tip[], factCheck: FactChe
   const report: GateReport = { hard: [], notes: [], draft: input, dropped: [] };
 
   // Hard 1: facts trace to the tips (every slide against every tip's text). A failure on some slides only drops
-  // those slides when the caption and at least TIP_SLIDES_MIN slides are clean; anything else fails the draft.
+  // those slides when the caption and at least one slide are clean (the run refills a short post or it waits);
+  // anything else fails the draft.
   const fact = await factCheck({ draft: input, sourceText: tipsSourceText(tips) });
   if (fact.usage) report.factCheckUsage = fact.usage;
   if (fact.unavailable) report.factCheckUnavailable = fact.unavailable;

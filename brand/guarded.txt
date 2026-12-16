@@ -9,11 +9,13 @@ components/content-type/pool/IdeaRow.tsx
 components/content-type/pool/PoolBoard.tsx
 lib/content-type/day-spend.ts
 components/content-type/pool/PostPanel.tsx
+components/content-type/pool/bits.tsx
 components/social-hub/house/ActionBar.tsx
 components/social-hub/house/action-layer.tsx
 components/social-hub/post/PostDrawer.tsx
 components/social-hub/post/PostScreen.tsx
 components/social-hub/post/PostView.tsx
+components/social-hub/post/RegeneratingBar.tsx
 components/social-hub/post/BeforeAfter.tsx
 components/social-hub/post/RevisionBox.tsx
 app/social/(hub)/post-view.css
@@ -173,3 +175,5 @@ app/wild-card/page.tsx
 components/social-hub/DataNotes.tsx
 components/social-hub/DataNotesBadge.tsx
 components/social-hub/content/LineupItem.tsx
+components/content-type/PoolQueue.tsx
+components/content-type/pool/MadeRow.tsx

@@ -1,5 +1,6 @@
+import { isSuperseded, regeneratingRefs, SUPERSEDED_NOTE, SUPERSEDED_SQL, supersededRefs, waitsForRegenerate } from '@/lib/publishing/regenerating';
 import type { Queryable } from '@/lib/explainers/db';
-import { holdsSlots, postsToInstagram, stateOf, type TypeState } from '@/lib/content-type/state';
+import { holdsSlots, postsToInstagram, requiresApproval, stateOf, type TypeState } from '@/lib/content-type/state';
 import { holdApprovedWhilePaused, REJOIN_MAX_UNAPPROVED, UNAPPROVED_MADE_DAYS, unslottedSql } from '@/lib/content-type/unslot';
 import { calendarDateKey, SOCIAL_TIMEZONE } from '@/lib/instagram/clock';
 import { busyFeedTimes, ownFeedTimes } from '@/lib/instagram/feed-spacing';
@@ -64,11 +65,11 @@ export async function holdApprovedRender(db: Queryable, jobId: string, now = new
 }
 
 /**
- * Every post needs a person's approval (settings standard D16): `require_approval` is always true and is never read
- * as false. Kept async with its db argument for its callers.
+ * Whether a render needs a person's approval before its slot: in Approval yes, in Live no (requiresApproval). A
+ * rejected render never posts. The stored require_approval row is not read.
  */
-export async function requireApproval(_db: Queryable): Promise<boolean> {
-  return true;
+export async function requireApproval(db: Queryable): Promise<boolean> {
+  return requiresApproval(await explainersState(db));
 }
 
 /** `posts_per_day` from explainers.settings (SH-48), else the default. */
@@ -269,7 +270,9 @@ SELECT j.id, j.topic_id, f.created_at AS reviewed_at, j.finished_at
    AND NOT EXISTS (SELECT 1 FROM social_hub.schedule s WHERE s.content_item_id = ci.id AND s.status IN ('scheduled', 'publishing', 'published'))
    AND NOT EXISTS (SELECT 1 FROM social_hub.publish_attempts p WHERE p.content_item_id = ci.id AND p.status IN ('requested', 'creating', 'processing', 'publishing', 'published'))
    -- Back in Made (D17, D18): a render unslotted by a person's hold is never re-slotted here; an evergreen pass rejoins (S6).
-   AND NOT ${unslottedSql('ci.id', { rejoin: true })}`;
+   AND NOT ${unslottedSql('ci.id', { rejoin: true })}
+   -- A render a newer one replaced is never booked again (review M3).
+   AND NOT ${SUPERSEDED_SQL.explainers!('j.id::text')}`;
 }
 
 /**
@@ -367,10 +370,19 @@ export async function releaseDueSchedules(db: Queryable): Promise<number> {
   const cancel = (id: string, note: string) =>
     db.query(`UPDATE social_hub.schedule SET status = 'cancelled', error = $2 WHERE id = $1 AND status = 'scheduled'`, [id, note]);
   const approvalNeeded = rows.some((row) => row.decision !== 'approved') && (await requireApproval(db));
+  // Never posts mid-regenerate (D6): a slot whose render is being made again waits for the new one (lib/publishing/regenerating.ts).
+  const regenerating = rows.length ? await regeneratingRefs((t, p) => db.query(t, p), 'explainers') : new Set<string>();
+  // A render a newer one replaced never posts, in any state (lib/publishing/regenerating.ts SUPERSEDED_SQL).
+  const superseded = rows.length ? await supersededRefs((t, p) => db.query(t, p), 'explainers', rows.map((r) => r.job_id)) : new Set<string>();
   let released = 0;
   for (const row of rows) {
     if (row.decision === 'rejected') {
       await cancel(row.id, REJECTED_SLOT_NOTE);
+      continue;
+    }
+    if (waitsForRegenerate(row.job_id, regenerating)) continue;
+    if (isSuperseded(row.job_id, superseded)) {
+      await cancel(row.id, SUPERSEDED_NOTE);
       continue;
     }
     if (approvalNeeded && row.decision !== 'approved') {
