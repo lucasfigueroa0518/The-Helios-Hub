@@ -32,6 +32,7 @@ const TEXT_KINDS = ['brief', 'script', 'storyboard', 'post_caption', 'audio_meta
     const { job, topic, artifacts } = JSON.parse(fs.readFileSync(a, 'utf8'));
     const { addTopics, addArtifact } = await import('@/lib/explainers/repository');
     const { artifactStoreFromEnv } = await import('@/lib/explainers/storage');
+    const { withReelSpeed } = await import('@/lib/explainers/reel-speed');
     const { loadSettings } = await import('@/lib/explainers/settings');
     const { rows: dup } = await db.query<any>('SELECT id FROM explainers.topics WHERE title = $1', [topic.title]);
     if (dup.length) throw new Error(`prod already has a topic with this title: ${dup[0].id}`);
@@ -43,7 +44,7 @@ const TEXT_KINDS = ['brief', 'script', 'storyboard', 'post_caption', 'audio_meta
        VALUES ($1, 'ok', 'caption', 'click', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
       [t.id, settings.mode, job.spend_usd, job.spend_cap_usd, job.orchestrator_model, job.frame_worker_model, job.requested_at, job.started_at, job.finished_at, job.handoff, job.cta],
     );
-    const store = artifactStoreFromEnv();
+    const store = withReelSpeed(artifactStoreFromEnv());
     for (const art of artifacts) {
       if (art.file) {
         const put = await store.put(`jobs/${j.id}/${art.name}`, art.file);

@@ -52,8 +52,9 @@ export const liveExplainersDeps: ExplainersDeps = {
     );
   },
   store: async (key, localPath) => {
-    const { artifactStoreFromEnv } = await import('@/lib/explainers/storage');
-    const out = await artifactStoreFromEnv().put(key, localPath);
+    const [{ artifactStoreFromEnv }, { withReelSpeed }] = await Promise.all([import('@/lib/explainers/storage'), import('@/lib/explainers/reel-speed')]);
+    // A revision's reel is re-rendered at 1× from the project folder; the speed rule applies when it is stored.
+    const out = await withReelSpeed(artifactStoreFromEnv()).put(key, localPath);
     return { storagePath: out.storagePath, bytes: out.bytes, location: out.location ?? 'local' };
   },
   unscheduleJob: async (db, jobId) => (await import('@/lib/explainers/publish/schedule')).unscheduleJob(db, jobId),
