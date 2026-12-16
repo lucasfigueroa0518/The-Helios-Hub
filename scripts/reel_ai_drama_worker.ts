@@ -106,7 +106,8 @@ async function main(): Promise<void> {
   log('storage', { storage, localDir: dramaLocalDir(), jobsDir: dramaJobsDir() });
   if (storage !== 'bucket') log('storage_local_only', { note: 'Videos stay on this disk: nothing this worker makes can be booked or published (set EXPLAINERS_STORAGE=bucket).' });
 
-  const store = artifactStoreFromEnv();
+  const { withDramaReelSpeed } = await import('@/lib/reel-ai-drama/reel-speed');
+  const store = withDramaReelSpeed(artifactStoreFromEnv());
   // The VM daemon is the only one: anything still running at boot died with the previous process, so fail it now
   // (age 0; a failed job resumes from what it paid for). --once may run beside the daemon (local parallel workers),
   // so it keeps the 12 h backstop and never kills a live job (CI-33).

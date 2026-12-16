@@ -33,7 +33,7 @@ function fakeStore(): ArtifactStore & { puts: [string, string][] } {
 
 test('the store speeds up a reel video and passes every other file through', async () => {
   const inner = fakeStore();
-  const store = withReelSpeed(inner, (f) => `${f}.fast`);
+  const store = withReelSpeed(inner, { speedUp: (f) => `${f}.fast` });
   await store.put('jobs/j/video.mp4', '/w/renders/video.mp4');
   await store.put('jobs/j/video.rev12345678.mp4', '/w/renders/video.mp4');
   await store.put('jobs/j/contact-sheet.jpg', '/w/snapshots/contact-sheet.jpg');
@@ -50,7 +50,7 @@ test('a failed speed-up never blocks the reel: it is stored at 1×', async () =>
   const original = console.error;
   console.error = (m: string) => errors.push(m);
   try {
-    await withReelSpeed(inner, () => { throw new Error('boom'); }).put('jobs/j/video.mp4', '/w/renders/video.mp4');
+    await withReelSpeed(inner, { speedUp: () => { throw new Error('boom'); } }).put('jobs/j/video.mp4', '/w/renders/video.mp4');
   } finally {
     console.error = original;
   }
@@ -72,5 +72,28 @@ test('a real clip comes out 1.15× shorter with its sound', { skip: !hasFfmpeg &
   assert.ok(Math.abs(Number(info.format.duration) - 2.3 / 1.15) < 0.08, `duration ${info.format.duration}`);
   assert.ok(info.streams.some((s: { codec_type: string }) => s.codec_type === 'audio'));
   assert.equal(info.streams.find((s: { codec_type: string }) => s.codec_type === 'video').r_frame_rate, '30/1');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('AI Drama stores at 1.1× and re-fits the sped file before storing', async () => {
+  const { DRAMA_REEL_SPEED } = await import('@/lib/reel-ai-drama/reel-speed');
+  assert.equal(DRAMA_REEL_SPEED, 1.1);
+  const inner = fakeStore();
+  const order: string[] = [];
+  const store = withReelSpeed(inner, { speed: 1.1, speedUp: (f) => (order.push(`speed ${f}`), `${f}.fast`), after: (f) => void order.push(`fit ${f}`) });
+  await store.put('reel-ai-drama/jobs/j/video.mp4', '/w/renders/video.mp4');
+  await store.put('reel-ai-drama/jobs/j/SCRIPT.md', '/w/SCRIPT.md');
+  assert.deepEqual(order, ['speed /w/renders/video.mp4', 'fit /w/renders/video.mp4.fast']);
+  assert.deepEqual(inner.puts.map(([, f]) => f), ['/w/renders/video.mp4.fast', '/w/SCRIPT.md']);
+});
+
+test('a real clip at 1.1× comes out 1.1× shorter', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-speed-'));
+  const src = path.join(dir, 'video.mp4');
+  const make = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=108x192:rate=30:duration=2.2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2.2', '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', src]);
+  assert.equal(make.status, 0, String(make.stderr));
+  const out = speedUpReel(src, undefined, 1.1);
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out], { encoding: 'utf8' });
+  assert.ok(Math.abs(Number(probe.stdout) - 2.2 / 1.1) < 0.08, `duration ${probe.stdout}`);
   fs.rmSync(dir, { recursive: true, force: true });
 });
