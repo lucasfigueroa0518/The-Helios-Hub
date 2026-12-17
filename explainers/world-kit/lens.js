@@ -572,18 +572,40 @@ export function quad(P, pts, fill, attrs = {}) {
  *  shot (it still may not cover the focal). render() marks every `env` piece (the ROOM) as set. */
 export const set = (svg) => (svg ? g({ 'data-set': 1 }, svg) : '');
 
+/** How far, in px, a face's art strays from true perspective when one affine map lays it. */
+const FACE_ART_TOLERANCE = 0.6;
+/** Most pieces a side when a face's art is laid in perspective. */
+const FACE_ART_MAX_CELLS = 10;
+let faceArtWatch = null;
+/** The world check's hook: fn({ origin, U, V, read }) on every faceArt call while set. */
+export function watchFaceArt(fn) { faceArtWatch = fn; }
+
+/* Which way a face's art reads: the normal on its reading side (u right, v down; mirrored from behind). */
+function readSide(U, V) {
+  return norm(cross(V, U));
+}
+
 /**
  * Flat 2D art laid on a world face: local (0, 0) at `origin`, (w, 0) at origin + U, (0, h) at
- * origin + V (w = |U|, h = |V| in cm, so the art is drawn in cm), clipped to the face. Each of
- * `cells` × `cells` pieces of the face gets its own affine map from its corners, so a big face
- * seen at an angle stays close to perspective-correct (1 is exact only for a small or square-on
- * face; give a wide backdrop 3 or 4).
+ * origin + V (w = |U|, h = |V| in cm, so the art is drawn in cm), clipped to the face. It lands in
+ * true perspective: the face is cut into as many pieces as it needs (each with its own affine map
+ * from its corners) for the art to stray less than FACE_ART_TOLERANCE px from the face's real
+ * vanishing lines, so words and lines on a screen seen at an angle converge with its edges. `cells`
+ * forces a count. Art is drawn only from the side it reads from (`readSide`): from behind, a screen
+ * shows its back, never its content mirrored.
  */
-export function faceArt(P, origin, U, V, inner, { clip = true, cells = 1 } = {}) {
+export function faceArt(P, origin, U, V, inner, { clip = true, cells = null } = {}) {
   const w = len(U);
   const h = len(V);
   const at = (u, v) => add(add(origin, mul(U, u)), mul(V, v));
-  const n = Math.max(1, Math.round(cells));
+  const [c00, c10, c11, c01] = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)].map((q) => P(...q));
+  faceArtWatch?.({ origin, U, V, read: readSide(U, V) });
+  // seen from behind: the projected face turns the other way (u right, v down reads clockwise)
+  const turn = (c10[0] - c00[0]) * (c01[1] - c00[1]) - (c10[1] - c00[1]) * (c01[0] - c00[0]);
+  if (turn <= 0) return '';
+  // how far one affine map puts the far corner from where the lens puts it; pieces cut that by n²
+  const off = Math.hypot(c10[0] + c01[0] - c00[0] - c11[0], c10[1] + c01[1] - c00[1] - c11[1]);
+  const n = cells != null ? Math.max(1, Math.round(cells)) : Math.min(FACE_ART_MAX_CELLS, Math.max(1, Math.ceil(Math.sqrt(off / FACE_ART_TOLERANCE))));
   const out = [];
   const defs = [];
   for (let i = 0; i < n; i++) {
@@ -608,7 +630,11 @@ export function faceArt(P, origin, U, V, inner, { clip = true, cells = 1 } = {})
         out.push(body);
         continue;
       }
-      const corners = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)].map((q) => P(...q));
+      // unclipped art may run past the face: the edge pieces' clips reach out past it (their own
+      // maps carry on there), so the art keeps its overhang
+      const E2 = clip ? 0 : 0.6;
+      const [x0, x1, y0, y1] = [i === 0 ? u0 - E2 : u0, i === n - 1 ? u1 + E2 : u1, j === 0 ? v0 - E2 : v0, j === n - 1 ? v1 + E2 : v1];
+      const corners = [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)].map((q) => P(...q));
       // a hair of overlap so neighbouring cells leave no seam
       const cx = corners.reduce((s2, q) => s2 + q[0], 0) / 4;
       const cy = corners.reduce((s2, q) => s2 + q[1], 0) / 4;

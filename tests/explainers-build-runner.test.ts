@@ -85,7 +85,7 @@ test('cost fix 1: code runs the build in order, by look, with each one fix round
   const out = await runBuild({ projectDir: dir, voiceId: 'v1', dispatch: dispatch as never, overCap: () => false, log: () => undefined, exec });
 
   // the order of work (SKILL.md Steps 3.1–6)
-  const order = ['audio.mjs', 'audio.mjs sync-durations', 'pace.mjs', 'music.mjs', 'music.mjs', 'opener-sfx.mjs', 'frame-packets.mjs', 'try.mjs world', 'try.mjs props', 'try.mjs world', 'try.mjs props', 'try.mjs world', 'pace.mjs handoff', 'mount.mjs', 'try.mjs all', 'bounds.mjs all', 'mount.mjs 05-payoff', 'try.mjs all', 'bounds.mjs all', 'sound.mjs', 'sound.mjs', 'caption-scrim.mjs', 'captions.mjs build', 'assemble-index.mjs', 'transitions.mjs inject', 'transitions.mjs verify', 'hyperframes lint', 'hyperframes check'];
+  const order = ['audio.mjs', 'audio.mjs sync-durations', 'pace.mjs', 'music.mjs', 'music.mjs', 'opener-sfx.mjs', 'frame-packets.mjs', 'try.mjs world', 'try.mjs props', 'try.mjs world', 'try.mjs props', 'try.mjs world', 'pace.mjs handoff', 'mount.mjs', 'try.mjs all', 'bounds.mjs all', 'mount.mjs 05-payoff', 'try.mjs all', 'bounds.mjs all', 'sync.mjs', 'layer.mjs', 'mount.mjs', 'sound.mjs', 'sync.mjs', 'layer.mjs', 'mount.mjs', 'sound.mjs', 'caption-scrim.mjs', 'captions.mjs build', 'assemble-index.mjs', 'transitions.mjs inject', 'transitions.mjs verify', 'hyperframes lint', 'hyperframes check'];
   assert.deepEqual(steps, order);
   // the scene builder: first, then once with the exact errors, then once with the world request
   // every builder dispatch opens with the commands its Bash may run (render cost lever 3)
@@ -182,4 +182,51 @@ test('mechanism builders run on tech_frame_worker_model (Opus by default); world
   assert.equal(builderModel(DEFAULT_SETTINGS, 'claude-sonnet-5-5', 'frame-worker-scene'), 'claude-sonnet-5-5');
   assert.equal(builderModel(DEFAULT_SETTINGS, 'claude-sonnet-5-5', 'scene-builder'), DEFAULT_SETTINGS.scene_builder_model);
   assert.equal(builderModel({}, 'claude-sonnet-5-5', 'frame-worker-tech'), 'claude-sonnet-5-5');
+});
+
+
+test('Explainers 5.0: the hook director scores frame 2 before its builder runs; no director, no score', async () => {
+  const { hookFacts } = await import('@/lib/explainers/render/build');
+  const dir = project();
+  fs.writeFileSync(path.join(dir, 'STORYBOARD.md'), fs.readFileSync(path.join(dir, 'STORYBOARD.md'), 'utf8').replace('# Storyboard', '# Storyboard\nterm: token').replace('## Frame 2 — 02-define\n', '## Frame 2 — 02-define\n- voiceover: "A token is a chunk of text."\n- scene: chunks snap apart\n'));
+  fs.mkdirSync(path.join(dir, 'assets', 'timing'), { recursive: true });
+  const words = ['A', 'token', 'is', 'a', 'chunk', 'of', 'text.'].map((text, i) => ({ text, start: 0.2 + i * 0.4, end: 0.5 + i * 0.4 }));
+  fs.writeFileSync(path.join(dir, 'assets', 'timing', '02-define.json'), JSON.stringify({ duration: 3.4, words }));
+  const facts = hookFacts(dir, '02-define')!;
+  assert.equal(facts.term, 'token');
+  assert.equal(facts.line, 'A token is a chunk of text.');
+  assert.match(facts.frameBrief, /chunks snap apart/);
+  const order: string[] = [];
+  const exec = (_p: 'node' | 'hyperframes', args: string[]): CmdResult => {
+    const name = path.basename(args[0]);
+    order.push(name);
+    if (name === 'audio.mjs') fs.writeFileSync(path.join(dir, 'audio_meta.json'), '{}');
+    if (name === 'frame-packets.mjs') {
+      fs.writeFileSync(path.join(dir, '.hyperframes', 'frame-packets', '_role.md'), 'ROLE');
+      for (const id of IDS) fs.writeFileSync(path.join(dir, '.hyperframes', 'frame-packets', `${id}.md`), `PACKET ${id}`);
+    }
+    return ok();
+  };
+  const raw = { moments: [{ word: 1, techniques: ['arrive'], part: 'the chunk', why: 'it lands' }, { word: 4, techniques: ['split', 'cut_in'], part: 'the chunk', why: 'it splits', peak: true }] };
+  let asked: unknown = null;
+  const out = await runBuild({
+    projectDir: dir, voiceId: 'v1', overCap: () => false, log: () => undefined, exec,
+    planHook: async (f) => { asked = f; order.push('director'); return raw as never; },
+    dispatch: (async (_a: string, prompt: string) => {
+      if (prompt.includes('frame-packets/02-define.md)')) order.push(prompt.includes('02-define.score.md') ? 'frame 2 (with score)' : 'frame 2 (no score)');
+      return result();
+    }) as never,
+  });
+  assert.deepEqual(asked, facts);
+  assert.ok(order.indexOf('director') < order.indexOf('frame 2 (with score)'), order.join(' '));
+  assert.ok(fs.existsSync(path.join(dir, 'assets', 'frames', '02-define.score.json')));
+  assert.ok(order.lastIndexOf('layer.mjs') < order.lastIndexOf('sound.mjs'));
+  assert.ok(!out.notes.some((n) => /Hook director failed/.test(n)), out.notes.join('\n'));
+  // a director that throws: noted, the build goes on, frame 2 scored from its events
+  const dir2 = project();
+  fs.mkdirSync(path.join(dir2, 'assets', 'timing'), { recursive: true });
+  fs.writeFileSync(path.join(dir2, 'assets', 'timing', '02-define.json'), JSON.stringify({ duration: 3.4, words }));
+  const out2 = await runBuild({ projectDir: dir2, voiceId: 'v1', overCap: () => false, log: () => undefined, exec: (_p, a) => { if (path.basename(a[0]) === 'audio.mjs') fs.writeFileSync(path.join(dir2, 'audio_meta.json'), '{}'); if (path.basename(a[0]) === 'frame-packets.mjs') for (const id of IDS) fs.writeFileSync(path.join(dir2, '.hyperframes', 'frame-packets', `${id}.md`), 'P'); return ok(); }, planHook: async () => { throw new Error('overloaded'); }, dispatch: (async () => result()) as never });
+  assert.ok(out2.notes.some((n) => /Hook director failed \(overloaded\)/.test(n)));
+  assert.ok(!fs.existsSync(path.join(dir2, 'assets', 'frames', '02-define.score.json')));
 });

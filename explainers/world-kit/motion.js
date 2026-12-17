@@ -1,8 +1,10 @@
 // The Explainers world kit (from Explainer 2.0), motion (hx-4): timing helpers and the frame every shot draws
 // into. 4.0 (approved stills 13 and 15): motion is smooth everywhere (no twos, no boil, no grid);
 // world moves ease in and out and things move with weight (anticipation, volume-preserving squash
-// and stretch, follow-through, arcs, one smear frame on a fast move), while titles, UI and the
-// camera keep the brand ease-out with no bounce. Depth (parallax, depth of field) comes from a
+// and stretch, follow-through, arcs, one smear frame on a fast move), while titles and UI keep the
+// brand ease-out with no bounce. The camera lands (2026-12-17): its move eases out of rest and
+// settles long (E.land), arriving about 20% before the cut and holding there, and it punches in a
+// touch on an impact (continuity.js punchAt). Depth (parallax, depth of field) comes from a
 // perspective camera moving through the world (lens.js), never from layers at speeds of their own.
 
 import { POLARITY, clamp, cam, camAt, cameraTransform, onTwos } from './core.js';
@@ -47,8 +49,8 @@ export function cubicBezier(x1, y1, x2, y2) {
 
 /** Curves for in-shot animation; the named polarities (V-8) plus a cubic ease-out and an
  *  undamped-end spring for quick physical settles. 4.0: `world` (ease in-out) for things moving
- *  in the world, `ui` (the brand ease-out, cubic-bezier(0.16, 1, 0.3, 1), no bounce) for titles,
- *  UI and the camera. */
+ *  in the world, `ui` (the brand ease-out, cubic-bezier(0.16, 1, 0.3, 1), no bounce) for titles
+ *  and UI, `land` for the camera's move. */
 export const E = {
   ...POLARITY,
   linear: POLARITY.linear,
@@ -58,6 +60,8 @@ export const E = {
   spring: POLARITY.spring,
   world: POLARITY.glide,
   ui: cubicBezier(0.16, 1, 0.3, 1),
+  /** The camera's default move (2026-12-17): a gentle start and a long settle, no overshoot. */
+  land: cubicBezier(0.3, 0, 0.15, 1),
 };
 
 /** Progress 0..1 through [a, b], shaped by curve e. */

@@ -19,6 +19,7 @@
  * still schedules, publishes and reads insights, and skips renders. Only
  * render keys are passed to the agent.
  */
+import { planHook } from '@/lib/explainers/hook/planner';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -138,7 +139,7 @@ async function main(): Promise<void> {
     // The picture check: one vision call over contact grids (falls back to the agent session on error).
     const pictureVision = anthropicPictureVision(anthropic);
     const outcome = await runRenderJob(
-      { db, query, store, jobsRoot, secrets, analogy, understanding, pictureVision, resume: process.env.HX_RESUME !== '0', ...(process.env.HX_STOP_AT === 'session_b' ? { stopAt: 'session_b' as const } : {}), log: (event, fields) => log(event, fields) },
+      { db, query, store, jobsRoot, secrets, analogy, understanding, pictureVision, hookDirector: planHook, resume: process.env.HX_RESUME !== '0', ...(process.env.HX_STOP_AT === 'session_b' ? { stopAt: 'session_b' as const } : {}), log: (event, fields) => log(event, fields) },
       job,
     );
     log('job_finished', { jobId: job.id, ...outcome });

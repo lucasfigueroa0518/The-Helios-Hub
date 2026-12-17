@@ -103,7 +103,7 @@ _The Explainers world kit (from Explainer 2.0), motion (hx-4): timing helpers an
 
 - `clamp01(x)`
 - `cubicBezier(x1, y1, x2, y2)` — A CSS cubic-bezier(x1, y1, x2, y2) as a curve on 0..1 (exact at both ends).
-- `E` = { linear, slam, snap, ramp-up, glide, spring, reverse, drift, ramp, inOut, in, out, world, ui } (14 keys) — Curves for in-shot animation; the named polarities (V-8) plus a cubic ease-out and an undamped-end spring for quick physical settles.
+- `E` = { linear, slam, snap, ramp-up, glide, spring, reverse, drift, ramp, inOut, in, out, world, ui, land } (15 keys) — Curves for in-shot animation; the named polarities (V-8) plus a cubic ease-out and an undamped-end spring for quick physical settles.
 - `seg(t, a, b, e = E.inOut)` — Progress 0..1 through [a, b], shaped by curve e.
 - `MIN_RAMP_FRAMES` = 4 — The shortest visible change, in frames at 30 fps.
 - `MIN_RAMP` = 0.13333333333333333 — MIN_RAMP_FRAMES in seconds.
@@ -155,7 +155,8 @@ _The Explainers world kit, lens (hx-4.1; approved still 13 "depth & camera"): a 
 - `sphere(P, at, r, tones = 'paper', R = null)` — A sphere (a lemon, a ball, a bulb): centre [x, y, z], radius r (cm), shaded from the rig as a soft volume, its highlight toward the key light.
 - `quad(P, pts, fill, attrs = {})` — A flat world polygon (a floor, a wall, a rug), clipped at the lens's near plane.
 - `set(svg)` — Mark set text: a sign, a label or a poster that is part of the room, not something to read in the story.
-- `faceArt(P, origin, U, V, inner, { clip = true, cells = 1 } = {})` — Flat 2D art laid on a world face: local (0, 0) at `origin`, (w, 0) at origin + U, (0, h) at origin + V (w = |U|, h = |V| in cm, so the art is drawn i…
+- `watchFaceArt(fn)` — The world check's hook: fn({ origin, U, V, read }) on every faceArt call while set.
+- `faceArt(P, origin, U, V, inner, { clip = true, cells = null } = {})` — Flat 2D art laid on a world face: local (0, 0) at `origin`, (w, 0) at origin + U, (0, h) at origin + V (w = |U|, h = |V| in cm, so the art is drawn i…
 - `hinge(at, { width, height, thick = 6, along = [1, 0, 0], swing = [0, -1, 0], deg = 0 })` — A door (or lid) on a hinge: a panel `width` × `height` × `thick` cm hinged on a vertical axis at `at` [x, y, z], closed along `along` (a floor direct…
 - `openBox(P, at, size, tones = 'paper', R = null, { wall = 4, open = '-y', from, to, inner: innerTones, contents = '', inside = null } = {})` — An open container (a fridge, a cupboard, a box) through the lens: an axis-aligned shell at `at` of `size` [w, d, h] with walls `wall` cm thick and it…
 - `SHADOW_MAX` = { paper, dark } — The darkest a shadow on the floor gets: soft on paper, deeper on the stage.

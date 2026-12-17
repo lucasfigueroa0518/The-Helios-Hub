@@ -42,7 +42,7 @@ import { label as textEl, measure, boxShadow, glowAt, roundRect, onColor } from 
 import { obox, cylinder as lensCylinder, rig as lensRig, contactShadow, shadowsOf, lightAt } from './lens.js';
 import { lit, irradiance } from './light.js';
 import { MIN_RAMP, impulse, rampIn } from './motion.js';
-import { noteFlight } from './continuity.js';
+import { noteFlight, noteLand } from './continuity.js';
 
 /** The smallest text read in a mechanism frame (= explain.js READ_MIN; explain.js imports this
  *  module for the identity map, so the value is restated here rather than imported). */
@@ -1179,6 +1179,7 @@ export function lensObject(P, obj, o = {}) {
   if (!isObj(obj) || obj.space !== 'world') throw new Error('HX: lensObject(P, obj): obj is a worldObject() (a screen object() is drawn as it is, or with play()).');
   if (typeof P !== 'function' || !Array.isArray(P.pos) || typeof P.scaleAt !== 'function') throw new Error('HX: lensObject(P, …): P is a lens.js lens().');
   const segs = flat(segments);
+  for (const s of segs) if (s.lands && s.objRef?.key === obj.key) noteLand(...s.lands);
   const pose = poseAt(obj, t, segs);
   const d = drawPosed(obj, pose, { lens: { P, R: rig ?? lensRig(P) }, segments: segs, t });
   return { id: obj.key, at: d.at, bounds: d.bounds, svg: d.svg, pins: d.pins, box: d.box, dist: d.dist, ports: d.ports };
@@ -1520,6 +1521,8 @@ export function hopTo(obj, to, o = {}) {
     targets: [obj.key],
     objRef: obj,
     to: end,
+    // when it lands: the shot's camera punches there (shots.js)
+    lands: [land],
     events: [
       ...(est > 160 ? [{ t: r3(at + D * 0.22), kind: 'whoosh' }] : []),
       heavy(obj) ? { t: r3(land), kind: 'impact' } : { t: r3(land), kind: 'foley', what: 'drop' },
@@ -1543,8 +1546,9 @@ export function hopTo(obj, to, o = {}) {
       let lift = 0;
       let pos = 0;
       if (u < 0.2) {
-        sq = 0.18 * k * span(u, 0, 0.17, ease.out);
-        rot = -dir * 4 * span(u, 0, 0.2, ease.out);
+        // a breath before the hit (2026-12-17): the crouch peaks by 0.12 and holds to launch
+        sq = 0.18 * k * span(u, 0, 0.12, ease.out);
+        rot = -dir * 4 * span(u, 0, 0.12, ease.out);
       } else if (u < 0.78) {
         const pf = (u - 0.2) / 0.58;
         pos = 0.6 * pf + 0.4 * ease.inOut(pf);
@@ -1591,6 +1595,7 @@ export function slideTo(obj, to, o = {}) {
     targets: [obj.key],
     objRef: obj,
     to: end,
+    lands: [at + D * 0.85],
     events: [{ t: r3(at + D * 0.15), kind: 'foley', what: heavy(obj) ? 'shove' : 'slide', dur: r3(D * 0.7) }],
     apply(_o, t, p) {
       const u = clamp01((t - at) / D);
@@ -1605,8 +1610,9 @@ export function slideTo(obj, to, o = {}) {
       let rot = 0;
       let sq = 0;
       if (u < 0.15) {
-        rot = -dir * 3.5 * span(u, 0, 0.15, ease.out);
-        sq = 0.06 * span(u, 0, 0.15, ease.out);
+        // the counter-lean is full at 70% of its phase and held (2026-12-17)
+        rot = -dir * 3.5 * span(u, 0, 0.105, ease.out);
+        sq = 0.06 * span(u, 0, 0.105, ease.out);
       } else if (u < 0.85) {
         const pf = (u - 0.15) / 0.7;
         noteFlight();
@@ -1653,7 +1659,7 @@ export function lookAt(obj, target, o = {}) {
       apply(_o, t, p) {
         const u = clamp01((t - at) / dur);
         let kk;
-        if (u < 0.25) kk = -0.2 * span(u, 0, 0.25, ease.out);
+        if (u < 0.25) kk = -0.2 * span(u, 0, 0.175, ease.out); // the beat of thought, held (2026-12-17)
         else if (u < 0.8) kk = lerp(-0.2, 1.15, span(u, 0.25, 0.8, ease.inOut));
         else kk = 1 + wave((u - 0.8) * dur, 0.15, 1.3, 9);
         if (u >= 1) kk = 1;
@@ -1685,7 +1691,7 @@ export function lookAt(obj, target, o = {}) {
       const from = p.look ?? 0;
       const fromSq = p.lookSq ?? 0;
       let k;
-      if (u < 0.25) k = -0.2 * span(u, 0, 0.25, ease.out);
+      if (u < 0.25) k = -0.2 * span(u, 0, 0.175, ease.out); // the beat of thought, held (2026-12-17)
       else if (u < 0.8) k = lerp(-0.2, 1.15, span(u, 0.25, 0.8, ease.inOut));
       else k = 1 + wave((u - 0.8) * dur, 0.15, 1.3, 9);
       if (u >= 1) k = 1;
@@ -1739,6 +1745,7 @@ export function react(obj, kind, o = {}) {
     targets: [obj.key],
     objRef: obj,
     reaction: kind,
+    lands: kind === 'surprised' ? [at + D * 0.68] : [],
     events: ev,
     apply(_o, t, p) {
       const u = (t - at) / D;
@@ -1962,6 +1969,7 @@ export function settle(obj, o = {}) {
     objRef: obj,
     events: [],
     hits: [{ key: obj.key, at, amp: 0.14 * amount, freq: 2.3, damp: 7.5, ring: Math.max(0.2, dur - MIN_RAMP) }],
+    lands: [at],
   });
 }
 
@@ -2184,6 +2192,7 @@ export function courier(kind, from, to, o = {}) {
     // its bump on what it lands on is a hit (settle): hits close together make one envelope
     hits: toObj && bump ? [{ key: toObj.key, at: tLand, amp: 0.1 * (heavy(toObj) ? 0.65 : 1), freq: 2.3, damp: 7.5, ring: 0.45 }] : [],
     courier: kind,
+    lands: [tLand],
     from,
     to,
     events: [{ t: r3(T0), kind: 'pop' }, ...(dur > 0.7 ? [{ t: r3(tFly), kind: 'whoosh' }] : []), { t: r3(tLand), ...snd }],
@@ -2222,7 +2231,8 @@ export function courier(kind, from, to, o = {}) {
         const pin = clamp01((t - T0) / 0.14);
         const x = pin - 1;
         scale = pin >= 1 ? 1 : Math.max(0, 1 + 2.7 * x * x * x + 1.7 * x * x);
-        const back = span(t, T0 + 0.14, tFly, ease.out);
+        // a breath before the hit (2026-12-17): fully pulled back by T0 + 0.19, held to launch
+        const back = span(t, T0 + 0.09, T0 + 0.19, ease.out);
         const tan = A.at(0).tan;
         const tl = Math.hypot(tan[0], tan[1]) || 1;
         pos = [a[0] - (tan[0] / tl) * 14 * back, a[1] - (tan[1] / tl) * 14 * back];
@@ -2298,6 +2308,8 @@ export function play(t, segments = [], objects = []) {
   const ctx = { segments: segs, pinsAt: (o, tt) => pinsAt(o, tt, segs) };
   const out = posed.map(({ o, pose }) => drawPosed(o, pose).svg);
   for (const s of segs) if (s.overlay && !isWorld(s.objRef)) out.push(s.overlay(t, ctx));
+  // when the things drawn here land: the shot's camera punches there (shots.js)
+  for (const s of segs) if (s.lands && !isWorld(s.objRef)) noteLand(...s.lands);
   return out.join('');
 }
 

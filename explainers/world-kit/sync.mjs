@@ -108,11 +108,13 @@ export function features(curve, fps = FPS) {
 }
 
 /** The moments of a frame's motion an event of `kind` may sit on. */
-export function anchorsFor(f, kind, t, dur = 0) {
+export function anchorsFor(f, kind, t, dur = 0, fps = FPS) {
   if (kind === 'sting') return [];
   if (kind === 'whoosh') return f.moves.map((m) => m.peak); // the swoosh at the fastest moment of the move
   const appear = f.spikes.map((s) => s.t);
-  if (kind === 'impact') return [...appear, ...f.moves.map((m) => m.b)]; // a landing: where it stops
+  // a landing: where it stops; a move's end only within 2 frames of the written time, so a landing
+  // is never dragged to the end of its squash's ring-down (2026-12-17)
+  if (kind === 'impact') return [...appear, ...f.moves.map((m) => m.b).filter((b) => Math.abs(b - t) <= 2 / fps + 1e-6)];
   if (kind === 'pop' || kind === 'click' || kind === 'tick' || dur) return [...appear, ...f.moves.map((m) => m.a)]; // where it appears or starts
   return [...appear, ...f.moves.flatMap((m) => [m.a, m.b])]; // one-shot foley: either end of a move
 }
@@ -126,7 +128,7 @@ export function syncTime(curve, e, fps = FPS) {
   if (!curve?.length) return { t: e.t, from: e.t, moved: false };
   const [early, late] = e.kind === 'whoosh' ? WINDOW.whoosh : WINDOW.other;
   let best = null;
-  for (const at of anchorsFor(features(curve, fps), e.kind, e.t, e.dur)) {
+  for (const at of anchorsFor(features(curve, fps), e.kind, e.t, e.dur, fps)) {
     const d = at - e.t;
     if (d < -early || d > late) continue;
     if (!best || Math.abs(d) < Math.abs(best - e.t)) best = at;
@@ -141,10 +143,11 @@ function frameKey(root, f) {
     const file = join(root, p);
     h.update(p).update(existsSync(file) ? readFileSync(file) : '');
   }
-  return h.update(`${f.duration}|${FPS}|${MW}|${PIXEL_DELTA}`).digest('hex');
+  return h.update(`${f.duration}|${FPS}|${MW}|${PIXEL_DELTA}|where`).digest('hex');
 }
 
-/** In the page: rasterize each SVG at MW x MH and count the pixels that changed since the previous one. */
+/** In the page: rasterize each SVG at MW x MH and count the pixels that changed since the previous one,
+ *  with where they are: [count, centre x, centre y, spread] in measuring pixels (the hook layer's spots). */
 async function changedPixels({ svgs, size }) {
   const [w, h, delta, reset] = size;
   const c = (window.__syncCanvas ??= new OffscreenCanvas(w, h));
@@ -157,7 +160,7 @@ async function changedPixels({ svgs, size }) {
     try {
       await img.decode();
     } catch {
-      out.push(-1);
+      out.push([-1, 0, 0, 0]);
       continue;
     }
     ctx.fillStyle = '#fff';
@@ -165,10 +168,14 @@ async function changedPixels({ svgs, size }) {
     ctx.drawImage(img, 0, 0, w, h);
     const px = ctx.getImageData(0, 0, w, h).data;
     const prev = window.__syncPrev;
-    let n = 0;
-    if (prev) for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - prev[i]) + Math.abs(px[i + 1] - prev[i + 1]) + Math.abs(px[i + 2] - prev[i + 2]) > delta) n++;
+    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0;
+    if (prev) for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - prev[i]) + Math.abs(px[i + 1] - prev[i + 1]) + Math.abs(px[i + 2] - prev[i + 2]) > delta) {
+      const x = (i / 4) % w, y = Math.floor(i / 4 / w);
+      n++; sx += x; sy += y; sxx += x * x; syy += y * y;
+    }
     window.__syncPrev = px;
-    out.push(n);
+    const cx = n ? sx / n : 0, cy = n ? sy / n : 0;
+    out.push([n, cx, cy, n ? Math.sqrt(Math.max(0, sxx / n - cx * cx + (syy / n - cy * cy))) : 0]);
   }
   return out;
 }
@@ -236,7 +243,9 @@ export async function motionCurves(root) {
         }
         curve.push(...(await page.evaluate(changedPixels, { svgs, size: [MW, MH, PIXEL_DELTA, i === 0] })));
       }
-      result.frames[f.id] = { key: frameKey(root, f), fps: FPS, curve: curve.map((x) => Math.max(0, x)) };
+      // where: each sample's changed pixels as [centre x, centre y, spread] in frame pixels (null: none)
+      const k = W / MW;
+      result.frames[f.id] = { key: frameKey(root, f), fps: FPS, curve: curve.map((x) => Math.max(0, x[0])), where: curve.map(([n, x, y, r]) => (n > 0 ? [Math.round((x + 0.5) * k), Math.round((y + 0.5) * k), Math.round(r * k)] : null)) };
     }
   } finally {
     await browser.close();

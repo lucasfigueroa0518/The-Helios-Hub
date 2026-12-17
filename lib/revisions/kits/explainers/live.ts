@@ -127,6 +127,9 @@ export function liveExplainersKitDeps(): ExplainersKitDeps {
         // The render skips when a finished video is there: the old one moves aside (kept) so the new one is made.
         aside(path.join(projectDir, 'renders', 'video.mp4'), 'before-revision');
         await renderProjectVideo(projectDir);
+        // The same finish as a new reel (finish.ts): opens on the scene, the job's hook sound, the reel loudness.
+        const { finishExplainerVideo } = await import('@/lib/explainers/render/finish');
+        finishExplainerVideo(projectDir, { seq: null });
         return path.join(projectDir, 'renders', 'video.mp4');
       },
       async contactSheet(projectDir, video) {

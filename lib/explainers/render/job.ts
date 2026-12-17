@@ -99,6 +99,9 @@ import { hasOpenerSfx, placeOpenerSfx } from '../../../explainers/world-kit/open
 import { HISTORY as OPENER_HISTORY, openerByKey, pickOpener } from '../../../explainers/world-kit/openers/bank.js';
 import { FALLBACK_HANDOFF, HANDOFF_FRAME, HANDOFF_HISTORY, handoffByKey, listField, pickHandoff } from '../../../explainers/world-kit/handoff-bank.js';
 import { pace } from '../../../explainers/world-kit/pace.mjs';
+import { finishExplainerVideo, type FinishResult } from './finish';
+import { planHook as directHook } from '@/lib/explainers/hook/planner';
+import { priceAnthropicMessages } from '@/lib/anthropic-pricing';
 import { OUT as EVENTS_TRACK, placeSound } from '../../../explainers/world-kit/sound.mjs';
 
 export const PLAN_PROMPT =
@@ -179,6 +182,11 @@ export type RenderDeps = {
    * `index.html` is assembled, the worker renders it. No extra model call.
    */
   renderVideo?: (projectDir: string) => void | Promise<void>;
+  /** Swappable for tests: the finish (cut to the scene, hook sound, loudness; finish.ts). */
+  finishVideo?: (projectDir: string, o: { seq: number | null }) => FinishResult;
+  /** The hook director (lib/explainers/hook/planner.ts planHook): the worker passes the live call;
+   *  without it frame 2 is scored from its own events. The job prices and records each reply. */
+  hookDirector?: typeof directHook;
   /** Adds the reel's verified new drawings to the asset bank (EX3-114); tests stub it. */
   harvest?: (input: { projectDir: string; jobId: string; topic: string }) => HarvestResult;
   /** Swappable for tests. The real one calls Sonnet. A finished video always gets one. */
@@ -1815,6 +1823,20 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
           return r;
         },
         overCap: () => meter.overCap,
+        // the hook director (Explainers 5.0): one cached call on the scene builder's model, a second
+        // only when code finds a hard-rule problem; priced into the meter and the ledger
+        planHook: deps.hookDirector && (async (facts) => {
+          if (meter.overCap) return null;
+          const model = settings.scene_builder_model;
+          const { score, messages } = await deps.hookDirector!(facts, model);
+          for (const m of messages) {
+            const usd = Number(priceAnthropicMessages([m] as never, { modelId: model }).costUsd) || 0;
+            meter.charge(usd);
+            const u = m.usage as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
+            await recordCost(db, { jobId: job.id, mode: job.mode, vendor: 'anthropic', component: `hook_director:${model}`, inputTokens: u.input_tokens ?? 0, outputTokens: u.output_tokens ?? 0, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0, usd });
+          }
+          return score;
+        }),
         log: (event, data) => log(event, { jobId: job.id, ...(data ?? {}) }),
         exec: deps.buildExec ?? defaultExec(ws!.projectDir, env),
         ...(resuming ? { resume: { note: deps.resumeNote } } : {}),
@@ -1972,6 +1994,13 @@ export async function runRenderJob(deps: RenderDeps, job: JobRow): Promise<Rende
       } catch (error) {
         log('picture_net_failed', { jobId: job.id, error: error instanceof Error ? error.message : String(error) });
       }
+    }
+    // The finish (2026-12-17): the reel opens on the scene (frames 2 and 3 cut), a hook sound on its first frame,
+    // and the shared reel loudness. Fails open with warnings; never blocks the reel.
+    if (fileReady(video)) {
+      const seq = Number((job as JobRow & { seq?: number | string | null }).seq);
+      const fin = (deps.finishVideo ?? finishExplainerVideo)(ws.projectDir, { seq: Number.isFinite(seq) ? seq : null });
+      log('finish', { jobId: job.id, finished: fin.finished, cut: fin.cut, hook: fin.hook, mastered: fin.mastered, warnings: fin.warnings });
     }
     if (!(await keep('video', video, 'video.mp4'))) {
       const stillMissing = missingFrameNumbers(ws.projectDir);
