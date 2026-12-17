@@ -274,6 +274,37 @@ the caption band (house-style.md § Captions, voice and pacing). Its events may 
 attention sound at `t` 0–0.3, a `pop`, `whoosh`, `click` or `foley` that matches what the picture
 does at that moment, never a bass `impact` or a `sting`.
 
+### The energy layer (every frame but the close)
+Every frame has two layers: your picture carries the meaning, and code's energy layer (`hook.js`)
+wraps it on every reel: a camera that lands, drifts and tilts in 3D, a transition into every shot
+change and camera moment, light, rings, particles and motion trails where each moment happens, a
+colour split on the transitions, a bump on every word it ticks on, and on each frame's peak a
+vignette and colour dip before it, then speed lines, sparkles, a light sweep, a flash and a shake,
+with sounds of its own on all of it. The close (frame 8) keeps its own motion.
+- Its moments are yours. On frame 2 they come from the hook score below; on every other frame,
+  from your events file: every `impact`, `pop`, `sting` and `whoosh` you declare is a moment, each
+  shot change is a camera moment, and the frame's last `impact` is its peak (without one, its last
+  strongest hit after its first 40%). So declare an `impact` on the hit the frame pays off on.
+- Draw none of the layer's own effects: no drift, flash, ring, particle, glow, trail or sparkle of
+  your own around a moment, no camera shake.
+- Draw the scene in depth (parts at different distances, a ground that fills the frame), so the
+  camera's moves read as 3D.
+- Between moments, what the voice is explaining stays readable: no idle motion.
+
+### The hook score (frame 2)
+When code scored frame 2, your message carries its score as `<hook_score>`: a few moments in time
+order, each on a word, on a part of your scene, with what it makes the viewer understand, and one
+peak.
+- Make each picture moment (`arrive`, `pop`, `split`, `combine`, `transform`, `travel`, `multiply`,
+  `react`, `light`) happen at its time to the part it names, with weight (§ Motion: anticipation,
+  squash on contact, overshoot and settle; the kit's verbs carry them), and give it its sound in
+  your events file at the same time.
+- `cut_in` and `pull_back` are your shots: a shot that starts at that time. `push`, `whip`, `breath`
+  and `shake` are the layer's: draw none of them.
+- With `breath`, nothing new starts moving in its window before the peak; the peak is the picture's
+  biggest motion. Code adds the peak's low hit, chime and swell: your events voice only
+  what physically happens.
+
 ### The hand-off (frame 3)
 Code writes `03-handoff.js` and its events from `assets/handoff.json` (the job's pick from the
 hand-off bank, `handoff-bank.js`): `handoffFrame()` (`handoff.js`) draws the card "today's AI
@@ -325,7 +356,10 @@ into constants.
   camera roughly; do not hand-tune offsets. `fit: false` (or `fit: { orbit: false }`, `fit: {
   frame: false }`) keeps your angle only: the subject still reaches its kind's size and stays whole
   inside the safe area, and every cast thing stays whole in the picture or out of it; a cut opts out
-  with `popIn: false`.
+  with `popIn: false`. Whatever the opt-out, no critter's face is cut by the frame's edge in any
+  shot, your own camera included: the kit slides, backs off or pushes in to the nearest framing
+  with every face whole or wholly out, the subject still on screen. A subject the action carries
+  out of the frame during a shot is framed where it is seen, not chased.
   A close or an insert focuses on its subject unless it says `focus` (`focus: false` keeps it all
   sharp): what lies behind goes soft, so a sign on the wall never fights the captions.
 - **HARD CONSTRAINT — a critter stays in its place:** a critter a shot of a place casts is in the
@@ -385,7 +419,7 @@ into constants.
 | `DRESSING` | `{ <place id>: [{ id, at, state? }] }`: each place's set dressing, declared once (`LENS` or `OBJ` ids) |
 | `STORY` | `[<id>]`: the objects that enter or leave on screen (never in `DRESSING`) |
 | `CAST` | `{ <critter id>: { body, role, view } }` (`role` a `ROLES` name or `'bare'`; an older `outfit` is read as a role, § Roles) |
-| `LAYOUT` | `{ <entity id>: { at: [x, y, z], face? } }`; a thing a critter handles sits within reach of its spot (`reachProblems`, § Critters) |
+| `LAYOUT` | `{ <entity id>: { at: [x, y, z], face?, readBy? } }`; a thing a critter handles sits within reach of its spot (`reachProblems`, § Critters); a thing with art on a standing face (a screen, a sign, a panel) names who reads it in `readBy`: a cast id, or `'viewer'` (§ Solids: a screen faces its reader) |
 | `SIZES` | `{ <entity id>: { w, d, h, scale? } }` in cm; `scale` is `'cheat'` or a factor |
 | `ENTITIES` | `{ <entity id>: '<the real part it stands for>' }` |
 | `STATES` | each variable's start value and its value at the end of each beat |
@@ -644,10 +678,19 @@ other frame.
 - **Lens solids** (`lens.js`): `box(P, at, size, tones, R, opts)` (also `slab`),
   `obox(P, o, U, V, N, tones, R, opts)`, `cylinder(P, at, r, h, tones, R)`, `sphere(P, at, r, tones,
   R)`, `quad(P, pts, fill)`, `faceArt(P, origin, U, V, inner)` (flat art on one side of a solid: a
-  screen, a panel, a printed face), `hinge(at, { width, height, along,
+  screen, a panel, a printed face; code lays it in true perspective and draws it only from the side
+  it reads from), `hinge(at, { width, height, along,
   swing, deg })`, `openBox(P, at, size, tones, R, { open, contents })` (its contents stay behind its
   edges). Shadows: `contactShadow(P, footprint)`, `shadowsOf(P, footprint, height, R)`,
   `floorShadow(P, poly)`.
+- **HARD CONSTRAINT — a screen faces its reader:** a face's art reads from one side only, and from
+  behind the kit draws the solid's back, never its content. So stage who reads what before the
+  shots: a critter at a laptop, phone or sign stands on its screen's side and looks at it. A critter
+  seen from the front (view front) looks toward the camera, so what it reads stands in front of it
+  with its back to us, and its content goes in an insert taken from the critter's side. To show a
+  screen and its user in one shot, the critter is seen from behind (view back) with the screen
+  beyond it, facing it and us: over the shoulder. A face only the audience reads faces the front of
+  the set. `LAYOUT.<id>.readBy` names the reader and the world check holds it.
 - **Tags:** `entity(P, id, at, size, svg)` marks a world entity for labels, subjects and checks;
   `focal(P, at, size, svg, { name })` marks the beat's focal.
 - **Labels:** `labelFor(id, text, { P, shot, at, height, lift, size, u })` anchors a label in world

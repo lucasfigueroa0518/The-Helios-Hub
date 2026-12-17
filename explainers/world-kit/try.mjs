@@ -1625,23 +1625,83 @@ export async function lensWorldProblems(mod) {
       }
     }
   }
+  const faces = {};
+  const at = {};
   for (const [id, entity] of Object.entries(mod.LENS ?? {})) {
     if (typeof entity !== 'function') {
       errors.push(`LENS.${id} must be a function (P, R, state, pose) => ({ at, svg })`);
       continue;
     }
     try {
+      lensKit.watchFaceArt?.((f) => (faces[id] ??= []).push(f));
       const it = entity(P, R, state, {});
+      lensKit.watchFaceArt?.(null);
+      if (it && Array.isArray(it.at)) at[id] = it.at;
       // off stage until the narration needs it: an empty drawing is fine
       if (it === '' || it === null || it === undefined || (typeof it === 'object' && it.svg === '')) continue;
       if (typeof it.svg !== 'string' || !Array.isArray(it.at) || it.at.length !== 3 || !it.at.every(Number.isFinite)) errors.push(`LENS.${id}(P, R, state, pose) must return { at: [x, y, z], svg } (at: the world point that stands for it, in cm)`);
       else for (const p of frameProblems(it.svg)) errors.push(`LENS.${id}: ${p}`);
     } catch (e) {
+      lensKit.watchFaceArt?.(null);
       errors.push(`LENS.${id}(P, R, state, pose) threw: ${e?.message ?? e}`);
     }
   }
+  errors.push(...screenReaderProblems(faces, { layout: mod.LAYOUT ?? {}, cast: mod.CAST ?? {}, at }));
   return errors;
 }
+
+/**
+ * Screens face whoever reads them (2026-12-17). Every LENS entity that lays art on a standing face
+ * (faceArt: a screen, a sign, a panel, a printed side) names its reader in LAYOUT.<id>.readBy: a
+ * cast id, or 'viewer' for a face only the audience reads. A face reads from one side only
+ * (lens.js readSide; from behind the kit draws no art), so:
+ * - the viewer's faces turn toward the front of the set (world −y, where every shot looks from);
+ * - a critter's face turns toward that critter, and the critter looks at it: a critter seen from the
+ *   front (view front) looks toward −y, so what it reads stands in front of it with its back to us
+ *   (we see the lid's back, the screen in an insert from the critter's side); a critter seen from
+ *   behind (view back) looks toward +y, so what it reads stands beyond it, facing it and us: over
+ *   the shoulder, the way to show a screen and its user in one shot.
+ * `faces`: { <id>: [{ origin, U, V, read }] } as LENS drew them; `at`: { <id>: [x, y, z] } where
+ * each stands (LAYOUT's `at` first). World cm, x right, y back, z up.
+ */
+export function screenReaderProblems(faces, { layout = {}, cast = {}, at = {} } = {}) {
+  const out = [];
+  const where = (id) => layout[id]?.at ?? at[id] ?? null;
+  for (const [id, list] of Object.entries(faces)) {
+    const standing = list.filter((f) => Math.abs(f.read[2]) < 0.6);
+    if (!standing.length) continue;
+    const reader = layout[id]?.readBy;
+    if (!reader) {
+      out.push(`LENS.${id} lays art on a standing face (a screen, a sign, a panel): name who reads it in LAYOUT.${id}.readBy (a cast id, or 'viewer')`);
+      continue;
+    }
+    for (const f of standing) {
+      const c = [0, 1, 2].map((k) => f.origin[k] + f.U[k] / 2 + f.V[k] / 2);
+      const flat = Math.hypot(f.read[0], f.read[1]) || 1;
+      const rd = [f.read[0] / flat, f.read[1] / flat];
+      if (reader === 'viewer') {
+        if (rd[1] > -0.5) out.push(`LENS.${id}'s art reads toward ${dirName(rd)}, but LAYOUT.${id}.readBy is 'viewer': turn it to face the front of the set (world −y)`);
+        continue;
+      }
+      const p = where(reader);
+      if (!p) { out.push(`LAYOUT.${id}.readBy is '${reader}', which has no LAYOUT entry or LENS position`); continue; }
+      const to = [p[0] - c[0], p[1] - c[1]];
+      const d = Math.hypot(to[0], to[1]) || 1;
+      const view = layout[reader]?.face ?? cast[reader]?.view ?? 'front';
+      const looks = view === 'back' ? 1 : -1; // the way the critter looks along y
+      const sees = (rd[0] * to[0] + rd[1] * to[1]) / d > 0.3;
+      const faces2 = Math.sign(c[1] - p[1]) === looks;
+      if (sees && faces2) continue;
+      const how = view === 'back'
+        ? `${reader} is seen from behind, looking toward the back of the set: stand ${id} beyond ${reader} (further back), its screen turned toward ${reader} and the camera (over the shoulder)`
+        : `${reader} faces the camera: stand ${id} in front of ${reader}, its screen turned toward ${reader} (we see its back; show the screen in an insert from ${reader}'s side), or turn ${reader} around (view back) and keep the screen facing us beyond it, over the shoulder`;
+      out.push(`${reader} reads ${id}, but ${!sees ? `${id}'s screen faces ${dirName(rd)}, away from ${reader}` : `${reader} looks away from it`}: ${how}`);
+    }
+  }
+  return out;
+}
+
+const dirName = ([x, y]) => (Math.abs(y) >= Math.abs(x) ? (y < 0 ? 'the front (the camera)' : 'the back wall') : x < 0 ? 'the left' : 'the right');
 
 
 // ── hx-6 (VISUAL_SYSTEM_6.md § 2, § 4, § 6): critter D's bodies, roles (wear) and the orange rule ──

@@ -47,7 +47,7 @@ import { frame, E, MIN_RAMP, rampIn } from './motion.js';
 import { T, el, g, id, ref, groundName } from './draw.js';
 import { GROUNDS } from './core.js';
 import { lens, cameraAt, worldAt, framedBoxes, framedLabels, SAFE } from './lens.js';
-import { placeCast, setPlaceKeep, staysInPlace, shotCameraOverride, probing, identitiesOf, swapIdentities, visibleWeight, asGhost } from './continuity.js';
+import { placeCast, setPlaceKeep, staysInPlace, shotCameraOverride, probing, identitiesOf, swapIdentities, visibleWeight, asGhost, collectLands, punchAt, punchTimes, eventHits } from './continuity.js';
 import { setView, split } from './layout.js';
 
 /** Shot kinds (EX3-90): cameras on the one scene. */
@@ -108,7 +108,8 @@ export function shotCamera(shot, local = 0, length = 3, pivot = [540, 960]) {
   const kind = SHOT_KINDS[shot.kind] ?? SHOT_KINDS.medium; // validateShots names a bad kind
   const base = shot.zoom ?? kind.zoom;
   const push = Math.min(shot.push ?? 1, MAX_PUSH);
-  const u = Math.max(0, Math.min(1, local / Math.max(0.5, Number.isFinite(length) ? length : 3)));
+  // the push lands (2026-12-17): it arrives at 0.8 of the shot and holds to the cut
+  const u = Math.max(0, Math.min(1, local / (0.8 * Math.max(0.5, Number.isFinite(length) ? length : 3))));
   const zoom = base * Math.pow(push, u * (2 - u)); // eased: the push settles
   const [sx, sy] = shot.on ?? SUBJECT_AT;
   const [cx, cy] = pivot;
@@ -198,8 +199,10 @@ function drawShot(snapped, shots, k, t, draw, o) {
   const paint = Array.isArray(log) ? [] : undefined;
   globalThis.__hxPaintLog = paint;
   let parts;
+  let lands = [];
   try {
-    parts = draw(shot, local, k, lensShot ? { P, cam, inShot: (id) => inShot(shot, id) } : undefined);
+    // the objects drawn note when they land (objects.js), for the camera punch below
+    [parts, lands] = collectLands(() => draw(shot, local, k, lensShot ? { P, cam, inShot: (id) => inShot(shot, id) } : undefined));
   } finally {
     setView(prev);
     setPlaceKeep(prevKeep);
@@ -217,7 +220,21 @@ function drawShot(snapped, shots, k, t, draw, o) {
   // the drawing into the band, washes above WASH_ZOOM unless it says wash: false
   const tight = lensShot ? 0 : camera.zoom;
   const wash = shot?.wash === true || (shot?.wash !== false && tight > WASH_ZOOM) ? bandWash() : '';
-  return { k, shot, cam, lensShot, parts, paint, opts: { ...o, camera, ...(lensShot ? { lens: P } : {}) }, wash, length };
+  // the camera punch (2026-12-17): ≤3% in toward the framing centre on an impact this shot draws or
+  // a hit the frame's sound plays (impact, pop, sting; not while scene-fit probes the framing)
+  const punch = probing() ? 1 : punchAt(t, punchTimes([...lands, ...eventHits()], listed.at, listed.at + length));
+  // a 2D crop shot punches its camera; a lens shot is already projected, so its picture is scaled by
+  // the same factor about the same point (shown() below)
+  const framed = punch === 1 || lensShot ? camera : punched(camera, punch, o.pivot ?? [540, 960]);
+  return { k, shot, cam, lensShot, parts, paint, opts: { ...o, camera: framed, ...(lensShot ? { lens: P } : {}) }, wash, length, punch: lensShot ? punch : 1 };
+}
+
+/** `camera` (cameraTransform semantics, no roll) zoomed by f about the framing centre SUBJECT_AT on
+ *  screen: that point stays put and everything around it grows by f. */
+function punched(camera, f, [cx, cy]) {
+  const z = camera.zoom ?? 1;
+  const k = (1 - 1 / f) / z;
+  return { ...camera, zoom: z * f, x: (camera.x ?? 0) + (SUBJECT_AT[0] - cx) * k, y: (camera.y ?? 0) + (SUBJECT_AT[1] - cy) * k };
 }
 
 /** The picture a shot draws: its `picture` name (a crop shot that draws its own composition), else null. */
@@ -356,7 +373,9 @@ export function shotFrame(t, shots, draw, o = {}, seam = null) {
   const plain = PLAIN || probing();
   const shown = (d, parts = d.parts) => {
     if (Array.isArray(globalThis.__hxPaintLog) && d.paint) globalThis.__hxPaintLog.push(...d.paint);
-    return g(shotTags(d.shot, d.k), frame(t, d.opts, d.lensShot ? markOverlays(parts) : parts, seam)) + d.wash;
+    let pic = frame(t, d.opts, d.lensShot ? markOverlays(parts) : parts, seam);
+    if (d.punch > 1) { const [cx, cy] = SUBJECT_AT; pic = g({ transform: `translate(${cx} ${cy}) scale(${Math.round(d.punch * 10000) / 10000}) translate(${-cx} ${-cy})` }, pic); }
+    return g(shotTags(d.shot, d.k), pic) + d.wash;
   };
   const at = (k) => drawShot(snapped, shots, k, t, draw, o);
   if (FORCE !== null && FORCE >= 0 && FORCE < snapped.length) return shown(at(FORCE));
@@ -438,8 +457,10 @@ export function shotLensAt(shot, local = 0, length = 3) {
   const moves = [];
   if (m && !Array.isArray(m) && SHOT_MOVES[m.kind]) {
     const at = m.at ?? 0;
-    const dur = m.dur ?? Math.max(0.5, (Number.isFinite(length) ? length : 3) - at);
-    const base = { at, dur, e: m.e ?? 'world' };
+    // the camera lands (2026-12-17): by default the move eases in gently, settles long and arrives
+    // ~20% before the cut, then holds; a written dur or e stays as written
+    const dur = m.dur ?? Math.max(0.6, ((Number.isFinite(length) ? length : 3) - at) * 0.8);
+    const base = { at, dur, e: m.e ?? 'land' };
     if (m.kind === 'push') moves.push({ ...base, kind: 'push', by: Math.abs(m.by ?? 40) });
     if (m.kind === 'pull') moves.push({ ...base, kind: 'push', by: -Math.abs(m.by ?? 40) });
     if (m.kind === 'pan') moves.push({ ...base, kind: 'pan', deg: m.deg ?? 10 });

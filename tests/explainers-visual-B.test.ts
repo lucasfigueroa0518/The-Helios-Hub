@@ -81,6 +81,11 @@ test('continuity: specks are dropped; identities are found by carry, frame-who, 
   const kept = '<g transform="scale(0.5)"><rect width="9" height="9"/></g>';
   const out = C.dropSpecks(speck + faint + kept);
   assert.equal(out, kept, 'hidden means not drawn');
+  // the scale is the size on screen: a photo drawn small inside a scaled-up phone stays (Image Classification, 2026-12-17)
+  const nested = '<g transform="translate(400 900) scale(33)"><rect width="16" height="30"/><g transform="translate(8 9) scale(0.035)"><path d="M0 0h250v250z"/></g></g>';
+  assert.equal(C.dropSpecks(nested), nested, 'a drawing nested in a scaled-up group is not a speck');
+  const tiny = '<g transform="scale(0.5)"><g transform="scale(0.03)"><rect/></g></g>';
+  assert.equal(C.dropSpecks(tiny), '<g transform="scale(0.5)"></g>', 'a group that is small on screen is still a speck');
   const svg = '<g data-carry="a" data-carry-box="0 0 10 10"><rect/></g><g data-frame-who="b" data-frame-box="20 20 40 40"><rect/></g>';
   const ids = C.identitiesOf(svg);
   assert.equal(ids.size, 2, 'one identity per carried thing and per framed object');

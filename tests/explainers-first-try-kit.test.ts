@@ -173,7 +173,7 @@ test('each composition namespaces its drawn ids, so frame 1 drawing frame 2 cann
   const html = frameHtml('02-define', 5, 'paper', { fit: true, world: true });
   const src = html.match(/const ns = (\(s\) => .*?);\n/)?.[1];
   assert.ok(src, 'the mount template namespaces ids');
-  assert.match(html, /world\.innerHTML = svg\(ns\(scene\.draw\(t\)\)\)/);
+  assert.match(html, /world\.innerHTML = svg\(ns\(hookCamera\(t, SCORE, \(u\) => scene\.draw\(u\)/);
   const ns = new Function(`return ${src}`)();
   const drawn = '<defs><clipPath id="f02-c1"><path d="M0 0"/></clipPath><linearGradient id="f02-l1"/></defs><g clip-path="url(#f02-c1)" data-id="x"><path fill="url(#f02-l1)"/><use href="#f02-l1"/></g>';
   const out = ns(drawn);
@@ -185,4 +185,40 @@ test('each composition namespaces its drawn ids, so frame 1 drawing frame 2 cann
   // frame 1 drawing the same scene gets different ids
   const opener = frameHtml('01-opener', 1, 'paper', { fit: true, world: true }).match(/const ns = (\(s\) => .*?);\n/)?.[1];
   assert.notEqual(new Function(`return ${opener}`)()(drawn), out);
+});
+
+test('fitBoxes: a probe where the action carried the subject wholly out of the frame is not framed after', async () => {
+  const { fit } = await kit();
+  const row = (box: number[]) => [{ who: 'phone', kind: 'entity', box }];
+  const seen = [380, 725, 796, 1505];
+  const gone = [2649, 295, 3086, 1075];
+  assert.deepEqual(fit.fitBoxes([row(seen), row(seen), row(gone)], 'phone'), [seen, seen, null]);
+  // never in the frame at all: every box is kept, so the fit can still bring the subject in
+  assert.deepEqual(fit.fitBoxes([row(gone), null], 'phone'), [gone, null]);
+  assert.deepEqual(fit.shownShares([row(seen), row(gone), null], 'phone'), [1, 0, 0]);
+});
+
+test('prepareScene: no face is cut by the frame edge, even by the builder\'s own camera under fit: false; the subject stays in', async () => {
+  const { shots, lens, fit } = await kit();
+  const list = [{ at: 0, kind: 'medium', camera: CAM, subject: 'box', cast: ['box', 'owner'], fit: false }];
+  const scene = {
+    ground: 'room',
+    shots: list,
+    draw: (t: number) => shots.shotFrame(t, list, (shot: any, local: number, _i: number, { P }: any) => {
+      const R = lens.rig(P, {});
+      const owner = lens.critterAt(P, 100, -100, 0, { who: 'owner' }, R); // its face straddles the right edge
+      return [lens.render(P, { items: [thing(lens, P, 'box', -60, 0), { id: 'owner', svg: owner.svg, at: [100, -100, 36] }], shot, local })];
+    }),
+  };
+  const times = [0.3, 0.9, 1.5];
+  const rowsOf = (s: any) => times.map((t) => lens.framedBoxes(String(s.draw(t))));
+  assert.equal(fit.cutCritters(rowsOf(scene)), times.length, 'the builder\'s camera cuts the face');
+  const ready = fit.prepareScene(scene, { duration: 2 });
+  const rows = rowsOf(ready);
+  assert.equal(fit.cutCritters(rows), 0, 'no face cut after the fit');
+  for (const r of rows) {
+    const b = fit.subjectBox(r, 'box');
+    assert.ok(b[0] >= 0 && b[2] <= 1080 && b[1] >= 0 && b[3] <= 1920, `the subject stays whole on screen: ${b}`);
+  }
+  assert.ok(ready.fits().cameras[1], 'the camera was moved');
 });

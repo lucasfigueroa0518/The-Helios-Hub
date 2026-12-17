@@ -22,10 +22,14 @@ import { pathToFileURL } from 'node:url';
 
 import { projectFrames } from './frames.mjs';
 import { loadLibrary } from './sfx-library.mjs';
-import { motionFor, offBeat, soundShape, syncTime } from './sync.mjs';
+import { FPS, motionFor, offBeat, soundShape, syncTime } from './sync.mjs';
 
 export const LIBRARY = 'assets/sfx-library';
 export const OUT = 'assets/sfx/events.wav';
+/** The frames' hit times for the camera punch (a module the compositions import). */
+export const HITS_FILE = 'assets/sfx/hits.js';
+/** The sound kinds the camera punches on: a scene's hits. */
+export const HIT_KINDS = ['impact', 'pop', 'sting'];
 
 /**
  * Default searches and levels per event kind (2.0's SOUND A-5 table, plus click).
@@ -446,6 +450,12 @@ export function withEventsTrack(meta, total) {
   return { ...meta, sfx: [...others, { frame: 1, file: OUT, offset_s: 0, duration_s: r3(total), volume: TRACK_VOLUME, source: 'host', role: 'events' }] };
 }
 
+/** A frame-local event time `t` moved onto the first rendered frame at or after it (2026-12-17: the
+ *  hit lands on the frame), counted on the reel's frame grid when the frame starts at `start` s. */
+export function onFrame(t, start = 0, fps = FPS) {
+  return r3(Math.max(0, Math.ceil((start + t) * fps - 1e-6) / fps - start));
+}
+
 /** Design and place the reel's sound effects for the project at `root`. */
 export function placeSound(root, { ffmpeg = 'ffmpeg', motion } = {}) {
   const errors = [];
@@ -473,16 +483,37 @@ export function placeSound(root, { ffmpeg = 'ffmpeg', motion } = {}) {
       if (problems.length) errors.push(...problems.map((p) => `${f.id}: ${p}`));
       eventsById[f.id] = (Array.isArray(list) ? list.filter((e) => eventProblems([e], f.duration).length === 0) : []).map((e) => {
         const s = syncTime(curves[f.id]?.curve, e, curves[f.id]?.fps);
-        if (!s.moved) return e;
-        const t = r3(Math.min(Math.max(0, s.t), Math.max(0, f.duration - 0.05)));
-        synced.push({ frame: f.id, kind: e.kind, ...(e.what ? { what: e.what } : {}), from: e.t, to: t });
-        return { ...e, t };
+        const last = Math.max(0, f.duration - 0.05);
+        const at = s.moved ? Math.min(Math.max(0, s.t), last) : e.t;
+        // the hit lands on the frame: the first rendered frame at or after it (never past the frame's end)
+        let t = onFrame(at, f.start);
+        if (t > last) t = at;
+        if (s.moved) synced.push({ frame: f.id, kind: e.kind, ...(e.what ? { what: e.what } : {}), from: e.t, to: t });
+        return Math.abs(t - e.t) < 1e-9 ? e : { ...e, t };
       });
       events += eventsById[f.id].length;
     } catch (e) {
       errors.push(`${f.id}.events.json is not valid JSON: ${e?.message ?? e}`);
     }
   }
+  // the energy layer's own sounds (layer.mjs): on their written times (a word tick belongs to its word, not to motion)
+  for (const f of frames) {
+    const file = join(root, 'assets', 'frames', `${f.id}.layer-events.json`);
+    if (!existsSync(file)) continue;
+    try {
+      const list = JSON.parse(readFileSync(file, 'utf8'));
+      const last = Math.max(0, f.duration - 0.05);
+      const own = (Array.isArray(list) ? list : []).filter((e) => eventProblems([e], f.duration).length === 0).map((e) => ({ ...e, t: Math.min(onFrame(e.t, f.start), last), layer: true }));
+      eventsById[f.id] = [...(eventsById[f.id] ?? []), ...own];
+      events += own.length;
+    } catch (e) {
+      errors.push(`${f.id}.layer-events.json is not valid JSON: ${e?.message ?? e}`);
+    }
+  }
+  // the hits each frame's camera punches on (continuity.js HIT_KINDS), at their final frame times
+  const hits = Object.fromEntries(Object.entries(eventsById).map(([id, list]) => [id, list.filter((e) => !e.layer && HIT_KINDS.includes(e.kind)).map((e) => r3(e.t))]));
+  mkdirSync(join(root, 'assets', 'sfx'), { recursive: true });
+  writeFileSync(join(root, HITS_FILE), `// The hits each frame's camera punches on (sound.mjs writes it; continuity.js HIT_KINDS).\nexport default ${JSON.stringify(hits)};\n`);
   const metaFile = join(root, 'audio_meta.json');
   const meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, 'utf8')) : { bgm: null, voices: [], sfx: [] };
   const { cues, dropped } = eventsToCues(frames, eventsById, catalog);

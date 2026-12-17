@@ -29,6 +29,8 @@ import { BUILDER_COMMANDS_LINE } from '@/lib/explainers/render/policy';
 import { HYPERFRAMES_BIN } from '@/lib/explainers/render/workspace';
 import type { LintViolation } from '@/lib/explainers/types';
 import { blockingFor } from '../../../explainers/world-kit/blocking.js';
+import { resolveScore, scoreMarkdown } from '../../../explainers/world-kit/hook-plan.mjs';
+import type { HookFacts, RawHookScore } from '@/lib/explainers/hook/planner';
 import { projectFrames, writeCloseLine } from '../../../explainers/world-kit/frames.mjs';
 
 export type BuilderAgent = typeof SCENE_BUILDER_AGENT | typeof SCENE_FRAME_WORKER_AGENT | typeof TECH_FRAME_WORKER_AGENT;
@@ -49,7 +51,44 @@ export type BuildDeps = {
   exec?: Exec;
   /** A resumed build (RESUME_PROMPT): keep what is on disk, do only what is missing. */
   resume?: { note?: string };
+  /** The hook director (lib/explainers/hook/planner.ts): frame 2's score, before its builder runs
+   *  (the caller picks the model and records the cost). Absent or null: frame 2 is scored from its
+   *  own events, as every other frame is. */
+  planHook?: (facts: HookFacts) => Promise<RawHookScore | null>;
 };
+
+/** The frame that opens on the definition: the hook director scores it. */
+export const HOOK_FRAME = 2;
+
+/**
+ * What the hook director reads about frame 2: the term, the definition line, its paced words
+ * (assets/timing/<id>.json, frame-relative seconds) and the frame's storyboard block. Null when the
+ * frame has no timing yet.
+ */
+export function hookFacts(projectDir: string, id: string): HookFacts | null {
+  const timingFile = path.join(projectDir, 'assets', 'timing', `${id}.json`);
+  if (!fs.existsSync(timingFile)) return null;
+  const timing = JSON.parse(fs.readFileSync(timingFile, 'utf8')) as { duration?: number; words?: { text: string; start: number; end: number }[] };
+  const words = (timing.words ?? []).map((w) => ({ text: w.text, start: w.start, end: w.end }));
+  if (!words.length || !Number.isFinite(timing.duration)) return null;
+  const board = fs.readFileSync(path.join(projectDir, 'STORYBOARD.md'), 'utf8');
+  const block = new RegExp(`## Frame ${HOOK_FRAME}\\b[\\s\\S]*?(?=\\n## Frame |$)`).exec(board)?.[0] ?? '';
+  const term = (/^term:\s*(.+)$/m.exec(board)?.[1] ?? '').trim();
+  const line = /voiceover:\s*"([^"]+)"/.exec(block)?.[1] ?? words.map((w) => w.text).join(' ');
+  const frameBrief = block.split('\n').filter((l) => /^\s*-\s*(scene|shots|ground|look)|^\s{2,}-/.test(l)).join('\n');
+  return { term, line, words, frameBrief, dur: timing.duration! };
+}
+
+/** Frame 2's score from the director, resolved by code's hard rules and written where the builder
+ *  (<id>.score.md, builderMessage) and the layer (<id>.score.json, layer.mjs) read it. */
+export function writeHookScore(projectDir: string, id: string, raw: RawHookScore, facts: HookFacts): string[] {
+  const { score, problems } = resolveScore(raw, { words: facts.words, dur: facts.dur });
+  const frames = path.join(projectDir, 'assets', 'frames');
+  fs.mkdirSync(frames, { recursive: true });
+  fs.writeFileSync(path.join(frames, `${id}.score.json`), `${JSON.stringify(score, null, 1)}\n`);
+  fs.writeFileSync(path.join(frames, `${id}.score.md`), `${scoreMarkdown(score)}\n`);
+  return problems;
+}
 
 export type BuildOutcome = { capped: boolean; stopped: boolean; notes: string[]; dispatches: number };
 
@@ -355,12 +394,16 @@ export function builderMessage(projectDir: string, id: string, task = ''): strin
   const timingRel = `assets/timing/${id}.json`;
   const timing = readOrNull(projectDir, timingRel);
   const identity = readOrNull(projectDir, 'assets/world/identity.js');
+  // the definition hook's score (hook-plan.mjs), when code scored this frame (frame.md § The hook score)
+  const scoreRel = `assets/frames/${id}.score.md`;
+  const score = readOrNull(projectDir, scoreRel);
   const inline = [
     `your role file (.hyperframes/frame-packets/_role.md)`,
     `your packet (.hyperframes/frame-packets/${id}.md)`,
     ...(arc.length ? [`STORYBOARD.md's ${arc.map((a) => a.split('\n')[0].replace(/^##\s+/, '## ')).join(' and ')}`] : []),
     ...(timing !== null ? [`your timing file (${timingRel})`] : []),
     ...(identity !== null ? ['assets/world/identity.js'] : []),
+    ...(score !== null ? [`your hook score (${scoreRel})`] : []),
   ];
   const named = inline.length > 2 ? `${inline.slice(0, -1).join(', ')} and ${inline[inline.length - 1]}` : inline.join(' and ');
   return [
@@ -378,6 +421,7 @@ export function builderMessage(projectDir: string, id: string, task = ''): strin
     ...(timing !== null ? [`<timing path="${timingRel}">`, timing, '</timing>', ''] : []),
     ...(identity !== null ? ['<identity path="assets/world/identity.js">', identity, '</identity>', ''] : []),
     ...(blocking ? [`<blocking path="assets/world/blocking.json" frame="${id}">`, blocking, '</blocking>', ''] : []),
+    ...(score !== null ? [`<hook_score path="${scoreRel}">`, score, '</hook_score>', ''] : []),
     [task, FRAME_REPORT].filter(Boolean).join(' '),
   ].join('\n');
 }
@@ -554,6 +598,25 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
     }
   }
 
+  // ── Step 5.35: the hook director scores frame 2 (Explainers 5.0, 2026-12-17) ─────────────────
+  const hookId = ids.get(HOOK_FRAME);
+  if (deps.planHook && hookId && !(resuming && fs.existsSync(path.join(projectDir, 'assets', 'frames', `${hookId}.score.json`)))) {
+    const facts = hookFacts(projectDir, hookId);
+    if (!facts) notes.push(`Hook director: frame ${hookId} has no paced words yet; scored from its own events instead.`);
+    else {
+      try {
+        const raw = await deps.planHook(facts);
+        if (raw) {
+          const problems = writeHookScore(projectDir, hookId, raw, facts);
+          log('hook_score', { frame: hookId, problems });
+          if (problems.length) notes.push(`Hook score problems code kept after the director's fix: ${problems.join('; ')}`);
+        }
+      } catch (e) {
+        notes.push(`Hook director failed (${e instanceof Error ? e.message : String(e)}); frame ${hookId} is scored from its own events.`);
+      }
+    }
+  }
+
   // ── Step 5.4: the frames, by look, in parallel ───────────────────────────────────────────────
   const looks = storyboardLooks(storyboardNow());
   const agentOf = (n: number): BuilderAgent => {
@@ -664,10 +727,22 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
     if (!okOf(r)) notes.push(`sound.mjs did not print "ok": true: ${errorsOf(r).join('; ') || tail(r)}`);
     return per;
   };
+  // the energy layer on every frame but the close (layer.mjs): the pictures' motion measured, each
+  // frame's score and sounds written, the compositions mounted again with it. Before every sound pass:
+  // the layer's sounds are mixed with the frames' own, and a rewritten events file moves its moments.
+  const layer = () => {
+    const m = node(kit('sync.mjs'));
+    if (m.status !== 0) notes.push(`sync.mjs: ${errorsOf(m).join('; ') || tail(m)}`);
+    const l = node(kit('layer.mjs'));
+    if (l.status !== 0) notes.push(`layer.mjs: ${errorsOf(l).join('; ') || tail(l)}`);
+    mountAll();
+  };
+  layer();
   let dropped = sound();
   const resound = [...dropped].filter(([n, ev]) => ev.length >= DROPPED_EVENTS_THRESHOLD && ids.has(n) && !CODE_FRAMES.has(n)).map(([n]) => n);
   if (resound.length) {
     await Promise.all(resound.map((n) => build(n, `Rewrite your events file assets/frames/${moduleId(n, ids.get(n)!)}.events.json: these events matched no sound:\n${list(dropped.get(n)!)}\nUse frame.md's foley words. Change nothing else.`, 'frame:sound')));
+    layer();
     dropped = sound();
   }
   for (const [n, ev] of dropped) if (ev.length >= DROPPED_EVENTS_THRESHOLD) notes.push(`Frame ${ids.get(n) ?? n}: sound events still dropped: ${ev.join('; ')}`);
@@ -700,7 +775,7 @@ export async function runBuild(deps: BuildDeps): Promise<BuildOutcome> {
   const refix = [...final.keys()].filter((n) => ids.has(n) && !CODE_FRAMES.has(n));
   if (refix.length) {
     await Promise.all(refix.map((n) => build(n, `HyperFrames' finalize checks report these failures on your frame's elements. Fix each with the smallest edit to assets/frames/${moduleId(n, ids.get(n)!)}.js, run your self-check, and hand back.\n${list(final.get(n)!)}`, 'frame:finalize')));
-    for (const n of refix) node(kit('mount.mjs'), [ids.get(n)!]);
+    layer();
     final = finalize();
   }
   for (const [n, errs] of final) notes.push(`Frame ${ids.get(n) ?? n}: finalize checks left:\n${list(errs)}`);
