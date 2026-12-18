@@ -4,7 +4,7 @@
 // marked frames), sound (foley and ambience), captions, then index.html and the transitions (the close always
 // fades in: frames.mjs withCloseFade, MD-143). The job's repair step and the fixture smoke run share it.
 //
-//   node assets/kit/assemble.mjs [--no-music]     (run from the project root)
+//   node assets/kit/assemble.mjs [--no-music] [--no-energy]     (run from the project root)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ export function voiceCuts(root) {
   return out;
 }
 
-export async function assemble(root, { music = true, placeMusic = null, measure = null } = {}) {
+export async function assemble(root, { music = true, placeMusic = null, measure = null, energy = true } = {}) {
   const done = [];
   const errors = [];
   const metaFile = join(root, 'audio_meta.json');
@@ -64,25 +64,44 @@ export async function assemble(root, { music = true, placeMusic = null, measure 
     else errors.push(...result.errors.map((e) => `music: ${e}`));
   }
 
+  // The rest-of-reel energy layer (energy.mjs): its sounds, the pumped bed and each frame's picture score, then the
+  // frames mounted again so their compositions draw it. Never a blocker: its problems are warnings.
+  const warnings = [];
+  if (energy) {
+    const layer = await (await import('./energy.mjs')).placeEnergy(root).catch((e) => ({ ok: false, errors: [e instanceof Error ? e.message : String(e)], warnings: [] }));
+    warnings.push(...(layer.errors ?? []), ...(layer.warnings ?? []));
+    if (layer.ok) {
+      const again = mountFrames(root);
+      errors.push(...again.errors.map((e) => `mount: ${e}`));
+      done.push(`the energy layer on ${layer.frames.length} frames (${Object.entries(layer.counts ?? {}).map(([k, n]) => `${n} ${k}`).join(', ')})`);
+    }
+  }
+
   const sound = placeSound(root);
   errors.push(...sound.errors.map((e) => `sound: ${e}`));
   done.push(`placed ${sound.placed} of ${sound.events} sound events`);
+  // Every non-voice sound ducks under the words (energy.mjs duckMix); a failure leaves the mix as it was.
+  if (energy) {
+    const duck = (await import('./energy.mjs')).duckMix(root);
+    if (duck.ducked.length) done.push(`ducked ${duck.ducked.join(' and ')} under the voice`);
+    warnings.push(...duck.errors.map((e) => `energy: ${e}`));
+  }
 
   const captions = runNode(root, join(scripts, 'captions.mjs'), ['build', '--storyboard', './STORYBOARD.md', '--audio-meta', './audio_meta.json', '--hyperframes', '.', '--out', './caption_groups.json']);
   if (captions) errors.push(captions);
   else done.push('built the captions');
   writeCloseFade(root);
   const assembled = runNode(root, join(scripts, 'assemble-index.mjs'), ['--storyboard', './STORYBOARD.md', '--hyperframes', '.']);
-  if (assembled) return { ok: false, done, errors: [...errors, assembled] };
+  if (assembled) return { ok: false, done, errors: [...errors, assembled], warnings };
   done.push('assembled index.html');
   const injected = runNode(root, join(scripts, 'transitions.mjs'), ['inject', '--storyboard', './STORYBOARD.md', '--hyperframes', '.']);
   if (injected) errors.push(injected);
   else done.push('injected the transitions');
-  return { ok: errors.length === 0, done, errors, dropped: sound.dropped };
+  return { ok: errors.length === 0, done, errors, warnings, dropped: sound.dropped };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  assemble(process.cwd(), { music: !process.argv.includes('--no-music') }).then((result) => {
+  assemble(process.cwd(), { music: !process.argv.includes('--no-music'), energy: !process.argv.includes('--no-energy') }).then((result) => {
     console.log(JSON.stringify(result, null, 1));
     process.exit(result.ok ? 0 : 1);
   });

@@ -1,0 +1,66 @@
+{
+ "room": {
+  "what": "a silent courtroom: benches creak, paper, a wall clock (bed)",
+  "bed": true
+ },
+ "gavel": {
+  "what": "the gavel on its block"
+ },
+ "folder": {
+  "what": "an evidence folder slapped on the table"
+ },
+ "projector": {
+  "what": "the evidence projector clicking on"
+ },
+ "screens": {
+  "what": "monitors switching on in turn"
+ },
+ "door": {
+  "what": "the heavy oak door booming shut behind the gallery"
+ },
+ "mon-a": {
+  "what": "the evidence monitor clunking over, static crackle"
+ },
+ "mon-b": {
+  "what": "the evidence display flicking to a new image: thunk, hum"
+ },
+ "mon-c": {
+  "what": "a relay click and a picture tube's soft whine"
+ },
+ "page-a": {
+  "what": "a binder page flipped over"
+ },
+ "page-b": {
+  "what": "the pages of a legal file riffled"
+ },
+ "slap-a": {
+  "what": "an evidence sticker slapped onto glass"
+ },
+ "slap-b": {
+  "what": "a rubber stamp thumped onto paper"
+ },
+ "slap-c": {
+  "what": "a label peeled and pressed down: rip, pat"
+ },
+ "pen": {
+  "what": "a fountain pen scratching a quick line"
+ },
+ "lift": {
+  "what": "the gavel taken up off its block, a robe sleeve rustling"
+ },
+ "bench": {
+  "what": "an oak bench creaking under a shifting weight"
+ },
+ "swish": {
+  "what": "the gavel swung down through the air"
+ },
+ "crack": {
+  "what": "the final gavel strike, cracking through the silent court"
+ },
+ "whip": {
+  "what": "a fast whip pan whoosh"
+ },
+ "stir": {
+  "what": "the gallery's benches creaking and scraping all at once, a stir of fabric (no voices)"
+ }
+}

@@ -39,8 +39,9 @@ export const STYLES = [
 /** Words that mark the music the reels must never use. */
 export const BANNED = /\b(calm|corporate|business|ambient|piano|cinematic|meditat\w*|relax\w*|lo-?fi|chill\w*|soft|gentle|peaceful|sleep\w*|sad|emotional|inspir\w*|motivational|electronic|edm|synth\w*|techno|house|trance|orchestra\w*)\b/i;
 
-/** The bed's level under the voice (EX3-82; the voice is nearly continuous now). */
-export const BED_VOLUME = 0.16;
+/** The bed's level under the voice (EX3-82; the voice is nearly continuous now). 0.28 (-11 dB,
+ *  about 11 dB under the voice) since 2026-12-17: Lucas wanted the music heard more (was 0.16). */
+export const BED_VOLUME = 0.28;
 /** Every bed is brought to this loudness before BED_VOLUME (EX3-94): the level of the RAG and
  *  fine-tuning beds Lucas kept (-16.6 and -15.5 LUFS); the training bed was -11.1. */
 export const BED_LUFS = -16.5;
@@ -208,8 +209,11 @@ export async function placeMusic(root, { search, download, screen = loadVoiceScr
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const result = await placeMusic(process.cwd()).catch((e) => ({ ok: false, errors: [e instanceof Error ? e.message : String(e)], choice: null }));
   // Write, then exit once stdout has drained: process.exit() right after console.log cut a piped
-  // report off at 64 KB, and the job read the cut JSON as "no errors" (2026-11-03).
-  process.stdout.write(`${JSON.stringify(result, null, 1)}\n`, () => process.exit(result.ok ? 0 : 1));
+  // report off at 64 KB, and the job read the cut JSON as "no errors" (2026-11-03). A promise
+  // chain, not top-level await, so a script can import BED_VOLUME from here.
+  Promise.resolve()
+    .then(() => placeMusic(process.cwd()))
+    .catch((e) => ({ ok: false, errors: [e instanceof Error ? e.message : String(e)], choice: null }))
+    .then((result) => process.stdout.write(`${JSON.stringify(result, null, 1)}\n`, () => process.exit(result.ok ? 0 : 1)));
 }

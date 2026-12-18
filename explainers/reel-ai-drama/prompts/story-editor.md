@@ -12,7 +12,8 @@ facts, the pictures and the length to others: you can't see them.
 
 1. First read only `L1`, cold, as someone scrolling past. Can you say in one sentence
    what you now need to know and why it matters to you? If you would swipe away satisfied or indifferent, the
-   hook fails: make that a note on `L1`, and say what left you cold. [MD-122]
+   hook fails: make that a note on `L1`, and say what left you cold. It also gets a note when it names anyone
+   outside the names a viewer already knows (must 1). [MD-122; Lucas, 2026-12-18]
 2. Read the script once, straight through, as a viewer would. Then tell the story back in one or two sentences,
    from the script alone.
 3. Note what would lose, confuse or bore that viewer: where you didn't know when or where you were, who someone

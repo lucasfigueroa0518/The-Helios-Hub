@@ -97,7 +97,8 @@ craft. Report the conflict in your last message.
 - Move the camera only for a reason: to follow a moving subject, to reveal new information, or to
   mark an emotional shift. Each move starts and ends on a good composition.
 - Keep the camera still when the viewer must read detail or follow a process: camera movement
-  competes with on-screen motion for attention.
+  competes with on-screen motion for attention. Code's energy layer is the one exception: on every frame but the close, its landing,
+  drift and transitions wrap the picture (frame.md § The energy layer).
 - Use shallow focus only to isolate one subject from a busy or irrelevant background. Use deep
   focus whenever the relationships between planes matter or several elements must be read. Blur is
   a lens choice, not a style default.
@@ -447,7 +448,8 @@ mix and keeps effects under the voice.
 - Sync every event that carries meaning (house style sets how dense: `house-style.md` § Sound and
   music). What to avoid is decorative syncing. Sound on motion that means nothing (idle loops,
   wiggles, flourishes) is noise, and it weakens the hits that matter. Literal sync on every
-  twitch (Mickey-mousing) belongs only to a deliberate comic gag.
+  twitch (Mickey-mousing) belongs only to a deliberate comic gag. Code's energy layer has its own sounds: its whooshes,
+  ticks on caption words as they land and the peaks' sounds (frame.md § The energy layer).
 - Give each material its own foley family (paper, pen, wood, plastic, glass, cloth) and keep it the
   same all the way through. Tactile, hand-made sounds make a stylized world feel physical, and
   consistent pairs teach the viewer what things are made of.

@@ -68,9 +68,10 @@ const HOOK_CHOICE_OR_NULL = {
   additionalProperties: false,
   properties: {
     id: { type: 'string', enum: [...HOOK_IDS] },
-    beats: { type: 'array', items: obj({ asset: str, on: str }) },
+    beats: { type: 'array', items: obj({ asset: str, on: str, known: { type: 'boolean' } }) },
     charged: str,
     headlines: { type: 'array', items: obj({ text: str, publisher: str, url: str }) },
+    labels: { type: 'array', items: obj({ text: str, on: str, for: nullableStr }) },
   },
   required: ['id', 'beats', 'charged'],
 } as const;

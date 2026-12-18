@@ -1,0 +1,89 @@
+{
+ "arena": {
+  "what": "the empty arena before the fight: low rumble, PA hum, huge reverb (bed)",
+  "bed": true
+ },
+ "drone": {
+  "what": "stadium bass drone, a far roar through concrete (bed)",
+  "bed": true
+ },
+ "bell": {
+  "what": "the ring bell, three dings"
+ },
+ "flashes": {
+  "what": "press cameras firing at ringside"
+ },
+ "ledon": {
+  "what": "floodlights and screens switching on"
+ },
+ "pyro": {
+  "what": "a pyro flame burst"
+ },
+ "erupt": {
+  "what": "the crowd erupting (wordless roar; screened)"
+ },
+ "punch": {
+  "what": "a punch landing, ropes rattling"
+ },
+ "murmur": {
+  "what": "the packed house murmuring before the fight, wordless (bed)",
+  "bed": true,
+  "voice_exception": "Lucas named the boxing ring's crowd (2026-12-18); low-passed so no word can be made out"
+ },
+ "shutter-a": {
+  "what": "a press DSLR shutter and flash pop at ringside"
+ },
+ "shutter-b": {
+  "what": "a press camera's motor drive, three frames"
+ },
+ "shutter-c": {
+  "what": "a flash unit popping and whining as it recharges"
+ },
+ "led-a": {
+  "what": "a jumbotron powering on: relay clunk, hum surging up"
+ },
+ "led-b": {
+  "what": "a jumbotron switching picture: a deep electric thump, static"
+ },
+ "led-c": {
+  "what": "a power breaker thrown: contactor slam, short buzz"
+ },
+ "spot-on": {
+  "what": "a follow spot striking on: shutter clank, arc hiss"
+ },
+ "spot-swing": {
+  "what": "moving-head lights swinging fast, servo whir, clunk"
+ },
+ "whip-a": {
+  "what": "a fast camera whip pan, air swish"
+ },
+ "whip-b": {
+  "what": "a heavy whoosh rushing past"
+ },
+ "cheer-a": {
+  "what": "the crowd bursting into a roar and applause (wordless)",
+  "voice_exception": "Lucas named the boxing ring's crowd (2026-12-18); a wordless roar, no chanting or words"
+ },
+ "cheer-b": {
+  "what": "a wave of cheering, whistles and stomping (wordless)",
+  "voice_exception": "Lucas named the boxing ring's crowd (2026-12-18); a wordless roar, no chanting or words"
+ },
+ "crowd-rise": {
+  "what": "the packed arena's stomping and pounding building through the concrete"
+ },
+ "apron-a": {
+  "what": "LED sign letters switching on: buzz and tink"
+ },
+ "apron-b": {
+  "what": "light panels clacking on one after another"
+ },
+ "dive": {
+  "what": "a diving whoosh into a deep air impact"
+ },
+ "ropes": {
+  "what": "ring ropes creaking and a glove thud on the canvas"
+ },
+ "bell-big": {
+  "what": "the ring bell struck once, close, long ring"
+ }
+}

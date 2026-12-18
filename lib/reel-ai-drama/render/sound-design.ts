@@ -16,6 +16,8 @@ import {
   STINGER_LIBRARY,
 } from '@/explainers/reel-ai-drama/kit/sound.mjs';
 import { asStinger, dropinStingers, findLibraryDir, isDropin, loadAmbience, loadLibrary } from '@/explainers/design/sfx/library.mjs';
+import { writeActs } from '@/lib/reel-ai-drama/render/energy';
+import { chargedWords } from '@/lib/reel-ai-drama/hooks/eligibility';
 import { riserIntoHits, ruleRisers, shortlistRisers } from '@/lib/reel-ai-drama/render/risers';
 import { cachedSystemText, withToolCache } from '@/lib/anthropic-cache';
 import type { MessageUsageLike } from '@/lib/anthropic-pricing';
@@ -34,8 +36,13 @@ import { peakRungId, type DirectorPlan, type HookChoice, type Mode, type WriterD
  * first instant, brings it back after MUSIC_GAP_MAX seconds without it, and keeps it playing into the close.
  */
 
-/** The longest stretch before the close without music, deliberate drops and silences included (MD-142). */
-export const MUSIC_GAP_MAX = 8;
+/**
+ * The longest stretch before the close without music, deliberate drops and silences included (MD-142: 8 s; Lucas,
+ * 2026-12-17: the bed runs through the whole reel every time, so a drop is a breath, never a hole).
+ */
+export const MUSIC_GAP_MAX = 3;
+/** The swell code lays on the hook's charged word when the plan has none landing there (Lucas, 2026-12-17). */
+export const HOOK_SWELL_WITHIN = 0.15;
 /**
  * A stop under the voice (MD-148). Up to `free` seconds it is a dip that needs nothing. Longer, it must read as
  * deliberate: a swell with its full rise, or a riser of at least `riser` seconds, peaking within `peak` of it. Then it
@@ -151,7 +158,18 @@ export function soundCuesTool(lib: SoundLibrary): Anthropic.Tool {
 
 // ── The reel, as the model reads it ────────────────────────────────────────
 
-type Reel = { clock: ClockFrame[]; total: number; closeStart: number | null; hookFrame: number | null; peakFrames: number[]; landingFrames: number[]; /** Frame 1 plays a hook, whose score is the opening's arc. */ hooked?: boolean };
+type Reel = {
+  clock: ClockFrame[];
+  total: number;
+  closeStart: number | null;
+  hookFrame: number | null;
+  peakFrames: number[];
+  landingFrames: number[];
+  /** Frame 1 plays a hook, whose score is the opening's arc. */
+  hooked?: boolean;
+  /** When the hook's charged word is spoken, in reel seconds: the downbeat the opening swell lands on. */
+  charged?: number | null;
+};
 
 const lineIds = (f: ClockFrame) => String(f.fields.lines ?? '').split(/[,\s]+/).filter(Boolean);
 
@@ -168,7 +186,16 @@ function reelOf(clock: ClockFrame[], draft: WriterDraft, plan?: DirectorPlan): R
     peakFrames: framesFor(rungLines(peakRungId(draft))),
     landingFrames: framesFor(rungLines(draft.landing_rung_id)),
     hooked: Boolean(plan?.hook),
+    charged: chargedTime(clock, plan),
   };
+}
+
+/** The charged word's time: the hook's own charged words, else the opening line's (eligibility's chargedWords), in frame 1. */
+export function chargedTime(clock: readonly ClockFrame[], plan?: Pick<DirectorPlan, 'hook'>): number | null {
+  const f = clock[0];
+  if (!f?.words?.length) return null;
+  const phrase = String(plan?.hook?.charged ?? '').trim() || chargedWords(f.words.map((w) => w.text).join(' '));
+  return phrase ? wordsAt(f, phrase) : null;
 }
 
 /** Where spoken words land in a frame, in reel seconds; null when they aren't found. */
@@ -437,6 +464,7 @@ export function validateCues(raw: RawCues, reel: Reel, lib: SoundLibrary): { cue
 
   // Craft gaps the code can see (kept as warnings; the cues stay).
   repairMusic(music, stingers, reel, problems);
+  hookSwell(music, reel, problems);
   const openArc = stingers.some((s) => s.kind === 'riser' && s.t <= 6.5);
   // The riser-to-hit arc is the default opening, not a must: a teased line may hold or swell instead, and a hook brings its own score.
   if (!reel.hooked && !openArc && !music.some((m) => m.action === 'swell' && m.t <= 6.5)) problems.push('warning: no riser-to-hit arc or swell in the cold open');
@@ -559,6 +587,9 @@ function repairMusic(music: MusicCue[], stingers: readonly StingerCue[], reel: R
       }
     }
   }
+  // Music from the first instant: an opening start a hair late is moved onto 0.00 (Lucas, 2026-12-17: never a quiet open).
+  const early = music.find((m) => m.action === 'start' && m.t > 0 && m.t <= 0.3);
+  if (early) Object.assign(early, { t: 0, at: anchorAt(0) });
   if (!music.some((m) => m.action === 'start' && m.t <= 0.3)) {
     problems.push('warning: the cold open has no music bed from frame 1; code starts it on the first instant');
     const first = music.find((m) => m.action === 'start');
@@ -607,6 +638,36 @@ function repairMusic(music: MusicCue[], stingers: readonly StingerCue[], reel: R
   }
 }
 
+/**
+ * The music swells into the hook's charged word, every reel (Lucas, 2026-12-17): when no swell peaks within
+ * HOOK_SWELL_WITHIN of it, code lays one, its downbeat on the word. In place.
+ */
+export function hookSwell(music: MusicCue[], reel: Pick<Reel, 'charged' | 'clock'>, problems: string[]): void {
+  const t = reel.charged;
+  if (t == null || !Number.isFinite(t) || t <= 0) return;
+  const near = music.find((m) => m.action === 'swell' && Math.abs(m.t - t) <= HOOK_SWELL_WITHIN);
+  if (near) {
+    Object.assign(near, { t: r3(t), at: anchorAtTime(reel.clock, t) });
+    return;
+  }
+  let on = false;
+  for (const m of [...music].sort((a, b) => a.t - b.t)) {
+    if (m.t > t) break;
+    if (m.action === 'drop' || m.action === 'cut') on = false;
+    else if (m.action !== 'swell') on = true;
+  }
+  if (!on) return;
+  const dur = r3(Math.min(SWELL_IN, Math.max(SWELL_RISE[0], t)));
+  music.push({ t: r3(t), action: 'swell', style: null, gain: SWELL_MAX, dur, at: anchorAtTime(reel.clock, t), why: 'the music swells into the hook\'s charged word' });
+  music.sort((a, b) => a.t - b.t);
+  problems.push(`code added a swell landing on the charged word at ${r3(t)}s`);
+}
+
+/** The design code makes alone when the designer fails: music from 0.00 to the close, the swell on the charged word. Pure. */
+export function codeSoundDesign(reel: Reel, lib: SoundLibrary): { cues: SoundCues; problems: string[] } {
+  return validateCues({ music: [], stingers: [], ambience: [] }, reel, lib);
+}
+
 // ── The step ───────────────────────────────────────────────────────────────
 
 /** Each frame's own sounds (assets/frames/<id>.events.json) in reel seconds, for the designer to leave alone. */
@@ -633,12 +694,26 @@ export async function designSound(
 ): Promise<{ cues: SoundCues | null; usd: number; problems: string[] }> {
   const { projectDir, draft, plan } = input;
   let usd = 0;
+  // Fails open into a fix, never a reel without a design: when the call fails, code writes its own (music, swell; the
+  // kit's sound floor adds the opening hit and the density).
+  let fallback: (() => { cues: SoundCues; problems: string[] }) | null = null;
+  const writeCues = (cues: SoundCues) => {
+    fs.writeFileSync(path.join(projectDir, CUES_FILE), `${JSON.stringify(cues, null, 1)}\n`);
+    if (cues.music.length) {
+      const metaFile = path.join(projectDir, 'audio_meta.json');
+      const meta = readJson<Record<string, unknown>>(metaFile);
+      if (meta?.bgm) fs.writeFileSync(metaFile, `${JSON.stringify({ ...meta, bgm: null }, null, 1)}\n`);
+    }
+  };
   try {
     const clock = frameClock(projectDir) as ClockFrame[];
     if (!clock.length) return { cues: null, usd, problems: ['sound design: STORYBOARD.md has no frames; no cues'] };
     if (!clock.some((f) => f.words.length)) return { cues: null, usd, problems: ['sound design: no word timing in assets/timing (run pace first); no cues'] };
     const reel = reelOf(clock, draft, plan);
+    // The energy layer's act turns and reveal (kit/energy.mjs): the frame each rung starts on, recorded in the project.
+    writeActs(projectDir, draft, clock);
     const lib = soundLibrary(projectDir);
+    fallback = () => codeSoundDesign(reel, lib);
     const prompt = deps.loadPrompt ? deps.loadPrompt() : fs.readFileSync(path.join(process.cwd(), PROMPT_FILE), 'utf8').trim();
     const tool = soundCuesTool(lib);
     const attempt = async () => {
@@ -670,15 +745,24 @@ export async function designSound(
     if (result.failure) result = await attempt();
     const { cues, failure } = result;
     const problems = failure ? [...result.problems, `sound design: ${failure}, after a retry`] : result.problems;
-    if (!cues) return { cues: null, usd, problems };
-    fs.writeFileSync(path.join(projectDir, CUES_FILE), `${JSON.stringify(cues, null, 1)}\n`);
-    if (cues.music.length) {
-      const metaFile = path.join(projectDir, 'audio_meta.json');
-      const meta = readJson<Record<string, unknown>>(metaFile);
-      if (meta?.bgm) fs.writeFileSync(metaFile, `${JSON.stringify({ ...meta, bgm: null }, null, 1)}\n`);
+    if (!cues) {
+      const made = fallback();
+      writeCues(made.cues);
+      return { cues: made.cues, usd, problems: [...problems, 'sound design: no plan came back; code laid the music, the swell and the floor', ...made.problems] };
     }
+    writeCues(cues);
     return { cues, usd, problems };
   } catch (error) {
-    return { cues: null, usd, problems: [`sound design failed, no cues (the kit keeps its default sound): ${error instanceof Error ? error.message : String(error)}`] };
+    const why = `sound design failed: ${error instanceof Error ? error.message : String(error)}`;
+    try {
+      if (fallback) {
+        const made = fallback();
+        writeCues(made.cues);
+        return { cues: made.cues, usd, problems: [`${why}; code laid the music, the swell and the floor`, ...made.problems] };
+      }
+    } catch {
+      // the code design itself failed: the kit's floor still runs at mix time
+    }
+    return { cues: null, usd, problems: [`${why}; no cues (the kit's default music and its sound floor still run)`] };
   }
 }

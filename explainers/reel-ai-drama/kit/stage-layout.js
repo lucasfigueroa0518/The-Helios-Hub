@@ -36,6 +36,7 @@
 // Variety comes from the words the frame gives (arrangement, style, side) and from a seed.
 
 import { arrowBetween } from './geometry.js';
+import { printSize } from './treatment-geometry.js';
 import { EXPRESSIONS, crossesHead, expressionBounds, headOf } from './settings/index.js';
 import { isPage } from './components/style.js';
 
@@ -543,6 +544,11 @@ function treatmentAspect(p) {
   if (p.treatment === 'headline') return 2;
   if (p.treatment === 'map') return 1.15;
   if (p.treatment === 'board' || p.treatment === 'newspaper') return 0.8;
+  // A recreation (words, no picture): the shape of the printed sheet, so the box holds it with no bare margin to aim at.
+  if ((p.treatment === 'document' || p.treatment === 'post') && String(o.text ?? '').trim()) {
+    const s = printSize(p.treatment === 'document' ? 'statement' : 'post', o.text);
+    return s.w / s.h;
+  }
   return 1.3;
 }
 

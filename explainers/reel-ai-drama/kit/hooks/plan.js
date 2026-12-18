@@ -3,6 +3,10 @@
 // <id>.events.json, so what is seen and what is heard resolve from the same times. Every cue comes from spoken words; a word
 // that can't be found spreads evenly and is reported. Nothing here is tuned to a reel.
 
+import { PLANS_PLATES, SCORES_PLATES } from './plan-plates.js';
+import { PLANS_SIX, SCORES_SIX } from './plan-six.js';
+import { HERO_BOOST_BY_SCENE, HERO_BOOST_DB, isHero, SCENE_TRIM_DB, OPENING_SCENES, PLANS_SCENES, SCENE_SFX_NAMES, SCORES_SCENES } from './scenes/index.js';
+
 export const W = 1080;
 export const H = 1920;
 /** Where captions run (presets/reel-ai-drama/caption-skin.html, two lines at 74px): a hook keeps what must be read out of it. */
@@ -53,13 +57,62 @@ export const PLATES = {
 };
 export const BURN_FRAMES = 44;
 
-const SFX = (name) => `assets/kit/hooks/sfx/${name}.mp3`;
+export const SFX = (name) => `assets/kit/hooks/sfx/${name}.mp3`;
 /** Sound lengths in the bank, seconds (a test holds these to the files): beds repeat to cover a long line. */
 export const SFX_SECONDS = { crtroom: 5.01, vcr: 5.0, darkroom: 4.82, fan: 6.0, press: 5.01 };
+/** Synthesized clicks, each about a fifth higher than the last: one per hook beat, rising toward the charged words. */
+export const TICKS = ['tick1', 'tick2', 'tick3', 'tick4', 'tick5', 'tick6', 'tick7', 'tick8'];
+/** Every hook opens on this (Lucas, 2026-12-17: never a quiet open): a hard hit on 0.00, whatever the hook's own score. */
+export const OPENING_HIT = { name: 'hit', level_db: -1.5 };
+/**
+ * Hooks whose opening is their own sound, not the low hit (Lucas: no low hit on Burn; its fire opens loud). The cinematic five
+ * (2026-12-17) open on the kit's boom, laid with a braam, a crack, a ring and a sub (cinematic() below).
+ */
+export const OPENING_FOR = {
+  burn: { name: 'fire', level_db: -1, dur: 0.6 },
+  ...Object.fromEntries(['slot', 'decrypt', 'storm', 'versus', 'tower'].map((id) => [id, { name: 'cine/boom', level_db: -1.4 }])),
+  // The six (plan-six.js) open on their own boom too; Fork's is split left and right.
+  ...Object.fromEntries(['redacted', 'deadline', 'vote', 'then_now', 'table'].map((id) => [id, { name: 'cine/boom', level_db: -1.4 }])),
+  fork: { name: 'cine/six-boom-l70', level_db: -4.4 },
+  // The plates pair (plan-plates.js) open on their own boom, so the bank's hit never doubles it.
+  slide_carousel: { name: 'cine/boom', level_db: -1.4 },
+  wall_of_screens: { name: 'cine/boom', level_db: -1.4 },
+  // The scenes (scenes/) name their own opening.
+  ...OPENING_SCENES,
+};
 /** Every shipped sound in the bank. */
-export const SFX_NAMES = ['shutter', 'whoosh', 'hit', 'flash', 'crtroom', 'crtoff', 'staticburst', 'track', 'servo', 'locktone', 'rewind', 'vcr', 'slip', 'darkroom', 'timer', 'fan', 'kachunk', 'press', 'paperspin', 'papersnap', 'fire', 'crinkle1', 'crinkle2', 'crinkle3', 'crinkle4', 'crinkle5'];
+export const SFX_NAMES = ['shutter', 'whoosh', 'hit', 'flash', 'crtroom', 'crtoff', 'staticburst', 'track', 'servo', 'locktone', 'rewind', 'vcr', 'slip', 'darkroom', 'timer', 'fan', 'kachunk', 'press', 'paperspin', 'papersnap', 'fire', 'crinkle1', 'crinkle2', 'crinkle3', 'crinkle4', 'crinkle5', ...TICKS];
 
-const round = (n) => Math.round(n * 1000) / 1000;
+/**
+ * The cinematic kit (lib/reel-ai-drama/hooks/cine-sounds.mjs): our own synthesis, tuned to C, at its native level, so a cue's
+ * level is the approved lab mix's gain. Not onset-trimmed: a riser ends on its mark.
+ */
+export const CINE_NAMES = ['boom', 'crack', 'braam', 'ring', 'chord', 'sub', 'tick', 'air', 'whoosh', 'drone', 'bowed', 'whir', 'thud', 'pulse65', 'pulse73', 'pulse82', 'pulse98', 'pulse110', 'pulse131', 'pulse147', 'pulse165', 'pulse196', 'pulse220', 'riser10', 'riser15', 'riser20', 'riser25', 'riser30', 'revcym5', 'revcym10', 'revcym16',
+  // The plates pair's own instruments (lib/reel-ai-drama/hooks/cine-sounds-plates.mjs, PLATES_SFX_NAMES).
+  'pl-advance', 'pl-fan', 'pl-lampon', 'pl-focus', 'pl-poweron', 'pl-hum', 'pl-relay', 'pl-static', 'pl-powerdown', 'pl-crackle', 'pl-shimmer', 'pl-tapestop', 'pl-rumble', 'pl-tom65', 'pl-clunk', 'pl-trem131', 'pl-chsus', 'pl-chmajor', 'pl-chminor', 'pl-pno131', 'pl-pno156', 'pl-pno196', 'pl-pno233', 'pl-pno262', 'pl-pno311', 'pl-pno392', 'pl-pno523', 'pl-glass262', 'pl-glass330', 'pl-glass392', 'pl-glass523', 'pl-glass659', 'pl-glass784', 'pl-glass1047', 'pl-pulse78', 'pl-pulse117', 'pl-pulse156', 'pl-pulse262',
+  // The scenes' own instruments (scenes/*.js `sfx`, written by lib/reel-ai-drama/hooks/scenes/*.sounds.mjs).
+  ...SCENE_SFX_NAMES];
+export const CINE =(name) => `assets/kit/hooks/sfx/cine/${name}.mp3`;
+/** Real foley from the shared library (assets/sfx-library → explainers/design/sfx), every file voice-screened; never copied. */
+const LIB = (file) => `assets/sfx-library/${file}.mp3`;
+const fs1 = (dir, ids) => ids.map((id) => LIB(`freesound/${dir}/${id}`));
+export const FOLEY = {
+  type: fs1('typewriter', ['240839-1', '240839-2', '240839-3', '240839-4']),
+  shutter: fs1('camera-shutter', ['157812-1', '157812-2', '207865-1']),
+  pen: fs1('pen-click', ['147758-1', '147758-2', '147758-3']),
+  slide: fs1('paper-slide', ['154403-1', '154403-2', '352914-1', '388392-1']),
+  card: fs1('cardboard', ['135014-1', '256770-1', '256770-2', '271318-1']),
+  drop: fs1('paper-drop', ['241361-1', '241361-2', '241361-3']),
+  flutter: fs1('paper-flutter', ['320149-1', '320149-2']),
+  room: [LIB('freesound/ambience/room-tone-641306')],
+  whooshC: [LIB('pixabay/whoosh-cinematic')],
+};
+/** The build's steps: C major pentatonic, low register, climbing to one step under home. */
+const PULSE_STEPS = [65, 73, 82, 98, 110, 131, 147, 165, 196, 220];
+const RISERS = [1, 1.5, 2, 2.5, 3];
+const REVCYMS = [0.5, 1, 1.6];
+
+export const round = (n) => Math.round(n * 1000) / 1000;
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 /** Beats on their words: found words in order; anything else spreads evenly between its neighbours. Pure. */
@@ -104,7 +157,7 @@ export function voiceEnd(words, duration) {
 }
 
 /** When the charged words start, or `fallback`. */
-function chargedAt(choice, { words, cueAt, report }, fallback) {
+export function chargedAt(choice, { words, cueAt, report }, fallback) {
   const on = String(choice.charged ?? '').trim();
   const t = on ? cueAt(words, on) : null;
   if (on && t == null) report(`hook_word_missing: the charged words "${on}" are not in the voice`);
@@ -112,7 +165,7 @@ function chargedAt(choice, { words, cueAt, report }, fallback) {
 }
 
 /** The times of word starts in [from, to], at least `gap` apart: where a long hold's small moves land. */
-function wordsBetween(words, from, to, gap) {
+export function wordsBetween(words, from, to, gap) {
   const out = [];
   let last = from;
   for (const w of words ?? []) {
@@ -408,19 +461,254 @@ function crimeBoard(choice, env) {
   return { id: 'crime_board', duration, pins, links, pull };
 }
 
-const PLANS = { flashbulb, wall_of_screens: wall, lock_on: lockOn, rewind, darkroom, slide_carousel: slideCarousel, front_page: frontPage, burn, crime_board: crimeBoard };
+// ── The cinematic five (Lucas, 2026-12-17): Slot, Decrypt, Bid Storm, Versus, Tower ──────────────
+// Ported from the approved lab scenes. Each builds into one hit (`tc`) on or after the charged words; text on screen comes only
+// from data: people's names from the inventory, figures and places from the words and the pictures' own records.
+
+const MULT = { thousand: 1e3, k: 1e3, million: 1e6, m: 1e6, mn: 1e6, billion: 1e9, b: 1e9, bn: 1e9, trillion: 1e12 };
+const MULT_LETTER = { thousand: 'K', k: 'K', million: 'M', m: 'M', mn: 'M', billion: 'B', b: 'B', bn: 'B', trillion: 'T' };
+
+/**
+ * The first dollar figure a text says ("$44 million", "$34.5bn", "44 million dollars"), or null. `display`: the whole sum
+ * written out when it fits a counter ("$44,000,000"), else as said; `compact`: "$44M". Pure.
+ */
+export function moneyFigure(text) {
+  const s = String(text ?? '');
+  const m = /\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s*(thousand|million|billion|trillion|bn|mn|[kmb])\b)?/i.exec(s) ?? /\b(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion|trillion)?\s+dollars\b/i.exec(s);
+  if (!m) return null;
+  const num = Number(m[1].replace(/,/g, ''));
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const unit = String(m[2] ?? '').toLowerCase();
+  const value = num * (MULT[unit] ?? 1);
+  const whole = Math.round(value);
+  const full = Math.abs(value - whole) < 1e-6 && whole < 1e15 ? `$${whole.toLocaleString('en-US')}` : null;
+  const display = full && full.length <= 15 ? full : `$${m[1]}${unit ? ` ${unit.toUpperCase()}` : ''}`;
+  return { display, compact: `$${m[1]}${MULT_LETTER[unit] ?? ''}`, said: m[0].trim(), value };
+}
+
+/** What the slam stamps: a figure in the charged words, compact ("$44M", "48 HOURS"); null without one. Pure. */
+export function stampOf(charged) {
+  const said = String(charged ?? '').trim();
+  if (!/\d/.test(said)) return null;
+  const money = moneyFigure(said);
+  if (money) return money.compact;
+  return said.length <= 14 ? said.toUpperCase() : null;
+}
+
+const SUFFIX = /^(jr|sr|ii|iii|iv|phd|md)\.?$/i;
+/** A person's family name in capitals, as a card or reel labels them ("HINTON"). Pure. */
+export function surnameOf(name) {
+  const parts = String(name ?? '').trim().split(/\s+/).filter((p) => p && !SUFFIX.test(p.replace(/,$/, '')));
+  return (parts[parts.length - 1] ?? '').replace(/[,.]$/, '').toUpperCase();
+}
+/** The name a card prints for a picture: the person's name, or, for one the viewer wouldn't know, their role (`asShown`). */
+export const nameOf = (m) => String(m?.shown_as ?? m?.people?.[0] ?? '').trim();
+/** The short name a card prints: a family name ("HINTON"), or a role whole ("AMD'S BOSS" never cut to "BOSS"). Pure. */
+export const shortName = (m) => (m?.shown_as != null ? nameOf(m).toUpperCase() : surnameOf(nameOf(m)));
+export const isLogoMedia = (m) => m?.kind === 'logo' || (m?.flags ?? []).includes('logo');
+const verified = (m) => (m?.flags ?? []).includes('identity:verified');
+const confirmedMedia = (m) => !isLogoMedia(m) && (m?.people ?? []).length > 0 && verified(m);
+const HEDGED = /\b(?:captioned as|not confirmed|unconfirmed|not verified|unverified|a different person)\b/i;
+
+/** How far a face crop zooms so the face takes about `share` of the box's height (1 to `max`). Pure. */
+export function faceZoom(m, boxW, boxH, share = 0.3, max = 2.2) {
+  const f = subjectOf(m);
+  if (!f || !(f.h > 0)) return 1.05;
+  const at1 = coverCrop(m, boxW, boxH);
+  return round(clamp(at1.h / (f.h / share), 1, max));
+}
+
+/** The money figure in the frame's spoken words, with each character's lock time (Slot's drum counter). */
+function figureIn(words) {
+  for (let i = 0; i < (words ?? []).length; i++) {
+    const near = words.slice(i, i + 3).map((w) => w.text).join(' ');
+    if (!/\d/.test(String(words[i].text))) continue;
+    const money = moneyFigure(near);
+    if (!money || !near.startsWith(String(words[i].text))) continue;
+    const at = (k) => words[i + k]?.start;
+    const first = Math.max(0.25, (at(0) ?? 0) + 0.15);
+    const last = Math.max(first + 0.35, (at(2) ?? at(1) ?? first + 0.6) + 0.1);
+    const middle = Math.min(last - 0.05, Math.max(first + 0.2, (at(1) ?? (first + last) / 2) + 0.1));
+    const groups = money.display.split(',');
+    const locks = [];
+    groups.forEach((g, k) => {
+      const t = k === 0 ? first : k === groups.length - 1 ? last : middle;
+      for (let c = 0; c < g.length + (k < groups.length - 1 ? 1 : 0); c++) locks.push(round(t));
+    });
+    if (groups.length === 1) locks.splice(0, locks.length, ...[...money.display].map((_, c) => round(c < money.display.length - 1 ? first : last)));
+    return { text: money.display, locks, orange: groups[0].replace(/^\$/, '').length };
+  }
+  return null;
+}
+
+/**
+ * Pictures for Slot's spinning reels besides its three people: real photos and logos of the inventory, never made, drawn,
+ * cut out or of an unconfirmed identity; blurred and grey while they spin, never named. Pure.
+ */
+export function stripFor(beats, media, count = 6) {
+  const taken = new Set(beats);
+  const ok = (m) => m?.file && !m.made && !m.character_image && !(m.flags ?? []).includes('cutout') && ['person_photo', 'event_photo', 'place_photo', 'product', 'object', 'logo'].includes(m.kind) && (verified(m) || !HEDGED.test(String(m.shows ?? '')));
+  return Object.keys(media ?? {}).filter((id) => !taken.has(id) && ok(media[id])).slice(0, count);
+}
+
+/** The short role a label gives a picture (choice.labels with `for`), quoted from the script; '' when none. Pure. */
+export const labelFor = (choice, asset) => String((choice.labels ?? []).find((l) => l?.for === asset)?.text ?? '').trim();
+
+/**
+ * The hook as it prints (Lucas, 2026-12-18): a beat the director marks `known: false` shows a person the viewer wouldn't
+ * recognise, so their name is never printed; their role label (`for`) is printed where the name would be, and no longer
+ * as a caption beside it. A person with no role label prints neither. A beat without the flag (a plan from before it)
+ * keeps today's name. Logos are untouched. Pure.
+ */
+export function asShown(choice, media) {
+  const unknown = (choice?.beats ?? []).filter((b) => b?.known === false && media?.[b.asset] && !isLogoMedia(media[b.asset]) && (media[b.asset].people ?? []).length).map((b) => b.asset);
+  if (!unknown.length) return { choice, media };
+  const view = { ...media };
+  for (const asset of unknown) view[asset] = { ...media[asset], shown_as: labelFor(choice, asset) };
+  const labels = (choice.labels ?? []).filter((l) => !(l?.for && unknown.includes(l.for)));
+  return { choice: { ...choice, labels }, media: view };
+}
+
+/** The hit lands on the payoff word itself (Lucas, 2026-12-17), so it is never pulled ahead of it to keep a template's
+ *  full aftermath: a hit needs only this much of the frame after it (pauses stay at most 0.2 s). The aftermath plays in
+ *  what is left. */
+export const HIT_MIN_AFTER = 0.35;
+export const tcWithin = (t, lo, duration, tail) => round(clamp(t, lo, Math.max(lo, duration - Math.min(tail, HIT_MIN_AFTER))));
+
+function slot(choice, env) {
+  const { duration, media, words } = env;
+  const people = choice.beats.slice(0, 3).map((b) => b.asset);
+  const reelsOf = [0, 1, 2].map((i) => people[i % people.length]);
+  const figure = figureIn(words);
+  const lastLock = figure ? Math.max(...figure.locks) : 0;
+  const charged = chargedAt(choice, env, 0);
+  const lo = Math.max(1.5, lastLock + 0.8);
+  const tc = tcWithin(Math.max(charged, lo), lo, duration, 0.9);
+  const stops = [round(tc - 0.33), round(tc - 0.18), tc];
+  const reels = reelsOf.map((asset, i) => ({ asset, stop: stops[i], zoom: faceZoom(media[asset], 336, 820, 0.28), name: shortName(media[asset]) }));
+  const extra = stripFor(people, media);
+  const strip = [...extra, ...people];
+  const backdrop = extra.find((id) => media[id]?.kind === 'place_photo') ?? people[0];
+  const soundBeats = [...new Set(figure ? figure.locks : [])].filter((t) => t < stops[0] - 0.1).concat(stops.slice(0, 2));
+  return { id: 'slot', duration, figure, reels, strip, backdrop, extra, tc, soundBeats, pulse: { beats: soundBeats, charged: tc } };
+}
+
+/** Block sizes the face resolves through, coarse to fine. */
+const BLOCKS = [120, 80, 50, 30, 18, 11, 6];
+
+function decrypt(choice, env) {
+  const { duration, media, words } = env;
+  const asset = choice.beats[0].asset;
+  const tc = tcWithin(chargedAt(choice, env, 1.8), 1.6, duration, 0.9);
+  // Each step on a word where the line has enough of them; else the lab's accelerating steps.
+  let at = wordsBetween(words, 0.12, tc - 0.1, 0.1).slice(-6);
+  if (at.length < 4) at = [0.11, 0.39, 0.6, 0.76, 0.85, 0.91].map((f) => round(f * tc));
+  const times = [0, ...at];
+  const steps = times.map((t, i) => ({ t, block: BLOCKS[Math.round((i * (BLOCKS.length - 1)) / Math.max(1, times.length - 1))] }));
+  return { id: 'decrypt', duration, asset, steps, tc, name: nameOf(media[asset]).toUpperCase(), role: labelFor(choice, asset), soundBeats: at, pulse: { beats: at, charged: tc } };
+}
+
+function storm(choice, env) {
+  const { duration, media, words } = env;
+  const times = beatTimes(choice.beats, env);
+  const beats = choice.beats.map((b, i) => ({ asset: b.asset, t: times[i], m: media[b.asset] }));
+  const logos = beats.filter((b) => isLogoMedia(b.m));
+  const person = beats.find((b) => confirmedMedia(b.m)) ?? null;
+  const place = beats.find((b) => !isLogoMedia(b.m) && b !== person) ?? person;
+  const arrivals = [];
+  let last = -Infinity;
+  for (const [k, b] of logos.entries()) {
+    const t = round(Math.max(k === 0 ? 0.02 : 0, b.t, last + 0.25));
+    arrivals.push({ asset: b.asset, t });
+    last = t;
+  }
+  const charged = chargedAt(choice, env, last + 0.9);
+  // Room after the last bidder's first card for the storm to build: six or so ever-faster cards.
+  const tc = tcWithin(Math.max(charged, (arrivals.length ? last : 0) + 1.4), 1.6, duration, 1.0);
+  for (let k = 0; k < arrivals.length; k++) if (arrivals[k].t > tc - 0.25) arrivals[k].t = round(Math.max(0.02, tc - 0.25 - 0.12 * (arrivals.length - 1 - k)));
+  // The storm: the same bidders back again and again, each sooner than the last, until the hit.
+  let t = arrivals.length ? arrivals[arrivals.length - 1].t : 0;
+  let gap = 0.33;
+  for (let k = 0; logos.length && t + gap < tc - 0.2 && arrivals.length < 16; k++) {
+    t = round(t + gap);
+    arrivals.push({ asset: logos[(k + 1) % logos.length].asset, t });
+    gap = Math.max(0.07, gap * 0.82);
+  }
+  const pm = place ? media[place.asset] : null;
+  const date = pm && pm.date_confidence !== 'unknown' && pm.date_taken ? String(pm.date_taken) : '';
+  const dateline = pm?.place ? { place: String(pm.place).toUpperCase().slice(0, 40), date: date.slice(0, 30), until: round(clamp(tc - 1.0, 1.0, tc)) } : null;
+  const soundBeats = arrivals.map((a) => a.t);
+  return { id: 'storm', duration, place: place?.asset ?? null, arrivals, person: person && person !== place ? person.asset : null, name: person && person !== place ? nameOf(person.m).toUpperCase() : '', role: person && person !== place ? labelFor(choice, person.asset) : '', big: String(choice.charged ?? '').trim().toUpperCase(), dateline, tc, soundBeats, pulse: { beats: soundBeats, charged: tc } };
+}
+
+function versus(choice, env) {
+  const { duration, media, words } = env;
+  const times = beatTimes(choice.beats, env);
+  const side = (b) => (b ? { asset: b.asset, logo: isLogoMedia(media[b.asset]), name: isLogoMedia(media[b.asset]) ? labelFor(choice, b.asset).toUpperCase() : shortName(media[b.asset]) } : null);
+  const left = side(choice.beats[0]);
+  const right = side(choice.beats[1] ?? choice.beats[0]);
+  const room = choice.beats[2]?.asset ?? null;
+  const tB = round(clamp(times[1] ?? 0.8, 0.55, Math.max(0.55, duration - 2.2)));
+  const vsAt = round(Math.max(0.3, tB - 0.33));
+  const charged = chargedAt(choice, env, tB + 1.6);
+  let open = round(room ? Math.max(times[2], tB + 0.45) : tB + 0.7);
+  const tc = tcWithin(Math.max(charged, open + 0.9), 1.8, duration, 1.0);
+  if (open > tc - 0.6) open = round(Math.max(tB + 0.3, tc - 0.9));
+  let pushes = wordsBetween(words, open + 0.12, tc - 0.2, 0.12).slice(-8);
+  if (pushes.length < 3) pushes = [0.3, 0.5, 0.68, 0.84].map((f) => round(open + (tc - 0.2 - open) * f));
+  const soundBeats = [open, ...pushes];
+  return { id: 'versus', duration, left, right, room, roomLogo: !!room && isLogoMedia(media[room]), tB, vsAt, open, pushes, tc, stamp: stampOf(choice.charged), soundBeats, pulse: { beats: soundBeats, charged: tc } };
+}
+
+function tower(choice, env) {
+  const { duration, media, words } = env;
+  const beatT = beatTimes(choice.beats, env);
+  const pics = choice.beats.slice(0, 5).map((b, i) => ({ asset: b.asset, logo: isLogoMedia(media[b.asset]), label: (labelFor(choice, b.asset) || (isLogoMedia(media[b.asset]) ? '' : shortName(media[b.asset]))).toUpperCase(), zoom: faceZoom(media[b.asset], 290, 150, 0.55, 2.4), at: beatT[i] }));
+  const free = (choice.labels ?? []).filter((l) => !l?.for && String(l?.text ?? '').trim());
+  const freeT = free.length ? beatTimes(free.map((l) => ({ asset: `the label "${l.text}"`, on: l.on })), env) : [];
+  const marks = free.map((l, i) => ({ asset: null, mark: String(l.text).trim().toUpperCase(), label: '', at: freeT[i] })).slice(0, Math.max(0, 5 - Math.min(5, pics.length)));
+  const cards = [...pics, ...marks].sort((a, b) => a.at - b.at);
+  const times = cards.map((c) => c.at);
+  cards.forEach((c) => { delete c.at; });
+  let last = -Infinity;
+  const lands = cards.map((_, i) => { last = round(Math.max(i === 0 ? 0.12 : 0, times[i], last + 0.14)); return last; });
+  const charged = chargedAt(choice, env, last + 0.9);
+  const tc = tcWithin(Math.max(charged, last + 0.9), 1.4, duration, 0.9);
+  lands.forEach((t, i) => { lands[i] = round(Math.max(0.12 + 0.14 * i, Math.min(t, tc - 0.5 - 0.14 * (lands.length - 1 - i)))); });
+  cards.forEach((c, i) => { c.land = lands[i]; });
+  // The card pulled is the person the line names, nearest the hit; else the middle one.
+  const said = (words ?? []).map((w) => ({ key: String(w.text).toUpperCase().replace(/[^\p{L}\p{N}]/gu, ''), t: w.start ?? 0 }));
+  let pulled = Math.min(2, cards.length - 1);
+  let best = Infinity;
+  cards.forEach((c, i) => { for (const w of said) if (c.label && !c.mark && w.key === c.label && Math.abs(w.t - tc) < best) { best = Math.abs(w.t - tc); pulled = i; } });
+  const tugs = [0.39, 0.27, 0.17].map((d) => round(tc - d));
+  const wobbleFrom = round(Math.max(lands[lands.length - 1] + 0.2, tc - 0.72));
+  const soundBeats = [...lands, ...tugs];
+  return { id: 'tower', duration, cards, pulled, tugs, wobbleFrom, tc, soundBeats, pulse: { beats: soundBeats, charged: tc } };
+}
+
+const PLANS = { flashbulb, wall_of_screens: wall, lock_on: lockOn, rewind, darkroom, slide_carousel: slideCarousel, front_page: frontPage, burn, crime_board: crimeBoard, slot, decrypt, storm, versus, tower };
 
 /**
  * A hook's plan: every time and crop its template draws and its score plays. `years`: picture id → year, for the tape's
  * counter. `reports`: the words that couldn't be found. Pure; throws only on a hook it doesn't know or one with no beats.
  */
 export function planHook(choice, { media = {}, words = [], duration, cueAt, years = {} }) {
-  const make = PLANS[choice?.id];
+  // The plates pair (slide_carousel, wall_of_screens: 2026-12-17 rebuild) and the six (redacted…fork) live in their own files.
+  const make = PLANS_SCENES[choice?.id] ?? PLANS_PLATES[choice?.id] ?? PLANS_SIX[choice?.id] ?? PLANS[choice?.id];
   if (!make) throw new Error(`no hook "${choice?.id}"`);
   if (!choice.beats?.length) throw new Error(`hook ${choice.id} has no pictures`);
   const reports = [];
-  const env = { media, words, duration, cueAt, years, report: (r) => reports.push(r) };
-  const plan = make(choice, env);
+  const shown = asShown(choice, media);
+  const env = { media: shown.media, words, duration, cueAt, years, report: (r) => reports.push(r) };
+  const plan = make(shown.choice, env);
+  // The auditory hook every template shares: its beats' times and the charged words' time, for the rising clicks.
+  const quiet = { ...env, report: () => {} };
+  // A hook whose visible build isn't on its beats' words (the cinematic five) names its own pulse.
+  if (!plan.pulse) {
+    const beats = beatTimes(choice.beats, quiet);
+    plan.pulse = { beats, charged: chargedAt(choice, quiet, beats[beats.length - 1] ?? 0) };
+  }
   const assets = [...new Set(choice.beats.map((b) => b.asset))];
   return { ...plan, assets, reports };
 }
@@ -428,12 +716,12 @@ export function planHook(choice, { media = {}, words = [], duration, cueAt, year
 // ── Scores ──────────────────────────────────────────────────────────────────────────────────────
 
 /** One sound: a file from the bank at `level_db` over its normalized peak (-1 dBFS). */
-function cue(t, name, level_db, dur = null) {
+export function cue(t, name, level_db, dur = null) {
   return { t: round(Math.max(0, t)), kind: 'file', src: SFX(name), level_db, ...(dur != null ? { dur: round(dur) } : {}) };
 }
 
 /** A bed from `from` to `to`, its file repeating with a small overlap. */
-function bed(name, level_db, from, to) {
+export function bed(name, level_db, from, to) {
   const len = SFX_SECONDS[name] ?? 4;
   const out = [];
   for (let at = from; at < to - 0.2; at += len - 0.15) out.push(cue(at, name, level_db, Math.min(len, to - at)));
@@ -502,10 +790,109 @@ const SCORES = {
     cue(p.pull - 0.25, 'whoosh', -8),
     cue(p.pull, 'hit', -1.5),
   ],
+  ...Object.fromEntries(['slot', 'decrypt', 'storm', 'versus', 'tower'].map((id) => [id, (p) => CINE_SCORES[id](p)])),
 };
 
-/** The hook's sounds as `file` events, in order, inside the frame. Pure. */
+// ── The cinematic five's sound (Lucas, 2026-12-17: abundant, cinematic, never game-like; "DO NOT do fewer sounds. EVER.") ──
+// The approved lab mix (round 2), event by event: a boom, braam, crack, ring and sub on 0.00; a tension drone and a bowed tone
+// under the build; a tuned pulse on every beat climbing the music's pentatonic scale with air before it; a riser and a reverse
+// cymbal into a breath of near silence; the hit (boom, sub, braam, crack, ring, the home chord, a cinematic whoosh); one
+// aftershock and the bowed tail; and each hook's own foley from the voice-screened library. Levels are the lab's gains.
+
+/** One sound at a gain (the lab's linear gain over the file's own level). */
+export function at(t, src, gain, dur = null) {
+  return { t: round(Math.max(0, t)), kind: 'file', src, level_db: Math.round(20 * Math.log10(Math.max(gain, 0.001)) * 10) / 10, ...(dur != null ? { dur: round(Math.max(0.05, dur)) } : {}) };
+}
+export const pick = (list, i) => list[i % list.length];
+
+/** The shared cinematic layers around a hit at `tc`, with the hook's own foley; the breath before the hit is kept clear. Pure. */
+export function cinematic(p, beats, fx = []) {
+  const { duration, tc } = p;
+  const gap = round(tc - 0.15);
+  const out = [];
+  const add = (t, src, gain, dur = null) => { if (t >= 0 && t <= duration) out.push(at(t, src, gain, dur)); };
+  add(0, CINE('boom'), 0.85); add(0, CINE('braam'), 0.32, 1.3); add(0, CINE('crack'), 0.45); add(0, CINE('ring'), 0.16); add(0, CINE('sub'), 0.5);
+  add(0, CINE('drone'), 0.27, gap); add(0.4, CINE('bowed'), 0.16, Math.max(0.3, gap - 0.4));
+  const n = beats.length;
+  const steps = n <= PULSE_STEPS.length ? PULSE_STEPS.slice(-n) : [...Array(n - PULSE_STEPS.length).fill(65), ...PULSE_STEPS];
+  beats.forEach((t, i) => { add(t, CINE(`pulse${steps[i]}`), 0.5 + 0.35 * (i / n)); add(t - 0.12, CINE('air'), 0.18 + 0.12 * (i / n)); });
+  const rd = [...RISERS].reverse().find((d) => d <= gap - 0.2) ?? (gap >= 1 ? 1 : null);
+  if (rd) add(gap - rd, CINE(`riser${Math.round(rd * 10)}`), 0.5);
+  const cd = [...REVCYMS].reverse().find((d) => d <= gap - 0.1);
+  if (cd) add(gap - cd, CINE(`revcym${Math.round(cd * 10)}`), 0.6);
+  add(tc, CINE('boom'), 1.0); add(tc, CINE('sub'), 0.85); add(tc, CINE('braam'), 0.55); add(tc, CINE('crack'), 0.6); add(tc, CINE('ring'), 0.32); add(tc, CINE('chord'), 0.55);
+  add(tc - 0.04, FOLEY.whooshC[0], 0.35);
+  add(tc + 1.0, CINE('boom'), 0.25); add(tc + 0.5, CINE('pulse65'), 0.35); add(tc + 0.1, CINE('bowed'), 0.12, Math.max(0.2, duration - tc - 0.2));
+  for (const [t, src, gain, dur] of fx) add(t, src, gain, dur ?? null);
+  // The breath: nothing starts in the 0.15 s before the hit, and nothing earlier rings into it.
+  return out
+    .filter((c) => !(c.t >= gap && c.t < tc - 0.05))
+    .map((c) => (c.t < gap && (c.dur == null || c.t + c.dur > gap) ? { ...c, dur: round(Math.max(0.05, gap - c.t)) } : c));
+}
+
+const CINE_SCORES = {
+  slot: (p) => {
+    const locks = p.soundBeats.slice(0, -2);
+    const stops = p.reels.map((r) => r.stop);
+    const hits = [...locks, ...stops.slice(0, 2)];
+    return cinematic(p, p.soundBeats, [
+      [0, CINE('whir'), 0.5, p.tc - 0.15],
+      ...hits.flatMap((t, i) => [[t, pick(FOLEY.pen, i), 0.8], [t, CINE('thud'), 0.45], [t + 0.02, pick(FOLEY.card, i), 0.35]]),
+      [p.tc - 0.62, CINE('air'), 0.5],
+      [p.tc, FOLEY.flutter[0], 0.6], [p.tc, FOLEY.shutter[0], 0.6],
+    ]);
+  },
+  decrypt: (p) => cinematic(p, p.soundBeats, [
+    [0, CINE('whir'), 0.45, p.tc - 0.15],
+    ...p.soundBeats.flatMap((t, i) => [[t, pick(FOLEY.type, i), 0.7], [t, CINE('tick'), 0.4]]),
+    [p.tc, FOLEY.shutter[1], 0.9], [p.tc + 0.08, FOLEY.shutter[2], 0.5],
+  ]),
+  storm: (p) => cinematic(p, p.soundBeats, [
+    [0, FOLEY.room[0], 0.35, p.duration],
+    ...p.soundBeats.flatMap((t, i) => [[t, pick(FOLEY.slide, i), 0.45 + i * 0.025], [t, pick(FOLEY.drop, i), 0.2]]),
+    [p.tc, FOLEY.flutter[1], 0.9], [p.tc + 0.04, FOLEY.flutter[0], 0.6], [p.tc - 0.05, FOLEY.whooshC[0], 0.6],
+  ]),
+  versus: (p) => cinematic(p, p.soundBeats, [
+    [0, FOLEY.whooshC[0], 0.6],
+    [p.vsAt, CINE('thud'), 0.7], [p.vsAt, CINE('boom'), 0.35],
+    [p.tB, CINE('whoosh'), 0.6], [p.tB + 0.15, CINE('thud'), 0.7], [p.tB + 0.15, CINE('boom'), 0.35],
+    ...p.soundBeats.flatMap((t, i) => [[t, CINE('thud'), 0.4 + i * 0.05], [t, pick(FOLEY.card, i), 0.35]]),
+    [p.tc, CINE('ring'), 0.6], [p.tc - 0.12, CINE('air'), 0.5],
+  ]),
+  tower: (p) => cinematic(p, p.soundBeats, [
+    ...p.cards.flatMap((c, i) => [[c.land, pick(FOLEY.card, i), 0.9], [c.land, CINE('thud'), 0.4]]),
+    ...p.tugs.map((t, i) => [t, pick(FOLEY.slide, i), 0.6]),
+    [p.tc, CINE('whoosh'), 0.6],
+    ...[0.06, 0.18, 0.3, 0.44, 0.62, 0.8].map((d, i) => [p.tc + d, pick(FOLEY.card, i), 0.85 - i * 0.08]),
+    [p.tc + 0.1, FOLEY.drop[0], 0.6],
+  ]),
+};
+
+/**
+ * The auditory hook every hook carries on top of its own score (Lucas, 2026-12-17): a hard hit on 0.00, and a click on
+ * every beat up to the charged words, each a step higher than the last, so the opening climbs into its hit. Pure.
+ */
+export function auditoryHook(plan, own = []) {
+  const open = OPENING_FOR[plan.id] ?? OPENING_HIT;
+  const opened = own.some((c) => c.t <= 0.05 && c.src?.endsWith(`/${open.name}.mp3`));
+  const out = opened ? [] : [open.name.startsWith('cine/') ? at(0, CINE(open.name.slice(5)), Math.pow(10, open.level_db / 20)) : cue(0, open.name, open.level_db, open.dur)];
+  const pulse = plan.pulse ?? { beats: [], charged: null };
+  const until = Number.isFinite(pulse.charged) ? pulse.charged + 0.02 : Infinity;
+  const beats = (pulse.beats ?? []).filter((t) => Number.isFinite(t) && t > 0.12 && t <= until);
+  beats.forEach((t, i) => out.push(cue(t, TICKS[Math.min(i, TICKS.length - 1)], -10 + Math.min(i, 4))));
+  return out;
+}
+
+/** The hook's sounds as `file` events, in order, inside the frame: its own score plus the shared auditory hook. Pure. */
 export function hookScore(plan) {
-  const out = SCORES[plan.id](plan).filter((c) => c.t < plan.duration - 0.02).map((c) => (c.dur != null && c.t + c.dur > plan.duration ? { ...c, dur: round(plan.duration - c.t) } : c));
+  const raw = (SCORES_SCENES[plan.id] ?? SCORES_PLATES[plan.id] ?? SCORES_SIX[plan.id] ?? SCORES[plan.id])(plan);
+  // the scene's main sound: louder, on its own lightly ducked track (scenes/index.js HERO_SCENES)
+  const trim = SCENE_TRIM_DB[plan.id] ?? 0;
+  const boost = HERO_BOOST_BY_SCENE[plan.id] ?? HERO_BOOST_DB;
+  const own = raw.map((c) => {
+    const level = (c.level_db ?? 0) + trim;
+    return isHero(plan.id, c.src) ? { ...c, hero: true, level_db: round(Math.min(HERO_BOOST_DB, level + boost)) } : trim ? { ...c, level_db: round(level) } : c;
+  });
+  const out = [...own, ...auditoryHook(plan, own)].filter((c) => c.t < plan.duration - 0.02).map((c) => (c.dur != null && c.t + c.dur > plan.duration ? { ...c, dur: round(plan.duration - c.t) } : c));
   return out.map((c) => (c.dur != null && c.dur < 0.05 ? { ...c, dur: 0.05 } : c)).sort((a, b) => a.t - b.t);
 }

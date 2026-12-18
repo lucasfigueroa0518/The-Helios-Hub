@@ -1,0 +1,9 @@
+{
+  "about": "The Explainers hook library (approved by Lucas 2026-12-17 from the audition page, picks 1, 2, 16, 19): one entry lands on the first frame of every reel, in strict rotation by job seq (lib/explainers/render/finish.ts). Files are relative to this folder, each peaked to -1 dBFS and layered; every file passes the voice screen.",
+  "hooks": [
+    { "id": "bass-slam", "files": ["pixabay/impact-bass-1.mp3"] },
+    { "id": "swell-bass-hit", "files": ["pixabay/impact-bass-2.mp3"] },
+    { "id": "whoosh-bass-slam", "files": ["pixabay/whoosh.mp3", "pixabay/impact-bass-1.mp3"] },
+    { "id": "shutter-bass-slam", "files": ["freesound/camera-shutter/157812-1.mp3", "pixabay/impact-bass-1.mp3"] }
+  ]
+}

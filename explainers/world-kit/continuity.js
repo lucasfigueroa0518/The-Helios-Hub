@@ -140,19 +140,32 @@ export const SPECK_SCALE = 0.04;
 const SPECK_HINT = /scale\(\s*-?(?:0*\.0[0-3]|0*\.00|0[\s,)]|\d*\.?\d+e-)/;
 
 /** `svg` without its specks: a group scaled under SPECK_SCALE (or drawn at opacity ≤ 0.004) is not
- *  drawn at all, so a thing that is hidden never shows as a dot. */
+ *  drawn at all, so a thing that is hidden never shows as a dot. The scale is the group's size on
+ *  screen: its own transform times every enclosing group's (2026-12-17: a photo drawn at 0.035 inside
+ *  a phone scaled 33× is full size, never a speck). */
 export function dropSpecks(svg) {
   const s = String(svg ?? '');
   if (!SPECK_HINT.test(s) && !/opacity="0(?:\.00[0-4]\d*)?"/.test(s)) return s;
   let out = '';
   let last = 0;
-  const re = /<g\b((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+  // every <g> open and close, with the scale each open group carries (1 without a transform)
+  const re = /<(\/?)g\b((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+  const stack = [];
   for (let m = re.exec(s); m; m = re.exec(s)) {
-    if (m[2]) continue;
-    const tf = attrOf(m[1], 'transform');
-    const op = attrOf(m[1], 'opacity');
-    const hidden = (tf && scaleOf(tf) < SPECK_SCALE) || (op !== undefined && Number(op) <= 0.004);
-    if (!hidden) continue;
+    if (m[3]) continue;
+    if (m[1]) {
+      stack.pop();
+      continue;
+    }
+    const tf = attrOf(m[2], 'transform');
+    const op = attrOf(m[2], 'opacity');
+    const own = tf ? scaleOf(tf) : 1;
+    const onScreen = stack.reduce((k, x) => k * x, own);
+    const hidden = (tf && onScreen < SPECK_SCALE) || (op !== undefined && Number(op) <= 0.004);
+    if (!hidden) {
+      stack.push(own);
+      continue;
+    }
     const end = closeOf(s, 'g', m.index + m[0].length);
     out += s.slice(last, m.index);
     last = end;
@@ -277,6 +290,57 @@ export function withFlights(fn) {
   } finally {
     FLIGHT = prev;
   }
+}
+
+// ── The camera punch on impacts (2026-12-17) ────────────────────────────────────────────
+/** A shot's camera punches in by `amount` on an impact the shot draws: full on the first rendered
+ *  frame at or after the hit (up over one frame), settled over `settle` s with no overshoot; at most
+ *  one per `gap` s, and none in the first `afterCut` s of a shot. */
+export const PUNCH = { amount: 0.03, settle: 0.2, gap: 0.6, afterCut: 2 / 30, fps: 30 };
+let LANDS = null;
+/** Objects note the moments things land while a shot draws them (objects.js play, lensObject). */
+export function noteLand(...ts) {
+  if (LANDS) for (const t of ts) if (Number.isFinite(t)) LANDS.push(t);
+}
+/** A frame's sound hits (sound.mjs HIT_KINDS, written to assets/sfx/hits.js at their final,
+ *  frame-snapped times), set by the composition before each draw (mount.mjs): the camera punches on them. */
+let EVENT_HITS = [];
+export function setEventHits(ts) { EVENT_HITS = Array.isArray(ts) ? ts.filter((t) => Number.isFinite(t)) : []; }
+export const eventHits = () => EVENT_HITS;
+/** Run fn() and return [its result, the land times noted while it ran]. */
+export function collectLands(fn) {
+  const prev = LANDS;
+  LANDS = [];
+  try {
+    const r = fn();
+    return [r, LANDS];
+  } finally {
+    LANDS = prev;
+  }
+}
+/** The land times a shot [cutAt, endAt) punches on: none in its first PUNCH.afterCut s, at most one
+ *  per PUNCH.gap s (the earliest wins). */
+export function punchTimes(lands, cutAt = 0, endAt = Infinity) {
+  const sorted = [...new Set(lands.map((t) => Math.round(t * 1000) / 1000))].sort((a, b) => a - b);
+  const out = [];
+  for (const t of sorted) {
+    if (t < cutAt + PUNCH.afterCut - 1e-6 || t >= endAt) continue;
+    if (out.length && t - out[out.length - 1] < PUNCH.gap - 1e-6) continue;
+    out.push(t);
+  }
+  return out;
+}
+/** The camera's punch zoom factor at frame time t for the punch times (1 = none). */
+export function punchAt(t, times) {
+  const { fps, settle, amount } = PUNCH;
+  let k = 0;
+  for (const h of times) {
+    const peak = Math.ceil(h * fps - 1e-6) / fps;
+    const tau = t - peak;
+    if (tau <= -1 / fps || tau >= settle) continue;
+    k = Math.max(k, tau < 0 ? 1 + tau * fps : 0.5 * (1 + Math.cos((Math.PI * tau) / settle)));
+  }
+  return 1 + amount * k;
 }
 
 /** A drawing as a ghost of itself (the outgoing shot fading during a same-camera change): its

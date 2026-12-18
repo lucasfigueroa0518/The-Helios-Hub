@@ -51,7 +51,7 @@ keep it short. An opening line that teases its outcome may have no reveal word: 
 `swell` into it, instead of the hit.
 
 **The opening hook.** When frame 1 plays a hook, the hook brings its own score, listed under the frame: a sound on every
-visible step and a main hit on the line's charged words. That score is the opening's arc and part of the picture, so you add
+visible step and a main hit on the line's charged word. That score is the opening's arc and part of the picture, so you add
 to it and never remove it. Nothing you plan replaces, mutes or moves any of its sounds. The voice stays on top of all of
 it: the voice starts at 0 and nothing makes it wait. What you add is what it doesn't have: the music under it, an
 ambience where the words name a place, a build into the first cut after the line. Leave its hit to it rather than stacking
@@ -113,6 +113,11 @@ same riser twice in a row. Code swaps any riser that breaks this.
 **Opening song (HARD).** Music starts on the first instant at a gain of at least 0.42, and no `drop` or `cut` comes in
 the first 3 seconds. Code raises or removes anything that breaks this.
 
+**Auditory hook and sound floor (HARD, laid by code on every reel).** A hard hit on 0.00; a music `swell` whose peak is
+the opening line's charged word; a click on each beat of the hook, rising in pitch toward that word; and a whoosh on a
+cut wherever more than 3 seconds pass with no event-timed sound. Plan with them in place: don't add a `hit` or `sub` on
+0.00 or a second swell on the charged word, and keep the reel dense enough that code rarely has to fill a gap.
+
 **Ending.** The last frame is the brand close, with the close question spoken over it. The score plays
 through the transition into the close and resolves there; code fades it across the close. Bring the story's
 last section to its resolution on that transition, a final hit welcome, and never stop the music before it.
@@ -135,7 +140,7 @@ last section to its resolution on that transition, a final hit welcome, and neve
    it plays, `change` moves to a new section. A `muffle` needs music playing through it and a reason in `why`, and a
    reel has at most two.
 7. The cold open has a music `start` on frame 1's first instant.
-8. No stretch before the close goes over 8 seconds without music; code brings the music back within it.
+8. No stretch before the close goes over 3 seconds without music; code brings the music back within it.
 9. Music is playing when the close begins. A `drop` or `cut` inside the close is dropped.
 10. A `drop` or `cut` that leaves spoken words without music for more than about 0.5 seconds has a build peaking on
    it: a `swell` with music playing through its whole rise, or a riser of at least 1.5 seconds that fits in

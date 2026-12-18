@@ -8,7 +8,7 @@ import { cueAt } from '../explainers/reel-ai-drama/kit/components/moves.js';
 import * as hookPlan from '../explainers/reel-ai-drama/kit/hooks/plan.js';
 import { eventProblems, eventsToCues, mixArgs, resolveCues, yieldToDesign } from '../explainers/reel-ai-drama/kit/sound.mjs';
 import { sourceProblems } from '../explainers/reel-ai-drama/kit/try.mjs';
-import { CHARGED_BY_WORD, chargedStart, chargedWords, codeHook, faceTooClose, frontPageBackup, headlineIsVerbatim, headlineOf, hookOptions, identityUnconfirmed, realHeadlines, resolveHook, usableImage, type HookOption } from '../lib/reel-ai-drama/hooks/eligibility';
+import { anchorNames, chargedStart, chargedWords, codeHook, faceTooClose, frontPageBackup, RETIRED_HOOKS, headlineIsVerbatim, headlineOf, hookOptions, identityUnconfirmed, realHeadlines, resolveHook, usableImage, type HookOption } from '../lib/reel-ai-drama/hooks/eligibility';
 import { onsetSeconds, peakDb, PEAK_DB } from '../lib/reel-ai-drama/hooks/normalize-sound.mjs';
 import { acceptTouches, compileReel, hookModule, readTouches, withOnScreen } from '../lib/reel-ai-drama/render/compile';
 import { checkPlanCarried } from '../lib/reel-ai-drama/render/plan-carried';
@@ -46,37 +46,41 @@ test('a usable image is large enough, not unconfirmed, and its face is not too c
   assert.equal(usableImage(asset()), true);
   assert.equal(usableImage(asset({ width: 500, height: 400 })), false);
   assert.equal(identityUnconfirmed({ shows: 'A man on stage; captioned as a founder, not confirmed.' }), true);
-  assert.equal(usableImage(asset({ shows: 'A man on stage; captioned as a founder, not confirmed.' })), false);
+  assert.equal(usableImage(asset({ shows: 'A man on stage; captioned as a founder, not confirmed.', flags: [] })), false);
+  assert.equal(usableImage(asset({ shows: 'A man on stage; captioned as a founder, not confirmed.' })), true, 'harvest verified the page: the caption hedge no longer drops the photo');
   assert.equal(faceTooClose({ face: { x: 0.1, y: 0.1, w: 0.5, h: 0.62 } }), true);
   assert.equal(usableImage(asset({ face: { x: 0.1, y: 0.1, w: 0.5, h: 0.62 } })), false);
   assert.equal(usableImage(asset({ character_image: true })), false);
   assert.equal(usableImage(asset({ made: true })), false);
 });
 
-test('every primary hook is offered when its gate passes; Front Page only as a backup', () => {
-  assert.deepEqual(ids(hookOptions(rich(), [SOURCE])), ['burn', 'crime_board', 'darkroom', 'flashbulb', 'lock_on', 'rewind', 'slide_carousel', 'wall_of_screens']);
-  assert.equal(frontPageBackup(rich(), [SOURCE])?.id, 'front_page');
-  assert.equal(frontPageBackup(rich(), []), null, 'no source, no front page');
+test('every live hook is offered when its gate passes; retired hooks never are (Lucas, 2026-12-17 and 12-18)', () => {
+  assert.deepEqual(ids(hookOptions(rich(), [SOURCE])), ['boardroom', 'coin_toss', 'courtroom', 'departures', 'fight_night', 'home_movie', 'interrogation', 'lock_screen', 'server_hall', 'slide_carousel', 'wall_of_screens'], 'no money in the opening words: no Trading Floor');
+  assert.ok(ids(hookOptions(rich(), [SOURCE], 'They paid $34.5 billion for it.')).includes('trading_floor'), 'a figure in the opening words opens the trading floor');
+  for (const id of ['slot', 'decrypt', 'storm', 'versus', 'tower', 'redacted', 'deadline', 'vote', 'then_now', 'table', 'fork'] as const) assert.ok(RETIRED_HOOKS.has(id), `${id}: only Projector and Wall of Screens stay of the older sets (Lucas, 2026-12-18)`);
+  for (const id of ['flashbulb', 'darkroom', 'crime_board'] as const) assert.ok(RETIRED_HOOKS.has(id), id);
+  assert.ok(!RETIRED_HOOKS.has('wall_of_screens'), 'Wall of Screens came back, rebuilt on its plates (2026-12-17 evening)');
+  for (const id of ['lock_on', 'rewind', 'front_page', 'burn'] as const) assert.ok(RETIRED_HOOKS.has(id), id);
+  assert.equal(frontPageBackup(rich(), [SOURCE]), null, 'Front Page is retired, even as a backup');
 });
 
-test('the fallback chain: three-image wall, then Front Page, then Darkroom', () => {
-  // Two usable images, one source: no primary hook but Darkroom qualifies, and Front Page comes before it.
+test('the fallback chain: one confirmed photo on the Interrogation table (Wall, Front Page, Darkroom and Decrypt retired)', () => {
   const two = inventory([asset(), place()]);
   const opts = hookOptions(two, [SOURCE]);
   const pick = resolveHook(null, opts.filter((o) => o.id === 'darkroom'), { inventory: two, sources: [SOURCE], words: LINE }) as HookChoice;
-  assert.equal(pick.id, 'front_page');
-  assert.equal(pick.fallback, 'front_page');
-  assert.deepEqual(resolveHook(pick, opts, { inventory: two, sources: [SOURCE], words: LINE })?.id, 'front_page', 'a resolved backup stays');
-  assert.equal((resolveHook(null, opts.filter((o) => o.id === 'darkroom'), { inventory: two, sources: [], words: LINE }) as HookChoice).id, 'darkroom');
-  const picked = resolveHook({ ...pick, fallback: undefined }, opts, { inventory: two, sources: [SOURCE], words: LINE }) as HookChoice;
-  assert.ok(picked.flags?.some((f) => f.includes("doesn't have the assets")), 'the director cannot pick it');
+  assert.equal(pick.id, 'interrogation', 'a source no longer buys a front page');
+  assert.equal(pick.fallback, 'interrogation');
+  const picked = resolveHook({ id: 'front_page', beats: [], charged: 'weeks' }, opts, { inventory: two, sources: [SOURCE], words: LINE }) as HookChoice;
+  assert.notEqual(picked.id, 'front_page', 'a retired pick is replaced');
+  assert.ok(picked.flags?.length);
 });
 
 test('each gate removes its hook when its assets are missing', () => {
   const none = hookOptions(inventory([asset(), asset(), place()]), []);
-  assert.deepEqual(ids(none), ['burn', 'crime_board', 'darkroom', 'lock_on'], 'three images: no wall, carousel, flashbulb (two of one person), rewind or front page; three varied images make a crime board');
+  assert.deepEqual(ids(none), ['boardroom', 'coin_toss', 'courtroom', 'home_movie', 'interrogation', 'lock_screen', 'server_hall'], 'three images: no carousel, no fight (two of one person), no board (no logo); one person and one place carry the scenes that need two');
+  assert.ok(!ids(hookOptions(inventory([asset(), asset()]), [])).some((id) => ['fight_night', 'coin_toss', 'home_movie'].includes(id)), 'two photos of one person never stand for two sides');
   assert.ok(!ids(hookOptions(rich(), [])).includes('front_page'), 'no source, no front page');
-  assert.ok(!ids(hookOptions(inventory([asset({ flags: [] })]), [])).includes('darkroom'), 'no confirmed photo, no darkroom');
+  assert.ok(!ids(hookOptions(inventory([asset({ flags: [] })]), [])).includes('boardroom'), 'no confirmed photo, no nameplate');
   const closeUps = inventory([1, 2, 3].map(() => asset({ face: { x: 0.3, y: 0.2, w: 0.4, h: 0.45 } })));
   assert.ok(!ids(hookOptions(closeUps, [])).includes('lock_on'), 'no photo wide enough to zoom into');
   const texty = inventory([asset({ flags: ['text_heavy', 'identity:verified'] }), asset({ flags: ['text_heavy', 'identity:verified'] })]);
@@ -93,30 +97,27 @@ test('headlines are real and verbatim, never invented', () => {
   assert.equal(headlineIsVerbatim({ text: 'A startup buys the whole company' }, [SOURCE]), false);
   const inv = rich();
   const options = hookOptions(inv, [SOURCE]);
-  const fp = frontPageBackup(inv, [SOURCE]) as HookOption;
-  const made = resolveHook({ id: 'front_page', fallback: 'front_page', beats: fp.assets.slice(0, 2).map((asset) => ({ asset, on: '' })), charged: 'weeks later', headlines: [{ text: 'An invented scandal engulfs everyone', publisher: 'x', url: 'x' }] }, options, { inventory: inv, sources: [SOURCE], words: LINE }) as HookChoice;
-  assert.equal(made.headlines?.[0].text, 'A startup offers to buy the whole company');
-  assert.ok(made.flags?.some((f) => f.includes("isn't in any source")));
+  assert.ok(!options.some((o) => o.id === 'front_page'));
 });
 
 test('resolveHook keeps a valid choice as it is', () => {
   const inv = rich();
   const options = hookOptions(inv, [SOURCE]);
-  const burn = options.find((o) => o.id === 'burn') as HookOption;
-  const choice: HookChoice = { id: 'burn', beats: burn.assets.slice(0, 2).map((asset, i) => ({ asset, on: ['founders', 'weeks'][i] })), charged: 'weeks later' };
+  const carousel = options.find((o) => o.id === 'slide_carousel') as HookOption;
+  const choice: HookChoice = { id: 'slide_carousel', beats: carousel.assets.slice(0, 4).map((asset, i) => ({ asset, on: ['founders', 'turned', 'weeks', 'company'][i] })), charged: 'weeks' };
   assert.deepEqual(resolveHook(choice, options, { inventory: inv, sources: [SOURCE], words: LINE }), choice);
 });
 
 test('resolveHook drops assets outside the option and tops up from it', () => {
   const inv = rich();
   const options = hookOptions(inv, [SOURCE]);
-  const lock = options.find((o) => o.id === 'flashbulb') as HookOption;
-  const got = resolveHook({ id: 'flashbulb', beats: [{ asset: 'NOPE', on: 'founders' }, { asset: lock.assets[0], on: 'weeks' }], charged: 'weeks later' }, options, { inventory: inv, sources: [], words: LINE }) as HookChoice;
-  assert.equal(got.id, 'flashbulb');
-  assert.ok(got.beats.length >= 3 && got.beats.every((b) => b.asset !== 'NOPE'));
+  const lock = options.find((o) => o.id === 'slide_carousel') as HookOption;
+  const got = resolveHook({ id: 'slide_carousel', beats: [{ asset: 'NOPE', on: 'founders' }, { asset: lock.assets[0], on: 'weeks' }], charged: 'weeks later' }, options, { inventory: inv, sources: [], words: LINE }) as HookChoice;
+  assert.equal(got.id, 'slide_carousel');
+  assert.ok(got.beats.length >= 4 && got.beats.every((b) => b.asset !== 'NOPE'));
   assert.ok(got.flags?.some((f) => f.includes('NOPE')));
-  const over = resolveHook({ id: 'burn', beats: (options.find((o) => o.id === 'burn') as HookOption).assets.map((asset) => ({ asset, on: '' })), charged: 'x y' }, options, { inventory: inv, sources: [], words: LINE }) as HookChoice;
-  assert.ok(over.beats.length <= 4);
+  const over = resolveHook({ id: 'slide_carousel', beats: lock.assets.map((asset) => ({ asset, on: '' })), charged: 'x y' }, options, { inventory: inv, sources: [], words: LINE }) as HookChoice;
+  assert.ok(over.beats.length <= 7);
   assert.notEqual(over.charged, 'x y', 'charged words must be spoken');
 });
 
@@ -131,42 +132,48 @@ test('an ineligible or missing choice becomes the code\'s, with a flag', () => {
   assert.ok(missing && missing.flags?.length);
 });
 
-test('the fallback chain: three images on the wall, then a darkroom print, then the blueprint', () => {
+test('the fallback chain: a soft confirmed photo still opens a scene, then the blueprint', () => {
   const three = inventory([asset({ flags: [], face: { x: 0.3, y: 0.2, w: 0.4, h: 0.45 } }), place({ flags: ['text_heavy'] }), place({ flags: ['text_heavy'] })]);
-  // Three varied images qualify Crime Board; the chain is what runs when it doesn't (e.g. resting).
-  const a = resolveHook(null, hookOptions(three, []).filter((o) => o.id !== 'crime_board'), { inventory: three, sources: [], words: LINE }) as HookChoice;
-  assert.equal(a.id, 'wall_of_screens');
-  assert.equal(a.fallback, 'wall_of_screens_3');
-  assert.equal(a.beats.length, 3);
-  assert.ok(a.flags?.length);
+  assert.equal(resolveHook(null, hookOptions(three, []), { inventory: three, sources: [], words: LINE }), null, 'no confirmed person, and the wall is never the fallback: the blueprint');
 
-  const one = inventory([asset({ face: { x: 0.3, y: 0.2, w: 0.4, h: 0.45 } })]);
+  const one = inventory([asset({ face: { x: 0.3, y: 0.2, w: 0.4, h: 0.45 }, regions: { sharp_width_px: 700 } as never })]);
   const b = resolveHook(null, hookOptions(one, []), { inventory: one, sources: [], words: LINE }) as HookChoice;
-  assert.equal(b.id, 'darkroom');
-  assert.equal(b.fallback, 'darkroom');
+  assert.equal(b.id, 'boardroom', 'a soft confirmed photo still opens a scene (the fit lays it on its own blur): the head nameplate');
+  assert.equal(b.fallback, undefined);
 
-  const nothing = inventory([asset({ shows: 'Captioned as someone; not confirmed.' })]);
+  const nothing = inventory([asset({ shows: 'Captioned as someone; not confirmed.', flags: [] })]);
   assert.equal(resolveHook(null, hookOptions(nothing, []), { inventory: nothing, sources: [], words: LINE }), null);
 });
 
-test('Darkroom prints only confirmed people; a screen capture tagged as a photo is never one', () => {
+test('a nameplate goes only to a confirmed person or a logo; a screen capture tagged as a photo is never one', () => {
   const screen = (over: Partial<Asset> = {}) => asset({ kind: 'event_photo', people: [], face: null, flags: ['text_heavy', 'faces:0'], shows: 'A search results page.', ...over });
   const shots = inventory([screen(), screen(), place()]);
-  assert.equal(hookOptions(shots, []).some((o) => o.id === 'darkroom'), false, 'no confirmed person: no Darkroom');
+  assert.equal(hookOptions(shots, []).some((o) => o.id === 'boardroom'), false, 'no confirmed person and no logo: no Boardroom');
   const withPerson = inventory([screen(), place(), asset()]);
-  const dark = hookOptions(withPerson, []).find((o) => o.id === 'darkroom') as HookOption;
-  assert.deepEqual(dark.assets, [withPerson.assets[2]!.id], 'the screenshot and the unnamed place photo are not prints');
+  const board = hookOptions(withPerson, []).find((o) => o.id === 'boardroom') as HookOption;
+  assert.equal(board.assets[0], withPerson.assets[2]!.id, 'the confirmed person comes first; the screenshot and the unnamed place photo are not faces');
 });
 
-test('the hit lands within 2.5 s: charged words start within the first seven spoken words', () => {
-  assert.equal(CHARGED_BY_WORD, 7);
+test('the hit lands on the line\'s payoff, however late; pictures land on their names', () => {
   assert.equal(chargedWords('Google paid $2.7 billion to rehire one man.'), '$2.7 billion');
+  assert.equal(chargedWords('A Silicon Valley boss walked into wartime Ukraine on foot, and eight months later said his company was "responsible for most of the targeting."'), 'targeting');
   assert.equal(chargedStart(LINE, '$34.5 billion'), 16);
-  assert.ok(chargedStart(LINE, chargedWords(LINE)) <= CHARGED_BY_WORD, 'a late figure is passed over for earlier words');
-  const opts = hookOptions(rich(), [SOURCE]).filter((o) => o.id === 'burn');
-  const late = resolveHook({ id: 'burn', beats: [], charged: '$34.5 billion' } as HookChoice, opts, { inventory: rich(), sources: [SOURCE], words: LINE }) as HookChoice;
-  assert.notEqual(late.charged, '$34.5 billion');
-  assert.ok(late.flags?.some((f) => f.includes('2.5 s')));
+  const inv = rich();
+  const opts = hookOptions(inv, [SOURCE]).filter((o) => o.id === 'slide_carousel');
+  const late = resolveHook({ id: 'slide_carousel', beats: opts[0]!.assets.slice(0, 4).map((asset) => ({ asset, on: '' })), charged: '$34.5 billion' } as HookChoice, opts, { inventory: inv, sources: [SOURCE], words: LINE }) as HookChoice;
+  assert.equal(late.charged, '$34.5 billion', 'a late payoff stays');
+  // The Musk pilot (2026-12-17): the Google logo came up on "co-founded OpenAI".
+  const musk = 'Before Elon Musk co-founded OpenAI, he Skyped from a party closet, trying to stop Google from buying the world\'s leading AI lab.';
+  const m = asset({ id: 'M', people: ['Elon Musk'] } as Partial<Asset>);
+  const g = asset({ id: 'G', kind: 'logo', people: [], face: null, flags: ['logo', 'want:company:google'] } as Partial<Asset>);
+  const c = place({ id: 'C' } as Partial<Asset>);
+  const byId = new Map([m, g, c].map((a) => [a.id, a]));
+  const flags: string[] = [];
+  assert.deepEqual(anchorNames([{ asset: 'M', on: 'Before Elon Musk' }, { asset: 'C', on: 'closet' }, { asset: 'G', on: 'co-founded OpenAI' }], byId, musk, flags),
+    [{ asset: 'M', on: 'Before Elon Musk' }, { asset: 'C', on: 'closet' }, { asset: 'G', on: 'Google' }]);
+  assert.ok(flags.some((f) => f.includes('"Google"')));
+  assert.equal(anchorNames([{ asset: 'M', on: 'Before Elon Musk' }, { asset: 'G', on: 'co-founded OpenAI' }, { asset: 'C', on: 'closet' }], byId, musk, []), null,
+    'a logo that must come after the closet in a scene that draws it first: this hook does not fit the line');
 });
 
 test('charged words are always spoken', () => {
@@ -219,21 +226,22 @@ test('every visible move or step has a sound', () => {
     const s = hookScore(p);
     if (id === 'flashbulb') assert.equal(count(s, 'shutter'), (p.shots as never[]).length + (p.later as never[]).length, 'a shutter on every picture and every later flash');
     if (id === 'wall_of_screens') {
-      assert.equal(count(s, 'crtoff'), SCREENS.length - 1, 'one clunk per TV');
-      assert.ok(count(s, 'staticburst') >= 1);
+      // Rebuilt on its plates (2026-12-17 evening, plan-plates.js): every set that lights powers on with its own sound.
+      assert.ok(count(s, 'cine/pl-poweron') >= 10, 'a power-on per lit set');
+      assert.ok(count(s, 'cine/pl-static') >= 1);
     }
     if (id === 'lock_on') {
       const steps = (p.targets as { steps: unknown[] }[]).reduce((n, x) => n + x.steps.length, 0);
       assert.equal(count(s, 'servo') - (p.pulses as never[]).length, steps, 'one servo per zoom step');
       assert.equal(count(s, 'locktone'), (p.targets as never[]).length, 'one lock per target');
     }
-    if (id === 'slide_carousel') assert.equal(count(s, 'kachunk'), (p.slides as never[]).length, 'one ka-chunk per slide');
+    if (id === 'slide_carousel') assert.ok(count(s, 'cine/pl-advance') >= (p.slides as never[]).length, 'an advance per slide');
     if (id === 'front_page') {
       const crinkles = s.filter((e: { src?: string }) => /crinkle\d/.test(String(e.src ?? ''))).map((e: { src?: string }) => e.src);
       assert.equal(crinkles.length, (p.pages as never[]).length, 'one crinkle per page');
       assert.equal(new Set(crinkles).size, crinkles.length, 'each crinkle different');
     }
-    if (id === 'burn') assert.equal(count(s, 'fire'), (p.burns as never[]).length, 'fire on every burn');
+    if (id === 'burn') assert.ok(count(s, 'fire') >= (p.burns as never[]).length, 'fire on every burn');
     if (id === 'darkroom') assert.ok(count(s, 'timer') === 1 && count(s, 'hit') >= 1 && count(s, 'slip') >= 1, 'more than water and one hit');
     if (id === 'rewind') assert.ok(count(s, 'rewind') >= 1 && count(s, 'hit') >= 1);
   }
@@ -244,7 +252,8 @@ test('Lucas\'s level verdicts hold: fire loud with no low hit, press well under 
     const s = hookScore(plan(choice, inv));
     if (id === 'burn') {
       assert.equal(count(s, 'hit'), 0, 'no low hit on Burn');
-      assert.ok(s.every((c) => c.level_db >= -2), 'fire audible');
+      assert.ok(s.filter((c) => c.src.endsWith('/fire.mp3')).every((c) => c.level_db >= -2), 'fire audible');
+      assert.ok(s.some((c) => c.t === 0 && c.src.endsWith('/fire.mp3')), 'Burn opens on its fire at 0.00');
     }
     if (id === 'front_page') assert.ok(s.filter((c) => c.src.endsWith('/press.mp3')).every((c) => c.level_db <= -18), 'press bed well under the voice');
     if (id === 'slide_carousel') assert.ok(s.filter((c) => c.src.endsWith('/kachunk.mp3')).every((c) => c.level_db >= -4), 'slide changes clearly audible');
@@ -276,16 +285,13 @@ test('Wall of Screens: different images on the TVs, each treated about five ways
   }
 });
 
-test('the CRT holds to the end: the entered world runs until the frame ends and what shows inside can be read', () => {
+test('the wall holds its hit to the end: the charged words land inside the frame, after the wall is seen', () => {
   const inv = rich();
-  const o = hookOptions(inv, []).find((x) => x.id === 'wall_of_screens') as HookOption;
+  const o: HookOption = { id: 'wall_of_screens', meaning: '', needs: '', assets: inv.assets.filter(usableImage).map((a) => a.id) };
   for (const charged of ['The founders', 'weeks later', 'cash.']) {
-    const p = plan({ ...codeHook(o, { inventory: inv, words: LINE }), charged }, inv) as never as { tIn: number; inside: { t: number }[]; duration: number };
-    assert.ok(p.tIn > 0.5, 'the wall gets seen');
-    for (let i = 0; i < p.inside.length; i++) {
-      const until = p.inside[i + 1]?.t ?? p.duration;
-      assert.ok(until - p.inside[i].t >= 1.15, `inside ${i} holds ${until - p.inside[i].t}s`);
-    }
+    const p = plan({ ...codeHook(o, { inventory: inv, words: LINE }), charged }, inv) as never as { tc: number; duration: number };
+    assert.ok(p.tc > 0.5, 'the wall gets seen before the hit');
+    assert.ok(p.tc < p.duration - 0.3, 'the hit lands inside the frame');
   }
 });
 
@@ -315,7 +321,9 @@ test('every shipped sound is peak-normalized and trimmed to its onset', () => {
 });
 
 test('every score uses a sound in the bank, and bed lengths match the files', () => {
-  for (const [, inv, choice] of every()) for (const c of hookScore(plan(choice, inv))) assert.ok(fs.existsSync(path.join(process.cwd(), 'explainers', 'reel-ai-drama', 'kit', 'hooks', 'sfx', path.basename(c.src))), c.src);
+  // assets/kit → the kit; assets/sfx-library → the shared, voice-screened library (explainers/design/sfx).
+  const fileOf = (src: string) => (src.startsWith('assets/kit/') ? path.join(process.cwd(), 'explainers', 'reel-ai-drama', 'kit', src.slice(11)) : path.join(process.cwd(), 'explainers', 'design', 'sfx', src.slice('assets/sfx-library/'.length)));
+  for (const [, inv, choice] of every()) for (const c of hookScore(plan(choice, inv))) assert.ok(fs.existsSync(fileOf(c.src)), c.src);
   for (const [name, seconds] of Object.entries(SFX_SECONDS)) {
     const size = fs.statSync(path.join(KIT_HOOKS, 'sfx', `${name}.mp3`)).size;
     assert.ok(Math.abs(size / 16000 - (seconds as number)) < 1.2, `${name}: ${size} bytes at 128k vs ${seconds}s`);
@@ -326,7 +334,9 @@ test('the kit stays small: copying it per job stays cheap, and no rejected plate
   let total = 0;
   const walk = (d: string) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(d, e.name)); else total += fs.statSync(path.join(d, e.name)).size; } };
   walk(KIT_HOOKS);
-  assert.ok(total < 6 * 1024 * 1024, `kit/hooks is ${(total / 1048576).toFixed(1)} MB`);
+  // 16 MB since 2026-12-18: ten scenes, each with its plates and a recorded sound world (Lucas: "go all out" on foley,
+  // "NEVER fewer sounds"); the recorded sounds are mono 48 kbps, the plates webp, so the copy per job stays a few ms.
+  assert.ok(total < 16 * 1024 * 1024, `kit/hooks is ${(total / 1048576).toFixed(1)} MB`);
   const plates = fs.readdirSync(path.join(KIT_HOOKS, 'plates'));
   for (const bad of ['contact', 'crop', 'no1', 'no2', 'no3']) assert.ok(!plates.some((f) => f.startsWith(bad)), bad);
 });
@@ -376,7 +386,7 @@ test('compile honours plan.hook: frame 1 is a hook module with its score; its bl
   assert.deepEqual(sourceProblems(src), [], 'passes try.mjs');
   const events = JSON.parse(fs.readFileSync(path.join(dir, 'assets', 'frames', opening.replace('.js', '.events.json')), 'utf8'));
   assert.ok(events.every((e: { kind: string }) => e.kind === 'file'));
-  assert.equal(events.filter((e: { src: string }) => e.src.endsWith('kachunk.mp3')).length, hook.beats.length);
+  assert.ok(events.filter((e: { src: string }) => e.src.endsWith('pl-advance.mp3')).length >= hook.beats.length, 'an advance per slide');
   assert.ok(!problems.some((x) => x.includes('frame 1')), problems.join(';'));
   const next = fs.readFileSync(path.join(dir, 'assets', 'frames', files.find((f) => f.endsWith('.js') && f.includes('next')) as string), 'utf8');
   assert.match(next, /compiledFrame\(/);
@@ -400,9 +410,9 @@ test('no hook: frame 1 renders from its blueprint, with no title added', async (
 test('a hook swap passes through the gates: a valid one replaces the plan\'s, an ineligible one leaves it standing', async () => {
   const inv = rich();
   const options = hookOptions(inv, [SOURCE]);
-  const burn = options.find((o) => o.id === 'burn') as HookOption;
+  const board = options.find((o) => o.id === 'interrogation') as HookOption;
   const carousel = codeHook(options.find((o) => o.id === 'slide_carousel') as HookOption, { inventory: inv, words: LINE });
-  const swap: HookChoice = { id: 'burn', beats: burn.assets.slice(0, 2).map((asset) => ({ asset, on: '' })), charged: 'weeks later' };
+  const swap: HookChoice = { id: 'interrogation', beats: board.assets.slice(0, 1).map((asset) => ({ asset, on: '' })), charged: 'weeks' };
   const { dir, plan: p } = project(carousel, inv);
   const accepted = acceptTouches({ touches: [], custom: [], hook_swap: swap }, p).touches;
   assert.deepEqual(accepted.hook_swap, swap, 'the touches carry it');
@@ -410,7 +420,7 @@ test('a hook swap passes through the gates: a valid one replaces the plan\'s, an
   assert.deepEqual(readTouches(dir).hook_swap, swap);
   await compileReel({ plan: p, inventory: inv, projectDir: dir, touches: accepted, sources: [SOURCE], readWords: null });
   const read = () => fs.readFileSync(path.join(dir, 'assets', 'frames', fs.readdirSync(path.join(dir, 'assets', 'frames')).find((f) => f.endsWith('.js') && f.includes('open')) as string), 'utf8');
-  assert.match(read(), /"id": "burn"/);
+  assert.match(read(), /"id": "interrogation"/);
   const bad = { ...swap, id: 'front_page' as const };
   const { problems } = await compileReel({ plan: p, inventory: inv, projectDir: dir, touches: { ...accepted, hook_swap: bad }, sources: [], readWords: null });
   assert.match(read(), /"id": "slide_carousel"/);

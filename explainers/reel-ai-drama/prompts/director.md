@@ -25,6 +25,8 @@ the stage, the seeded settings, expression marks and collage layers, exactly as 
   out (`wishes`); a picture of what no camera could show can be made (`makes`). Nothing else will exist.
 - **The fact sheet** — so marks and pictures stay true. A quote or artifact marked `verified: false`
   was never checked word for word: never present it as the exact words.
+- **The names** — `known`, the people, companies and products a viewer needs no introduction to, and `new`, the ones
+  they would have to learn. Story selection decided it: read it, never re-judge it. [Lucas, 2026-12-18]
 - **The hook options** — the opening hooks this reel's pictures can carry, each with its `id`, its `meaning`, its
   `needs`, the `assets` it may use and, where it has them, real `headlines` (The opening hook, below).
 
@@ -122,17 +124,31 @@ frame a staging type, and let the type follow the moment:
 ## The opening hook
 
 Frame 1 is the opening line and nothing else, and its picture acts that line out. A hook is a template built once in code:
-you say which one, which images and on which words; code does the crops, the timing and the sound. Its look holds until
-frame 1 ends. HARD CONSTRAINT 18 says what must hold.
+you say which one, which images and on which words; code does the crops, the timing and the sound. The hook builds
+through the whole line and lands its hit on the line's payoff. HARD CONSTRAINT 18 says what must hold.
 
-1. Name the line's most charged words, the point where its meaning hits. The hit must land within the first 2.5 seconds
-   (the charged words start within the line's first seven spoken words); later ones are moved by code to earlier words.
-2. Choose the option whose `meaning` is closest to what the line is about. Only hooks the pictures can carry are listed, so
-   choose among them by meaning alone.
-3. Choose the best image for each spoken moment of the line, from that option's `assets`. Open on a person where you can:
-   a face the story is about stops a scrolling viewer better than a logo, a building or a page, so start on a photo of a
-   person in the story (the protagonist when the line allows) when one in the option fits the line. Open on a logo, place or
-   page only when it clearly carries the line better than any person's photo in the option.
+1. Name the line's charged word: its payoff, the point where the line's surprise or stakes land, wherever it falls in the
+   line (often in its last clause: what the person did or what it cost, not the scene-setting word before it). One short
+   concrete word from it (a figure keeps its unit, as "$44 million");
+   a phrase is cut by code to one word.
+2. Choose the option whose `meaning` acts out that payoff: the picture of the line's surprising moment is the hook's
+   centrepiece, not a side detail of a scene about something else (when the surprise is where or how something happened,
+   that place or act is the centre, not a strip beside two faces). Only hooks the pictures can carry are listed, so choose among them by meaning.
+3. Choose the best image for each spoken moment of the line, from that option's `assets`, so the hook keeps moving all
+   the way to the payoff: a new picture or a new step on each moment, never one picture held while the line goes on.
+   Each image lands on the words that say what it shows: a person or a logo on their name, or on the role the line gives
+   them (code moves a picture onto its name when the line says it), a place or a thing on the word that names it, never
+   on words about something else or on a bare "he", "into" or "the". Open on what the viewer already knows: a face from
+   the names' `known`, a famous logo or product, or a scene that needs no introduction; an unknown face stops no one. A
+   person outside `known` is shown later in the hook, by their famous company's logo or by their photo under their role;
+   they open it only when no option can open on something the viewer knows. [Lucas, 2026-12-18]
+4. Fill the words the hook prints, when its `needs` names them: each label the option asks for, in its order, copied
+   exactly from the script (the opening line first; a person's short role may also come from the fact sheet's cast), at
+   most three words, landing on the spoken words it belongs to. A caption names the image it sits on (`for`). Names are
+   never labels: code prints a person's name from their picture only when their beat is `known`. Mark each beat
+   `known: false` when it shows a person outside the names' `known`, and give that person a short role (`for` their
+   picture), copied from the opening line or the cast: code prints it where the name would be. Leave out a label the
+   script can't fill; the hook plays without it.
 
 Frame 1 keeps its whole blueprint, which plays if the hook can't: the same moment in the plain kit, with the first beat's image
 as its main image.
@@ -207,7 +223,7 @@ composition (the limits are in HARD CONSTRAINT 5).
 
 ## The output (`submit_plan`)
 
-`hook` — the opening hook: `{ id, charged, beats, headlines }`, as HARD CONSTRAINT 18 says.
+`hook` — the opening hook: `{ id, charged, beats, headlines, labels }`, as HARD CONSTRAINT 18 says.
 
 `frames` — in order; each:
 - `n` — 1, 2, 3… in order.
@@ -311,7 +327,9 @@ change what the hook needs; then it is the whole new hook, under HARD CONSTRAINT
    (a silhouette, a blank figure, a generic person) never stands in for a named person. Every drawn
    person carries their written name. Every person a frame shows has been named by the reel at or before
    that frame; when its lines name only some of the people shown, the others carry their name written
-   onto the scene (HARD CONSTRAINT 7), so no one stands under another person's name. A picture marked
+   onto the scene (HARD CONSTRAINT 7), so no one stands under another person's name. In frame 1, a person outside the
+   names' `known` carries their role from the opening line instead of their name, and counts as named by it (The
+   opening hook). A picture marked
    `identity_unconfirmed` never stands for a named person, in a frame or in a hook, whatever its `shows` suggests. A group the lines
    name or the cast lists (staff, signatories, a crowd) has no one face: it is not a person under this
    constraint or HARD CONSTRAINT 14.
@@ -355,9 +373,16 @@ change what the hook needs; then it is the whole new hook, under HARD CONSTRAINT
 18. Hook, in the first plan: `hook` is always present, every required field filled. It is `null` only when the hook options are
    empty. A fix round answers `hook` as its own section says.
    - `id` is an `id` from the hook options.
-   - `charged` is the opening line's most charged words, copied exactly from it, starting within its first seven words.
-   - `beats` are the images in spoken order, as many as that option's `needs` asks for: each `{ asset, on }`, `asset` from that
-     option's `assets`, `on` the exact words of the opening line it lands on, the first on the line's opening words.
+   - `charged` is the opening line's charged word, one short concrete word (a figure keeps its unit) copied exactly from
+     it: the line's payoff, wherever it falls.
+   - `beats` are the images in spoken order, as many as that option's `needs` asks for: each `{ asset, on, known }`, `asset` from that
+     option's `assets`, `on` the exact words of the opening line it lands on (the words that say what the image shows; a
+     person or logo on their name or role), the first on the line's opening words, spread over the line up to the charged
+     word; `known` is `false` for a person outside the names' `known`, otherwise `true`.
    - `headlines` is copied whole from that option's `headlines`, one per page, when the option has them; otherwise empty.
      A headline is never written or changed.
+   - `labels` are the words the option's `needs` says it prints, in its order, and a role for each beat marked
+     `known: false`: each `{ text, on, for }`, `text` copied exactly from the script or, for a role, the cast (at most
+     three words), `on` the exact words of the opening line it lands on, `for` the `asset` it captions or `null`. Empty
+     when the option prints none and no beat is `known: false`.
    Code checks all of this: anything outside the option is dropped, and a hook that isn't offered is replaced.

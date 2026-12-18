@@ -1,0 +1,75 @@
+{
+ "hall": {
+  "what": "the marble station hall: footsteps, suitcases, far trains (bed)",
+  "bed": true
+ },
+ "flaps": {
+  "what": "a split-flap board cascading and settling"
+ },
+ "clock": {
+  "what": "the station clock's minute hand jumping"
+ },
+ "lightsout": {
+  "what": "the hall lights cut: breaker, hum dying"
+ },
+ "chime": {
+  "what": "the station's wordless announcement chime in the marble hall"
+ },
+ "steps": {
+  "what": "hurried footsteps crossing the marble floor"
+ },
+ "wheels": {
+  "what": "a suitcase rolling past on stone"
+ },
+ "horn": {
+  "what": "a far train horn outside the station"
+ },
+ "brakes": {
+  "what": "a train's brakes squealing far off in the dark"
+ },
+ "jump1": {
+  "what": "the station clock's minute hand jumping: a heavy clunk"
+ },
+ "jump2": {
+  "what": "the station clock's minute hand jumping: a metallic tock with a slight ring"
+ },
+ "tilt": {
+  "what": "a smooth downward camera tilt whoosh"
+ },
+ "glide": {
+  "what": "a soft sideways camera glide whoosh"
+ },
+ "cascade1": {
+  "what": "one row of split flaps rattling over and settling"
+ },
+ "cascade2": {
+  "what": "one row of split flaps rattling over, a drier take"
+ },
+ "card1": {
+  "what": "a heavy logo card dropping into place: a solid clunk"
+ },
+ "card2": {
+  "what": "a heavy logo card slapping down into place"
+ },
+ "flap1": {
+  "what": "a single split-flap letter settling: one crisp clack"
+ },
+ "flap2": {
+  "what": "a single heavy flap falling with a dry click"
+ },
+ "flap3": {
+  "what": "a single flap of an old board snapping down"
+ },
+ "board": {
+  "what": "the whole departures board turning over at once"
+ },
+ "clunk1": {
+  "what": "a bank of hall lights switching off: a heavy breaker clunk"
+ },
+ "clunk2": {
+  "what": "a bank of hall lights switching off: a deeper contactor thud"
+ },
+ "clunk3": {
+  "what": "a far bank of hall lights switching off with a dying hum"
+ }
+}

@@ -42,7 +42,7 @@ const INPUT = {
   ],
   ambience: [
     { from_frame: 1, to_frame: 2, id: 'freesound/ambience/room-tone-641306', gain: null, why: 'the hotel' },
-    { from_frame: 2, to_frame: 3, id: 'freesound/ambience/office-108695', gain: 0.2, why: 'the office' },
+    { from_frame: 2, to_frame: 3, id: 'freesound/ambience/keyboards-450282', gain: 0.2, why: 'the office (the old office bed fails the voice screen)' },
     { from_frame: 1, to_frame: 1, id: 'freesound/ambience/nowhere', gain: null, why: 'bad id' },
   ],
 };
@@ -77,10 +77,12 @@ test('designSound: one cached call, validated cues written, cost recorded, music
 
   assert.ok(out.cues);
   const c = out.cues!;
-  assert.deepEqual(c.music.map((m) => m.action), ['start', 'swell', 'change'], 'the cut inside the close goes: the score resolves across it');
+  assert.deepEqual(c.music.map((m) => m.action), ['start', 'swell', 'swell', 'change'], 'the cut inside the close goes: the score resolves across it; code adds the hook swell');
   assert.equal(c.music[0].t, 0);
-  assert.equal(c.music[2].style, 'reflect');
-  assert.equal(c.music[2].t, 6.2);
+  const change = c.music.find((m) => m.action === 'change')!;
+  assert.equal(change.style, 'reflect');
+  assert.equal(change.t, 6.2);
+  assert.ok(out.problems.some((p) => p.includes('swell landing on the charged word')), 'the hook swell is laid by code');
   assert.deepEqual(c.stingers.map((s) => `${s.kind}@${s.t}`), ['riser@1.2', 'hit@1.2', 'silence@5.1', 'whoosh@6.2']);
   assert.equal(c.ambience.length, 2);
   assert.equal(c.ambience[0].end, 3, 'the earlier bed ends where the next begins');
@@ -96,26 +98,28 @@ test('designSound: one cached call, validated cues written, cost recorded, music
   assert.ok(queries[0].includes('sound_design'));
 });
 
-test('designSound fails open: an API error writes no cues', async () => {
+test('designSound fails open into a fix: an API error writes the code-made design', async () => {
   const root = soundFixture();
   const out = await designSound({ projectDir: root, draft: DRAFT, plan: PLAN }, {
     create: async () => { throw new Error('overloaded'); },
     model: 'claude-sonnet-5-5',
   });
-  assert.equal(out.cues, null);
   assert.equal(out.usd, 0);
   assert.match(out.problems[0], /sound design failed.*overloaded/);
-  assert.equal(fs.existsSync(path.join(root, 'sound_cues.json')), false);
-  assert.ok(JSON.parse(fs.readFileSync(path.join(root, 'audio_meta.json'), 'utf8')).bgm, 'music untouched');
+  assert.ok(out.cues, 'never a reel without a design');
+  assert.equal(out.cues!.music[0].action, 'start');
+  assert.equal(out.cues!.music[0].t, 0, 'music from 0.00');
+  assert.ok(out.cues!.music.some((m) => m.action === 'swell'), 'the swell on the charged word');
+  assert.ok(fs.existsSync(path.join(root, 'sound_cues.json')));
 });
 
-test('designSound fails open with no tool call', async () => {
+test('designSound fails open into a fix with no tool call', async () => {
   const root = soundFixture();
   const msg = reply({});
   msg.content = [{ type: 'text', text: 'no', citations: null }] as never;
   const out = await designSound({ projectDir: root, draft: DRAFT, plan: PLAN }, { create: async () => msg, model: 'claude-sonnet-5-5' });
-  assert.equal(out.cues, null);
-  assert.equal(fs.existsSync(path.join(root, 'sound_cues.json')), false);
+  assert.equal(out.cues?.music[0].t, 0, 'code design written');
+  assert.ok(fs.existsSync(path.join(root, 'sound_cues.json')));
 });
 
 test('validateCues warns when the cold open has no bed or arc', () => {

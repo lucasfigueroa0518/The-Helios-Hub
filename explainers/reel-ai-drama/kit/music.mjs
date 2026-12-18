@@ -36,7 +36,7 @@
 // Prints JSON { ok, errors[], choice } and exits 1 on any error.
 
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -146,6 +146,64 @@ export function styleOrder(used) {
 export function reelLength(root) {
   const frames = parseFrames(readFileSync(join(root, 'STORYBOARD.md'), 'utf8'));
   return r3(frames.reduce((n, f) => n + (f.duration > 0 ? f.duration : 0), 0));
+}
+
+// ── Never a reel without music (Lucas, 2026-12-17) ───────────────────────────────────────────────
+// The catalog search fails now and then (HTTP 502). It is tried SEARCH_TRIES times; when every style still fails, a
+// track an earlier reel already screened, chose and kept in the shared cache plays instead, so the bed always runs.
+
+export const SEARCH_TRIES = 3;
+export const SEARCH_WAIT_MS = [1000, 3000];
+/** How many chosen tracks the shared cache keeps (oldest go first). */
+export const MUSIC_CACHE_MAX = 16;
+export const MUSIC_CACHE_DIR = 'reel-ai-drama-music-cache';
+
+/** `fn` tried `tries` times, waiting between tries; the last error is thrown. */
+export async function withRetries(fn, { tries = SEARCH_TRIES, waitMs = SEARCH_WAIT_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      if (i < tries - 1) await sleep(waitMs[Math.min(i, waitMs.length - 1)] ?? 0);
+    }
+  }
+  throw last;
+}
+
+/** Keep a chosen track's source in the cache (`<id>.mp3` + `<id>.json`), trimming the cache to `max`. */
+export function keepInCache(dir, track, file, { max = MUSIC_CACHE_MAX } = {}) {
+  if (!dir || !existsSync(file)) return;
+  mkdirSync(dir, { recursive: true });
+  const id = trackId(track).replace(/[^\w-]/g, '_');
+  if (!id) return;
+  const mp3 = join(dir, `${id}.mp3`);
+  if (!existsSync(mp3)) copyFileSync(file, mp3);
+  const { audio_url: _url, ...meta } = track;
+  writeFileSync(join(dir, `${id}.json`), `${JSON.stringify({ ...meta, id: trackId(track), kept_at: new Date().toISOString() })}\n`);
+  const kept = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => ({ f, at: statSync(join(dir, f)).mtimeMs })).sort((a, b) => b.at - a.at);
+  for (const { f } of kept.slice(max)) {
+    rmSync(join(dir, f), { force: true });
+    rmSync(join(dir, f.replace(/\.json$/, '.mp3')), { force: true });
+  }
+}
+
+/** The cached tracks as catalog results (`audio_url` is the cached file, `cached: true`), not-recent first, newest first. */
+export function cachedTracks(dir, { recent = new Set(), minDuration = 0 } = {}) {
+  if (!dir || !existsSync(dir)) return [];
+  const out = [];
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+    try {
+      const meta = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      const mp3 = join(dir, f.replace(/\.json$/, '.mp3'));
+      if (!existsSync(mp3) || !(Number(meta.duration) >= minDuration)) continue;
+      out.push({ ...meta, audio_url: mp3, cached: true, at: statSync(join(dir, f)).mtimeMs });
+    } catch {
+      // a broken entry is skipped
+    }
+  }
+  return out.sort((a, b) => Number(recent.has(trackId(a))) - Number(recent.has(trackId(b))) || b.at - a.at).map(({ at: _at, ...t }) => t);
 }
 
 async function heygen(root) {
@@ -778,13 +836,14 @@ export async function placeMusic(root, { search, download, measure, screen = loa
   if (!search || !download) {
     const h = await heygen(root);
     const headers = h.heygenAuthHeaders();
-    search ??= (query) => h.searchSounds(query, 'music', headers, { limit: CATALOG_LIMIT });
+    search ??= (query) => withRetries(() => h.searchSounds(query, 'music', headers, { limit: CATALOG_LIMIT }));
     download ??= (url, dest) => h.downloadTo(url, dest);
   }
   const dir = join(root, 'assets', 'bgm');
   mkdirSync(dir, { recursive: true });
   const history = ledger && existsSync(ledger) ? readHistory(ledger, noted) : normalHistory(noted);
   const cacheFile = ledger ? join(dirname(ledger), 'reel-ai-drama-music-measures.json') : join(dir, 'measures.json');
+  const trackCache = ledger ? join(dirname(ledger), MUSIC_CACHE_DIR) : null;
   const cache = readJsonFile(cacheFile) ?? {};
   // Without injected fetchers the catalog's URLs are measured in place (only the bytes of the section).
   const local = new Map();
@@ -834,6 +893,12 @@ export async function placeMusic(root, { search, download, measure, screen = loa
       }
       if (fresh.length) break;
     }
+    if (!candidates.length) {
+      // The catalog gave nothing (down, or nothing passed): a track an earlier reel screened and chose plays instead.
+      const cached = cachedTracks(trackCache, { recent, minDuration: Math.min(total + 1, MIN_LOOPABLE) }).slice(0, FRESH_CANDIDATES);
+      for (const track of cached) candidates.push({ id: trackId(track), track, style: order[0], loop: Number(track.duration) < total + 1, fit: null, score: 0 });
+      if (candidates.length) errors.push(`act ${k + 1}: the catalog gave no track; a cached, screened track plays`);
+    }
     if (!candidates.length) return { ok: false, errors: [...errors, `no track passed for act ${k + 1} of a ${total}s reel in any style (${MUSIC_SCREEN_HINT})`], choice: null };
     acts.push({ candidates });
   }
@@ -859,7 +924,15 @@ export async function placeMusic(root, { search, download, measure, screen = loa
     if (have) {
       renameSync(have, raw);
       local.delete(c.id);
-    } else await download(c.track.audio_url, raw);
+    } else if (c.track.cached) copyFileSync(c.track.audio_url, raw);
+    else await download(c.track.audio_url, raw);
+    if (!c.track.cached) {
+      try {
+        keepInCache(trackCache, c.track, raw);
+      } catch {
+        // the cache is a backup; a full disk never stops the music
+      }
+    }
     const file = join(dir, `track-${k}.mp3`);
     const fit = fitTrack(raw, c.track, c.loop, total, file, { section: sectionOf(plan, k), cut: isDense(c.fit) });
     if (fit.error) return { ok: false, errors: [...errors, fit.error], choice: null };

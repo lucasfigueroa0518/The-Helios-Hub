@@ -1,8 +1,11 @@
-// The eight hooks, drawn. Each is draw(c, t, plan, R): a pure function of t onto one 1080×1920 canvas, so a seek lands the same
+// The hooks, drawn. Each is draw(c, t, plan, R): a pure function of t onto one 1080×1920 canvas, so a seek lands the same
 // whatever came before and nothing can flicker from leftover DOM state. Times and crops come from plan.js; offscreen canvases
 // are caches of what doesn't change. No SVG filters (they show through hidden frames): the CRT's colour split and the tray's
 // ripple are drawn. Each hook's look holds until the frame ends.
 
+import { PLATES_NEEDED_PLATES, TEMPLATES_PLATES, TEXTURES_NEEDED_PLATES } from './templates-plates.js';
+import { PLATES_NEEDED_SIX, TEMPLATES_SIX, TEXTURES_NEEDED_SIX } from './templates-six.js';
+import { PLATES_NEEDED_SCENES, TEMPLATES_SCENES, TEXTURES_NEEDED_SCENES } from './scenes/index.js';
 import { BURN_FRAMES, CAPTION_BAND, H, PLATES, SCREENS, W, clamp, coverCrop, fullFrameLook, logoGround, screenTreatments } from './plan.js';
 
 const pr = (t, a, b) => (b <= a ? (t >= b ? 1 : 0) : clamp((t - a) / (b - a)));
@@ -23,7 +26,7 @@ function blit(c, im, crop, x, y, w, h) {
 }
 
 /** A picture whole inside a box, on nothing. */
-function contain(c, im, x, y, w, h) {
+export function contain(c, im, x, y, w, h) {
   const iw = im.naturalWidth || im.width;
   const ih = im.naturalHeight || im.height;
   const k = Math.min(w / iw, h / ih);
@@ -935,7 +938,810 @@ function crimeBoard(c, t, P, R) {
   c.restore();
 }
 
-export const TEMPLATES = { flashbulb, wall_of_screens: wallOfScreens, lock_on: lockOn, rewind, darkroom, slide_carousel: slideCarousel, front_page: frontPage, burn, crime_board: crimeBoard };
+// ── The cinematic five (Lucas, 2026-12-17): Slot, Decrypt, Bid Storm, Versus, Tower ────────────
+// Ported from the approved lab scenes: real photos under the documentary grade, a camera punch and shake on the hit, a light
+// flash with an anamorphic streak, moving grain and a vignette; Pragmatica Extended and Roboto in paper white with one orange
+// detail. Logos are drawn as they are, on a white chip or plate, never graded or recoloured. Text comes from the plan only.
+
+export const PAPER5 = '#FEF9F3';
+export const ORANGE5 = '#FF5E1A';
+export const PRAG = '"Pragmatica Extended", sans-serif';
+export const ROB = 'Roboto, sans-serif';
+const lerp = (a, b, x) => a + (b - a) * x;
+export const EZ = {
+  out: (x) => 1 - Math.pow(1 - clamp(x), 3),
+  out5: (x) => 1 - Math.pow(1 - clamp(x), 5),
+  inq: (x) => Math.pow(clamp(x), 3),
+  back: (x, k = 1.6) => { const y = clamp(x); return 1 + (k + 1) * Math.pow(y - 1, 3) + k * Math.pow(y - 1, 2); },
+  inout: (x) => { const y = clamp(x); return y < 0.5 ? 4 * y * y * y : 1 - Math.pow(-2 * y + 2, 3) / 2; },
+};
+export function crng(seed) { let s = Math.floor(Math.abs(seed)) % 2147483647; if (s <= 0) s += 2147483646; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+const GRADES = {
+  documentary: { f: 'grayscale(.45) contrast(1.18) brightness(.8)', a: '#24303a', b: '#7a4a26', o: 0.5 },
+  cool: { f: 'grayscale(.55) contrast(1.2) brightness(.78)', a: '#1d2c3d', b: '#3d4b5c', o: 0.55 },
+  warm: { f: 'grayscale(.4) contrast(1.15) brightness(.82)', a: '#3a2a1e', b: '#8a4a1e', o: 0.5 },
+  mono: { f: 'grayscale(1) contrast(1.25) brightness(.78)', a: '#1a1e22', b: '#3a3430', o: 0.4 },
+};
+const isLogoM = (m) => m?.kind === 'logo' || (m?.flags ?? []).includes('logo');
+
+/** A logo whole on its own ground: never graded. */
+function logoFill(c, im, m, x, y, w, h, alpha = 1) {
+  c.save();
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.clip();
+  c.globalAlpha = alpha;
+  c.fillStyle = logoGround(m);
+  c.fillRect(x, y, w, h);
+  contain(c, im, x + w * 0.15, y + h * 0.3, w * 0.7, h * 0.4);
+  c.restore();
+}
+
+/** A real photo in a box under a grade, its subject kept in; a logo goes whole on its ground instead. `soft`: skip if missing. */
+export function cPhoto(c, R, id, x, y, w, h, o = {}) {
+  const im = o.soft ? R.soft(id) : R.img(id);
+  if (!im) return;
+  const m = R.media[id] ?? {};
+  if (isLogoM(m)) return logoFill(c, im, m, x, y, w, h, o.alpha ?? 1);
+  const { z = 1, place = [0.5, 0.42], grade = 'documentary', blur = 0, alpha = 1, extra = '' } = o;
+  const gr = GRADES[grade];
+  c.save();
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.clip();
+  c.globalAlpha = alpha;
+  c.filter = `${gr ? gr.f : ''} ${blur ? `blur(${blur}px)` : ''} ${extra}`.trim() || 'none';
+  blit(c, im, coverCrop(m, w, h, { zoom: z, place }), x, y, w, h);
+  c.filter = 'none';
+  if (gr) {
+    const lg = c.createLinearGradient(x, y, x + w * 0.5, y + h);
+    lg.addColorStop(0, gr.a);
+    lg.addColorStop(1, gr.b);
+    c.globalCompositeOperation = 'soft-light';
+    c.globalAlpha = gr.o * alpha;
+    c.fillStyle = lg;
+    c.fillRect(x, y, w, h);
+  }
+  c.restore();
+}
+
+/** A logo on a white rounded chip, as it is. */
+export function cLogoChip(c, im, cx, cy, size) {
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,0.5)';
+  c.shadowBlur = 30;
+  c.shadowOffsetY = 10;
+  c.fillStyle = '#fff';
+  c.beginPath();
+  c.roundRect(cx - size / 2, cy - size / 2, size, size, size * 0.18);
+  c.fill();
+  c.restore();
+  if (im) contain(c, im, cx - size * 0.37, cy - size * 0.37, size * 0.74, size * 0.74);
+}
+
+export function cText(c, s, x, y, size, color, o = {}) {
+  c.save();
+  c.font = `${o.weight ?? 700} ${size}px ${o.font === 'Rob' ? ROB : PRAG}`;
+  c.textAlign = o.align ?? 'center';
+  c.textBaseline = o.base ?? 'middle';
+  if (o.ls) c.letterSpacing = `${o.ls}px`;
+  c.shadowColor = o.shadow ?? 'rgba(0,0,0,0.55)';
+  c.shadowBlur = o.blur ?? 24;
+  c.shadowOffsetY = o.dy ?? 4;
+  c.fillStyle = color;
+  c.globalAlpha = o.alpha ?? 1;
+  c.fillText(s, x, y);
+  c.restore();
+}
+
+/** The largest size up to `max` at which `s` fits `width`. */
+export function fitSize(c, s, max, width, font = PRAG) {
+  c.save();
+  c.font = `700 ${max}px ${font}`;
+  const w = c.measureText(s).width;
+  c.restore();
+  return w > width ? Math.floor((max * width) / w) : max;
+}
+
+/**
+ * A name card (round 5): the name and its short role on the photo, centred in the middle of the frame, with a soft shadow
+ * only (no band, box or rule). Both shrink to fit any name.
+ */
+export function cNameCard(c, t, t0, name, role, y = 1240) {
+  const d = t - t0;
+  if (d < 0 || !name) return;
+  const a = EZ.out(d / 0.25);
+  const ra = clamp((d - 0.08) / 0.25);
+  const ns = fitSize(c, name, 80, 940);
+  const rs = role ? fitSize(c, role, 44, 940, ROB) : 0;
+  for (const [sh, bl] of [['rgba(0,0,0,0.9)', 48], ['rgba(0,0,0,0.6)', 14]]) {
+    cText(c, name, W / 2, y + lerp(40, 0, EZ.out5(d / 0.3)), ns, PAPER5, { alpha: a, ls: 2, shadow: sh, blur: bl, dy: 0 });
+    if (role) cText(c, role, W / 2, y + 78 + lerp(30, 0, EZ.out5((d - 0.08) / 0.3)), rs, PAPER5, { font: 'Rob', weight: 500, alpha: ra, shadow: sh, blur: bl, dy: 0 });
+  }
+}
+
+/** The camera: a slow push, a punch and shake on the hit, a small kick at the open. */
+export function cCamera(c, t, tc, base = 1) {
+  let z = base;
+  const d = t - tc;
+  if (d >= 0) z *= 1 + 0.11 * Math.exp(-d * 6);
+  else if (d > -0.15) z *= 1 - 0.025 * ((d + 0.15) / 0.15);
+  if (t < 0.3) z *= 1 + 0.045 * Math.exp(-t * 12);
+  let sx = 0;
+  let sy = 0;
+  if (d >= 0 && d < 0.45) {
+    const a = 26 * Math.exp(-d * 9);
+    const r = crng(Math.floor(t * 60) + 11);
+    sx = (r() - 0.5) * 2 * a;
+    sy = (r() - 0.5) * 2 * a;
+  }
+  c.setTransform(z, 0, 0, z, W / 2 - (z * W) / 2 + sx, H / 2 - (z * H) / 2 + sy);
+}
+
+function cStreak(c, cy, a) {
+  if (a <= 0.01) return;
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = 'lighter';
+  for (const [h, al, col] of [[220, 0.18, '255,140,60'], [60, 0.45, '255,190,140'], [10, 0.9, '255,245,235']]) {
+    const lg = c.createLinearGradient(0, 0, W, 0);
+    lg.addColorStop(0, `rgba(${col},0)`);
+    lg.addColorStop(0.5, `rgba(${col},${al * a})`);
+    lg.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = lg;
+    c.fillRect(0, cy - h / 2, W, h);
+  }
+  const rg = c.createRadialGradient(W / 2, cy, 0, W / 2, cy, 420);
+  rg.addColorStop(0, `rgba(255,220,180,${0.55 * a})`);
+  rg.addColorStop(1, 'rgba(255,160,90,0)');
+  c.fillStyle = rg;
+  c.fillRect(0, cy - 420, W, 840);
+  c.restore();
+}
+
+/** The finish every one of the five ends on: vignette, the light at the open and on the hit, the streak, moving grain. */
+export function cFinish(c, R, t, tc, hitY = H / 2) {
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const v = c.createRadialGradient(W / 2, H * 0.52, H * 0.22, W / 2, H * 0.52, H * 0.78);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(0,0,0,0.72)');
+  c.fillStyle = v;
+  c.fillRect(0, 0, W, H);
+  const d = t - tc;
+  let fl = d >= 0 ? 0.55 * Math.exp(-d * 9) : 0;
+  if (t < 0.2) fl = Math.max(fl, 0.22 * Math.exp(-t * 14));
+  if (fl > 0.01) {
+    c.fillStyle = `rgba(255,236,214,${fl})`;
+    c.fillRect(0, 0, W, H);
+  }
+  cStreak(c, hitY, d >= 0 ? Math.exp(-d * 3.2) : 0);
+  const grain = R.soft('tex:grain');
+  if (grain) {
+    const r = crng(Math.floor(t * 24) + 1);
+    c.save();
+    c.globalCompositeOperation = 'overlay';
+    c.globalAlpha = 0.42;
+    c.translate(-r() * 400, -r() * 400);
+    c.fillStyle = c.createPattern(grain, 'repeat');
+    c.fillRect(0, 0, W + 400, H + 400);
+    c.restore();
+  }
+}
+
+function cDust(c, t, seed, n, box, o = {}) {
+  const r = crng(seed);
+  for (let i = 0; i < n; i++) {
+    const x = box[0] + ((r() * box[2] + t * (o.vx ?? 8) * (0.5 + r())) % box[2]);
+    const y = box[1] + ((((r() * box[3] - t * (o.vy ?? 18) * (0.5 + r())) % box[3]) + box[3]) % box[3]);
+    const rad = (o.size ?? 3) * (0.4 + r());
+    const a = (o.alpha ?? 0.35) * (0.4 + 0.6 * Math.abs(Math.sin(t * (0.8 + r()) + i)));
+    c.fillStyle = `rgba(${o.col ?? '255,220,180'},${a})`;
+    c.beginPath();
+    c.arc(x, y, rad, 0, 7);
+    c.fill();
+  }
+}
+
+// Slot: the figure rolls like a drum counter and locks on its words; three reels of real photos spin from frame 1 and lock
+// one after another into the jackpot, a warm sweep and the three names on the hit.
+function slotFigure(c, t, F) {
+  const size = fitSize(c, F.text, 92, 940);
+  c.save();
+  c.font = `700 ${size}px ${PRAG}`;
+  const widths = [...F.text].map((ch) => c.measureText(ch).width);
+  c.restore();
+  const total = widths.reduce((a, b) => a + b, 0);
+  let x = W / 2 - total / 2;
+  const fy = 700;
+  const row = (120 * size) / 92;
+  [...F.text].forEach((ch, i) => {
+    const lk = F.locks[i] ?? 0;
+    const w = widths[i];
+    const digit = /\d/.test(ch);
+    c.save();
+    c.beginPath();
+    c.rect(x - 2, fy - 70, w + 4, 140);
+    c.clip();
+    if (t < lk - 0.12 && digit) {
+      const pos = (t * 26 + i * 0.37) % 10;
+      const k = Math.floor(pos);
+      const fr = pos - k;
+      c.filter = 'blur(5px)';
+      for (let j = -1; j <= 1; j++) cText(c, String((k + j + 10) % 10), x + w / 2, fy + (j - fr) * row, size, 'rgba(254,249,243,0.55)', { blur: 0, dy: 0 });
+      c.filter = 'none';
+    } else {
+      const dd = t - (lk - 0.12);
+      const off = digit ? (1 - EZ.back(dd / 0.12, 2.4)) * 110 : 0;
+      const col = i >= 1 && i <= F.orange ? ORANGE5 : PAPER5;
+      cText(c, ch, x + w / 2, fy - off, size, t < lk - 0.12 && !digit ? 'rgba(254,249,243,0.5)' : col);
+    }
+    c.restore();
+    x += w;
+  });
+}
+
+function stripTile(c, R, id, x, y, w, h, alpha) {
+  cPhoto(c, R, id, x, y, w, h, { grade: 'mono', alpha, soft: true });
+}
+
+function hookSlot(c, t, P, R) {
+  const tc = P.tc;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#060504';
+  c.fillRect(0, 0, W, H);
+  if (P.backdrop) cPhoto(c, R, P.backdrop, -80 - Math.min(t, 5) * 14, -40, W + 160, H + 80, { z: 1.25, place: [0.5, 0.5], grade: 'warm', blur: 22, extra: 'brightness(.55)', soft: true });
+  cCamera(c, t, tc, 1 + 0.018 * t);
+  if (P.figure) slotFigure(c, t, P.figure);
+  const top = 760;
+  const rh = 640;
+  const cw = 336;
+  const gap = 16;
+  const x0 = (W - (3 * cw + 2 * gap)) / 2;
+  const strip = P.strip.length ? P.strip : P.reels.map((r) => r.asset);
+  P.reels.forEach((r, i) => {
+    const rx = x0 + i * (cw + gap);
+    const st = r.stop;
+    const settle = 0.16;
+    c.save();
+    c.beginPath();
+    c.rect(rx, top, cw, rh);
+    c.clip();
+    c.fillStyle = '#000';
+    c.fillRect(rx, top, cw, rh);
+    if (t < st - settle) {
+      const sp = 7.5 + 3 * (t / st);
+      const pos = t * sp + i * 0.43;
+      const k = Math.floor(pos);
+      const fr = pos - k;
+      for (let j = -1; j <= 1; j++) {
+        const key = strip[(k + j + i * 3 + 90) % strip.length];
+        const yy = top + (j + fr) * rh;
+        stripTile(c, R, key, rx, yy, cw, rh, 1);
+        for (let b = 1; b <= 3; b++) stripTile(c, R, key, rx, yy - b * 60, cw, rh, 0.18);
+      }
+      c.fillStyle = 'rgba(0,0,0,0.35)';
+      c.fillRect(rx, top, cw, rh);
+    } else {
+      const dd = t - (st - settle);
+      const off = (1 - EZ.back(dd / settle, 2.6)) * rh * 0.9;
+      cPhoto(c, R, r.asset, rx, top - off, cw, rh, { z: r.zoom, place: [0.5, 0.36], grade: t >= tc ? 'documentary' : 'mono' });
+      stripTile(c, R, strip[(i * 2 + 4) % strip.length], rx, top - off + rh, cw, rh, 1);
+      const pop = t - st;
+      if (pop >= 0 && pop < 0.18) {
+        c.fillStyle = `rgba(255,236,214,${0.5 * (1 - pop / 0.18)})`;
+        c.fillRect(rx, top, cw, rh);
+      }
+    }
+    const sh = c.createLinearGradient(0, top, 0, top + rh);
+    sh.addColorStop(0, 'rgba(0,0,0,0.75)');
+    sh.addColorStop(0.22, 'rgba(0,0,0,0)');
+    sh.addColorStop(0.78, 'rgba(0,0,0,0)');
+    sh.addColorStop(1, 'rgba(0,0,0,0.75)');
+    c.fillStyle = sh;
+    c.fillRect(rx, top, cw, rh);
+    c.restore();
+  });
+  const lit = t >= tc ? 1 : 0.25 + 0.15 * Math.sin(t * 12);
+  c.save();
+  c.shadowColor = ORANGE5;
+  c.shadowBlur = t >= tc ? 40 : 10;
+  c.fillStyle = `rgba(255,94,26,${lit})`;
+  c.fillRect(x0 - 30, top + rh / 2 - 2, 3 * cw + 2 * gap + 60, 4);
+  c.restore();
+  if (t >= tc) {
+    const d = t - tc;
+    const sx = lerp(-400, W + 400, EZ.inout(d / 0.7));
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const lg = c.createLinearGradient(sx - 260, 0, sx + 260, 0);
+    lg.addColorStop(0, 'rgba(255,170,90,0)');
+    lg.addColorStop(0.5, `rgba(255,200,140,${0.35 * Math.exp(-d)})`);
+    lg.addColorStop(1, 'rgba(255,170,90,0)');
+    c.fillStyle = lg;
+    c.fillRect(0, top, W, rh);
+    c.restore();
+    cDust(c, d, 8, 70, [0, top - 200, W, rh + 300], { vy: 60, vx: 10, size: 4, alpha: 0.5 * clamp(d / 0.3), col: '255,200,130' });
+    P.reels.forEach((r, i) => {
+      if (!r.name) return;
+      cText(c, r.name, x0 + i * (cw + gap) + cw / 2, top + rh + 44 + lerp(30, 0, EZ.out5((d - i * 0.06) / 0.3)), fitSize(c, r.name, 34, cw - 10), PAPER5, { alpha: clamp((d - i * 0.06) / 0.2), ls: 2, shadow: 'rgba(0,0,0,0.9)', blur: 30, dy: 0 });
+    });
+  }
+  cFinish(c, R, t, tc, top + rh / 2);
+}
+
+// Decrypt: one confirmed face resolves from coarse blocks to the photo, a step on each word, faster and faster, under a
+// scanning line and a sober read-out; on the hit a lens split snaps into focus and the name comes up as a lower third.
+function hookDecrypt(c, t, P, R) {
+  const tc = P.tc;
+  const id = P.asset;
+  const m = R.media[id] ?? {};
+  const im = R.img(id);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, W, H);
+  cCamera(c, t, tc, 1.02 + 0.03 * t);
+  let b = 0;
+  let since = 0;
+  for (const s of P.steps) if (t >= s.t) { b = s.block; since = t - s.t; }
+  if (t >= tc) b = 0;
+  const z = 1.15;
+  const place = [0.5, 0.4];
+  if (b > 0) {
+    const ow = Math.max(1, Math.round(W / b));
+    const oh = Math.max(1, Math.round(H / b));
+    const off = R.canvas(`px-${b}`, ow, oh);
+    const o = off.getContext('2d');
+    o.clearRect(0, 0, ow, oh);
+    o.filter = GRADES.mono.f;
+    blit(o, im, coverCrop(m, W, H, { zoom: z, place }), 0, 0, ow, oh);
+    o.filter = 'none';
+    c.imageSmoothingEnabled = false;
+    c.drawImage(off, 0, 0, W, H);
+    c.imageSmoothingEnabled = true;
+    c.strokeStyle = 'rgba(0,0,0,0.22)';
+    c.lineWidth = 2;
+    for (let x = 0; x < W; x += W / ow) {
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x, H);
+      c.stroke();
+    }
+    if (since < 0.07) {
+      const r = crng(Math.floor(t * 100) + 5);
+      for (let i = 0; i < 4; i++) {
+        const sy = r() * H;
+        const shh = 30 + r() * 120;
+        const dx = (r() - 0.5) * 90;
+        c.drawImage(c.canvas, 0, sy, W, shh, dx, sy, W, shh);
+      }
+    }
+    const sp = 0.9 + 3.2 * (t / tc);
+    const yy = ((t * sp) % 1) * H;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const sg = c.createLinearGradient(0, yy - 160, 0, yy + 6);
+    sg.addColorStop(0, 'rgba(255,170,110,0)');
+    sg.addColorStop(1, 'rgba(255,214,180,0.35)');
+    c.fillStyle = sg;
+    c.fillRect(0, yy - 160, W, 166);
+    c.fillStyle = 'rgba(255,240,225,0.8)';
+    c.fillRect(0, yy, W, 2);
+    c.restore();
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.fillRect(0, 0, W, H);
+  } else {
+    const d = t - tc;
+    cPhoto(c, R, id, 0, 0, W, H, { z, place, grade: 'documentary' });
+    if (d >= 0 && d < 0.22) {
+      const k = 1 - d / 0.22;
+      c.save();
+      c.globalCompositeOperation = 'screen';
+      c.globalAlpha = 0.35 * k;
+      cPhoto(c, R, id, 22 * k, 0, W, H, { z, place, grade: null, extra: 'sepia(1) hue-rotate(-30deg) saturate(3)' });
+      cPhoto(c, R, id, -22 * k, 0, W, H, { z, place, grade: null, extra: 'sepia(1) hue-rotate(170deg) saturate(3)' });
+      c.restore();
+    }
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  if (t < tc) {
+    const prog = clamp(t / tc);
+    cText(c, 'IDENTIFYING', 96, 1330, 30, PAPER5, { font: 'Rob', weight: 500, align: 'left', ls: 8 });
+    cText(c, `${String(Math.floor(prog * 100)).padStart(2, '0')}%`, W - 96, 1330, 30, PAPER5, { font: 'Rob', weight: 500, align: 'right', ls: 4 });
+    c.fillStyle = 'rgba(254,249,243,0.18)';
+    c.fillRect(96, 1365, W - 192, 4);
+    c.fillStyle = ORANGE5;
+    c.fillRect(96, 1365, (W - 192) * prog, 4);
+  }
+  cNameCard(c, t, tc + 0.08, P.name, P.role, 1300);
+  cFinish(c, R, t, tc, 760);
+}
+
+// Bid Storm: glass cards, each a company's logo, land over the place photo, the stack springing down faster and faster; on
+// the hit they blast off the frame and the person who ended it is revealed (or the place punches in, when no one is).
+function hookStorm(c, t, P, R) {
+  const tc = P.tc;
+  const d = t - tc;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, W, H);
+  cCamera(c, t, tc, 1 + 0.02 * t);
+  if (d >= 0 && P.person) cPhoto(c, R, P.person, 0, 0, W, H, { z: 1.05 + 0.03 * d, place: [0.5, 0.38], grade: 'documentary' });
+  else if (P.place) cPhoto(c, R, P.place, -60 - Math.min(t, 5) * 16, 0, W + 160, H, { z: 1.15 + (d >= 0 ? 0.03 * d : 0), place: [0.5, 0.5], grade: 'documentary', extra: 'brightness(.85)' });
+  if (t < tc && P.dateline) {
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const dl = clamp(t / 0.3) * clamp((P.dateline.until - t) / 0.2);
+    if (dl > 0) {
+      cText(c, P.dateline.place, W / 2, 560, fitSize(c, P.dateline.place, 34, 900, ROB), PAPER5, { font: 'Rob', weight: 500, ls: 6, alpha: dl });
+      if (P.dateline.date) cText(c, P.dateline.date, W / 2, 612, fitSize(c, P.dateline.date, 32, 900, ROB), 'rgba(254,249,243,0.8)', { font: 'Rob', weight: 400, alpha: dl });
+    }
+    cCamera(c, t, tc, 1 + 0.02 * t);
+  }
+  const arrived = P.arrivals.map((a, i) => ({ ...a, i })).filter((a) => t >= a.t);
+  const n = arrived.length;
+  const cw = 888;
+  const ch = 132;
+  const gapY = 16;
+  const top = 640;
+  const x0 = (W - cw) / 2;
+  const last = n ? arrived[n - 1].t : 0;
+  arrived.forEach(({ asset, t: s, i }, idx) => {
+    const rank = n - 1 - idx;
+    let y = top + rank * (ch + gapY);
+    let x = x0;
+    let a = 1;
+    let rot = 0;
+    let sc = 1;
+    if (rank > 0 && t - last < 0.22) y -= (ch + gapY) * (1 - EZ.back((t - last) / 0.22, 1.2));
+    if (rank === 0) {
+      const e = EZ.out5((t - s) / 0.2);
+      y = lerp(top - 80, top, e);
+      a = clamp((t - s) / 0.08);
+      sc = lerp(1.06, 1, e);
+    }
+    if (y > H) return;
+    if (d >= 0) {
+      const r = crng(i * 13 + 2);
+      const ang = Math.atan2(y + ch / 2 - H / 2, (r() - 0.5) * 2);
+      const sp = 2600 + r() * 1800;
+      x += Math.cos(ang) * sp * d * (r() > 0.5 ? 1 : -1);
+      y += Math.sin(ang) * sp * d;
+      rot = (r() - 0.5) * 1.6 * d;
+      a *= clamp(1 - d / 0.35);
+      if (a <= 0) return;
+    }
+    c.save();
+    c.globalAlpha = a;
+    c.translate(x + cw / 2, y + ch / 2);
+    c.rotate(rot);
+    c.scale(sc, sc);
+    c.save();
+    c.beginPath();
+    c.roundRect(-cw / 2, -ch / 2, cw, ch, 22);
+    c.clip();
+    c.fillStyle = 'rgba(12,12,14,0.62)';
+    c.fillRect(-cw / 2, -ch / 2, cw, ch);
+    const lg = c.createLinearGradient(0, -ch / 2, 0, ch / 2);
+    lg.addColorStop(0, 'rgba(255,255,255,0.10)');
+    lg.addColorStop(1, 'rgba(255,255,255,0.02)');
+    c.fillStyle = lg;
+    c.fillRect(-cw / 2, -ch / 2, cw, ch);
+    c.restore();
+    c.strokeStyle = 'rgba(254,249,243,0.18)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.roundRect(-cw / 2, -ch / 2, cw, ch, 22);
+    c.stroke();
+    // The bidder: its logo as it is, on a white plate.
+    c.fillStyle = '#fff';
+    c.beginPath();
+    c.roundRect(-cw / 2 + 28, -46, 340, 92, 14);
+    c.fill();
+    const im = R.soft(asset);
+    if (im) contain(c, im, -cw / 2 + 44, -36, 308, 72);
+    c.fillStyle = ORANGE5;
+    c.beginPath();
+    c.arc(cw / 2 - 52, 0, 9, 0, 7);
+    c.fill();
+    c.restore();
+    if (rank === 0 && t - s < 0.16) {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = `rgba(255,200,150,${0.16 * (1 - (t - s) / 0.16)})`;
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    }
+  });
+  if (d >= 0) cNameCard(c, t, tc + 0.12, P.person ? P.name : P.big, P.person ? P.role : '', 1300);
+  cFinish(c, R, t, tc, 1000);
+}
+
+// Versus: two sides slide in from the edges on a skewed seam, VS between them; the room between them opens on its words and
+// is squeezed on every word after, a breath, and the slam: a shock of light down the closed seam and the figure, if any.
+function hookVersus(c, t, P, R) {
+  const tc = P.tc;
+  const d = t - tc;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#050505';
+  c.fillRect(0, 0, W, H);
+  cCamera(c, t, tc, 1 + 0.018 * t);
+  let k = 0;
+  for (const s of P.pushes) if (t >= s) k += EZ.out5((t - s) / 0.09);
+  const open = EZ.out5((t - P.open) / 0.25);
+  let slit = t < P.open ? 0 : lerp(0, 420, open) * (1 - 0.1 * k);
+  if (t > tc - 0.15 && t < tc) slit += 70 * Math.sin((((t - (tc - 0.15)) / 0.15) * Math.PI) / 2);
+  if (d >= 0) slit = Math.max(0, slit * (1 - EZ.inq(d / 0.05)));
+  const inL = t < 0.3 ? lerp(-W * 0.6, 0, EZ.out5(t / 0.3)) : 0;
+  const inR = t < P.tB ? W * 0.7 : t < P.tB + 0.25 ? lerp(W * 0.7, 0, EZ.out5((t - P.tB) / 0.25)) : 0;
+  const mid = W / 2;
+  const skew = 160;
+  const leftEdge = mid - slit / 2;
+  const rightEdge = mid + slit / 2;
+  if (slit > 1) {
+    if (P.room && P.roomLogo) {
+      c.fillStyle = '#EFE8DD';
+      c.fillRect(0, 0, W, H);
+      const L = R.soft(P.room);
+      const ly = 720;
+      const cx = mid + skew * (1 - (2 * ly) / H);
+      const lw = Math.min(300, slit * 0.62);
+      if (L && lw > 60) contain(c, L, cx - lw / 2, ly - lw / 2, lw, lw);
+    } else if (P.room) cPhoto(c, R, P.room, 0, 0, W, H, { z: 1.3 + 0.05 * k, place: [0.5, 0.5], grade: 'warm' });
+    else {
+      const glow = c.createRadialGradient(mid, H / 2, 20, mid, H / 2, 700);
+      glow.addColorStop(0, '#5a3a22');
+      glow.addColorStop(1, '#0d0a08');
+      c.fillStyle = glow;
+      c.fillRect(0, 0, W, H);
+    }
+  }
+  const panel = (S, sx, grade, place, extra = '') => {
+    if (S.logo) {
+      const g = c.createRadialGradient(sx + W / 2, H * 0.45, 40, sx + W / 2, H * 0.45, 900);
+      g.addColorStop(0, '#24211d');
+      g.addColorStop(1, '#0b0b0c');
+      c.fillStyle = g;
+      c.fillRect(-W, 0, 3 * W, H);
+    } else cPhoto(c, R, S.asset, sx, 0, W, H, { z: 1.1, place, grade, extra });
+  };
+  c.save();
+  c.beginPath();
+  c.moveTo(inL - W, 0);
+  c.lineTo(leftEdge + skew + inL, 0);
+  c.lineTo(leftEdge - skew + inL, H);
+  c.lineTo(inL - W, H);
+  c.closePath();
+  c.clip();
+  panel(P.left, inL - 200, 'cool', [0.44, 0.45]);
+  c.restore();
+  if (t >= P.tB) {
+    c.save();
+    c.beginPath();
+    c.moveTo(2 * W + inR, 0);
+    c.lineTo(rightEdge + skew + inR, 0);
+    c.lineTo(rightEdge - skew + inR, H);
+    c.lineTo(2 * W + inR, H);
+    c.closePath();
+    c.clip();
+    panel(P.right, inR + 200, 'warm', [0.56, 0.45], 'brightness(.72) contrast(1.15)');
+    c.restore();
+  }
+  const seamA = t >= P.tB ? 0.5 + 0.08 * k : 0;
+  for (const [ex, sgn] of [[leftEdge + inL, -1], [rightEdge + inR, 1]]) {
+    if (t < P.tB && sgn > 0) continue;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.strokeStyle = `rgba(255,200,150,${seamA})`;
+    c.lineWidth = 3;
+    c.shadowColor = ORANGE5;
+    c.shadowBlur = 30;
+    c.beginPath();
+    c.moveTo(ex + skew, 0);
+    c.lineTo(ex - skew, H);
+    c.stroke();
+    c.restore();
+  }
+  const nameIn = (t0) => EZ.out5((t - t0) / 0.3);
+  // Each side's name sits on its own photo, in the middle band: the left high, the right low; a logo side shows its mark.
+  const label = (S, x, y, t0) => {
+    c.save();
+    c.globalAlpha = nameIn(t0);
+    if (S.logo) {
+      cLogoChip(c, R.soft(S.asset), x, y, 150);
+      if (S.name) cText(c, S.name, x, y + 140, fitSize(c, S.name, 44, 330), PAPER5, { shadow: 'rgba(0,0,0,0.9)', blur: 40, dy: 0 });
+    } else if (S.name) cText(c, S.name, x, y, fitSize(c, S.name, 46, 330), PAPER5, { shadow: 'rgba(0,0,0,0.9)', blur: 40, dy: 0 });
+    c.restore();
+  };
+  label(P.left, 240 + inL, P.left.logo ? 700 : 760, 0.05);
+  if (t >= P.tB) label(P.right, W - 210 + inR, 1260, P.tB + 0.05);
+  if (t >= P.vsAt && t < tc) cText(c, 'VS', mid, 1060, 110, ORANGE5, { alpha: EZ.out5((t - P.vsAt) / 0.15) });
+  if (d >= 0) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.strokeStyle = `rgba(255,230,200,${Math.exp(-d * 4)})`;
+    c.lineWidth = 6 + 60 * Math.exp(-d * 6);
+    c.shadowColor = ORANGE5;
+    c.shadowBlur = 80;
+    c.beginPath();
+    c.moveTo(mid + skew, 0);
+    c.lineTo(mid - skew, H);
+    c.stroke();
+    c.restore();
+    cDust(c, d, 4, 60, [mid - 300, 0, 600, H], { vy: 260, vx: 40, size: 3, alpha: 0.7 * Math.exp(-d * 2), col: '255,200,140' });
+    if (P.stamp) {
+      const s = EZ.out5(d / 0.25);
+      c.save();
+      c.translate(mid, 1060);
+      c.scale(lerp(1.35, 1, s), lerp(1.35, 1, s));
+      cText(c, P.stamp, 0, 0, fitSize(c, P.stamp, 220, 900), ORANGE5, { blur: 50, shadow: 'rgba(0,0,0,0.8)' });
+      c.restore();
+    }
+  }
+  cFinish(c, R, t, tc, 1060);
+}
+
+// Tower: thick printed cards, each a person or a logo, drop and stack under one hard key light; the tower wobbles, one card
+// is tugged out three times and on the hit it shoots out and everything above it falls.
+function hookTower(c, t, P, R) {
+  const tc = P.tc;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#0d0d0f';
+  c.fillRect(0, 0, W, H);
+  cCamera(c, t, tc, 1.1 + 0.02 * t);
+  const key = c.createRadialGradient(W / 2, 520, 40, W / 2, 1100, 1100);
+  key.addColorStop(0, 'rgba(255,214,170,0.30)');
+  key.addColorStop(0.5, 'rgba(160,120,90,0.10)');
+  key.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = key;
+  c.fillRect(0, 0, W, H);
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  const cone = c.createLinearGradient(0, 0, 0, 1500);
+  cone.addColorStop(0, 'rgba(255,220,180,0.10)');
+  cone.addColorStop(1, 'rgba(255,220,180,0)');
+  c.fillStyle = cone;
+  c.beginPath();
+  c.moveTo(W / 2 - 120, 0);
+  c.lineTo(W / 2 + 120, 0);
+  c.lineTo(W / 2 + 620, 1500);
+  c.lineTo(W / 2 - 620, 1500);
+  c.fill();
+  c.restore();
+  cDust(c, t, 2, 50, [W / 2 - 450, 0, 900, 1500], { vy: 12, vx: 6, size: 2.5, alpha: 0.35 });
+  const base = 1300;
+  const fl = c.createLinearGradient(0, base, 0, H);
+  fl.addColorStop(0, '#1b1916');
+  fl.addColorStop(1, '#070707');
+  c.fillStyle = fl;
+  c.fillRect(0, base, W, H - base);
+  const bw = 780;
+  const bh = 196;
+  const wob = t >= P.wobbleFrom && t < tc ? Math.sin((t - P.wobbleFrom) * 16) * 0.01 * clamp((t - P.wobbleFrom) / 0.3) : 0;
+  let pullX = 0;
+  for (const s of P.tugs) if (t >= s) pullX += 64 * EZ.out5((t - s) / 0.07);
+  c.save();
+  c.filter = 'blur(26px)';
+  c.fillStyle = 'rgba(0,0,0,0.75)';
+  c.beginPath();
+  c.ellipse(W / 2, base + 14, bw * 0.58, 30, 0, 0, 7);
+  c.fill();
+  c.restore();
+  const paper = R.soft('tex:paper');
+  P.cards.forEach((b, i) => {
+    let x = W / 2 - bw / 2;
+    let y = base - (i + 1) * bh;
+    let rot = 0;
+    let sx = 1;
+    let sy = 1;
+    if (t < b.land) {
+      const fall = 0.24;
+      const p = clamp((t - (b.land - fall)) / fall);
+      if (p <= 0) return;
+      y -= 900 * (1 - EZ.inq(p));
+      rot = (1 - p) * (i % 2 ? 0.12 : -0.12);
+    } else {
+      const dd = t - b.land;
+      if (dd < 0.18) {
+        const s = Math.sin((dd / 0.18) * Math.PI) * Math.exp(-dd * 8);
+        sy = 1 - 0.12 * s;
+        sx = 1 + 0.05 * s;
+      }
+    }
+    if (i === P.pulled) x += pullX;
+    if (t >= tc) {
+      const d = t - tc;
+      const r = crng(i * 7 + 3);
+      if (i === P.pulled) x += 3200 * d;
+      else if (i > P.pulled) {
+        y += 0.5 * 5600 * d * d;
+        x += (r() - 0.3) * 520 * d;
+        rot = (r() - 0.5) * 5 * d;
+      } else {
+        const dd = Math.max(0, d - 0.1);
+        const side = i % 2 ? 1 : -1;
+        y += 0.5 * 3000 * dd * dd * (i === 0 ? 0.25 : 1);
+        x += side * 460 * dd;
+        rot = side * 1.9 * dd;
+      }
+      y = Math.min(y, base - bh * 0.5 + i * 24);
+    }
+    c.save();
+    c.translate(W / 2, base);
+    c.rotate(wob * (i + 1));
+    c.translate(-W / 2, -base);
+    c.translate(x + bw / 2, y + bh / 2);
+    c.rotate(rot);
+    c.scale(sx, sy);
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.7)';
+    c.shadowBlur = 40;
+    c.shadowOffsetY = 22;
+    c.fillStyle = '#2a2420';
+    c.beginPath();
+    c.roundRect(-bw / 2, -bh / 2, bw, bh, 8);
+    c.fill();
+    c.restore();
+    c.save();
+    c.beginPath();
+    c.roundRect(-bw / 2, -bh / 2, bw, bh - 14, 8);
+    c.clip();
+    c.fillStyle = '#e9dfcd';
+    c.fillRect(-bw / 2, -bh / 2, bw, bh);
+    if (paper) {
+      c.globalCompositeOperation = 'multiply';
+      c.globalAlpha = 0.5;
+      c.fillStyle = c.createPattern(paper, 'repeat');
+      c.fillRect(-bw / 2, -bh / 2, bw, bh);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+    }
+    const lit = c.createLinearGradient(0, -bh / 2, 0, bh / 2);
+    lit.addColorStop(0, 'rgba(255,240,220,0.25)');
+    lit.addColorStop(1, 'rgba(0,0,0,0.25)');
+    c.fillStyle = lit;
+    c.fillRect(-bw / 2, -bh / 2, bw, bh);
+    c.restore();
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.fillRect(-bw / 2, bh / 2 - 14, bw, 14);
+    if (b.mark) {
+      // A mark card: one big word from the script on a dark plate (orange when it is the card pulled).
+      const px = -bw / 2 + 30;
+      const py = -bh / 2 + 16;
+      const pw = bw - 60;
+      const ph = bh - 46;
+      c.fillStyle = '#16120f';
+      c.fillRect(px, py, pw, ph);
+      cText(c, b.mark, 0, py + ph / 2 + 4, fitSize(c, b.mark, 96, pw - 60), i === P.pulled ? ORANGE5 : PAPER5, { shadow: 'transparent', blur: 0, dy: 0 });
+    } else if (b.logo) {
+      // A logo card: the mark as it is, on a white plate across the card.
+      const px = -bw / 2 + 30;
+      const py = -bh / 2 + 16;
+      const pw = bw - 60;
+      const ph = bh - 46;
+      c.fillStyle = '#fff';
+      c.fillRect(px - 6, py - 6, pw + 12, ph + 12);
+      const im = R.soft(b.asset);
+      if (im) contain(c, im, px + pw * 0.2, py + ph * 0.1, pw * 0.6, ph * 0.8);
+    } else {
+      const px = bw / 2 - 310;
+      const py = -bh / 2 + 16;
+      const pw = 290;
+      const ph = bh - 46;
+      c.fillStyle = '#fff';
+      c.fillRect(px - 6, py - 6, pw + 12, ph + 12);
+      cPhoto(c, R, b.asset, px, py, pw, ph, { z: b.zoom, place: [0.5, 0.42], grade: 'documentary' });
+      if (b.label) cText(c, b.label, -bw / 2 + 36, -6, fitSize(c, b.label, b.label.length > 8 ? 46 : 56, 400), '#1a1512', { align: 'left', shadow: 'rgba(0,0,0,0)', blur: 0 });
+    }
+    if (i === P.pulled && !b.mark && t >= P.tugs[0] && t < tc) {
+      c.fillStyle = ORANGE5;
+      c.fillRect(-bw / 2 + 36, 34, 120, 6);
+    }
+    c.restore();
+  });
+  if (t >= tc) cDust(c, t - tc, 31, 80, [0, base - 300, W, 400], { vy: 50, vx: 30, size: 7, alpha: 0.22 * Math.exp(-(t - tc) * 1.2), col: '210,190,170' });
+  cFinish(c, R, t, tc, 1000);
+}
+
+export const TEMPLATES = { flashbulb, wall_of_screens: wallOfScreens, lock_on: lockOn, rewind, darkroom, slide_carousel: slideCarousel, front_page: frontPage, burn, crime_board: crimeBoard, slot: hookSlot, decrypt: hookDecrypt, storm: hookStorm, versus: hookVersus, tower: hookTower };
 
 /** The plate images each hook needs loaded before it draws. */
 export const PLATES_NEEDED = {
@@ -948,4 +1754,19 @@ export const PLATES_NEEDED = {
   front_page: [PLATES.frontpage.key, 'press'],
   burn: [],
   crime_board: [],
+  slot: [],
+  decrypt: [],
+  storm: [],
+  versus: [],
+  tower: [],
 };
+
+/** Kit textures each hook draws with (assets/kit/textures/<name>.png). */
+export const TEXTURES_NEEDED = { crime_board: ['cork'], slot: ['grain'], decrypt: ['grain'], storm: ['grain'], versus: ['grain'], tower: ['grain', 'paper'] };
+
+/** The template for a hook: the plates pair and the six first (their own files), then the ones above. Looked up at draw time. */
+export const templateFor = (id) => TEMPLATES_SCENES[id] ?? TEMPLATES_PLATES[id] ?? TEMPLATES_SIX[id] ?? TEMPLATES[id];
+/** The plates a hook loads before it draws. */
+export const plateNames = (id) => PLATES_NEEDED_SCENES[id] ?? PLATES_NEEDED_PLATES[id] ?? PLATES_NEEDED_SIX[id] ?? PLATES_NEEDED[id] ?? [];
+/** The kit textures a hook draws with. */
+export const textureNames = (id) => TEXTURES_NEEDED_SCENES[id] ?? TEXTURES_NEEDED_PLATES[id] ?? TEXTURES_NEEDED_SIX[id] ?? TEXTURES_NEEDED[id] ?? [];

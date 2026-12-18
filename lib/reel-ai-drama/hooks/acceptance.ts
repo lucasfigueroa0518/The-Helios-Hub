@@ -122,7 +122,7 @@ async function main() {
   const source = path.join(job, 'render', 'project');
   const inventory = JSON.parse(fs.readFileSync(path.join(source, 'assets', 'inventory.json'), 'utf8')) as VisualsInventory;
   const words = (JSON.parse(fs.readFileSync(path.join(source, 'audio_meta.json'), 'utf8')).voices[0].words as { text: string }[]).map((w) => w.text).join(' ');
-  const options = hookOptions(inventory, sourcesOf(inventory)).filter((o) => !only || only.split(',').includes(o.id));
+  const options = hookOptions(inventory, sourcesOf(inventory), words).filter((o) => !only || only.split(',').includes(o.id));
   // HOOK_CHOICE: one HookChoice as JSON, to render a director's slots rather than code's. HOOK_NAME: the file's reel part.
   if (process.env.HOOK_CHOICE) {
     console.log(await renderOne(source, process.env.HOOK_NAME ?? reel, out, JSON.parse(process.env.HOOK_CHOICE) as HookChoice));

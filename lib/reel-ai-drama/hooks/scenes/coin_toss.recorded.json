@@ -1,0 +1,57 @@
+{
+ "room": {
+  "what": "a dim room, one lamp's hum, wind outside (bed)",
+  "bed": true
+ },
+ "flick": {
+  "what": "a heavy coin flicked off a thumb, spinning in the air"
+ },
+ "land": {
+  "what": "the coin landing, wobbling faster, settling flat"
+ },
+ "rise": {
+  "what": "the coin climbing off the thumb: a short rising whoosh"
+ },
+ "spin-a": {
+  "what": "the coin spinning past edge-on: a fast fluttering whoosh, a metallic shimmer"
+ },
+ "spin-b": {
+  "what": "the coin tumbling: a soft rhythmic flutter of air, a wobbling whirr"
+ },
+ "spin-c": {
+  "what": "the coin turning over: a quick airy swish, a thin metallic whirr"
+ },
+ "ring-a": {
+  "what": "a face catching the lamp: a short bright metallic tink and sparkle"
+ },
+ "ring-b": {
+  "what": "a face catching the lamp: the coin's edge humming, a warm metallic shimmer"
+ },
+ "fall": {
+  "what": "the coin dropping: a fast falling whoosh, pitch descending"
+ },
+ "clink": {
+  "what": "the coin striking the wood: one clean loud metallic clink"
+ },
+ "rattle": {
+  "what": "the coin rattling down flat on the table, faster and faster, then still"
+ },
+ "still": {
+  "what": "the coin lying still: one last small soft clack"
+ },
+ "print-a": {
+  "what": "a glossy print slapping flat onto the wood"
+ },
+ "print-b": {
+  "what": "a stiff old photograph landing: a papery thwack and a short slide"
+ },
+ "print-c": {
+  "what": "a card photograph landing: a light tap and a flutter of paper"
+ },
+ "creak": {
+  "what": "the hanging lamp creaking on its chain"
+ },
+ "drop": {
+  "what": "the camera dropping onto the coin: a deep downward whoosh, a low soft thump"
+ }
+}

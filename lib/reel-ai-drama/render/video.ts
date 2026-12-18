@@ -6,6 +6,7 @@ import { HYPERFRAMES_BIN, HYPERFRAMES_ENV } from '@/lib/explainers/render/worksp
 import { runSettled } from '@/lib/content-runs/render-settle';
 import { appendStepLog, spawnRunner, tail, type Runner } from '@/lib/reel-ai-drama/render/runner';
 import { KIT_DIR } from '@/lib/reel-ai-drama/render/workspace';
+import { masterLoudness, REEL_LOUDNESS } from '@/lib/reels/loudness';
 
 /** The render's only limit is the 12 h hang backstop: long renders are normal (CI decision 2026-11-10). */
 export const RENDER_TIMEOUT_MS = RUN_HANG_BACKSTOP_MS;
@@ -81,26 +82,8 @@ export function localizeGsap(projectDir: string): number {
   return changed;
 }
 
-/** Reels/TikTok delivery loudness (research 07 §5): integrated −14 LUFS, true peak ≤ −1 dBTP. */
-export const LOUDNESS = { I: -14, TP: -1, LRA: 11 };
-
-/**
- * Master the finished reel's audio to LOUDNESS in place (video stream copied). Fails open: the render
- * stays as it was if ffmpeg is missing or fails.
- */
-export function masterLoudness(video: string, { run = spawnRunner }: { run?: Runner } = {}): boolean {
-  const tmp = video.replace(/\.mp4$/, '.master.mp4');
-  const res = run('ffmpeg', ['-y', '-v', 'error', '-i', video, '-c:v', 'copy', '-af', `loudnorm=I=${LOUDNESS.I}:TP=${LOUDNESS.TP}:LRA=${LOUDNESS.LRA}`, '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', tmp], {
-    cwd: path.dirname(video), env: process.env, timeoutMs: RUN_HANG_BACKSTOP_MS,
-  });
-  if (res.status !== 0 || !fs.existsSync(tmp) || fs.statSync(tmp).size === 0) {
-    appendStepLog(path.dirname(path.dirname(video)), 'loudness master', res);
-    fs.rmSync(tmp, { force: true });
-    return false;
-  }
-  fs.renameSync(tmp, video);
-  return true;
-}
+/** The finished reel's loudness: the shared two-pass master (lib/reels/loudness.ts, -13 LUFS, -1.5 dBTP; 2026-12-17). */
+export { REEL_LOUDNESS as LOUDNESS, masterLoudness };
 
 /**
  * The largest reel we upload. Storage refuses files over its limit (413), and Instagram re-encodes every reel to a few

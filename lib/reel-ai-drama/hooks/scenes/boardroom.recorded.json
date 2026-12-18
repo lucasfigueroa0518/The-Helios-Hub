@@ -1,0 +1,83 @@
+{
+ "rain": {
+  "what": "heavy rain on the tall glass, far thunder (bed)",
+  "bed": true
+ },
+ "thunder": {
+  "what": "a close thunder crack"
+ },
+ "chair": {
+  "what": "a leather chair, a brass nameplate set down"
+ },
+ "murmur": {
+  "what": "the board meeting murmuring behind the scene, unintelligible (bed)",
+  "bed": true,
+  "voice_exception": "Lucas asked by name for the boardroom's background conversation (2026-12-18); a muffled murmur, low-passed so no word is made out"
+ },
+ "lamp": {
+  "what": "a brass desk lamp clicking on with a short warm hum (a nameplate lighting)"
+ },
+ "filament": {
+  "what": "a filament light ticking on with a faint buzz (a nameplate lighting)"
+ },
+ "relay": {
+  "what": "a tiny relay click with an electric fizz (a blank plate glinting)"
+ },
+ "switch": {
+  "what": "a small switch tick and ballast ping (a blank plate glinting)"
+ },
+ "spot": {
+  "what": "a ceiling spotlight snapping on with a glassy tink (a blank plate glinting)"
+ },
+ "screen": {
+  "what": "the tower's big screen across the street powering on, through the glass"
+ },
+ "billboard": {
+  "what": "the tower's billboard glitching to a new picture (the charged word)"
+ },
+ "whip": {
+  "what": "a short whip-pan whoosh (the camera to the next plate)"
+ },
+ "run": {
+  "what": "a slow low whoosh travelling down the room (the camera's run up the table)"
+ },
+ "rise": {
+  "what": "a slow rising whoosh (the camera rising to the tower)"
+ },
+ "pushin": {
+  "what": "a deep slow push-in whoosh (the camera in on the tower's word)"
+ },
+ "crackle": {
+  "what": "a lightning bolt's electric crackle"
+ },
+ "sweep": {
+  "what": "a brass nameplate swept off the lacquered table"
+ },
+ "clatter": {
+  "what": "a brass nameplate clattering on the hardwood floor"
+ },
+ "clink": {
+  "what": "crystal glasses clinking on the table"
+ },
+ "clink2": {
+  "what": "a tumbler set down with an ice clink"
+ },
+ "pentap": {
+  "what": "a pen tapping on the table"
+ },
+ "papers": {
+  "what": "a stack of papers squared on the table"
+ },
+ "creak": {
+  "what": "a leather chair creaking"
+ },
+ "gust": {
+  "what": "a gust of rain on the tall glass"
+ },
+ "ping": {
+  "what": "a tiny metallic ping of light catching brass (a blank plate glinting)"
+ },
+ "contact": {
+  "what": "a small electrical contact snapping closed (a blank plate glinting)"
+ }
+}

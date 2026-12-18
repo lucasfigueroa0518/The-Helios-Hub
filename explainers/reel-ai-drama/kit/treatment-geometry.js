@@ -168,3 +168,59 @@ export function softReveal(u, dir = 'down', feather = 12) {
 /** Linear progress through [a, b] (re-exported for frames that only import this module). */
 export const prog = (t, a, b) => (b <= a ? (t >= b ? 1 : 0) : clamp((t - a) / (b - a)));
 export { lerp, clamp };
+
+/** A recreated printout (components/evidence.js `printout`) is set this wide, then fitted to whatever box holds it. */
+export const PRINT_W = 860;
+/** Its type and furniture by kind (style.js .nk-print: 34px type, 44/52 padding): average glyph width, line height, header, footer. */
+const PRINT_TYPE = {
+  statement: { glyph: 15.5, line: 34 * 1.45, head: 60, foot: 52 },
+  post: { glyph: 17.7, line: 34 * 1.38, head: 90, foot: 0 },
+  reply: { glyph: 17.7, line: 34 * 1.38, head: 60, foot: 0 },
+};
+/**
+ * A printout's size before fitting ({ w, h }, px): its words wrapped greedily at its inner width. An estimate the layout
+ * sizes the piece's box by, so the box has the sheet's shape; the sheet itself is measured and fitted (fitInBox). Pure.
+ */
+export function printSize(kind, text, w = PRINT_W) {
+  const t = PRINT_TYPE[kind] ?? PRINT_TYPE.post;
+  const per = Math.max(8, Math.floor((w - 96) / t.glyph));
+  let lines = 0;
+  for (const para of String(text ?? '').replace(/\[\[|\]\]/g, '').split(/\n+/)) {
+    let used = 0;
+    lines += 1;
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const n = Math.min(word.length, per);
+      if (used && used + 1 + n > per) { lines += 1; used = n; } else used += used ? 1 + n : n;
+    }
+  }
+  return { w, h: Math.round(96 + t.head + Math.max(1, lines) * t.line + t.foot) };
+}
+/**
+ * Something w × h scaled to sit whole inside `box` ({ w, h }), centred: { k, x, y }. `room` leaves a little for a tilt and a
+ * shadow; `most` caps the enlargement. Pure.
+ */
+export function fitInBox(w, h, box, { most = 1.25, room = 0.96 } = {}) {
+  const k = Math.max(0.01, Math.min(most, (box.w * room) / Math.max(1, w), (box.h * room) / Math.max(1, h)));
+  return { k, x: (box.w - w * k) / 2, y: (box.h - h * k) / 2 };
+}
+/** The longest phrase a printout sets as one markable span (it doesn't break across lines). */
+export const MARKABLE_MOST = 36;
+/**
+ * The words a mark targets, set in [[double brackets]] so a printout makes each a span a mark can find (dom.js `marked`):
+ * the first match of each phrase, case aside, that isn't inside a span already. A phrase not in the text, or longer than
+ * `most`, is left as it is (the mark then lands on the piece). Pure.
+ */
+export function bracketPhrases(text, phrases, most = MARKABLE_MOST) {
+  let out = String(text ?? '');
+  for (const raw of phrases ?? []) {
+    const phrase = String(raw ?? '').trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '');
+    if (!phrase || phrase.length > most) continue;
+    const taken = [...out.matchAll(/\[\[[\s\S]*?\]\]/g)].map((m) => [m.index, m.index + m[0].length]);
+    const lower = out.toLowerCase();
+    let i = lower.indexOf(phrase.toLowerCase());
+    while (i >= 0 && taken.some(([a, b]) => i < b && a < i + phrase.length)) i = lower.indexOf(phrase.toLowerCase(), i + 1);
+    if (i < 0) continue;
+    out = `${out.slice(0, i)}[[${out.slice(i, i + phrase.length)}]]${out.slice(i + phrase.length)}`;
+  }
+  return out;
+}

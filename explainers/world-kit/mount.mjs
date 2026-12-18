@@ -47,7 +47,7 @@ export const FONTS = `
 export const domKey = (id) => `f${id.replace(/[^a-zA-Z0-9]/g, '_')}`;
 
 /** The composition for one frame. `id` is the storyboard frame id; `duration` in seconds. */
-export function frameHtml(id, duration, ground = 'paper', { fit = false, world = false } = {}) {
+export function frameHtml(id, duration, ground = 'paper', { fit = false, world = false, score = false } = {}) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`mount: frame id ${id} must be lowercase letters, digits, dashes`);
   if (!(duration > 0)) throw new Error(`mount: frame ${id} needs a positive duration`);
   // an old name (night, forest) mounts as written; the kit draws it as the stage
@@ -80,7 +80,12 @@ export function frameHtml(id, duration, ground = 'paper', { fit = false, world =
     <div id="${key}-world" data-layout-allow-overflow></div>
     <script type="module">
       import ${fit ? 'frameScene' : 'scene'} from './assets/frames/${id}.js';
-      import { underlay } from './assets/kit/motion.js';${fitLines}
+      import { underlay } from './assets/kit/motion.js';
+      import { setEventHits } from './assets/kit/continuity.js';
+      import { hookCamera, hookTilt } from './assets/kit/hook.js';${fitLines}
+      // the hits the camera punches on (sound.mjs writes them; a frame without them simply does not punch)
+      const HITS = await import('./assets/sfx/hits.js').then((m) => m.default?.['${id}'] ?? []).catch(() => []);
+      const SCORE = ${score ? `await import('./assets/frames/${id}.score.js').then((m) => m.default ?? null).catch(() => null)` : 'null'};
       // One clock (seek-safe): a single tween drives t; the frame is a pure function of t.
       const svg = (inner) => '<svg width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
       document.getElementById('${key}-ground').innerHTML = svg(underlay('u${key}-', '${ground}'));
@@ -90,7 +95,10 @@ export function frameHtml(id, duration, ground = 'paper', { fit = false, world =
       // url(#…) resolved to the hidden copy first in the page: a clipped body vanished, a fill was lost.
       // a doubled url(url(#…)) (ref() wrapped again by hand) is repaired first: browsers ignore it
       const ns = (s) => s.replace(/url\\(\\s*url\\(\\s*(#[^)\\s]+)\\s*\\)\\s*\\)/g, 'url($1)').replace(/(\\sid=")([^"]+)"/g, '$1${key}-$2"').replace(/url\\(#([^)]+)\\)/g, 'url(#${key}-$1)').replace(/(href=")#([^"]+)"/g, '$1#${key}-$2"');
-      const draw = (t) => { world.innerHTML = svg(ns(scene.draw(t))); };
+      // the definition hook's energy layer (hook.js), when the frame has a score: the camera, the accents, the 3D tilt
+      const DARK = ${DARK_GROUNDS.has(groundKey(ground))};
+      const draw = (t) => { setEventHits(SCORE ? [] : HITS); // a frame with the layer: the layer owns the punches
+         world.innerHTML = svg(ns(hookCamera(t, SCORE, (u) => scene.draw(u), { dark: DARK }))); if (SCORE) world.style.transform = hookTilt(t, SCORE); };
       const clock = { t: 0 };
       const tl = gsap.timeline({ paused: true });
       tl.fromTo(clock, { t: 0 }, { t: ${duration}, duration: ${duration}, ease: 'none', onUpdate: () => draw(clock.t) }, 0);
@@ -137,7 +145,7 @@ export function mountFrames(root, only = null) {
     try {
       const out = join(root, 'compositions', 'frames', `${f.id}.html`);
       mkdirSync(dirname(out), { recursive: true });
-      writeFileSync(out, frameHtml(f.id, f.duration, frameGround(f), { fit: existsSync(join(root, 'assets', 'kit', 'scene-fit.js')), world: existsSync(join(root, 'assets', 'world', 'world.js')) }));
+      writeFileSync(out, frameHtml(f.id, f.duration, frameGround(f), { fit: existsSync(join(root, 'assets', 'kit', 'scene-fit.js')), world: existsSync(join(root, 'assets', 'world', 'world.js')), score: existsSync(join(root, 'assets', 'frames', `${f.id}.score.js`)) }));
       mounted.push(f.id);
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));

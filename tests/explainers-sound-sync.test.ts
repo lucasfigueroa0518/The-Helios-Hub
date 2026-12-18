@@ -41,7 +41,9 @@ test('the nearest move wins, and an instant change is not a move', () => {
 
 test('impacts sit where a move stops, clicks where it starts', () => {
   const c = curve(6, move(2, 3, 200));
-  assert.ok(Math.abs(syncTime(c, { t: 3.2, kind: 'impact' }).t - 3) < 0.1);
+  // 2026-12-17: an impact snaps to a move's end only within 2 frames of its written time
+  assert.ok(Math.abs(syncTime(c, { t: 3.05, kind: 'impact' }).t - 3) < 0.1);
+  assert.equal(syncTime(c, { t: 3.2, kind: 'impact' }).moved, false);
   assert.ok(Math.abs(syncTime(c, { t: 1.8, kind: 'click' }).t - 2) < 0.1);
 });
 

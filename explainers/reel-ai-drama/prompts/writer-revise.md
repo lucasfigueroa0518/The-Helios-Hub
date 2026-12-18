@@ -47,4 +47,4 @@ Each note names its lines and says why; it may suggest a fix.
 2. Every fact id exists in the facts and every asset id in the inventory.
 3. A rung still runs no longer than about 8 seconds of speech (about 24 words), and the script stays within its
    word budget.
-4. A rewritten `L1` keeps to must 1's word limit, and a change never takes the script past must 6's new names.
+4. A rewritten `L1` keeps to must 1 (its word limit and its names), and a change never takes the script past must 6's new names.

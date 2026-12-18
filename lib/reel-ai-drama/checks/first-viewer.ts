@@ -67,6 +67,14 @@ export function meantStory(draft: WriterDraft, facts: FactSheet): string {
  * one picture fix can address (the hook's time, the muted read, the story understood); the rest
  * (nothing wanted next, a low keep-watching score, moments of confusion) are `warnings`, flagged only.
  */
+/**
+ * The time the hook is held to: the hook builds through the opening line and lands on its payoff, often its last clause
+ * (Lucas, 2026-12-17), so a viewer who knows the question when that line ends is on time. `hookSeconds` is the floor. Pure.
+ */
+export function hookLimit(hookSeconds: number, openingSeconds?: number | null): number {
+  return typeof openingSeconds === 'number' && Number.isFinite(openingSeconds) ? Math.max(hookSeconds, Math.round(openingSeconds * 100) / 100) : hookSeconds;
+}
+
 export function viewerVerdict(
   answers: ViewerAnswers,
   storyMatch: number | null,
@@ -89,7 +97,7 @@ export function viewerVerdict(
 
 export async function checkFirstViewer(
   deps: FirstViewerDeps,
-  input: { sheets: Sheet[]; captions: string; draft: WriterDraft; facts: FactSheet; pitchId?: string | null },
+  input: { sheets: Sheet[]; captions: string; draft: WriterDraft; facts: FactSheet; pitchId?: string | null; openingSeconds?: number | null },
 ): Promise<{ hookSeconds: number | null; understood: boolean; problems: string[]; warnings: string[] }> {
   const settings = deps.settings ?? DEFAULT_SETTINGS;
   if (!input.sheets.length) throw new Error('the first viewer has no sheets to watch');
@@ -132,7 +140,7 @@ export async function checkFirstViewer(
       storyMatch = 1;
     }
   }
-  const verdict = viewerVerdict(answers, storyMatch, settings.hook_seconds);
+  const verdict = viewerVerdict(answers, storyMatch, hookLimit(settings.hook_seconds, input.openingSeconds));
   return comparison ? { ...verdict, warnings: [...verdict.warnings, `The viewer's account couldn't be compared with the story (${comparison}).`] } : verdict;
 }
 

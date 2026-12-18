@@ -196,6 +196,30 @@ const firstLineTooLong = (line: Pick<ScriptLine, 'id' | 'text'> | undefined): st
   return line && n > FIRST_LINE_MAX_WORDS ? [`${line.id} runs ${n} spoken words; the first line is one short line of at most ${FIRST_LINE_MAX_WORDS} (must 1): move the rest to the next line`] : [];
 };
 
+/**
+ * A lead-in (Lucas, 2026-12-17): the first line opens on a time or place that sets the scene before anything happens
+ * ("In 2012,", "On a cold night in Toronto,"). Measured, not judged: a preposition opens the line and a comma closes it
+ * within its first six words, and nothing before the comma is a figure other than a year. "At $44 million," is a figure,
+ * not a lead-in. Pure.
+ */
+export function leadIn(text: string | null | undefined): string | null {
+  const m = /^\s*((?:back\s+)?(?:in|on|at|by|during|after|before|since|until|one|last|years|decades|months|weeks|back)\b[^,.;:!?]*),/i.exec(String(text ?? ''));
+  if (!m || countWords(m[1]) > 6) return null;
+  const figures = m[1]!.replace(/\b(?:1[89]\d\d|20\d\d)s?\b/g, '');
+  return /[\d$€£%]|\b(?:hundred|thousand|million|billion|trillion|percent)\b/i.test(figures) ? null : `${m[1]!.trim()},`;
+}
+
+const leadInWarning = (line: Pick<ScriptLine, 'id' | 'text'> | undefined): string[] => {
+  const lead = leadIn(line?.text);
+  return line && lead ? [`${line.id} opens on a lead-in ("${lead}"): open on the figure or the stake, by the seventh word, and move the time or place to the next line (must 1)`] : [];
+};
+
+/** Must 1 (Lucas, 2026-12-18): the hook names no one the viewer would have to learn; they are said by their role or famous company. */
+const strangerInHook = (line: Pick<ScriptLine, 'id' | 'text'> | undefined, cast: FactSheet['cast'] | null | undefined): string[] => {
+  const names = line ? newNamesSaid([line], cast) : [];
+  return line && names.length ? [`${line.id} names ${names.join(', ')}, whom a viewer would have to learn: in the hook say them by their role or their famous company, and give the name later (must 1)`] : [];
+};
+
 const tooManyNames = (names: readonly string[]): string[] =>
   names.length > NEW_NAMES_MAX ? [`the narration asks the viewer to learn ${names.length} new names (${names.join(', ')}); about two at most (must 6): keep who the viewer follows and who opposes them, and make the others a plain role or cut them`] : [];
 
@@ -205,7 +229,7 @@ const tooManyNames = (names: readonly string[]): string[] =>
  */
 export function scriptWarnings(draft: WriterDraft, facts: Pick<FactSheet, 'cast'>): string[] {
   const lines = draftLines(draft);
-  return [...firstLineTooLong(lines[0]), ...tooManyNames(newNamesSaid(lines, facts.cast))];
+  return [...firstLineTooLong(lines[0]), ...leadInWarning(lines[0]), ...strangerInHook(lines[0], facts.cast), ...tooManyNames(newNamesSaid(lines, facts.cast))];
 }
 
 /**
@@ -416,7 +440,7 @@ export function applyRevision(
   const firstAfter = draftLines(revised)[0];
   const namesBefore = newNamesSaid(lines, ctx.facts.cast).length;
   const namesAfter = newNamesSaid(draftLines(revised), ctx.facts.cast);
-  const soft = [...(firstAfter?.text !== firstBefore?.text ? firstLineTooLong(firstAfter) : []), ...(namesAfter.length > namesBefore ? tooManyNames(namesAfter) : [])];
+  const soft = [...(firstAfter?.text !== firstBefore?.text ? [...firstLineTooLong(firstAfter), ...strangerInHook(firstAfter, ctx.facts.cast)] : []), ...(namesAfter.length > namesBefore ? tooManyNames(namesAfter) : [])];
   return { value: checked.value, problems: [...problems, ...checked.problems], soft };
 }
 

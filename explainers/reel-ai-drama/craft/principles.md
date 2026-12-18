@@ -11,9 +11,13 @@ and use judgment.
 
 1. **The first line is the hook, and it grabs.** Nothing comes before it, and no title or label comes with it. It is
    one short line of at most 10 spoken words. From its first words, a stranger scrolling past cares and needs what
-   comes next (the hook principles below). Never spend it on a bare date: the next line can say the time
+   comes next (the hook principles below). A figure or the stake (what someone stands to win or lose) is said by its
+   seventh word. Never open on a lead-in (a time or place that sets the scene before anything happens, such as
+   "In 2012," or "On a cold night in Toronto,") and never spend it on a bare date: the next line can say the time
    frame. A time tied to something the
-   viewer already knows is not a bare date, and may carry the consequence. [MD-115, MD-118, MD-34, MD-134]
+   viewer already knows is not a bare date, and may carry the consequence. It names only people, companies and
+   products among the names' `known`, and places anyone knows; anyone else is said by their role or by the famous
+   company they belong to, and their name waits for a later line. [MD-115, MD-118, MD-34, MD-134; Lucas, 2026-12-18]
 2. **Facts only from the facts.** Every claim, name, number, date and quote comes from the facts you were given and
    lists the fact ids it uses. Quotes are verbatim. Never invent, combine, embellish or round a figure into a
    different claim. The hook's framing may dramatize (a tease, a provocation, a loaded question, a tie to today) as long as
@@ -79,16 +83,18 @@ and use judgment.
 
 ### The hook
 
-The viewer decides in a second and a half whether to stay. The hook earns that by making them care, a lot, at
-once. [MD-115]
+The viewer decides in a second and a half whether to stay. The hook earns that with something they already know in
+its first words and a payoff that makes them care, a lot. [MD-115; Lucas, 2026-12-18]
 
 18. **The biggest real consequence, carried by a name they know.** Lead with the largest thing the story actually
-    changed, the one a stranger would care about without knowing the story, and let a person or a company the viewer
-    knows carry it. A consequence from after the episode can carry the hook as the reason to care; the question the
-    hook opens is still the episode's (27). When that name is not the protagonist's, hand the story to the protagonist within the first line or
-    two. An event that only matters once you know the story (a routine move, an internal cost) is not a
-    hook; it comes later, as the way the consequence happened. Put the words where it hits early in the line,
-    within its first seven: the opening's picture turns on them, and it must turn within 2.5 seconds. [MD-134]
+    changed, the one a stranger would care about without knowing the story, and let a person, company or product the
+    viewer already knows carry it (must 1). A consequence from after the episode can carry the hook as the reason to care; the question the
+    hook opens is still the episode's (27). A protagonist the viewer doesn't know enters the hook by their role or
+    their famous company, or not at all, and is named later; when the hook's known name is not the protagonist, the
+    story passes to the protagonist within the next line or two. An event that only matters once you know the story (a routine move, an internal cost) is not a
+    hook; it comes later, as the way the consequence happened. The opening's picture builds through the whole line and
+    lands its hit on the words where it hits, wherever they fall (often its last clause), so every word of the line
+    must earn its place on the way there: no warm-up before the first fact. [MD-134; Lucas, 2026-12-17]
 19. **One question the viewer could say back.** Open the story's question (1) so clearly that the viewer could
     repeat it in a sentence and feels close to answering; a vague mystery gives nothing to chase. A statement that makes the viewer ask it
     usually beats asking it out loud; a spoken question is allowed, rarely the strongest. [MD-121]
@@ -109,7 +115,7 @@ once. [MD-115]
 28. **One promise, two ways.** The spoken line and the first picture make one promise, and through the captions it
     works on mute.
 29. **Clear on one cold read.** No insider term as the word the hook turns on; never open on "There is", a pronoun
-    or an unexplained name.
+    or a name the viewer doesn't already know, explained or not (must 1).
 
 ### The ending
 

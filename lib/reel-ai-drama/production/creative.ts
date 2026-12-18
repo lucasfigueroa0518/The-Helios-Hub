@@ -4,7 +4,7 @@ import path from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 
 import { blueprintFields, draftLines, frameVoice } from '@/explainers/reel-ai-drama/kit/project-files.mjs';
-import { hookOptions, resolveHook, restedOptions, type HookOption } from '@/lib/reel-ai-drama/hooks/eligibility';
+import { hookOptions, resolveHook, balancedOptions, type HookOption } from '@/lib/reel-ai-drama/hooks/eligibility';
 import { acceptTouches, NO_TOUCHES, readCompiled, TOUCHES_FILE, type CompiledRead } from '@/lib/reel-ai-drama/render/compile';
 import type { CustomPiece, DirectorPlan, HookChoice, SourceRef, Touch, Touches, VisualsInventory, WriterDraft } from '@/lib/reel-ai-drama/types';
 import { runSubmit, section, WritingError, type Ledger, type Parsed, type SendMessage } from '@/lib/reel-ai-drama/writing/llm';
@@ -63,7 +63,7 @@ function projectInventory(projectDir: string): VisualsInventory | null {
 export function acceptSwap(
   swap: HookChoice | null | undefined,
   options: readonly HookOption[],
-  ctx: { inventory: VisualsInventory; sources: SourceRef[]; words: string },
+  ctx: { inventory: VisualsInventory; sources: SourceRef[]; words: string; script?: string },
 ): { hook_swap: HookChoice | null; problems: string[] } {
   if (!swap) return { hook_swap: null, problems: [] };
   if (!options.some((o) => o.id === swap.id)) return { hook_swap: null, problems: [`hook swap to ${swap.id} dropped: the bank can't carry it; the opening stays as it was`] };
@@ -71,7 +71,7 @@ export function acceptSwap(
   return { hook_swap, problems: (hook_swap?.flags ?? []).map((f) => `hook swap: ${f}`) };
 }
 
-export async function creativePass(input: { draft: WriterDraft; plan: DirectorPlan; projectDir: string; sources?: SourceRef[]; recentHooks?: readonly (string | null)[] }, ctx: CreativeCtx): Promise<CreativeResult> {
+export async function creativePass(input: { draft: WriterDraft; plan: DirectorPlan; projectDir: string; sources?: SourceRef[]; recentHooks?: readonly (string | null)[]; /** Who the viewer already knows (selection's answer), for a swap's `known` marks. */ names?: { known: string[]; new: string[] } }, ctx: CreativeCtx): Promise<CreativeResult> {
   const { draft, plan, projectDir } = input;
   const none = (problem: string, usd = 0): CreativeResult => ({ touches: { ...NO_TOUCHES }, usd, problems: [problem] });
   try {
@@ -83,13 +83,14 @@ export async function creativePass(input: { draft: WriterDraft; plan: DirectorPl
     const sources = input.sources ?? [];
     const inventory = projectInventory(projectDir);
     // A swap may not reach for a hook that is still resting.
-    const options = inventory ? restedOptions(hookOptions(inventory, sources), input.recentHooks ?? []) : [];
+    const options = inventory ? balancedOptions(hookOptions(inventory, sources, plan.frames[0] ? frameVoice(plan.frames[0], lines) : ''), input.recentHooks ?? []) : [];
     const user: Anthropic.ContentBlockParam[] = [
       {
         type: 'text',
         text: [
           section('The opening now', plan.hook ? { hook: plan.hook.id, beats: plan.hook.beats, charged: plan.hook.charged } : 'Frame 1 plays its plain blueprint picture, with no hook.'),
           section('Hook options', options),
+          ...(input.names ? [section('Names', input.names)] : []),
         ].join('\n\n'),
       },
     ];
@@ -113,7 +114,7 @@ export async function creativePass(input: { draft: WriterDraft; plan: DirectorPl
     });
     const { touches: kept, rejected } = acceptTouches(result.value, plan);
     const words = plan.frames[0] ? frameVoice(plan.frames[0], lines) : '';
-    const swap = inventory ? acceptSwap(result.value.hook_swap, options, { inventory, sources, words }) : { hook_swap: null, problems: result.value.hook_swap ? ['hook swap dropped: the inventory could not be read'] : [] };
+    const swap = inventory ? acceptSwap(result.value.hook_swap, options, { inventory, sources, words, script: plan.frames.map((f) => frameVoice(f, lines)).join(' \n ') }) : { hook_swap: null, problems: result.value.hook_swap ? ['hook swap dropped: the inventory could not be read'] : [] };
     // A hook frame has no pieces to touch: what would land on frame 1's blueprint would land on nothing.
     const hooked = Boolean(swap.hook_swap ?? plan.hook);
     const onHook = (t: { frame: number }) => hooked && t.frame === 1;
