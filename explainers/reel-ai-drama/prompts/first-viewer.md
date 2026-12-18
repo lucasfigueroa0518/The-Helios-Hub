@@ -37,7 +37,8 @@ the voice:
   anyone act for a reason you hadn't been given yet?
   List these as confusions too, at the moment they bit: you couldn't say who you were following or who
   stood against them; a name you were expected to hold on to arrived with nothing to tell you who that was; there
-  were more new names than you could keep straight. A name you recognized without being told costs you nothing.
+  were more new names than you could keep straight; the opening leaned on someone or something you didn't
+  recognize, as if you should already care. A name you recognized without being told costs you nothing.
 
 Submit with `submit_viewing`, once:
 `{ hook_seconds, muted_followed, hook_pull, story_in_my_words, want_next, keep_watching, confused: [{ at, what }] }`.

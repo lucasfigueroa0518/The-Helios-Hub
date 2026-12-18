@@ -120,6 +120,8 @@ function harness(db: Any, tools: Toolset, over: { checks?: Partial<ProductionDep
   /** What the kit's browser check reports for one frame, from the module compile wrote. */
   const buildFrame = async (projectDir: string, f: { number: number; id: string; name: string; duration: number }) => {
     const source = fs.readFileSync(path.join(projectDir, 'assets', 'frames', `${f.id}.js`), 'utf8');
+    // A hook frame (frame 1 when a hook qualifies) is a template module, checked by the hook tests, not the kit's stage.
+    if (/compiledHook\(/.test(source)) return { id: f.id, name: f.name, duration: f.duration, reports: [], notes: [] };
     const spec = JSON.parse(/compiledFrame\(([\s\S]*?\})(?:, \{[^{}]*\})?\);\s*$/.exec(source)![1]);
     const customModules: Any = {};
     for (const c of spec.custom ?? []) customModules[`${c.id}.js`] = (await import(pathToFileURL(path.join(projectDir, 'assets', 'custom', `${c.id}.js`)).href)).default;
@@ -327,9 +329,11 @@ test('dry run: a fresh story goes through the whole live loop, first plan to del
   assert.ok(cuts.some((a) => second.includes(a.id)), `frame 2 stages the cut-out: ${second.join()}`);
   assert.ok(inventory.assets.every((a) => a.regions?.shape !== undefined || a.regions?.brightness !== undefined), 'every picture was measured');
 
-  // The creative pass: the touch stayed; the custom piece that couldn't build was removed, and the frame went back to compiled.
+  // The creative pass: frame 1 plays a hook (two people and a place qualify the six, 2026-12-17), so its touch was dropped with
+  // a report; the custom piece that couldn't build was removed, and the frame went back to compiled.
   const kept = JSON.parse(fs.readFileSync(path.join(projectDir, 'assets', 'touches.json'), 'utf8'));
-  assert.deepEqual(kept.touches.map((t: Any) => t.id), ['t1']);
+  assert.deepEqual(kept.touches.map((t: Any) => t.id), []);
+  assert.ok(flags.some((d) => /touch t1 dropped: frame 1 plays a hook/.test(d)), flags.join('\n'));
   assert.deepEqual(kept.custom, []);
   assert.ok(flags.some((d) => /Touch c1 on frame 3 was removed/.test(d)), flags.join('\n'));
   assert.ok(!/custom/.test(fs.readFileSync(path.join(projectDir, 'assets', 'frames', `${frames[2].id}.js`), 'utf8').replace(/compiled\.js/, '')), 'the frame carries no trace of it');

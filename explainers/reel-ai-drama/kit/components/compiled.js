@@ -295,7 +295,19 @@ export function plainOptions(options) {
 }
 
 /**
- * The module's one call: `export default compiledFrame({ treatment, blueprint, touches, custom, known_names, seed, plain? },
+ * A frame whose words or marks failed the screen after its recompile, made safe with no model: `still` holds the camera on the
+ * whole stage, where the solver keeps every piece inside the frame (the board's bounds on a whiteboard); `unmarked` drops its
+ * marks. Everything else stays as planned. Pure.
+ */
+export function safeOptions(options, fixes = []) {
+  const out = { ...options };
+  if (fixes.includes('still')) out.camera = { move: 'hold', stops: [] };
+  if (fixes.includes('unmarked')) out.marks = [];
+  return out;
+}
+
+/**
+ * The module's one call: `export default compiledFrame({ treatment, blueprint, touches, custom, known_names, seed, plain?, safe? },
  * customModules)`. Records what it did on `document.__compiled[id]`: the stage's manifest, the words it couldn't find and
  * whether it fell back to a plain frame, for the plan check (kit/compiled-read.mjs).
  */
@@ -313,7 +325,7 @@ export function compiledFrame(spec, customModules = {}) {
       let plainFrame = Boolean(spec.plain);
       const attempt = (o) => nk.stage(doc, o);
       try {
-        made = attempt(plainFrame ? plainOptions(built.options) : built.options);
+        made = attempt(plainFrame ? plainOptions(built.options) : spec.safe?.length ? safeOptions(built.options, spec.safe) : built.options);
       } catch (err) {
         reports.push(`stage_failed: ${err?.message ?? err}; this frame shows its first picture, plain`);
         plainFrame = true;
@@ -334,6 +346,7 @@ export function compiledFrame(spec, customModules = {}) {
         manifest: made.manifest(),
         reports,
         plain: plainFrame,
+        ...(spec.safe?.length && !plainFrame ? { safe: spec.safe } : {}),
         cues: built.cues,
         names_held_back: [...asked.filter((t) => !kept.includes(t)), ...codeOwned],
         labels_cut: built.labelCuts,

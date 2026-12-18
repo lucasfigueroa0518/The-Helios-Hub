@@ -38,6 +38,13 @@ import { asStinger, loadLibrary, stingerKindOf } from './sfx-library.mjs';
 
 export const LIBRARY = 'assets/sfx-library';
 export const OUT = 'assets/sfx/events.wav';
+/** A hook's main sound (`hero` events) mixes to its own track, ducked lightly under the voice (energy.mjs). */
+export const HERO_OUT = 'assets/sfx/hero.wav';
+/** The main sound's track sits this much over the events track, and every other event starting within HERO_ROOM of a
+ *  main hit plays HERO_CARVE quieter, so the hit cuts through (Lucas, 2026-12-18: "really audible"). */
+export const HERO_TRACK_VOLUME = 1.27;
+export const HERO_ROOM = [-0.08, 0.4];
+export const HERO_CARVE = 0.5;
 
 /**
  * Default searches and levels per event kind (2.0's SOUND A-5 table, plus click).
@@ -99,7 +106,8 @@ export const MAX_BOOST_DB = 18;
 const STOP = new Set(['a', 'an', 'the', 'of', 'on', 'in', 'to', 'into', 'onto', 'at', 'and', 'or', 'with', 'it', 'its', 'is', 'as', 'that', 'this', 'then', 'so', 'one', 'two', 'three', 's', 'j', 'sound', 'sounds']);
 export const EVENT_KINDS = [...Object.keys(KINDS), 'file'];
 /** Where a `file` event's sound must live: a hook's own bank, peak-normalized and trimmed to onset. */
-export const FILE_SRC = /^assets\/kit\/hooks\/sfx\/[\w-]+\.mp3$/;
+/** A hook score's file: the hook bank, its cinematic kit (cine/), or a voice-screened foley file of the shared library by path. */
+export const FILE_SRC = /^assets\/(?:kit\/hooks\/sfx\/(?:cine\/)?[\w-]+|sfx-library\/(?:freesound\/[\w-]+(?:\/[\w-]+)?|pixabay)\/[\w-]+)\.mp3$/;
 
 /** Every sound is brought to this peak before its gain, so gains mean the same thing. */
 export const REF_PEAK_DB = -6;
@@ -172,7 +180,7 @@ export function eventProblems(events, duration, { assets = null } = {}) {
     if (!EVENT_KINDS.includes(e?.kind)) out.push(`${where}: kind "${e?.kind}" is not one of ${EVENT_KINDS.join(', ')}`);
     if (e?.kind === 'file') {
       // A hook's score: a file played as it is, at its own level, from the hook's bank.
-      if (!FILE_SRC.test(String(e.src ?? ''))) out.push(`${where}: a file event's src must be a sound in assets/kit/hooks/sfx/`);
+      if (!FILE_SRC.test(String(e.src ?? ''))) out.push(`${where}: a file event's src must be a sound in assets/kit/hooks/sfx/ or the library's freesound/pixabay folders`);
       if (!(typeof e.level_db === 'number' && e.level_db >= -60 && e.level_db <= 6)) out.push(`${where}: a file event needs "level_db" from -60 to 6`);
       if (e.dur !== undefined && !(typeof e.dur === 'number' && e.dur > 0)) out.push(`${where}: a file event's "dur" must be a positive number of seconds`);
       return out;
@@ -207,7 +215,7 @@ export function eventsToCues(frames, eventsById, catalog) {
     for (const e of eventsById[f.id] ?? []) {
       const t = r3(f.start + e.t);
       if (e.kind === 'file') {
-        cues.push({ t, kind: 'file', src: e.src, level_db: e.level_db, ...(e.dur != null ? { dur: e.dur } : {}) });
+        cues.push({ t, kind: 'file', src: e.src, level_db: e.level_db, ...(e.dur != null ? { dur: e.dur } : {}), ...(e.hero ? { hero: true } : {}) });
         continue;
       }
       const k = KINDS[e.kind];
@@ -340,9 +348,10 @@ export function speechIntervals(frames, voices) {
 }
 
 /** `meta` with the events track in place of any earlier one. */
-export function withEventsTrack(meta, total) {
-  const others = (meta?.sfx ?? []).filter((s) => !(s?.source === 'host' && s.role === 'events'));
-  return { ...meta, sfx: [...others, { frame: 1, file: OUT, offset_s: 0, duration_s: r3(total), volume: TRACK_VOLUME, source: 'host', role: 'events' }] };
+export function withEventsTrack(meta, total, { hero = false } = {}) {
+  const others = (meta?.sfx ?? []).filter((s) => !(s?.source === 'host' && (s.role === 'events' || s.role === 'hero')));
+  const track = (file, role) => ({ frame: 1, file, offset_s: 0, duration_s: r3(total), volume: role === 'hero' ? HERO_TRACK_VOLUME : TRACK_VOLUME, source: 'host', role });
+  return { ...meta, sfx: [...others, track(OUT, 'events'), ...(hero ? [track(HERO_OUT, 'hero')] : [])] };
 }
 
 // ── Designed cues (MD-61, research 07) ────────────────────────────────────────
@@ -593,6 +602,81 @@ export function resolveDesigned(catalog, designed, { speech = [] } = {}) {
   return { resolved, missing };
 }
 
+// ── The sound floor (Lucas, 2026-12-17) ───────────────────────────────────────────────────────────
+// Every reel, whatever the designer did or failed to do: a hard hit on 0.00, and never more than SOUND_GAP_MAX seconds
+// without an event-timed sound. Code adds what's missing (a hit, then a whoosh on a cut); it never removes and never blocks.
+
+/** The longest stretch with no event-timed sound (beds and silences don't count; a designed silence is a choice). */
+export const SOUND_GAP_MAX = 3;
+/** A heavy sound this close to 0 is the opening hit. */
+export const OPENING_HIT_WITHIN = 0.05;
+/** What code adds: the opening hit, and the whoosh that fills a gap. */
+export const FLOOR_GAIN = { hit: 1.0, whoosh: 0.45 };
+
+const isHeavyFile = (c) => c.kind === 'file' && /\/(hit|kick|fire|cine\/boom)\.mp3$/.test(String(c.src ?? ''));
+
+/**
+ * The times of every event-timed sound: worker events (not ambience), hook scores' files (not their beds) and designed
+ * stingers (not silences; a riser counts at its start and its landing). Pure.
+ */
+export function soundTimes(cues, designed) {
+  const BEDS = /\/(crtroom|vcr|darkroom|fan|press|cine\/(?:drone|bowed|whir|pl-fan|pl-hum|pl-crackle)|room-tone-\d+)\.mp3$/;
+  const out = [];
+  for (const c of cues ?? []) if (c.kind !== 'ambience' && !(c.kind === 'file' && BEDS.test(String(c.src ?? '')))) out.push(c.t);
+  for (const s of designed?.stingers ?? []) {
+    if (s.kind === 'silence') continue;
+    out.push(s.t);
+    if (s.kind === 'riser' && s.dur > 0) out.push(r3(s.t - s.dur));
+  }
+  return out.filter(Number.isFinite).sort((a, b) => a - b);
+}
+
+/**
+ * The stingers the floor adds to `designed` (null = no design): the opening hit when nothing heavy lands on 0.00, then
+ * a whoosh on the frame cut nearest the middle of every stretch longer than SOUND_GAP_MAX (at the middle when no cut
+ * falls inside), until none is left. `cuts`: frame starts in reel seconds. Returns { designed, added }. Pure.
+ */
+export function withSoundFloor(designed, { cues = [], cuts = [], total }) {
+  const base = designed ?? { music: [], stingers: [], ambience: [], muffles: [] };
+  const added = [];
+  const heavyAtZero =
+    (cues ?? []).some((c) => c.t <= OPENING_HIT_WITHIN && (isHeavyFile(c) || c.kind === 'impact')) ||
+    (base.stingers ?? []).some((s) => HEAVY_KINDS.includes(s.kind) && s.t <= OPENING_HIT_WITHIN);
+  if (!heavyAtZero) added.push({ t: 0, kind: 'hit', dur: 0, gain: FLOOR_GAIN.hit, id: null, why: 'every reel opens on a hit' });
+  const quiet = silenceWindows(base);
+  // The part of a stretch that is not a designed silence: a silence is deliberate, never a gap to fill.
+  const loud = (a, b) => b - a - quiet.reduce((n, w) => n + Math.max(0, Math.min(b, w.end) - Math.max(a, w.start)), 0);
+  for (let guard = 0; guard < 200; guard++) {
+    const times = [0, ...soundTimes(cues, { stingers: [...(base.stingers ?? []), ...added] }), total].sort((a, b) => a - b);
+    let gap = null;
+    for (let i = 1; i < times.length; i++) {
+      if (loud(times[i - 1], times[i]) > SOUND_GAP_MAX + 0.001) {
+        gap = [times[i - 1], times[i]];
+        break;
+      }
+    }
+    if (!gap) break;
+    // On a frame cut where one falls in reach, never later than SOUND_GAP_MAX after the last sound (the stretch that
+    // follows is checked again); the cut nearest the middle of that reach, else the middle itself.
+    const reach = Math.min(gap[1] - 0.3, gap[0] + SOUND_GAP_MAX);
+    const mid = (gap[0] + Math.min(gap[1], gap[0] + SOUND_GAP_MAX)) / 2;
+    const inside = (cuts ?? []).filter((c) => c > gap[0] + 0.3 && c <= reach && !quiet.some((w) => c > w.start && c < w.end));
+    const cut = inside.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+    let t = r3(cut ?? Math.max(gap[0] + 0.3, Math.min(mid, reach)));
+    const hush = quiet.find((w) => t > w.start && t < w.end);
+    if (hush) {
+      // Just before the silence (the whoosh ends as it begins), else just after it; no room means nothing to fill.
+      const room = [hush.start - 0.6, hush.end].filter((x) => x > gap[0] + 0.3 && x < gap[1] - 0.3);
+      if (!room.length) break;
+      t = r3(room[0]);
+    }
+    if (added.some((x) => x.t === t)) break;
+    added.push({ t, kind: 'whoosh', dur: 0.6, gain: FLOOR_GAIN.whoosh, id: null, why: `no sound for ${r3(gap[1] - gap[0])}s` });
+  }
+  if (!added.length) return { designed, added };
+  return { designed: { ...base, stingers: [...(base.stingers ?? []), ...added].sort((a, b) => a.t - b.t) }, added };
+}
+
 /** Design and place the reel's sound effects for the project at `root`. */
 export function placeSound(root, { ffmpeg = 'ffmpeg' } = {}) {
   const errors = [];
@@ -626,7 +710,7 @@ export function placeSound(root, { ffmpeg = 'ffmpeg' } = {}) {
   const metaFile = join(root, 'audio_meta.json');
   const meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, 'utf8')) : { bgm: null, voices: [], sfx: [] };
   const speech = speechIntervals(frames, meta.voices);
-  const designed = readCues(root);
+  let designed = readCues(root);
   const listed = eventsToCues(frames, eventsById, catalog);
   const dropped = listed.dropped;
   let cues = listed.cues;
@@ -637,6 +721,10 @@ export function placeSound(root, { ffmpeg = 'ffmpeg' } = {}) {
   }
   const { resolved, missing } = resolveCues(catalog, cues, { speech });
   for (const m of missing) dropped.push({ frame: '', event: m, why: 'no library sound for this search' });
+  // The floor runs on every reel, designed or not: the opening hit and no long stretch without a sound.
+  // Only sounds that resolved count: a skipped effect leaves a gap the floor fills.
+  const floor = withSoundFloor(designed, { cues: cues.filter((c) => !missing.includes(c)), cuts: frames.map((f) => f.start).filter((t) => t > 0), total });
+  designed = floor.designed;
   if (designed) {
     const d = resolveDesigned(catalog, designed, { speech });
     resolved.push(...d.resolved);
@@ -645,13 +733,21 @@ export function placeSound(root, { ffmpeg = 'ffmpeg' } = {}) {
   if (resolved.length === 0) return { ok: errors.length === 0, errors, events, placed: 0, dropped };
 
   mkdirSync(join(root, 'assets', 'sfx'), { recursive: true });
-  const res = spawnSync(ffmpeg, mixArgs(resolved, total, join(root, OUT), join(root, LIBRARY)), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (res.error || res.status !== 0) {
-    errors.push(`ffmpeg failed: ${(res.error?.message ?? res.stderr ?? '').trim().slice(-400)}`);
-    return { ok: false, errors, events, placed: 0, dropped };
+  const heroes = resolved.filter((r) => r.hero);
+  const near = (r) => heroes.some((h) => r.start - h.start >= HERO_ROOM[0] && r.start - h.start <= HERO_ROOM[1]);
+  const rest = resolved.filter((r) => !r.hero).map((r) => (near(r) ? { ...r, volume: r3(r.volume * HERO_CARVE) } : r));
+  for (const [list, file] of [[rest, OUT], [heroes, HERO_OUT]]) {
+    if (!list.length && file === HERO_OUT) continue;
+    // an empty events track still exists (silence), so the host track list stays the same shape
+    const mix = list.length ? list : [{ sound: { procedural: 'anullsrc=r=48000:cl=stereo', duration: 0.1 }, start: 0, volume: 0 }];
+    const res = spawnSync(ffmpeg, mixArgs(mix, total, join(root, file), join(root, LIBRARY)), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (res.error || res.status !== 0) {
+      errors.push(`ffmpeg failed: ${(res.error?.message ?? res.stderr ?? '').trim().slice(-400)}`);
+      return { ok: false, errors, events, placed: 0, dropped };
+    }
   }
-  writeFileSync(metaFile, `${JSON.stringify(withEventsTrack(meta, total), null, 2)}\n`);
-  return { ok: errors.length === 0, errors, events, placed: resolved.length, dropped };
+  writeFileSync(metaFile, `${JSON.stringify(withEventsTrack(meta, total, { hero: heroes.length > 0 }), null, 2)}\n`);
+  return { ok: errors.length === 0, errors, events, placed: resolved.length, dropped, floor: floor.added };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

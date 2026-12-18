@@ -56,7 +56,7 @@ const hookOf = (id: string, ...assets: string[]): HookChoice => ({ id, charged: 
 // ── The director ────────────────────────────────────────────────────────────
 
 test('the options reach the director in the cached shared input, and the script carries no hook words', async () => {
-  const { sent, deps } = stub([planWith(hookOf('darkroom', 'V1'))]);
+  const { sent, deps } = stub([planWith(hookOf('interrogation', 'V1'))]);
   await direct(deps, RICH);
   const block = sent[0].messages[0].content[0];
   assert.match(block.text, /Hook options/);
@@ -66,15 +66,15 @@ test('the options reach the director in the cached shared input, and the script 
 });
 
 test('an eligible choice is kept, with its images and words', async () => {
-  const { deps } = stub([planWith(hookOf('darkroom', 'V2'))]);
+  const { deps } = stub([planWith(hookOf('interrogation', 'V2'))]);
   const plan = await direct(deps, RICH);
-  assert.equal(plan.hook?.id, 'darkroom');
+  assert.equal(plan.hook?.id, 'interrogation');
   assert.equal(plan.hook?.beats[0]?.asset, 'V2');
-  assert.equal(plan.hook?.charged, 'changed everything');
+  assert.equal(plan.hook?.charged, 'everything', 'one charged word');
 });
 
 test('an asset outside the option cannot get through', async () => {
-  const { deps } = stub([planWith(hookOf('darkroom', 'V2', 'NOT-IN-THE-BANK'))]);
+  const { deps } = stub([planWith(hookOf('interrogation', 'V2', 'NOT-IN-THE-BANK'))]);
   const plan = await direct(deps, RICH);
   assert.ok(plan.hook);
   assert.ok(!plan.hook.beats.some((b) => b.asset === 'NOT-IN-THE-BANK'));
@@ -111,24 +111,24 @@ test('a thin bank falls back and the reel still gets a hook; an empty one gets n
 });
 
 test('a fix keeps the plan\'s hook, unless it names frame 1 and answers with a new one', async () => {
-  const held = hookOf('darkroom', 'V1');
+  const held = hookOf('interrogation', 'V1');
   const before = { ...planWith(held), hook: held } as unknown as DirectorPlan;
 
-  const other = stub([{ frames: [frame(2, ['L2'])], makes: [], wishes: [], lines_back: [], hook: hookOf('darkroom', 'V3') }]);
+  const other = stub([{ frames: [frame(2, ['L2'])], makes: [], wishes: [], lines_back: [], hook: hookOf('interrogation', 'V3') }]);
   const kept = await direct(other.deps, RICH, { fix: { kind: 'pre_build', plan: before, problems: [{ frame: 2, asset_id: null, why: 'x' }] } });
   assert.equal(kept.hook?.beats[0]?.asset, 'V1');
 
   const silent = stub([{ frames: [frame(1, ['L1'])], makes: [], wishes: [], lines_back: [], hook: null }]);
   assert.equal((await direct(silent.deps, RICH, { fix: { kind: 'pre_build', plan: before, problems: [{ frame: 1, asset_id: null, why: 'x' }] } })).hook?.beats[0]?.asset, 'V1');
 
-  const first = stub([{ frames: [frame(1, ['L1'])], makes: [], wishes: [], lines_back: [], hook: hookOf('darkroom', 'V3') }]);
+  const first = stub([{ frames: [frame(1, ['L1'])], makes: [], wishes: [], lines_back: [], hook: hookOf('interrogation', 'V3') }]);
   const changed = await direct(first.deps, RICH, { fix: { kind: 'pre_build', plan: before, problems: [{ frame: 1, asset_id: null, why: 'x' }] } });
   assert.equal(changed.hook?.beats[0]?.asset, 'V3');
   assert.match(userText(first.sent[0]), /The hook the plan has/);
 });
 
 test('frame 1 is asked once to carry the opening line alone, and a plan that stays this way still ships', async () => {
-  const wide = planWith(hookOf('darkroom', 'V1'), [frame(1, ['L1', 'L2'])]);
+  const wide = planWith(hookOf('interrogation', 'V1'), [frame(1, ['L1', 'L2'])]);
   const { sent, deps } = stub([wide]);
   const plan = await direct(deps, RICH);
   assert.equal(sent.length, 2);
@@ -137,7 +137,7 @@ test('frame 1 is asked once to carry the opening line alone, and a plan that sta
 });
 
 test('the opening has no words of its own, whatever comes back', async () => {
-  const words = planWith(hookOf('darkroom', 'V1'), [
+  const words = planWith(hookOf('interrogation', 'V1'), [
     frame(1, ['L1'], { blueprint: { hook: { text: 'BIG WORDS', on: '' }, pieces: [{ id: 'a', asset: 'V1', on: '' }], camera: { move: 'push', stops: [] }, sounds: [] } }),
     frame(2, ['L2']),
   ]);
@@ -148,7 +148,7 @@ test('the opening has no words of its own, whatever comes back', async () => {
 });
 
 test('an unconfirmed identity names nobody in what the director reads', () => {
-  const marked = asset('V9', { shows: 'A man on stage; captioned as Ada Founder; not confirmed.', anchor_for: 'Ada Founder' } as Partial<Asset>);
+  const marked = asset('V9', { shows: 'A man on stage; captioned as Ada Founder; not confirmed.', anchor_for: 'Ada Founder', flags: [] } as Partial<Asset>);
   const [seen, clean] = inventoryForDirecting(inv(marked, asset('V1'))) as Any[];
   assert.equal(identityUnconfirmed(marked), true);
   assert.deepEqual(seen.people, []);
@@ -168,7 +168,7 @@ function project() {
   return projectDir;
 }
 const stills = () => ({ ok: true, frames: {}, stills: [{ number: 1, name: 'F1', id: 'f1', at: 1, file: 'x.jpg' }] });
-const PLAN_NOW = { ...planWith(hookOf('darkroom', 'V1')), hook: hookOf('darkroom', 'V1') } as unknown as DirectorPlan;
+const PLAN_NOW = { ...planWith(hookOf('interrogation', 'V1')), hook: hookOf('interrogation', 'V1') } as unknown as DirectorPlan;
 const solve = (answer: unknown) => {
   const { sent, deps } = stub([answer]);
   const projectDir = project();
@@ -176,12 +176,12 @@ const solve = (answer: unknown) => {
 };
 
 test('the solver sees the opening and its options, and a swap among them is written out', async () => {
-  const out = await solve({ touches: [], custom: [], hook_swap: hookOf('darkroom', 'V4') });
+  const out = await solve({ touches: [], custom: [], hook_swap: hookOf('interrogation', 'V4') });
   assert.equal(out.touches.hook_swap?.beats[0]?.asset, 'V4');
   const text = userText(out.sent[0]);
   assert.match(text, /The opening now/);
   assert.match(text, /Hook options/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(out.projectDir, 'assets', 'touches.json'), 'utf8')).hook_swap.id, 'darkroom');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out.projectDir, 'assets', 'touches.json'), 'utf8')).hook_swap.id, 'interrogation');
 });
 
 test('a swap to a hook that does not qualify is dropped and the opening stays', async () => {
@@ -199,7 +199,7 @@ test('no swap is an answer, and a hook frame takes no touches', async () => {
 });
 
 test('a swap is measured like a touch: what breaks the frame is removed', async () => {
-  const swap = hookOf('darkroom', 'V4');
+  const swap = hookOf('interrogation', 'V4');
   const compiled: Any[] = [];
   let broken = false;
   const out = await applyTouches({
@@ -211,7 +211,7 @@ test('a swap is measured like a touch: what breaks the frame is removed', async 
   assert.equal(out.removed[0]?.id, 'hook_swap');
 
   const fine = await applyTouches({ proposed: { touches: [], custom: [], hook_swap: swap }, compile: async () => {}, findings: async () => [] });
-  assert.equal(fine.accepted.hook_swap?.id, 'darkroom');
+  assert.equal(fine.accepted.hook_swap?.id, 'interrogation');
 });
 
 // ── Sound ───────────────────────────────────────────────────────────────────
@@ -224,7 +224,7 @@ const CLOCK = [{
 test('the designer is told the hook\'s score, which it adds to and never removes', () => {
   const reel = { clock: CLOCK, total: 3, closeStart: null, hookFrame: 1, peakFrames: [], landingFrames: [], hooked: true };
   const text = soundUserText(reel, DRAFT, { ...PLAN_NOW, frames: [] } as DirectorPlan);
-  assert.match(text, /opening hook darkroom/);
+  assert.match(text, /opening hook interrogation/);
   assert.match(text, /"changed everything" @1\.5/);
   assert.match(text, /never remove/);
   assert.match(text, new RegExp(`Opening line: "${LINE}"`));

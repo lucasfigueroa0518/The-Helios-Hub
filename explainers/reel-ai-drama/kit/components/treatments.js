@@ -15,7 +15,7 @@ import { behindColour, contrastOf, EXPRESSION_SAFE, isOpening, keepClear, pictur
 import { expressionBounds } from '../settings/index.js';
 import { arrive, seg, easeOut, easeInOut, clamp, toPath, cameraAt, cameraTransform } from '../geometry.js';
 import {
-  coverFit, kenBurns, kbTransform, kbPoint, toFrame, findBox, scaleBox, markShape, markWindow, countUp, grainOffset, wipe,
+  coverFit, kenBurns, kbTransform, kbPoint, toFrame, findBox, scaleBox, markShape, markWindow, countUp, grainOffset, wipe, fitInBox, PRINT_W,
 } from '../treatment-geometry.js';
 
 const W = 1080;
@@ -478,19 +478,40 @@ function evidence(doc, o, d) {
 }
 
 function recreated(doc, o, treatment, kind) {
-  const el = h(doc, 'div', { class: 'rd', 'data-treatment': treatment, style: { background: 'radial-gradient(80% 60% at 50% 45%,#3a2e22,#14100c 85%)' } });
-  const sheet = printout(doc, { kind, speaker: o.speaker ?? '', date: o.date ?? '', text: o.text ?? '', x: 110, y: 700, w: 860, rot: o.tilt ?? -1 });
+  // `box` ({ w, h }): drawn inside a box of that size, whole and centred, like evidence() (a stage piece's box). The sheet is set
+  // at its own width and scaled to the box once it can be measured: a sheet placed at frame coordinates inside a smaller box
+  // landed below the frame, its words unseen (frame 06 of 3ee08069).
+  const box = o.box ?? null;
+  const el = h(doc, 'div', { class: 'rd', 'data-treatment': treatment, style: box ? { background: 'none', width: `${box.w}px`, height: `${box.h}px`, overflow: 'visible' } : { background: 'radial-gradient(80% 60% at 50% 45%,#3a2e22,#14100c 85%)' } });
+  const tilt = o.tilt ?? -1;
+  const sheet = printout(doc, { kind, speaker: o.speaker ?? '', date: o.date ?? '', text: o.text ?? '', ...(box ? { x: 0, y: 0, w: PRINT_W } : { x: 110, y: 700, w: 860 }), rot: tilt });
   sheet.style.zIndex = '2';
-  el.append(sheet);
-  el.append(h(doc, 'div', { class: 'rd-vignette' }));
-  const gr = grain(doc, { opacity: 0.18 });
-  el.append(gr.el);
-  el.append(credit(doc, `Recreated from ${o.credit ?? 'the record'}`, { y: 1600 }));
+  const fitter = box ? h(doc, 'div', { class: 'abs', 'data-fit': '', style: { left: '0', top: '0', width: `${PRINT_W}px`, transformOrigin: '0 0' } }) : null;
+  if (fitter) {
+    fitter.append(sheet);
+    el.append(fitter);
+  } else el.append(sheet);
+  let fitted = false;
+  const fit = () => {
+    if (!fitter || fitted || !(sheet.offsetWidth > 0)) return;
+    const f = fitInBox(sheet.offsetWidth, sheet.offsetHeight, box);
+    fitter.style.transform = `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px) scale(${f.k.toFixed(4)})`;
+    fitted = true;
+  };
+  if (!box) {
+    el.append(h(doc, 'div', { class: 'rd-vignette' }));
+  }
+  const gr = box ? { render() {} } : grain(doc, { opacity: 0.18 });
+  if (!box) el.append(gr.el);
+  if (!box) el.append(credit(doc, `Recreated from ${o.credit ?? 'the record'}`, { y: 1600 }));
   const inAt = o.arrive ?? 0;
   const render = (t) => {
+    // Measured once it's in the page: before that everything measures nothing, and the sheet waits unscaled out of sight.
+    fit();
+    if (fitter) fitter.style.visibility = fitted ? '' : 'hidden';
     const m = arrive(isOpening(el) ? 1 : seg(t, inAt, inAt + 0.35), { from: [0, 140], lift: 0.02, settle: 2 });
     sheet.style.visibility = m.visible ? '' : 'hidden';
-    sheet.style.transform = `translate(0, ${m.y.toFixed(2)}px) rotate(${o.tilt ?? -1}deg) scale(${m.scale.toFixed(4)})`;
+    sheet.style.transform = `translate(0, ${m.y.toFixed(2)}px) rotate(${tilt}deg) scale(${m.scale.toFixed(4)})`;
     gr.render(t);
   };
   render(0);

@@ -215,8 +215,8 @@ short-form, edit and sound, `W-` writing, `MD-` Lucas's decisions). Illustration
 
 ## 6. The opening frame
 
-- **Open on the best image for the spoken line, with a preference for a photo of a person** — when one fits the line; otherwise
-  the company, product, artifact or place the line is about. It is moving from the first instant, because motion onset
+- **Open on the best image for the spoken line that the viewer already knows** — a famous face, a famous logo or
+  product, or a scene that needs no introduction; never a face they wouldn't know. It is moving from the first instant, because motion onset
   captures attention, and it acts the line out (your prompt's opening hook). [S-11, S-16, MD-90]
 - **Make the first frame understandable with the sound off, and let it teach the reel's visual
   language.** [S-15, D-17]

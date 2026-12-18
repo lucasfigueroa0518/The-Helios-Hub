@@ -28,16 +28,19 @@ words, copied from that frame's voice.
 ## The opening (`hook_swap`)
 
 Look at the opening before anything else: it is the moment a viewer decides to stay. The message says which hook frame 1
-plays, if any, and lists the hook options, the only hooks the reel's pictures can carry. If the rendered opening is weak (it
-doesn't act out the spoken line, a face sits too close, words baked into a picture fight it, an image is obstructed or wrong
-for its word, or it opens on a logo, building or page when the option holds a photo of a person that fits the line) and
+plays, if any, lists the hook options, the only hooks the reel's pictures can carry, and gives the names (`known`, the
+people, companies and products a viewer needs no introduction to). If the rendered opening is weak (it
+doesn't act out the spoken line, its hit misses the line's payoff, one picture holds while the line goes on, the line's
+surprising moment is a side detail instead of the centrepiece, a face sits too close, words baked into a picture fight it, an image is obstructed or wrong
+for its word, or it opens on a face the viewer wouldn't know, or prints the name of someone outside the names' `known`) and
 another option or other images would clearly be stronger, swap it. The hook's score swaps with it.
 
 HARD CONSTRAINT: `hook_swap` is `null` unless you are swapping, and always `null` when the options are empty. A swap is the whole
-hook: `id` from the options; `charged`, the line's most charged words, copied exactly from frame 1's voice; `beats`, each
-`{ asset, on }`, in spoken order, `asset` from that option's `assets`, `on` the exact words of frame 1's voice it lands on; `headlines`,
-copied whole from that option's `headlines`, otherwise empty. A swap outside the options is dropped, and one that fails a check
-is removed.
+hook: `id` from the options; `charged`, the line's charged word (its payoff, wherever it falls; one short concrete word; a figure keeps its unit), copied exactly from frame 1's voice; `beats`, each
+`{ asset, on, known }`, in spoken order, `asset` from that option's `assets`, `on` the exact words of frame 1's voice it lands on (the words that say what it shows; a person or logo on their name or role), `known` `false` for a person outside the names' `known` (code prints their role label, never their name), otherwise `true`; `headlines`,
+copied whole from that option's `headlines`, otherwise empty; `labels`, the words that option's `needs` says it prints, and a role for each beat marked `known: false`, each
+`{ text, on, for }` copied exactly from the script (at most three words; `for` the `asset` it captions, else `null`), otherwise
+empty. A swap outside the options is dropped, and one that fails a check is removed.
 
 A frame that plays a hook takes no touches or custom pieces.
 

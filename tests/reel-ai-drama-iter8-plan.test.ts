@@ -245,7 +245,7 @@ const read = (f: string) => readFileSync(`explainers/reel-ai-drama/${f}`, 'utf8'
 test('prompts: the hook rule is the consequence, the old person-at-the-centre rule is gone, and no prompt carries Lucas\'s examples', () => {
   const principles = read('craft/principles.md');
   assert.match(principles, /biggest real consequence/);
-  assert.match(principles, /a person or a company the viewer\s+knows carry it/);
+  assert.match(principles, /a person, company or product the\s+viewer already knows carry it/);
   assert.ok(!/person at the centre/i.test(principles));
   for (const f of FILES) assert.ok(!/fireplace|Amazon|Siri|Alexa|ballet|dollar sign|Kittlaus|Limp\b/.test(read(f)), `${f} carries an example from the notes`);
 });

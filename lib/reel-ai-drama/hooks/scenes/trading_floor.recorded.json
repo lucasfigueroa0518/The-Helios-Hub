@@ -1,0 +1,66 @@
+{
+ "floor": {
+  "what": "the trading floor: keyboards, far phones, electronic hum (bed)",
+  "bed": true
+ },
+ "bell": {
+  "what": "the closing bell"
+ },
+ "ticker": {
+  "what": "ticker digits rolling"
+ },
+ "panel-a": {
+  "what": "the LED board switching on a picture: a relay thunk and an electric snap"
+ },
+ "panel-b": {
+  "what": "the LED board cutting to a new picture: a contactor clunk and a crackling hiss"
+ },
+ "panel-c": {
+  "what": "the LED board slamming to a new picture: a metallic power thump and a static flare"
+ },
+ "letters-a": {
+  "what": "a name lighting letter by letter: a fast run of fine flap ticks"
+ },
+ "letters-b": {
+  "what": "a name lighting letter by letter: a dry ratchet of tiny metal clicks"
+ },
+ "tape-a": {
+  "what": "the ticker walls taking a new item: small counters clattering over"
+ },
+ "tape-b": {
+  "what": "the ticker walls taking a new item: a burst of small flaps settling"
+ },
+ "latch-a": {
+  "what": "a counter digit locking: a metal latch click and a short ratchet"
+ },
+ "latch-b": {
+  "what": "a counter digit locking: a crisp brass detent clack"
+ },
+ "latch-c": {
+  "what": "a counter digit locking: a spring catch and a heavy clunk"
+ },
+ "pullback": {
+  "what": "the camera pulling back off the board: a long airy whoosh away"
+ },
+ "push": {
+  "what": "the camera pushing onto the counter: a slow building air swell"
+ },
+ "spin": {
+  "what": "the counter's reels spinning up: a whirring rattle of number drums"
+ },
+ "phone-a": {
+  "what": "a desk phone ringing across the floor: an electronic trill"
+ },
+ "phone-b": {
+  "what": "a second desk phone: a warbling double ring"
+ },
+ "typing-a": {
+  "what": "a burst of frantic typing on a keyboard"
+ },
+ "typing-b": {
+  "what": "several keyboards hammered at once"
+ },
+ "paper": {
+  "what": "paper thrown in the air on the bell, fluttering down"
+ }
+}

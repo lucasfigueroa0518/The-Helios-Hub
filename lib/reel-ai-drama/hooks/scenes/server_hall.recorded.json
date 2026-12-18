@@ -1,0 +1,69 @@
+{
+ "hall": {
+  "what": "the server hall: fans, air handling, electrical hum (bed)",
+  "bed": true
+ },
+ "spinup": {
+  "what": "fans spinning up hard, a relay clunk"
+ },
+ "alarm": {
+  "what": "the hall alarm, two low pulses"
+ },
+ "crt-a": {
+  "what": "the monitor cutting to a picture: a deep electrical thunk and a static crackle"
+ },
+ "crt-b": {
+  "what": "the monitor cutting to a picture: a degauss thrum and a fizz"
+ },
+ "crt-c": {
+  "what": "the monitor cutting to a picture: a dull electrical pop and a buzz"
+ },
+ "relays-a": {
+  "what": "light racing up the aisle: a rippling chain of relay clicks"
+ },
+ "relays-b": {
+  "what": "light racing up the aisle: a travelling cascade of relay chatter"
+ },
+ "tube-a": {
+  "what": "the near doors flaring: a strip light pinging on with a hum"
+ },
+ "tube-b": {
+  "what": "the near doors flaring: overhead lights on with a ballast clunk"
+ },
+ "tube-c": {
+  "what": "the near doors flaring: two flicker ticks and a ringing ping"
+ },
+ "latch-a": {
+  "what": "a rack door rattling on its latch: a sheet-metal clack"
+ },
+ "latch-b": {
+  "what": "a rack door on its magnetic latch: a hollow steel rattle"
+ },
+ "type-a": {
+  "what": "a label typing along the monitor: dry teletype clicks"
+ },
+ "type-b": {
+  "what": "a label typing along the monitor: crisp terminal key taps"
+ },
+ "seek-a": {
+  "what": "hard drive heads seeking: scratchy rapid clicks"
+ },
+ "seek-b": {
+  "what": "several drives grinding and chattering at once"
+ },
+ "dolly": {
+  "what": "the dolly pushing down the aisle: a smooth rising air rush"
+ },
+ "surge": {
+  "what": "the power surging into the hit: a rising high-voltage whine"
+ },
+ "breaker": {
+  "what": "the breaker thrown on the hit: a huge metal slam and an arc crack"
+ },
+ "dying": {
+  "what": "the racks dying: fans winding down, a whine fading out"
+ },
+ "buzz": {
+  "what": "the burned word steadying on the monitor: a small buzz and click"
+ }
+}

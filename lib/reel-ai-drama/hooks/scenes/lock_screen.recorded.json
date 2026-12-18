@@ -1,0 +1,57 @@
+{
+ "room": {
+  "what": "a bedroom at night, far traffic, a clock (bed)",
+  "bed": true
+ },
+ "vibrate": {
+  "what": "a phone vibrating against the nightstand"
+ },
+ "vib-short": {
+  "what": "a phone giving one short buzz on the wooden nightstand"
+ },
+ "vib-double": {
+  "what": "a phone giving two quick buzzes on the wooden nightstand"
+ },
+ "vib-rattle": {
+  "what": "a phone's long vibration rattling its edge on the wood"
+ },
+ "wake": {
+  "what": "a soft glass shimmer: the screen lighting up in the dark"
+ },
+ "swish-a": {
+  "what": "a tiny airy swish: a notification card sliding in"
+ },
+ "swish-b": {
+  "what": "a tiny light air flick: a notification card sliding in"
+ },
+ "swish-c": {
+  "what": "a short breathy swoosh: a glass card gliding in"
+ },
+ "tap-a": {
+  "what": "the phone's corner ticking once on the wood"
+ },
+ "tap-b": {
+  "what": "the phone scraping a few millimetres across the wood"
+ },
+ "open": {
+  "what": "a soft rising whoosh into an airy bloom: the notification opening"
+ },
+ "rush": {
+  "what": "a deep air rush: the camera diving in on the hit"
+ },
+ "sheets": {
+  "what": "bedsheets rustling: someone stirring in bed"
+ },
+ "car": {
+  "what": "a car passing far away outside the window at night"
+ },
+ "notif-a": {
+  "what": "a soft two-note glassy phone notification chime"
+ },
+ "notif-b": {
+  "what": "a gentle rising marimba-like message ping"
+ },
+ "notif-c": {
+  "what": "a quick soft triple ding, a new text arriving"
+ }
+}

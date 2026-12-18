@@ -5,14 +5,14 @@
 
 import { compiledFrame } from '../components/compiled.js';
 import { BURN_FRAMES, H, W, planHook } from './plan.js';
-import { PLATES_NEEDED, TEMPLATES } from './templates.js';
+import { plateNames, templateFor, textureNames } from './templates.js';
 
 export { planHook, hookScore, SFX_NAMES } from './plan.js';
 
 const pad = (n) => String(n).padStart(3, '0');
 
 /** What a template draws with: pictures by id, plates, and canvases that hold what doesn't change. */
-function resources(doc, holder, choice, media) {
+function resources(doc, holder, choice, media, plan = {}) {
   const imgs = new Map();
   const add = (key, src) => {
     const im = doc.createElement('img');
@@ -22,8 +22,16 @@ function resources(doc, holder, choice, media) {
     imgs.set(key, im);
   };
   for (const b of choice.beats) if (media[b.asset]?.file && !imgs.has(b.asset)) add(b.asset, media[b.asset].file);
-  for (const name of PLATES_NEEDED[choice.id] ?? []) add(`plate:${name}`, `assets/kit/hooks/plates/${name}.${name.startsWith('noise') ? 'png' : 'webp'}`);
-  if (choice.id === 'crime_board') add('tex:cork', 'assets/kit/textures/cork.png');
+  for (const name of plateNames(choice.id)) add(`plate:${name}`, `assets/kit/hooks/plates/${name}.${name.startsWith('noise') ? 'png' : 'webp'}`);
+  for (const name of textureNames(choice.id)) add(`tex:${name}`, `assets/kit/textures/${name}.png`);
+  // Pictures a plan draws besides its beats (Slot's spinning reels): drawn when they load, skipped when they don't.
+  for (const id of plan.extra ?? []) if (media[id]?.file && !imgs.has(id)) add(id, media[id].file);
+  // The cinematic five draw text on the canvas: ask for the faces before the first frame.
+  try {
+    for (const f of ['700 40px "Pragmatica Extended"', '400 40px Roboto', '500 40px Roboto']) doc.fonts?.load?.(f)?.catch?.(() => {});
+  } catch {
+    /* no font API: the canvas falls back */
+  }
   if (choice.id === 'burn') {
     for (let i = 0; i < BURN_FRAMES; i++) {
       add(`m:${i}`, `assets/kit/hooks/burn/m${pad(i)}.webp`);
@@ -40,6 +48,8 @@ function resources(doc, holder, choice, media) {
   return {
     media,
     img: (id) => need(id),
+    /** A picture or texture that may be missing: null instead of a failure. */
+    soft: (key) => (imgs.get(key)?.naturalWidth ? imgs.get(key) : null),
     plate: (name) => need(`plate:${name}`),
     tex: (name) => need(`tex:${name}`),
     burnMask: (n) => need(`m:${n}`),
@@ -128,9 +138,9 @@ export function compiledHook(spec, customModules = {}) {
         const holder = doc.createElement('div');
         holder.style.display = 'none';
         root.append(holder);
-        const R = resources(doc, holder, choice, ctx.media ?? {});
+        const R = resources(doc, holder, choice, ctx.media ?? {}, plan);
         const g = canvas.getContext('2d');
-        const template = TEMPLATES[choice.id];
+        const template = templateFor(choice.id);
         draw = (t) => template(g, Math.max(0, t), plan, R);
         const times = choice.beats.map((b) => ctx.nk.cueAt(words, b.on) ?? 0);
         rec.manifest.pieces = choice.beats.map((b, i) => ({ id: `b${i + 1}`, asset: b.asset, at: times[i] }));

@@ -54,7 +54,7 @@ function timingOf(root, f) {
  * @param {number} duration
  * @param {{ treatment?: string, timing?: object | null, media?: Record<string, object> | null, objects?: object | null }} [options]
  */
-export function frameHtml(id, duration, { treatment = 'photo', timing = null, media = null, objects = null } = {}) {
+export function frameHtml(id, duration, { treatment = 'photo', timing = null, media = null, objects = null, energy = false } = {}) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`mount: frame id ${id} must be lowercase letters, digits, dashes`);
   if (!(duration > 0)) throw new Error(`mount: frame ${id} needs a positive duration`);
   if (!TREATMENTS.includes(treatment)) throw new Error(`mount: frame ${id} treatment "${treatment}" must be one of ${TREATMENTS.join(', ')}`);
@@ -75,7 +75,9 @@ export function frameHtml(id, duration, { treatment = 'photo', timing = null, me
     <div id="${key}-world" class="clip" data-start="0" data-duration="${duration}" data-track-index="0" data-layout-allow-overflow></div>
     <script type="module">
       import * as nk from './assets/kit/components/index.js';
-      import scene from './assets/frames/${id}.js';
+      import scene from './assets/frames/${id}.js';${energy ? `
+      import { energyLayer } from './assets/kit/energy.js';
+      import energyScore from './assets/frames/${id}.energy.js';` : ''}
       nk.installKit(document, { fonts: 'assets/fonts/' });
       const host = document.getElementById('${key}-world');
       // The reel's first frame: its main picture is on from the first instant (anchor.js isOpening).
@@ -83,9 +85,11 @@ export function frameHtml(id, duration, { treatment = 'photo', timing = null, me
       const ctx = Object.assign(${JSON.stringify(ctx)}, { nk, assets: 'assets/' });
       await Promise.all(${JSON.stringify(FONT_LOADS)}.map((f) => document.fonts.load(f).catch(() => null)));
       scene.build(host, ctx);
-      await nk.settleImages(host, ctx.assets);
+      await nk.settleImages(host, ctx.assets);${energy ? `
+      // The rest-of-reel energy layer (energy.mjs): camera punches and light on the layer's moments, words untouched.
+      const energy = energyLayer(host, energyScore);` : ''}
       // One clock (seek-safe): a single tween drives t; the frame is a pure function of t.
-      const draw = (t) => { scene.render(t); };
+      const draw = (t) => { scene.render(t);${energy ? ' energy(t);' : ''} };
       const clock = { t: 0 };
       const tl = gsap.timeline({ paused: true });
       tl.fromTo(clock, { t: 0 }, { t: ${duration}, duration: ${duration}, ease: 'none', onUpdate: () => draw(clock.t) }, 0);
@@ -122,7 +126,8 @@ export function mountFrames(root, only = null) {
     try {
       const out = join(root, 'compositions', 'frames', `${f.id}.html`);
       mkdirSync(dirname(out), { recursive: true });
-      writeFileSync(out, frameHtml(f.id, f.duration, { treatment: frameTreatment(f), timing: timingOf(root, f), media: close ? {} : media, objects: close ? null : strokes }));
+      const energy = !close && existsSync(join(root, 'assets', 'frames', `${f.id}.energy.js`));
+      writeFileSync(out, frameHtml(f.id, f.duration, { treatment: frameTreatment(f), timing: timingOf(root, f), media: close ? {} : media, objects: close ? null : strokes, energy }));
       mounted.push(f.id);
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));

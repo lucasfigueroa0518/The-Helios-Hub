@@ -8,7 +8,7 @@ and the findings that check made. Read it first.
   measured on, or one of the ids below, or a frame that failed the kit's checks. Each line names the
   element and the time.
 - **`first_viewer`**: two lists, either of which may be empty. `findings` are picture problems a
-  first-time viewer hit (the opening didn't grab within `hook_seconds`, or the pictures and
+  first-time viewer hit (the opening didn't grab by the end of its line, or the pictures and
   on-screen words couldn't be followed on mute). `design` are problems a design reviewer saw on a still
   of a frame, each `{ frame, item, what }`: `what` says what is wrong and where. Confusion that starts in
   the words is not yours: it is flagged for the script, never fixed in the picture.

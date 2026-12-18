@@ -230,7 +230,7 @@ test('render: HyperFrames writes renders/video.mp4; a failed render throws', asy
   });
   assert.equal(await renderVideo(project, { run, bin: 'hf' }), path.join(project, 'renders', 'video.mp4'));
   assert.deepEqual(calls[0].args.slice(0, 1), ['render']);
-  assert.ok(calls[1].args.some((a) => a.startsWith('loudnorm=I=-14:TP=-1')), 'the audio is mastered to Reels loudness');
+  assert.ok(calls[1].args.some((a) => a.startsWith('loudnorm=I=-13:TP=-1.5')), 'the audio is mastered to Reels loudness');
   const bad = recorder(() => ({ status: 1, stdout: '', stderr: 'chrome died' }));
   await assert.rejects(renderVideo(tmp(), { run: bad.run, bin: 'hf' }), /chrome died/);
 });

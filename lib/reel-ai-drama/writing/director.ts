@@ -3,12 +3,12 @@ import { cutSource, isRejectedCut } from '@/lib/reel-ai-drama/harvest/cutouts';
 import { directorSystem } from '@/lib/reel-ai-drama/prompts';
 import { DEFAULT_SETTINGS } from '@/lib/reel-ai-drama/settings';
 import { stagingOf } from '@/lib/reel-ai-drama/checks/variety';
-import { hookOptions, identityUnconfirmed, resolveHook, restedOptions } from '@/lib/reel-ai-drama/hooks/eligibility';
+import { hookOptions, identityUnconfirmed, resolveHook, balancedOptions, showsConfirmed } from '@/lib/reel-ai-drama/hooks/eligibility';
 import { peakRungId, type DirectorPlan, type FactSheet, type HookChoice, type ShotWish, type SourceRef, type StoryboardFrame, type VisualsInventory, type WriterDraft } from '@/lib/reel-ai-drama/types';
 import { runSubmit, section } from '@/lib/reel-ai-drama/writing/llm';
 import { SUBMIT_PLAN_TOOL } from '@/lib/reel-ai-drama/writing/schemas';
 import { isCharacterImage, isLogo, salvagePlan, validateFixedPlan, validatePlan } from '@/lib/reel-ai-drama/writing/validate';
-import type { WritingDeps } from '@/lib/reel-ai-drama/writing/writer';
+import { namesForWriting, type WritingDeps } from '@/lib/reel-ai-drama/writing/writer';
 
 export { pruneCutLines } from '@/lib/reel-ai-drama/writing/validate';
 export { TREATMENTS } from '@/lib/reel-ai-drama/writing/schemas';
@@ -36,7 +36,7 @@ export function inventoryForDirecting(inventory: VisualsInventory) {
     return {
       id: a.id,
       kind: a.kind,
-      shows: a.shows,
+      shows: showsConfirmed(a),
       people: unconfirmed ? [] : a.people,
       ...(unconfirmed ? { identity_unconfirmed: true } : {}),
       place: a.place,
@@ -148,6 +148,10 @@ function withHeldWishes(raw: unknown, fix: DirectorFix): unknown {
 export const hookSources = (facts: FactSheet): SourceRef[] => (facts.sources ?? []).map(({ url, title, publisher, date }) => ({ url, title, publisher, date }));
 
 /** The opening line's words: what a hook's cues must land on. */
+/** Every line of the script, for hook labels quoted from beyond the opening line. */
+export const scriptText = (draft: WriterDraft): string => draft.rungs.flatMap((r) => r.lines).map((l) => l.text).join(' \n ');
+/** The cast's roles at the time of the story, for a hook caption's short role. */
+export const castRoles = (facts: FactSheet): string[] => (facts.cast ?? []).map((c) => String(c.role ?? '')).filter(Boolean);
 const openingWords = (draft: WriterDraft): string => draft.rungs.flatMap((r) => r.lines).find((l) => l.id === draft.hook.line_id)?.text ?? '';
 
 /** The opening is the line and the picture: no words of its own, whichever way a saved draft or a stray field asks for them. */
@@ -192,7 +196,7 @@ export async function directReel(
 ): Promise<DirectorPlan> {
   const settings = deps.settings ?? DEFAULT_SETTINGS;
   const sources = hookSources(input.facts);
-  const options = restedOptions(hookOptions(input.inventory, sources), input.recentHooks ?? []);
+  const options = balancedOptions(hookOptions(input.inventory, sources, openingWords(input.draft)), input.recentHooks ?? []);
   let proposed: HookChoice | null | undefined;
   const heard = (raw: unknown) => {
     const answered = rawHook(raw);
@@ -210,6 +214,8 @@ export async function directReel(
         text: [
           section('Script', scriptForDirecting(input.draft)),
           section('Fact sheet', input.facts),
+          // Who the viewer already knows, as selection decided it: the hook's `known` marks read it (Lucas, 2026-12-18).
+          section('Names', namesForWriting(input.facts.cast)),
           section('Visuals inventory', inventoryForDirecting(input.inventory)),
           section('Hook options', options),
         ].join('\n\n'),
@@ -240,6 +246,6 @@ export async function directReel(
   deps.onSpend?.('director', result.usd);
   // A fix that keeps the plan's hook keeps it as resolved (or absent, on a plan from before hooks); only a new one is resolved.
   const kept = input.fix && proposed === input.fix.plan.hook;
-  const hook = kept ? input.fix!.plan.hook : resolveHook(proposed, options, { inventory: input.inventory, sources, words: openingWords(input.draft) });
+  const hook = kept ? input.fix!.plan.hook : resolveHook(proposed, options, { inventory: input.inventory, sources, words: openingWords(input.draft), script: scriptText(input.draft), roles: castRoles(input.facts) });
   return { ...withoutHookWords(result.value), ...(hook !== undefined ? { hook } : {}) };
 }

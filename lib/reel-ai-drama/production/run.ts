@@ -1,4 +1,5 @@
 import { garbledAssetIds, reanchor } from '@/lib/reel-ai-drama/harvest/anchors';
+import { BALANCE_WINDOW } from '@/lib/reel-ai-drama/hooks/eligibility';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,7 @@ import {
 import { varietyFindings } from '@/lib/reel-ai-drama/checks/variety';
 import { designFindingText, type DesignReview } from '@/lib/reel-ai-drama/checks/design';
 import { applyTouches, type CreativeResult } from '@/lib/reel-ai-drama/production/creative';
-import { NO_TOUCHES, TOUCHES_FILE, type CompiledRead, type CompileInput, type CompileResult } from '@/lib/reel-ai-drama/render/compile';
+import { NO_TOUCHES, TOUCHES_FILE, type CompiledRead, type CompileInput, type CompileResult, type SafeFix } from '@/lib/reel-ai-drama/render/compile';
 import { checkPlanCarried, planMissText, type PlanMiss } from '@/lib/reel-ai-drama/render/plan-carried';
 import type { Sheet } from '@/lib/reel-ai-drama/render/sheets';
 import { readStepLog } from '@/lib/reel-ai-drama/render/runner';
@@ -69,7 +70,8 @@ import type {
 } from '@/lib/reel-ai-drama/types';
 import { hookSources, type DirectorFix, type FixProblem } from '@/lib/reel-ai-drama/writing/director';
 import type { StoryEditInput } from '@/lib/reel-ai-drama/writing/story-editor';
-import { directorNotes, storyEditorNotes, type RevisionNote } from '@/lib/reel-ai-drama/writing/writer';
+import { directorNotes, namesForWriting, storyEditorNotes, type RevisionNote } from '@/lib/reel-ai-drama/writing/writer';
+import { hookLimit } from '@/lib/reel-ai-drama/checks/first-viewer';
 import { isLogo, planWarnings, scriptWarnings, standInsFrom, type StandIn } from '@/lib/reel-ai-drama/writing/validate';
 
 /**
@@ -148,12 +150,12 @@ export type ProductionDeps = {
     ): Promise<DirectorPlan>;
     writePost(input: { draft: WriterDraft; facts: FactSheet; inventory: VisualsInventory; usedAssetIds: string[] }, ctx: StepCtx): Promise<PostText>;
     /** The creative pass (ITERATION-10 §X): proposes touches on the compiled reel; fails open. Missing: the reel ships as compiled. */
-    creativePass?(input: { draft: WriterDraft; plan: DirectorPlan; projectDir: string; sources?: SourceRef[]; recentHooks?: readonly (string | null)[] }, ctx: StepCtx): Promise<CreativeResult>;
+    creativePass?(input: { draft: WriterDraft; plan: DirectorPlan; projectDir: string; sources?: SourceRef[]; recentHooks?: readonly (string | null)[]; names?: { known: string[]; new: string[] } }, ctx: StepCtx): Promise<CreativeResult>;
   };
   checks: {
     checkFacts(jev: DramaJevRunner, input: { draft: WriterDraft; facts: FactSheet }): Promise<{ unsupported: { line_id: string; why: string }[] }>;
     checkIntegrity(input: { plan: DirectorPlan; inventory: VisualsInventory; draft: WriterDraft; facts: FactSheet }, ctx: StepCtx): Promise<{ problems: IntegrityProblem[] }>;
-    checkFirstViewer(input: { sheets: Sheet[]; captions: string; draft: WriterDraft; facts: FactSheet; pitchId?: string | null }, ctx: StepCtx): Promise<FirstViewerResult>;
+    checkFirstViewer(input: { sheets: Sheet[]; captions: string; draft: WriterDraft; facts: FactSheet; pitchId?: string | null; openingSeconds?: number | null }, ctx: StepCtx): Promise<FirstViewerResult>;
     /** MD-129: the design reviewer on sheets of every story frame's moments, beside the first viewer; fails open. Missing: no design review. */
     checkDesign?(input: { sheets: Sheet[]; plan: DirectorPlan; draft: WriterDraft }, ctx: StepCtx): Promise<DesignReview>;
   };
@@ -261,7 +263,7 @@ async function priorPlan(db: Queryable, jobId: string): Promise<{ plan: Director
  * The opening hooks of the latest other reels, newest first: what HOOK_REST reads so one hook can't open every reel. Read-only;
  * an error reads as no history, so a reel is never blocked by it.
  */
-export async function latestHooks(db: Queryable, jobId: string, limit = 12): Promise<(string | null)[]> {
+export async function latestHooks(db: Queryable, jobId: string, limit = BALANCE_WINDOW): Promise<(string | null)[]> {
   try {
     const { rows } = await db.query<{ hook: string | null }>(
       `SELECT hook FROM (
@@ -296,6 +298,21 @@ async function priorBreakage(db: Queryable, jobId: string): Promise<{ ok: boolea
 export const problemFrame = (problem: string, frames: readonly { n: number; id: string }[]): number | null => frames.find((f) => problem.includes(f.id))?.n ?? null;
 /** A frame that won't build or draw at all: a new layout didn't help, so it ships plain. */
 export const DEAD_FRAME = /build failed|failed to build|render threw|is not deterministic|is not a function|does not provide an export/i;
+
+/** What the safe layout fixes, by the screen finding a recompile left: words or a piece off the frame → `still`; a mark on nothing → `unmarked`. */
+export const SAFE_FIXES: readonly (readonly [RegExp, SafeFix])[] = [[/\[(?:off_frame|text_cut_off)\]/, 'still'], [/\[mark_on_nothing\]/, 'unmarked']];
+
+/** The safe fixes each frame's remaining findings call for (never words left off the screen). Pure. */
+export function safeFixes(problems: readonly string[], frames: readonly { n: number; id: string }[]): Record<number, SafeFix[]> {
+  const out: Record<number, SafeFix[]> = {};
+  for (const p of problems) {
+    const n = problemFrame(p, frames);
+    if (n === null) continue;
+    for (const [re, fix] of SAFE_FIXES) if (re.test(p) && !(out[n] ??= []).includes(fix)) out[n].push(fix);
+  }
+  for (const n of Object.keys(out)) if (!out[+n].length) delete out[+n];
+  return out;
+}
 
 class ProductionFailure extends Error {
   constructor(message: string, readonly capped = false) {
@@ -937,6 +954,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
     let accepted: Touches = NO_TOUCHES;
     const seeds: Record<number, number> = {};
     const plainFrames: number[] = [];
+    const safeFrames: Record<number, SafeFix[]> = {};
     let compiledFrames: CompileResult['frames'] = [];
     const flagOnce = async (check: JobFlag['check'], detail: string) => {
       if (flagged.has(detail)) return;
@@ -945,7 +963,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
     };
     const compile = async (only?: number[]) => {
       await stage('compile');
-      const done = await deps.render.compileReel({ plan, inventory, projectDir, sources: hookSources(facts), touches: accepted, seeds, plain: plainFrames, ...(only ? { only } : {}) });
+      const done = await deps.render.compileReel({ plan, inventory, projectDir, sources: hookSources(facts), touches: accepted, seeds, plain: plainFrames, safe: safeFrames, ...(only ? { only } : {}) });
       compiledFrames = done.frames;
       for (const p of done.problems) await flagOnce('render', `Compile: ${p}`);
     };
@@ -973,7 +991,8 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
     };
     /**
      * Measured breakage or a missed plan item gets one recompile on a new layout, then a flag. A frame that still won't build
-     * or draw ships as a plain picture, flagged: nothing here blocks the reel.
+     * or draw ships as a plain picture, flagged; one whose words still leave the screen, or whose mark still marks nothing, ships
+     * made safe (safeFixes), flagged: nothing here blocks the reel.
      */
     const measureAndRepair = async (label: string) => {
       let result = await measure(label);
@@ -986,10 +1005,16 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
         result = await measure(`${label}_recompile`);
         misses = await carried();
         const dead = [...new Set([...result.problems.filter((p) => DEAD_FRAME.test(p)).map((p) => problemFrame(p, compiledFrames)), ...misses.filter((m) => m.kind === 'frame').map((m) => m.frame)])].filter((n): n is number => n !== null && !plainFrames.includes(n));
-        if (dead.length) {
+        // Words still off the screen or a mark still on nothing: the frame is made safe (camera held on the whole stage, or no
+        // marks), never shipped with its words unseen. Code only, no model.
+        const lost = Object.entries(safeFixes(result.problems, compiledFrames))
+          .map(([n, fixes]) => [Number(n), fixes.filter((x) => !(safeFrames[Number(n)] ?? []).includes(x))] as const)
+          .filter(([n, fixes]) => fixes.length && !dead.includes(n) && !plainFrames.includes(n));
+        if (dead.length || lost.length) {
           plainFrames.push(...dead);
-          await compile(dead);
-          result = await measure(`${label}_plain`);
+          for (const [n, fixes] of lost) safeFrames[n] = [...(safeFrames[n] ?? []), ...fixes];
+          await compile([...dead, ...lost.map(([n]) => n)]);
+          result = await measure(`${label}_${dead.length ? 'plain' : 'safe'}`);
           misses = await carried();
         }
       }
@@ -1016,7 +1041,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
       if (deps.writing.creativePass) {
         try {
           await stage('creative_pass');
-          const creative = await deps.writing.creativePass({ draft, plan, projectDir, sources: hookSources(facts), recentHooks }, ctx);
+          const creative = await deps.writing.creativePass({ draft, plan, projectDir, sources: hookSources(facts), recentHooks, names: namesForWriting(facts.cast) }, ctx);
           for (const p of creative.problems) await flagOnce('render', `Creative pass: ${p}`);
           await settle('creative pass');
           const offered = creative.touches.touches.length + creative.touches.custom.length + (creative.touches.hook_swap ? 1 : 0);
@@ -1089,6 +1114,9 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
     // findings get one director re-plan of the frames they name, a recompile and a re-render, then warn. Findings that start in
     // the words never reach it (M11): they ship as flags. The design review fails open.
     await stage('first_viewer');
+    // The hook lands on the opening line's payoff (Lucas, 2026-12-17), so its time is held to the end of that line.
+    const openingSeconds = openingLineSeconds(projectDir, draft);
+    const hookAllowed = hookLimit(settings.hook_seconds, openingSeconds);
     const designRead = async (sheets: Sheet[], sheetsFailed: string | null): Promise<DesignReview | null> => {
       if (!deps.checks.checkDesign) return null;
       if (sheetsFailed) return { problems: [], warnings: [], errors: [sheetsFailed], usd: 0 };
@@ -1106,7 +1134,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
         return unread;
       }
       try {
-        return await deps.checks.checkFirstViewer({ sheets, captions: captionsFor(sheet, draft, plan), draft, facts, pitchId: row.id }, ctx);
+        return await deps.checks.checkFirstViewer({ sheets, captions: captionsFor(sheet, draft, plan), draft, facts, pitchId: row.id, openingSeconds }, ctx);
       } catch (error) {
         await flag('first_viewer', `The first viewer failed (${errorText(error)}); shipped without its read.`);
         return unread;
@@ -1128,7 +1156,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
       for (const e of d?.errors ?? []) await flag('first_viewer', `Design review failed; shipped without it: ${e}`);
     };
     let [viewer, design] = await readPicture();
-    let routed = firstViewerRouting(viewer, settings.hook_seconds, Boolean(accepted.hook_swap ?? plan.hook));
+    let routed = firstViewerRouting(viewer, hookAllowed, Boolean(accepted.hook_swap ?? plan.hook));
     let findings = routed.picture;
     await keepText('first_viewer', { round: 0, ...viewer, findings, script_findings: routed.words, design });
     await settle('first viewer and design review');
@@ -1178,7 +1206,7 @@ export async function runJob(deps: ProductionDeps, job: Job): Promise<RunOutcome
         if (rerendered) {
           await stage('first_viewer');
           [viewer, design] = await readPicture();
-          routed = firstViewerRouting(viewer, settings.hook_seconds, Boolean(accepted.hook_swap ?? plan.hook));
+          routed = firstViewerRouting(viewer, hookAllowed, Boolean(accepted.hook_swap ?? plan.hook));
           findings = routed.picture;
           await keepText('first_viewer', { round: 1, ...viewer, findings, script_findings: routed.words, design });
           await settle('first viewer fix');
@@ -1383,6 +1411,16 @@ function readCues(projectDir: string): SoundCues | null {
 const cueCount = (c: SoundCues | null | undefined) => (c ? (c.music?.length ?? 0) + (c.stingers?.length ?? 0) + (c.ambience?.length ?? 0) : 0);
 
 /** The kit's caption transcript beside the contact sheet when it wrote one, else the script's words. */
+/** How long the opening line is voiced, from its timing file; null when there is none. */
+function openingLineSeconds(projectDir: string, draft: WriterDraft): number | null {
+  try {
+    const t = JSON.parse(fs.readFileSync(path.join(projectDir, 'assets', 'timing', `${draft.hook.line_id}.json`), 'utf8')) as { duration?: unknown };
+    return typeof t.duration === 'number' && Number.isFinite(t.duration) ? t.duration : null;
+  } catch {
+    return null;
+  }
+}
+
 function captionsFor(sheet: string, draft: WriterDraft, plan: DirectorPlan): string {
   for (const file of [sheet.replace(/\.[a-z0-9]+$/i, '.txt'), path.join(path.dirname(sheet), 'captions.txt')]) {
     if (file !== sheet && fs.existsSync(file)) return fs.readFileSync(file, 'utf8');

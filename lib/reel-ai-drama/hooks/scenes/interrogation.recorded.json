@@ -1,0 +1,69 @@
+{
+ "room": {
+  "what": "a concrete room: fluorescent buzz, vents, a far door (bed)",
+  "bed": true
+ },
+ "lamp": {
+  "what": "the desk lamp switched on"
+ },
+ "print": {
+  "what": "a print slapped down on steel"
+ },
+ "stamp": {
+  "what": "a rubber stamp slammed down"
+ },
+ "chair": {
+  "what": "a metal chair scraped across concrete"
+ },
+ "land-toss": {
+  "what": "a print tossed onto the steel table, sliding"
+ },
+ "land-slap": {
+  "what": "a print slapped flat onto the steel"
+ },
+ "land-stack": {
+  "what": "a small stack of prints dropped on the steel"
+ },
+ "land-flick": {
+  "what": "a print flicked down, skidding on the steel"
+ },
+ "chain-a": {
+  "what": "the lamp swinging on its chain, links creaking"
+ },
+ "chain-b": {
+  "what": "the lamp's chain swaying, a slow creak at the hook"
+ },
+ "chain-c": {
+  "what": "the lamp's chain jolted, a few links clinking"
+ },
+ "flick-a": {
+  "what": "a fluorescent flicker: an electrical tink and pop"
+ },
+ "flick-b": {
+  "what": "a bulb filament crackling: a tiny electric snap"
+ },
+ "flick-c": {
+  "what": "a ballast surging: a short electrical buzz"
+ },
+ "folder": {
+  "what": "a manila folder snapped open"
+ },
+ "slide": {
+  "what": "a print slid across the steel by a fingertip"
+ },
+ "knock": {
+  "what": "knuckles rapping twice on the steel table"
+ },
+ "pen": {
+  "what": "a ballpoint pen clicked"
+ },
+ "door": {
+  "what": "a heavy steel door slamming down a concrete corridor"
+ },
+ "stamp2": {
+  "what": "a heavy rubber stamp slammed onto paper on steel"
+ },
+ "tape": {
+  "what": "a tape recorder's button clunking"
+ }
+}

@@ -11,8 +11,8 @@ For every tile, report:
 - `tile` — the tile's number.
 - `shows` — what the picture actually shows, in one plain sentence: who or what, doing what, where if
   visible. Name a person only when the picture itself identifies them (a name badge, a printed
-  caption in the image). When only the original caption names them, write "captioned as <name>; not
-  confirmed". Otherwise describe them by what is visible (who, doing what, where).
+  caption in the image). When only the original caption names them, write "captioned as <name>" (code
+  checks who it is against the page). Otherwise describe them by what is visible (who, doing what, where).
 - `place` — the named place your `shows` states, in as few words as still name it. HARD CONSTRAINT: only
   what `shows` itself names and the picture supports; an empty string when `shows` names no place. Never
   a place taken from the caption, the story or the source alone, and never a guess.

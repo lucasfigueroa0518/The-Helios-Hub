@@ -1,0 +1,46 @@
+{
+ "projector": {
+  "what": "an 8mm projector running (bed)",
+  "bed": true
+ },
+ "cinema": {
+  "what": "a grand empty movie palace (bed)",
+  "bed": true
+ },
+ "switch": {
+  "what": "the projector switched on, motor spinning up"
+ },
+ "runout": {
+  "what": "the film tail flapping as the reel runs out"
+ },
+ "splice-a": {
+  "what": "a splice snapping through the projector gate: one crisp dry tick"
+ },
+ "splice-b": {
+  "what": "a splice thumping through the gate: a soft double click, tape crackling on the sprockets"
+ },
+ "splice-c": {
+  "what": "the claw skipping a frame: one sharp metallic clack, a faint whirr"
+ },
+ "burn": {
+  "what": "a title card burning in: the hot lamp's crackling sizzle on the film"
+ },
+ "jump": {
+  "what": "the gate jumping: a quick rattling double clatter of metal and film"
+ },
+ "scratch": {
+  "what": "a name scratched into the emulsion: a dry thin scrape"
+ },
+ "race": {
+  "what": "the projector speeding up, its reels clattering faster, the tail flapping"
+ },
+ "pullback": {
+  "what": "the pull back through the wall: a huge deep backwards whoosh, a rumble tail"
+ },
+ "curtain": {
+  "what": "the movie palace's velvet curtain sweeping, rings sliding on the rail"
+ },
+ "seats": {
+  "what": "old theatre seats creaking, a folding seat springing up"
+ }
+}

@@ -159,10 +159,10 @@ const LIB = { stingers: {}, ambience: [] } as never;
 
 test('musicGaps: a long stop is found, a short one and the close are not', () => {
   assert.deepEqual(musicGaps([{ t: 0, action: 'start' }, { t: 10, action: 'drop' }, { t: 25, action: 'resume' }], [], 40), [{ start: 10, end: 25 }]);
-  assert.deepEqual(musicGaps([{ t: 0, action: 'start' }, { t: 10, action: 'drop' }, { t: 15, action: 'resume' }], [], 40), []);
+  assert.deepEqual(musicGaps([{ t: 0, action: 'start' }, { t: 10, action: 'drop' }, { t: 12.5, action: 'resume' }], [], 40), []);
   assert.deepEqual(musicGaps([{ t: 0, action: 'start' }], [], 40), []);
   assert.deepEqual(musicGaps([{ t: 12, action: 'start' }], [], 40), [{ start: 0, end: 12 }]);
-  assert.deepEqual(musicGaps([{ t: 0, action: 'start' }, { t: 10, action: 'drop' }, { t: 17.5, action: 'resume' }], [{ t: 17.5, dur: 1 }], 40), [{ start: 10, end: 18.5 }], 'a silence extends the stop');
+  assert.deepEqual(musicGaps([{ t: 0, action: 'start' }, { t: 10, action: 'drop' }, { t: 12, action: 'resume' }], [{ t: 12, dur: 1.5 }], 40), [{ start: 10, end: 13.5 }], 'a silence extends the stop');
 });
 
 test('validateCues: music starts on the first instant, comes back within the limit and plays into the close', () => {
@@ -185,7 +185,8 @@ test('validateCues: music starts on the first instant, comes back within the lim
     { action: 'cut', frame: 4, word: null, offset: 6, why: 'a stop before the end' },
   ] }, REEL(), LIB);
   const last = ending.cues.music.at(-1)!;
-  assert.deepEqual([last.action, last.t], ['resume', 40], 'the score resolves on the close');
+  assert.equal(last.action, 'resume', 'the score resolves on the close');
+  assert.ok(last.t >= 37 && last.t <= 40, `back within 3 s, by the close (${last.t})`);
 
   const inClose = validateCues({ music: [
     { action: 'start', frame: 1, word: null, offset: 0, why: 'open' },

@@ -405,11 +405,24 @@ export type Blueprint = {
   sounds: { kind: string; what: string; on: BlueprintWords; dur?: number }[];
 };
 
-/** The nine opening hooks (ITERATION-12-CONTRACT; crime_board 2026-12-10). The director picks by meaning among those whose asset gate passes and that aren't resting. */
-export const HOOK_IDS = ['flashbulb', 'wall_of_screens', 'lock_on', 'rewind', 'darkroom', 'slide_carousel', 'front_page', 'burn', 'crime_board'] as const;
+/** The opening hooks (ITERATION-12-CONTRACT; crime_board 2026-12-10; the cinematic five slot…tower and the six redacted…fork 2026-12-17). The director picks by meaning among those whose asset gate passes and that aren't resting. */
+export const HOOK_IDS = ['flashbulb', 'wall_of_screens', 'lock_on', 'rewind', 'darkroom', 'slide_carousel', 'front_page', 'burn', 'crime_board', 'slot', 'decrypt', 'storm', 'versus', 'tower', 'redacted', 'deadline', 'vote', 'then_now', 'table', 'fork',
+  // The scenes (2026-12-18, kit/hooks/scenes/): live since Lucas's yes the same day.
+  'fight_night', 'departures', 'home_movie', 'coin_toss', 'boardroom', 'lock_screen', 'server_hall', 'trading_floor', 'courtroom', 'interrogation'] as const;
 export type HookId = (typeof HOOK_IDS)[number];
-/** An image, in order, landing on exact spoken words. Code does crops, timing and sound. */
-export type HookBeat = { asset: string; on: BlueprintWords };
+/**
+ * An image, in order, landing on exact spoken words. Code does crops, timing and sound. `known` (Lucas, 2026-12-18): false
+ * for a person the viewer wouldn't recognise, whose name is never printed (their role label is); missing on older plans,
+ * which print names as before.
+ */
+export type HookBeat = { asset: string; on: BlueprintWords; known?: boolean };
+/**
+ * A short on-screen label (2026-12-17 soft templates): at most HOOK_LABEL_WORDS words, quoted from the script, landing on
+ * its words. `for`: the beat asset it captions (a person's short role); without it, a free label the hook's shape reads in
+ * order (a figure, a date, a document line, a column, an option). Names never come from labels: they come from the pictures,
+ * except that a person marked `known: false` prints their role label in the name's place.
+ */
+export type HookLabel = { text: string; on: BlueprintWords; for?: string };
 /** A real headline, verbatim from a source's title. Never invented. */
 export type HookHeadline = { text: string; publisher: string; url: string };
 export type HookChoice = {
@@ -419,8 +432,10 @@ export type HookChoice = {
   charged: BlueprintWords;
   /** front_page only: one per page where the sources have several. */
   headlines?: HookHeadline[];
+  /** The words the hook's shape prints, in its order (each hook's card in director.md says which). Code drops any not in the script. */
+  labels?: HookLabel[];
   /** Set by code when no hook qualified. */
-  fallback?: 'wall_of_screens_3' | 'front_page' | 'darkroom';
+  fallback?: 'wall_of_screens_3' | 'front_page' | 'darkroom' | 'decrypt' | 'interrogation';
   /** Set by code: what it changed or lowered, shipped as delivery flags. */
   flags?: string[];
 };

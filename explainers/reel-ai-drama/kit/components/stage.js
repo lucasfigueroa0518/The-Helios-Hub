@@ -14,6 +14,7 @@ import { heldCount, stat, statBox } from './stat.js';
 import { isMono, matchTone } from './style.js';
 import { arrive, arrowBetween, easeInOut, easeOut, seg, toPath } from '../geometry.js';
 import { EXPRESSIONS } from '../settings/index.js';
+import { bracketPhrases } from '../treatment-geometry.js';
 import { applyPose, backdropBand, bareSheets, boxInFrame, gridOf, headlinePhrase, lensRoom, numberLines, poseAt, slideAt, STAGE, WHITEBOARD_BOUNDS, softGround, solveTimeline, toneBehind, toneIn, hashString } from '../stage-layout.js';
 
 const LEAVE = 0.35;
@@ -277,6 +278,8 @@ function embedSheet(holder, made) {
   return {
     picture: made.picture ?? null,
     aim: made.aim,
+    // A recreation's words are the page's own text: its marks find them there.
+    words: made.recreated ? made.sheet : null,
     render(t) {
       made.render?.(t);
       for (const l of layers) l.style.transform = 'none';
@@ -326,8 +329,21 @@ export function cutoutSource(media) {
   return media?.cutout_of ?? (flag ? flag.slice('cutout_of:'.length) : null);
 }
 
+/**
+ * A sheet's options with its piece's box when it is a recreation (words, no picture), so it is drawn whole inside it, and
+ * the words its marks target set as spans they can find. Pure.
+ */
+export function printed(sheet, base, phrases = []) {
+  return !(sheet.src ?? sheet.media?.file) && sheet.text ? { ...sheet, text: bracketPhrases(sheet.text, phrases), box: { w: base.w, h: base.h } } : sheet;
+}
+/** The span of a recreation's words a text mark targets, by its phrase. */
+function phraseSpan(words, phrase) {
+  const want = String(phrase ?? '').trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').toLowerCase();
+  return [...(words?.querySelectorAll?.('[data-mark]') ?? [])].find((s) => s.textContent.trim().toLowerCase() === want) ?? null;
+}
+
 /** The treatment a piece asks for, built in its box. */
-function buildTreatment(doc, p, base, holder, mediaIndex, keeps = []) {
+function buildTreatment(doc, p, base, holder, mediaIndex, keeps = [], phrases = []) {
   const o = p.opts ?? {};
   const media = p.source ?? p.media;
   const sheet = { ...o, media: p.treatment === 'headline' && !media?.width ? undefined : media, fit: base.w, x: 0, y: 0, tilt: 0, push: STILL, credit: null, duration: o.duration ?? 60 };
@@ -342,8 +358,9 @@ function buildTreatment(doc, p, base, holder, mediaIndex, keeps = []) {
       }
       return made;
     }
-    case 'post': return embedSheet(holder, post(doc, sheet));
-    case 'document': return embedSheet(holder, documentSheet(doc, sheet));
+    // A recreation (words, no picture) is drawn whole inside the piece's box, like any sheet: never at its own frame spot.
+    case 'post': return embedSheet(holder, post(doc, printed(sheet, base, phrases)));
+    case 'document': return embedSheet(holder, documentSheet(doc, printed(sheet, base, phrases)));
     case 'headline': {
       // With words to set, it is drawn as the words strip whatever picture came with it (headline() does the same).
       if (p.media?.width > 1 && !sheet.text) return embedSheet(holder, headline(doc, sheet));
@@ -596,7 +613,8 @@ export function stage(doc, o = {}) {
         const under = prepared.filter((q) => q.kind === 'fill' && q.focus && q.at < p.until && p.at < q.until);
         const restOf = (q) => layout.moments.flatMap((x) => x.pieces).find((x) => x.id === q.id);
         const keeps = under.map((q) => (restOf(q) ? boxInFrame(restOf(q), q.focus) : null)).filter(Boolean);
-        inner = buildTreatment(doc, p, base, holder, o.mediaIndex, keeps);
+        const phrases = spec.marks.filter((m) => m.on === p.id && /^text:/i.test(String(m.target ?? ''))).map((m) => String(m.target).replace(/^text:/i, ''));
+        inner = buildTreatment(doc, p, base, holder, o.mediaIndex, keeps, phrases);
         pictureFromInner = inner.picture;
       } catch (err) {
         problems.push(`treatment_failed: ${p.id} (${p.treatment}): ${err.message}`);
@@ -710,7 +728,9 @@ export function stage(doc, o = {}) {
       const head = { x: when.p.head.x + (when.p.head.w * (1 - k)) / 2, y: when.p.head.y + (when.p.head.h * (1 - k)) / 2, w: when.p.head.w * k, h: when.p.head.h * k };
       return expressionMarks(doc, { kind: m.kind, on: when.picture, media: when.media, region: when.p.face, head, at, side: spot.side || 1, fixed: true, color: light ? '#FEF9F3' : '#15110e' });
     }
-    const target = m.target && when ? (String(m.target).includes(':') ? m.target : when.el) : when?.el;
+    // Words on a recreation are its own text: the mark takes their span.
+    const span = when?.inner?.words && /^text:/i.test(String(m.target ?? '')) ? phraseSpan(when.inner.words, String(m.target).replace(/^text:/i, '')) : null;
+    const target = span ?? (m.target && when ? (String(m.target).includes(':') ? m.target : when.el) : when?.el);
     // Words on a lifted page are the page's, not the lifted piece's.
     const onPage = when?.inner?.page && /^text:/i.test(String(m.target ?? ''));
     // A mark on a piece runs round what shows of it, not its empty margin.

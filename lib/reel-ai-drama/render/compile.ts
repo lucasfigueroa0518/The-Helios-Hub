@@ -33,6 +33,9 @@ const list = <T>(v: T[] | undefined | null): T[] => (Array.isArray(v) ? v : []);
 const one = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
 const plain = (v: unknown) => one(v).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+/** A deterministic safe layout's fixes: `still` holds the camera on the whole stage (every piece in frame); `unmarked` drops marks. */
+export type SafeFix = 'still' | 'unmarked';
+
 export type CompileInput = {
   plan: DirectorPlan;
   inventory?: VisualsInventory | null;
@@ -44,6 +47,8 @@ export type CompileInput = {
   seeds?: Record<number, number>;
   /** Frames that shipped broken twice: their first picture, held. */
   plain?: readonly number[];
+  /** Frames whose words or marks still failed the screen after their recompile: the plan, made safe (kit compiled.js `safeOptions`). */
+  safe?: Readonly<Record<number, readonly SafeFix[]>>;
   /** Write only these frames' files (the names introduced in earlier frames still come from all of them). */
   only?: readonly number[];
   /** Local OCR for a picture a blueprint marks words on. Default: Tesseract when installed. */
@@ -275,7 +280,7 @@ export function chosenHook(plan: DirectorPlan, touches: Touches | null | undefin
   const planned = plan.hook ?? null;
   if (!swap || !ctx.inventory) return planned;
   const sources = [...ctx.sources];
-  const options = hookOptions(ctx.inventory, sources);
+  const options = hookOptions(ctx.inventory, sources, ctx.words);
   if (!options.some((o) => o.id === swap.id)) {
     problem(`the hook swap to ${swap.id} doesn't have the assets it needs, so ${planned?.id ?? 'the frame'} stands`);
     return planned;
@@ -406,7 +411,10 @@ export async function compileReel(input: CompileInput): Promise<CompileResult> {
       try {
         if (p.degraded) problems.push(`frame ${f.n}: no blueprint to compile, so it shows its first picture, plain`);
         else if (plainSet.has(f.n)) problems.push(`frame ${f.n}: it would not build as planned, so it shows its first picture, plain`);
-        const spec = { treatment, blueprint, known_names: [...new Set(known)], ...(touches.length ? { touches } : {}), ...(custom.length ? { custom: custom.map(({ code: _code, ...c }) => { void _code; return c; }) } : {}), ...(input.seeds?.[f.n] != null ? { seed: input.seeds[f.n] } : {}), ...(isPlain ? { plain: true } : {}) };
+        const safe = isPlain ? [] : [...new Set(input.safe?.[f.n] ?? [])];
+        if (safe.includes('still')) problems.push(`frame ${f.n}: its words would not stay on screen as planned, so its camera holds on the whole stage`);
+        if (safe.includes('unmarked')) problems.push(`frame ${f.n}: its marks found nothing to mark, so it shows none`);
+        const spec = { treatment, blueprint, known_names: [...new Set(known)], ...(touches.length ? { touches } : {}), ...(custom.length ? { custom: custom.map(({ code: _code, ...c }) => { void _code; return c; }) } : {}), ...(input.seeds?.[f.n] != null ? { seed: input.seeds[f.n] } : {}), ...(isPlain ? { plain: true } : {}), ...(safe.length ? { safe } : {}) };
         for (const c of custom) {
           fs.mkdirSync(customDir, { recursive: true });
           fs.writeFileSync(path.join(customDir, `${c.id}.js`), c.code);
